@@ -78,6 +78,8 @@ int main(void)
     for (int step = 0; step < 5; ++step) {
         int map = -1, x = -1, y = -1, dir = -1;
         int input_result = M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP);
+        /* The step waits half the walk delay (c_move.cpp:264-300). */
+        for (int tick = 0; tick < 2; ++tick) dm2_v1_runtime_tick();
         if (input_result != M11_GAME_INPUT_REDRAW ||
             !dm2_v1_runtime_get_party_pose(&map, &x, &y, &dir) ||
             map != 0 || x != 1 || y != 7 - step || dir != 0) {

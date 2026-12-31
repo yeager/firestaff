@@ -195,7 +195,9 @@ void dm2_v1_hero_2c1d_0300(DM2_V1_Hero *hero, int16_t ability_idx, int16_t delta
         for (;;) {
             if (abs_diff <= 0x14)
                 break;
-            int16_t quarter = (int16_t)(delta / 4);
+            /* sar 2 in the DOS program: a negative quarter rounds down. */
+            const int16_t quarter = (int16_t)(
+                delta >= 0 ? delta / 4 : -((3 - delta) / 4));
             delta = (int16_t)(delta - quarter);
             abs_diff = (int16_t)(abs_diff - 0x14);
         }

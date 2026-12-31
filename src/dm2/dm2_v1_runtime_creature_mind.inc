@@ -140,7 +140,9 @@ typedef struct {
     int gone; /* deleted while it moved */
 } DM2_Mind;
 
-static DM2_MindMemory g_dm2_mind_memory[256];
+static DM2_MindMemory g_dm2_mind_memory[256]; /* v1e07d8 */
+/* What the last thought that had a way or a goal left behind. */
+static DM2_MindMemory g_dm2_mind_stored[256];
 static uint16_t g_dm2_mind_shift = 1u; /* v1d62ec */
 static int g_dm2_mind_start_command; /* v1e056e */
 
@@ -3843,8 +3845,13 @@ static const DM2_MindList *mind_pick_list(DM2_Mind *m, int *index)
         m->slot[0x16] = (uint8_t)chosen;
         m->slot[0x12] = 0xffu;
         m->slot[0x13] = 0u;
-        m->memory->left = 0u;
-        m->memory->kind = 0xffu;
+        /* DM2_14cd_0067 clears v1e07d8 here (c_ai.cpp:4710), but the first
+         * DM2_13e4_01a3 of a thought comes later and loads the stored copy
+         * over it, so the clearing only counts once that has run. */
+        if (m->goal->loop && m->goal->loop->init_01a3_runs != 0) {
+            m->memory->left = 0u;
+            m->memory->kind = 0xffu;
+        }
     }
     *index = rule[chosen].list;
     return &dm2_mind_lists[rule[chosen].list];
@@ -5063,9 +5070,24 @@ static int32_t mind_proceed(DM2_Mind *m, uint8_t command, int *handled)
     }
 }
 
+/* DM2_13e4_0982 (c_ai.cpp:5619-5637) stores v1e07d8 after a thought only
+ * while it holds a way or a goal.  Otherwise the older copy stays, and the
+ * next thought starts from it. */
+static void dm2_runtime_mind_store(uint8_t caii_index, int16_t handle)
+{
+    DM2_MindMemory *working = &g_dm2_mind_memory[caii_index];
+    DM2_MindMemory *stored = &g_dm2_mind_stored[caii_index];
+    if (!working->valid || working->owner != handle) return;
+    if (working->length != 0u || working->kind != 0xffu)
+        *stored = *working;
+    else if (stored->valid && stored->owner == handle)
+        *working = *stored;
+}
+
 /* A new session knows nothing about what the creatures were up to. */
 static void dm2_runtime_mind_reset(void)
 {
     memset(g_dm2_mind_memory, 0, sizeof(g_dm2_mind_memory));
+    memset(g_dm2_mind_stored, 0, sizeof(g_dm2_mind_stored));
     g_dm2_mind_shift = 1u;
 }

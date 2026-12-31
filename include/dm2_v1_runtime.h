@@ -799,6 +799,9 @@ int dm2_v1_runtime_floor_object_is_chest(uint16_t object);
 /* SPX v4 _32cb_03a6 floor chest: 1 handled, 0 not a chest owner,
  * -1 rejected, -2 held item falls through to a floor cell. */
 int dm2_v1_runtime_click_floor_chest(int target_index);
+/* Whether the floor click routed last lies on the part of a chest that opens
+ * it (the lid of a closed one) or reaches into it (the inside of an open one). */
+int dm2_v1_runtime_floor_click_hits_chest_opening(void);
 
 typedef struct DM2_V1_RuntimeMacWallButtonReceipt {
     int valid;

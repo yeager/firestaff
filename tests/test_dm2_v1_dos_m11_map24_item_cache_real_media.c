@@ -378,7 +378,8 @@ int main(void)
     if (M11_GameView_HandlePointerButton(&view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
-        hero_after.cur_hp != 948 || hero_after.max_hp != 830 ||
+        /* A potion stops at full health (c_hero.cpp:3319-3331). */
+        hero_after.cur_hp != 830 || hero_after.max_hp != 830 ||
         hero_after.cur_mp != hero_before.cur_mp ||
         hero_after.cur_stamina != hero_before.cur_stamina ||
         hero_after.first_item != hero_before.first_item ||

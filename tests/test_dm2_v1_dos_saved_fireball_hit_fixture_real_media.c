@@ -85,6 +85,15 @@ int main(void)
     candidate->party.hero[3].skill[0][3] = 65536;
     candidate->party.hero[3].curMP = 999;
     candidate->party.hero[3].maxMP = 999;
+    /* A fireball keeps to the caster's side of the corridor.  The creature
+     * stands on the other one, so the caster changes places. */
+    {
+        const int place = candidate->party.hero[3].partypos & 3;
+        for (int i = 0; i < 3; ++i)
+            if ((candidate->party.hero[i].partypos & 3) == ((place + 2) & 3))
+                candidate->party.hero[i].partypos = (int8_t)place;
+        candidate->party.hero[3].partypos = (int8_t)((place + 2) & 3);
+    }
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
     stage = 3;
     dm2_v1_runtime_set_position(34, 5, 5, 3);
@@ -99,8 +108,8 @@ int main(void)
     stage = 5;
     REQUIRE(dm2_v1_runtime_creature_record_receipt(target, &before) &&
         before.valid && before.caii_slot != 255 && before.hp == 200);
-    REQUIRE(dm2_v1_runtime_schedule_creature_at(34, 4, 5, &schedule) &&
-        schedule.valid && schedule.enqueued);
+    /* The creature thinks only after the hit: one that thinks earlier may
+     * step out of the way. */
     for (int tick = 0; tick < 8; ++tick) {
         dm2_v1_runtime_tick();
         dm2_v1_runtime_last_missile_impact_receipt(&impact);
@@ -121,6 +130,8 @@ int main(void)
         after.pending_damage >= impact.damage_amount);
     pending = after.pending_damage;
     stage = 6;
+    REQUIRE(dm2_v1_runtime_schedule_creature_at(34, 4, 5, &schedule) &&
+        schedule.valid && schedule.enqueued);
     for (int tick = 0; tick < 32; ++tick) {
         dm2_v1_runtime_tick();
         memset(&after, 0, sizeof(after));

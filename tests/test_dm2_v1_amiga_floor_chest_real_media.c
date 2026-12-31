@@ -114,7 +114,8 @@ int main(void)
         for (int x = 0; x < 224; ++x)
             if (dm2_v1_runtime_route_viewport_click(x, y, &click) &&
                 click.accepted && click.target_kind == 1u &&
-                (((uint16_t)click.object_id & 0x3fffu) == 0x2401u)) {
+                (((uint16_t)click.object_id & 0x3fffu) == 0x2401u) &&
+                dm2_v1_runtime_floor_click_hits_chest_opening()) {
                 click_x = x;
                 click_y = y;
                 break;
@@ -140,10 +141,10 @@ int main(void)
     M11_GameView_Draw(&view, pixels, 320, 200);
     stage = 7;
     if (!view.dm2LastRuntimeFrameAccepted ||
-        !dm2_v1_runtime_route_viewport_click(75, 145, &click) ||
+        !dm2_v1_runtime_route_viewport_click(click_x, click_y, &click) ||
         !click.accepted || click.target_kind != 1u ||
         (((uint16_t)click.object_id & 0x3fffu) != 0x2401u) ||
-        M11_GameView_HandlePointerButton(&view, 75, 145,
+        M11_GameView_HandlePointerButton(&view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||

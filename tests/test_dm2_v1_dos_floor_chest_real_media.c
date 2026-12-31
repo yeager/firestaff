@@ -8,14 +8,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int find_chest_click(int *out_x, int *out_y)
+/* opening: 1 = the lid or the inside, 0 = the rest of the chest. */
+static int find_chest_click(int opening, int *out_x, int *out_y)
 {
     DM2_V1_RuntimeViewportClickReceipt hit;
     for (int y = 40; y < 176; ++y)
         for (int x = 0; x < 224; ++x)
             if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
                 hit.accepted && hit.target_kind == 1u &&
-                (uint16_t)hit.object_id == 0xe404u) {
+                (uint16_t)hit.object_id == 0xe404u &&
+                dm2_v1_runtime_floor_click_hits_chest_opening() == opening) {
                 *out_x = x;
                 *out_y = y;
                 return 1;
@@ -88,7 +90,7 @@ int main(void)
     view.dm2State.party_y = 6;
     view.dm2State.party_dir = 3;
     M11_GameView_Draw(&view, frame, 320, 200);
-    if (!find_chest_click(&click_x, &click_y) ||
+    if (!find_chest_click(1, &click_x, &click_y) ||
         M11_GameView_HandlePointerButton(&view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         (raw_chest[4] & 1u) == 0u ||
@@ -100,7 +102,7 @@ int main(void)
     (void)M11_GameView_HandlePointerButtonRelease(&view, click_x, click_y,
         DM1_V1_MOUSE_MASK_LEFT_PC34);
     M11_GameView_Draw(&view, frame, 320, 200);
-    if (!find_chest_click(&click_x, &click_y) ||
+    if (!find_chest_click(1, &click_x, &click_y) ||
         M11_GameView_HandlePointerButton(&view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != tail ||
@@ -124,7 +126,7 @@ int main(void)
     (void)M11_GameView_HandlePointerButtonRelease(&view, click_x, click_y,
         DM1_V1_MOUSE_MASK_LEFT_PC34);
     M11_GameView_Draw(&view, frame, 320, 200);
-    if (!find_chest_click(&click_x, &click_y) ||
+    if (!find_chest_click(1, &click_x, &click_y) ||
         M11_GameView_HandlePointerButton(&view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
@@ -137,8 +139,24 @@ int main(void)
         memcmp(dm2_v1_record_pool_address(pools, predecessor),
                raw_predecessor, 2u) != 0)
         goto fail;
+    /* SKULLWIN/c_events.cpp:896-900: beside the inside of the open chest the
+     * lid closes, and beside the lid of the closed one it is picked up. */
+    for (stage = 4; stage < 6; ++stage) {
+        (void)M11_GameView_HandlePointerButtonRelease(&view, click_x, click_y,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
+        M11_GameView_Draw(&view, frame, 320, 200);
+        if (!find_chest_click(0, &click_x, &click_y) ||
+            M11_GameView_HandlePointerButton(&view, click_x, click_y,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            (raw_chest[4] & 1u) != 0u ||
+            (dm2_v1_runtime_get_leader_hand_object() & 0x3fffu) !=
+                (stage == 4 ? 0x3fffu : 0x2404u) ||
+            dm2_v1_dungeon_read_record_u16(dungeon, raw_chest + 2) != child ||
+            memcmp(pool_chest, raw_chest, 8u) != 0)
+            goto fail;
+    }
     M11_GameView_Shutdown(&view);
-    puts("PASS: original DOS floor chest opens, withdraws and reinserts child");
+    puts("PASS: original DOS floor chest opens, gives, takes, closes and is lifted");
     return 0;
 fail:
     fprintf(stderr, "FAIL: original DOS floor chest stage=%d click=%d,%d\n",

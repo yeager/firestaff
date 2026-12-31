@@ -23,6 +23,7 @@
 - Weapons and other items keep appearing in long games of Dungeon Master II. New ones stopped coming once all of the game's item slots were in use.
 - The party in Dungeon Master II walks at the original pace. It used to walk twice as fast. A heavily loaded party is slower, and a key pressed a moment too early is kept.
 - The Spell Reflector spell in Dungeon Master II works on an empty square.
+- Chests in Dungeon Master II work as in the original. A chest on the floor opens at its lock, closes again and can be picked up, and an open chest in the hand can be used without opening the champion sheet.
 - Thrown items in Dungeon Master II hit a little harder, as in the original, spells fly the way the caster faces, and an item can be thrown through the whole view beside a door.
 - Auras of strength, wisdom, dexterity and vitality in Dungeon Master II last until they run out instead of working once, and a champion who faces another way than the party strikes that way.
 - Combat in Dungeon Master II follows the original's rules for luck, armor, wounds, poison, thrown items, arrows and spells. Creatures cry out when hurt, and sounds are heard from as far away as in the original.

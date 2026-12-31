@@ -97,7 +97,9 @@ int main(void)
     else candidate->party.hero[0].food = 0;
     stage = 2;
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
-        !dm2_v1_runtime_activate_action_hand(0, 0) ||
+        /* What the hero holds decides which hand can act (c_input.cpp:161). */
+        (!dm2_v1_runtime_activate_action_hand(0, 0) &&
+         !dm2_v1_runtime_activate_action_hand(0, 1)) ||
         dm2_v1_runtime_get_leader_hand_object() != chosen ||
         !dm2_v1_runtime_get_source_hero_state(0, &before) ||
         !dm2_v1_runtime_live_missile_selector_context(

@@ -611,8 +611,8 @@ static int verify_missing_key(const char *archive)
                 map = m; x = xx; y = yy; dir = facing;
             }
     if (selected == 0xffffu) goto done;
-    /* The original dungeon can have no spare DB10 slots. Mark one ground
-     * item recyclable in the fixture, preserving its source ownership. */
+    /* The pool has free records, so an item on another level stays where it
+     * is even when the recycler could take it (c_record.cpp:544-1074). */
     {
         int prepared = 0;
         for (int m = 0; m < dungeon->level_count && !prepared; ++m) {
@@ -672,9 +672,12 @@ static int verify_missing_key(const char *archive)
                     dungeon, selected, NULL, NULL, NULL);
                 ok = result && action.accepted && raw &&
                     !(dm2_v1_dungeon_read_record_u16(dungeon, raw + 4) & 4u) &&
-                    dm2_v1_runtime_get_leader_hand_object() == (recycled & 0x3fffu) &&
+                    (dm2_v1_runtime_get_leader_hand_object() & 0x3c00u) ==
+                        (recycled & 0x3c00u) &&
+                    dm2_v1_runtime_get_leader_hand_object() !=
+                        (recycled & 0x3fffu) &&
                     (uint16_t)dm2_v1_dungeon_get_first_thing(
-                        dungeon, recycle_map, recycle_x, recycle_y) != recycled;
+                        dungeon, recycle_map, recycle_x, recycle_y) == recycled;
                 goto done;
             }
         }
@@ -755,6 +758,11 @@ int main(void)
                 goto done;
             }
         }
+        /* A click belongs to the coming turn of the main loop, after that
+         * turn's timers, and the release timer is one tick later
+         * (SKULLWIN/startend.cpp:831-880), so the button is down for one
+         * whole tick. */
+        dm2_v1_runtime_tick();
         dm2_v1_runtime_tick();
         {
             DM2_V1_RuntimeDoorRenderReceipt door = {0};
@@ -762,7 +770,7 @@ int main(void)
             if (!dm2_v1_runtime_last_door_render_receipt(&door) ||
                 door.door_button_state) goto done;
         }
-        for (int tick = 1; tick < 12; ++tick) dm2_v1_runtime_tick();
+        for (int tick = 2; tick < 12; ++tick) dm2_v1_runtime_tick();
         passed = (dm2_v1_dungeon_get_tile_raw(dungeon, 7, 12, 4) & 7) != (raw & 7);
         if (passed && (!verify_wall_control(&view, dungeon, frame, 0x18u) ||
                        !verify_wall_control(&view, dungeon, frame, 0x17u) ||

@@ -482,6 +482,7 @@ struct DM2_V1_RuntimeState {
     uint16_t source_floor_click_pixels[DM2_V1_FLOOR_CLICK_GROUP_COUNT]
         [DM2_VP_WIDTH * DM2_VP_HEIGHT];
     DM2_V1_ViewportClickTarget source_floor_click_selection;
+    int source_floor_click_x, source_floor_click_y;
     int source_floor_click_selection_valid;
     /* Items on tables in the last frame, for picking them up. */
     struct {
@@ -11049,6 +11050,7 @@ static int dm2_runtime_think_body(
 
             memset(&ccm_receipt, 0, sizeof(ccm_receipt));
             {
+                const uint8_t caii_index = rec[5];
                 int ccm_result = dm2_v1_ccm_message_loop(
                     &rt->record_pools,
                     &rt->caii,
@@ -11082,6 +11084,9 @@ static int dm2_runtime_think_body(
                     dm2_runtime_ccm_new_command, &goal_context,
                     dm2_runtime_ccm_proceed_walking, &goal_context,
                     &ccm_receipt);
+                if (ccm_receipt.init_01a3_runs != 0)
+                    dm2_runtime_mind_store(caii_index,
+                                           (int16_t)creature_record);
                 rt->last_ccm_receipt = ccm_receipt;
                 rt->ccm_receipt_valid = 1;
                 if (ccm_result == 1 && ccm_receipt.valid) {
@@ -24907,6 +24912,8 @@ int dm2_v1_runtime_route_viewport_click(
              * this c_rwbb zone. The selection remains frame-owned until
              * the synchronous pickup transaction consumes it. */
             g_dm2_runtime.source_floor_click_selection = *floor;
+            g_dm2_runtime.source_floor_click_x = local_x;
+            g_dm2_runtime.source_floor_click_y = local_y;
             g_dm2_runtime.source_floor_click_selection_valid = 1;
             receipt.valid = 1;
             receipt.accepted = 1;
@@ -29467,6 +29474,9 @@ void dm2_v1_runtime_set_position(int level, int x, int y, int dir) {
     gs->current_level = level;
     gs->party_x = x;
     gs->party_y = y;
+    /* The champions turn with the party once a session runs. */
+    if (rt->boot->source_game_load_session_ready)
+        dm2_runtime_rotate_squad(rt, gs, dir & 3);
     gs->party_dir = dir & 3;
     rt->dungeon_level = level;
     rt->view_dir = gs->party_dir;
@@ -30248,6 +30258,17 @@ static void dm2_runtime_mouth_done(DM2_V1_Hero *hero)
     hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x3800u);
 }
 
+static uint16_t dm2_runtime_item_word(DM2_V1_RuntimeState *rt, uint16_t item,
+                                      uint8_t field);
+
+static int dm2_runtime_bonus_wears_off(
+    const DM2_V1_ProcessItemBonusReceipt *bonus)
+{
+    for (int i = 0; i < DM2_V1_NUM_SKILL_SLOTS; ++i)
+        if (bonus->sbonus_delta[i] != 0) return 1;
+    return bonus->walkspeed_delta != 0;
+}
+
 int dm2_v1_runtime_consume_food_from_leader_hand(void)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -30342,12 +30363,28 @@ int dm2_v1_runtime_consume_food_from_leader_hand(void)
         /* SKWINDOS/dm2byf.cpp:7240 marks the source hero HUD dirty after
          * consumption. The cursor-hand path does not set the slot flag. */
         dm2_runtime_mouth_done(hero);
-        /* c_item::PROCESS_ITEM_BONUS treats slots >= 0x1e as non-equipment
-         * uses while retaining the mode-2 weight refresh. */
+        /* PLAYER_CONSUME_OBJECT passes slot -1, which lets the item's
+         * bonuses through in mode 2 (SKULLWIN/c_item.cpp:59-230). */
         if (!dm2_v1_process_source_item_bonus_for_timer(
-                hero, (int16_t)hero_index, item, 0x1e, 2,
+                hero, (int16_t)hero_index, item, -1, 2,
                 &rt->record_pools, loader, &bonus_receipt)) {
             goto rollback;
+        }
+        if (dm2_runtime_bonus_wears_off(&bonus_receipt)) {
+            /* c_item.cpp:208-225: timer 0x0e takes the skill and speed
+             * bonuses away again after item word 0x13 ticks. */
+            DM2_V1_SourceTimer timer;
+            memset(&timer, 0, sizeof(timer));
+            timer.ticks_and_map = ((uint32_t)rt->dungeon_level << 24) |
+                ((rt->tick_count + dm2_runtime_item_word(rt, item, 0x13)) &
+                 DM2_V1_SOURCE_TIMER_TICK_MASK);
+            timer.type = DM2_V1_TIMER_PROCESS_0E;
+            timer.actor = (uint8_t)hero_index;
+            timer.value_a = (int16_t)db_type;
+            timer.value_b = (int16_t)cls2;
+            if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue,
+                    &timer, NULL, NULL) != DM2_V1_SOURCE_TIMER_OK)
+                goto rollback;
         }
         if (!dm2_v1_record_pool_dealloc_record(
                 &rt->record_pools, (int16_t)item)) {
@@ -31995,6 +32032,68 @@ int dm2_v1_runtime_floor_object_is_chest(uint16_t object)
 static int dm2_runtime_projectile_query_word(
     int record_link, int word_index, void *userdata);
 
+/* SKULLWIN/c_events.cpp:816-870 (DM2_events_32cb_03a6): after the whole chest,
+ * the original draws a second picture and tests the pointer against it. On a
+ * closed chest that is the lid (field 0x48), on an open one the inside (0x44).
+ * The fields come from SKWINSPX/src/v4/kskval1.h:48, _4976_4380. */
+static int dm2_runtime_floor_chest_part_hit(
+    DM2_V1_RuntimeState *rt, uint16_t chest, uint8_t cls2, uint8_t field)
+{
+    const DM2_V1_StaticObjectSourcePlan *plan =
+        dm2_runtime_g1_static_object_source_plan_for_object(rt, chest);
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(rt->boot);
+    DM2_V1_QueryGdatSummaryImageReceipt image;
+    DM2_V1_SourceImageRender part;
+    uint8_t *pixels = NULL;
+    uint16_t offset = 0u;
+    int width = 0, height = 0, stride = 0, x, y, hit = 0;
+    if (!plan || !loader ||
+        !dm2_v1_query_gdat_summary_image_receipt(
+            loader, 0x14, cls2, field, &image) || !image.accepted) return 0;
+    if (!dm2_v1_asset_load_image_offset(loader, 0x14, 0xfe, field, &offset))
+        offset = 0u;
+    memset(&part, 0, sizeof(part));
+    if (!dm2_runtime_place_source_picture(loader, &image, 0x14, cls2, field,
+            (uint16_t)(plan->clip_rect_id | 0x8000u), 0,
+            plan->stretch_factor64,
+            image.metadata.query_offset_x + plan->slot_x_offset +
+                (int8_t)(offset >> 8),
+            image.metadata.query_offset_y + plan->slot_y_offset +
+                (int8_t)offset,
+            plan->flip_mirror, plan->y_distance, &part)) return 0;
+    x = rt->source_floor_click_x - part.dst_rect.x;
+    y = rt->source_floor_click_y - part.dst_rect.y;
+    if (x < 0 || y < 0 || x >= part.dst_rect.w || y >= part.dst_rect.h ||
+        dm2_v1_boot_gdat_image_asset_fetch(rt->boot, 0x14, cls2, field,
+            &pixels, &width, &height, &stride) != 0 || !pixels) return 0;
+    if (part.mirror_flip & 1) x = part.dst_rect.w - 1 - x;
+    x = part.src_rect.x + x * part.src_rect.w / part.dst_rect.w;
+    y = part.src_rect.y + y * part.src_rect.h / part.dst_rect.h;
+    if (x >= 0 && y >= 0 && x < width && y < height)
+        hit = pixels[y * stride + x] != 10u; /* DRAW_ITEM color key */
+    dm2_v1_boot_gdat_image_asset_free(pixels);
+    return hit;
+}
+
+int dm2_v1_runtime_floor_click_hits_chest_opening(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const uint8_t *chest;
+    DM2_V1_SkprojectQueryCls2Receipt receipt;
+    uint8_t cls2;
+    uint16_t object;
+    if (!rt->boot || !rt->source_floor_click_selection_valid ||
+        !rt->record_pools_valid) return 0;
+    object = (uint16_t)rt->source_floor_click_selection.object_id;
+    if (!dm2_v1_runtime_floor_object_is_chest(object) ||
+        !(chest = dm2_v1_record_pool_address(
+              &rt->record_pools, (int16_t)object)) ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            object, &rt->record_pools, &cls2, &receipt)) return 0;
+    return dm2_runtime_floor_chest_part_hit(
+        rt, object, cls2, (chest[4] & 1u) ? 0x44 : 0x48);
+}
+
 int dm2_v1_runtime_click_floor_chest(int target_index)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -32067,6 +32166,8 @@ int dm2_v1_runtime_click_floor_chest(int target_index)
         /* SPX v4 skcore.cpp:3475-3490 returns END for a held hit on a
          * closed chest; _121e_03ae then tries floor-cell placement. */
         if (!(pool_chest[4] & 1u)) return -2;
+        if (!dm2_runtime_floor_chest_part_hit(
+                rt, (uint16_t)target->object_id, cls2, 0x44)) return -2;
         if (((uint16_t)dm2_runtime_projectile_query_word(
                  (uint16_t)held, 4, rt) & 0x8000u) != 0u) return -2;
         if (!dm2_runtime_record_chain_mirrors_complete(
@@ -32139,11 +32240,20 @@ int dm2_v1_runtime_click_floor_chest(int target_index)
         rt->session_snapshot.original_leader_hand_object = 0xffffu;
         goto accepted;
     }
-    /* SPX v4 skcore.cpp:3414-3491 opens a closed DB9 chest on the first
-     * opaque empty-hand click. Container::IsOpened is byte 4 bit 0. */
+    /* SKULLWIN/c_events.cpp:896-917: the lid opens a closed chest, the rest
+     * of it is picked up. On an open chest the inside gives the last thing
+     * and the rest closes the lid. Container::IsOpened is byte 4 bit 0. */
     if (!(pool_chest[4] & 1u)) {
+        if (!dm2_runtime_floor_chest_part_hit(
+                rt, (uint16_t)target->object_id, cls2, 0x48)) return 0;
         pool_chest[4] |= 1u;
         raw_chest[4] |= 1u;
+        goto accepted;
+    }
+    if (!dm2_runtime_floor_chest_part_hit(
+            rt, (uint16_t)target->object_id, cls2, 0x44)) {
+        pool_chest[4] &= (uint8_t)~1u;
+        raw_chest[4] &= (uint8_t)~1u;
         goto accepted;
     }
     original_head = dm2_runtime_record_rd16(rt, pool_chest + 2);

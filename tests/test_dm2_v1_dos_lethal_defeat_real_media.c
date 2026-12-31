@@ -313,7 +313,9 @@ int main(void)
             dm2_v1_runtime_get_champion_inventory_object(0u, 0u) == 0x2000u ||
             dm2_v1_runtime_get_source_leader_champion_index() == 0 ||
             !dm2_v1_runtime_last_defeat_receipt(&receipt) ||
-            receipt.death_record != 0xffffu) goto done;
+            /* With no free record the recycler gives one from another
+             * level (c_record.cpp:544-1074), so the bones do appear. */
+            (receipt.death_record & 0x3c00u) != 0x2800u) goto done;
     }
     dm2_v1_boot_startup_launch_cleanup(&launch);
     memset(&launch, 0, sizeof(launch));

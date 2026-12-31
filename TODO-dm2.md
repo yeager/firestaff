@@ -34,6 +34,10 @@ differences are item 11. Most important first:
    Amiga and FM Towns editions"), but only the first maps have been played
    there. Their puzzles and endings were triggered one by one, not reached by
    walking. FM Towns has its own puzzles on several levels.
+   A scripted search reaches Dragoth's level there too, but not by ordinary play.
+   The Amiga tests of held things at chests and the tests of chests and coin
+   boxes in saved DOS games still name records by number and need the same correction as
+   `test_dm2_v1_dos_saved_floor_chest_real_media`.
    `test_dm2_v1_mac_m11_new_game_real_media` still checks an older Macintosh
    status panel layout and fails with retail media.
 3. Play the French and JewelCase editions further. Only New Game, steps,

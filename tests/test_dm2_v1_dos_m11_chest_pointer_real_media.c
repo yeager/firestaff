@@ -96,6 +96,9 @@ int main(void)
         int tx, ty;
         if (!chest_zone_center(slot, &tx, &ty)) goto done;
         stage = 4 + (int)slot;
+        /* SKULLWIN/c_events.cpp:45-65: the slots belong to the hand that
+         * holds the chest, with or without an open champion sheet. */
+        view.inventoryPanelActive = (slot & 1u) == 0u;
         if (M11_GameView_HandlePointerButton(&view, tx, ty,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||

@@ -119,7 +119,8 @@ int main(void)
         !dm2_v1_runtime_get_enchant_timer(0, &timer) ||
         timer.type != 0x48u || timer.actor != 1u || timer.value_a != 12 ||
         dm2_v1_source_timer_tick(&timer) !=
-            ((uint32_t)(tick + 144) & DM2_V1_SOURCE_TIMER_TICK_MASK) ||
+            /* Commands of a turn count from its own tick, one ahead. */
+            ((uint32_t)(tick + 1 + 144) & DM2_V1_SOURCE_TIMER_TICK_MASK) ||
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
         snapshot.original_leader_hand_object != flask) goto done;
     memcpy(&snapshot_hero, snapshot.original_champion_records[0],

@@ -1,3 +1,28 @@
+## Chests, food and creature memory (2026-12)
+
+- An open chest in the hand can be used without the champion sheet. The slots
+  belong to the hand that holds the chest (`c_events.cpp:45-65`); Firestaff
+  took clicks there only while the sheet was open.
+- A chest on the floor opens at its lid lock only (picture 0x48), and the rest
+  of it is picked up. On an open chest the inside (0x44) gives or takes a
+  thing, and the rest closes the lid (`c_events.cpp:816-917`). Before, a click
+  anywhere opened it, so a chest on the floor could never be lifted or closed.
+  Played with pointer clicks in the PC, Macintosh, Amiga and FM Towns editions:
+  open, put in, take out, close, lift. The coin box was filled and emptied in
+  the PC and FM Towns editions.
+- Differences 65-67 of the comparison with the DOS program: a champion's place
+  relative to the party rounds down (`_2c1d_0300`), the bonus of eaten food is
+  taken back by its own timer (type 0x0e), and a creature's found path is stored
+  once per round of thinking. A diagnostic version matched 65 recordings;
+  this version itself has not been measured side by side.
+- `dm2_v1_runtime_set_position` turns the champions with the party.
+- Tests that expected older behaviour or fixed record numbers were corrected:
+  door button, reflector, saved fireball, wall ornament phases, potion aura,
+  lethal defeat, item cache, consumables and the DOS floor chests.
+- A scripted search that triggers everything within reach, with endless health,
+  gets to Dragoth's level (map 38) in the PC and FM Towns editions. It shows
+  that no puzzle blocks the way. It is not ordinary play.
+
 ## Spells and throws at creatures (2026-12)
 
 Differences 60-64 of the comparison with the DOS program. A diagnostic version

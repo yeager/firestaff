@@ -63438,6 +63438,23 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 }
             }
             if (dm2_v1_boot_uses_pc_interface(profile)) {
+                /* SKULLWIN/c_events.cpp:45-65 CLICK_ITEM_SLOT: slots 30 and
+                 * up belong to the hand that holds the open container, so
+                 * the chest is usable without an open champion sheet. */
+                DM2_V1_ClickItemSlotReceipt chest;
+                int slot = -1;
+                if (m11_dm2_dos_inventory_slot_at_pointer(
+                        profile, x, y, buttonMask, &slot) && slot >= 38) {
+                    memset(&chest, 0, sizeof(chest));
+                    if (!dm2_v1_runtime_click_item_slot((int16_t)slot,
+                                                        &chest) ||
+                        !chest.handled || !chest.item_swapped)
+                        return M11_GAME_INPUT_IGNORED;
+                    m11_sync_dm2_state_from_runtime(state);
+                    return M11_GAME_INPUT_REDRAW;
+                }
+            }
+            if (dm2_v1_boot_uses_pc_interface(profile)) {
                 int changed;
                 if (m11_dm2_dos_status_box_click(x, y, buttonMask,
                                                  &changed)) {

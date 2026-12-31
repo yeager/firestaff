@@ -45,7 +45,8 @@ static int chest_pixel(int *out_x, int *out_y)
         for (int x = 0; x < 224; ++x)
             if (dm2_v1_runtime_route_viewport_click(x, y, &click) &&
                 click.accepted && click.target_kind == 1u &&
-                (((uint16_t)click.object_id & 0x3fffu) == 0x2401u)) {
+                (((uint16_t)click.object_id & 0x3fffu) == 0x2401u) &&
+                dm2_v1_runtime_floor_click_hits_chest_opening()) {
                 *out_x = x;
                 *out_y = y;
                 return 1;

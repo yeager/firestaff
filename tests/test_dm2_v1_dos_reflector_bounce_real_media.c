@@ -79,17 +79,29 @@ int main(void)
         energy_before = record[4];
     }
     {
-        int record_dir = (fireball.missile_record >> 14) & 3;
-        int reflected_dir = ((before.direction & 1) != (record_dir & 1))
+        /* The quarter that the caster's own place gave it. */
+        int record_dir = -1;
+        int16_t cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
+            dungeon, 34, 5, 5);
+        for (int budget = 0; budget < 256 && record_dir < 0 &&
+             cursor != DM2_V1_RECORD_HANDLE_NULL &&
+             cursor != DM2_V1_RECORD_HANDLE_END; ++budget) {
+            if ((((uint16_t)cursor ^ (uint16_t)fireball.missile_record) &
+                 0x3fffu) == 0u)
+                record_dir = (int)((uint16_t)cursor >> 14);
+            REQUIRE(dm2_v1_record_pool_next_link(pools, cursor, &cursor));
+        }
+        REQUIRE(record_dir >= 0);
+        const int reflected_dir = ((before.direction & 1) != (record_dir & 1))
             ? (record_dir + 1) & 3 : (record_dir + 3) & 3;
         expected_handle = (fireball.missile_record & 0x3fff) |
             (reflected_dir << 14);
     }
     {
         DM2_V1_SourceTimer occupied = {0};
-        /* A strengthened imported-queue fixture keeps the old slot occupied
-         * when the projectile timer is popped. This models a slot claimed
-         * by other source work before the continuation is queued. */
+        /* Another timer that asks for the projectile's slot gets one of its
+         * own, because no two live timers share a slot. The projectile then
+         * keeps its slot from step to step. */
         occupied.type = DM2_V1_TIMER_UPDATE_WEATHER;
         occupied.ticks_and_map = (34u << 24) |
             (((uint32_t)dm2_v1_runtime_get_tick_count() + 1000u) &
@@ -104,7 +116,7 @@ int main(void)
         if (after.valid && after.direction ==
             (uint8_t)((before.direction + 2) & 3)) break;
     }
-    REQUIRE(after.timer_index != before.timer_index);
+    REQUIRE(after.timer_index == before.timer_index);
     REQUIRE(after.valid && after.map_index == 34 && after.map_x == 5 &&
             after.map_y == 5 && after.direction == (uint8_t)((before.direction + 2) & 3) &&
             dm2_v1_runtime_creature_record_receipt(target, &creature_after) &&
@@ -133,19 +145,17 @@ int main(void)
         uint16_t slots[DM2_V1_SOURCE_TIMER_MAX];
         size_t count = dm2_v1_runtime_copy_source_timers(
             timers, slots, DM2_V1_SOURCE_TIMER_MAX);
-        int old_owners = 0, new_owners = 0, sentinel = 0, raw_size = 0;
+        int owners = 0, sentinel = 0, raw_size = 0;
         const uint8_t *raw = dm2_v1_dungeon_get_thing_record(
             dungeon, (uint16_t)expected_handle, NULL, NULL, &raw_size);
         const uint8_t *record = dm2_v1_record_pool_address(
             pools, (int16_t)expected_handle);
         for (size_t i = 0; i < count; ++i) {
-            if (slots[i] == before.timer_index) {
-                ++old_owners;
-                if (timers[i].type == DM2_V1_TIMER_UPDATE_WEATHER) ++sentinel;
-            }
-            if (slots[i] == after.timer_index) ++new_owners;
+            if (slots[i] == after.timer_index) ++owners;
+            if (timers[i].type == DM2_V1_TIMER_UPDATE_WEATHER &&
+                slots[i] != after.timer_index) ++sentinel;
         }
-        REQUIRE(old_owners == 1 && sentinel == 1 && new_owners == 1 &&
+        REQUIRE(owners == 1 && sentinel >= 1 &&
             record && (uint16_t)(record[6] | ((uint16_t)record[7] << 8)) ==
                 after.timer_index &&
             (!raw || (raw_size >= 8 &&
