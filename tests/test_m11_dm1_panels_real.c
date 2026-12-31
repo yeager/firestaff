@@ -157,6 +157,58 @@ static int check_fireball(void)
     return 0;
 }
 
+/* F0355 opens a page with the champion's portrait in the status box, the
+ * outline of every empty body slot, FOOD and WATER or the chest or scroll of
+ * the action hand, and hatches the movement arrows. */
+static int check_inventory(void)
+{
+    struct ChampionState_Compat *hero = &game.world.party.champions[1];
+    int i, x, y, inked, arrows, shown = 0;
+    unsigned healthy, look;
+    for (i = 0; i < 2; ++i) hero->inventory[i] = THING_NONE;
+    hero->wounds = 0;
+    hero->food = hero->water = 1000;
+    if (game.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&game);
+    M11_GameView_Draw(&game, frame, 320, 200);
+    arrows = drawn(224, 124, 96, 45);
+    click(69 + 50, 15);
+    M11_GameView_Draw(&game, frame, 320, 200);
+    for (y = 0; y < 29; ++y)
+        for (x = 0; x < 32; ++x) {
+            const int pair = hero->portraitBitmap[y * 16 + x / 2];
+            shown += (frame[y * 320 + 69 + 7 + x] & 15) ==
+                ((x & 1) ? (pair & 15) : (pair >> 4));
+        }
+    for (y = 53, healthy = 0; y < 69; ++y)
+        for (x = 6; x < 22; ++x) healthy = healthy * 3 + frame[(33 + y) * 320 + x];
+    for (x = 113, inked = 0; x < 160; ++x) inked += (frame[(33 + 71) * 320 + x] & 15) == 5;
+    if (!game.inventoryPanelActive || shown != 32 * 29 || inked < 40 ||
+        drawn(224, 124, 96, 45) * 3 > arrows * 2) {
+        fprintf(stderr, "FAIL: page: portrait %d food %d arrows %d of %d\n", shown, inked,
+                drawn(224, 124, 96, 45), arrows);
+        return 0;
+    }
+    hero->wounds = 1;
+    M11_GameView_Draw(&game, frame, 320, 200);
+    for (y = 53, look = 0; y < 69; ++y)
+        for (x = 6; x < 22; ++x) look = look * 3 + frame[(33 + y) * 320 + x];
+    hero->wounds = 0;
+    click(69 + 50, 15);
+    if (look == healthy || game.inventoryPanelActive) {
+        fputs("FAIL: the wounded hand looks healthy\n", stderr);
+        return 0;
+    }
+    hero->inventory[CHAMPION_SLOT_ACTION_HAND] = (unsigned short)(THING_TYPE_CONTAINER << 10);
+    click(69 + 50, 15);
+    if (game.v1OpenChestThing != hero->inventory[CHAMPION_SLOT_ACTION_HAND]) {
+        fputs("FAIL: the chest in the hand did not open\n", stderr);
+        return 0;
+    }
+    click(69 + 50, 15);
+    hero->inventory[CHAMPION_SLOT_ACTION_HAND] = THING_NONE;
+    return 1;
+}
+
 /* PANEL.C F0349: a meal stops the game for four mouth pictures of eight
  * VBlanks each, and the swallow follows the last one. */
 static int check_meal(void)
@@ -246,7 +298,8 @@ int main(int argc, char **argv)
         snprintf(save, sizeof(save), "%s::%s", archive, argv[2]);
         ok = check_save(save);
     } else if (ok) {
-        ok = check_panels() && check_fireball() && check_meal();
+        ok = check_panels() && check_fireball() && check_inventory() &&
+            check_meal();
     }
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS: DM1 panels");

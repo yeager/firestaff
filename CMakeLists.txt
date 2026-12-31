@@ -16767,6 +16767,20 @@ if(BUILD_TESTING)
             LABELS "dm1;real-media;hud;skip-safe")
     endforeach()
 
+    foreach(panel_edition
+            "atari12_de;2bdc5f431f84c0ece738f54dbd787c3b;Atari-ST_DE_Version-12"
+            "atari13_fr;0d7af44dd14f383464288abdcec76afc;Atari-ST_FR_Version-13")
+        list(GET panel_edition 0 panel_name)
+        list(GET panel_edition 1 panel_md5)
+        list(GET panel_edition 2 panel_archive)
+        add_test(NAME m11_dm1_${panel_name}_panels_real
+            COMMAND test_m11_dm1_panels_real ${panel_md5})
+        set_tests_properties(m11_dm1_${panel_name}_panels_real PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 180
+            ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_${panel_archive}.zip"
+            LABELS "dm1;real-media;hud;skip-safe")
+    endforeach()
+
     add_executable(test_m11_dm1_loss_screens_real
         tests/test_m11_dm1_loss_screens_real.c)
     target_link_libraries(test_m11_dm1_loss_screens_real PRIVATE firestaff_m11)

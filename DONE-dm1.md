@@ -1,3 +1,17 @@
+## The champion page on Atari ST and Amiga
+
+The inventory page lacked much of what PC 3.4 shows. Atari ST and Amiga 2.x
+now show FOOD and WATER (their word pictures are padded to 16 pixels, so the
+page refused them) and POISONED at its own height. Atari ST, Amiga 2.x and
+Amiga 3.6 now outline empty body slots, show wounds there, put the open
+champion's portrait in the status box, open the chest or scroll in the action
+hand at once and after the eye is released, hatch the movement arrows, and
+blank the disk, sleep and close controls while a mirror's champion is shown
+(F0291, F0292, F0347, F0354, F0355, F0456). Atari ST hatches the other half of
+the checkers (VIDEO.C F135). `m11_dm1_*_panels_real` checks this on original
+media, with Atari ST German and French added. FM Towns and Apple IIgs keep
+their own pages and were not checked.
+
 ## Eating on Atari ST, Amiga and FM Towns
 
 Eating showed each of the four mouth pictures for eight game ticks, while the

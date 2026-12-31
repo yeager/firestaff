@@ -19146,6 +19146,7 @@ static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
 /* Materializes an original PC 3.4 save from a file (bytes == NULL) or from
  * memory together with its host state. */
 static int m11_dm1_english_input_identity(const M11_GameViewState *state);
+static int m11_dm1_source_inventory(const M11_GameViewState *state);
 static int m11_read_dm1_original_pc34_save(
     const char *path, const uint8_t *bytes, size_t size,
     const struct GameWorld_Compat *startWorld,
@@ -20942,7 +20943,13 @@ static void m11_hatch_rect(unsigned char* framebuffer,
     for (yy = y; yy < y + h; ++yy) {
         int xx;
         for (xx = x; xx < x + w; ++xx) {
-            if (sourceColorPattern) {
+            if (sourceColorPattern == 2) {
+                /* VIDEO.C F135 on Atari ST keeps 0xAAAA of an even row and
+                 * 0x5555 of an odd one: the other half of the checkers. */
+                if (((xx ^ yy) & 1) != 0)
+                    m11_put_pixel(framebuffer, framebufferWidth,
+                                  framebufferHeight, xx, yy, sourceColor);
+            } else if (sourceColorPattern) {
                 /* ReDMCSB BLITFILL.C F0136 routes Amiga through the
                  * alternating G1100 rows (AreaPtSz=1), and FM Towns through
                  * F0697_HatchScreenBox/TOWNSSCR.C:53-67, whose EGB pattern is
@@ -32150,6 +32157,7 @@ static void m11_pc34_source_input_discard(void *user, struct GameWorld_Compat *w
 static int m11_resolve_pending_source_mouse(void *user,int x,int y,int buttonMask,
     struct Dm1V1QueuedCommandPc34Compat *out);
 static int m11_restore_v1_inventory_panel(M11_GameViewState *state);
+static int m11_dm1_formation_box_input(const M11_GameViewState* state);
 static int m11_finish_dm1_mouth_press(M11_GameViewState *state);
 static void m11_capture_dm1_eye_panel_owner(M11_GameViewState *state);
 static void m11_release_dm1_wall_if_front_changed(M11_GameViewState *state);
@@ -32174,7 +32182,7 @@ static int m11_inventory_champion_index(const M11_GameViewState* state)
 
 static int m11_dm1_closed_chest_slots_owned(const M11_GameViewState *state)
 {
-    return state && m11_dm1_english_input_identity(state) &&
+    return state && m11_dm1_source_inventory(state) &&
         state->dm1NormalPanel==M11_DM1_PANEL_CHEST &&
         state->dm1ClosedChestSlotsChampionOrdinal>0 &&
         state->dm1ClosedChestSlotsChampionOrdinal==state->dm1InventoryChampionOrdinal &&
@@ -37104,7 +37112,7 @@ static int m11_csb_fmtowns_spell_table_lookup(
  * the launch tick in both clocks. */
 static void m11_publish_projectile_movement_delay_pc34(M11_GameViewState* state)
 {
-    if (!m11_dm1_english_input_identity(state) ||
+    if (!m11_dm1_source_inventory(state) ||
         state->world.projectileDisabledMovementTicks != 4) return;
     state->dm1V1MovementPipeline.projectileDisabledMovementTicks =
         state->world.projectileDisabledMovementTicks;
@@ -49839,6 +49847,18 @@ static int m11_source_input_owns_ui(const M11_GameViewState *state)
         M11_GameView_Dm1OriginalFrozen(state);
 }
 
+/* The inventory rules (F0291, F0292, F0347, F0354, F0355) are the same in the
+ * PC, Atari ST and Amiga sources. The Apple IIgs and FM Towns pages have
+ * their own code. */
+static int m11_dm1_source_inventory(const M11_GameViewState *state)
+{
+    return m11_dm1_english_input_identity(state) ||
+        (state && state->active && !state->dm1IigsActive &&
+         m11_is_dm1_source_kind(state->sourceKind) && !strcmp(state->sourceId,"dm1") &&
+         (state->assetLoader.atariStDm1 || state->assetLoader.dm1Amiga36 ||
+          (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian)));
+}
+
 static int m11_dm1_english_input_identity(const M11_GameViewState *state)
 {
     return state && state->active && !state->dm1IigsActive &&
@@ -51609,7 +51629,7 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
      * in another direction. Keep the world copy in step with F0380. */
     if (beforePipeline.projectileDisabledMovementTicks &&
         state->lastDm1V1MovementPipelineResult.core.stepApplied &&
-        m11_dm1_english_input_identity(state))
+        m11_dm1_source_inventory(state))
         state->world.projectileDisabledMovementTicks = 0;
     /* CLIKMENU.C:317-323 restores StopWaiting=FALSE for blocked moves;
      * COMMAND.C's cooldown gate never dispatches F0366. Only a genuine
@@ -54231,7 +54251,9 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
          * G0411 (the leader). Preserve it across GAMEBLOCK mirror refresh. */
         state->dm1InventoryChampionOrdinal = previousPartyCount + 1;
     }
-    if (m11_dm1_english_input_identity(state) && M11_GameView_UsesDm1SourceCommandQueue(state)) {
+    if (m11_dm1_source_inventory(state) &&
+        (!m11_dm1_english_input_identity(state) ||
+         M11_GameView_UsesDm1SourceCommandQueue(state))) {
         /* REVIVE.C F0280:353 -> F0355: candidate inventory owner. */
         state->dm1InventoryChampionOrdinal = previousPartyCount + 1;
         state->dm1NormalPanel = M11_DM1_PANEL_CANDIDATE;
@@ -55149,7 +55171,7 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
         (void)csb_v1_runtime_set_candidate_champion_ordinal(
             &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime, 0);
     }
-    if (m11_dm1_english_input_identity(state)) {
+    if (m11_dm1_source_inventory(state)) {
         state->dm1InventoryChampionOrdinal = 0;
         state->dm1NormalPanel = state->dm1VisiblePanel = M11_DM1_PANEL_NONE;
     }
@@ -55526,7 +55548,7 @@ int M11_GameView_CancelMirrorCandidate(M11_GameViewState* state) {
             (void)m11_csb_spell_sync_runtime_to_legacy(state);
         }
     }
-    if (m11_dm1_english_input_identity(state)) {
+    if (m11_dm1_source_inventory(state)) {
         state->dm1InventoryChampionOrdinal = 0;
         state->dm1NormalPanel = state->dm1VisiblePanel = M11_DM1_PANEL_NONE;
     }
@@ -91761,9 +91783,9 @@ int DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(M11_GameViewState* state,
                                  state->leaderHandObjectName,
                                  sizeof(state->leaderHandObjectName));
     }
-    if (!m11_dm1_english_input_identity(state) || state->dm1VisiblePanel!=M11_DM1_PANEL_STATISTICS)
+    if (!m11_dm1_source_inventory(state) || state->dm1VisiblePanel!=M11_DM1_PANEL_STATISTICS)
         state->v1ChampionStatsPanelActive = 0;
-    if (!m11_dm1_english_input_identity(state) || state->dm1VisiblePanel!=M11_DM1_PANEL_FOOD)
+    if (!m11_dm1_source_inventory(state) || state->dm1VisiblePanel!=M11_DM1_PANEL_FOOD)
         state->v1FoodWaterPanelActive = 0;
     return 1;
 }
@@ -91781,11 +91803,11 @@ void DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(M11_GameViewState* state)
     m11_write_csb_runtime_leader_hand(state, THING_NONE);
     state->leaderHandIconIndex = -1;
     state->leaderHandObjectName[0] = '\0';
-    if (!m11_dm1_english_input_identity(state) || state->dm1VisiblePanel!=M11_DM1_PANEL_SCROLL) {
+    if (!m11_dm1_source_inventory(state) || state->dm1VisiblePanel!=M11_DM1_PANEL_SCROLL) {
         state->v1ScrollPanelActive = 0;
         state->v1ScrollPanelThing = THING_NONE;
     }
-    if (!m11_dm1_english_input_identity(state) || state->dm1VisiblePanel!=M11_DM1_PANEL_FOOD)
+    if (!m11_dm1_source_inventory(state) || state->dm1VisiblePanel!=M11_DM1_PANEL_FOOD)
         state->v1FoodWaterPanelActive = 0;
 }
 
@@ -92470,7 +92492,7 @@ int DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(M11_GameViewState* state) {
     }
     state->v1OpenChestThing = thing;
     state->dm1ClosedChestSlotsChampionOrdinal=0;
-    if (m11_dm1_english_input_identity(state) && !state->v1EyePressActive &&
+    if (m11_dm1_source_inventory(state) && !state->v1EyePressActive &&
         !state->dm1PressingMouth) {
         state->dm1NormalPanel = M11_DM1_PANEL_CHEST;
         state->dm1VisiblePanel = M11_DM1_PANEL_CHEST;
@@ -92545,7 +92567,7 @@ void DM1_V1_M11Runtime_CloseOpenChestPc34Compat(M11_GameViewState* state) {
          * ninth-and-later tail from the source list. */
         (void)m11_v1_read_open_chest_slots(state, slots);
         const int wroteSlots=m11_v1_write_open_chest_slots(state, slots);
-        if(wroteSlots && m11_dm1_english_input_identity(state)) {
+        if(wroteSlots && m11_dm1_source_inventory(state)) {
             /* CHEST.C F0334:121 (I34E): erase the occupied source slots. */
             for(int i=0;i<8;i++)state->v1OpenChestSlots[i]=THING_NONE;
             state->v1OpenChestSlotsOwner=THING_NONE;
@@ -92571,7 +92593,7 @@ static int m11_restore_v1_inventory_panel(M11_GameViewState* state) {
 
     /* PANEL.C F0347:1651-1692: F0346 candidate has first refusal;
      * G2008 is independent of the temporary G0424 FOOD overlay. */
-    if (m11_dm1_english_input_identity(state) && state->candidateMirrorPanelActive) {
+    if (m11_dm1_source_inventory(state) && state->candidateMirrorPanelActive) {
         state->dm1NormalPanel = M11_DM1_PANEL_CANDIDATE;
         state->dm1VisiblePanel = M11_DM1_PANEL_CANDIDATE;
         state->v1FoodWaterPanelActive = 0;
@@ -92613,7 +92635,7 @@ static int m11_restore_v1_inventory_panel(M11_GameViewState* state) {
         THING_GET_TYPE(action_hand) == THING_TYPE_CONTAINER) {
         (void)DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(state);
     }
-    if (m11_dm1_english_input_identity(state)) {
+    if (m11_dm1_source_inventory(state)) {
         state->dm1NormalPanel = M11_DM1_PANEL_FOOD;
         if (action_hand != THING_NONE && action_hand != THING_ENDOFLIST) {
             if (THING_GET_TYPE(action_hand) == THING_TYPE_CONTAINER)
@@ -92645,7 +92667,7 @@ static int m11_finish_v1_eye_press(M11_GameViewState* state) {
     if (!state || !state->v1EyePressActive) return 0;
     state->v1EyePressActive = 0;
     state->dm1EyeLookingIcon=0;
-    if (m11_dm1_english_input_identity(state)) {
+    if (m11_dm1_source_inventory(state)) {
         /* PANEL.C F0353:2178 blits C202 only after an actual eye release.
          * Preserve C017's embedded eye before the first press. */
         state->dm1EyeLookingIcon = M11_CSB_NATIVE_EYE_RELEASED;
@@ -92699,7 +92721,7 @@ static void m11_refresh_v1_action_hand_chest_panel(M11_GameViewState* state,
         THING_GET_TYPE(currentThing) == THING_TYPE_CONTAINER) {
         (void)DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(state);
     }
-    if(m11_dm1_english_input_identity(state))
+    if(m11_dm1_source_inventory(state))
         (void)m11_restore_v1_inventory_panel(state);
     /* F0300/F0301 mark PANEL for a changed action-hand scroll.
      * F0292 owns the redraw; do not generate a map event for other slots. */
@@ -94746,6 +94768,7 @@ static int m11_draw_dm_action_icon_cells(const M11_GameViewState* state,
             M11_GameView_ShouldHatchV1ActionIconCell(state, slot)) {
             m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
                            cellX, cellY, cellW, cellH, M11_COLOR_BLACK,
+                           state->assetLoader.atariStDm1 ? 2 :
                            state->assetLoader.dm1Amiga36 ||
                            (state->assetLoader.legacyDm1 &&
                             state->assetLoader.legacyBigEndian) ||
@@ -97316,6 +97339,13 @@ static void m11_draw_utility_panel(const M11_GameViewState* state,
     }
 }
 
+static int m11_dm1_hatch_pattern(const M11_GameViewState *state)
+{
+    if (state->assetLoader.atariStDm1) return 2;
+    return state->assetLoader.dm1Amiga36 ||
+        (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian);
+}
+
 static void m11_draw_v1_movement_arrows(const M11_GameViewState* state,
                                         unsigned char* framebuffer,
                                         int framebufferWidth,
@@ -97339,8 +97369,13 @@ static void m11_draw_v1_movement_arrows(const M11_GameViewState* state,
          * Amiga), blits C013 at its native 48-byte width and 45 rows.
          * DATA.C G0002 is inclusive (224,319,124,168). The later PC
          * C009 zone is only 87 pixels wide and cannot admit this bitmap. */
-        (void)m11_blit_panel_asset_native(state, framebuffer,
-            framebufferWidth, framebufferHeight, 13, 96, 45, 224, 124);
+        if (m11_blit_panel_asset_native(state, framebuffer,
+                framebufferWidth, framebufferHeight, 13, 96, 45, 224, 124) &&
+            state->inventoryPanelActive && m11_dm1_source_inventory(state))
+            /* INVNTORY.C F355: no movement while a page is open. */
+            m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
+                           224, 124, 96, 45, M11_COLOR_BLACK,
+                           m11_dm1_hatch_pattern(state));
         return;
     }
     if (state->dm1FmtownsStartupReceiptValid &&
@@ -97391,16 +97426,17 @@ static void m11_draw_v1_movement_arrows(const M11_GameViewState* state,
      * ReDMCSB framebuffer operation; CSB therefore keeps C013 unchanged
      * until a source-owned pressed-arrow state is available. */
     if (drewMovementPanel && state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
-        !(state->inventoryPanelActive && m11_dm1_english_input_identity(state))) {
+        !(state->inventoryPanelActive && m11_dm1_source_inventory(state))) {
         m11_draw_v1_movement_arrow_visual_feedback(
             state, framebuffer, framebufferWidth, framebufferHeight);
     }
     if (drewMovementPanel && state->inventoryPanelActive &&
-        m11_dm1_english_input_identity(state)) {
+        m11_dm1_source_inventory(state)) {
         /* ReDMCSB PANEL.C F0355:2367-2384 hatches C009 when opening
          * inventory; VIDEODRV.C F8155 preserves odd checker pixels. */
         m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
-                       arrowX, arrowY, arrowW, arrowH, M11_COLOR_BLACK, 0);
+                       arrowX, arrowY, arrowW, arrowH, M11_COLOR_BLACK,
+                       m11_dm1_hatch_pattern(state));
     }
 }
 
@@ -100721,7 +100757,7 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
      * and selected status boxes via F0292. F0623 only draws on damage.
      * Do not turn an earlier name hit into a new portrait hit, or vice
      * versa. Leave pending F0320 damage and the C12 event untouched. */
-    if (m11_dm1_english_input_identity(state)) {
+    if (m11_dm1_source_inventory(state)) {
         const int previous = state->inventoryPanelActive
             ? m11_inventory_champion_index(state) : -1;
         for (int i = 0; i < CHAMPION_MAX_PARTY; ++i) {
@@ -100774,7 +100810,7 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
     if (sameOpen) {
         state->inventoryPanelActive = 0;
         m11_csb_magic_map_open_or_change(state);
-        if (m11_dm1_english_input_identity(state)) {
+        if (m11_dm1_source_inventory(state)) {
             state->dm1VisiblePanel=M11_DM1_PANEL_NONE;
             state->dm1NormalPanel=M11_DM1_PANEL_NONE;
         }
@@ -100824,13 +100860,13 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
      * action-hand container before returning to F0380. The
      * previous chest was closed before assigning this inventory ordinal.
      * This narrow transaction does not replace candidate/scroll rendering. */
-    if ((m11_dm1_english_input_identity(state) || m11_source_is_csb(state)) &&
+    if ((m11_dm1_source_inventory(state) || m11_source_is_csb(state)) &&
         !state->candidateMirrorPanelActive &&
         THING_GET_TYPE(state->world.party.champions[championIndex]
             .inventory[CHAMPION_SLOT_ACTION_HAND]) == THING_TYPE_CONTAINER) {
         (void)DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(state);
     }
-    if (m11_dm1_english_input_identity(state))
+    if (m11_dm1_source_inventory(state))
         (void)m11_restore_v1_inventory_panel(state);
     m11_csb_magic_map_open_or_change(state);
     m11_format_champion_name(state->world.party.champions[championIndex].name,
@@ -103012,7 +103048,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
         }
     }
 
-    if (m11_dm1_english_input_identity(state)) {
+    if (m11_dm1_source_inventory(state)) {
         /* ReDMCSB CHAMDRAW.C F0292:810-812 calls PANEL.C F0354:2195-2236
          * after clearing the selected status box. C175+n is at
          * (championIndex * 69 + 7, 0), outside the inventory viewport. */
@@ -104879,6 +104915,10 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
     const M11_AssetSlot* food;
     const M11_AssetSlot* water;
     const M11_AssetSlot* poison = NULL;
+    /* Atari ST and Amiga 2.x store the words padded to 16 pixels and wider in
+     * German and French; POISONED stands at y=105 (DATA.C G0035..G0037). */
+    const int fixedBoxes = state && m11_is_dm1_source_kind(state->sourceKind) &&
+        m11_dm1_formation_box_input(state);
     int championIndex;
     int panelX = 0, panelY = 0, panelW = 0, panelH = 0;
     /* Theron's Quest has thicker bars and sets the words lower. */
@@ -104930,15 +104970,17 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
             dm1_v1_graphic_food_label_pc34(),
             dm1_v1_graphic_food_label_pc34(),
             food->loaded, food->pixels != NULL,
-            food->width, food->height, 34, 9) ||
+            food->width, food->height,
+            fixedBoxes && food->width <= 96 ? (int)food->width : 34, 9) ||
         !DM1_ChampionPanel_AssetSurfaceAccepted(
             dm1_v1_graphic_water_label_pc34(),
             dm1_v1_graphic_water_label_pc34(),
             water->loaded, water->pixels != NULL,
-            water->width, water->height, 46, 9)) {
+            water->width, water->height,
+            fixedBoxes && water->width <= 96 ? (int)water->width : 46, 9)) {
         return 1;
     }
-    {
+    if (!fixedBoxes) {
         dm1_v1_champion_panel_food_water_runtime_receipt_pc34_t receipt;
         const int panelScreenX = M11_VIEWPORT_X + panelX;
         const int panelScreenY = M11_VIEWPORT_Y + panelY;
@@ -104990,7 +105032,8 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
     if (poison) {
         M11_AssetLoader_Blit(poison, framebuffer, framebufferWidth, framebufferHeight,
                              M11_VIEWPORT_X + panelX + 32,
-                             M11_VIEWPORT_Y + panelY + 58 - (((int)poison->height + 1) / 2) + theronDown,
+                             M11_VIEWPORT_Y + panelY +
+                                 (fixedBoxes ? 53 : 58 - (((int)poison->height + 1) / 2)) + theronDown,
                              M11_COLOR_DARK_GRAY);
     }
 
@@ -105597,7 +105640,7 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
     }
 
     if (!state->showDebugHUD && showCandidatePanel &&
-        m11_dm1_english_input_identity(state)) {
+        m11_dm1_source_inventory(state)) {
         /* ReDMCSB PANEL.C F0355:2381-2384 and BLITFILL.C F0734:475-482
          * clear these three C017 controls to C12 before slot drawing. */
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -105610,7 +105653,7 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
 
     if (!state->showDebugHUD && !showCandidatePanel &&
         state->dm1EyeLookingIcon != 0 &&
-        m11_dm1_english_input_identity(state)) {
+        m11_dm1_source_inventory(state)) {
         /* PANEL.C F0352:2151 writes C203 after Delay(8); F0353:2178
          * restores C202. F0355's C017 retains its embedded eye until
          * that release event. C546 is viewport-local (12,13). */
@@ -105694,7 +105737,7 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                 /* CHAMDRAW.C F0291:594-614 indexes empty silhouettes by
                  * original C507..C536 order, not the host slot enum. C204
                  * is a flat C12 cell already supplied by C017. */
-                if (!m11_dm1_english_input_identity(state)) continue;
+                if (!m11_dm1_source_inventory(state)) continue;
                 if (sourceSlotIndex <= 5) {
                     iconIndex = 212 + sourceSlotIndex * 2 +
                         ((champ->wounds & (1u << sourceSlotIndex)) ? 1 : 0);
@@ -111858,7 +111901,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     m11_draw_v1_movement_arrows(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
     if (state->candidateMirrorPanelActive &&
-        m11_dm1_english_input_identity(state)) {
+        m11_dm1_source_inventory(state)) {
         DM1_V1_SpellAreaRectPc34 spell =
             dm1_v1_spell_area_source_box_rect_pc34();
         DM1_V1_ActionAreaRectPc34 action =
@@ -111867,9 +111910,11 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
          * hatches C013 and C011 after drawing the first candidate's
          * spell and action menus. VIDEODRV.C F8155 preserves odd pixels. */
         m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
-                       spell.x, spell.y, spell.w, spell.h, M11_COLOR_BLACK, 0);
+                       spell.x, spell.y, spell.w, spell.h, M11_COLOR_BLACK,
+                       m11_dm1_hatch_pattern(state));
         m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
-                       action.x, action.y, action.w, action.h, M11_COLOR_BLACK, 0);
+                       action.x, action.y, action.w, action.h, M11_COLOR_BLACK,
+                       m11_dm1_hatch_pattern(state));
     }
     m11_draw_v1_message_area(state, framebuffer, framebufferWidth,
                              framebufferHeight);
