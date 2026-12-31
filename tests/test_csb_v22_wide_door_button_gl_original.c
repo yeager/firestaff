@@ -1184,18 +1184,18 @@ int main(int argc, char **argv)
                    argv[4],state,changed,neutral,outside);
             if (changed<700 || neutral*100<changed*90 || outside>12) FAIL();
         }
-        /* A split leaf has a different horizontal blit. Do not apply
-         * the vertical transform when the same door is set to split. */
+        /* F0109 composes the ornament on the panel before F0111 blits it,
+         * so the halves of a split door carry the grille as well. */
         dungeon.raw_data[panel]=0x9b;
         dungeon.raw_data[flag]=original & (uint8_t)~0x20;
         if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
                         &quads,&frame_primitives)) FAIL();
         dungeon.raw_data[flag]&=(uint8_t)~0x1e;
         if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
-                        &quads,&flat_primitives) || memcmp(decorated,plain,sizeof(plain)))
+                        &quads,&flat_primitives) || !memcmp(decorated,plain,sizeof(plain)))
             FAIL();
         /* The grille is fully cropped in states 1/2 and omitted for
-         * the destroyed state until damage-mask composition is supported. */
+         * the destroyed state. */
         const int states[]={0,1,2,5};
         for (size_t j=0;j<sizeof(states)/sizeof(*states);++j) {
             dungeon.raw_data[panel]=(uint8_t)(0x98|states[j]);
