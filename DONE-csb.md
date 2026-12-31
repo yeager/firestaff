@@ -30,6 +30,21 @@ edition's own viewport place. Titles, story and endings keep the V2.1 picture.
 `m11_csb_modern_hud_real` checks it on the FM Towns files (mean cell error of the
 whole page at most 4.35). A local probe at the New Game start also passed on
 Atari ST 2.1 and Amiga 3.1 and 3.3.
+18 creature types, 5 doors, the inventory, rest, the frozen game, the save menu
+and the death of the party were looked at with the filter on, on FM Towns English.
+
+## CSB save menu and quit question
+
+The disk icon opened the save menu, and quitting asked about an unsaved game,
+but neither was drawn: every CSB route in `m11_game_view_draw_source` returned
+before the shared dialog pass. The routes now draw the dialog themselves.
+Messages follow DIALOG.C: F0426 on Atari ST, F0427 and F0646 on Amiga and FM
+Towns, in the native font and colors. The gaps around the buttons are black, as
+in item 0, instead of showing the dungeon. F31J draws and clicks at its own
+viewport height. `m11_csb_v22_editions_real` checks both dialogs on Atari ST 2.1
+and Amiga 3.3, `csb_dialog_version` checks where the lines break. FM Towns
+English and Japanese were looked at. Not compared with captures of the
+originals. The choices (load, save, quit) stay Firestaff's own.
 
 ## Wall texts cut into the stone in CSB Modern
 

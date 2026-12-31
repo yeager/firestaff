@@ -261,8 +261,8 @@ static void verify_runtime_anchor_contracts(const FirestaffSckMapfileV2* map,
     verify_desc_contains(map, "0078", "Floor");
     verify_loaded_size(loader, 78u, 224u, 97u, "floor");
 
-    if (M11_GameView_GetV1DialogBackdropGraphicId() != 17) {
-        fail_check("dialog/inventory backdrop graphic id 17");
+    if (M11_GameView_GetV1DialogBackdropGraphicId() != 0) {
+        fail_check("dialog backdrop graphic id 0");
     }
     verify_desc_contains(map, "0017", "Character Sheet");
     verify_loaded_size(loader, 17u, 224u, 136u, "character sheet/backdrop");

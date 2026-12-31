@@ -14670,6 +14670,17 @@ the same weights (at most 1 of 255 apart) and checks the view, its partial
 updates and missing weights. It also passed as a Windows program under Wine,
 and the network under ARM emulation. `m11_dm1_neural_view_real` checks colors,
 pointer and Original mode on the original files at 1280×800 and 1920×1080.
+The picture now continues mirrored outside its border. Repeated edge pixels had
+given short white streaks at the top of the ceiling.
+
+## DM1 save menu and quit question
+
+The dialog box was drawn with item 17, the inventory page, and its message was
+squeezed into 77 pixels and ran outside the view. DIALOG.C F0427 uses item 0 and
+the zones C469 and C471, which are 188 pixels wide. Message, choices and version
+now use the source positions and PC 3.4's colors. The larger text size applies
+to the buttons when every label still fits. Looked at on PC 3.4 English and
+Atari ST 1.2. All DM1 editions share PC 3.4's version text and colors.
 
 ## Creature models hide the effects behind them
 

@@ -17673,6 +17673,10 @@ static void m11_hatch_rect(unsigned char *framebuffer, int width, int height,
                            int x, int y, int w, int h,
                            unsigned char sourceColor, int sourceColorPattern);
 
+static void m11_csb_draw_dialog_overlay(const M11_GameViewState *state,
+                                    unsigned char *framebuffer,
+                                    int framebufferWidth,
+                                    int framebufferHeight);
 static int m11_csb_present_amiga_runtime_surface(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -17997,6 +18001,8 @@ static int m11_csb_present_amiga_runtime_surface(
             &profile->runtime, framebuffer, framebuffer_width, framebuffer_height);
     (void)m11_csb_draw_amiga_leader_hand_name(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
+    m11_csb_draw_dialog_overlay(state, framebuffer, framebuffer_width,
+                                framebuffer_height);
     /* ReDMCSB DRAWVIEW.C F0565 and EXEC.C F0508 switch the
      * middle palette at scanlines 31/170. The top and bottom retain
      * G0347 (initialized from G0021[0]); inventory uses G0347 throughout.
@@ -18005,7 +18011,8 @@ static int m11_csb_present_amiga_runtime_surface(
     if (!m11_csb_amiga_apply_runtime_palette(
             state, framebuffer, framebuffer_width, framebuffer_height, palette_index,
             state->inventoryPanelActive || state->candidateMirrorPanelActive ||
-                state->candidateMirrorRenameActive)) goto done;
+                state->candidateMirrorRenameActive ||
+                state->dialogOverlayActive)) goto done;
     ok = 1;
 done:
     return ok;
@@ -28491,7 +28498,7 @@ static int m11_dialog_source_split_two_lines(const char* text,
     int best = -1;
     int i;
     if (!text || !line1 || !line2 || line1Size == 0 || line2Size == 0) return 0;
-    if (zoneWidth <= 0) zoneWidth = 77;
+    if (zoneWidth <= 0) zoneWidth = 188;
     textW = m11_measure_text_pixels(text, &g_text_shadow);
     maxW = zoneWidth - (zoneWidth >> 3);
     if (textW <= maxW) {
@@ -28545,24 +28552,40 @@ static void m11_draw_dialog_choice_text(unsigned char* framebuffer,
                                    &choiceStyle);
 }
 
+/* The dialog layout of the running game. DM1 shares PC 3.4's. */
+static CSB_V1_VariantId m11_dialog_variant(const M11_GameViewState *state)
+{
+    if (!state->originalFontAvailable) return CSB_V1_VARIANT_UNKNOWN;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile)
+        return ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id;
+    return m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0
+        ? CSB_V1_VARIANT_REFERENCE_I34_EN : CSB_V1_VARIANT_UNKNOWN;
+}
+
 static void m11_draw_dialog_choices_source(const M11_GameViewState* state,
                                            unsigned char* framebuffer,
                                            int framebufferWidth,
                                            int framebufferHeight) {
     int i;
+    int scaled = g_m11_font_scale_override > 1;
     if (!state || state->dialogChoiceCount <= 0) return;
+    /* The player's larger text size applies when every label still fits. */
+    for (i = 0; scaled && i < state->dialogChoiceCount && i < 4; ++i) {
+        DM1_V1_DialogRectPc34 r;
+        scaled = dm1_v1_dialog_choice_text_rect_pc34(state->dialogChoiceCount, i, &r) &&
+            m11_measure_text_pixels(state->dialogChoices[i], &g_text_shadow) <= r.w;
+    }
     for (i = 0; i < state->dialogChoiceCount && i < 4; ++i) {
         DM1_V1_DialogRectPc34 r;
         if (!dm1_v1_dialog_choice_text_rect_pc34(state->dialogChoiceCount,
                                                  i, &r)) {
             continue;
         }
-        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-            state->csbBootProfile && state->originalFontAvailable &&
-            m11_csb_draw_dialog_amiga_choice(&state->originalFont, framebuffer,
+        if (!scaled && m11_csb_draw_dialog_choice(&state->originalFont, framebuffer,
                 framebufferWidth, framebufferHeight,
                 M11_VIEWPORT_X + r.x + r.w / 2, M11_VIEWPORT_Y + r.y, r.w,
-                ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id,
+                m11_dialog_variant(state),
                 state->dialogChoices[i],
                 state->csbDiskMenuActive && state->csbDiskMenuSelectedChoice == i + 1))
             continue;
@@ -28658,6 +28681,13 @@ static int m11_dialog_choice_at_point(const M11_GameViewState* state,
         return 0;
     }
 
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile) {
+        /* F31J's aperture starts at y 31, and its dialog with it. */
+        int left, top;
+        csb_v1_boot_viewport_origin_pc34(
+            (const CSB_V1_BootProfile *)state->csbBootProfile, &left, &top);
+        if (top < M11_VIEWPORT_Y) vy = y - top;
+    }
     if (vx < 0 || vy < 0 || vx >= M11_VIEWPORT_W || vy >= M11_VIEWPORT_H) return 0;
     for (i = 0; i < state->dialogChoiceCount && i < 4; ++i) {
         DM1_V1_DialogRectPc34 r;
@@ -56536,6 +56566,18 @@ enum {
     M11_CSB_SAVE_DISK_MENU_MAIN = 1
 };
 
+/* F0414 replaces the tilde by the drive that holds the save. */
+static void m11_dialog_name_drive(M11_GameViewState *state)
+{
+    char *tilde = strchr(state->dialogOverlayText, '~');
+    size_t rest = tilde ? strlen(tilde + 1) + 1u : 0u;
+    if (tilde && (size_t)(tilde - state->dialogOverlayText) + 2u + rest <=
+                     sizeof(state->dialogOverlayText)) {
+        memmove(tilde + 2, tilde + 1, rest);
+        memcpy(tilde, "A:", 2u);
+    }
+}
+
 static void m11_dm1_show_save_disk_menu(M11_GameViewState* state) {
     if (!state) return;
     /* ReDMCSB LOADSAVE.C F0433:773-785 owns saving. Formatting is physical
@@ -56548,6 +56590,7 @@ static void m11_dm1_show_save_disk_menu(M11_GameViewState* state) {
         _("QUIT GAME"),
         _("CANCEL"),
         NULL);
+    m11_dialog_name_drive(state);
     state->dm1SaveDiskMenuStage = M11_DM1_SAVE_DISK_MENU_MAIN;
     if (m11_dm1_english_input_identity(state)) M11_GameView_DiscardDm1SourceInput(state);
     m11_set_status(state, "SAVE DISK", "READY");
@@ -56623,6 +56666,7 @@ static void m11_csb_show_save_disk_menu(M11_GameViewState* state) {
         _("PUT THE GAME SAVE DISK IN ~"),
         _("LOAD SAVED GAME"), _("SAVE GAME"),
         _("QUIT GAME"), NULL);
+    m11_dialog_name_drive(state);
     state->csbDiskMenuActive = 1;
     state->csbDiskMenuSelectedChoice = 1;
     state->csbDiskMenuStage = M11_CSB_SAVE_DISK_MENU_MAIN;
@@ -83771,10 +83815,9 @@ static int m11_draw_dm_object_icon_index(const M11_GameViewState* state,
 
 static unsigned int m11_dialog_box_graphic(const M11_GameViewState *state)
 {
-    /* ReDMCSB MEMORY.C loads C000 for DIALOG.C. The shared DM1
-     * compatibility helper resolves to its existing host asset index. */
-    return state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
-        ? M11_CSB_DIALOG_BOX_GRAPHIC : (unsigned int)dm1_v1_graphic_dialog_box_pc34();
+    /* ReDMCSB MEMORY.C loads C000 for DIALOG.C in both games. */
+    (void)state;
+    return (unsigned int)dm1_v1_graphic_dialog_box_pc34();
 }
 
 static int m11_draw_dm_dialog_backdrop(const M11_GameViewState* state,
@@ -83796,7 +83839,7 @@ static int m11_draw_dm_dialog_backdrop(const M11_GameViewState* state,
         return 0;
     }
     M11_AssetLoader_Blit(slot, framebuffer, framebufferWidth, framebufferHeight,
-                         M11_VIEWPORT_X, M11_VIEWPORT_Y, 0);
+                         M11_VIEWPORT_X, M11_VIEWPORT_Y, -1);
     return 1;
 }
 
@@ -110583,6 +110626,260 @@ static int m11_dm1_get_slot_box_icon_index(
     return fallback_icon_index;
 }
 
+/* Dialog box over the finished page: source dialogs, host plaques and the
+ * return confirmation. */
+static void m11_draw_dialog_overlay(const M11_GameViewState *state,
+                                    unsigned char *framebuffer,
+                                    int framebufferWidth,
+                                    int framebufferHeight)
+{
+    if (state->dialogOverlayActive && state->dialogOverlayText[0] != '\0') {
+        int dlgX = 30, dlgY = 50, dlgW = 260, dlgH = 80;
+        int textY;
+        int drewSourceBackdrop = 0;
+        int drewReturnConfirmModal = 0;
+        int drewHostPlaque = 0;
+        if (state->returnToMenuConfirmActive && !state->quitGuardActive) {
+            M11_ReturnConfirmDialogLayout confirmLayout;
+            /* Dim the current game content heavily — the actual game view
+             * (dungeon, inventory, whatever was on screen) stays visible
+             * but darkened, with the confirm dialog centered on top. */
+            m11_dim_rect(framebuffer, framebufferWidth, framebufferHeight,
+                         0, 0, framebufferWidth, framebufferHeight, 5);
+            m11_return_confirm_dialog_layout_for(state, framebufferWidth,
+                                                 framebufferHeight,
+                                                 &confirmLayout);
+            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          confirmLayout.boxX, confirmLayout.boxY,
+                          confirmLayout.boxW, confirmLayout.boxH,
+                          M11_COLOR_BLACK);
+            m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          confirmLayout.boxX, confirmLayout.boxY,
+                          confirmLayout.boxW, confirmLayout.boxH,
+                          M11_COLOR_LIGHT_GRAY);
+            m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          confirmLayout.boxX + 1, confirmLayout.boxY + 1,
+                          confirmLayout.boxW - 2, confirmLayout.boxH - 2,
+                          M11_COLOR_DARK_GRAY);
+            dlgX = confirmLayout.boxX;
+            dlgY = confirmLayout.boxY;
+            dlgW = confirmLayout.boxW;
+            dlgH = confirmLayout.boxH;
+            drewSourceBackdrop = 0;
+            if (m11_host_text_scale(state) > 1) {
+                g_m11_font_scale_override = confirmLayout.scale;
+            }
+            m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
+                          confirmLayout.promptX, confirmLayout.promptY,
+                          confirmLayout.prompt, &g_text_shadow);
+            /* Always draw YES/NO choices for return-to-menu confirm.
+             * Choices are stored in dialogChoices[0..dialogChoiceCount-1].
+             * ReDMCSB CLIKVIEW.C F0378/F0379/F0380: bottom row button clicks. */
+            if (state->dialogChoiceCount > 0) {
+                int i;
+                for (i = 0; i < state->dialogChoiceCount && i < 4; ++i) {
+                    const char* label =
+                        (i == 0) ? confirmLayout.choice0 :
+                        (i == 1) ? confirmLayout.choice1 :
+                                   state->dialogChoices[i];
+                    m11_draw_text_centered_in_rect(framebuffer,
+                        framebufferWidth, framebufferHeight,
+                        confirmLayout.boxX + i * confirmLayout.choiceW,
+                        confirmLayout.choiceY,
+                        confirmLayout.choiceW,
+                        label, &g_text_small);
+                }
+            }
+            g_m11_font_scale_override = state->fontScale;
+            drewReturnConfirmModal = 1;
+        } else if (m11_v1_chrome_mode_enabled(state)) {
+            drewSourceBackdrop = m11_draw_dm_dialog_backdrop(
+                state, framebuffer, framebufferWidth, framebufferHeight);
+        }
+        /* The generic plaque frame is Firestaff UI, not a ReDMCSB dialog
+         * surface. CSB may draw only the admitted source backdrop; a missing
+         * C000-like source surface remains no-draw even when the optional
+         * DM1 chrome path is disabled. Return confirmations are host UI and
+         * keep their separate explicit branch above. */
+        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            !drewSourceBackdrop && !state->returnToMenuConfirmActive) {
+            return;
+        }
+        if (!drewReturnConfirmModal && m11_host_plaque_active(state)) {
+            M11_HostPlaqueLayout plaque;
+            m11_host_plaque_layout_for(state, &plaque);
+            if (plaque.scale > 1) {
+                m11_draw_host_plaque(state, &plaque, framebuffer,
+                                     framebufferWidth, framebufferHeight);
+                drewHostPlaque = 1;
+            }
+        }
+        if (!drewHostPlaque && !drewSourceBackdrop &&
+            !state->returnToMenuConfirmActive) {
+            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          dlgX, dlgY, dlgW, dlgH, M11_COLOR_BLACK);
+            m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          dlgX, dlgY, dlgW, dlgH, M11_COLOR_YELLOW);
+            m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          dlgX + 2, dlgY + 2, dlgW - 4, dlgH - 4, M11_COLOR_BROWN);
+        }
+        if (state->showDebugHUD) {
+            m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
+                          dlgX + 8, dlgY + 8, "TEXT PLAQUE", &g_text_title);
+        }
+        if (drewSourceBackdrop) {
+            m11_apply_dm_dialog_choice_patch(state, framebuffer,
+                                             framebufferWidth, framebufferHeight);
+            if (!m11_csb_draw_dialog_version(&state->originalFont,
+                    framebuffer, framebufferWidth, framebufferHeight,
+                    M11_VIEWPORT_X, M11_VIEWPORT_Y, m11_dialog_variant(state)) &&
+                state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
+                M11_TextStyle versionStyle = g_text_small;
+                int versionX, versionY;
+                versionStyle.color = M11_COLOR_LIGHT_GRAY;
+                versionStyle.shadowColor = M11_COLOR_DARK_GRAY;
+                (void)dm1_v1_dialog_version_text_origin_pc34(&versionX, &versionY);
+                m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
+                              versionX, versionY, "V3.4", &versionStyle);
+            }
+        }
+        /* Word-wrap the dialog text into the box.  Source-dialog mode uses the
+         * C469 zone width decision instead of the old fixed 40-character cut. */
+        if (drewReturnConfirmModal || drewHostPlaque) {
+            /* The scale-aware return modal draws its own prompt and choices
+             * above; skip the generic plaque/choice renderer so the text
+             * does not double-paint or reuse the fixed 40-character split. */
+        } else if (drewSourceBackdrop &&
+                   m11_csb_draw_dialog_message(&state->originalFont,
+                       framebuffer, framebufferWidth, framebufferHeight,
+                       M11_VIEWPORT_X, M11_VIEWPORT_Y,
+                       m11_dialog_variant(state),
+                       state->dialogChoiceCount, state->dialogOverlayText,
+                       state->csbDiskMenuActive || state->quitGuardActive ||
+                           state->dm1SaveDiskMenuStage != M11_DM1_SAVE_DISK_MENU_NONE)) {
+            /* The native message is already drawn. */
+        } else if (drewSourceBackdrop) {
+            char line1[80], line2[128];
+            int lineCount = m11_dialog_source_split_two_lines(
+                state->dialogOverlayText, line1, sizeof(line1), line2, sizeof(line2),
+                m11_dialog_source_message_width_for_choices(state->dialogChoiceCount));
+            DM1_V1_DialogRectPc34 msgRect;
+            int msgX = 0, msgW = M11_VIEWPORT_W;
+            int msgLeft;
+            textY = (state->dialogChoiceCount > 1)
+                        ? dm1_v1_dialog_multi_choice_message_text_y_pc34(lineCount)
+                        : dm1_v1_dialog_single_choice_message_text_y_pc34(lineCount);
+            if (dm1_v1_dialog_message_rect_pc34(state->dialogChoiceCount,
+                                                &msgRect)) {
+                msgX = msgRect.x;
+                msgW = msgRect.w;
+            }
+            /* COORD.C layout-696 records C469/C471 as a centered type-0
+             * text zone: d1 is the center x, not a left edge. */
+            msgLeft = M11_VIEWPORT_X + msgX - (msgW / 2);
+            m11_draw_text_centered_in_rect(framebuffer,
+                                           framebufferWidth,
+                                           framebufferHeight,
+                                           msgLeft,
+                                           textY,
+                                           msgW,
+                                           line1,
+                                           &g_text_shadow);
+            if (lineCount > 1 && line2[0] != '\0') {
+                m11_draw_text_centered_in_rect(framebuffer,
+                                               framebufferWidth,
+                                               framebufferHeight,
+                                               msgLeft,
+                                               textY + 8,
+                                               msgW,
+                                               line2,
+                                               &g_text_shadow);
+            }
+        } else {
+            textY = dlgY + ((state->showDebugHUD || !m11_v1_chrome_mode_enabled(state)) ? 28 : 18);
+            if (strlen(state->dialogOverlayText) <= 40) {
+                m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
+                              dlgX + 12, textY, state->dialogOverlayText,
+                              &g_text_shadow);
+            } else {
+                /* Split at nearest space before character 40 */
+                char line1[48], line2[80];
+                int splitPos = 40;
+                while (splitPos > 0 && state->dialogOverlayText[splitPos] != ' ') {
+                    --splitPos;
+                }
+                if (splitPos == 0) splitPos = 40;
+                memcpy(line1, state->dialogOverlayText, (size_t)splitPos);
+                line1[splitPos] = '\0';
+                snprintf(line2, sizeof(line2), "%s",
+                         state->dialogOverlayText + splitPos + (state->dialogOverlayText[splitPos] == ' ' ? 1 : 0));
+                m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
+                              dlgX + 12, textY, line1, &g_text_shadow);
+                m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
+                              dlgX + 12, textY + 14, line2, &g_text_shadow);
+            }
+        }
+        if (!drewReturnConfirmModal && !drewHostPlaque &&
+            (state->showDebugHUD || !m11_v1_chrome_mode_enabled(state))) {
+            if (state->dialogChoiceCount > 0) {
+                int i;
+                int choiceY = dlgY + dlgH - 18;
+                int choiceW = dlgW / state->dialogChoiceCount;
+                for (i = 0; i < state->dialogChoiceCount && i < 4; ++i) {
+                    m11_draw_text_centered_in_rect(framebuffer,
+                                                   framebufferWidth,
+                                                   framebufferHeight,
+                                                   dlgX + i * choiceW,
+                                                   choiceY,
+                                                   choiceW,
+                                                   state->dialogChoices[i],
+                                                   &g_text_small);
+                }
+            } else {
+                m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
+                              dlgX + 50, dlgY + dlgH - 16,
+                              m11_translate_for_state(
+                                  state, "PRESS ANY KEY TO DISMISS"),
+                              &g_text_small);
+            }
+        }
+        if (drewSourceBackdrop) {
+            m11_draw_dialog_choices_source(state, framebuffer,
+                                           framebufferWidth, framebufferHeight);
+        }
+    }
+}
+
+/* The CSB routes return before the shared overlay pass, so each draws its
+ * dialog itself. F31J's aperture starts at y 31 instead of 33. */
+static void m11_csb_draw_dialog_overlay(const M11_GameViewState *state,
+                                    unsigned char *framebuffer,
+                                    int framebufferWidth,
+                                    int framebufferHeight)
+{
+    unsigned char page[320 * 200];
+    int x, y, row;
+    if (!state->dialogOverlayActive || !state->csbBootProfile ||
+        framebufferWidth != 320 || framebufferHeight != 200) return;
+    csb_v1_boot_viewport_origin_pc34(
+        (const CSB_V1_BootProfile *)state->csbBootProfile, &x, &y);
+    if (y == M11_VIEWPORT_Y ||
+        !m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        m11_draw_dialog_overlay(state, framebuffer, framebufferWidth,
+                                framebufferHeight);
+        return;
+    }
+    memset(page, 0, sizeof(page));
+    for (row = 0; row < M11_VIEWPORT_H; ++row)
+        memcpy(page + (M11_VIEWPORT_Y + row) * 320,
+               framebuffer + (y + row) * 320 + x, M11_VIEWPORT_W);
+    m11_draw_dialog_overlay(state, page, 320, 200);
+    for (row = 0; row < M11_VIEWPORT_H; ++row)
+        memcpy(framebuffer + (y + row) * 320 + x,
+               page + (M11_VIEWPORT_Y + row) * 320, M11_VIEWPORT_W);
+}
+
 static void m11_game_view_draw_source(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
@@ -110797,7 +111094,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             /* The UI bank retains G8149_ICON. The dungeon bank is owned
              * by source palette switching, including F0093 replacements. */
             for (color = 0; color < 256; ++color) {
-                const uint8_t *source = ((color & 16) || state->inventoryPanelActive)
+                const uint8_t *source = ((color & 16) ||
+                    state->inventoryPanelActive || state->dialogOverlayActive)
                     ? state->csbFmtownsDungeonPaletteRgb6[0][color & 15]
                     : state->csbFmtownsDungeonRegistersRgb6[color & 15];
                 memcpy(rgb6[color], source, 3u);
@@ -111240,6 +111538,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                     &((const CSB_V1_BootProfile *)csb_state->csbBootProfile)->runtime,
                     framebuffer, framebufferWidth,
                     !csb_state->bootProbeFastForward);
+            m11_csb_draw_dialog_overlay(state, framebuffer, framebufferWidth,
+                                        framebufferHeight);
             m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
             g_drawState = NULL;
@@ -111381,6 +111681,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                                 (unsigned char)((framebuffer[
                                     y * framebufferWidth + x] & 15u) | 16u);
             }
+            m11_csb_draw_dialog_overlay(state, framebuffer, framebufferWidth,
+                                        framebufferHeight);
         }
         m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                             framebufferHeight);
@@ -112431,226 +112733,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     m11_draw_v1_message_area(state, framebuffer, framebufferWidth,
                              framebufferHeight);
 
-    /* Dialog box overlay for text plaque inspection */
-    if (state->dialogOverlayActive && state->dialogOverlayText[0] != '\0') {
-        int dlgX = 30, dlgY = 50, dlgW = 260, dlgH = 80;
-        int textY;
-        int drewSourceBackdrop = 0;
-        int drewReturnConfirmModal = 0;
-        int drewHostPlaque = 0;
-        if (state->returnToMenuConfirmActive && !state->quitGuardActive) {
-            M11_ReturnConfirmDialogLayout confirmLayout;
-            /* Dim the current game content heavily — the actual game view
-             * (dungeon, inventory, whatever was on screen) stays visible
-             * but darkened, with the confirm dialog centered on top. */
-            m11_dim_rect(framebuffer, framebufferWidth, framebufferHeight,
-                         0, 0, framebufferWidth, framebufferHeight, 5);
-            m11_return_confirm_dialog_layout_for(state, framebufferWidth,
-                                                 framebufferHeight,
-                                                 &confirmLayout);
-            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
-                          confirmLayout.boxX, confirmLayout.boxY,
-                          confirmLayout.boxW, confirmLayout.boxH,
-                          M11_COLOR_BLACK);
-            m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
-                          confirmLayout.boxX, confirmLayout.boxY,
-                          confirmLayout.boxW, confirmLayout.boxH,
-                          M11_COLOR_LIGHT_GRAY);
-            m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
-                          confirmLayout.boxX + 1, confirmLayout.boxY + 1,
-                          confirmLayout.boxW - 2, confirmLayout.boxH - 2,
-                          M11_COLOR_DARK_GRAY);
-            dlgX = confirmLayout.boxX;
-            dlgY = confirmLayout.boxY;
-            dlgW = confirmLayout.boxW;
-            dlgH = confirmLayout.boxH;
-            drewSourceBackdrop = 0;
-            if (m11_host_text_scale(state) > 1) {
-                g_m11_font_scale_override = confirmLayout.scale;
-            }
-            m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                          confirmLayout.promptX, confirmLayout.promptY,
-                          confirmLayout.prompt, &g_text_shadow);
-            /* Always draw YES/NO choices for return-to-menu confirm.
-             * Choices are stored in dialogChoices[0..dialogChoiceCount-1].
-             * ReDMCSB CLIKVIEW.C F0378/F0379/F0380: bottom row button clicks. */
-            if (state->dialogChoiceCount > 0) {
-                int i;
-                for (i = 0; i < state->dialogChoiceCount && i < 4; ++i) {
-                    const char* label =
-                        (i == 0) ? confirmLayout.choice0 :
-                        (i == 1) ? confirmLayout.choice1 :
-                                   state->dialogChoices[i];
-                    m11_draw_text_centered_in_rect(framebuffer,
-                        framebufferWidth, framebufferHeight,
-                        confirmLayout.boxX + i * confirmLayout.choiceW,
-                        confirmLayout.choiceY,
-                        confirmLayout.choiceW,
-                        label, &g_text_small);
-                }
-            }
-            g_m11_font_scale_override = state->fontScale;
-            drewReturnConfirmModal = 1;
-        } else if (m11_v1_chrome_mode_enabled(state)) {
-            drewSourceBackdrop = m11_draw_dm_dialog_backdrop(
-                state, framebuffer, framebufferWidth, framebufferHeight);
-        }
-        /* The generic plaque frame is Firestaff UI, not a ReDMCSB dialog
-         * surface. CSB may draw only the admitted source backdrop; a missing
-         * C000-like source surface remains no-draw even when the optional
-         * DM1 chrome path is disabled. Return confirmations are host UI and
-         * keep their separate explicit branch above. */
-        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-            !drewSourceBackdrop && !state->returnToMenuConfirmActive) {
-            return;
-        }
-        if (!drewReturnConfirmModal && m11_host_plaque_active(state)) {
-            M11_HostPlaqueLayout plaque;
-            m11_host_plaque_layout_for(state, &plaque);
-            if (plaque.scale > 1) {
-                m11_draw_host_plaque(state, &plaque, framebuffer,
-                                     framebufferWidth, framebufferHeight);
-                drewHostPlaque = 1;
-            }
-        }
-        if (!drewHostPlaque && !drewSourceBackdrop &&
-            !state->returnToMenuConfirmActive) {
-            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
-                          dlgX, dlgY, dlgW, dlgH, M11_COLOR_BLACK);
-            m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
-                          dlgX, dlgY, dlgW, dlgH, M11_COLOR_YELLOW);
-            m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
-                          dlgX + 2, dlgY + 2, dlgW - 4, dlgH - 4, M11_COLOR_BROWN);
-        }
-        if (state->showDebugHUD) {
-            m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                          dlgX + 8, dlgY + 8, "TEXT PLAQUE", &g_text_title);
-        }
-        if (drewSourceBackdrop) {
-            m11_apply_dm_dialog_choice_patch(state, framebuffer,
-                                             framebufferWidth, framebufferHeight);
-            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
-                const CSB_V1_BootProfile *profile =
-                    (const CSB_V1_BootProfile *)state->csbBootProfile;
-                if (profile && state->originalFontAvailable)
-                    (void)m11_csb_draw_dialog_version(&state->originalFont,
-                        framebuffer, framebufferWidth, framebufferHeight,
-                        M11_VIEWPORT_X, M11_VIEWPORT_Y, profile->variant_id);
-            } else {
-                M11_TextStyle versionStyle = g_text_small;
-                int versionX, versionY;
-                versionStyle.color = M11_COLOR_LIGHT_GRAY;
-                versionStyle.shadowColor = M11_COLOR_DARK_GRAY;
-                (void)dm1_v1_dialog_version_text_origin_pc34(&versionX, &versionY);
-                m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                              versionX, versionY, "V3.4", &versionStyle);
-            }
-        }
-        /* Word-wrap the dialog text into the box.  Source-dialog mode uses the
-         * C469 zone width decision instead of the old fixed 40-character cut. */
-        if (drewReturnConfirmModal || drewHostPlaque) {
-            /* The scale-aware return modal draws its own prompt and choices
-             * above; skip the generic plaque/choice renderer so the text
-             * does not double-paint or reuse the fixed 40-character split. */
-        } else if (drewSourceBackdrop &&
-                   state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-                   state->csbBootProfile && state->originalFontAvailable &&
-                   m11_csb_draw_dialog_amiga_message(&state->originalFont,
-                       framebuffer, framebufferWidth, framebufferHeight,
-                       M11_VIEWPORT_X, M11_VIEWPORT_Y,
-                       ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id,
-                       state->dialogChoiceCount, state->dialogOverlayText)) {
-            /* The native one-line Amiga message is already drawn. */
-        } else if (drewSourceBackdrop) {
-            char line1[80], line2[128];
-            int lineCount = m11_dialog_source_split_two_lines(
-                state->dialogOverlayText, line1, sizeof(line1), line2, sizeof(line2),
-                m11_dialog_source_message_width_for_choices(state->dialogChoiceCount));
-            DM1_V1_DialogRectPc34 msgRect;
-            int msgX = 0, msgW = M11_VIEWPORT_W;
-            int msgLeft;
-            textY = (state->dialogChoiceCount > 1)
-                        ? dm1_v1_dialog_multi_choice_message_text_y_pc34(lineCount)
-                        : dm1_v1_dialog_single_choice_message_text_y_pc34(lineCount);
-            if (dm1_v1_dialog_message_rect_pc34(state->dialogChoiceCount,
-                                                &msgRect)) {
-                msgX = msgRect.x;
-                msgW = msgRect.w;
-            }
-            /* COORD.C layout-696 records C469/C471 as a centered type-0
-             * text zone: d1 is the center x, not a left edge. */
-            msgLeft = M11_VIEWPORT_X + msgX - (msgW / 2);
-            m11_draw_text_centered_in_rect(framebuffer,
-                                           framebufferWidth,
-                                           framebufferHeight,
-                                           msgLeft,
-                                           textY,
-                                           msgW,
-                                           line1,
-                                           &g_text_shadow);
-            if (lineCount > 1 && line2[0] != '\0') {
-                m11_draw_text_centered_in_rect(framebuffer,
-                                               framebufferWidth,
-                                               framebufferHeight,
-                                               msgLeft,
-                                               textY + 8,
-                                               msgW,
-                                               line2,
-                                               &g_text_shadow);
-            }
-        } else {
-            textY = dlgY + ((state->showDebugHUD || !m11_v1_chrome_mode_enabled(state)) ? 28 : 18);
-            if (strlen(state->dialogOverlayText) <= 40) {
-                m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                              dlgX + 12, textY, state->dialogOverlayText,
-                              &g_text_shadow);
-            } else {
-                /* Split at nearest space before character 40 */
-                char line1[48], line2[80];
-                int splitPos = 40;
-                while (splitPos > 0 && state->dialogOverlayText[splitPos] != ' ') {
-                    --splitPos;
-                }
-                if (splitPos == 0) splitPos = 40;
-                memcpy(line1, state->dialogOverlayText, (size_t)splitPos);
-                line1[splitPos] = '\0';
-                snprintf(line2, sizeof(line2), "%s",
-                         state->dialogOverlayText + splitPos + (state->dialogOverlayText[splitPos] == ' ' ? 1 : 0));
-                m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                              dlgX + 12, textY, line1, &g_text_shadow);
-                m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                              dlgX + 12, textY + 14, line2, &g_text_shadow);
-            }
-        }
-        if (!drewReturnConfirmModal && !drewHostPlaque &&
-            (state->showDebugHUD || !m11_v1_chrome_mode_enabled(state))) {
-            if (state->dialogChoiceCount > 0) {
-                int i;
-                int choiceY = dlgY + dlgH - 18;
-                int choiceW = dlgW / state->dialogChoiceCount;
-                for (i = 0; i < state->dialogChoiceCount && i < 4; ++i) {
-                    m11_draw_text_centered_in_rect(framebuffer,
-                                                   framebufferWidth,
-                                                   framebufferHeight,
-                                                   dlgX + i * choiceW,
-                                                   choiceY,
-                                                   choiceW,
-                                                   state->dialogChoices[i],
-                                                   &g_text_small);
-                }
-            } else {
-                m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                              dlgX + 50, dlgY + dlgH - 16,
-                              m11_translate_for_state(
-                                  state, "PRESS ANY KEY TO DISMISS"),
-                              &g_text_small);
-            }
-        }
-        if (drewSourceBackdrop) {
-            m11_draw_dialog_choices_source(state, framebuffer,
-                                           framebufferWidth, framebufferHeight);
-        }
-    }
+    m11_draw_dialog_overlay(state, framebuffer, framebufferWidth,
+                            framebufferHeight);
 
     /* Rest / death overlay */
     if (state->csbLossPhase) {

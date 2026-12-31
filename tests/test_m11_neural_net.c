@@ -24,14 +24,15 @@ static float half(const uint8_t *p)
 }
 
 /* The network as its definition reads: zero border, 3x3 sums, PReLU. The
- * picture gets 8 repeated pixels on each side and fills whole 4x4 tiles. */
+ * picture gets 8 mirrored pixels on each side and fills whole 4x4 tiles. */
 static int plain(const uint8_t *file, const uint8_t *rgb, uint8_t *out)
 {
     float *page = calloc(WIDE * WIDE * F, sizeof(float)), *next = calloc(WIDE * WIDE * F, sizeof(float));
     const uint8_t *at = file + 16;
     if (!page || !next) return 0;
     for (int y = 0; y < WIDE; ++y) for (int x = 0; x < WIDE; ++x) for (int c = 0; c < 3; ++c) {
-        const int u = SDL_clamp(x - 8, 0, SIDE - 1), v = SDL_clamp(y - 8, 0, SIDE - 1);
+        const int p = abs(x - 8) % (2 * SIDE - 2), q = abs(y - 8) % (2 * SIDE - 2);
+        const int u = p < SIDE ? p : 2 * SIDE - 2 - p, v = q < SIDE ? q : 2 * SIDE - 2 - q;
         page[(y * WIDE + x) * F + c] = (float)rgb[(v * SIDE + u) * 3 + c] / 255.0f;
     }
     for (int l = 0; l < LAYERS; ++l) {

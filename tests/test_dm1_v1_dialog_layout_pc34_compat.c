@@ -56,21 +56,21 @@ static void test_message_geometry(void) {
     expect_rect(dm1_v1_dialog_message_rect_pc34(1, &r),
                 &r,
                 112,
-                49,
-                77,
-                25);
+                12,
+                188,
+                73);
     expect_rect(dm1_v1_dialog_message_rect_pc34(2, &r),
                 &r,
                 112,
-                32,
-                77,
-                5);
-    CHECK(dm1_v1_dialog_message_width_pc34(1) == 77);
-    CHECK(dm1_v1_dialog_message_width_pc34(4) == 77);
-    CHECK(dm1_v1_dialog_single_choice_message_text_y_pc34(1) == 96);
-    CHECK(dm1_v1_dialog_single_choice_message_text_y_pc34(2) == 92);
-    CHECK(dm1_v1_dialog_multi_choice_message_text_y_pc34(1) == 70);
-    CHECK(dm1_v1_dialog_multi_choice_message_text_y_pc34(2) == 66);
+                14,
+                188,
+                36);
+    CHECK(dm1_v1_dialog_message_width_pc34(1) == 188);
+    CHECK(dm1_v1_dialog_message_width_pc34(4) == 188);
+    CHECK(dm1_v1_dialog_single_choice_message_text_y_pc34(1) == 80);
+    CHECK(dm1_v1_dialog_single_choice_message_text_y_pc34(2) == 76);
+    CHECK(dm1_v1_dialog_multi_choice_message_text_y_pc34(1) == 63);
+    CHECK(dm1_v1_dialog_multi_choice_message_text_y_pc34(2) == 60);
     CHECK(dm1_v1_dialog_message_rect_pc34(1, 0) == 0);
 }
 

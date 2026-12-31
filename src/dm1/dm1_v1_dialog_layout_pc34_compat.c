@@ -2,10 +2,7 @@
 
 enum {
     kDialogViewportX = 0,
-    kDialogViewportY = 33,
-    kSourceTextHeight = 6,
-    kSourceTextPad = 1,
-    kSourceTextBaseline = 6
+    kDialogViewportY = 33
 };
 
 static int set_rect(DM1_V1_DialogRectPc34* out,
@@ -21,12 +18,12 @@ static int set_rect(DM1_V1_DialogRectPc34* out,
     return 1;
 }
 
+/* F0427 counts five glyph rows and two spacing rows per line, centers the
+ * block in the zone and prints at a baseline four rows below the top of the
+ * glyphs. The result is that top row. */
 static int message_text_y_for_rect(int lineCount, int zoneY, int zoneH) {
     int count = lineCount < 1 ? 1 : lineCount;
-    int block = count * (kSourceTextHeight + (kSourceTextPad * 2) - 1 + 1);
-    int relativeY = zoneY + ((zoneH - (block - (kSourceTextPad * 2))) / 2) +
-                    kSourceTextBaseline - 1;
-    return kDialogViewportY + relativeY;
+    return kDialogViewportY + zoneY + ((zoneH - (count * 7 - 2)) / 2) + 1;
 }
 
 const char* dm1_v1_dialog_layout_source_evidence_pc34(void) {
@@ -70,20 +67,21 @@ int dm1_v1_dialog_choice_patch_pc34(
 }
 
 int dm1_v1_dialog_single_choice_message_text_y_pc34(int lineCount) {
-    return message_text_y_for_rect(lineCount, 49, 25);
+    return message_text_y_for_rect(lineCount, 12, 73);
 }
 
 int dm1_v1_dialog_multi_choice_message_text_y_pc34(int lineCount) {
-    return message_text_y_for_rect(lineCount, 32, 5);
+    return message_text_y_for_rect(lineCount, 14, 36);
 }
 
+/* C469 and C471 are 188 pixels wide and centered on x 112. */
 int dm1_v1_dialog_message_rect_pc34(
     int choiceCount,
     DM1_V1_DialogRectPc34* out) {
     if (choiceCount > 1) {
-        return set_rect(out, 112, 32, 77, 5);
+        return set_rect(out, 112, 14, 188, 36);
     }
-    return set_rect(out, 112, 49, 77, 25);
+    return set_rect(out, 112, 12, 188, 73);
 }
 
 int dm1_v1_dialog_message_width_pc34(int choiceCount) {

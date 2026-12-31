@@ -24,7 +24,7 @@ int main(void) {
                        "DEFS.H C006") != NULL,
                 "source evidence names DEFS.H");
     ASSERT_EQ(dm1_v1_graphic_the_end_pc34(), 6, "the end");
-    ASSERT_EQ(dm1_v1_graphic_dialog_box_pc34(), 17, "dialog box");
+    ASSERT_EQ(dm1_v1_graphic_dialog_box_pc34(), 0, "dialog box");
     ASSERT_EQ(dm1_v1_graphic_inventory_backdrop_pc34(), 17, "inventory backdrop");
     ASSERT_EQ(dm1_v1_graphic_panel_empty_pc34(), 20, "panel empty");
     ASSERT_EQ(dm1_v1_graphic_panel_open_scroll_pc34(), 23, "open scroll");

@@ -259,8 +259,8 @@ int main(int argc, char **argv)
          profile->runtime.party_state.ChampionCount == 1);
     /* The 3D view needs OpenGL. Without it the indexed page is presented. */
     STEP(page("party", 0, getenv("FIRESTAFF_CSB_WIDE_MODERN") != NULL, 1));
-    STEP(neural("party", 1));
     STEP(carried());
+    STEP(neural("party", 1));
     /* Draw C017 as after F0435. The F0807 receipt that the entrance route
      * needs for this page is not complete in this harness. */
     ((CSB_V1_StartupRuntimeAssetSession_PC34 *)

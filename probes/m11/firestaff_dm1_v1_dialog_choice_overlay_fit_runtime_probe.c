@@ -112,16 +112,16 @@ enum {
     PROBE_VIEWPORT_BOTTOM = 33 + 136,
     PROBE_MESSAGE_Y = 173,
     PROBE_MESSAGE_H = 27,
-    /* 2-choice dialog button text zones:
+    /* 2-choice dialog button text zones, relative to the viewport:
      *   upper row:  zone 463 (x=16, y=73, w=192, h=7)
      *   lower row:  zone 462 (x=16, y=110, w=192, h=7)
      * 2-choice dialog button hit zones:
      *   upper row:  zone 457 (x=16, y=67, w=192, h=32)
      *   lower row:  zone 456 (x=16, y=104, w=192, h=32)
      */
-    PROBE_UPPER_BUTTON_Y = 67,
+    PROBE_UPPER_BUTTON_Y = 33 + 67,
     PROBE_UPPER_BUTTON_H = 32,
-    PROBE_LOWER_BUTTON_Y = 104,
+    PROBE_LOWER_BUTTON_Y = 33 + 104,
     PROBE_LOWER_BUTTON_H = 32
 };
 
@@ -252,7 +252,7 @@ int main(int argc, char** argv) {
 
     /* (1) Render the 2-choice YES/NO dialog at scale 1, 2, 3 and
      *     count the YES-text foreground pixel count in the
-     *     upper-button row text zone (zone 463: x=16..208, y=73..79).
+     *     upper-button row text zone (zone 463: x=16..208, y=106..112).
      *     The white pixels in this region are the YES foreground
      *     glyph pixels drawn by m11_draw_dialog_choices_source; the
      *     dialog overlay backdrop may also contain white pixels for
@@ -260,16 +260,16 @@ int main(int argc, char** argv) {
      *     scaled foreground glyphs add enough extra pixels to make
      *     the count grow monotonically with scale. */
     render_dialog_at_scale(&game, fb, sizeof(fb), 1);
-    yesPixels1 = (int)count_color(fb, 16, 73, 192, 7, PROBE_WHITE);
-    noPixels1 = (int)count_color(fb, 16, 110, 192, 7, PROBE_WHITE);
+    yesPixels1 = (int)count_color(fb, 16, 33 + 73, 192, 7, PROBE_WHITE);
+    noPixels1 = (int)count_color(fb, 16, 33 + 110, 192, 7, PROBE_WHITE);
 
     render_dialog_at_scale(&game, fb, sizeof(fb), 2);
-    yesPixels2 = (int)count_color(fb, 16, 73, 192, 7, PROBE_WHITE);
-    noPixels2 = (int)count_color(fb, 16, 110, 192, 7, PROBE_WHITE);
+    yesPixels2 = (int)count_color(fb, 16, 33 + 73, 192, 7, PROBE_WHITE);
+    noPixels2 = (int)count_color(fb, 16, 33 + 110, 192, 7, PROBE_WHITE);
 
     render_dialog_at_scale(&game, fb, sizeof(fb), 3);
-    yesPixels3 = (int)count_color(fb, 16, 73, 192, 7, PROBE_WHITE);
-    noPixels3 = (int)count_color(fb, 16, 110, 192, 7, PROBE_WHITE);
+    yesPixels3 = (int)count_color(fb, 16, 33 + 73, 192, 7, PROBE_WHITE);
+    noPixels3 = (int)count_color(fb, 16, 33 + 110, 192, 7, PROBE_WHITE);
 
     /* YES = 3 chars * M11_FONT_CHAR_CELL_WIDTH (8) = 24 source px
      * of visible glyph cells.  At every scale the YES-text pixel
@@ -383,7 +383,7 @@ int main(int argc, char** argv) {
 
     /* (5) The dialog overlay backdrop must fill the upper and
      *     lower button hit zones (zones 457 / 456, x=16..208,
-     *     y=67..98 and y=104..135) with non-black pixels at every
+     *     y=100..131 and y=137..168) with non-black pixels at every
      *     scale so the click hit-test routes correctly.  The
      *     backdrop is loaded from M11_AssetLoader as the source-
      *     locked dialog graphic and its color palette can vary
@@ -431,9 +431,9 @@ int main(int argc, char** argv) {
      *     contain non-zero visible content (white text glyphs
      *     OR brown backdrop OR dialog title-text shadow bleed)
      *     at every scale so the click hit-test routes correctly. */
-    printf("dialog backdrop brown pixels (upper button y=67..98): scale1=%d scale2=%d scale3=%d\n",
+    printf("dialog backdrop brown pixels (upper button y=100..131): scale1=%d scale2=%d scale3=%d\n",
            upperButtonBrown1, upperButtonBrown2, upperButtonBrown3);
-    printf("dialog backdrop brown pixels (lower button y=104..135): scale1=%d scale2=%d scale3=%d\n",
+    printf("dialog backdrop brown pixels (lower button y=137..168): scale1=%d scale2=%d scale3=%d\n",
            lowerButtonBrown1, lowerButtonBrown2, lowerButtonBrown3);
 
     /* Both button rows must have visible content at every scale.
@@ -459,9 +459,9 @@ int main(int argc, char** argv) {
                                        PROBE_UPPER_BUTTON_H, PROBE_WHITE);
         lowerWhite3 = (int)count_color(fb, 16, PROBE_LOWER_BUTTON_Y, 192,
                                        PROBE_LOWER_BUTTON_H, PROBE_WHITE);
-        printf("dialog overlay white pixels (upper button y=67..98): scale1=%d scale2=%d scale3=%d\n",
+        printf("dialog overlay white pixels (upper button y=100..131): scale1=%d scale2=%d scale3=%d\n",
                upperWhite1, upperWhite2, upperWhite3);
-        printf("dialog overlay white pixels (lower button y=104..135): scale1=%d scale2=%d scale3=%d\n",
+        printf("dialog overlay white pixels (lower button y=137..168): scale1=%d scale2=%d scale3=%d\n",
                lowerWhite1, lowerWhite2, lowerWhite3);
 
         check_ge("upper button hit zone has white text pixels at scale 1", upperWhite1, 16);

@@ -6,7 +6,7 @@ const char* dm1_v1_graphic_ids_source_evidence_pc34(void) {
            "ENDGAME.C F0445";
 }
 
-int dm1_v1_graphic_dialog_box_pc34(void) { return 17; }
+int dm1_v1_graphic_dialog_box_pc34(void) { return 0; }
 int dm1_v1_graphic_the_end_pc34(void) { return 6; }
 int dm1_v1_graphic_endgame_champion_mirror_pc34(void) { return 346; }
 int dm1_v1_graphic_champion_portraits_pc34(void) { return 26; }

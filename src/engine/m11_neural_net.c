@@ -208,7 +208,13 @@ static int SDLCALL run_helper(void *argument)
     return run_layers(argument);
 }
 
-static int limit(int value, int last) { return value < 0 ? 0 : value > last ? last : value; }
+/* The picture continues outside its border as in a mirror. Repeated edge
+ * pixels would become lines there, which the network then sharpens. */
+static int mirror(int value, int last)
+{
+    while (last > 0 && (value < 0 || value > last)) value = value < 0 ? -value : 2 * last - value;
+    return last > 0 ? value : 0;
+}
 
 int m11_neural_net_run(const M11_NeuralNet *net, const uint8_t *rgb, int width, int height,
                        int threads, int (*cancel)(void *), void *cancelContext, uint8_t *out)
@@ -221,7 +227,7 @@ int m11_neural_net_run(const M11_NeuralNet *net, const uint8_t *rgb, int width, 
     run.net = net;
     run.cancel = cancel;
     run.cancelContext = cancelContext;
-    /* Repeated edge pixels keep the network's own border away from the picture. */
+    /* A margin keeps the network's own border away from the picture. */
     run.columns = (width + 2 * PAD + TILE - 1) / TILE * TILE;
     run.rows = (height + 2 * PAD + TILE - 1) / TILE * TILE;
     run.tileRows = run.rows / TILE;
@@ -234,8 +240,8 @@ int m11_neural_net_run(const M11_NeuralNet *net, const uint8_t *rgb, int width, 
     run.turn = SDL_CreateCondition();
     if (run.page[0] && run.page[1] && run.mutex && run.turn) {
         for (int y = 0; y < run.rows; ++y) for (int x = 0; x < run.columns; ++x) {
-            const uint8_t *from = rgb + ((size_t)limit(y - PAD, height - 1) * (size_t)width +
-                                         (size_t)limit(x - PAD, width - 1)) * 3u;
+            const uint8_t *from = rgb + ((size_t)mirror(y - PAD, height - 1) * (size_t)width +
+                                         (size_t)mirror(x - PAD, width - 1)) * 3u;
             float *to = run.page[0] + (size_t)(y + 1) * stride + (size_t)(x + 1) * F;
             for (int c = 0; c < 3; ++c) to[c] = (float)from[c] / 255.0f;
         }

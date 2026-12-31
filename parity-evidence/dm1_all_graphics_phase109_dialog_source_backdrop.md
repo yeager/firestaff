@@ -1,5 +1,8 @@
 # DM1 all-graphics phase 109 — source dialog-box backdrop
 
+Corrected 2026-12-31: `C000_GRAPHIC_DIALOG_BOX` is GRAPHICS.DAT item 0. Item 17,
+named below, is the inventory page of the same size.
+
 ## Problem
 
 After pass 107, default V1 hid the most obvious placeholder dialog labels, but the dialog overlay still used a procedural black rectangle and borders rather than the source DM1 dialog-box graphic.

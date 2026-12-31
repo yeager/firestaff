@@ -149,6 +149,8 @@
 
 - Scaling Filter has a new choice, REAL-ESRGAN, for Dungeon Master and Chaos Strikes Back in V2.1. A neural network redraws the dungeon view with cleaner stone, creatures and outlines, while colors stay those of the original. It works in the background: each new view first shows a simpler smooth picture and sharpens when the network is done. It is off by default. Original mode is unchanged.
 
+- The save menu and the question about quitting without saving are now visible in Chaos Strikes Back, and look right in Dungeon Master. In Chaos Strikes Back they waited for an answer without being shown.
+
 - DM1 Modern no longer redraws walls, floor and ceiling in every frame while the party stands still. Only creatures, items and their shadows are redrawn. On an integrated AMD chip at 1920×1080 a frame with three Mummies fell from about 72 to 38 ms. Set `FIRESTAFF_DM1_MODERN_KEEP_STILL=0` to turn this off.
 
 - DM1 Modern draws the 21:9 and 32:9 side views with much less work, and no longer stops to redraw them at full detail when that would freeze the picture.

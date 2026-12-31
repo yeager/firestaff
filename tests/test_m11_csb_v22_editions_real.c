@@ -133,6 +133,52 @@ static int carried(void)
     return inside > 50 && outside * 20 < inside;
 }
 
+/* One dialog of the save menu: it must cover the dungeon and carry its
+ * message and labels, gold on brown in every edition. */
+static int dialog(const char *name, const uint8_t *before, int choices)
+{
+    const uint8_t *page = M11_Render_GetFramebuffer();
+    int ox, oy, changed = 0, message = 0, labels = 0;
+    if (!present(name, 0)) return 0;
+    M11_GameView_Draw(&view, M11_Render_GetFramebuffer(), 320, 200);
+    csb_v1_boot_viewport_origin_pc34((const CSB_V1_BootProfile *)view.csbBootProfile, &ox, &oy);
+    for (int y = 0; y < 136; ++y)
+        for (int x = 0; x < 224; ++x) {
+            const int i = (oy + y) * 320 + ox + x, color = page[i] & 15;
+            changed += color != (before[i] & 15);
+            /* The label with the keyboard focus is yellow. */
+            if (color != 9 && color != 11) continue;
+            if (y < 52) message += x > 12 && x < 212;
+            else ++labels;
+        }
+    printf("%s %s: %d pixels changed, message %d, labels %d\n",
+           edition, name, changed, message, labels);
+    return view.dialogChoiceCount == choices && changed > 224 * 136 / 2 &&
+        message > 200 && labels > 100;
+}
+
+/* C140 opens the save menu. Quit asks first when the last save is old. */
+static int dialogs(void)
+{
+    static uint8_t before[320 * 200];
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+    const uint32_t tick = profile->runtime.game_time;
+    int ok;
+    M11_GameView_Draw(&view, M11_Render_GetFramebuffer(), 320, 200);
+    memcpy(before, M11_Render_GetFramebuffer(), sizeof(before));
+    (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_DISK_MENU);
+    ok = view.csbDiskMenuActive && dialog("save-menu", before, 3);
+    profile->runtime.game_time = view.loadGameTick + view.lastSaveTick + 200u;
+    (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN);
+    (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN);
+    (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT);
+    ok = ok && view.quitGuardActive == 3 && dialog("quit-question", before, 2);
+    profile->runtime.game_time = tick;
+    (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK);
+    (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK);
+    return ok && !view.dialogOverlayActive && !view.csbDiskMenuActive;
+}
+
 int main(int argc, char **argv)
 {
     M11_GameLaunchSpec spec = {0};
@@ -182,6 +228,7 @@ int main(int argc, char **argv)
            profile->runtime.party_y, profile->runtime.party_dir);
     STEP(!view.csbState.startup_entrance_active && !view.csbState.startup_title_active);
     STEP(present("original", 0));
+    STEP(dialogs());
     view.presentationMode = M12_PRESENTATION_V22_MODERN;
     view.presentationWidth = width;
     view.presentationHeight = height;

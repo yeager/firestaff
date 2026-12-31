@@ -9364,7 +9364,7 @@ int main(int argc, char** argv) {
         memset(fb_dlg, 0, sizeof(fb_dlg));
         M11_GameView_Draw(&dlgView, fb_dlg, 320, 200);
         dialogSlot = M11_AssetLoader_Load((M11_AssetLoader*)&dlgView.assetLoader,
-                                          17U /* C000_GRAPHIC_DIALOG_BOX */);
+                                          0U /* C000_GRAPHIC_DIALOG_BOX */);
         if (dialogSlot && dialogSlot->loaded && dialogSlot->pixels &&
             dialogSlot->width == 224 && dialogSlot->height == 136) {
             for (y = 0; y < 12; ++y) {
@@ -9395,14 +9395,14 @@ int main(int argc, char** argv) {
         versionPixels = probe_count_color(fb_dlg,
                                           320,
                                           192,
-                                          40,
+                                          36,
                                           28,
                                           8,
                                           PROBE_COLOR_DARK_GRAY) +
                         probe_count_color(fb_dlg,
                                           320,
                                           192,
-                                          40,
+                                          36,
                                           28,
                                           8,
                                           13); /* C13_COLOR_LIGHTEST_GRAY */
@@ -9426,17 +9426,17 @@ int main(int argc, char** argv) {
         centerWhite = probe_count_color(fb_dlg,
                                         320,
                                         65,
-                                        96,
+                                        80,
                                         96,
                                         14,
-                                        PROBE_COLOR_WHITE);
+                                        11 /* C11_COLOR_YELLOW */);
         oldLeftWhite = probe_count_color(fb_dlg,
                                          320,
                                          40,
-                                         96,
+                                         80,
                                          24,
                                          14,
-                                         PROBE_COLOR_WHITE);
+                                         11 /* C11_COLOR_YELLOW */);
         probe_record(&tally,
                      "INV_GV_172E",
                      centerWhite > oldLeftWhite && centerWhite >= 8,
@@ -9457,17 +9457,17 @@ int main(int argc, char** argv) {
         c469BandWhite = probe_count_color(fb_dlg,
                                           320,
                                           65,
-                                          96,
+                                          80,
                                           96,
                                           10,
-                                          PROBE_COLOR_WHITE);
+                                          11 /* C11_COLOR_YELLOW */);
         oldBandWhite = probe_count_color(fb_dlg,
                                          320,
                                          65,
-                                         105,
+                                         90,
                                          96,
                                          10,
-                                         PROBE_COLOR_WHITE);
+                                         11 /* C11_COLOR_YELLOW */);
         probe_record(&tally,
                      "INV_GV_172F",
                      c469BandWhite >= 8 && c469BandWhite > oldBandWhite,
@@ -9489,24 +9489,24 @@ int main(int argc, char** argv) {
         firstLineWhite = probe_count_color(fb_dlg,
                                            320,
                                            45,
-                                           91,
+                                           76,
                                            135,
                                            8,
-                                           PROBE_COLOR_WHITE);
+                                           11 /* C11_COLOR_YELLOW */);
         secondLineWhite = probe_count_color(fb_dlg,
                                             320,
                                             45,
-                                            99,
+                                            84,
                                             135,
                                             8,
-                                            PROBE_COLOR_WHITE);
+                                            11 /* C11_COLOR_YELLOW */);
         oldHardSplitBandWhite = probe_count_color(fb_dlg,
                                                   320,
                                                   45,
-                                                  109,
+                                                  95,
                                                   135,
                                                   8,
-                                                  PROBE_COLOR_WHITE);
+                                                  11 /* C11_COLOR_YELLOW */);
         probe_record(&tally,
                      "INV_GV_172G",
                      firstLineWhite >= 8 && secondLineWhite >= 8 &&
@@ -9561,17 +9561,17 @@ int main(int argc, char** argv) {
         c471MessageWhite = probe_count_color(fb_dlg,
                                              320,
                                              95,
-                                             66,
+                                             62,
                                              45,
                                              9,
-                                             PROBE_COLOR_WHITE);
+                                             11 /* C11_COLOR_YELLOW */);
         c469OldMessageWhite = probe_count_color(fb_dlg,
                                                 320,
                                                 95,
                                                 95,
                                                 45,
                                                 9,
-                                                PROBE_COLOR_WHITE);
+                                                11 /* C11_COLOR_YELLOW */);
         topChoiceWhite = probe_count_color(fb_dlg,
                                            320,
                                            85,
@@ -9719,7 +9719,7 @@ int main(int argc, char** argv) {
         M11_GameView_ShowDialogOverlayChoices(&dlgView, "PIT", "OK", NULL, NULL, NULL);
         memset(fb_dlg, 0, sizeof(fb_dlg));
         M11_GameView_Draw(&dlgView, fb_dlg, 320, 200);
-        dialogSlot = M11_AssetLoader_Load((M11_AssetLoader*)&dlgView.assetLoader, 17U);
+        dialogSlot = M11_AssetLoader_Load((M11_AssetLoader*)&dlgView.assetLoader, 0U);
         if (dialogSlot && dialogSlot->loaded && dialogSlot->pixels) {
             for (y = 0; y < 10; ++y) {
                 for (x = 0; x < 224; ++x) {
@@ -9755,7 +9755,7 @@ int main(int argc, char** argv) {
         memset(fb_four, 0, sizeof(fb_four));
         M11_GameView_Draw(&twoView, fb_two, 320, 200);
         M11_GameView_Draw(&fourView, fb_four, 320, 200);
-        dialogSlot = M11_AssetLoader_Load((M11_AssetLoader*)&twoView.assetLoader, 17U);
+        dialogSlot = M11_AssetLoader_Load((M11_AssetLoader*)&twoView.assetLoader, 0U);
         if (dialogSlot && dialogSlot->loaded && dialogSlot->pixels) {
             for (y = 0; y < 21; ++y) {
                 for (x = 0; x < 21; ++x) {
@@ -12579,7 +12579,7 @@ int main(int argc, char** argv) {
             int patch2X, patch2Y, patch2W, patch2H, patch2DstX, patch2DstY;
             int patch4X, patch4Y, patch4W, patch4H, patch4DstX, patch4DstY;
             probe_record(&tally, "INV_GV_300X",
-                         dm1_v1_graphic_dialog_box_pc34() == 17 &&
+                         dm1_v1_graphic_dialog_box_pc34() == 0 &&
                              dm1_v1_dialog_version_text_origin_pc34(&versionX, &versionY) &&
                              versionX == 192 && versionY == 40 &&
                              probe_dm1_dialog_choice_patch_zone(1, &patch1X, &patch1Y, &patch1W, &patch1H, &patch1DstX, &patch1DstY) &&
@@ -12597,15 +12597,15 @@ int main(int argc, char** argv) {
             int c471x, c471y, c471w, c471h;
             probe_record(&tally, "INV_GV_300Z",
                          probe_dm1_dialog_message_zone(1, &c469x, &c469y, &c469w, &c469h) &&
-                             c469x == 112 && c469y == 49 && c469w == 77 && c469h == 25 &&
+                             c469x == 112 && c469y == 12 && c469w == 188 && c469h == 73 &&
                              probe_dm1_dialog_message_zone(4, &c471x, &c471y, &c471w, &c471h) &&
-                             c471x == 112 && c471y == 32 && c471w == 77 && c471h == 5 &&
-                             dm1_v1_dialog_message_width_pc34(1) == 77 &&
-                             dm1_v1_dialog_message_width_pc34(4) == 77 &&
-                             dm1_v1_dialog_single_choice_message_text_y_pc34(1) == 96 &&
-                             dm1_v1_dialog_single_choice_message_text_y_pc34(2) == 92 &&
-                             dm1_v1_dialog_multi_choice_message_text_y_pc34(1) == 70 &&
-                             dm1_v1_dialog_multi_choice_message_text_y_pc34(2) == 66,
+                             c471x == 112 && c471y == 14 && c471w == 188 && c471h == 36 &&
+                             dm1_v1_dialog_message_width_pc34(1) == 188 &&
+                             dm1_v1_dialog_message_width_pc34(4) == 188 &&
+                             dm1_v1_dialog_single_choice_message_text_y_pc34(1) == 80 &&
+                             dm1_v1_dialog_single_choice_message_text_y_pc34(2) == 76 &&
+                             dm1_v1_dialog_multi_choice_message_text_y_pc34(1) == 63 &&
+                             dm1_v1_dialog_multi_choice_message_text_y_pc34(2) == 60,
                          "V1 dialog message zones and vertical origins use source C469/C471 geometry");
         }
 

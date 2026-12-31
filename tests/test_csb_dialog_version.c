@@ -90,8 +90,8 @@ int main(void)
         for (int count = 1; count <= 4; ++count) {
             int top = count == 1 ? 80 : 63;
             memset(frame, 0xee, sizeof(frame));
-            if (!m11_csb_draw_dialog_amiga_message(&font, frame, 320, 200,
-                    0, 33, CSB_V1_VARIANT_AMIGA31_MULTI, count, "ABC")) return 1;
+            if (!m11_csb_draw_dialog_message(&font, frame, 320, 200,
+                    0, 33, CSB_V1_VARIANT_AMIGA31_MULTI, count, "ABC", 0)) return 1;
             for (int y = 0; y < 200; ++y)
                 for (int x = 0; x < 320; ++x) {
                     unsigned char expected = 0xee;
@@ -105,10 +105,55 @@ int main(void)
                     }
                 }
         }
-        if (m11_csb_draw_dialog_amiga_message(&font, frame, 320, 200, 0, 33,
-                CSB_V1_VARIANT_AMIGA35_EN, 3, "1234567890123456789012345678") ||
-            m11_csb_draw_dialog_amiga_message(&font, frame, 320, 200, 0, 33,
-                CSB_V1_VARIANT_ST21_EN, 3, "ABC")) return 1;
+        /* No break, an unsupported edition and a missing glyph are refused. */
+        if (m11_csb_draw_dialog_message(&font, frame, 320, 200, 0, 33,
+                CSB_V1_VARIANT_AMIGA35_EN, 3, "1234567890123456789012345678", 0) ||
+            m11_csb_draw_dialog_message(&font, frame, 320, 200, 0, 33,
+                CSB_V1_VARIANT_UNKNOWN, 3, "ABC", 0) ||
+            m11_csb_draw_dialog_message(&font, frame, 320, 200, 0, 33,
+                CSB_V1_VARIANT_ST21_EN, 3, "A\xc3\x85", 0)) return 1;
+    }
+    {
+        /* Both CSB messages, as F0426 and F0646 split them. x is the first
+         * column of the text and y the top row of its glyphs. */
+        static const char disk[] = "PUT THE GAME SAVE DISK IN A:";
+        static const char quit[] = "THE GAME IS NOT SAVED, IS IT OK TO QUIT?";
+        static const struct {
+            CSB_V1_VariantId variant;
+            const char *text;
+            int x1, y1, n1, x2, y2;
+        } lines[] = {
+            {CSB_V1_VARIANT_ST21_EN, disk, 29, 58, 28, 0, 0},
+            {CSB_V1_VARIANT_ST20_EN, quit, 47, 50, 22, 62, 58},
+            {CSB_V1_VARIANT_FMTOWNS_EN, disk, 46, 60, 22, 95, 68},
+            {CSB_V1_VARIANT_AMIGA31_MULTI, quit, 28, 60, 28, 77, 68}
+        };
+        M11_FontState font = {0};
+        unsigned char frame[320 * 200];
+        font.loaded = 1;
+        memset(font.bitmap, 0x1f, sizeof(font.bitmap));
+        for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); ++i) {
+            int x, y, left[200], right[200];
+            memset(frame, 0xee, sizeof(frame));
+            if (!m11_csb_draw_dialog_message(&font, frame, 320, 200, 0, 33,
+                    lines[i].variant, 3, lines[i].text, 1)) return 1;
+            for (y = 0; y < 200; ++y) {
+                left[y] = right[y] = -1;
+                for (x = 0; x < 320; ++x)
+                    if (frame[y * 320 + x] == 9) {
+                        if (left[y] < 0) left[y] = x;
+                        right[y] = x;
+                    }
+            }
+            x = right[lines[i].y1] - left[lines[i].y1];
+            if (left[lines[i].y1] != lines[i].x1 ||
+                x != 6 * lines[i].n1 - 2 || left[lines[i].y1 - 1] >= 0 ||
+                (lines[i].y2 && left[lines[i].y2] != lines[i].x2)) {
+                fprintf(stderr, "message %zu: %d+%d and %d\n", i,
+                        left[lines[i].y1], x, left[lines[i].y2]);
+                return 1;
+            }
+        }
     }
     {
         M11_FontState font = {0};
@@ -121,7 +166,7 @@ int main(void)
             for (int focus = 0; focus <= 1; ++focus) {
                 int left = centers[i] - 6, top = 33 + 73;
                 memset(frame, 0xee, sizeof(frame));
-                if (!m11_csb_draw_dialog_amiga_choice(&font, frame, 320, 200,
+                if (!m11_csb_draw_dialog_choice(&font, frame, 320, 200,
                     centers[i], top, i ? 86 : 192, CSB_V1_VARIANT_AMIGA35_EN,
                     "AB", focus)) return 1;
                 for (int y = 0; y < 200; ++y)
@@ -139,9 +184,11 @@ int main(void)
                     }
             }
         }
-        if (m11_csb_draw_dialog_amiga_choice(&font, frame, 320, 200, 112, 106,
+        if (!m11_csb_draw_dialog_choice(&font, frame, 320, 200, 112, 106,
                 192, CSB_V1_VARIANT_ST21_EN, "AB", 0) ||
-            m11_csb_draw_dialog_amiga_choice(&font, frame, 320, 200, 59, 106,
+            m11_csb_draw_dialog_choice(&font, frame, 320, 200, 112, 106,
+                192, CSB_V1_VARIANT_UNKNOWN, "AB", 0) ||
+            m11_csb_draw_dialog_choice(&font, frame, 320, 200, 59, 106,
                 86, CSB_V1_VARIANT_AMIGA31_EN, "123456789012345", 0)) return 1;
     }
     return 0;
