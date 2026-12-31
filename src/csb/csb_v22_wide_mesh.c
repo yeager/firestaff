@@ -3,6 +3,24 @@
 
 #include <string.h>
 
+/* The front face of the wall beside the party closes the outer ends of a wide
+ * picture. Where the wall goes on behind the party, that face is inside the
+ * wall. Put the next length of the wall in its place. */
+static void continue_wall_behind(CSB_V22_SceneMesh *mesh, int lateral)
+{
+    CSB_V22_MeshQuad *front = NULL;
+    const CSB_V22_MeshQuad *side = NULL;
+    for (int q = 0; q < mesh->quad_count; ++q) {
+        CSB_V22_MeshQuad *quad = &mesh->quads[q];
+        if (quad->surface != CSB_V22_MESH_WALL) continue;
+        if (quad->normal[2] > 0.5f) front = quad;
+        if (quad->normal[0] * (float)lateral < -0.5f) side = quad;
+    }
+    if (!front || !side) return;
+    *front = *side;
+    for (int v = 0; v < 4; ++v) front->vertices[v].z += 1.0f;
+}
+
 int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
                             int direction, CSB_V22_ReadDoorVertical read_vertical,
                             CSB_V22_ReadDoorSet read_door_set, void *context,
@@ -50,6 +68,11 @@ int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
                 cell.door_vertical > 1) return 0;
         }
         if (!csb_v22_scene_mesh_build_cell(&cell, direction, &cell_mesh)) return 0;
+        if (wide->depth == 0 && (wide->lateral == -1 || wide->lateral == 1) &&
+            cells->wall_behind[wide->lateral > 0] &&
+            (cell.square_type == 0 ||
+             (cell.square_type == 6 && !(cell.raw_square & 4))))
+            continue_wall_behind(&cell_mesh, wide->lateral);
         for (int q = 0; q < cell_mesh.quad_count; ++q) {
             CSB_V22_MeshQuad quad = cell_mesh.quads[q];
             /* F31 DUNVIEW.C:8490-8522 draws geometry only through

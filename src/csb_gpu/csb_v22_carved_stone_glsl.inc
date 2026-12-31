@@ -24,9 +24,13 @@
 "if(world_normal.y>0.95&&abs(world_pos.y)<0.001&&"
 "!(all(greaterThanEqual(uv,floor_source_rect.xy-0.000001))&&all(lessThanEqual(uv,floor_source_rect.zw+0.000001))))return 4;"
 "vec4 w=shared_rects[2],f=floor_source_rect,c=ceiling_source_rect;"
-"if(!(all(greaterThanEqual(uv,w.xy))&&all(lessThanEqual(uv,w.zw)))&&"
-"!(all(greaterThanEqual(uv,f.xy-0.000001))&&all(lessThanEqual(uv,f.zw+0.000001)))&&"
-"!(all(greaterThanEqual(uv,c.xy-0.000001))&&all(lessThanEqual(uv,c.zw+0.000001))))return -1;"
+/* Pixels just outside a face complete its last 2 x 2 block. They must be
+ * stone too, or some drivers pick the wrong mip level for that block and a
+ * thin line shows between squares. Images lie three texels apart. */
+"vec2 rim=1.9/vec2(textureSize(albedo_atlas,0));"
+"if(!(all(greaterThanEqual(uv,w.xy-rim))&&all(lessThanEqual(uv,w.zw+rim)))&&"
+"!(all(greaterThanEqual(uv,f.xy-rim))&&all(lessThanEqual(uv,f.zw+rim)))&&"
+"!(all(greaterThanEqual(uv,c.xy-rim))&&all(lessThanEqual(uv,c.zw+rim))))return -1;"
 "return world_normal.y>0.7?1:world_normal.y< -0.7?2:0;}\n"
 /* Party space to the east and south axes of the map. */
 "vec3 stone_turn(vec3 p){float d=horizontal_map_pose.z;"

@@ -25272,3 +25272,15 @@ The two steps of a rebirth (C100 and C101) are lightning and fire in the
 alcove ahead. The view used to go back to the original pixels. An unlikely
 rebirth on an open square no longer refuses the view.
 `csb_v22_wide_alcove_viewport_gl_original_E` covers both steps.
+
+## CSB Modern walls at the outer ends of a wide picture
+
+The eye lies behind the party's square, so a 32:9 picture sees past the near
+end of the walls beside the party. Where such a wall goes on behind the
+party, its next length now stands there instead of its inner front face. A
+side passage behind the party still shows the corner of the wall.
+`csb_v22_wide_mesh` and `csb_v22_wide_mesh_original_E` cover this.
+The stone shader also accepts the pixels just outside a face that complete
+its last 2 x 2 block. Without them, software OpenGL drew a two pixel wide
+line between wall squares. This was seen and checked in captures only on
+software OpenGL.
