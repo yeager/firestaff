@@ -2183,7 +2183,7 @@ static int dos_new_game_v2_live_wall_batch_check(
         !dm2_v1_runtime_last_frame_ownership(&ownership) ||
         !M11_Render_CopyIndexedPaletteRgb8(rgb8) ||
         !dm2_v2_live_wall_batch_capture(&frame, &ownership, rgb8, &batch) ||
-        batch.count != 8u ||
+        batch.count != 6u ||
         batch.mask != ownership.wall_source_cell_consumed_mask ||
         batch.frame_generation != frame.frame_generation ||
         batch.map_load_token != frame.map_load_token ||
@@ -2227,8 +2227,8 @@ static int dos_new_game_v2_live_wall_batch_check(
         const DM2_V2_SceneCell *owner = panel ?
             dm2_v2_scene_wall_cell_for_skproject(
                 &scene.cells, panel->skproject_cell) : NULL;
-        /* Six DOS panels belong to the captured 3x5 view; the other five
-         * use SKProject side cells beyond this geometry window. */
+        /* The six visible DOS panels belong to the captured 3x5 view.
+         * Panels fully behind a nearer wall are not drawn. */
         switch (panel ? panel->skproject_cell : 99u) {
         case 12u: case 7u: case 4u: case 1u:
             if (!owner || owner->map_x != 0) goto done;
@@ -2268,7 +2268,7 @@ static int dos_new_game_v2_live_wall_batch_check(
         last_pass = pass;
         hashes[i] = dos_v2_wall_rgba_hash(panel->rgba, panel->rgba_size);
     }
-    if (mapped != 6 || unresolved != 2) goto done;
+    if (mapped != 6 || unresolved != 0) goto done;
     if (!dm2_v2_live_wall_batch_cache_capture(
             &cache, &frame, &ownership, rgb8, &reused) || reused ||
         cache.rebuild_count != 1u || cache.reuse_count ||
@@ -2282,7 +2282,7 @@ static int dos_new_game_v2_live_wall_batch_check(
         dos_v2_wall_rgba_hash(cached_first->rgba,
             cached_first->rgba_size) != hashes[0]) goto done;
     if (dm2_v2_live_wall_batch_capture(&frame, &ownership, rgb8, &batch) ||
-        batch.count != 8u) goto done;
+        batch.count != 6u) goto done;
     stale = frame;
     stale.wall_material_plan_hash ^= 1u;
     if (dm2_v2_live_wall_batch_capture(&stale, &ownership, rgb8,
