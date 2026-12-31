@@ -25360,3 +25360,30 @@ software OpenGL.
 The Fluxcage is a lattice of glowing strands in the plane of the field, with a
 dimmer one behind it, in place of the scaled G077 bitmap.
 `csb_v22_wide_teleporter_gl_original_E` covers the field route.
+
+## Every level in CSB Modern beside Original
+
+429 views of the FM Towns campaign, chosen to show each kind of wall, door,
+ornament, creature and item on every level, were captured in Original and
+Modern and compared by eye. Fixed in Modern:
+
+- Creatures were too dark, and black behind gates. The light on models keeps a
+  minimum strength near the party. Their contact shadow falls only on the floor
+  and the ceiling, not as a round patch on the wall behind.
+- Door ornaments (G441 to G452, F0111) only showed on the door straight ahead.
+  Every door face up to three squares away has one, and it follows sliding and
+  split doors.
+- Pits take 0.86 of a square, as in the original picture. An open pit on the
+  level above opens the ceiling (F0112, F0154).
+- Teleporters on D0L and D0R (C703, C705) stood outside the view.
+- Items on the party's own square were twice the size of the original's.
+- The tail of a dragon beside the party reached in front of the wall ahead.
+- Plates and skulls were too bright, and brown fittings too red.
+
+Spells in flight, explosions, poison and Fluxcages were also checked behind and
+among creature models, which hide them. After the fixes all 429 views were
+captured again, and the 134 that changed were compared. Checks:
+`csb_v22_pit_lighting_gl`, `csb_v22_wide_mesh`, `csb_v22_scene_mesh` and
+`csb_v22_wide_teleporter`. All captures used software OpenGL, at 1280 x 800,
+six at 1920 x 540 and one at 3840 x 2160. The Atari ST and Amiga editions were
+not captured.

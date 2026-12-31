@@ -566,6 +566,16 @@ static const char scene_fragment_source[] =
     "if(all(greaterThanEqual(uv,cut.xy))&&all(lessThanEqual(uv,cut.zw))){"
     "uv=shared_rects[i-3].xy+(uv-cut.xy);break;}}}"
     "vec3 albedo=source.rgb;\n"
+    /* Fittings of the carved dungeon. Gray stone and plaster take the depth
+     * of the rock, and the one brown of the source palette becomes old wood
+     * and bronze in place of brick red. */
+    "#ifdef CSB_STONE\n"
+    "if(decal_mode==1){float top=max(albedo.r,max(albedo.g,albedo.b)),low=min(albedo.r,min(albedo.g,albedo.b));"
+    "albedo*=mix(0.55,1.0,smoothstep(0.10,0.45,(top-low)/max(top,0.001)));"
+    "float brown=albedo.g/max(albedo.r,0.001);"
+    "brown=smoothstep(0.02,0.09,brown)*(1.0-smoothstep(0.45,0.75,brown));"
+    "albedo=mix(albedo,dot(albedo,vec3(0.30,0.59,0.11))*vec3(1.65,0.95,0.52),0.85*brown);}\n"
+    "#endif\n"
     "vec4 detail=texture(detail_atlas,uv);float normal_length=actor_detail_mips!=0?filtered_normal_length(detail.rgb):1.0;\n"
     "float metal=material_metallic,ao=1.0;"
     "if(metallic_bands!=0){int band=clamp(int(uv.x*4.0),0,3);"
@@ -794,6 +804,10 @@ static const char scene_fragment_source[] =
     "vec3 f=f0+(vec3(1.0)-f0)*pow(1.0-vh,5.0);\n"
     "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);\n"
     "float intensity=hdr_lighting!=0?5.0/max(dot(light_delta,light_delta),0.25):5.0;\n"
+    /* The carried torch reaches as far on creatures and items as in DM1
+     * Modern. The inverse square left them black two squares away. */
+    "\n#ifdef CSB_STONE\nif(source_mask==0&&decal_mode==0)"
+    "intensity=max(intensity,mix(11.0,7.0,smoothstep(0.8,3.5,length(light_delta))));\n#endif\n"
     "float pit_direct=pit_shaft?pit_light_visibility(world_pos,vec3(0.0,0.5,0.0)):1.0;"
     /* A creature receives shadows from other creatures, excluding its own
      * proxy. Equipment has no reliable owner and remains unchanged. */
@@ -814,6 +828,7 @@ static const char scene_fragment_source[] =
     "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi*diffuse_response+spec*source_specular_light)*nl*intensity*pit_direct*key_visibility;\n"
     "#ifdef CSB_STONE\nradiance*=stone_key*source_fog_light;\n#endif\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
+    "\n#ifdef CSB_STONE\nif(source_mask==0&&decal_mode==0)radiance+=albedo*(1.0-metal)*stone_key*(0.55*source_fog_light*ao);\n#endif\n"
     /* G248/G439 retain a bright painted iron grid in the source light
      * row. Approximate its diffuse fill while preserving metalness,
      * source coverage and the direct-light response of the relief. */
@@ -914,7 +929,7 @@ static const char scene_fragment_source[] =
     "env_f*env_s*source_specular_light*env_visibility*"
     "(pit_shaft?pit_indirect_visibility(-world_pos.y):1.0);\n"
     /* Creatures, items and fittings stand in the same torch light as the stone. */
-    "\n#ifdef CSB_STONE\nif(source_mask==0)radiance*=vec3(0.80,0.66,0.51)*(decal_mode!=0?0.80:1.0);\n#endif\n"
+    "\n#ifdef CSB_STONE\nif(source_mask==0)radiance*=decal_mode!=0?vec3(0.64,0.53,0.41):vec3(0.84,0.76,0.66);\n#endif\n"
     "float facing=max(dot(n,v),0.0);float core=emissive_core*facing*facing;"
     "radiance+=mix(albedo,vec3(1.0,0.88,0.62),core)*emission;\n"
     /* G86 is a monochrome stone track in F31. Restrain the warm indirect

@@ -21,6 +21,56 @@ static void continue_wall_behind(CSB_V22_SceneMesh *mesh, int lateral)
     for (int v = 0; v < 4; ++v) front->vertices[v].z += 1.0f;
 }
 
+/* F0112 shows an open pit of the level above in the ceiling. Replace the
+ * ceiling of the square by a rim and a shaft that leads up. */
+static void open_ceiling(CSB_V22_SceneMesh *mesh, const CSB_V22_WideCell *cell)
+{
+    const float inset = CSB_V22_PIT_INSET;
+    const float left = (float)cell->lateral - 0.5f, right = left + 1.0f;
+    const float front = 0.5f - (float)cell->depth, back = front - 1.0f;
+    const float il = left + inset, ir = right - inset;
+    const float inner = front - inset, outer = back + inset;
+    /* x and z of the four corners, seen from below. */
+    const float rim[4][4][2] = {
+        {{left, inner}, {right, inner}, {right, front}, {left, front}},
+        {{left, back}, {right, back}, {right, outer}, {left, outer}},
+        {{left, outer}, {il, outer}, {il, inner}, {left, inner}},
+        {{ir, outer}, {right, outer}, {right, inner}, {ir, inner}}
+    };
+    const float shaft[4][2][2] = {
+        {{ir, inner}, {il, inner}}, {{il, outer}, {ir, outer}},
+        {{il, inner}, {il, outer}}, {{ir, outer}, {ir, inner}}
+    };
+    static const float normals[4][3] = {
+        {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}
+    };
+    int at = -1;
+    for (int q = 0; q < mesh->quad_count; ++q)
+        if (mesh->quads[q].surface == CSB_V22_MESH_CEILING) at = q;
+    if (at < 0 || mesh->quad_count + 7 > CSB_V22_SCENE_MESH_MAX_QUADS) return;
+    const CSB_V22_MeshQuad whole = mesh->quads[at];
+    for (int n = 0; n < 8; ++n) {
+        CSB_V22_MeshQuad *quad = n ? &mesh->quads[mesh->quad_count++] : &mesh->quads[at];
+        *quad = whole;
+        for (int v = 0; v < 4; ++v) {
+            CSB_V22_MeshVertex *p = &quad->vertices[v];
+            if (n < 4) {
+                p->x = rim[n][v][0]; p->z = rim[n][v][1];
+                p->u = p->x - left; p->v = p->z - back;
+            } else {
+                const int side = v == 1 || v == 2;
+                p->x = shaft[n - 4][side][0]; p->z = shaft[n - 4][side][1];
+                p->y = v < 2 ? 1.0f : 2.0f;
+                p->u = side ? 1.0f - inset : inset; p->v = v < 2 ? 0.0f : 1.0f;
+            }
+        }
+        if (n >= 4) {
+            quad->surface = CSB_V22_MESH_PIT_SHAFT;
+            memcpy(quad->normal, normals[n - 4], sizeof(quad->normal));
+        }
+    }
+}
+
 int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
                             int direction, CSB_V22_ReadDoorVertical read_vertical,
                             CSB_V22_ReadDoorSet read_door_set, void *context,
@@ -73,6 +123,7 @@ int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
             (cell.square_type == 0 ||
              (cell.square_type == 6 && !(cell.raw_square & 4))))
             continue_wall_behind(&cell_mesh, wide->lateral);
+        if (wide->ceiling_pit) open_ceiling(&cell_mesh, wide);
         for (int q = 0; q < cell_mesh.quad_count; ++q) {
             CSB_V22_MeshQuad quad = cell_mesh.quads[q];
             /* F31 DUNVIEW.C:8490-8522 draws geometry only through

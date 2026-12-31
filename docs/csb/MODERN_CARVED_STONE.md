@@ -116,3 +116,6 @@ level 8 at 20,18, the farthest ones are left out.
 - The stone has only been checked with software OpenGL, not on a graphics card.
 - Rebirth effects (explosion types 100 and 101) on an open square are not
   drawn. The game only makes them in an altar.
+- Behind the window of a closed door it is black. The original shows creatures
+  and items through it.
+- A niche or barred cell window on a side wall three squares ahead is faint.

@@ -2519,6 +2519,14 @@ static int viewport_sculpt_creature(CSB_V22_GLViewportState *state, int slot,
     place.z = z;
     place.square_x = (float)group->lateral;
     place.square_z = -(float)group->depth;
+    /* A lone creature may fill its square. Beside the party its tail or wing
+     * would then reach in front of the wall ahead, where DUNVIEW.C
+     * F0126/F0127 (D0L/D0R) never draw a creature. Move it outward. */
+    if (group->active_cells == 0xffu && group->depth == 0 &&
+        (group->lateral == -1 || group->lateral == 1)) {
+        place.x += 0.5f * (float)group->lateral;
+        place.square_x += 0.5f * (float)group->lateral;
+    }
     place.lift = type == 3 || type == 17 ? 0.26f : 0.0f;
     place.delta = (runtime->party_dir - direction + 4) & 3;
     place.packed = group->active_cells != 0xffu && group->creature_count > 1;
@@ -2622,6 +2630,24 @@ static int viewport_scan_object(CSB_V22_GLViewportState *state, int slot,
         white = fmaxf(white, (float)active_palette_rgb6[15][c] / 63.0f);
     draw->sculpt_light = viewport_linear(white);
     return 1;
+}
+
+/* DUNVIEW.C G0215/F0115 draw an item at the party's feet hardly larger than
+ * one on the next square. In perspective the eye is so close that it would
+ * grow to about twice that size, so a model there is made smaller. */
+static void shrink_near_item(CSB_V22_GLViewportState *state, int slot,
+                             float x, float z)
+{
+    const float scale = 0.68f;
+    CSB_V22_ActorPacket *packet = &state->actor_packets[slot];
+    float *world = packet->extended_vertices ? state->scan_world[slot] : packet->vertices;
+    for (int v = 0; v < packet->vertex_count; ++v) {
+        float *at = world + v * 8;
+        at[0] = x + scale * (at[0] - x);
+        at[1] *= scale;
+        at[2] = z - 0.05f + scale * (at[2] - z);
+    }
+    packet->extended_shape_id ^= 0x20000000u;
 }
 
 /* Add the scanned models that lie on alcove shelves. The recess is part of the
@@ -3067,6 +3093,8 @@ static int prepare_scene_actors(
                           active_palette_rgb6, actor_x, actor_z);
                 if (scanned < 0) return -1;
                 if (scanned) {
+                    if (group->depth == 0 && !lit)
+                        shrink_near_item(state, count, actor_x, actor_z);
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;
@@ -6090,9 +6118,10 @@ static int prepare_wide_wall_decals(
 
 /* F31 F0109 composes the map-local ornament on the native D1 panel
  * before F0111 draws it. Its native color 9 is transparent, unlike
- * frame color 10. Include the first rising pose that exposes G441.
- * Split and damaged panels need a jointly clipped/animated layer. */
-static int append_wide_d1_door_ornaments(
+ * frame color 10. Each door face carries the part of the ornament that lies
+ * on it, so moving and split doors take it along. A destroyed door keeps
+ * none. */
+static int append_wide_door_ornaments(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
     const uint8_t *graphics, size_t graphics_size, const CSB_V22_WideScene *scene,
@@ -6101,36 +6130,38 @@ static int append_wide_d1_door_ornaments(
     const CSB_V1_DungeonData *d=runtime->dungeon_handle;
     uint8_t indices[96*88];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
-    for (int i=0;i<scene->cells.count;++i) {
+    int built=-1;
+    CSB_V22_WideDoorDecor decor;
+    for (int n=0;n<scene->mesh.quad_count;++n) {
+        const CSB_V22_MeshQuad *quad=&scene->mesh.quads[n];
+        const int i=quad->source_square;
+        if (quad->surface!=CSB_V22_MESH_DOOR || quad->door_shadow_skip==2 ||
+            i<0 || i>=scene->cells.count) continue;
         const CSB_V22_WideCell *cell=&scene->cells.cells[i];
-        const int door_state=cell->raw_square&7;
-        if (cell->depth!=1 || cell->lateral!=0 ||
-            (cell->raw_square>>5)!=4 || (door_state!=3 && door_state!=4) ||
-            ((cell->raw_square>>3)&1)==(runtime->party_dir&1)) continue;
-        /* A corridor needs no door graphics or C696 layout. Validate
-         * these only after admitting a front-door candidate. */
+        if ((cell->raw_square>>5)!=4 || cell->depth<1 || cell->depth>3) continue;
+        /* Only the side that faces the party. */
+        if (!(quad->normal[2]>0.5f ||
+              (quad->normal[0]>0.5f && cell->lateral<0) ||
+              (quad->normal[0]< -0.5f && cell->lateral>0))) continue;
         if (!d || !graphics || !csb_v22_scene_layout(profile)) return -1;
-        if (door_state==3 && csb_v22_door_vertical_from_dungeon(runtime->dungeon_handle,
-                runtime->current_level,cell->map_x,cell->map_y)!=1) continue;
-        CSB_V22_WideDoorDecor decor;
-        if (!csb_v22_wide_door_decor_build(d,&scene->cells,i,runtime->current_level,
-                graphics,graphics_size,csb_v22_scene_layout(profile),
-                csb_v22_scene_layout_size(profile),&decor)) return -1;
-        /* G441 is the source grille verified against the F31 D1C view.
-         * Other ornaments require their own native palette validation. */
-        if (!decor.ornament.present || decor.ornament.graphic_index!=441) continue;
+        if (built!=i) {
+            if (!csb_v22_wide_door_decor_build(d,&scene->cells,i,runtime->current_level,
+                    graphics,graphics_size,csb_v22_scene_layout(profile),
+                    csb_v22_scene_layout_size(profile),&decor)) return -1;
+            built=i;
+        }
+        if (!decor.ornament.present) continue;
         const CSB_V22_DoorDecorRect *r=&decor.ornament;
-        /* F31 F0111's D1 vertical blit uses source rows 21..87
-         * at state 3 and places them at C3790. The closed blit clips
-         * its last two rows. Preserve the ornament's native UVs. */
-        const int source_y=door_state==3 ? 21 : 0;
-        const int visible_h=door_state==3 ? 67 : 86;
-        int x0=r->x<0 ? 0 : r->x, y0=r->y<source_y ? source_y : r->y;
-        int x1=r->x+r->width>96 ? 96 : r->x+r->width;
-        int y1=r->y+r->height>source_y+visible_h ?
-            source_y+visible_h : r->y+r->height;
-        if (x1<=x0 || y1<=y0) continue;
-        if (count>=CSB_V22_GL_MAX_WALL_DECALS) return -1;
+        /* Corners 0 to 3 run bottom left, bottom right, top right, top left. */
+        const CSB_V22_MeshVertex *c=quad->vertices;
+        const float u0=c[0].u,u1=c[1].u,v0=c[0].v,v1=c[3].v;
+        if (u0==u1 || v0==v1) continue;
+        const float x0=fmaxf((float)r->x/96.0f,fminf(u0,u1));
+        const float x1=fminf((float)(r->x+r->width)/96.0f,fmaxf(u0,u1));
+        const float y0=fmaxf(1.0f-(float)(r->y+r->height)/88.0f,fminf(v0,v1));
+        const float y1=fminf(1.0f-(float)r->y/88.0f,fmaxf(v0,v1));
+        if (x1-x0<0.002f || y1-y0<0.002f) continue;
+        if (count>=CSB_V22_GL_MAX_WALL_DECALS) break;
         int key=-r->graphic_index;
         if (state->wall_graphic[count]!=key) {
             if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,
@@ -6145,14 +6176,17 @@ static int append_wide_d1_door_ornaments(
                 if (index>=16) return -1;
                 /* F31 G441's four native grille colors correspond to
                  * grayscale palette entries in the original closed D1C
-                 * capture. Its index 10 is the dark inset, not a hole. */
-                if (index==10) index=1;
-                else if (index==12) index=13;
-                else if (index==13) index=12;
+                 * capture. Its index 10 is the dark opening behind the
+                 * bars, not a hole in the picture. */
+                if (r->graphic_index==441) {
+                    if (index==10) index=0;
+                    else if (index==12) index=13;
+                    else if (index==13) index=12;
+                }
                 uint8_t *rgba=state->wall_rgba[count]+j*4;
-                for (int c=0;c<3;++c) {
-                    if (palette[index][c]>63) return -1;
-                    rgba[c]=(uint8_t)((palette[index][c]*255u+31u)/63u);
+                for (int k=0;k<3;++k) {
+                    if (palette[index][k]>63) return -1;
+                    rgba[k]=(uint8_t)((palette[index][k]*255u+31u)/63u);
                 }
                 rgba[3]=index==9 ? 0 : 255;
             }
@@ -6164,30 +6198,25 @@ static int append_wide_d1_door_ornaments(
         memset(world,0,sizeof(*world)); memset(clip,0,sizeof(*clip));
         world->source_slot=14; world->zone_index=2000;
         world->source_graphic=r->graphic_index;
-        world->width=r->width; world->height=r->height; world->normal[2]=1;
-        clip->count=4; clip->normal[2]=1;
-        /* C3790 is the D1C panel origin. Project the native bitmap
-         * coordinates onto the front face, just ahead of board relief. */
-        int px,py;
-        if (!csb_v22_wide_door_d1_panel_origin(csb_v22_scene_layout(profile),
-                csb_v22_scene_layout_size(profile),&px,&py)) return -1;
-        const float z=-(float)cell->depth+0.038f;
-        const float q=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
+        world->width=r->width; world->height=r->height;
+        clip->count=4;
+        for (int k=0;k<3;++k) world->normal[k]=clip->normal[k]=quad->normal[k];
         for (int v=0;v<4;++v) {
-            int right=v==1 || v==2, bottom=v>=2;
-            int x=right ? x1 : x0, y=bottom ? y1 : y0;
-            float nx=2.0f*(float)(px+x)/224.0f-1.0f;
-            float ny=1.0f-2.0f*(float)(py+y-source_y)/136.0f;
-            world->position[v][0]=nx*q/(160.0f/224.0f);
-            world->position[v][1]=CSB_V22_PROJECTION_EYE_Y+
-                (ny-CSB_V22_PROJECTION_HORIZON)*q/(111.0f/136.0f);
-            world->position[v][2]=z;
-            world->uv[v][0]=(float)(x-r->x)/r->width;
-            world->uv[v][1]=(float)(y-r->y)/r->height;
-            world->q[v]=q;
+            /* The ornament stands just ahead of the board relief. */
+            const float u=v==1 || v==2 ? x1 : x0, h=v<2 ? y1 : y0;
+            const float across=(u-u0)/(u1-u0), up=(h-v0)/(v1-v0);
+            world->position[v][0]=c[0].x+(c[1].x-c[0].x)*across+quad->normal[0]*0.018f;
+            world->position[v][1]=c[0].y+(c[3].y-c[0].y)*up;
+            world->position[v][2]=c[0].z+(c[1].z-c[0].z)*across+quad->normal[2]*0.018f;
+            /* Rounding must not leave the picture: the renderer refuses it. */
+            world->uv[v][0]=fmaxf(0.0f,fminf(1.0f,
+                (u*96.0f-(float)r->x)/(float)r->width));
+            world->uv[v][1]=fmaxf(0.0f,fminf(1.0f,
+                ((1.0f-h)*88.0f-(float)r->y)/(float)r->height));
+            world->q[v]=1.0f;
             memcpy(clip->vertex[v].position,world->position[v],sizeof(world->position[v]));
             memcpy(clip->vertex[v].uv,world->uv[v],sizeof(world->uv[v]));
-            clip->vertex[v].q=q;
+            clip->vertex[v].q=1.0f;
         }
         draws[count].world=world; draws[count].rgba=state->wall_rgba[count];
         draws[count].rgba_size=(size_t)r->width*r->height*4u;
@@ -6615,7 +6644,7 @@ static int draw_wide_contents_internal(
         wall_count = append_wide_front_door_frames(state, profile, runtime,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals, wall_count);
         if (wall_count < 0) return 0;
-        wall_count = append_wide_d1_door_ornaments(state, profile, runtime,
+        wall_count = append_wide_door_ornaments(state, profile, runtime,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals, wall_count);
         if (wall_count < 0) return 0;
         /* Wall Things are handled by F0107/F0115 above. Ordinary walls

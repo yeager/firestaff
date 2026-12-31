@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- In CSB Modern, monsters are much easier to see, also behind gates, and no longer throw round dark patches on the wall behind them.
+- Doors in CSB Modern have their hinges, crossbars, emblems and barred windows, at every distance, and these move with the door.
+- Pits in CSB Modern are as wide as in Original, and pits in the ceiling show. Teleporters right beside the party show too.
+- In CSB Modern, items at the party's feet are no longer twice too big, and wall plates, locks and grates have calmer colors.
 - In DM1 Modern, a monster beside a wall straight ahead is visible, and monsters one square to the side stand where Original draws them.
 - Walls that have opened by magic are open in DM1 Modern, so the stairs or rooms behind them show. Pits in the ceiling show again too.
 - In DM1 Modern, floor plates have the color of the floor, light patches above and below locks, gems and coin slots are gone, the lion fountain is made of stone, and niches seen through a force field door have depth.

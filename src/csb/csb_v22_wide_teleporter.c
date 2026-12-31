@@ -64,6 +64,9 @@ int csb_v22_wide_fields_build(const CSB_V22_WideCells *cells,
             if (next.count>=CSB_V22_MAX_WIDE_TELEPORTERS) return 0;
             CSB_V22_TeleporterField *f=&next.fields[next.count++];
             float left=(float)c->lateral-.5f, right=left+1, z=-(float)depth;
+            /* C703 and C705 cover the wall ahead of a square beside the
+             * party. Its middle lies outside the view, so use the far side. */
+            if (!depth && c->lateral) z=-.49f;
             const float p[4][3]={{left,0,z},{right,0,z},{right,1,z},{left,1,z}};
             memcpy(f->position,p,sizeof(p)); f->fluxcage=kind;
         }

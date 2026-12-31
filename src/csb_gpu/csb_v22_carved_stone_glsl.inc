@@ -118,15 +118,18 @@
 "float crack=1.0-smoothstep(0.004,0.011+0.4*max(length(dx.xz),length(dy.xz)),rim);"
 "crack*=smoothstep(0.12,0.30,abs(fract(run)-0.5)*2.0);base*=1.0-0.8*crack;open*=1.0-0.6*crack;}"
 /* Corners and the foot of a wall see less of the room. */
-"bool shaft=pit_shaft_surface(stone_pos,face);"
+"bool shaft=pit_shaft_surface(stone_pos,face),above=ceiling_shaft_surface(stone_pos,face);"
 "if(abs(face.y)>0.95&&(abs(stone_pos.y)<0.001||abs(stone_pos.y-1.0)<0.001))open*=wall_contact_ao(stone_pos.xz);"
 "else if(!shaft&&stone_pos.y>=0.0&&stone_pos.y<=1.0)open*=wall_vertical_contact(stone_pos.y);"
 "if(shaft)open*=pit_indirect_visibility(-stone_pos.y);"
+"if(above)open*=pit_indirect_visibility(stone_pos.y-1.0);"
 "vec3 to_lamp=stone_turn((stone_lamp-stone_pos)*squash);float reach=length(to_lamp);to_lamp/=reach;"
 "float facing=max(dot(n,to_lamp),0.0),seen=1.0,rough=form.z;"
 "if(shaft)seen*=pit_light_visibility(stone_pos,stone_lamp);"
-/* Creatures block the carried light on the floor and the ceiling. */
-"if(facing>0.0&&key_actor_shadows!=0&&actor_shadow_count>0){"
+"if(above)seen*=ceiling_light_visibility(stone_pos,stone_lamp);"
+/* Creatures block the carried light on the floor and the ceiling. Their
+ * coarse bodies would show as round patches on a wall. */
+"if(facing>0.0&&key_actor_shadows!=0&&actor_shadow_count>0&&side.y>0.85){"
 "uint bits=actor_shadow_count==32?0xffffffffu:((1u<<uint(actor_shadow_count))-1u);"
 "seen*=mix(0.25,1.0,body_visibility(stone_lamp,stone_pos,bits,0.045));}"
 "if(facing>0.0&&fade>0.0)seen*=mix(1.0,0.12+0.88*stoneShadow(uv,top,"
@@ -142,6 +145,7 @@
 "vec3 delta=torch_lights[i].xyz-stone_pos;float d2=dot(delta,delta);"
 "if(d2<2.25&&d2>1e-8){float visible=torch_visibility(i,stone_pos);"
 "if(shaft)visible*=pit_light_visibility(stone_pos,torch_lights[i].xyz);"
+"if(above)visible*=ceiling_light_visibility(stone_pos,torch_lights[i].xyz);"
 "if(visible>0.0&&actor_shadow_count>0)visible*=actor_visibility(i,stone_pos);"
 "vec3 ray=stone_turn(delta)*inversesqrt(d2);"
 "lit+=base*torch_colors[i]*(torch_lights[i].w*visible*(1.0-smoothstep(0.81,2.25,d2))/max(d2,0.04)*"

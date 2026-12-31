@@ -3,6 +3,8 @@
 
 #include "csb_v22_scene_snapshot.h"
 
+/* The stone left around an open pit. The pit shaders hold the same number. */
+#define CSB_V22_PIT_INSET 0.07f
 #define CSB_V22_CELL_BASE_MAX_QUADS 16
 /* Each centered D1/D2/D3 down stair adds four six-faced timber beams. */
 #define CSB_V22_STAIR_CELL_EXTRA_QUADS 24

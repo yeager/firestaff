@@ -747,9 +747,11 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                    !(cell->raw_square & 4)) {
             /* ReDMCSB DUNGEON.C F0172:2628-2634 keeps open visible pits;
              * DUNVIEW.C:7005-7013 draws their floor-hole bitmap. The
-             * one-fifth-width rim and unit-depth shaft are V2.2 geometry. */
-            float il = left + 0.2f, ir = right - 0.2f;
-            float izn = near_z - 0.2f, izf = far_z + 0.2f;
+             * narrow rim and unit-depth shaft are V2.2 geometry. The rim is as
+             * wide as that of the floor-hole bitmap (C850 to C858). */
+            const float inset = CSB_V22_PIT_INSET;
+            float il = left + inset, ir = right - inset;
+            float izn = near_z - inset, izf = far_z + inset;
             const float ceiling[4][3] = {{left, 1, far_z}, {right, 1, far_z},
                                          {right, 1, near_z}, {left, 1, near_z}};
             const float rim[4][4][3] = {
@@ -785,13 +787,13 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                 map_last_floor_piece(next, left, near_z);
                 add_quad(next, square, CSB_V22_MESH_PIT_SHAFT,
                          n_shaft[side], shaft[side]);
-                /* The shaft is inset by 0.2 on both sides. Sample the
+                /* The shaft is inset on both sides. Sample the
                  * corresponding span of the wall tile without squeezing
-                 * its entire width into the 0.6-wide opening. */
+                 * its entire width into the opening. */
                 {
                     CSB_V22_MeshQuad *wall = &next->quads[next->quad_count - 1];
-                    wall->vertices[0].u = wall->vertices[3].u = 0.2f;
-                    wall->vertices[1].u = wall->vertices[2].u = 0.8f;
+                    wall->vertices[0].u = wall->vertices[3].u = inset;
+                    wall->vertices[1].u = wall->vertices[2].u = 1.0f - inset;
                 }
             }
         } else if (geometry_type == 1 || geometry_type == 5 ||

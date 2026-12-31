@@ -187,8 +187,10 @@ int main(void)
         float near_z = -(float)snapshot.cells[14].local.depth + 0.5f;
         assert(rim->surface == CSB_V22_MESH_PIT_RIM);
         assert(wall->surface == CSB_V22_MESH_PIT_SHAFT);
-        assert(wall->vertices[0].u == 0.2f && wall->vertices[3].u == 0.2f);
-        assert(wall->vertices[1].u == 0.8f && wall->vertices[2].u == 0.8f);
+        assert(wall->vertices[0].u == CSB_V22_PIT_INSET &&
+               wall->vertices[3].u == CSB_V22_PIT_INSET);
+        assert(wall->vertices[1].u == 1.0f - CSB_V22_PIT_INSET &&
+               wall->vertices[2].u == 1.0f - CSB_V22_PIT_INSET);
         assert(wall->vertices[0].v == 0.0f && wall->vertices[1].v == 0.0f);
         assert(wall->vertices[2].v == 1.0f && wall->vertices[3].v == 1.0f);
         for (int vertex = 0; vertex < 4; ++vertex) {

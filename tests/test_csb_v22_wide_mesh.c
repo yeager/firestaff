@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 
 static int corridor(void *context, int level, int x, int y)
@@ -57,6 +58,32 @@ int main(void)
         assert(mesh.quads[i].surface != CSB_V22_MESH_TELEPORTER_FIELD);
     /* Entering an imaginary wall is legal. Only the occupied cell loses
      * enclosing faces; adjacent closed fake walls retain their geometry. */
+    /* An open pit above turns the ceiling into a rim and a shaft (F0112). */
+    cells.cells[door_cell].raw_square = 32;
+    cells.cells[door_cell].ceiling_pit = 1;
+    assert(csb_v22_wide_mesh_build(&cells, 0, 0, NULL, NULL, NULL, &mesh));
+    assert(mesh.quad_count == 186 + 7);
+    int rims = 0, shafts = 0;
+    for (int i = 0; i < mesh.quad_count; ++i) {
+        const CSB_V22_MeshQuad *q = &mesh.quads[i];
+        if (q->source_square != door_cell) continue;
+        if (q->surface == CSB_V22_MESH_CEILING) {
+            /* No part of the rim covers the opening. */
+            float x = 0, z = 0;
+            for (int v = 0; v < 4; ++v) {
+                assert(q->vertices[v].y == 1.0f);
+                x += q->vertices[v].x / 4; z += (q->vertices[v].z + 3.0f) / 4;
+            }
+            assert(fabsf(x) > 0.43f || fabsf(z) > 0.43f);
+            ++rims;
+        }
+        if (q->surface == CSB_V22_MESH_PIT_SHAFT) {
+            assert(q->vertices[0].y == 1.0f && q->vertices[2].y == 2.0f);
+            ++shafts;
+        }
+    }
+    assert(rims == 4 && shafts == 4);
+    cells.cells[door_cell].ceiling_pit = 0;
     cells.cells[92].raw_square = 32;
     int center=-1, other=-1;
     for (int i=0;i<cells.count;++i) {

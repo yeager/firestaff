@@ -129,6 +129,25 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
     }
 }
 
+/* DUNVIEW.C F0112 through F0128: an open pit on the level above shows in the
+ * ceiling of squares up to two steps ahead. Front doors and stairs ahead skip
+ * it, and so do walls. */
+static void ceiling_pits(const CSB_V1_RuntimeProfile *runtime, CSB_V22_WideCells *cells)
+{
+    for (int i = 0; i < cells->count; ++i) {
+        CSB_V22_WideCell *cell = &cells->cells[i];
+        const int type = cell->raw_square >> 5;
+        int x = cell->map_x, y = cell->map_y, above, raw;
+        if (cell->depth > 3 || type == 0 || type == 3 || type == 4 ||
+            (type == 6 && !(cell->raw_square & 4))) continue;
+        above = csb_v1_dungeon_f0154_get_location_after_level_change_pc34(
+            runtime->dungeon_handle, runtime->current_level, -1, &x, &y);
+        if (above < 0) continue;
+        raw = csb_v1_dungeon_get_raw_square(runtime->dungeon_handle, above, x, y);
+        cell->ceiling_pit = raw >= 0 && (raw >> 5) == 2 && (raw & 8);
+    }
+}
+
 static int prepare(
     const CSB_V1_RuntimeProfile *runtime, int width, int height,
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
@@ -158,6 +177,7 @@ static int prepare(
             runtime->current_level, runtime->party_x, runtime->party_y,
             runtime->party_dir, width, height, &workspace->cells))
         return 0;
+    ceiling_pits(runtime, &workspace->cells);
     if (doors && (doors->level != runtime->current_level ||
                   doors->x != runtime->party_x || doors->y != runtime->party_y ||
                   doors->direction != runtime->party_dir)) doors = NULL;

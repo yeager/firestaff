@@ -13,6 +13,7 @@ typedef struct CSB_V22_WideCell {
     int depth, lateral;
     int map_x, map_y;
     int raw_square;
+    int ceiling_pit; /* An open pit on the level above. Set by wide_scene. */
 } CSB_V22_WideCell;
 
 typedef struct CSB_V22_WideCells {
