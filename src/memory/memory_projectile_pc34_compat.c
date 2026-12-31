@@ -789,8 +789,7 @@ static int projectile_resolve_collision_policy(
                        || ((in->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT) != 0);
 
     /* PROJEXPL.C F0217:459 includes FF84 in CreateExplosionOnImpact.
-     * Its door-specific branch returns earlier; creature impacts still
-     * create C004. Keep the historical host-only solver contract separate. */
+     * Its door case ends in a break, so C004 appears there too. Keep the historical host-only solver contract separate. */
     if (resolveImpact && in->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
         in->projectileSubtype == PROJECTILE_SUBTYPE_OPEN_DOOR)
         createsExplosion = 1;
@@ -866,18 +865,22 @@ static int projectile_resolve_collision_policy(
         }
         outResult->resultKind = PROJECTILE_RESULT_HIT_DOOR;
         if (in->projectileSubtype == PROJECTILE_SUBTYPE_OPEN_DOOR) {
-            outResult->emittedSoundRequest = 1;
-            outResult->emittedSoundCode = PHASE17_SOUND_WOODEN_THUD;
+            if (createsExplosion) {
+                outResult->emittedExplosion = populate_explosion_on_impact(
+                    in, digest, &outResult->outExplosion);
+            } else {
+                outResult->emittedSoundRequest = 1;
+                outResult->emittedSoundCode = PHASE17_SOUND_WOODEN_THUD;
+            }
             /* ReDMCSB PROJEXPL.C:F0217 lines 485-489: an OPEN_DOOR
              * projectile does not use the door-destruction attack path;
              * if DOOR->Button is set it enqueues
              * F0268_SENSOR_AddEvent(C10_EVENT_DOOR, x, y, 0,
              * C02_EFFECT_TOGGLE, GameTime+1). Without the button bit
              * ReDMCSB just breaks from F0217: no destruction event, no
-             * sensor event, projectile consumed. F0217 then falls through
-             * to the non-explosion impact sound path at PROJEXPL.C:587-600,
-             * which requests C04_SOUND_WOODEN_THUD for this non-weapon
-             * associated thing. */
+             * sensor event, projectile consumed. F0217:459,560-585 then
+             * creates the C004 explosion and plays no thud. Only the
+             * historical host-only solver keeps the thud. */
             if (!digest->destDoorHasButton) {
                 outResult->despawn = 1;
                 return 1;

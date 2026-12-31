@@ -59,6 +59,8 @@ The handrails around a party that stands on stairs have [real depth](docs/dm1/mo
 
 ## DM1 actions, blows and doors follow the original
 
+- 2026-12-31: ZO on a door leaves the open-door explosion and no longer plays
+  a thud (PROJEXPL.C F0217:485-490 breaks instead of returning). Also in CSB.
 - 2026-12-31: the scripted game without any help plays again from New Game to
   the first Gold key on map 3. The party strikes and steps away, never into a
   dead end, and companions in reach strike too. The Matrix Gold, map 3

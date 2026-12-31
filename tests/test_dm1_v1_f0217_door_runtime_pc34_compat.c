@@ -137,7 +137,15 @@ static int door_case(int native,int state,int melee,int magic,int doorSet,
             if(e->aux0==10 && e->kind==TIMELINE_EVENT_SENSOR_DELAYED) { ++c10; ok &= expect(e->fireAtTick==104,"OpenDoor C10 stays intra-impact T103+1"); }
         }
     }
-    if(openDoor) ok &= expect(c10==1 && c02==0 && (f.squares[1]&7)==state,"native OpenDoor preserves its separate toggle route");
+    if(openDoor) {
+        ok &= expect(c10==1 && c02==0 && (f.squares[1]&7)==state,"native OpenDoor preserves its separate toggle route");
+        /* PROJEXPL.C F0217:485-490 only breaks: F0213 then makes C004 and
+         * its one-tick C25, and no thud is requested (560-585). */
+        if(native) ok &= expect(door.next==((1<<14)|(THING_TYPE_EXPLOSION<<10)) &&
+                     f.explosion.type==4 && !f.explosion.centered &&
+                     (f.rawExplosion[2]&0x7f)==4 && f.world.explosions.count==1,
+                     "native OpenDoor leaves a C004 explosion on the door square");
+    }
     else if(native && !physical) {
         int c25=0;
         for(int i=0;i<f.world.timeline.count;++i) {
