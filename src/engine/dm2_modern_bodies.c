@@ -36,7 +36,9 @@ static Body *load_body(int file)
     if (!body->tried) {
         float top = 0;
         body->tried = 1;
-        if (!dm1_modern_creature_sculpt_load(file, &body->sculpt)) return NULL;
+        /* The three merchants (34, 67 and 68) differ only in their colors. */
+        if (!dm1_modern_creature_sculpt_load(file == 167 || file == 168 ? 134 : file,
+                                             &body->sculpt)) return NULL;
         body->pose = malloc((size_t)body->sculpt.vertexCount * sizeof(*body->pose));
         body->skin = body->pose ? dm1_modern_creature_skin_load(file) : NULL;
         if (!body->skin || !dm1_modern_creature_sculpt_pose(&body->sculpt, 0, 0, body->pose)) {

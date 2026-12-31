@@ -11,7 +11,8 @@ typedef struct DM2_ModernMeshVertex {
     float surface[3];     /* roughness, metal and glow, for items */
 } DM2_ModernMeshVertex;
 
-enum { DM2_BODY_FILES = 64 };
+/* 1 to 99 are shared with DM1 and CSB. DM2's own are 100 and the GDAT type. */
+enum { DM2_BODY_FILES = 200 };
 
 /* 1 when the model can be drawn. It is loaded on the first call. */
 int dm2_modern_body_known(const DM2_ModernBody *body);

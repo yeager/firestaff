@@ -543,6 +543,16 @@ typedef struct CreatureTwin {
 static const CreatureTwin *creature_twin(int type)
 {
     static const CreatureTwin twins[] = {
+        { 0, 100, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },   /* Thorn Demon */
+        { 9, 109, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },   /* slime */
+        { 14, 114, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* barbarian */
+        { 15, 115, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* cave crawler */
+        { 18, 118, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* Tree Gorgon */
+        { 34, 134, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* merchants */
+        { 67, 167, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },
+        { 68, 168, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },
+        { 44, 144, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horse-headed fighter */
+        { 56, 156, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* tusk plant */
         { 12, 9, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} },    /* stone giant, Golem */
         { 16, 8, 0, 0.92f, 0.0f, {0.45f, 1.0f, 0.50f} }, /* green spectre, Ghost */
         { 32, 14, 2, 1.12f, 0.04f, {1.0f, 1.15f, 1.35f} }, /* hooded mage, Vexirk */
