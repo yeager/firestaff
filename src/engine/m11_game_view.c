@@ -16251,7 +16251,8 @@ static const uint16_t s_amiga_dungeon_palette_rgb4[6][16] = {
  * and champion panels. RGB4 goes directly through the RGB4 renderer API,
  * never through VGA DAC6 rounding. Bank0 preserves the immutable UI copy;
  * banks1..6 own dungeon rows0..5 so later F0093 changes cannot recolor UI.
- * A36's external driver band is separate. */
+ * A36 (MEDIA425 too) has the same rows; its driver's exact band is unknown,
+ * but the lines between 31 and 33 and below 168 are black. */
 static int m11_amiga_encode_runtime_framebuffer(
     unsigned char* framebuffer, int width, int height,
     int dungeonLevel, int nonDungeonView)
@@ -20506,6 +20507,10 @@ enum { M11_DM1_LOSS_PENDING_DRAW=-2, M11_DM1_LOSS_PENDING_PRESENT=-3,
 static void m11_enter_f0444_source_input_stage(M11_GameViewState *state,
     M11_Dm1SourceF0444InputStage stage);
 static int m11_dm1_loss_owner(const M11_GameViewState *state);
+static void m11_csb_set_restart_save(M11_GameViewState *state, const char *path);
+static int m11_dm1_has_loss_screens(const M11_GameViewState *state);
+static void m11_dm1_begin_loss_screens(M11_GameViewState *state);
+static M11_GameInputResult m11_csb_advance_loss(M11_GameViewState *state);
 static int m11_begin_dm1_loss(M11_GameViewState *state);
 static int m11_source_queue_boundary_unavailable(const M11_GameViewState *state);
 
@@ -29557,6 +29562,7 @@ static int m11_dm1_write_snapshot(M11_GameViewState *state, const char *path)
     state->lastSaveTick = (uint32_t)state->world.gameTick;
     /* LOADSAVE.C F0433:1709: a saved game may be restarted after death. */
     if (m11_dm1_english_input_identity(state)) state->endgameRestartAllowed = 1;
+    if (m11_dm1_has_loss_screens(state)) m11_csb_set_restart_save(state, path);
     M12_Config_SetLastSavePath(path);
     return 1;
 }
@@ -30047,9 +30053,9 @@ static int m11_dm1_original_save_bytes_blocked_for_target(
                 DM1_ORIGINAL_SAVE_FORMAT_AMIGA36_PC34);
 }
 
-int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
-                                 const char* path,
-                                 int* outUsedBackup)
+static int m11_dm1_load_save_path(M11_GameViewState* state,
+                                  const char* path,
+                                  int* outUsedBackup)
 {
     struct GameWorld_Compat loadedWorld;
     struct DM1SaveHeader saveHeader;
@@ -30247,6 +30253,16 @@ int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
     /* LOADSAVE.C F0435:2900: only a successfully adopted original PC34
      * save establishes G0524 here; host envelope resume does not. */
     if(loadedOriginalPc34&&m11_dm1_english_input_identity(state))state->endgameRestartAllowed=1;
+    return 1;
+}
+
+int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
+                                 const char* path,
+                                 int* outUsedBackup)
+{
+    if (!m11_dm1_load_save_path(state, path, outUsedBackup)) return 0;
+    /* LOADSAVE.C F0435:2900: a loaded game may be restarted after death. */
+    if (m11_dm1_has_loss_screens(state)) m11_csb_set_restart_save(state, path);
     return 1;
 }
 
@@ -48992,7 +49008,9 @@ int M11_GameView_QuickLoad(M11_GameViewState* state) {
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT)
         return m11_csb_load_save_path(state, path);
 
-    return m11_game_view_load_quicksave_path(state, path);
+    if (!m11_game_view_load_quicksave_path(state, path)) return 0;
+    if (m11_dm1_has_loss_screens(state)) m11_csb_set_restart_save(state, path);
+    return 1;
 }
 
 /* ── Session timer runtime handoff boundary ─────────────────────────
@@ -49567,6 +49585,7 @@ static int m11_dm1_loss_owner(const M11_GameViewState *state)
 }
 static int m11_begin_dm1_loss(M11_GameViewState *state)
 {
+    if(m11_dm1_has_loss_screens(state)){m11_dm1_begin_loss_screens(state);return 1;}
     if(!state||!m11_dm1_english_input_identity(state)||
        state->showDebugHUD||!state->world.partyDead||
        !state->partyDead||state->gameWon||state->world.gameWon||state->endgameCalledWithTrue||
@@ -50009,6 +50028,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         }
         return M11_GAME_INPUT_REDRAW;
     }
+    if (state->csbLossPhase && m11_dm1_has_loss_screens(state))
+        return m11_csb_advance_loss(state);
     /* F0349's synchronous source command does not run the game loop while
      * waiting. The host pumps events and services the source clock instead. */
     if (state->v1FoodCommandPending) return M11_GAME_INPUT_IGNORED;
@@ -56468,6 +56489,7 @@ static M11_GameInputResult m11_dm1_write_save_disk(M11_GameViewState* state,
     /* LOADSAVE.C F0433:1709: only the successful source save establishes
      * G0524; loss entry itself never invents restart permission. */
     if(m11_dm1_english_input_identity(state)&&!quitAfterSave)state->endgameRestartAllowed=1;
+    if(m11_dm1_has_loss_screens(state)&&!quitAfterSave)m11_csb_set_restart_save(state,savePath);
     M12_Config_SetLastSavePath(savePath);
     M11_GameView_DismissDialogOverlay(state);
     m11_set_status(state, "SAVE", "GAME SAVED");
@@ -112338,8 +112360,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
 
     if (state && state->active && state->assetsAvailable &&
         strcmp(state->sourceId, "dm1") == 0 &&
-        state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian &&
-        !s_m11_theron_dim_panels && state->world.dungeon) {
+        ((state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian) ||
+         state->assetLoader.dm1Amiga36) &&
+        state->world.dungeon) {
         (void)m11_dm1_amiga_apply_runtime_palette(
             framebuffer, framebufferWidth, framebufferHeight,
             m11_compute_dungeon_palette_index(state),
@@ -112660,10 +112683,104 @@ static void m11_draw_dm1_source_loss(M11_GameViewState *state,unsigned char *fra
     }
 }
 
-static unsigned int m11_csb_loss_fade_vblanks(const CSB_V1_BootProfile *profile)
+/* What F0444 does differently in the releases that share these screens. */
+typedef struct M11_LossEdition {
+    int dm1;
+    int amiga;               /* 0 Atari ST, 1 Amiga 3.x, 2 Amiga 2.x */
+    int towns;
+    unsigned int fadeVblanks;
+    unsigned int buttonVblanks;
+    int creditsReturn;       /* a key goes back to THE END (CHANGE7_37) */
+    int theEndY;             /* G0012 in C562, or zone C005 */
+    const uint16_t *credits; /* G0019 */
+} M11_LossEdition;
+
+static int m11_dm1_has_loss_screens(const M11_GameViewState *state)
 {
-    if (m11_csb_is_fmtowns_profile(profile)) return 0u;
-    return m11_csb_is_amiga_profile(profile) ? 15u : 8u;
+    return state && state->active && state->assetsAvailable &&
+        strcmp(state->sourceId, "dm1") == 0 &&
+        state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+        !state->dm1IigsActive && !state->showDebugHUD &&
+        (state->assetLoader.atariStDm1 || state->assetLoader.dm1Amiga36 ||
+         (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian));
+}
+
+static M11_LossEdition m11_loss_edition(const M11_GameViewState *state)
+{
+    static const uint16_t stCredits[16] = {
+        0x003u, 0x055u, 0x773u, 0x420u, 0x774u, 0x000u, 0x040u, 0x500u,
+        0x642u, 0x775u, 0x742u, 0x760u, 0x750u, 0x000u, 0x310u, 0x776u };
+    static const uint16_t dm1AmigaCredits[16] = {
+        0x006u, 0x0aau, 0xff6u, 0x840u, 0xff8u, 0x000u, 0x080u, 0xa00u,
+        0xc84u, 0xffau, 0xf84u, 0xfc0u, 0xfa0u, 0x000u, 0x620u, 0xffcu };
+    static const uint16_t csbAmigaCredits[16] = {
+        0x000u, 0xc62u, 0x741u, 0xa52u, 0xf00u, 0xb00u, 0x00bu, 0x00fu,
+        0x555u, 0x777u, 0xbbbu, 0xdddu, 0x864u, 0xa85u, 0xc96u, 0xea7u };
+    M11_LossEdition edition;
+    memset(&edition, 0, sizeof(edition));
+    edition.fadeVblanks = 8u;
+    edition.buttonVblanks = M11_CSB_LOSS_BUTTON_VBLANKS;
+    edition.creditsReturn = 1;
+    edition.theEndY = 93;
+    edition.credits = stCredits;
+    if (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
+        edition.dm1 = 1;
+        edition.amiga = state->assetLoader.atariStDm1 ? 0
+            : state->assetLoader.dm1Amiga36 ? 1 : 2;
+        if (edition.amiga) {
+            edition.credits = dm1AmigaCredits;
+        } else {
+            edition.buttonVblanks = 599u;
+            edition.creditsReturn = 0;
+        }
+        if (edition.amiga != 1) edition.theEndY = 95;
+    } else {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        edition.towns = m11_csb_is_fmtowns_profile(profile);
+        edition.amiga = m11_csb_is_amiga_profile(profile);
+        if (edition.amiga) edition.credits = csbAmigaCredits;
+        else if (!edition.towns) edition.theEndY = 95;
+    }
+    if (edition.amiga == 1) edition.fadeVblanks = 15u;
+    if (edition.towns) edition.fadeVblanks = 0u;
+    return edition;
+}
+
+/* LANGUAGE.C F0758: one line of C700_GRAPHIC_TEXTS on Amiga 3.6. */
+static int m11_dm1_amiga36_text(const M11_GameViewState *state,
+    unsigned int index, char *out, size_t capacity)
+{
+    const struct MemoryGraphicsDatRuntimeState_Compat *rt =
+        state->assetLoader.runtimeState;
+    struct MemoryGraphicsDatHeader_Compat header;
+    struct MemoryGraphicsDatSelection_Compat item;
+    unsigned char raw[8192];
+    size_t at = 0u;
+    if (!rt || !state->assetLoader.fileState) return 0;
+    memset(&header, 0, sizeof(header));
+    header.format = rt->format;
+    header.graphicCount = rt->graphicCount;
+    header.compressedByteCounts = rt->compressedByteCounts;
+    header.decompressedByteCounts = rt->decompressedByteCounts;
+    header.widthHeight = rt->widthHeight;
+    if (!F0490_MEMORY_SelectGraphicFromHeader_Compat(&header,
+            M11_AssetLoader_ResolveDm1Amiga36GraphicIndex(700u,
+                state->assetLoader.dm1Amiga36Language), &item) ||
+        item.compressedByteCount != item.decompressedByteCount ||
+        item.compressedByteCount == 0u ||
+        item.compressedByteCount > sizeof(raw) ||
+        !F0474_MEMORY_LoadGraphic_CPSDF_Compat(item.offset,
+            item.compressedByteCount, state->assetLoader.fileState, raw) ||
+        raw[item.compressedByteCount - 1u] != 0u) return 0;
+    while (index && at < item.compressedByteCount) {
+        at += strlen((const char *)raw + at) + 1u;
+        --index;
+    }
+    if (at >= item.compressedByteCount || !raw[at] ||
+        strlen((const char *)raw + at) >= capacity) return 0;
+    snprintf(out, capacity, "%s", (const char *)raw + at);
+    return 1;
 }
 
 /* The pointer is visible only while the restart list is active. */
@@ -112673,6 +112790,19 @@ static void m11_csb_loss_set_phase(M11_GameViewState *state, int phase)
     state->csbLossPhase = phase;
     state->dm1SourcePointerHidden =
         phase != M11_CSB_LOSS_NONE && phase != M11_CSB_LOSS_BUTTONS;
+}
+
+static void m11_dm1_begin_loss_screens(M11_GameViewState *state)
+{
+    if (state->csbLossPhase || state->gameWon || state->world.gameWon) return;
+    state->partyDead = 1;
+    state->world.partyDead = 1;
+    state->resting = 0;
+    state->inventoryPanelActive = 0;
+    state->csbLossSkipDelay = 0;
+    m11_csb_loss_set_phase(state, M11_CSB_LOSS_SCREAM);
+    m11_audio_emit_source_sound_with_volume(state, DM1_SND_SCREAM, 127,
+                                            M11_AUDIO_MARKER_NONE);
 }
 
 /* GAMELOOP.C F0002 returns with G0303 set and calls F0444(TRUE). */
@@ -112697,18 +112827,23 @@ static void m11_csb_begin_loss(M11_GameViewState *state)
 static M11_GameInputResult m11_csb_advance_loss(M11_GameViewState *state)
 {
     CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+    const M11_LossEdition edition = m11_loss_edition(state);
     M11_CsbLossSequence loss = { state->csbLossPhase, state->csbLossTicks,
-                                 state->csbLossSkipDelay };
+                                 state->csbLossSkipDelay,
+                                 edition.buttonVblanks };
     const int before = loss.phase;
-    m11_csb_loss_vblank(&loss, m11_csb_loss_fade_vblanks(profile),
+    m11_csb_loss_vblank(&loss, edition.fadeVblanks,
                         state->csbRestartSavePath[0] != '\0');
     state->csbLossTicks = loss.ticks;
     if (loss.phase == M11_CSB_LOSS_LOAD) {
         /* ENDGAME.C:607-626: F0435 returns to the game loop. When it
          * fails, F0444 continues with the credits. */
         m11_csb_loss_set_phase(state, M11_CSB_LOSS_NONE);
-        if (m11_csb_load_save_path(state, state->csbRestartSavePath)) {
-            profile->runtime.game_over = 0;
+        if (edition.dm1
+                ? m11_game_view_load_quicksave_path(state,
+                      state->csbRestartSavePath)
+                : m11_csb_load_save_path(state, state->csbRestartSavePath)) {
+            if (!edition.dm1) profile->runtime.game_over = 0;
             state->partyDead = 0;
             state->world.partyDead = 0;
             return M11_GAME_INPUT_REDRAW;
@@ -112718,17 +112853,30 @@ static M11_GameInputResult m11_csb_advance_loss(M11_GameViewState *state)
     m11_csb_loss_set_phase(state, loss.phase);
     /* MUSIC.C G2038[C3_MUSIC_THE_END] is CD track 17. */
     if (loss.phase == M11_CSB_LOSS_END_IN && before != loss.phase &&
-        m11_csb_is_fmtowns_profile(profile))
+        edition.towns)
         m11_csb_dispatch_fmtowns_cdda_track(state, 17u);
-    return before != loss.phase || m11_csb_loss_fade_vblanks(profile)
+    return before != loss.phase || edition.fadeVblanks
         ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
 }
 
 typedef struct M11_CsbLossButton {
     int x, y, w, h;          /* outer box; the inner box is 2 pixels smaller */
     int textX, textBaseline;
-    const char *text;
+    char text[40];
 } M11_CsbLossButton;
+
+/* C437/C438 center the text at (160,152) and (160,177). F1011 adds a margin
+ * of 3+2 pixels around the 6n-1 by 5 measurement. */
+static void m11_loss_center_button(M11_CsbLossButton *button, int index)
+{
+    const int width = (int)strlen(button->text) * 6 - 1;
+    button->textX = 160 - ((width + 1) >> 1);
+    button->textBaseline = (index ? 177 : 152) + 1;
+    button->x = button->textX - 5;
+    button->y = button->textBaseline - 9;
+    button->w = width + 10;
+    button->h = 15;
+}
 
 /* G2019-G2022 in DATA.C and G0013/G0014 in Atari C562 hold the boxes.
  * F1011 measures them on A31M/A33M and A35. Button 0 restarts, 1 quits. */
@@ -112746,6 +112894,34 @@ static int m11_csb_loss_button(const M11_GameViewState *state, int index,
         { { 123, 135, 74, 25, 130, 154,
             "\xb9\xde\xb0\xd1\x8d\xc4\x8a\x4a" },
           { 139, 170, 42, 25, 146, 189, "\x8f\x49\x97\xb9" } } };
+    if (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
+        *button = atari;
+        if (!state->assetLoader.dm1Amiga36) {
+            /* These programs have no quit button. The German text is wider
+             * than its box in the original too. */
+            if (index) return 0;
+            if (strcmp(state->bootAssetMd5,
+                    "2bdc5f431f84c0ece738f54dbd787c3b") == 0 ||
+                strcmp(state->bootAssetMd5,
+                    "0679e39da9dcc2e855cb33c6c64ddcb5") == 0) {
+                button->textX = 89;
+                snprintf(button->text, sizeof(button->text), "%s",
+                         "DIESES SPIEL NEU STARTEN");
+            } else if (strcmp(state->bootAssetMd5,
+                           "0d7af44dd14f383464288abdcec76afc") == 0 ||
+                       strcmp(state->bootAssetMd5,
+                           "dd373954b3fb127db7387946131ea322") == 0) {
+                button->textX = 107;
+                snprintf(button->text, sizeof(button->text), "%s",
+                         "RECOMMENCER CE JEU");
+            }
+            return 1;
+        }
+        if (!m11_dm1_amiga36_text(state, index ? 103u : 77u, button->text,
+                                  sizeof(button->text))) return 0;
+        m11_loss_center_button(button, index);
+        return 1;
+    }
     if (m11_csb_is_fmtowns_profile(profile)) {
         *button = towns[profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA][index];
         return 1;
@@ -112755,22 +112931,13 @@ static int m11_csb_loss_button(const M11_GameViewState *state, int index,
     if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
         profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
-        /* C437/C438 center the text at (160,152) and (160,177). F1011
-         * adds a margin of 3+2 pixels around the 6n-1 by 5 measurement. */
-        int width;
         if (profile->variant_id != CSB_V1_VARIANT_AMIGA35_EN) {
             const char *text = csb_v1_runtime_language_text_c700(
                 &profile->runtime, index ? 103u : 77u);
             if (!text[0]) return 0;
-            button->text = text;
+            snprintf(button->text, sizeof(button->text), "%s", text);
         }
-        width = (int)strlen(button->text) * 6 - 1;
-        button->textX = 160 - ((width + 1) >> 1);
-        button->textBaseline = (index ? 177 : 152) + 1;
-        button->x = button->textX - 5;
-        button->y = button->textBaseline - 9;
-        button->w = width + 10;
-        button->h = 15;
+        m11_loss_center_button(button, index);
     }
     return 1;
 }
@@ -112796,8 +112963,10 @@ static M11_GameInputResult m11_csb_loss_input(M11_GameViewState *state,
     if (state->csbLossPhase == M11_CSB_LOSS_CREDITS &&
         (key || (buttons & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
                             DM1_V1_MOUSE_MASK_RIGHT_PC34)))) {
-        /* ENDGAME.C:698-739. Without a saved game F0444 ends the program. */
-        if (!state->csbRestartSavePath[0]) return M11_GAME_INPUT_RETURN_TO_MENU;
+        /* ENDGAME.C:698-739. Without a saved game F0444 ends the program.
+         * DM1 1.x never leaves the credits; the host's way out stays. */
+        if (!state->csbRestartSavePath[0] ||
+            !m11_loss_edition(state).creditsReturn) return M11_GAME_INPUT_RETURN_TO_MENU;
         state->csbLossSkipDelay = 1;
         m11_csb_loss_set_phase(state, M11_CSB_LOSS_CREDITS_OUT);
         return M11_GAME_INPUT_REDRAW;
@@ -112806,10 +112975,9 @@ static M11_GameInputResult m11_csb_loss_input(M11_GameViewState *state,
 }
 
 /* F0436 for the 16 screen registers, 3 bits on Atari ST and 4 on Amiga. */
-static void m11_csb_loss_set_palette(const CSB_V1_BootProfile *profile,
+static void m11_csb_loss_set_palette(int amiga,
     const uint16_t from[16], const uint16_t to[16], unsigned int step)
 {
-    const int amiga = m11_csb_is_amiga_profile(profile);
     uint8_t rgb[256][3];
     for (int color = 0; color < 256; ++color) {
         const uint16_t c = m11_csb_loss_fade_color(
@@ -112822,10 +112990,8 @@ static void m11_csb_loss_set_palette(const CSB_V1_BootProfile *profile,
     else (void)m11_csb_atari_st_set_palette(rgb);
 }
 
-static void m11_csb_loss_fade_dungeon(const CSB_V1_BootProfile *profile,
-                                      unsigned int step)
+static void m11_csb_loss_fade_dungeon(int amiga, unsigned int step)
 {
-    const int amiga = m11_csb_is_amiga_profile(profile);
     const unsigned int maximum = amiga ? 15u : 7u;
     uint8_t rgb[256][3];
     if (!M11_Render_CopyIndexedPaletteRgb8(rgb)) return;
@@ -112850,7 +113016,8 @@ static void m11_csb_loss_draw_button(M11_GameViewState *state,
                   button->w, button->h, 1u);
     m11_fill_rect(framebuffer, 320, 200, button->x + 2, button->y + 2,
                   button->w - 4, button->h - 4, 0u);
-    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         int x = button->textX;
         for (const uint8_t *s = (const uint8_t *)button->text; *s;) {
             uint8_t glyph[32];
@@ -112882,18 +113049,11 @@ static void m11_csb_loss_draw_button(M11_GameViewState *state,
 static void m11_csb_draw_loss(M11_GameViewState *state,
     unsigned char *framebuffer, int width, int height)
 {
-    static const uint16_t stCredits[16] = {
-        0x003u, 0x055u, 0x773u, 0x420u, 0x774u, 0x000u, 0x040u, 0x500u,
-        0x642u, 0x775u, 0x742u, 0x760u, 0x750u, 0x000u, 0x310u, 0x776u };
-    static const uint16_t amigaCredits[16] = {
-        0x000u, 0xc62u, 0x741u, 0xa52u, 0xf00u, 0xb00u, 0x00bu, 0x00fu,
-        0x555u, 0x777u, 0xbbbu, 0xdddu, 0x864u, 0xa85u, 0xc96u, 0xea7u };
-    const CSB_V1_BootProfile *profile =
-        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    const M11_LossEdition edition = m11_loss_edition(state);
     const int phase = state->csbLossPhase;
     const unsigned int step = state->csbLossTicks;
-    const int amiga = m11_csb_is_amiga_profile(profile);
-    const int towns = m11_csb_is_fmtowns_profile(profile);
+    const int amiga = edition.amiga;
+    const int towns = edition.towns;
     const int credits = phase == M11_CSB_LOSS_CREDITS_IN ||
         phase == M11_CSB_LOSS_CREDITS || phase == M11_CSB_LOSS_CREDITS_OUT;
     const int buttons = phase == M11_CSB_LOSS_BUTTONS_IN ||
@@ -112901,14 +113061,14 @@ static void m11_csb_draw_loss(M11_GameViewState *state,
         (phase == M11_CSB_LOSS_END_OUT && state->csbRestartSavePath[0]);
     const M11_AssetSlot *page;
     uint16_t black[16] = { 0 }, blue[16], end[16], restart[16];
-    const uint16_t *creditColors = amiga ? amigaCredits : stCredits;
+    const uint16_t *creditColors = edition.credits;
 
     if (phase == M11_CSB_LOSS_FADE_OUT) {
         /* Both palette banks darken together over the last dungeon page. */
         state->csbLossPhase = M11_CSB_LOSS_SCREAM;
         M11_GameView_Draw(state, framebuffer, width, height);
         state->csbLossPhase = phase;
-        if (!towns) m11_csb_loss_fade_dungeon(profile, step);
+        if (!towns) m11_csb_loss_fade_dungeon(amiga, step);
         return;
     }
     memset(framebuffer, 0, (size_t)width * (size_t)height);
@@ -112917,10 +113077,10 @@ static void m11_csb_draw_loss(M11_GameViewState *state,
     if (page && page->loaded && page->pixels &&
         page->width == (credits ? 320u : 80u) &&
         page->height == (credits ? 200u : 14u))
-        /* C005 centers C006 at (120,93). Atari C562 G0012 uses y 95. */
+        /* C005 centers C006 at (120,93). C562 G0012 uses y 95. */
         M11_AssetLoader_Blit(page, framebuffer, width, height,
-                             credits ? 0 : 120, credits ? 0 : amiga || towns
-                                 ? 93 : 95, -1);
+                             credits ? 0 : 120, credits ? 0 : edition.theEndY,
+                             -1);
     if (buttons)
         for (int i = 0; i < 2; ++i) {
             M11_CsbLossButton button;
@@ -112950,30 +113110,30 @@ static void m11_csb_draw_loss(M11_GameViewState *state,
     restart[4] = amiga ? 0xfffu : 0x777u;
     switch (phase) {
     case M11_CSB_LOSS_END_IN:
-        m11_csb_loss_set_palette(profile,
+        m11_csb_loss_set_palette(amiga,
             state->csbLossSkipDelay ? blue : black, end, step);
         break;
     case M11_CSB_LOSS_BUTTONS_IN:
-        m11_csb_loss_set_palette(profile, end, restart, step);
+        m11_csb_loss_set_palette(amiga, end, restart, step);
         break;
     case M11_CSB_LOSS_BUTTONS:
-        m11_csb_loss_set_palette(profile, restart, restart, 0u);
+        m11_csb_loss_set_palette(amiga, restart, restart, 0u);
         break;
     case M11_CSB_LOSS_RESTART_OUT:
     case M11_CSB_LOSS_END_OUT:
-        m11_csb_loss_set_palette(profile, buttons ? restart : end, blue, step);
+        m11_csb_loss_set_palette(amiga, buttons ? restart : end, blue, step);
         break;
     case M11_CSB_LOSS_CREDITS_IN:
-        m11_csb_loss_set_palette(profile, blue, creditColors, step);
+        m11_csb_loss_set_palette(amiga, blue, creditColors, step);
         break;
     case M11_CSB_LOSS_CREDITS:
-        m11_csb_loss_set_palette(profile, creditColors, creditColors, 0u);
+        m11_csb_loss_set_palette(amiga, creditColors, creditColors, 0u);
         break;
     case M11_CSB_LOSS_CREDITS_OUT:
-        m11_csb_loss_set_palette(profile, creditColors, blue, step);
+        m11_csb_loss_set_palette(amiga, creditColors, blue, step);
         break;
     default:
-        m11_csb_loss_set_palette(profile, end, end, 0u);
+        m11_csb_loss_set_palette(amiga, end, end, 0u);
         break;
     }
 }

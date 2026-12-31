@@ -308,6 +308,9 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
          * of those original media clocks. */
         return 16u;
     }
+    if (gameView && gameView->csbLossPhase &&
+        gameView->sourceKind != M11_GAME_SOURCE_CSB_BOOT)
+        return 20u; /* DM1 on Atari ST and Amiga: 50 Hz VBlanks */
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         !gameView->gameWon && gameView->csbBootProfile &&
         (gameView->csbLossPhase ||

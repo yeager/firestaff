@@ -16721,6 +16721,29 @@ if(BUILD_TESTING)
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
         LABELS "dm1;real-media;hud;skip-safe")
 
+    add_executable(test_m11_dm1_loss_screens_real
+        tests/test_m11_dm1_loss_screens_real.c)
+    target_link_libraries(test_m11_dm1_loss_screens_real PRIVATE firestaff_m11)
+    foreach(loss_edition
+            "atari12;9ce2eaf7a9e78620e3f17594437caffa;0;Atari-ST_EN_Version-12"
+            "atari12_de;2bdc5f431f84c0ece738f54dbd787c3b;0;Atari-ST_DE_Version-12"
+            "atari13_fr;0d7af44dd14f383464288abdcec76afc;0;Atari-ST_FR_Version-13"
+            "amiga20;6a2f135b53c2220f0251fa103e2a6e7e;0;Amiga_EN_Version-20"
+            "amiga36;7f9458e4a3972d06e649a6fa85a7f34b;0;Amiga_36"
+            "amiga36_fr;7f9458e4a3972d06e649a6fa85a7f34b;2;Amiga_36"
+            "amiga36_de;7f9458e4a3972d06e649a6fa85a7f34b;3;Amiga_36")
+        list(GET loss_edition 0 loss_name)
+        list(GET loss_edition 1 loss_md5)
+        list(GET loss_edition 2 loss_language)
+        list(GET loss_edition 3 loss_archive)
+        add_test(NAME m11_dm1_${loss_name}_loss_screens_real
+            COMMAND test_m11_dm1_loss_screens_real ${loss_md5} ${loss_language})
+        set_tests_properties(m11_dm1_${loss_name}_loss_screens_real PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 180
+            ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_${loss_archive}.zip"
+            LABELS "dm1;real-media;death;skip-safe")
+    endforeach()
+
     add_test(NAME m11_dm1_pc34_soak_modern_real COMMAND test_m11_dm1_pc34_soak_real 1 400)
     set_tests_properties(m11_dm1_pc34_soak_modern_real PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 600

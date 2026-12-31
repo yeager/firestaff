@@ -1,3 +1,20 @@
+## The death of the party on Atari ST and Amiga
+
+These editions showed a plain "GAME OVER" box. They now run the original's
+screens (STARTND2.C F444, ENDGAME.C F0444): the scream over the last dungeon
+picture, THE END, the restart button when a game has been saved or loaded, and
+the credits. Atari ST waits 599 VBlanks at the button and fades in 8 steps;
+Amiga 2.x fades two colour levels at a time; Amiga 3.6 takes the button texts
+from its own language table and has a quit button. The restart loads the game
+that was last saved or loaded. DM1 1.x on Atari ST never leaves the credits;
+Firestaff returns to the menu on a click. CSB and DM1 share this code. Tests:
+`m11_dm1_*_loss_screens_real` (Atari ST 1.2 English and German, 1.3 French,
+Amiga 2.0, Amiga 3.6 in three languages). FM Towns has the same screens in the
+original, but still shows the box here: there is no media to check it with.
+
+Amiga 3.6 drew the dungeon with the PC's VGA colours. It now uses the Amiga
+palette rows (DATA.C G0021, MEDIA425), like Amiga 2.0.
+
 ## Fireballs and thrown things on Atari ST and Amiga 2.0
 
 A new game started from Atari ST or Amiga 1.x/2.x media had no free records

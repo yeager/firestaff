@@ -6,7 +6,8 @@
 /* ENDGAME.C F0444 after GAMELOOP.C F0002 returns with G0303_B_PartyDead.
  * Every step is one VBlank. S20/S21, A31/A33/A35 and F31 share this order;
  * F0436 takes 8 VBlanks on Atari ST and 15 on Amiga. F31 switches its
- * palette curtain at once (F1012), so its fades have no length. */
+ * palette curtain at once (F1012), so its fades have no length. DM1 on Atari ST
+ * and Amiga uses the same F0444 with the differences in M11_LossEdition. */
 typedef enum M11_CsbLossPhase {
     M11_CSB_LOSS_NONE = 0,
     M11_CSB_LOSS_SCREAM,      /* F0022 Delay(240) on the last dungeon page */
@@ -14,7 +15,7 @@ typedef enum M11_CsbLossPhase {
     M11_CSB_LOSS_END_IN,      /* C006 THE END fades in */
     M11_CSB_LOSS_END,         /* F0022 Delay(300) */
     M11_CSB_LOSS_BUTTONS_IN,  /* restart box fades in */
-    M11_CSB_LOSS_BUTTONS,     /* 899 VBlanks for the player to click */
+    M11_CSB_LOSS_BUTTONS,     /* 899 VBlanks (599 in DM1 1.x) for the player to click */
     M11_CSB_LOSS_RESTART_OUT, /* fade to dark blue, then F0435 */
     M11_CSB_LOSS_LOAD,        /* the host must load the saved game */
     M11_CSB_LOSS_END_OUT,     /* fade to dark blue before the credits */
@@ -30,6 +31,7 @@ typedef struct M11_CsbLossSequence {
     int phase;
     unsigned int ticks;      /* VBlanks spent in this phase */
     int skipEndDelay;        /* L1423 is false after the credits */
+    unsigned int buttonVblanks; /* 0 means M11_CSB_LOSS_BUTTON_VBLANKS */
 } M11_CsbLossSequence;
 
 static inline void m11_csb_loss_enter(M11_CsbLossSequence *loss, int phase)
@@ -59,7 +61,9 @@ static inline void m11_csb_loss_vblank(M11_CsbLossSequence *loss,
     case M11_CSB_LOSS_BUTTONS_IN:
         length = fadeVblanks; next = M11_CSB_LOSS_BUTTONS; break;
     case M11_CSB_LOSS_BUTTONS:
-        length = M11_CSB_LOSS_BUTTON_VBLANKS; next = M11_CSB_LOSS_END_OUT; break;
+        length = loss->buttonVblanks ? loss->buttonVblanks
+                                     : M11_CSB_LOSS_BUTTON_VBLANKS;
+        next = M11_CSB_LOSS_END_OUT; break;
     case M11_CSB_LOSS_RESTART_OUT:
         length = fadeVblanks; next = M11_CSB_LOSS_LOAD; break;
     case M11_CSB_LOSS_END_OUT:
@@ -75,7 +79,8 @@ static inline void m11_csb_loss_vblank(M11_CsbLossSequence *loss,
 }
 
 /* F0436 between two palette registers. Atari ST moves each 3-bit channel
- * one level per VBlank. The Amiga table is indexed by the distance. */
+ * one level per VBlank. The Amiga table is indexed by the distance. Amiga
+ * programs before 3.0 (amiga == 2) move each 4-bit channel two levels. */
 static inline uint16_t m11_csb_loss_fade_color(uint16_t from, uint16_t to,
                                                unsigned int step, int amiga)
 {
@@ -83,7 +88,8 @@ static inline uint16_t m11_csb_loss_fade_color(uint16_t from, uint16_t to,
     for (unsigned int shift = 0u; shift <= 8u; shift += 4u) {
         const int a = (from >> shift) & 15, b = (to >> shift) & 15;
         const unsigned int distance = (unsigned int)(a < b ? b - a : a - b);
-        const int moved = (int)(amiga
+        const unsigned int early = distance < step * 2u ? distance : step * 2u;
+        const int moved = (int)(amiga == 2 ? early : amiga
             ? m11_csb_amiga_credits_fade_rgb4((uint16_t)distance,
                                               M11_CSB_ST_FADE_IN, step)
             : (distance < step ? distance : step));
