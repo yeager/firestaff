@@ -40,10 +40,9 @@ source files stay outside Git. Their SHA-256 values are in the rig lists
 proportions, colour grading and motion. Claude wrote the descriptions,
 rigs and motion.
 
-Seven bodies come from a second Tripo model with a stricter description,
+Nine bodies come from a second Tripo model with a stricter description,
 bought on 2026-12-31 at 50 credits each: Giant Scorpion, Swamp Slime,
-Giggler, Pain Rat, Trolin, Giant Wasp and Demon. They replaced the weakest of the
-first ones.
+Giggler, Pain Rat, Ruster, Trolin, Giant Wasp, Demon and Lord Chaos.
 
 Three models were edited after Tripo. The scorpion's fourth pair of legs and four
 legs and a wing of the wasp are copies of their own parts, and the Lord Order file kept one of two figures. The Water
@@ -107,7 +106,6 @@ python3 tools/edit_dm1_creature.py 0 "$prepared" "$edited"
 python3 tools/export_dm1_creature.py 0 "$edited" assets-v2/creatures/skins
 ```
 
-- The Ruster's tail fan has a fourth blade, copied from its upper one.
 - The Rock Pile has a sixth arm, copied from its middle one, and a larger
   amber eye that stands clear of the stones.
 - The Giant Scorpion walks on eight legs instead of the six it was given.
@@ -151,8 +149,10 @@ mesh and the rig:
 - The Stone Golem walks with its club upright at its shoulder and both forearms before
   the chest.
 - The Mummy strikes with raised arms that leave its face free. The Oitu rears up
-  with open claws, and the Ruster lifts its beak and feelers.
-- Lord Chaos's and Lord Order's cloaks swing more in the walk.
+  with open claws, and the Ruster lifts its open beak and spreads its feelers. Its tail
+  curls over the shell and ends in a three-pronged fork.
+- Lord Chaos has a horned beast's head with glowing eyes over a closed cloak, which
+  lifts with the arms in the strike. Lord Order's cloak swings more in the walk.
 
 ## Fire and plasma
 
@@ -235,7 +235,7 @@ covers the shared meshes and uses another scale.
 | Giggler | 21 | 22 | 18 | 21 | 82 | Small and dark at a distance |
 | Wizard Eye | 22 | 21 | 17 | 23 | 83 | One loop on the back has no eye |
 | Pain Rat | 21 | 22 | 18 | 21 | 82 | Whiskers are as thick as straw |
-| Ruster | 21 | 20 | 18 | 19 | 78 | Lowest fan blade stands off the hub in profile |
+| Ruster | 22 | 22 | 18 | 22 | 84 | The feelers are wider apart than in Original |
 | Screamer | 22 | 20 | 17 | 19 | 78 | The roots never move |
 | Rock Pile | 20 | 19 | 19 | 23 | 81 | Red roots of the arms show between the resting stones |
 | Ghost | 21 | 21 | 17 | 21 | 80 | Faint in front of dark halls |
@@ -251,7 +251,7 @@ covers the shared meshes and uses another scale.
 | Water Elemental | 20 | 22 | 19 | 21 | 82 | The scene behind is not refracted |
 | Oitu | 20 | 20 | 19 | 20 | 79 | Rear legs cross in profile |
 | Demon | 22 | 21 | 20 | 22 | 85 | Tentacles of two demons in one square cross |
-| Lord Chaos | 21 | 20 | 17 | 21 | 79 | Cloak stretches in the strike |
+| Lord Chaos | 21 | 21 | 17 | 23 | 82 | The cloak hides every step |
 | Red Dragon | 22 | 21 | 18 | 22 | 83 | Tail mostly hidden in front views |
 | Lord Order | 20 | 22 | 16 | 19 | 77 | Not placed in the original dungeon, seen only in tests |
 | Grey Lord | 21 | 20 | 16 | 20 | 77 | Not placed in the original dungeon, seen only in tests |

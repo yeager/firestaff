@@ -1,6 +1,6 @@
 # Unreleased development notes
 
-- Seven monsters in Modern mode have new, more detailed 3D bodies: the Giant Scorpion with eight legs, the Swamp Slime, the Giggler, the Pain Rat, the Trolin, the Giant Wasp and the Demon with real tentacles. In CSB Modern, the Slime Devil has eyes you can see and its skin moves.
+- Nine monsters in Modern mode have new, more detailed 3D bodies: the Giant Scorpion with eight legs, the Swamp Slime, the Giggler, the Pain Rat, the Trolin, the Giant Wasp, the Demon with real tentacles, the Ruster with a forked tail over its shell, and Lord Chaos with a horned beast's head and glowing eyes. In CSB Modern, the Slime Devil has eyes you can see and its skin moves.
 - In DM1 Modern, the champion mirrors look like glass, gems look like emerald and turquoise, and keyholes are dark. They were flat, bright colors.
 - In DM1 Modern, a monster behind a wall no longer throws a shadow on the near side of it, and thin streaks at some wall corners are gone.
 - In DM1 Modern, the Power Gem on level 14 sits in a net of copper veins with real depth, and glows. Locks and other wall fittings have smooth edges between their colors.

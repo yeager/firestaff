@@ -307,26 +307,36 @@ RIGS[14] = dict(
 )
 
 
-# Lord Chaos: Tripo text-to-model. The torn cloak lifts with the arms.
+# Lord Chaos: Tripo text-to-model, the second one. A horned beast's head on a closed cloak.
 CHAOS = dict(
-    crown=(0.01, 1.78, 0.04),
-    pelvis=(0, 0.98, 0.0),
-    waist=(0, 1.10, 0.0),
-    chest=(0, 1.25, 0.0),
-    neck=(0, 1.46, 0.02),
-    shoulder=(0.21, 1.36, 0.0),
-    elbow=(0.27, 1.10, 0.0),
-    wrist=(0.27, 0.92, 0.05),
-    palm=(0.27, 0.84, 0.06),
-    tips=(0.27, 0.76, 0.07),
-    hem=(0.22, 0.05, 0.0),
+    crown=(0, 1.70, 0.36),
+    pelvis=(0, 1.00, 0.12),
+    waist=(0, 1.12, 0.12),
+    chest=(0, 1.30, 0.12),
+    neck=(0, 1.56, 0.16),
+    shoulder=(0.28, 1.43, 0.12),
+    elbow=(0.41, 1.15, 0.15),
+    wrist=(0.46, 0.98, 0.22),
+    palm=(0.47, 0.90, 0.26),
+    tips=(0.48, 0.78, 0.31),
+    hem=(0.40, 0.05, 0.10),
 )
+
+def chaos_paint(c):
+    """Cold charcoal cloth, which torchlight would turn brown. The amber eyes keep their colour."""
+    eyes = np.clip((c[..., :1] - 1.3 * c[..., 2:] - 0.10) * 8, 0, 1)
+    return eyes * c + (1 - eyes) * c.mean(-1, keepdims=True) * (0.95, 1.15, 1.55)
+
 
 RIGS[23] = dict(
     name="Lord Chaos",
-    sha256="76c14047e0472acc8676a4d76f451524bffb2de81679a0cc40ac636adeff0801",
-    joints=robed(CHAOS, {**ROBE, "pelvis": 0.16, "spine": 0.15, "chest": 0.16, "head": 0.13, "fore": 0.16}),
-    limits=sleeve_limits(([0.3, 0.7, 0.9, 1.1, 1.4], [0.26, 0.21, 0.19, 0.17, 0.18]), 0.45, 1.42),
+    sha256="ba6be866a2e46ee1b1165f3e3bfd47e5e680be7a53965a30627e76bb4c740adf",
+    joints=robed(CHAOS, {**ROBE, "pelvis": 0.26, "spine": 0.26, "chest": 0.27, "head": 0.16, "fore": 0.13}),
+    limits=sleeve_limits(([0.3, 0.7, 0.9, 1.1, 1.25, 1.4], [0.50, 0.46, 0.41, 0.36, 0.32, 0.25]), 0.74, 1.50),
+    grade=chaos_paint,
+    glow=lambda c: np.clip((c[..., 0] - 1.2 * c[..., 2] - 0.12) * 6, 0, 1),
+    rough=(0.5, 0.95),
+    stretch=(0.86, 1, 0.92),
     relax=16,
     walk=lambda t: robed_walk(t, lean=4, stride=8, sway=4, arms=9),
     strike=lambda u: robed_pose(

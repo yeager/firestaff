@@ -145,17 +145,6 @@ TENTACLE = [
 ]
 
 
-def ruster(model):
-    """The tail fan gets the fourth blade that the source left out."""
-    hub = np.array((0.114, 1.651, -1.285))
-    q = model.p - hub
-    r, a = np.hypot(q[:, 0], q[:, 1]), np.degrees(np.arctan2(q[:, 1], q[:, 0]))
-    blade = (q[:, 2] > -0.12) & (q[:, 2] < 0.2) & (r > 0.030) & (r < 0.22) & (a > 50) & ((a < 142) | ((a < 155) & (r > 0.078)))
-    faces = blade[model.f].all(1)
-    print("  blade faces", faces.sum())
-    model.copy(faces, lambda p: (p - hub) @ (turn((1, 0, 0), 14) @ turn((0, 0, 1), 178)).T + hub + (0.0, 0.0, 0.05))
-
-
 def smooth(model, chosen, rounds):
     """Even out the surface of the chosen vertices without shrinking it."""
     n = len(model.p)
@@ -698,7 +687,7 @@ def twisted_tree(model):
 
 EYE = (0.055, 0.82, 0.40)
 EDITS = {
-    0: scorpion, 1: swamp_slime, 3: wizard_eye, 5: ruster, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl,
+    0: scorpion, 1: swamp_slime, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl,
     17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man,
     109: ooze, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 219: twisted_tree, 115: cave_crawler, 118: tree_gorgon,
 }

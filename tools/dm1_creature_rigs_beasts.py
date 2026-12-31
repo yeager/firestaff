@@ -362,26 +362,27 @@ RIGS[13] = add_jaw(
 )
 
 
-# Ruster: Tripo text-to-model. Short legs under an iron shell, a fan of blades on the tail.
+# Ruster: Tripo text-to-model, the second one. Short legs under an iron shell. The tail curls over
+# the back and ends in a three-pronged fork.
 RUSTER = dict(
-    rump=(0, 0.70, -0.25),
-    middle=(0, 0.72, 0.40),
-    neck=(0, 0.55, 1.00),
-    head=(0, 0.47, 1.18),
-    nose=(0, 0.28, 1.48),
+    rump=(0, 0.78, -0.75),
+    middle=(0, 0.80, 0.0),
+    neck=(0, 0.62, 0.62),
+    head=(0, 0.52, 0.82),
+    nose=(0, 0.36, 1.20),
     tail=[
-        (0, 0.80, -0.40),
-        (0.02, 0.75, -0.70),
-        (0.05, 0.74, -1.00),
-        (0.10, 0.85, -1.30),
-        (0.17, 1.08, -1.50),
-        (0.20, 1.35, -1.54),
-        (0.10, 1.68, -1.32),
+        (-0.08, 1.02, -0.86),
+        (-0.28, 1.10, -1.05),
+        (-0.46, 1.28, -1.12),
+        (-0.47, 1.52, -1.08),
+        (-0.32, 1.72, -0.95),
+        (-0.08, 1.77, -0.78),
+        (0.42, 1.62, -0.50),
     ],
-    FL=((0.34, 0.56, 0.85), (0.45, 0.40, 0.90), (0.50, 0.15, 1.02), (0.52, 0.04, 1.16)),
-    FR=((-0.34, 0.56, 0.85), (-0.45, 0.40, 0.90), (-0.50, 0.15, 1.00), (-0.52, 0.04, 1.14)),
-    HL=((0.34, 0.50, -0.02), (0.45, 0.36, 0.06), (0.50, 0.15, -0.06), (0.52, 0.04, 0.05)),
-    HR=((-0.34, 0.50, -0.02), (-0.45, 0.36, 0.06), (-0.50, 0.15, -0.08), (-0.52, 0.04, 0.03)),
+    FL=((0.52, 0.58, 0.25), (0.62, 0.42, 0.22), (0.72, 0.14, 0.30), (0.76, 0.04, 0.46)),
+    FR=((-0.52, 0.58, 0.25), (-0.62, 0.42, 0.22), (-0.72, 0.14, 0.30), (-0.76, 0.04, 0.46)),
+    HL=((0.36, 0.56, -0.80), (0.42, 0.40, -0.92), (0.41, 0.14, -1.05), (0.40, 0.04, -0.92)),
+    HR=((-0.36, 0.56, -0.80), (-0.42, 0.40, -0.92), (-0.41, 0.14, -1.05), (-0.40, 0.04, -0.92)),
 )
 
 
@@ -412,23 +413,28 @@ def ruster_strike(u):
         RUSTER,
         dict(
             rump=(-5, 0, 0), chest=(-8, 0, 0), neck=(-10, 0, 0), head=(-6, 0, 0), shift=(0, 0.02, -0.12),
-            feet=dict(FL=(0, 0.05, 0.02), FR=(0, 0, 0), HL=(0, 0, 0), HR=(0, 0, 0)), tail=[(4, 0)] * 6,
+            feet=dict(FL=(0, 0.05, 0.02), FR=(0, 0, 0), HL=(0, 0, 0), HR=(0, 0, 0)), tail=[(-4, 0)] * 6,
         ),
         dict(
-            rump=(-7, 0, 0), chest=(-10, 0, 0), neck=(-16, 0, 0), head=(-16, 0, 0), shift=(0, 0.05, 0.16),
-            feet=dict(FL=(0, 0, 0.16), FR=(0, 0, 0.12), HL=(0, 0, 0.06), HR=(0, 0, 0.0)), tail=[(18, 0)] * 6,
+            rump=(-6, 0, 0), chest=(-6, 0, 0), neck=(-8, 0, 0), head=(-4, 0, 0), shift=(0, 0.05, 0.16),
+            feet=dict(FL=(0, 0, 0.16), FR=(0, 0, 0.12), HL=(0, 0, 0.06), HR=(0, 0, 0.0)), tail=[(6, 0)] * 6,
         ),
     )(u)
-    v = float(between_two(dict(a=-15), dict(a=78))(u)["a"])
+    v = float(between_two(dict(a=-15), dict(a=48))(u)["a"])
     return feelers(s, (v, v), 4)
 
 
 def ruster_limits():
-    feeler = lambda p: (p[:, 2] > 1.0) & (p[:, 1] > np.interp(p[:, 2], [1.0, 1.2, 1.35, 1.45], [1.05, 0.82, 0.58, 0.47]))
-    low = lambda p: (p[:, 1] < 0.56) & (np.abs(p[:, 0]) > 0.22)
-    keep = {j + n: low for j in ("Hip.", "Knee.", "Foot.") for n in ("FL", "FR", "HL", "HR")}
-    keep.update({f"Tail{i}": lambda p: p[:, 2] < -0.36 for i in range(6)})
-    keep.update({n: lambda p: ~feeler(p) & (p[:, 2] > -0.75) & (p[:, 1] > 0.17) for n in ("Rump", "Chest", "Neck", "Head")})
+    out = lambda p: np.abs(p[:, 0])
+    feeler = lambda p: (out(p) > np.interp(p[:, 1], [0.5, 0.6, 0.7, 0.8, 1.0], [0.215, 0.28, 0.36, 0.41, 0.44])) & (
+        (p[:, 2] > 0.70) & (p[:, 2] < 0.95) & (p[:, 1] > 0.5) | (p[:, 2] > 0.5) & (p[:, 1] > 1.02)
+    )
+    tail = lambda p: (p[:, 2] < -0.88) & (p[:, 1] > 0.95) | (p[:, 1] > 1.38) & (p[:, 2] < 0)
+    fore = lambda p: (p[:, 1] < 0.62) & (p[:, 2] > -0.2) & (p[:, 2] < 0.7) & (out(p) > np.interp(p[:, 1], [0.26, 0.3, 0.5], [0.3, 0.44, 0.48]))
+    hind = lambda p: (p[:, 1] < 0.58) & (p[:, 2] < -0.55) & (out(p) > 0.18)
+    keep = {j + n: f for j in ("Hip.", "Knee.", "Foot.") for n, f in (("FL", fore), ("FR", fore), ("HL", hind), ("HR", hind))}
+    keep.update({f"Tail{i}": tail for i in range(6)})
+    keep.update({n: lambda p: ~feeler(p) & (p[:, 1] < 1.45) & (p[:, 1] > 0.25) for n in ("Rump", "Chest", "Neck", "Head")})
     keep["Feeler.L"] = lambda p: feeler(p) & (p[:, 0] > 0)
     keep["Feeler.R"] = lambda p: feeler(p) & (p[:, 0] < 0)
     return keep
@@ -436,11 +442,11 @@ def ruster_limits():
 
 RIGS[5] = dict(
     name="Ruster",
-    sha256="c11c24c3df2e7e2406cedaab889766fa3d5de5f520f7a6d04d6df38919883b56",
-    joints=quadruped(RUSTER, dict(rump=0.42, chest=0.42, neck=0.28, head=0.17, tail=0.13, leg=(0.17, 0.13, 0.12)))
+    sha256="e23d3a4066df39418df2358c6bca6c787877ef998b1ebd824369e893eea69db0",
+    joints=quadruped(RUSTER, dict(rump=0.60, chest=0.60, neck=0.34, head=0.20, tail=0.12, leg=(0.17, 0.14, 0.13)))
     + [
-        ("Feeler.L", "Head", (0.08, 0.46, 1.42), (0.30, 1.32, 1.08), 0.2, 1, 1),
-        ("Feeler.R", "Head", (-0.08, 0.46, 1.42), (-0.30, 1.32, 1.08), 0.2, 1, 1),
+        ("Feeler.L", "Head", (0.20, 0.55, 0.83), (0.90, 1.63, 0.66), 0.2, 1, 1),
+        ("Feeler.R", "Head", (-0.20, 0.55, 0.83), (-0.90, 1.63, 0.66), 0.2, 1, 1),
     ],
     limits=ruster_limits(),
     grip=8.0,
@@ -448,7 +454,12 @@ RIGS[5] = dict(
     strike=ruster_strike,
     span=0.62,
     frame=48,
-    offset=(0, 0, -0.35),
+)
+RIGS[5] = add_jaw(
+    RIGS[5], "Head", (0, 0.44, 0.86), (0, 0.33, 1.16),
+    line=[(0.86, 0.42), (1.00, 0.405), (1.10, 0.36), (1.22, 0.335)],
+    inside=lambda p: (p[:, 1] > 0.25) & (np.abs(p[:, 0]) < 0.17),
+    walk=lambda t: 3 + 4 * wave(2 * t), strike=(0, 24), reach=0.2,
 )
 
 
