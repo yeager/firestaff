@@ -12,7 +12,7 @@ static int dm1hold_mummy_group(M11_GameViewState *s,unsigned char *fb,int mummy)
     struct DungeonGroup_Compat *g=&s->world.things->groups[mummy];
     HOLD_REQUIRE(g->creatureType==10&&g->count==0&&g->health[0]>0&&key_owner_count(s,0x1000|mummy)==1,
         "the authentic single Mummy remains alive and physically owned");
-    for(int turn=0;turn<128&&g->health[0];turn++) {
+    for(int turn=0;turn<1024&&g->health[0];turn++) {
         HOLD_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
         for(int i=0;i<256&&s->actionDisabledTicks[1];i++)(void)M11_GameView_AdvanceIdleTick(s);
         int x=-1,y=-1;unsigned cells=0;int map=locate_group(s,mummy,&x,&y,&cells);

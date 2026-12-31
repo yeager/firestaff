@@ -94,7 +94,14 @@ static int dm1_pc34_and_gate_route_real(M11_GameViewState *s,unsigned char *fb)
             pose(s,1,25,12,2)&&dm1iron_party_alive(s),
             "another genuine local Vi dose uses the existing flask and restores original equipment before live corridor hazards");
     }
-    AND_REQUIRE(dm1and_mummy5(s,fb)&&dm1iron_fight_screamer_count(s,fb,160,katana,2),
+    /* The Screamers can fill the corridor that leads to the Mummy, and the
+     * other way round: begin with the nearer of the two. */
+    int mx=-1,my=-1,sx=-1,sy=-1;unsigned cells=0;
+    int screamersFirst=s->world.things->groups[5].health[0]&&
+        locate_group(s,5,&mx,&my,&cells)==1&&locate_group(s,160,&sx,&sy,&cells)==1&&
+        abs(sx-s->world.party.mapX)+abs(sy-s->world.party.mapY)<abs(mx-s->world.party.mapX)+abs(my-s->world.party.mapY);
+    AND_REQUIRE((!screamersFirst||dm1iron_fight_screamer_count(s,fb,160,katana,2))&&dm1and_mummy5(s,fb)&&
+        (screamersFirst||dm1iron_fight_screamer_count(s,fb,160,katana,2)),
         "follow and defeat the actual Mummy5/two-Screamer160 owners through ordinary paid actions");
     /* Recover genuine food while still on the actual death-floor side.
      * The later object-portal route needs an owned Slice; crossing the AND
