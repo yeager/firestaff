@@ -30,11 +30,11 @@ static inline const char *m11_csb_dialog_version(CSB_V1_VariantId variant)
  * six-row opaque M653 cells at baseline minus four. */
 enum { M11_CSB_DIALOG_BOX_GRAPHIC = 0 };
 
-static inline int m11_csb_draw_dialog_version(
+static inline int m11_draw_dialog_version_text(
     const M11_FontState *font, unsigned char *pixels, int width, int height,
-    int viewport_x, int viewport_y, CSB_V1_VariantId variant)
+    int viewport_x, int viewport_y, CSB_V1_VariantId variant,
+    const char *version)
 {
-    const char *version = m11_csb_dialog_version(variant);
     int x = viewport_x + 192;
     int y = viewport_y + 7 - 4;
     if (!version || !M11_Font_IsLoaded(font) || !pixels) return 0;
@@ -50,6 +50,14 @@ static inline int m11_csb_draw_dialog_version(
                               (unsigned char)*version, 2u, 1, 1);
     }
     return 1;
+}
+
+static inline int m11_csb_draw_dialog_version(
+    const M11_FontState *font, unsigned char *pixels, int width, int height,
+    int viewport_x, int viewport_y, CSB_V1_VariantId variant)
+{
+    return m11_draw_dialog_version_text(font, pixels, width, height,
+        viewport_x, viewport_y, variant, m11_csb_dialog_version(variant));
 }
 
 static inline int m11_csb_dialog_amiga(CSB_V1_VariantId variant)

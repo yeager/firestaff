@@ -16,14 +16,17 @@ static int dm1sg_return_skeleton_owner(M11_GameViewState *s)
   activeSlot=s->world.pc34ActiveGroupSourceSlot[i];activeCount++;
  }
  /* GROUP.C F0183 publishes the current-map ACTIVE_GROUP slot in raw C04
-  * byte 5; F0189 invalidates that slot on death but leaves byte 5 stale. */
- if(raw[5]!=activeSlot||activeCount!=1||g->count!=count||g->creatureType!=12)
+  * byte 5; F0189 invalidates that slot on death but leaves byte 5 stale.
+  * Only the PC 3.4 event list keeps that slot there; the other editions'
+  * list leaves the packed cells. */
+ int ownerByte=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)?activeSlot:g->cells;
+ if(raw[5]!=ownerByte||activeCount!=1||g->count!=count||g->creatureType!=12)
   fprintf(stderr,"South Skeleton44 type%d/%d count%d/%d next%04x/%04x slot%04x/%04x HP%u active%d byte5=%d slot%d\n",
    g->creatureType,raw[4],g->count,count,g->next,dm1topaz_word(raw),g->slot,dm1topaz_word(raw+2),
    g->health[0],activeCount,raw[5],activeSlot);
  SG_REQUIRE(g->creatureType==12&&raw[4]==12&&g->count==count&&
   dm1topaz_word(raw)==g->next&&dm1topaz_word(raw+2)==g->slot&&
-  (g->health[0]?(activeCount==1&&raw[5]==activeSlot):(activeCount==0&&g->next==THING_NONE)),
+  (g->health[0]?(activeCount==1&&raw[5]==ownerByte):(activeCount==0&&g->next==THING_NONE)),
   "original Skeleton44 retains congruent native identity, count, cells, links and possessions");
  for(int k=0;k<4;k++)SG_REQUIRE(g->health[k]==dm1topaz_word(raw+6+k*2)&&
   (!g->health[0]||k>count||g->health[k]>0),

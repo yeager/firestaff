@@ -1,3 +1,32 @@
+## Playing DM1 with mouse and keyboard in the real program
+
+Tried by hand-like clicks in the `firestaff` program, from the entrance to a
+champion, a spell, sleep and a saved game, with PC 3.4, Atari ST 1.2, Amiga 2.0
+and Amiga 3.6. Fixed:
+
+- Resume at the entrance opens the latest saved game on every one of them. It
+  started a new game on Atari ST and Amiga 3.6 and stopped Amiga 2.0. Without a
+  save it does nothing, as in the original.
+- Leaving the program no longer replaces the remembered save with the one from
+  the launch before, in any game. Continue opened an old game, or none.
+- Atari ST and Amiga saves have their own file
+  (`firestaff-dm1-classic-dm1save.sav`). They and PC saves cannot open each
+  other, and one replaced the other.
+- PC: the save menu showed nothing when opened from a champion page. Ctrl+S
+  saves too; the original has only Alt+S there.
+- Atari ST and Amiga: Escape freezes the game (C147), and a click or Escape
+  goes on. F1 to F4 open the champion pages. The I key opens the food page and
+  nothing before there is a champion. The disk, sleep and close pictures react
+  on their whole area (G0449), and the mirror page hides them.
+- Atari ST and Amiga: the mirrors in the Hall of Champions are drawn. The
+  entrance and credits have their own colors (G0019, G0020).
+- Sleeping shows the original's black page with WAKE UP, and a click in the
+  view wakes the party on Atari ST and Amiga.
+- Dialogs name the edition's own version, such as V2.0.
+
+`m11_dm1_*_pages_real` and `m12_quick_resume_gate` cover this, except the
+entrance colors and Resume, which were checked in the running program only.
+
 ## Champion portraits in DM1 Modern's mirrors
 
 The 24 portraits in the Hall of Champions no longer show the squares of the

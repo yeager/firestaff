@@ -17,60 +17,60 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/engine/main_loop_m11.c:680
+#: src/engine/main_loop_m11.c:681
 msgid "NEXUS LOAD FAILED"
 msgstr "NEXUS LOAD FAILED"
 
-#: src/engine/main_loop_m11.c:682
+#: src/engine/main_loop_m11.c:683
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
 msgstr "CHECK ISO/BIN OR EXTRACTED FILES"
 
-#: src/engine/main_loop_m11.c:689
+#: src/engine/main_loop_m11.c:690
 msgid "THERON STARTUP FAILED"
 msgstr "THERON STARTUP FAILED"
 
-#: src/engine/main_loop_m11.c:691
+#: src/engine/main_loop_m11.c:692
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
 msgstr "VERIFY CUE/BIN AND STARTUP DETAILS"
 
-#: src/engine/main_loop_m11.c:709
+#: src/engine/main_loop_m11.c:710
 msgid "CSB LOAD FAILED"
 msgstr "CSB LOAD FAILED"
 
-#: src/engine/main_loop_m11.c:711
+#: src/engine/main_loop_m11.c:712
 msgid "CHECK GRAPHICS/DUNGEON DATA"
 msgstr "CHECK GRAPHICS/DUNGEON DATA"
 
-#: src/engine/main_loop_m11.c:714
+#: src/engine/main_loop_m11.c:715
 msgid "DUNGEON LOAD FAILED"
 msgstr "DUNGEON LOAD FAILED"
 
-#: src/engine/main_loop_m11.c:716
+#: src/engine/main_loop_m11.c:717
 msgid "CHECK DUNGEON.DAT"
 msgstr "CHECK DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:719 src/engine/main_loop_m11.c:15158
-#: src/engine/main_loop_m11.c:15181 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:720 src/engine/main_loop_m11.c:15307
+#: src/engine/main_loop_m11.c:15330 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC 返回菜单"
 
-#: src/engine/main_loop_m11.c:15154 src/engine/main_loop_m11.c:15177
+#: src/engine/main_loop_m11.c:15303 src/engine/main_loop_m11.c:15326
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB UTILITY DISK NOT READY"
 
-#: src/engine/main_loop_m11.c:15156
+#: src/engine/main_loop_m11.c:15305
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 
-#: src/engine/main_loop_m11.c:15179
+#: src/engine/main_loop_m11.c:15328
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 
-#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6703
+#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6707
 msgid "ACCESSIBILITY"
 msgstr "无障碍"
 
-#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6700
+#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6704
 msgid "AUDIO"
 msgstr "音频"
 
@@ -83,12 +83,12 @@ msgstr "操作"
 msgid "GAME"
 msgstr "游戏"
 
-#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6685
-#: src/ui/menu_startup_m12.c:12084
+#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6689
+#: src/ui/menu_startup_m12.c:12088
 msgid "GRAPHICS"
 msgstr "画面"
 
-#: src/ui/menu_startup_m12.c:329 src/ui/menu_startup_m12.c:6706
+#: src/ui/menu_startup_m12.c:329 src/ui/menu_startup_m12.c:6710
 msgid "ONLINE"
 msgstr "在线"
 
@@ -268,7 +268,7 @@ msgstr "TR"
 
 #: src/ui/menu_startup_m12.c:538 src/ui/menu_startup_m12.c:544
 #: src/ui/menu_startup_m12.c:566 src/ui/menu_startup_m12.c:569
-#: src/ui/menu_startup_m12.c:6150 src/ui/menu_startup_m12.c:6294
+#: src/ui/menu_startup_m12.c:6154 src/ui/menu_startup_m12.c:6298
 msgid "AUTO"
 msgstr "自动"
 
@@ -355,7 +355,7 @@ msgstr "RUSSKY"
 #: src/ui/menu_startup_m12.c:548 src/ui/menu_startup_m12.c:564
 #: src/ui/menu_startup_m12.c:570 src/ui/menu_startup_m12.c:572
 #: src/ui/menu_startup_m12.c:573 src/ui/menu_startup_m12.c:574
-#: src/ui/menu_startup_m12.c:6280 src/ui/menu_startup_m12.c:6385
+#: src/ui/menu_startup_m12.c:6284 src/ui/menu_startup_m12.c:6389
 msgid "OFF"
 msgstr "关"
 
@@ -412,8 +412,8 @@ msgstr "Vulkan"
 msgid "AVAILABLE"
 msgstr "可用"
 
-#: src/ui/menu_startup_m12.c:567 src/ui/menu_startup_m12.c:12109
-#: src/ui/menu_startup_m12.c:14293 src/ui/menu_startup_render_modern_m12.c:2240
+#: src/ui/menu_startup_m12.c:567 src/ui/menu_startup_m12.c:12113
+#: src/ui/menu_startup_m12.c:14297 src/ui/menu_startup_render_modern_m12.c:2240
 msgid "UNAVAILABLE"
 msgstr "不可用"
 
@@ -526,14 +526,14 @@ msgid "REMASTERED"
 msgstr "重制版"
 
 #: src/ui/menu_startup_m12.c:932 src/ui/menu_startup_m12.c:953
-#: src/ui/menu_startup_m12.c:11524 src/ui/menu_startup_m12.c:11967
+#: src/ui/menu_startup_m12.c:11528 src/ui/menu_startup_m12.c:11971
 #: src/ui/menu_startup_render_modern_m12.c:1622
 #: src/ui/menu_startup_render_modern_m12.c:2911
 msgid "DUNGEON MASTER"
 msgstr "DUNGEON MASTER"
 
 #: src/ui/menu_startup_m12.c:933 src/ui/menu_startup_m12.c:963
-#: src/ui/menu_startup_m12.c:11526 src/ui/menu_startup_m12.c:11981
+#: src/ui/menu_startup_m12.c:11530 src/ui/menu_startup_m12.c:11985
 #: src/ui/menu_startup_render_modern_m12.c:1624
 #: src/ui/menu_startup_render_modern_m12.c:2914
 msgid "CHAOS STRIKES BACK"
@@ -560,15 +560,15 @@ msgstr "CSB UTILITY DISK (FM TOWNS)"
 msgid "CSB UTILITY DISK — HINT ORACLE"
 msgstr "CSB UTILITY DISK — HINT ORACLE"
 
-#: src/ui/menu_startup_m12.c:940 src/ui/menu_startup_m12.c:13065
-#: src/ui/menu_startup_m12.c:13068 src/ui/menu_startup_render_modern_m12.c:1996
+#: src/ui/menu_startup_m12.c:940 src/ui/menu_startup_m12.c:13069
+#: src/ui/menu_startup_m12.c:13072 src/ui/menu_startup_render_modern_m12.c:1996
 #: src/ui/menu_startup_render_modern_m12.c:2297
 msgid "MUSEUM OF LORE"
 msgstr "传说博物馆"
 
-#: src/ui/menu_startup_m12.c:941 src/ui/menu_startup_m12.c:9815
-#: src/ui/menu_startup_m12.c:11720 src/ui/menu_startup_m12.c:13100
-#: src/ui/menu_startup_m12.c:13103 src/ui/menu_startup_m12.c:13250
+#: src/ui/menu_startup_m12.c:941 src/ui/menu_startup_m12.c:9819
+#: src/ui/menu_startup_m12.c:11724 src/ui/menu_startup_m12.c:13104
+#: src/ui/menu_startup_m12.c:13107 src/ui/menu_startup_m12.c:13254
 msgid "SETTINGS"
 msgstr "设置"
 
@@ -788,8 +788,8 @@ msgstr "V1 保留基准行为"
 msgid "CHRISTOPHE FONTANEL DOCUMENTED VITAL HISTORY"
 msgstr "CHRISTOPHE FONTANEL 记录了重要历史"
 
-#: src/ui/menu_startup_m12.c:987 src/ui/menu_startup_m12.c:13082
-#: src/ui/menu_startup_m12.c:13085
+#: src/ui/menu_startup_m12.c:987 src/ui/menu_startup_m12.c:13086
+#: src/ui/menu_startup_m12.c:13089
 msgid "CREDITS"
 msgstr "制作人员"
 
@@ -933,8 +933,8 @@ msgstr "上下移动   ENTER打开   ESC退出"
 msgid "PERSISTED OPTIONS"
 msgstr "持久化选项"
 
-#: src/ui/menu_startup_m12.c:1211 src/ui/menu_startup_m12.c:12082
-#: src/ui/menu_startup_m12.c:14305
+#: src/ui/menu_startup_m12.c:1211 src/ui/menu_startup_m12.c:12086
+#: src/ui/menu_startup_m12.c:14309
 msgid "LANGUAGE"
 msgstr "语言"
 
@@ -958,8 +958,8 @@ msgstr "窗口模式"
 msgid "CHANGES SAVE IMMEDIATELY TO CONFIG"
 msgstr "更改立即保存到配置"
 
-#: src/ui/menu_startup_m12.c:1217 src/ui/menu_startup_m12.c:12415
-#: src/ui/menu_startup_m12.c:12458
+#: src/ui/menu_startup_m12.c:1217 src/ui/menu_startup_m12.c:12419
+#: src/ui/menu_startup_m12.c:12462
 msgid "LEFT/RIGHT CYCLE   ENTER ADVANCE   ESC BACK"
 msgstr "左右循环   ENTER前进   ESC返回"
 
@@ -1041,11 +1041,11 @@ msgstr "ARCHIVE: %s  OPTION: %s"
 msgid "RESTART WITH THE OPTION, THEN RESCAN GAME DATA"
 msgstr "RESTART WITH THE OPTION, THEN RESCAN GAME DATA"
 
-#: src/ui/menu_startup_m12.c:2185 src/ui/menu_startup_m12.c:10397
+#: src/ui/menu_startup_m12.c:2185 src/ui/menu_startup_m12.c:10401
 msgid "Dungeon Master"
 msgstr "地下城领主"
 
-#: src/ui/menu_startup_m12.c:2187 src/ui/menu_startup_m12.c:10397
+#: src/ui/menu_startup_m12.c:2187 src/ui/menu_startup_m12.c:10401
 msgid "Chaos Strikes Back"
 msgstr "混沌反击"
 
@@ -1057,7 +1057,7 @@ msgstr "Dungeon Master II: The Legend of Skullkeep"
 msgid "Dungeon Master Nexus"
 msgstr "Dungeon Master Nexus"
 
-#: src/ui/menu_startup_m12.c:2194 src/ui/menu_startup_m12.c:10398
+#: src/ui/menu_startup_m12.c:2194 src/ui/menu_startup_m12.c:10402
 msgid "Theron's Quest"
 msgstr "Theron's Quest"
 
@@ -1083,7 +1083,7 @@ msgid "BUILDING SEARCH ROOTS"
 msgstr "构建搜索目录"
 
 #: src/ui/menu_startup_m12.c:2226 src/ui/menu_startup_m12.c:2228
-#: src/ui/menu_startup_m12.c:11244
+#: src/ui/menu_startup_m12.c:11248
 msgid "CHECKING ORIGINAL FILE CANDIDATES"
 msgstr "检查原版文件候选项"
 
@@ -1098,9 +1098,9 @@ msgstr "匹配必需文件"
 #: src/ui/menu_startup_m12.c:2239 src/ui/menu_startup_m12.c:2244
 #: src/ui/menu_startup_m12.c:2622 src/ui/menu_startup_m12.c:2737
 #: src/ui/menu_startup_m12.c:2996 src/ui/menu_startup_m12.c:3105
-#: src/ui/menu_startup_m12.c:11242 src/ui/menu_startup_m12.c:11252
-#: src/ui/menu_startup_m12.c:12406 src/ui/menu_startup_m12.c:12452
-#: src/ui/menu_startup_m12.c:15171
+#: src/ui/menu_startup_m12.c:11246 src/ui/menu_startup_m12.c:11256
+#: src/ui/menu_startup_m12.c:12410 src/ui/menu_startup_m12.c:12456
+#: src/ui/menu_startup_m12.c:15175
 msgid "SCANNING GAME DATA"
 msgstr "正在扫描游戏数据"
 
@@ -1113,12 +1113,12 @@ msgid "SCAN COMPLETE"
 msgstr "扫描完成"
 
 #: src/ui/menu_startup_m12.c:2248 src/ui/menu_startup_m12.c:2906
-#: src/ui/menu_startup_m12.c:3133 src/ui/menu_startup_m12.c:15124
+#: src/ui/menu_startup_m12.c:3133 src/ui/menu_startup_m12.c:15128
 msgid "DATA SCAN CANCELLED"
 msgstr "数据扫描已取消"
 
 #: src/ui/menu_startup_m12.c:2288 src/ui/menu_startup_m12.c:3685
-#: src/ui/menu_startup_m12.c:6401 src/ui/menu_startup_m12.c:6641
+#: src/ui/menu_startup_m12.c:6405 src/ui/menu_startup_m12.c:6645
 msgid "NOT SET"
 msgstr "NOT SET"
 
@@ -1147,8 +1147,8 @@ msgstr "无法访问 %d 个文件夹"
 msgid "ALLOW ACCESS IN SYSTEM SETTINGS, THEN RESCAN"
 msgstr "请在系统设置中允许访问文件夹，然后重新扫描"
 
-#: src/ui/menu_startup_m12.c:2531 src/ui/menu_startup_m12.c:11147
-#: src/ui/menu_startup_m12.c:11311
+#: src/ui/menu_startup_m12.c:2531 src/ui/menu_startup_m12.c:11151
+#: src/ui/menu_startup_m12.c:11315
 msgid "TITLE START AVAILABLE"
 msgstr "TITLE START AVAILABLE"
 
@@ -1169,7 +1169,7 @@ msgid "WAITING FOR CURRENT FILE CHECK TO FINISH"
 msgstr "WAITING FOR CURRENT FILE CHECK TO FINISH"
 
 #: src/ui/menu_startup_m12.c:2907 src/ui/menu_startup_m12.c:3136
-#: src/ui/menu_startup_m12.c:11254 src/ui/menu_startup_m12.c:15127
+#: src/ui/menu_startup_m12.c:11258 src/ui/menu_startup_m12.c:15131
 msgid "GAME AVAILABILITY WAS NOT UPDATED"
 msgstr "GAME AVAILABILITY WAS NOT UPDATED"
 
@@ -1178,11 +1178,11 @@ msgid "DATA DIRECTORY NOT FOUND"
 msgstr "未找到游戏数据"
 
 #: src/ui/menu_startup_m12.c:2949 src/ui/menu_startup_m12.c:3089
-#: src/ui/menu_startup_m12.c:3137 src/ui/menu_startup_m12.c:15128
+#: src/ui/menu_startup_m12.c:3137 src/ui/menu_startup_m12.c:15132
 msgid "CHOOSE AN EXISTING FOLDER"
 msgstr "CHOOSE AN EXISTING FOLDER"
 
-#: src/ui/menu_startup_m12.c:3134 src/ui/menu_startup_m12.c:15125
+#: src/ui/menu_startup_m12.c:3134 src/ui/menu_startup_m12.c:15129
 msgid "DATA SCAN FAILED"
 msgstr "DATA SCAN FAILED"
 
@@ -1214,7 +1214,7 @@ msgstr "PC34 EXPORT FAILED"
 msgid "CHECK QUICK RESUME SAVE"
 msgstr "CHECK QUICK RESUME SAVE"
 
-#: src/ui/menu_startup_m12.c:3312 src/ui/menu_startup_m12.c:14595
+#: src/ui/menu_startup_m12.c:3312 src/ui/menu_startup_m12.c:14599
 msgid "NO SAVES FOUND"
 msgstr "未找到游戏数据"
 
@@ -1250,12 +1250,12 @@ msgstr "未找到游戏数据"
 msgid "THE LAUNCHER WILL RESCAN AFTER SELECTION"
 msgstr "THE LAUNCHER WILL RESCAN AFTER SELECTION"
 
-#: src/ui/menu_startup_m12.c:3684 src/ui/menu_startup_m12.c:6575
+#: src/ui/menu_startup_m12.c:3684 src/ui/menu_startup_m12.c:6579
 msgid "CUSTOM MUSIC"
 msgstr "自定义"
 
 #: src/ui/menu_startup_m12.c:3689 src/ui/menu_startup_m12.c:3698
-#: src/ui/menu_startup_m12.c:14830 src/ui/menu_startup_m12.c:14835
+#: src/ui/menu_startup_m12.c:14834 src/ui/menu_startup_m12.c:14839
 msgid "CUSTOM MUSIC FOLDER UNCHANGED"
 msgstr "CUSTOM MUSIC FOLDER UNCHANGED"
 
@@ -1278,7 +1278,7 @@ msgid "SELECT A BROAD TTF OR OTF FONT"
 msgstr "SELECT A BROAD TTF OR OTF FONT"
 
 #: src/ui/menu_startup_m12.c:3726 src/ui/menu_startup_m12.c:3734
-#: src/ui/menu_startup_m12.c:14867
+#: src/ui/menu_startup_m12.c:14871
 msgid "UNICODE FONT UNCHANGED"
 msgstr "UNICODE FONT UNCHANGED"
 
@@ -1291,595 +1291,595 @@ msgid "SELECT A .FSART FILE"
 msgstr "选择目的地"
 
 #: src/ui/menu_startup_m12.c:3784 src/ui/menu_startup_m12.c:3792
-#: src/ui/menu_startup_m12.c:14908
+#: src/ui/menu_startup_m12.c:14912
 msgid "V2.2 ARTPACK UNCHANGED"
 msgstr "V2.2 ARTPACK UNCHANGED"
 
-#: src/ui/menu_startup_m12.c:6378
+#: src/ui/menu_startup_m12.c:6382
 msgid "NEEDS LOGIN"
 msgstr "NEEDS LOGIN"
 
-#: src/ui/menu_startup_m12.c:6380 src/ui/menu_startup_m12.c:12407
-#: src/ui/menu_startup_m12.c:12453
+#: src/ui/menu_startup_m12.c:6384 src/ui/menu_startup_m12.c:12411
+#: src/ui/menu_startup_m12.c:12457
 msgid "READY"
 msgstr "就绪"
 
-#: src/ui/menu_startup_m12.c:6382
+#: src/ui/menu_startup_m12.c:6386
 msgid "BACKEND PENDING"
 msgstr "BACKEND PENDING"
 
-#: src/ui/menu_startup_m12.c:6407
+#: src/ui/menu_startup_m12.c:6411
 msgid "SET"
 msgstr "拉伸"
 
-#: src/ui/menu_startup_m12.c:6424 src/ui/menu_startup_m12.c:6637
+#: src/ui/menu_startup_m12.c:6428 src/ui/menu_startup_m12.c:6641
 msgid "EDITING"
 msgstr "设置"
 
-#: src/ui/menu_startup_m12.c:6529
+#: src/ui/menu_startup_m12.c:6533
 msgid "SCALE"
 msgstr "缩放"
 
-#: src/ui/menu_startup_m12.c:6530 src/ui/menu_startup_m12.c:14353
+#: src/ui/menu_startup_m12.c:6534 src/ui/menu_startup_m12.c:14357
 msgid "ASPECT RATIO"
 msgstr "宽高比"
 
-#: src/ui/menu_startup_m12.c:6531
+#: src/ui/menu_startup_m12.c:6535
 msgid "PIXEL SNAP"
 msgstr "像素捕捉"
 
-#: src/ui/menu_startup_m12.c:6532
+#: src/ui/menu_startup_m12.c:6536
 msgid "FILTER"
 msgstr "过滤器"
 
-#: src/ui/menu_startup_m12.c:6533
+#: src/ui/menu_startup_m12.c:6537
 msgid "VSYNC"
 msgstr "VSYNC"
 
-#: src/ui/menu_startup_m12.c:6534
+#: src/ui/menu_startup_m12.c:6538
 msgid "FPS OVERLAY"
 msgstr "FPS OVERLAY"
 
-#: src/ui/menu_startup_m12.c:6535
+#: src/ui/menu_startup_m12.c:6539
 msgid "VIEWPORT STYLE"
 msgstr "VIEWPORT STYLE"
 
-#: src/ui/menu_startup_m12.c:6536
+#: src/ui/menu_startup_m12.c:6540
 msgid "INPUT MODE"
 msgstr "窗口模式"
 
-#: src/ui/menu_startup_m12.c:6538
+#: src/ui/menu_startup_m12.c:6542
 msgid "TOUCH CONTROLS"
 msgstr "操作"
 
-#: src/ui/menu_startup_m12.c:6539
+#: src/ui/menu_startup_m12.c:6543
 msgid "MOVEMENT MODE"
 msgstr "MOVEMENT MODE"
 
-#: src/ui/menu_startup_m12.c:6540
+#: src/ui/menu_startup_m12.c:6544
 msgid "SMOOTH TURN PAN"
 msgstr "SMOOTH TURN PAN"
 
-#: src/ui/menu_startup_m12.c:6541
+#: src/ui/menu_startup_m12.c:6545
 msgid "DATA DIRECTORY"
 msgstr "数据目录"
 
-#: src/ui/menu_startup_m12.c:6542
+#: src/ui/menu_startup_m12.c:6546
 msgid "ORIGINAL DATA"
 msgstr "原版"
 
-#: src/ui/menu_startup_m12.c:6543
+#: src/ui/menu_startup_m12.c:6547
 msgid "DEBUG OVERLAY"
 msgstr "DEBUG OVERLAY"
 
-#: src/ui/menu_startup_m12.c:6544
+#: src/ui/menu_startup_m12.c:6548
 msgid "DEVELOPER GATES"
 msgstr "DEVELOPER GATES"
 
-#: src/ui/menu_startup_m12.c:6545
+#: src/ui/menu_startup_m12.c:6549
 msgid "MASTER VOLUME"
 msgstr "重制版"
 
-#: src/ui/menu_startup_m12.c:6546
+#: src/ui/menu_startup_m12.c:6550
 msgid "MUSIC VOLUME"
 msgstr "MUSIC VOLUME"
 
-#: src/ui/menu_startup_m12.c:6547
+#: src/ui/menu_startup_m12.c:6551
 msgid "SFX VOLUME"
 msgstr "SFX VOLUME"
 
-#: src/ui/menu_startup_m12.c:6548
+#: src/ui/menu_startup_m12.c:6552
 msgid "MUTE AUDIO"
 msgstr "音频"
 
-#: src/ui/menu_startup_m12.c:6549
+#: src/ui/menu_startup_m12.c:6553
 msgid "AUDIO DEVICE"
 msgstr "AUDIO DEVICE"
 
-#: src/ui/menu_startup_m12.c:6550
+#: src/ui/menu_startup_m12.c:6554
 msgid "BRIGHTNESS"
 msgstr "BRIGHTNESS"
 
-#: src/ui/menu_startup_m12.c:6551
+#: src/ui/menu_startup_m12.c:6555
 msgid "FONT SCALE"
 msgstr "缩放"
 
-#: src/ui/menu_startup_m12.c:6552
+#: src/ui/menu_startup_m12.c:6556
 msgid "UNICODE FONT"
 msgstr "UNICODE FONT"
 
-#: src/ui/menu_startup_m12.c:6553
+#: src/ui/menu_startup_m12.c:6557
 msgid "HIGH CONTRAST"
 msgstr "HIGH CONTRAST"
 
-#: src/ui/menu_startup_m12.c:6554
+#: src/ui/menu_startup_m12.c:6558
 msgid "COLORBLIND"
 msgstr "COLORBLIND"
 
-#: src/ui/menu_startup_m12.c:6555
+#: src/ui/menu_startup_m12.c:6559
 msgid "AUTO PAUSE"
 msgstr "AUTO PAUSE"
 
-#: src/ui/menu_startup_m12.c:6556
+#: src/ui/menu_startup_m12.c:6560
 msgid "THEME"
 msgstr "THEME"
 
-#: src/ui/menu_startup_m12.c:6557
+#: src/ui/menu_startup_m12.c:6561
 msgid "BACKGROUND"
 msgstr "BACKGROUND"
 
-#: src/ui/menu_startup_m12.c:6558
+#: src/ui/menu_startup_m12.c:6562
 msgid "QUICK RESUME"
 msgstr "QUICK RESUME"
 
-#: src/ui/menu_startup_m12.c:6559
+#: src/ui/menu_startup_m12.c:6563
 msgid "V2.2 ARTPACK"
 msgstr "V2.2 ARTPACK"
 
-#: src/ui/menu_startup_m12.c:6560
+#: src/ui/menu_startup_m12.c:6564
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS"
 
-#: src/ui/menu_startup_m12.c:6561
+#: src/ui/menu_startup_m12.c:6565
 msgid "RETROACHIEVEMENTS HARDCORE"
 msgstr "RETROACHIEVEMENTS HARDCORE"
 
-#: src/ui/menu_startup_m12.c:6562
+#: src/ui/menu_startup_m12.c:6566
 msgid "RETROACHIEVEMENTS USER"
 msgstr "RETROACHIEVEMENTS USER"
 
-#: src/ui/menu_startup_m12.c:6563
+#: src/ui/menu_startup_m12.c:6567
 msgid "RETROACHIEVEMENTS API TOKEN"
 msgstr "RETROACHIEVEMENTS API TOKEN"
 
-#: src/ui/menu_startup_m12.c:6564
+#: src/ui/menu_startup_m12.c:6568
 msgid "RETROACHIEVEMENTS SERVER"
 msgstr "RETROACHIEVEMENTS SERVER"
 
-#: src/ui/menu_startup_m12.c:6565 src/ui/menu_startup_m12.c:14550
+#: src/ui/menu_startup_m12.c:6569 src/ui/menu_startup_m12.c:14554
 msgid "SAVE BROWSER"
 msgstr "SAVE BROWSER"
 
-#: src/ui/menu_startup_m12.c:6566
+#: src/ui/menu_startup_m12.c:6570
 msgid "SESSION TIMER"
 msgstr "SESSION TIMER"
 
-#: src/ui/menu_startup_m12.c:6567
+#: src/ui/menu_startup_m12.c:6571
 msgid "MINIMAP"
 msgstr "最小"
 
-#: src/ui/menu_startup_m12.c:6568
+#: src/ui/menu_startup_m12.c:6572
 msgid "AUTOMAP"
 msgstr "自动"
 
-#: src/ui/menu_startup_m12.c:6569
+#: src/ui/menu_startup_m12.c:6573
 msgid "COMBAT LOG"
 msgstr "COMBAT LOG"
 
-#: src/ui/menu_startup_m12.c:6570
+#: src/ui/menu_startup_m12.c:6574
 msgid "SOUNDTRACK"
 msgstr "SOUNDTRACK"
 
-#: src/ui/menu_startup_m12.c:6571
+#: src/ui/menu_startup_m12.c:6575
 msgid "AMBIENT SOUND"
 msgstr "未找到游戏数据"
 
-#: src/ui/menu_startup_m12.c:6572
+#: src/ui/menu_startup_m12.c:6576
 msgid "AMBIENT VOLUME"
 msgstr "AMBIENT VOLUME"
 
-#: src/ui/menu_startup_m12.c:6573
+#: src/ui/menu_startup_m12.c:6577
 msgid "UI SCALE"
 msgstr "缩放"
 
-#: src/ui/menu_startup_m12.c:6574
+#: src/ui/menu_startup_m12.c:6578
 msgid "UI FONT"
 msgstr "UI FONT"
 
-#: src/ui/menu_startup_m12.c:6576
+#: src/ui/menu_startup_m12.c:6580
 msgid "CUSTOM DUNGEONS"
 msgstr "地牢"
 
-#: src/ui/menu_startup_m12.c:6577
+#: src/ui/menu_startup_m12.c:6581
 msgid "SCREENSHOTS"
 msgstr "SCREENSHOTS"
 
-#: src/ui/menu_startup_m12.c:6578
+#: src/ui/menu_startup_m12.c:6582
 msgid "ARTPACK"
 msgstr "ARTPACK"
 
-#: src/ui/menu_startup_m12.c:6579
+#: src/ui/menu_startup_m12.c:6583
 msgid "STREAMER MODE"
 msgstr "STREAMER MODE"
 
-#: src/ui/menu_startup_m12.c:6583
+#: src/ui/menu_startup_m12.c:6587
 msgid "EXPORT DM1 PC34 SAVE"
 msgstr "EXPORT DM1 PC34 SAVE"
 
-#: src/ui/menu_startup_m12.c:6584
+#: src/ui/menu_startup_m12.c:6588
 msgid "EXPORT SAVE MANIFEST"
 msgstr "EXPORT SAVE MANIFEST"
 
-#: src/ui/menu_startup_m12.c:6585
+#: src/ui/menu_startup_m12.c:6589
 msgid "IMPORT SAVE MANIFEST"
 msgstr "IMPORT SAVE MANIFEST"
 
-#: src/ui/menu_startup_m12.c:6646
+#: src/ui/menu_startup_m12.c:6650
 msgid "OPEN..."
 msgstr "OPENGL"
 
-#: src/ui/menu_startup_m12.c:6664
+#: src/ui/menu_startup_m12.c:6668
 msgid "WRITE PC34..."
 msgstr "WRITE PC34..."
 
-#: src/ui/menu_startup_m12.c:6665
+#: src/ui/menu_startup_m12.c:6669
 msgid "WRITE..."
 msgstr "WRITE..."
 
-#: src/ui/menu_startup_m12.c:6666
+#: src/ui/menu_startup_m12.c:6670
 msgid "READ..."
 msgstr "READ..."
 
-#: src/ui/menu_startup_m12.c:6682
+#: src/ui/menu_startup_m12.c:6686
 msgid "GENERAL"
 msgstr "GENERAL"
 
-#: src/ui/menu_startup_m12.c:6688 src/ui/menu_startup_m12.c:14244
+#: src/ui/menu_startup_m12.c:6692 src/ui/menu_startup_m12.c:14248
 msgid "RENDERER"
 msgstr "渲染器"
 
-#: src/ui/menu_startup_m12.c:6691
+#: src/ui/menu_startup_m12.c:6695
 msgid "INPUT"
 msgstr "INPUT"
 
-#: src/ui/menu_startup_m12.c:6694
+#: src/ui/menu_startup_m12.c:6698
 msgid "DATA"
 msgstr "数据目录"
 
-#: src/ui/menu_startup_m12.c:6697
+#: src/ui/menu_startup_m12.c:6701
 msgid "DEBUG"
 msgstr "DEBUG"
 
-#: src/ui/menu_startup_m12.c:6708
+#: src/ui/menu_startup_m12.c:6712
 msgid "APPEARANCE"
 msgstr "APPEARANCE"
 
-#: src/ui/menu_startup_m12.c:7246 src/ui/menu_startup_m12.c:7333
-#: src/ui/menu_startup_m12.c:12408 src/ui/menu_startup_m12.c:12454
+#: src/ui/menu_startup_m12.c:7250 src/ui/menu_startup_m12.c:7337
+#: src/ui/menu_startup_m12.c:12412 src/ui/menu_startup_m12.c:12458
 msgid "DATA FILES NOT FOUND"
 msgstr "未找到原始文件"
 
-#: src/ui/menu_startup_m12.c:7333
+#: src/ui/menu_startup_m12.c:7337
 msgid "ENTER FOR GAME MENU"
 msgstr "按 ENTER 或 ESC 返回菜单"
 
-#: src/ui/menu_startup_m12.c:7334
+#: src/ui/menu_startup_m12.c:7338
 msgid "THIS GAME IS NOT SUPPORTED YET"
 msgstr "THIS GAME IS NOT SUPPORTED YET"
 
-#: src/ui/menu_startup_m12.c:7472
+#: src/ui/menu_startup_m12.c:7476
 msgid "NO DM1 SAVES FOUND"
 msgstr "未找到游戏数据"
 
-#: src/ui/menu_startup_m12.c:7473
+#: src/ui/menu_startup_m12.c:7477
 msgid "SAVE OR IMPORT DM1 FIRST"
 msgstr "SAVE OR IMPORT DM1 FIRST"
 
-#: src/ui/menu_startup_m12.c:7926 src/ui/menu_startup_m12.c:7990
+#: src/ui/menu_startup_m12.c:7930 src/ui/menu_startup_m12.c:7994
 msgid "LOADING SAVE"
 msgstr "LOADING SAVE"
 
-#: src/ui/menu_startup_m12.c:7966
+#: src/ui/menu_startup_m12.c:7970
 msgid "MINI.DAT FROM THE UTILITY DISK REQUIRED"
 msgstr "需要工具盘中的 MINI.DAT"
 
-#: src/ui/menu_startup_m12.c:7967
+#: src/ui/menu_startup_m12.c:7971
 msgid "THE SAVE COULD NOT BE CONVERTED"
 msgstr "无法转换存档"
 
-#: src/ui/menu_startup_m12.c:7970
+#: src/ui/menu_startup_m12.c:7974
 msgid "MAIN ADVENTURE NOT STARTED"
 msgstr "主线冒险未开始"
 
-#: src/ui/menu_startup_m12.c:8037
+#: src/ui/menu_startup_m12.c:8041
 msgid "IMPORTING PARTY"
 msgstr "IMPORTING PARTY"
 
-#: src/ui/menu_startup_m12.c:8078
+#: src/ui/menu_startup_m12.c:8082
 msgid "START THE MAIN ADVENTURE WITH THIS PARTY?"
 msgstr "用这支队伍开始主线冒险吗？"
 
-#: src/ui/menu_startup_m12.c:8079
+#: src/ui/menu_startup_m12.c:8083
 msgid "IMPORT DM1 PARTY TO CSB?"
 msgstr "IMPORT DM1 PARTY TO CSB?"
 
-#: src/ui/menu_startup_m12.c:8082
+#: src/ui/menu_startup_m12.c:8086
 msgid "ENTER STARTS / ESC CANCELS"
 msgstr "ENTER 开始 / ESC 取消"
 
-#: src/ui/menu_startup_m12.c:8084
+#: src/ui/menu_startup_m12.c:8088
 msgid "ENTER STARTS IN THE PRISON / ESC CANCELS"
 msgstr "ENTER 从监狱开始 / ESC 取消"
 
-#: src/ui/menu_startup_m12.c:8096
+#: src/ui/menu_startup_m12.c:8100
 msgid "ESC SETTINGS"
 msgstr "设置"
 
-#: src/ui/menu_startup_m12.c:8100
+#: src/ui/menu_startup_m12.c:8104
 msgid "ENTER LOAD   ACTION IMPORTS TO CSB   SAVE EXPORTS PC34   ESC SETTINGS"
 msgstr "ENTER LOAD   ACTION IMPORTS TO CSB   SAVE EXPORTS PC34   ESC SETTINGS"
 
-#: src/ui/menu_startup_m12.c:8104
+#: src/ui/menu_startup_m12.c:8108
 msgid "ENTER LOAD   ACTION STARTS MAIN ADVENTURE   ESC SETTINGS"
 msgstr "ENTER 载入   ACTION 开始主线冒险   ESC 设置"
 
-#: src/ui/menu_startup_m12.c:8106
+#: src/ui/menu_startup_m12.c:8110
 msgid "ENTER LOAD   ESC SETTINGS"
 msgstr "按 ENTER 或 ESC 返回菜单"
 
-#: src/ui/menu_startup_m12.c:9818
+#: src/ui/menu_startup_m12.c:9822
 msgid "SELECT TO VERIFY ORIGINAL DATA"
 msgstr "原版"
 
-#: src/ui/menu_startup_m12.c:9829
+#: src/ui/menu_startup_m12.c:9833
 msgid "MISSING OR MISMATCHED"
 msgstr "缺失或不匹配"
 
-#: src/ui/menu_startup_m12.c:10390
+#: src/ui/menu_startup_m12.c:10394
 msgid "Start or continue a game"
 msgstr "开始新游戏或继续游戏"
 
-#: src/ui/menu_startup_m12.c:10391
+#: src/ui/menu_startup_m12.c:10395
 msgid "Display, video, audio and controls"
 msgstr "显示、画面、音频与操作设置"
 
-#: src/ui/menu_startup_m12.c:10392
+#: src/ui/menu_startup_m12.c:10396
 msgid "Museum, bestiary, spell reference and more"
 msgstr "博物馆、怪物图鉴、法术参考等"
 
-#: src/ui/menu_startup_m12.c:10393
+#: src/ui/menu_startup_m12.c:10397
 msgid "Exit Firestaff"
 msgstr "退出 Firestaff"
 
-#: src/ui/menu_startup_m12.c:10398
+#: src/ui/menu_startup_m12.c:10402
 msgid "DM Nexus"
 msgstr "DM Nexus"
 
-#: src/ui/menu_startup_m12.c:10398
+#: src/ui/menu_startup_m12.c:10402
 msgid "Dungeon Master II"
 msgstr "地下城领主 II"
 
-#: src/ui/menu_startup_m12.c:10407
+#: src/ui/menu_startup_m12.c:10411
 msgid "V1 / V2.0 / V2.1 / V2.2"
 msgstr "V1 / V2.0 / V2.1 / V2.2"
 
-#: src/ui/menu_startup_m12.c:10408 src/ui/menu_startup_m12.c:10409
+#: src/ui/menu_startup_m12.c:10412 src/ui/menu_startup_m12.c:10413
 msgid "V1 / V2"
 msgstr "V1 / V2"
 
-#: src/ui/menu_startup_m12.c:10410
+#: src/ui/menu_startup_m12.c:10414
 msgid "V1 / SATURN CAPTURE GATED"
 msgstr "V1／SATURN 采集受限"
 
-#: src/ui/menu_startup_m12.c:10411
+#: src/ui/menu_startup_m12.c:10415
 msgid "V1 Only (Phase 1)"
 msgstr "仅支持 V1（第一阶段）"
 
-#: src/ui/menu_startup_m12.c:10414 src/ui/menu_startup_m12.c:10415
-#: src/ui/menu_startup_m12.c:10416 src/ui/menu_startup_m12.c:10417
-#: src/ui/menu_startup_m12.c:10418
+#: src/ui/menu_startup_m12.c:10418 src/ui/menu_startup_m12.c:10419
+#: src/ui/menu_startup_m12.c:10420 src/ui/menu_startup_m12.c:10421
+#: src/ui/menu_startup_m12.c:10422
 msgid "No data files"
 msgstr "没有数据文件"
 
-#: src/ui/menu_startup_m12.c:11148
+#: src/ui/menu_startup_m12.c:11152
 msgid "MENU AND CAPTURE PROOFS NOT READY"
 msgstr "MENU AND CAPTURE PROOFS NOT READY"
 
-#: src/ui/menu_startup_m12.c:11149
+#: src/ui/menu_startup_m12.c:11153
 msgid "TITLE START"
 msgstr "启动标题"
 
-#: src/ui/menu_startup_m12.c:11150
+#: src/ui/menu_startup_m12.c:11154
 msgid "VERIFIED SOURCE DATA"
 msgstr "已验证的游戏数据"
 
-#: src/ui/menu_startup_m12.c:11315
+#: src/ui/menu_startup_m12.c:11319
 msgid "VERIFIED TITLE START; MENU AND CAPTURE STILL GATED"
 msgstr "VERIFIED TITLE START; MENU AND CAPTURE STILL GATED"
 
-#: src/ui/menu_startup_m12.c:11369
+#: src/ui/menu_startup_m12.c:11373
 msgid "New Game (Original)"
 msgstr "新游戏（原版）"
 
-#: src/ui/menu_startup_m12.c:11370
+#: src/ui/menu_startup_m12.c:11374
 msgid "New Game (Original + Filters)"
 msgstr "新游戏（原版＋滤镜）"
 
-#: src/ui/menu_startup_m12.c:11371
+#: src/ui/menu_startup_m12.c:11375
 msgid "New Game (Original 10x Upscale)"
 msgstr "新游戏（原版 10 倍放大）"
 
-#: src/ui/menu_startup_m12.c:11372
+#: src/ui/menu_startup_m12.c:11376
 msgid "Continue Saved Game"
 msgstr "继续存档游戏"
 
-#: src/ui/menu_startup_m12.c:11373
+#: src/ui/menu_startup_m12.c:11377
 msgid "New Game (Modern Graphics)"
 msgstr "新游戏（现代画面）"
 
-#: src/ui/menu_startup_m12.c:11381
+#: src/ui/menu_startup_m12.c:11385
 msgid "Museum of Lore"
 msgstr "传说博物馆"
 
-#: src/ui/menu_startup_m12.c:11382
+#: src/ui/menu_startup_m12.c:11386
 msgid "Manual / Docs"
 msgstr "手册／文档"
 
-#: src/ui/menu_startup_m12.c:11383
+#: src/ui/menu_startup_m12.c:11387
 msgid "Bestiary"
 msgstr "怪物图鉴"
 
-#: src/ui/menu_startup_m12.c:11384
+#: src/ui/menu_startup_m12.c:11388
 msgid "Spell Reference"
 msgstr "法术参考"
 
-#: src/ui/menu_startup_m12.c:11385
+#: src/ui/menu_startup_m12.c:11389
 msgid "Map Viewer"
 msgstr "地图查看器"
 
-#: src/ui/menu_startup_m12.c:11386
+#: src/ui/menu_startup_m12.c:11390
 msgid "Item Encyclopedia"
 msgstr "物品百科"
 
-#: src/ui/menu_startup_m12.c:11387
+#: src/ui/menu_startup_m12.c:11391
 msgid "Changelog"
 msgstr "更新日志"
 
-#: src/ui/menu_startup_m12.c:11388
+#: src/ui/menu_startup_m12.c:11392
 msgid "Screenshot Gallery"
 msgstr "截图库"
 
-#: src/ui/menu_startup_m12.c:11417
+#: src/ui/menu_startup_m12.c:11421
 msgid "NO DATA SOURCE YET"
 msgstr "无来源"
 
-#: src/ui/menu_startup_m12.c:11490
+#: src/ui/menu_startup_m12.c:11494
 msgid "Up/Down Navigate  |  Enter Select"
 msgstr "上/下 导航  |  Enter 选择"
 
-#: src/ui/menu_startup_m12.c:11514
+#: src/ui/menu_startup_m12.c:11518
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Select"
 msgstr "Escape 返回  |  上/下 导航  |  Enter 选择"
 
-#: src/ui/menu_startup_m12.c:11543
+#: src/ui/menu_startup_m12.c:11547
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Start"
 msgstr "Escape 返回  |  上/下 导航  |  Enter 开始"
 
-#: src/ui/menu_startup_m12.c:11567
+#: src/ui/menu_startup_m12.c:11571
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Open"
 msgstr "Escape 返回  |  上/下 导航  |  Enter 打开"
 
-#: src/ui/menu_startup_m12.c:11711
+#: src/ui/menu_startup_m12.c:11715
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr "< > 切换标签   上/下 导航   Enter 更改"
 
-#: src/ui/menu_startup_m12.c:12370 src/ui/menu_startup_render_modern_m12.c:2450
+#: src/ui/menu_startup_m12.c:12374 src/ui/menu_startup_render_modern_m12.c:2450
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr "NO SUPPORTED NATIVE PLATFORM"
 
-#: src/ui/menu_startup_m12.c:12371
+#: src/ui/menu_startup_m12.c:12375
 msgid "ESC BACK"
 msgstr "ESC BACK"
 
-#: src/ui/menu_startup_m12.c:12394 src/ui/menu_startup_m12.c:14230
+#: src/ui/menu_startup_m12.c:12398 src/ui/menu_startup_m12.c:14234
 msgid "V2.1 UPSCALED"
 msgstr "V2.1 放大"
 
-#: src/ui/menu_startup_m12.c:14217
+#: src/ui/menu_startup_m12.c:14221
 msgid "GAME OPTIONS"
 msgstr "游戏选项"
 
-#: src/ui/menu_startup_m12.c:14258
+#: src/ui/menu_startup_m12.c:14262
 msgid "ARCHITECTURE"
 msgstr "档案状态"
 
-#: src/ui/menu_startup_m12.c:14271
+#: src/ui/menu_startup_m12.c:14275
 msgid "VERSION"
 msgstr "VERSION"
 
-#: src/ui/menu_startup_m12.c:14292
+#: src/ui/menu_startup_m12.c:14296
 msgid "PATCH"
 msgstr "补丁"
 
-#: src/ui/menu_startup_m12.c:14318
+#: src/ui/menu_startup_m12.c:14322
 msgid "CHEATS"
 msgstr "秘籍"
 
-#: src/ui/menu_startup_m12.c:14331
+#: src/ui/menu_startup_m12.c:14335
 msgid "SPEED"
 msgstr "速度"
 
-#: src/ui/menu_startup_m12.c:14343
+#: src/ui/menu_startup_m12.c:14347
 msgid "ENABLE CHEATS TO UNLOCK SPEED / HOTKEYS"
 msgstr "启用作弊以解锁速度／快捷键"
 
-#: src/ui/menu_startup_m12.c:14365
+#: src/ui/menu_startup_m12.c:14369
 msgid "LOCKED BY V1 ORIGINAL MODE"
 msgstr "已被 V1 原版模式锁定"
 
-#: src/ui/menu_startup_m12.c:14375
+#: src/ui/menu_startup_m12.c:14379
 msgid "RESOLUTION"
 msgstr "分辨率"
 
-#: src/ui/menu_startup_m12.c:14390
+#: src/ui/menu_startup_m12.c:14394
 msgid "LOCKED BY V2.0 FILTERED MODE"
 msgstr "已被 V1 原版模式锁定"
 
-#: src/ui/menu_startup_m12.c:14411
+#: src/ui/menu_startup_m12.c:14415
 msgid "> DATA FILES NOT FOUND"
 msgstr "未找到原始文件"
 
-#: src/ui/menu_startup_m12.c:14413
+#: src/ui/menu_startup_m12.c:14417
 msgid "> RENDERER UNAVAILABLE"
 msgstr "渲染后端不可用"
 
-#: src/ui/menu_startup_m12.c:14414
+#: src/ui/menu_startup_m12.c:14418
 msgid "> LAUNCH"
 msgstr "> 启动"
 
-#: src/ui/menu_startup_m12.c:14427
+#: src/ui/menu_startup_m12.c:14431
 msgid "ESC: BACK  ARROWS: NAVIGATE  ENTER: SELECT"
 msgstr "ESC：返回  方向键：导航  ENTER：选择"
 
-#: src/ui/menu_startup_m12.c:14825
+#: src/ui/menu_startup_m12.c:14829
 msgid "CUSTOM MUSIC FOLDER SELECTED"
 msgstr "CUSTOM MUSIC FOLDER SELECTED"
 
-#: src/ui/menu_startup_m12.c:14831
+#: src/ui/menu_startup_m12.c:14835
 msgid "NO FOLDER SELECTED"
 msgstr "NO FOLDER SELECTED"
 
-#: src/ui/menu_startup_m12.c:14836
+#: src/ui/menu_startup_m12.c:14840
 msgid "FOLDER MISSING OR PATH TOO LONG"
 msgstr "FOLDER MISSING OR PATH TOO LONG"
 
-#: src/ui/menu_startup_m12.c:14861
+#: src/ui/menu_startup_m12.c:14865
 msgid "UNICODE FONT SELECTED"
 msgstr "UNICODE FONT SELECTED"
 
-#: src/ui/menu_startup_m12.c:14869 src/ui/menu_startup_m12.c:14910
+#: src/ui/menu_startup_m12.c:14873 src/ui/menu_startup_m12.c:14914
 msgid "NO FILE SELECTED"
 msgstr "NO FILE SELECTED"
 
-#: src/ui/menu_startup_m12.c:14870 src/ui/menu_startup_m12.c:14911
+#: src/ui/menu_startup_m12.c:14874 src/ui/menu_startup_m12.c:14915
 msgid "FILE PATH TOO LONG"
 msgstr "FILE PATH TOO LONG"
 
-#: src/ui/menu_startup_m12.c:14895
+#: src/ui/menu_startup_m12.c:14899
 msgid "V2.2 ARTPACK SELECTED"
 msgstr "V2.2 ARTPACK SELECTED"
 
-#: src/ui/menu_startup_m12.c:14901
+#: src/ui/menu_startup_m12.c:14905
 msgid "V2.2 ARTPACK REJECTED"
 msgstr "V2.2 ARTPACK REJECTED"
 

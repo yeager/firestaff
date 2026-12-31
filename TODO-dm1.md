@@ -56,10 +56,10 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    THE END on the event list that the menu starts, but it tops up health,
    stamina and mana. Without help the script, which may
    save and reload like a player, passed map 3 once and reached map 4. Most
-   runs stop at the Worm pairs and the groups on map 3. It needs a better
-   party or tactic, not a game change. With help it also plays Atari ST 1.2,
-   Amiga 2.0 and Amiga 3.6 from New Game to map 3 so far. No person has
-   played the whole game in Firestaff yet.
+   runs stop at the Worm pairs and the groups on map 3; the best reached map 8.
+   It needs a better party or tactic, not a game change. With help it also
+   plays Atari ST 1.2 and Amiga 2.0 until Lord Chaos is fused, and Amiga 3.6
+   past the Green Gem. No person has played the whole game in Firestaff yet.
 2. Find events that the game rejects (`pc34NativeTimelineFault`). The safety
    net steps back a few seconds, and stderr then says "DM1 stopped at tick".
    Each such line is a fault to fix. Random play
@@ -76,8 +76,8 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
 6. Give the other DM1 editions what still works only in PC 3.4 English: the
    delayed movement bars at the top, and the source command queue. They have
    the older queue of waiting steps, so fast keys do not speed up the game.
-   The original's screens when the party dies are also missing in PC 3.4
-   French and German, FM Towns and Apple IIgs.
+   The original's screens when the party dies are missing on FM Towns and
+   Apple IIgs. Resume at the IIgs entrance does nothing.
 7. Show the Thieves Eye's hole through walls in Modern mode, and compare the
    darker light levels with the original.
 

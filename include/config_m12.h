@@ -197,6 +197,8 @@ const char* M12_Config_GetPath(const M12_Config* config);
 int M12_Config_GetAutoLanguageIndex(void);
 int M12_Config_FindDefaultUnicodeFontPath(char* out, size_t outSize);
 void M12_Config_SetLastSavePath(const char* path);
+/* The path given to M12_Config_SetLastSavePath in this session, or "". */
+const char* M12_Config_GetSessionSavePath(void);
 
 /* Export/import settings as JSON.
  * M12_Config_ExportJSON: serializes config to a JSON file.

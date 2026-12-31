@@ -1825,6 +1825,18 @@ int main(void) {
                 strcmp(intent.csbImportDm1SavePath, nativeSavePath) == 0,
                 "CSB DM1 import launch intent should carry selected DM1 save path")) return 1;
 
+    {
+        /* The menu still holds the path it read at start. Closing the program
+         * after a game was saved must not put that one back. */
+        M12_Config config;
+        M12_Config_SetLastSavePath("saved-while-playing.sav");
+        M12_StartupMenu_SaveConfig(&state);
+        M12_Config_SetDefaults(&config);
+        (void)M12_Config_Load(&config, NULL);
+        if (!expect(strcmp(config.lastSavePath, "saved-while-playing.sav") == 0,
+                    "menu settings must keep the save written in this session")) return 1;
+    }
+
     puts("ok: quick Resume only carries save path for explicit Continue, never normal DM1 launch");
     return 0;
 }

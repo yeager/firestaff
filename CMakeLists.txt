@@ -16798,6 +16798,27 @@ if(BUILD_TESTING)
             LABELS "dm1;real-media;hud;skip-safe")
     endforeach()
 
+    add_executable(test_m11_dm1_classic_pages_real
+        tests/test_m11_dm1_classic_pages_real.c)
+    target_link_libraries(test_m11_dm1_classic_pages_real PRIVATE firestaff_m11)
+    foreach(pages_edition
+            "atari12;9ce2eaf7a9e78620e3f17594437caffa;Atari-ST_EN_Version-12"
+            "amiga20;6a2f135b53c2220f0251fa103e2a6e7e;Amiga_EN_Version-20"
+            "amiga36;7f9458e4a3972d06e649a6fa85a7f34b;Amiga_36"
+            "pc34;fa6b1aa29e191418713bf2cda93d962e;DOS_EN_Version-34")
+        list(GET pages_edition 0 pages_name)
+        list(GET pages_edition 1 pages_md5)
+        list(GET pages_edition 2 pages_archive)
+        add_test(NAME m11_dm1_${pages_name}_pages_real
+            COMMAND test_m11_dm1_classic_pages_real
+                "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_${pages_archive}.zip"
+                ${pages_md5})
+        set_tests_properties(m11_dm1_${pages_name}_pages_real PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 180
+            ENVIRONMENT "SDL_AUDIODRIVER=dummy"
+            LABELS "dm1;real-media;hud;save;skip-safe")
+    endforeach()
+
     add_executable(test_m11_dm1_loss_screens_real
         tests/test_m11_dm1_loss_screens_real.c)
     target_link_libraries(test_m11_dm1_loss_screens_real PRIVATE firestaff_m11)

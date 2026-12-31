@@ -4766,7 +4766,11 @@ static void m12_save_config(M12_StartupMenuState* state) {
             (void)FSP_GetDefaultOriginalsDir(config.dataDir, sizeof(config.dataDir));
         }
     }
-    snprintf(config.lastSavePath, sizeof(config.lastSavePath), "%s", state->quickResumeSavePath);
+    /* A game saved in this session is newer than the path the menu read at
+     * start. Writing the old one back made Continue forget the save. */
+    snprintf(config.lastSavePath, sizeof(config.lastSavePath), "%s",
+             M12_Config_GetSessionSavePath()[0]
+                 ? M12_Config_GetSessionSavePath() : state->quickResumeSavePath);
     M12_Config_Save(&config);
     /* A display-token repair must never replace authenticated fallback
      * ownership with a remembered volume that has since reconnected. */

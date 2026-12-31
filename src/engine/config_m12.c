@@ -1335,8 +1335,17 @@ const char* M12_Config_GetPath(const M12_Config* config) {
     return config->path;
 }
 
+/* The save this session wrote or loaded last. */
+static char s_m12_session_save_path[M12_CONFIG_LAST_SAVE_PATH_CAPACITY];
+
+const char* M12_Config_GetSessionSavePath(void) {
+    return s_m12_session_save_path;
+}
+
 void M12_Config_SetLastSavePath(const char* path) {
     M12_Config config;
+    m12_copy_string(s_m12_session_save_path, sizeof(s_m12_session_save_path),
+                    path ? path : "");
     M12_Config_Load(&config, NULL);
     m12_copy_string(config.lastSavePath, sizeof(config.lastSavePath),
                     path ? path : "");

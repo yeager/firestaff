@@ -2440,12 +2440,12 @@ msgid "GAME FROZEN"
 msgstr "게임 정지됨"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:113294
+#: src/engine/m11_game_view.c:113440
 msgid "RESTART THIS GAME"
 msgstr "이 게임 다시 시작"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:113295
+#: src/engine/m11_game_view.c:113441
 msgid "QUIT GAME"
 msgstr "게임 종료"
 
@@ -2456,3 +2456,7 @@ msgstr "닿지 않음"
 #. M11_DM1_PRESENTED: MENUS.C F0385 action area, at most 14 letters.
 msgid "NEED AMMO"
 msgstr "탄약 부족"
+
+#. M11_DM1_PRESENTED: ReDMCSB COMMAND.C F0379 C145 resting page label.
+msgid "WAKE UP"
+msgstr "일어나"

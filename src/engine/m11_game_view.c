@@ -19233,6 +19233,7 @@ static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
  * memory together with its host state. */
 static int m11_dm1_pc34_program_identity(const M11_GameViewState *state);
 static int m11_dm1_source_inventory(const M11_GameViewState *state);
+static int m11_dm1_classic_edition(const M11_GameViewState *state);
 static int m11_read_dm1_original_pc34_save(
     const char *path, const uint8_t *bytes, size_t size,
     const struct GameWorld_Compat *startWorld,
@@ -28554,6 +28555,26 @@ static CSB_V1_VariantId m11_dialog_variant(const M11_GameViewState *state)
         ? CSB_V1_VARIANT_REFERENCE_I34_EN : CSB_V1_VARIANT_UNKNOWN;
 }
 
+/* DIALOG.C F0427 prints the engine version of the edition that runs. */
+static const char *m11_dm1_classic_version(const M11_GameViewState *state)
+{
+    static const struct { const char *md5; const char *version; } editions[] = {
+        {"7eee396993745e8af212f44d75ff6c1a", "V1.0"},
+        {"5095a13692702235d2e74f6b2b1367a9", "V1.1"},
+        {"9ce2eaf7a9e78620e3f17594437caffa", "V1.2"},
+        {"2bdc5f431f84c0ece738f54dbd787c3b", "V1.2"},
+        {"0d7af44dd14f383464288abdcec76afc", "V1.3"},
+        {"6a2f135b53c2220f0251fa103e2a6e7e", "V2.0"},
+        {"dd373954b3fb127db7387946131ea322", "V2.0"},
+        {"0679e39da9dcc2e855cb33c6c64ddcb5", "V2.0"},
+        {"b35931b55db649a1bd2d415b61b29801", "V2.1"},
+        {"7f9458e4a3972d06e649a6fa85a7f34b", "V3.6"},
+    };
+    for (size_t i = 0; i < sizeof(editions) / sizeof(editions[0]); ++i)
+        if (!strcmp(state->bootAssetMd5, editions[i].md5)) return editions[i].version;
+    return ""; /* Atari ST 1.0a prints none. */
+}
+
 static void m11_draw_dialog_choices_source(const M11_GameViewState* state,
                                            unsigned char* framebuffer,
                                            int framebufferWidth,
@@ -30810,6 +30831,10 @@ int M11_GameView_GetQuickSavePath(const M11_GameViewState* state,
                   strcmp(sourceId, "csb") == 0)) {
         saveNamespace = "saves/csb";
         filenameFormat = "firestaff-%s-save.sav";
+    } else if (state && m11_dm1_classic_edition(state)) {
+        /* A PC save does not open in the Atari ST and Amiga editions, nor the
+         * other way round. Two files keep one from replacing the other. */
+        filenameFormat = "firestaff-%s-classic-dm1save.sav";
     }
 
     {
@@ -32497,6 +32522,13 @@ static int m11_c71_icon_invisible(const M11_GameViewState* state,int hero)
     return state&&state->world.magic.event71CountInvisibility>0;
 }
 
+/* Atari ST and Amiga DM1. COMMAND.C F0380 gives them the PC edition's C147
+ * and C148, but they have no shared source command queue here. */
+static int m11_dm1_classic_edition(const M11_GameViewState *state)
+{
+    return m11_dm1_source_inventory(state) && !m11_dm1_pc34_program_identity(state);
+}
+
 /* COMMAND.C:2383-2436 / GAMELOOP.C:219, MEDIA707/I34E.
  * G0301 already has storage in the source timing state; this is not a host
  * focus/session pause and does not stop the PIT or VBlank input services. */
@@ -32504,8 +32536,9 @@ int M11_GameView_Dm1OriginalFreezeAvailable(const M11_GameViewState *state)
 {
     return state && state->active && !state->dm1IigsActive &&
         m11_is_dm1_source_kind(state->sourceKind) && !strcmp(state->sourceId, "dm1") &&
-        state->presentationMode == M12_PRESENTATION_V1_ORIGINAL &&
-        dm1_v1_pc34_program(state->bootAssetMd5) &&
+        ((state->presentationMode == M12_PRESENTATION_V1_ORIGINAL &&
+          dm1_v1_pc34_program(state->bootAssetMd5)) ||
+         m11_dm1_classic_edition(state)) &&
         state->world.dungeon && state->world.dungeon->loaded &&
         state->world.things && state->world.things->loaded &&
         !state->partyDead && !state->world.partyDead &&
@@ -32515,6 +32548,8 @@ int M11_GameView_Dm1OriginalFreezeAvailable(const M11_GameViewState *state)
 int M11_GameView_Dm1OriginalFrozen(const M11_GameViewState *state)
 {
     /* Accepted modal ownership survives host presentation/debug changes. */
+    if (state && state->active && state->dm1ClassicFrozen &&
+        m11_dm1_classic_edition(state)) return 1;
     return state && state->active && !state->dm1IigsActive &&
         m11_is_dm1_source_kind(state->sourceKind) && !strcmp(state->sourceId, "dm1") &&
         dm1_v1_pc34_program(state->bootAssetMd5) &&
@@ -49540,6 +49575,7 @@ M11_GameInputResult M11_GameView_ApplyDm1OriginalFreezeCommand(
             state->dm1PressingClosedWall || state->v1FoodCommandPending ||
             state->candidateMirrorRenameActive) return M11_GAME_INPUT_IGNORED;
         state->vblankTiming.gameTimeTicking = 0;
+        state->dm1ClassicFrozen = m11_dm1_classic_edition(state);
         /* STARTUP2.C F0456:346-366 releases the formation icon and closes
          * G0426 through F0334, but does not close inventory or wake REST. */
         (void)m11_release_dm1_source_champion_icon(state);
@@ -49562,6 +49598,7 @@ M11_GameInputResult M11_GameView_ApplyDm1OriginalFreezeCommand(
          * PendingMusicOn or synthesize the F31 CD resume operation. */
         redmcsb_f0738_music_continue_pc34_compat();
         state->vblankTiming.gameTimeTicking = 1;
+        state->dm1ClassicFrozen = 0;
         /* F0457:411-422 redraws the preserved inventory owner. F0347's
          * action-hand chest may reopen via its existing F0333 owner. */
         if (!state->resting && state->inventoryPanelActive)
@@ -58523,6 +58560,19 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         M11_GameView_ToggleInventoryPanel(state);
         return M11_GAME_INPUT_REDRAW;
     }
+    if (input >= M12_MENU_INPUT_CHAMPION_1_INVENTORY &&
+        input <= M12_MENU_INPUT_CHAMPION_4_INVENTORY &&
+        m11_dm1_classic_edition(state)) {
+        /* COMMAND.C F0380:2177-2183: C007 to C010 open, change or close
+         * the page, except while a candidate is chosen. */
+        const int champion = (int)(input - M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        if (state->candidateMirrorPanelActive || state->resting ||
+            champion >= state->world.party.championCount ||
+            !state->world.party.champions[champion].hp.current)
+            return M11_GAME_INPUT_IGNORED;
+        state->mapOverlayActive = 0;
+        return m11_toggle_champion_inventory(state, champion);
+    }
 
     /* While an overlay is open, block gameplay input; ESC/BACK closes it. */
     if (state->mapOverlayActive || state->inventoryPanelActive) {
@@ -58679,6 +58729,11 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         case M12_MENU_INPUT_SAVE_GAME: {
             /* ReDMCSB LOADSAVE.C F0433 opens the save-disk dialog before
              * writing.  Do not collapse C140 to an invisible host quicksave. */
+            /* COMMAND.C F0380: C140 needs a party and no candidate. */
+            if (m11_dm1_classic_edition(state) &&
+                (state->world.party.championCount <= 0 ||
+                 state->candidateMirrorPanelActive))
+                return M11_GAME_INPUT_IGNORED;
             m11_dm1_show_save_disk_menu(state);
             return M11_GAME_INPUT_REDRAW;
         }
@@ -58845,6 +58900,11 @@ static M11_GameInputResult m11_handle_input(M11_GameViewState* state, M12_MenuIn
         return M11_GAME_INPUT_IGNORED;
     }
     M11_GameInputResult result;
+    if (state && input == M12_MENU_INPUT_FREEZE_TOGGLE &&
+        m11_dm1_classic_edition(state) && !state->graphicsPopupActive &&
+        !state->dialogOverlayActive)
+        return M11_GameView_ApplyDm1OriginalFreezeCommand(
+            state, state->dm1ClassicFrozen ? 148 : 147);
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
@@ -62983,6 +63043,23 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             DM1_V1_MOUSE_MASK_LEFT_PC34,
             &space,
             &zoneId);
+        if (m11_dm1_classic_edition(state) &&
+            (zoneId == 0 || (zoneId >= 562 && zoneId <= 566))) {
+            /* COMMAND.C G0449:125-127, Atari ST and Amiga 2.x boxes;
+             * Amiga 3.6 has C562/C564/C566 at x 173/187/209. */
+            static const short classic[2][3][2] = {
+                {{174, 182}, {188, 204}, {210, 218}},
+                {{173, 183}, {187, 205}, {209, 219}}};
+            const int a36 = state->assetLoader.dm1Amiga36 != 0;
+            command = zoneId = 0;
+            if (y >= (a36 ? 35 : 36) && y <= (a36 ? 45 : 44)) {
+                for (int i = 0; i < 3; ++i) {
+                    if (x < classic[a36][i][0] || x > classic[a36][i][1]) continue;
+                    command = i == 0 ? 140 : i == 1 ? 145 : 11;
+                    zoneId = 562 + 2 * i;
+                }
+            }
+        }
         /* ST/Amiga G0449 has native C140/C145/C011 boxes and no
          * C141 music box. A miss must not be reinterpreted as PC34;
          * Amiga C696 places C562/C564/C566 differently. */
@@ -63849,6 +63926,20 @@ static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, i
 
 M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, int x, int y, int buttonMask)
 {
+    if (state && state->dm1ClassicFrozen && m11_dm1_classic_edition(state) &&
+        !state->graphicsPopupActive && !state->dialogOverlayActive &&
+        (buttonMask & (DM1_V1_BUTTON_LEFT | DM1_V1_BUTTON_RIGHT)))
+        /* COMMAND.C G0451: either button anywhere is C148. */
+        return M11_GameView_ApplyDm1OriginalFreezeCommand(state, 148);
+    if (state && state->resting && m11_dm1_classic_edition(state) &&
+        !state->graphicsPopupActive && !state->dialogOverlayActive &&
+        !state->partyDead) {
+        /* COMMAND.C G0450: C146 in the viewport with either button. */
+        if (DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+                DM1_V1_MOUSE_LIST_PARTY_RESTING_PC34, x, y, buttonMask,
+                NULL, NULL) != 146) return M11_GAME_INPUT_IGNORED;
+        return M11_GameView_HandleInput(state, M12_MENU_INPUT_REST_TOGGLE);
+    }
     /* What the player does between two ticks of Dungeon Master II is dated
      * with the tick to come (startend.cpp, DM2_GAME_LOOP). */
     const int dm2 = state && state->dm2BootProfile &&
@@ -75785,6 +75876,12 @@ static int m11_draw_dm1_front_mirror_backing_host_receipt(
                sizeof(receipt->backingPaletteMap));
         return 1;
     }
+    /* Atari ST and Amiga 2.x: graphic 346 is an object there. Their mirror is
+     * the front picture of the same global ornament, in their own frames. */
+    if (m11_is_dm1_media009(state))
+        return m11_draw_dm1_media009_wall_ornament(
+            state, framebuffer, fbW, fbH,
+            DM1_V1_CHAMPION_MIRROR_BACKING_GLOBAL_ORNAMENT_PC34_COMPAT, 12, 0);
     backing = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
                                    (unsigned int)receipt->backingGraphicIndex);
     if (!backing || !backing->loaded || !backing->pixels ||
@@ -75935,7 +76032,11 @@ static void m11_draw_dm1_front_mirror_route(const M11_GameViewState* state,
                                      (unsigned int)drawReceipt.portraitGraphicIndex);
     if (!DM1_V1_ChampionMirror_ValidateHostMaterialReceiptPc34(
             &drawReceipt,
+            m11_is_dm1_media009(state)
+                ? drawReceipt.backingSourceX + drawReceipt.backingSourceWidth :
             backing && backing->loaded && backing->pixels ? (int)backing->width : 0,
+            m11_is_dm1_media009(state)
+                ? drawReceipt.backingSourceY + drawReceipt.backingSourceHeight :
             backing && backing->loaded && backing->pixels ? (int)backing->height : 0,
             portraits && portraits->loaded && portraits->pixels ? (int)portraits->width : 0,
             portraits && portraits->loaded && portraits->pixels ? (int)portraits->height : 0)) {
@@ -106316,14 +106417,21 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                       M11_VIEWPORT_X + 168, M11_VIEWPORT_Y + 3, 9, 9, 12);
     }
 
-    if (!state->showDebugHUD && showCandidatePanel &&
+    if (!state->showDebugHUD && showCandidatePanel && m11_is_dm1_media009(state)) {
+        /* PANEL.C F0355:2379, G0041: the original clears the disk, sleep
+         * and close controls with one box, viewport (174,2)-(218,12). */
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      M11_VIEWPORT_X + 174, M11_VIEWPORT_Y + 2, 45, 11, 12);
+    } else if (!state->showDebugHUD && showCandidatePanel &&
         m11_dm1_source_inventory(state)) {
         /* ReDMCSB PANEL.C F0355:2381-2384 and BLITFILL.C F0734:475-482
-         * clear these three C017 controls to C12 before slot drawing. */
+         * clear these three C017 controls to C12 before slot drawing.
+         * Amiga 3.6 places C562 and C564 at x 173 and 187. */
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
-                      M11_VIEWPORT_X + 179, M11_VIEWPORT_Y + 2, 11, 11, 12);
+                      M11_VIEWPORT_X + (state->assetLoader.dm1Amiga36 ? 173 : 179),
+                      M11_VIEWPORT_Y + 2, 11, 11, 12);
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
-                      M11_VIEWPORT_X + 190, M11_VIEWPORT_Y + 2, 19, 11, 12);
+                      M11_VIEWPORT_X + (state->assetLoader.dm1Amiga36 ? 187 : 190), M11_VIEWPORT_Y + 2, 19, 11, 12);
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                       M11_VIEWPORT_X + 209, M11_VIEWPORT_Y + 2, 11, 11, 12);
     }
@@ -110750,6 +110858,8 @@ static int m11_dm1_get_slot_box_icon_index(
 
 /* Dialog box over the finished page: source dialogs, host plaques and the
  * return confirmation. */
+static void m11_draw_dm1_disabled_page(const M11_GameViewState *state,
+    unsigned char *framebuffer, int width, int height, const char *text);
 static void m11_draw_dialog_overlay(const M11_GameViewState *state,
                                     unsigned char *framebuffer,
                                     int framebufferWidth,
@@ -110852,9 +110962,11 @@ static void m11_draw_dialog_overlay(const M11_GameViewState *state,
         if (drewSourceBackdrop) {
             m11_apply_dm_dialog_choice_patch(state, framebuffer,
                                              framebufferWidth, framebufferHeight);
-            if (!m11_csb_draw_dialog_version(&state->originalFont,
+            if (!m11_draw_dialog_version_text(&state->originalFont,
                     framebuffer, framebufferWidth, framebufferHeight,
-                    M11_VIEWPORT_X, M11_VIEWPORT_Y, m11_dialog_variant(state)) &&
+                    M11_VIEWPORT_X, M11_VIEWPORT_Y, m11_dialog_variant(state),
+                    m11_dm1_classic_edition(state) ? m11_dm1_classic_version(state)
+                        : m11_csb_dialog_version(m11_dialog_variant(state))) &&
                 state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
                 M11_TextStyle versionStyle = g_text_small;
                 int versionX, versionY;
@@ -112855,8 +112967,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     m11_draw_v1_message_area(state, framebuffer, framebufferWidth,
                              framebufferHeight);
 
-    m11_draw_dialog_overlay(state, framebuffer, framebufferWidth,
-                            framebufferHeight);
+    if (!state->inventoryPanelActive)
+        m11_draw_dialog_overlay(state, framebuffer, framebufferWidth,
+                                framebufferHeight);
 
     /* Rest / death overlay */
     if (state->csbLossPhase) {
@@ -112888,6 +113001,13 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                       m11_translate_for_state(
                           state, "LOAD SAVE OR ESC TO MENU"),
                       &g_text_shadow);
+    } else if (state->resting && !m11_dm1_loss_owner(state) &&
+               !state->showDebugHUD && state->originalFontAvailable &&
+               m11_dm1_source_inventory(state)) {
+        /* COMMAND.C F0379: a black page, not the dungeon with a box. */
+        m11_draw_dm1_disabled_page(state, framebuffer, framebufferWidth,
+            framebufferHeight, m11_translate_for_state(state,
+                M11_DM1_PRESENTED("WAKE UP")));
     } else if (state->resting&&!m11_dm1_loss_owner(state)) {
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                       100, 70, 120, 30, M11_COLOR_BLACK);
@@ -112983,6 +113103,10 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             m11_draw_inventory_panel(state, framebuffer, framebufferWidth,
                                      framebufferHeight);
         }
+        /* LOADSAVE.C F0433 draws its dialog over the viewport and leaves the
+         * champion page selected beneath it. */
+        m11_draw_dialog_overlay(state, framebuffer, framebufferWidth,
+                                framebufferHeight);
     }
 
     if (state && state->active && state->assetsAvailable &&
@@ -113145,31 +113269,53 @@ static void m11_draw_session_timer_overlay(
  * renderer, consume source drawing RNG, or manufacture a new game tick.
  * "GAME FROZEN" is an existing po/dm1 catalog key; English source pixel
  * controls use the English catalog, localized UI uses the same renderer. */
-static void m11_draw_dm1_original_frozen(M11_GameViewState *state,
-    unsigned char *framebuffer, int width, int height)
+static void m11_draw_dm1_disabled_page(const M11_GameViewState *state,
+    unsigned char *framebuffer, int width, int height, const char *text)
 {
     DM1_V1_LayoutZoneRectPc34 textRect;
     DM1_V1_MovementArrowRectPc34 arrows;
     int x, y, w, h;
-    const char *text = m11_translate_for_state(state, "GAME FROZEN");
-    /* F0456 releases the transient formation icon before disabling menus. */
-    m11_draw_v1_champion_icons(state, framebuffer, width, height);
+    const int pattern = m11_dm1_hatch_pattern(state);
     m11_fill_rect(framebuffer, width, height, 0, 33, 224, 136, M11_COLOR_BLACK);
     if (!state->inventoryPanelActive && dm1_v1_movement_arrows_outer_rect_pc34(&arrows))
-        m11_hatch_rect(framebuffer, width, height, arrows.x, arrows.y, arrows.w, arrows.h, 0, 0);
+        m11_hatch_rect(framebuffer, width, height, arrows.x, arrows.y, arrows.w, arrows.h, 0, pattern);
     if (M11_GameView_GetV1SpellAreaZone(&x, &y, &w, &h))
-        m11_hatch_rect(framebuffer, width, height, x, y, w, h, 0, 0);
+        m11_hatch_rect(framebuffer, width, height, x, y, w, h, 0, pattern);
     if (M11_GameView_GetV1ActionAreaZone(&x, &y, &w, &h))
-        m11_hatch_rect(framebuffer, width, height, x, y, w, h, 0, 0);
+        m11_hatch_rect(framebuffer, width, height, x, y, w, h, 0, pattern);
     /* TEXT.C F0645:163-168 measures six-pixel interface advance minus
      * one, height5. F0649 uses C006's bottom as F0644's baseline. */
     const size_t length = strlen(text);
-    if (state->originalFontAvailable && length > 0 && length <= 37u &&
-        dm1_v1_viewport_centered_text_rect_pc34((int)length * 6 - 1, 5, &textRect)) {
+    for (size_t i = 0; i < length; ++i) {
+        M11_TextStyle style = g_text_small;
+        if ((unsigned char)text[i] < 0x80u) continue;
+        /* The original font has no accented or non-Latin letters. */
+        style.color = M11_COLOR_CYAN;
+        m11_draw_text_centered_in_rect(framebuffer, width, height, 0, 33 + 65,
+                                       224, text, &style);
+        return;
+    }
+    if (!state->originalFontAvailable || !length || length > 37u) return;
+    if (m11_is_dm1_media009(state)) {
+        /* COMMAND.C:2009-2015 and 2392-2400: every language's fixed left
+         * edge is two pixels right of the middle, on row 69. */
+        (void)m11_draw_dm1_pc34_interface_text(&state->originalFont,
+            framebuffer, width, height, (224 - (int)length * 6) / 2 + 2,
+            33 + 69, text, 4, 0);
+    } else if (dm1_v1_viewport_centered_text_rect_pc34((int)length * 6 - 1, 5, &textRect)) {
         (void)m11_draw_dm1_pc34_interface_text(&state->originalFont,
             framebuffer, width, height, textRect.x,
             33 + textRect.y + textRect.h - 1, text, 4, 0);
     }
+}
+
+static void m11_draw_dm1_original_frozen(M11_GameViewState *state,
+    unsigned char *framebuffer, int width, int height)
+{
+    /* F0456 releases the transient formation icon before disabling menus. */
+    m11_draw_v1_champion_icons(state, framebuffer, width, height);
+    m11_draw_dm1_disabled_page(state, framebuffer, width, height,
+                               m11_translate_for_state(state, "GAME FROZEN"));
 }
 
 /* COMMAND.C F0380 C147 -> F0456, F0649(C006), F0097.
@@ -114316,6 +114462,13 @@ int M11_GameView_ToggleInventoryPanel(M11_GameViewState* state) {
          * edition, including the live champion and held-control guards. */
         if (state->csbGameFrozen || state->csbDiskMenuActive || state->resting)
             return state->inventoryPanelActive;
+        (void)m11_toggle_champion_inventory(state, state->inventoryPanelActive
+            ? m11_inventory_champion_index(state) : state->world.party.activeChampionIndex);
+        return state->inventoryPanelActive;
+    }
+    if (m11_is_dm1_source_kind(state->sourceKind) && !state->showDebugHUD) {
+        /* PANEL.C F0355 opens a living champion's page only, with its
+         * food and water panel. Without a party nothing opens. */
         (void)m11_toggle_champion_inventory(state, state->inventoryPanelActive
             ? m11_inventory_champion_index(state) : state->world.party.activeChampionIndex);
         return state->inventoryPanelActive;

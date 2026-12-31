@@ -106,6 +106,7 @@
 #include "dm1_v1_amiga_swsh.h"
 #include "dm1_v1_amiga_title_f0437.h"
 #include "dm1_v1_amiga_entrance_f0441.h"
+#include "dm1_v1_atari_st_graphics_dat.h"
 #include "dm1_v1_amiga_graphics_dat.h"
 #include "redmcsb_amiga_graphic_expand.h"
 #include "csb_v1_amiga_swsh_ftl.h"
@@ -8662,10 +8663,53 @@ static int m11_present_dm1_startup_base_palette(
     return result == M11_RENDER_OK;
 }
 
+/* Atari ST ENTRANCE pages: F0441 fades to G0020 (entrance) and F0442 to
+ * G0019 (credits). Both come from GRAPHICS.DAT item 562, right after the six
+ * dungeon palettes G0021. They cover the whole screen, also the dungeon seen
+ * through the doors. */
+static int m11_dm1_amiga_present_entrance_palette(
+    const M11_GameViewState* gameView,
+    const uint16_t colors[DM1_V1_AMIGA_ENTRANCE_F0441_PALETTE_ENTRIES],
+    const uint8_t* framebuffer);
+/* DATA.C G0019, MEDIA424: Amiga 2.0 to 2.2 and 3.6. */
+static const uint16_t s_m11_dm1_amiga_credits_palette_rgb4[16] = {
+    0x006,0x0aa,0xff6,0x840,0xff8,0x000,0x080,0xa00,
+    0xc84,0xffa,0xf84,0xfc0,0xfa0,0x000,0x620,0xffc
+};
+enum { M11_DM1_ST_PALETTE_ENTRANCE = 6, M11_DM1_ST_PALETTE_CREDITS = 7 };
+static int m11_present_dm1_atari_st_startup_page(
+    const M11_GameViewState* gameView,
+    const unsigned char* framebuffer,
+    int page) {
+    static const uint8_t dungeonRowStart[10] = {0,0,3,0x33,4,0x44,3,0x10,0,0x66};
+    DM1_V1_AtariStGraphicsDat dat;
+    uint8_t item[4096];
+    uint8_t palette[256][3];
+    int count, offset, color;
+    if (!gameView || !gameView->assetLoader.atariStDm1 ||
+        !dm1_v1_atari_st_graphics_open(gameView->assetLoader.atariStData,
+            (size_t)gameView->assetLoader.atariStDataSize, &dat)) return 0;
+    count = dm1_v1_atari_st_graphics_read(&dat, 562, item, sizeof(item));
+    for (offset = 0; offset + 8 * 32 <= count; offset += 2)
+        if (memcmp(item + offset, dungeonRowStart, sizeof(dungeonRowStart)) == 0) break;
+    if (offset + 8 * 32 > count) return 0;
+    offset += page * 32;
+    for (color = 0; color < 256; ++color) {
+        const unsigned int word = ((unsigned int)item[offset + (color & 15) * 2] << 8) |
+            item[offset + (color & 15) * 2 + 1];
+        palette[color][0] = (uint8_t)(((word >> 8) & 7u) * 9u);
+        palette[color][1] = (uint8_t)(((word >> 4) & 7u) * 9u);
+        palette[color][2] = (uint8_t)((word & 7u) * 9u);
+    }
+    return M11_Render_SetIndexedPaletteRgb6(palette) == M11_RENDER_OK &&
+        m11_present_dm1_startup_base_palette(gameView, framebuffer);
+}
+
 static int m11_show_redmcsb_entrance_credits(M11_GameViewState* gameView,
                                              unsigned char* framebuffer,
                                              const DM1_V1_StartupFullGraphicsMediaReceipt_PC34*
                                                  media_receipt,
+                                             int amiga,
                                              DM1_V1_StartupEntranceCreditsPresentationCommand_PC34*
                                                  out_command) {
     const M11_AssetSlot* credits;
@@ -8688,6 +8732,12 @@ static int m11_show_redmcsb_entrance_credits(M11_GameViewState* gameView,
     if (command.special_palette >= 0
             ? !m11_present_dm1_startup_special_palette(
                   gameView, framebuffer, command.special_palette)
+            : amiga
+            ? !m11_dm1_amiga_present_entrance_palette(
+                  gameView, s_m11_dm1_amiga_credits_palette_rgb4, framebuffer)
+            : gameView->assetLoader.atariStDm1
+            ? !m11_present_dm1_atari_st_startup_page(
+                  gameView, framebuffer, M11_DM1_ST_PALETTE_CREDITS)
             : !m11_present_dm1_startup_base_palette(gameView, framebuffer)) {
         return M11_ENTRANCE_COMMAND_NONE;
     }
@@ -8762,10 +8812,6 @@ static int m11_entrance_input_event_is_fresh(const SDL_Event* event,
 static M11_EntranceCommand m11_wait_for_redmcsb_entrance_command(
     int autoEnterAfterMs,
     int mouseOnly, M11_Dm1RawKeyboardHost *rawKeyboard);
-static int m11_dm1_amiga_present_entrance_palette(
-    const M11_GameViewState* gameView,
-    const uint16_t colors[DM1_V1_AMIGA_ENTRANCE_F0441_PALETTE_ENTRIES],
-    const uint8_t* framebuffer);
 static int m11_delay_ms_with_intro_event_pump(unsigned int delayMs);
 static M12_MenuInput m11_next_script_input(const char** cursor,
                                           int* outWaitFrames,
@@ -8861,14 +8907,61 @@ static int m11_dm1_amiga36_fade(
     return 1;
 }
 
+/* The saved game that Resume at the DM1 entrance opens, or an empty path.
+ * COMMAND.C C201 has nothing to load without one, so the entrance waits on. */
+static char s_m11_dm1_entrance_save[512];
+
+/* PC saves and Atari ST/Amiga saves have their own default file. A last save
+ * that belongs to the other family is passed over for this edition's own. */
+static void m11_dm1_bind_entrance_save(M12_StartupMenuState *menuState, int classic)
+{
+    static const char pcName[] = "firestaff-dm1-dm1save.sav";
+    static const char classicName[] = "firestaff-dm1-classic-dm1save.sav";
+    char path[sizeof(s_m11_dm1_entrance_save)];
+    char *name;
+    const int chosen = menuState->quickResumeLaunchRequested;
+
+    s_m11_dm1_entrance_save[0] = '\0';
+    if (menuState->quickResumeAvailable &&
+        !strcmp(menuState->quickResumeGameId, "dm1") &&
+        menuState->quickResumeSavePath[0] &&
+        (chosen || !strstr(menuState->quickResumeSavePath,
+                           classic ? pcName : classicName))) {
+        snprintf(s_m11_dm1_entrance_save, sizeof(s_m11_dm1_entrance_save),
+                 "%s", menuState->quickResumeSavePath);
+        return;
+    }
+    if (!M11_GameView_GetQuickSavePath(NULL, path, sizeof(path))) return;
+    /* Older versions wrote every edition's save to the PC name. */
+    for (int older = 0; older <= classic; ++older) {
+        FILE *file;
+        if (classic && !older && (name = strstr(path, pcName)) &&
+            strlen(path) + sizeof("classic-") <= sizeof(path)) {
+            snprintf(name, sizeof(path) - (size_t)(name - path), "%s", classicName);
+        } else if (older && (name = strstr(path, classicName))) {
+            snprintf(name, sizeof(path) - (size_t)(name - path), "%s", pcName);
+        }
+        if (!(file = fopen(path, "rb"))) continue;
+        fclose(file);
+        snprintf(s_m11_dm1_entrance_save, sizeof(s_m11_dm1_entrance_save), "%s", path);
+        snprintf(menuState->quickResumeGameId,
+                 sizeof(menuState->quickResumeGameId), "%s", "dm1");
+        snprintf(menuState->quickResumeSavePath,
+                 sizeof(menuState->quickResumeSavePath), "%s", path);
+        menuState->quickResumeAvailable = 1;
+        menuState->quickResumeLaunchRequested = 0;
+        return;
+    }
+    /* No save of this edition: the entrance does not offer Resume. */
+    if (!strcmp(menuState->quickResumeGameId, "dm1"))
+        menuState->quickResumeAvailable = 0;
+}
+
 /* A36M ENTRANCE.C F0439/F0438 uses C696, not the older A20 door boxes. */
 static int m11_play_dm1_amiga36_entrance(
     M11_GameViewState *gameView, int autoEnterAfterMs,
     const DM1_V1_AmigaEntranceF0441Receipt *receipt) {
-    static const uint16_t credits_palette[16] = {
-        0x006,0x0aa,0xff6,0x840,0xff8,0x000,0x080,0xa00,
-        0xc84,0xffa,0xf84,0xfc0,0xfa0,0x000,0x620,0xffc
-    }; /* DATA.C G0019, MEDIA424 including A36M. */
+    const uint16_t *credits_palette = s_m11_dm1_amiga_credits_palette_rgb4;
     static const uint16_t blank_palette[16] = {0};
     uint8_t *page = M11_Render_GetFramebuffer();
     uint8_t *micro = malloc(224u * 136u);
@@ -8887,7 +8980,10 @@ static int m11_play_dm1_amiga36_entrance(
             free(micro); return 0;
         }
         m11_capture_dm1_authenticated_startup_frame("a36-closed");
-        command = m11_wait_for_redmcsb_entrance_command(autoEnterAfterMs, 0, NULL);
+        do {
+            command = m11_wait_for_redmcsb_entrance_command(autoEnterAfterMs, 0, NULL);
+        } while (command == M11_ENTRANCE_COMMAND_RESUME &&
+                 !s_m11_dm1_entrance_save[0]);
         if (command != M11_ENTRANCE_COMMAND_CREDITS) break;
         {
             const M11_AssetSlot *credits =
@@ -9259,6 +9355,10 @@ static int m11_play_redmcsb_entrance_transition_impl(
                        ? !m11_dm1_amiga_present_entrance_palette(
                              gameView, amigaReceipt->entrance_palette_rgb4,
                              framebuffer)
+                       : gameView->assetLoader.atariStDm1
+                       ? !m11_present_dm1_atari_st_startup_page(
+                             gameView, framebuffer,
+                             M11_DM1_ST_PALETTE_ENTRANCE)
                        : !m11_present_dm1_startup_base_palette(
                              gameView, framebuffer)) {
             free(dungeonFrame);
@@ -9279,11 +9379,16 @@ static int m11_play_redmcsb_entrance_transition_impl(
                 M11_GameView_DiscardDm1SourceInput(gameView);
             if (g_m11_selector_music)
                 g_m11_selector_music->phase = M11_ENTRANCE_PHASE_WAIT;
-            M11_EntranceCommand cmd = m11_wait_for_redmcsb_entrance_command(
-                autoEnterAfterMs,
-                (amigaReceiptValid ? amigaReceipt->mouse_input_only :
-                    mediaReceipt->platform ==
-                        DM1_V1_STARTUP_MEDIA_PLATFORM_ATARI_ST), rawKeyboard);
+            M11_EntranceCommand cmd;
+            do {
+                cmd = m11_wait_for_redmcsb_entrance_command(
+                    autoEnterAfterMs,
+                    (amigaReceiptValid ? amigaReceipt->mouse_input_only :
+                        mediaReceipt->platform ==
+                            DM1_V1_STARTUP_MEDIA_PLATFORM_ATARI_ST),
+                    rawKeyboard);
+            } while (cmd == M11_ENTRANCE_COMMAND_RESUME &&
+                     !s_m11_dm1_entrance_save[0]);
             if (cmd == M11_ENTRANCE_COMMAND_QUIT) {
                 free(dungeonFrame);
                 return M11_ENTRANCE_COMMAND_QUIT;
@@ -9293,13 +9398,10 @@ static int m11_play_redmcsb_entrance_transition_impl(
                 return M11_ENTRANCE_COMMAND_RESUME;
             }
             if (cmd == M11_ENTRANCE_COMMAND_CREDITS) {
-                if (amigaReceiptValid && amigaReceipt->mouse_input_only) {
-                    sourceStep = 2U;
-                    continue;
-                }
                 int creditsResult =
                     m11_show_redmcsb_entrance_credits(
-                        gameView, framebuffer, mediaReceipt, NULL);
+                        gameView, framebuffer, mediaReceipt,
+                        amigaReceiptValid, NULL);
                 if (creditsResult == M11_ENTRANCE_COMMAND_QUIT) {
                     free(dungeonFrame);
                     return M11_ENTRANCE_COMMAND_QUIT;
@@ -10410,9 +10512,10 @@ static void m11_dm1_amiga_rgb4_to_rgb6(
     const uint16_t colors[DM1_V1_AMIGA_TITLE_RGB4_ENTRIES],
     uint8_t outPalette[256][3]) {
     unsigned int color;
-    memset(outPalette, 0, 256u * 3u);
-    for (color = 0u; color < DM1_V1_AMIGA_TITLE_RGB4_ENTRIES; ++color) {
-        const unsigned int rgb4 = colors[color];
+    /* Every light level of the framebuffer uses the same 16 colours here;
+     * the dungeon behind the entrance doors is drawn with one. */
+    for (color = 0u; color < 256u; ++color) {
+        const unsigned int rgb4 = colors[color % DM1_V1_AMIGA_TITLE_RGB4_ENTRIES];
         const unsigned int red = (rgb4 >> 8u) & 0x0fu;
         const unsigned int green = (rgb4 >> 4u) & 0x0fu;
         const unsigned int blue = rgb4 & 0x0fu;
@@ -14357,6 +14460,7 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
     DM1_V1_StartupSelectedLaunchRouteFacts_PC34 dm1RouteFacts;
     DM1_V1_StartupSelectedLaunchRouteReceipt_PC34 dm1RouteReceipt;
     const M12_MenuEntry* launchEntry;
+    int dm1ResumeAsked = 0; /* by Continue, the save list or --save */
     if (!gameView || !menuState || !menuState->launchRequested) {
         return 0;
     }
@@ -14371,6 +14475,10 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
     }
     launchEntry = M12_StartupMenu_GetEntry(menuState, menuState->activatedIndex);
     if (launchEntry && launchEntry->gameId && !strcmp(launchEntry->gameId, "dm1")) {
+        dm1ResumeAsked = menuState->quickResumeLaunchRequested;
+        m11_dm1_bind_entrance_save(menuState,
+            m11_selected_dm1_is_atari(menuState, launchEntry) ||
+            m11_selected_dm1_is_amiga(menuState, launchEntry));
         int selected = m11_selected_dm1_launch_version_index(menuState, launchEntry);
         const M12_AssetVersionStatus* version = selected >= 0
             ? M12_AssetStatus_GetVersion(&menuState->assetStatus, "dm1", (size_t)selected) : NULL;
@@ -14692,6 +14800,10 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
                 }
                 entranceCommand = m11_play_dm1_amiga_entrance_f0441(
                     gameView, -1, NULL, &mediaReceipt, &amigaReceipt);
+                if (entranceCommand == M11_ENTRANCE_COMMAND_RESUME) {
+                    menuState->quickResumeLaunchRequested = 1;
+                    entranceCommand = M11_ENTRANCE_COMMAND_ENTER;
+                }
                 if (entranceCommand != M11_ENTRANCE_COMMAND_ENTER) {
                     M11_GameView_Shutdown(gameView);
                     M11_GameView_Init(gameView);
@@ -14788,6 +14900,10 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
                     menuState->shouldExit = 1;
                     return 1;
                 }
+                if (entranceCommand == M11_ENTRANCE_COMMAND_RESUME) {
+                    menuState->quickResumeLaunchRequested = 1;
+                    entranceCommand = M11_ENTRANCE_COMMAND_ENTER;
+                }
                 if (entranceCommand != M11_ENTRANCE_COMMAND_ENTER) {
                     M11_GameView_Shutdown(gameView);
                     M11_GameView_Init(gameView);
@@ -14867,6 +14983,7 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
                 (void)m11_dm1_host_log_resume_loaded(
                     &dm1HandoffContext, menuState->quickResumeSavePath,
                     used_backup);
+                menuState->quickResumeLaunchRequested = 0;
             }
         }
         /* A direct CLI launch can select a concrete FM Towns archive before
@@ -14969,6 +15086,10 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
                     gameView, -1,
                     &entrancePlan.entrance_full_start_receipt,
                     &entrancePlan.media_receipt, rawKeyboard);
+                if (entranceCommand == M11_ENTRANCE_COMMAND_RESUME) {
+                    menuState->quickResumeLaunchRequested = 1;
+                    entranceCommand = M11_ENTRANCE_COMMAND_ENTER;
+                }
                 if (!dm1_v1_fmtowns_startup_handoff_allows_gameplay(
                         0, (int)entranceCommand)) {
                     M11_GameView_Shutdown(gameView);
@@ -15009,6 +15130,34 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
                     return 0;
                 }
             }
+        }
+        /* The Atari ST, Amiga 3.6, FM Towns and multilingual PC editions come
+         * here too. Resume at their entrance, Continue in the launcher and
+         * --save load the chosen game once its dungeon is open. */
+        if (launchEntry && launchEntry->gameId &&
+            strcmp(launchEntry->gameId, "dm1") == 0 &&
+            menuState->quickResumeAvailable &&
+            menuState->quickResumeLaunchRequested &&
+            strcmp(menuState->quickResumeGameId, "dm1") == 0 &&
+            menuState->quickResumeSavePath[0] != '\0' &&
+            strstr(menuState->quickResumeSavePath, "::") == NULL) {
+            int used_backup = 0;
+            if (!M11_GameView_LoadDm1SavePath(
+                    gameView, menuState->quickResumeSavePath, &used_backup)) {
+                if (dm1ResumeAsked) {
+                    M11_GameView_Shutdown(gameView);
+                    M11_GameView_Init(gameView);
+                    m11_set_launch_failed_message(menuState);
+                    return 0;
+                }
+                (void)m11_dm1_host_log_resume_missing(
+                    &dm1HandoffContext, menuState->quickResumeSavePath);
+            } else {
+                (void)m11_dm1_host_log_resume_loaded(
+                    &dm1HandoffContext, menuState->quickResumeSavePath,
+                    used_backup);
+            }
+            menuState->quickResumeLaunchRequested = 0;
         }
         menuState->launchRequested = 0;
         (void)M11_Render_SetPaletteLevel(0);
@@ -16831,6 +16980,8 @@ static M12_MenuInput m11_physical_escape_input(const M11_GameViewState *gameView
         !gameView->inventoryPanelActive)
         return M12_MENU_INPUT_NONE;
     return gameView && (gameView->dm1IigsActive ||
+        M11_GameView_Dm1OriginalFrozen(gameView) ||
+        M11_GameView_Dm1OriginalFreezeAvailable(gameView) ||
         M11_GameView_UsesDm1SourceCommandQueue(gameView))
         ?M12_MENU_INPUT_FREEZE_TOGGLE:M12_MENU_INPUT_BACK;
 }
@@ -16856,6 +17007,19 @@ static int m11_dm1_sdl_key_to_menu_input(int key, int ctrlDown, int shiftDown,
 #endif
         *outInput = M12_MENU_INPUT_SAVE_GAME;
         return 1;
+    }
+    if (gameView && (gameView->assetLoader.atariStDm1 ||
+                     gameView->assetLoader.dm1Amiga36 ||
+                     (gameView->assetLoader.legacyDm1 &&
+                      gameView->assetLoader.legacyBigEndian))) {
+        /* COMMAND.C G0458, Atari ST and Amiga: F1 to F4 are C007-C010. */
+        switch (key) {
+            case SDLK_F1: *outInput = M12_MENU_INPUT_CHAMPION_1_INVENTORY; return 1;
+            case SDLK_F2: *outInput = M12_MENU_INPUT_CHAMPION_2_INVENTORY; return 1;
+            case SDLK_F3: *outInput = M12_MENU_INPUT_CHAMPION_3_INVENTORY; return 1;
+            case SDLK_F4: *outInput = M12_MENU_INPUT_CHAMPION_4_INVENTORY; return 1;
+            default: break;
+        }
     }
     if (!shiftDown) {
         switch (key) {
@@ -19025,6 +19189,14 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             int source=terminal || (M11_GameView_Dm1RawKeyboardSourceMode(gameView) &&
                 !m11_raw_keyboard_host_hotkey(&ev));
             if (rawWindow != rawKeyboard->windowId) continue;
+            /* COMMAND.C G0458 of PC 3.4 saves with Alt+S only. The other
+             * editions use Ctrl+S, so accept that here too. */
+            if (source && !terminal && rawDown && rawUsb == SDL_SCANCODE_S &&
+                (rawKeyboard->driver.modifiers & 0x0400u) &&
+                !gameView->candidateMirrorRenameActive &&
+                !gameView->dialogOverlayActive &&
+                SDL_GetKeyboardFocus() == rawKeyboard->window)
+                return M12_MENU_INPUT_SAVE_GAME;
             /* Focus admits makes/characters. An owned break still releases
              * its actual driver bit after focus loss; never synthesize breaks. */
             if (!rawDown || SDL_GetKeyboardFocus() == rawKeyboard->window) {
