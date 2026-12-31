@@ -442,14 +442,35 @@ static const char scene_fragment_source[] =
     /* F0113 draws G076 and F0115 draws G077 at their source square.
      * Modern fields are emissive, but traverse the same medium as the
      * surrounding scene. Preserve source coverage and attenuate only RGB. */
-    "\n#ifdef CSB_STONE\nvec3 field_light=field.rgb*2.6;\n#else\nvec3 field_light=field.rgb*1.35;\n#endif\n"
+    "float field_cover=field.a*0.42;"
+    "\n#ifdef CSB_STONE\n"
+    /* Each spark has a bright middle and a halo, and a thin haze of their
+     * mixed color lies between them. */
+    "float field_lod=log2(float(textureSize(albedo_atlas,0).x))-5.0;"
+    "vec2 field_dx=dFdx(fuv),field_dy=dFdy(fuv);"
+    "float field_far=max(0.0,4.0+0.5*log2(max(dot(field_dx,field_dx),dot(field_dy,field_dy))+1e-9));"
+    "vec4 halo=textureLod(albedo_atlas,fuv,field_lod+1.0+field_far);"
+    "vec4 haze=textureLod(albedo_atlas,fuv,field_lod+3.0+field_far);"
+    "float field_core=field.a*field.a;"
+    /* Slow waves dim the sparks here and there, so that the four by four
+     * tiles do not show. The haze thins out toward the edge. */
+    "float field_turn=field_offset.y*6.2832;vec2 fw=vertex_uv;"
+    "float field_wave=0.72+0.42*sin(fw.x*19.0+field_turn+2.0*sin(fw.y*9.0-field_turn))"
+    "*sin(fw.y*15.0+1.7*sin(fw.x*8.0+field_turn));"
+    "vec2 field_side=smoothstep(vec2(0.0),vec2(0.05),min(fw,1.0-fw));"
+    "float field_edge=field_side.x*field_side.y;"
+    "field_cover=0.10*field_edge+0.30*field_core*field_wave;"
+    "vec3 field_light=(field.rgb*field_core*(1.4+1.6*field_core)+halo.rgb*halo.a*1.1*field_edge"
+    "+vec3(0.5,0.7,0.9)*field_core*field_core*field_core*0.7)*field_wave"
+    "+haze.rgb*haze.a*0.30*field_edge;"
+    "\n#else\nvec3 field_light=field.rgb*1.35*field_cover;\n#endif\n"
     "if(atmosphere_density>0.0){"
     "float transmission=atmospheric_transmission(atmosphere_density,"
     "length(scene_eye-world_pos));"
     "vec3 env_fog=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;"
     "vec3 fog_light=mix(env_fog,vec3(0.10,0.16,0.23),0.7)*source_fog_light;"
-    "field_light=mix(fog_light,field_light,transmission);}"
-    "result=vec4(field_light,field.a*0.42);"
+    "field_light=mix(fog_light*field_cover,field_light,transmission);}"
+    "result=vec4(field_light,field_cover);"
     /* The whole field plane is reactive, including transparent texels
      * that may have been opaque in the previous animation frame. */
     "motion=vec4(0.0,0.0,1.0,1.0);return;}"
@@ -4681,7 +4702,7 @@ static int draw_internal(
             /* Preserve field RGB blending. Clear scene ownership and motion
              * validity across the entire depth-visible plane, including
              * clear texels that can change on the next field tick. */
-            glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,
+            glBlendFuncSeparate(GL_ONE,GL_ONE_MINUS_SRC_ALPHA,
                                 GL_ZERO,GL_ZERO);
             glDepthMask(GL_FALSE);
             glDisable(GL_CULL_FACE);

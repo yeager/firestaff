@@ -12,6 +12,15 @@
 Checked on 1,782 FM Towns campaign views and in
 `test_csb_v1_viewport_phase3_rendering`.
 
+## Glowing teleporters in Modern
+
+With the carved stone, the sparks of graphic G076 (ReDMCSB DUNVIEW.C F0113)
+have a bright middle and a halo, with a thin blue haze between them. Slow waves
+dim them here and there, so that the repeated tile does not show. The places
+and the movement of the sparks are those of the original. Fluxcages (F0115,
+G077) get the same light. Checked in views of levels 0 to 5 at 1280 × 720 and
+1920 × 540.
+
 ## CSB Modern in 3D on more platforms and editions
 
 The 3D view was built only on Linux with the OpenGL headers installed, and
