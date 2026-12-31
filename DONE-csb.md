@@ -25405,7 +25405,7 @@ dimmer one behind it, in place of the scaled G077 bitmap.
 - The barred windows G441 and G445 are open. Creatures and items behind a
   closed door show through them, as in Original.
 - Locks, plates and masks on walls have relief. Gray masks take the grain of
-  the stone, and the joint of the source wall no longer runs across G324.
+  the stone, and the joint of the source wall no longer runs across G334.
 - Checked on the 429 FM Towns views of every level, with software OpenGL. Atari
   ST, Amiga and a real graphics card were not checked.
 

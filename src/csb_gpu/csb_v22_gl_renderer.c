@@ -970,7 +970,11 @@ static const char scene_fragment_source[] =
     "env_f*env_s*source_specular_light*env_visibility*"
     "(pit_shaft?pit_indirect_visibility(-world_pos.y):1.0);\n"
     /* Creatures, items and fittings stand in the same torch light as the stone. */
-    "\n#ifdef CSB_STONE\nif(source_mask==0)radiance*=decal_mode!=0?vec3(0.64,0.53,0.41):vec3(0.84,0.76,0.66);\n#endif\n"
+    "\n#ifdef CSB_STONE\nif(source_mask==0)radiance*=decal_mode!=0?vec3(0.64,0.53,0.41):vec3(0.84,0.76,0.66);\n"
+    /* Levers, locks and plates stay visible two and three squares away. */
+    "if(decal_mode==1&&abs(world_normal.y)<0.5){float top=max(albedo.r,max(albedo.g,albedo.b));"
+    "float hue=(top-min(albedo.r,min(albedo.g,albedo.b)))/max(top,0.001);"
+    "radiance*=1.0+smoothstep(0.3,0.6,hue)*3.5*clamp(length(world_pos.xz)-1.6,0.0,2.4);}\n#endif\n"
     "float facing=max(dot(n,v),0.0);float core=emissive_core*facing*facing;"
     "radiance+=mix(albedo,vec3(1.0,0.88,0.62),core)*emission;\n"
     /* G86 is a monochrome stone track in F31. Restrain the warm indirect

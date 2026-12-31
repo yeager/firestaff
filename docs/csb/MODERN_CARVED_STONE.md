@@ -123,3 +123,4 @@ level 8 at 20,18, the farthest ones are left out.
 - Rebirth effects (explosion types 100 and 101) on an open square are not
   drawn. The game only makes them in an altar.
 - A niche or barred cell window on a side wall three squares ahead is faint.
+  Colored locks, levers and plates get extra light there.

@@ -401,6 +401,37 @@ static int check_beside(float *plain,float *hdr)
     return 0;
 }
 
+/* DUNVIEW.C G0163 paints the wall at D2C in columns 59 to 164. The projection
+ * gives 60.4 to 163.6. The corner must be straight, also where a farther wall
+ * is painted beside it, and only as wide as the source painted it. */
+static int check_corner(float *hdr)
+{
+    static uint8_t page[224*136];
+    static float depth[N],normal[N*3],velocity[N*2];
+    static uint16_t ids[N];
+    Dm1ModernCamera camera={0};
+    Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,ids};
+    for(int first=59;first<=60;first++){
+        dm1_modern_scene_init(&scene);
+        scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+        for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+            if(!dm1_modern_scene_set_cell(&scene,x,z,!(x>=5&&x<=9&&z>=3&&z<=7&&!(x==7&&z==5)),0))return 70;
+        for(int y=0;y<136;y++)for(int x=0;x<224;x++)
+            page[y*224+x]=x>=first&&x<=223-first&&y>=20&&y<=89?1:y>=30&&y<=68?1:y<50?3:2;
+        scene.sourceSurfaceOwner=page;scene.sourceSurfaceOwnerStride=224;
+        camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=5.5f;
+        camera.fieldOfViewRadians=1.1f;
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 71;
+        double level[3]={0};
+        for(int c=0;c<3;c++)for(int y=34*S;y<64*S;y++)for(int x=0;x<S;x++)
+            level[c]+=hdr[(y*W+(58+c)*S+x)*3];
+        printf("corner from column %d: %.3f %.3f of column 60\n",first,level[0]/level[2],level[1]/level[2]);
+        if(level[2]<=0 || level[0]>0.6*level[2])return 72;
+        if(first==59?level[1]<0.7*level[2]:level[1]>0.6*level[2])return 73;
+    }
+    return 0;
+}
+
 /* A pit in the ceiling opens a shaft, and a gray plate looks like the floor. */
 static int check_roof_and_plate(float *hdr)
 {
@@ -527,6 +558,8 @@ int main(void)
     if(beside)return beside;
     int roof=check_roof_and_plate(again);
     if(roof)return roof;
+    int corner=check_corner(again);
+    if(corner){fprintf(stderr,"wall corner failed: %d\n",corner);return corner;}
     int side=check_bands();
     if(side){fprintf(stderr,"side bands failed: %d\n",side);return side;}
     dm1_modern_gl_adapter_destroy(&adapter);

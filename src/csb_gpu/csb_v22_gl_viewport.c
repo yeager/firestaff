@@ -5818,7 +5818,7 @@ static int cut_wall_text(CSB_V22_GLViewportState *state,
     return csb_v22_wall_ornament_clip(world, cell, face, &state->wall_clips[index]);
 }
 
-/* The stone mask, G324, lets a joint of the source wall show through one row.
+/* The stone mask, G334, lets a joint of the source wall show through one row.
  * The carved wall has its joints elsewhere, so the row is closed. */
 static void close_wall_joint(uint8_t *rgba, int width, int height)
 {

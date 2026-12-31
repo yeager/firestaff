@@ -31,7 +31,8 @@ static inline float dm1_modern_mark_step(float low,float high,float x)
  * Carved stone has its joints elsewhere, so the strip would show as a patch.
  * Mark three or more short gray rows below each other in the same columns.
  * White is the edge of a plate if a second edge or a keyhole lies near it in
- * the row. Both pages hold 224 x 136 pixels, and art is RGBA. */
+ * the row. One or two rows are enough where they end at a row of twelve pixels
+ * or more. Both pages hold 224 x 136 pixels, and art is RGBA. */
 static inline void dm1_modern_joint_covers(const uint8_t *art,uint8_t *cover)
 {
     enum { WIDTH=224, HEIGHT=136 };
@@ -62,8 +63,49 @@ static inline void dm1_modern_joint_covers(const uint8_t *art,uint8_t *cover)
         int last=y;
         if(!width || (y && runs[y-1][x]==width))continue;
         while(last+1<HEIGHT && runs[last+1][x]==width)last++;
-        if(last-y>=2)for(int at=y;at<=last;at++)memset(cover+at*WIDTH+x,1,(size_t)width);
+        int wide=0;
+        for(int side=0;side<2 && last-y<2;side++){
+            const int beside=side?last+1:y-1;
+            int from=x,to=x+width-1;
+            if(beside<0 || beside>=HEIGHT)continue;
+            const uint8_t *row=art+beside*WIDTH*4;
+            if(!row[from*4+3] || !row[to*4+3])continue;
+            while(from>0 && row[(from-1)*4+3])from--;
+            while(to+1<WIDTH && row[(to+1)*4+3])to++;
+            wide|=to-from>=11 && from<x-2 && to>x+width+1;
+        }
+        if(last-y>=2 || wide)for(int at=y;at<=last;at++)memset(cover+at*WIDTH+x,1,(size_t)width);
     }
+}
+
+/* The stone mask lets a joint of the painted wall show through one row. The
+ * carved wall has its joints elsewhere, so close gaps of eight pixels or more
+ * between gray rows. The row above the gap is the dark edge of the joint and
+ * is painted over too. The changed pixels are marked in closed. */
+static inline void dm1_modern_close_joint(uint8_t *art,uint8_t *closed)
+{
+    enum { WIDTH=224, HEIGHT=136 };
+    memset(closed,0,WIDTH*HEIGHT);
+    for(int y=1;y+1<HEIGHT;y++)for(int x=0,end;x<WIDTH;x=end+1){
+        uint8_t *row=art+y*WIDTH*4;
+        const uint8_t *above=row-WIDTH*4,*below=row+WIDTH*4;
+        for(end=x;end<WIDTH && !row[end*4+3] && above[end*4+3] && below[end*4+3];end++){
+            const uint8_t *a=above+end*4,*b=below+end*4;
+            if(a[0]!=a[1] || a[1]!=a[2] || b[0]!=b[1] || b[1]!=b[2])break;
+        }
+        if(end-x<8)continue;
+        for(int at=x;at<end;at++){
+            uint8_t *edge=row+(at-WIDTH)*4;
+            const uint8_t *top=y>1 && edge[3-WIDTH*4]?edge-WIDTH*4:edge;
+            for(int c=0;c<3;c++){
+                edge[c]=(uint8_t)((2*top[c]+below[at*4+c])/3);
+                row[at*4+c]=(uint8_t)((top[c]+2*below[at*4+c])/3);
+            }
+            closed[y*WIDTH+at]=closed[(y-1)*WIDTH+at]=1;
+        }
+        /* The next row still has to see the gap. */
+    }
+    for(int i=0;i<WIDTH*HEIGHT;i++)if(closed[i])art[i*4+3]=255;
 }
 
 /* The page holds 224 x 136 source pixels. The view starts at originX and

@@ -89,6 +89,16 @@ progressive presenter sorts these pixels into materials:
 - Plates and bars on wooden doors become metal.
 - Floor pits become shafts in the carved floor. Ceiling pits are stone.
 
+Gray wall fittings are cut from the rock around them and take its grain. Black
+is lacquer with little shine, up to two squares away. The pure brown and the pure yellow of the palette
+become timber and gold, and red stays red. `dm1_modern_close_joint` fills the
+row where the stone mask (G334) lets a joint of the painted wall show.
+
+DUNVIEW.C G0163 paints some walls one source pixel wider than the projection.
+`stoneCorner` looks in the source page which wall the original drew beside a
+corner, so that the corner is straight. The wall beside a flight of stairs
+reaches from the floor to the ceiling.
+
 The shader lets neighbouring source pixels vote on the material of each
 output pixel. Diagonal edges therefore do not follow the source squares.
 

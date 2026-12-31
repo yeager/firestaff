@@ -14682,6 +14682,19 @@ below them was empty, and a check from the Fluxcage work took a cleared creature
 record for a new writer. `dm1_modern_effects` and `m11_dm1_side_creatures_real`
 check both.
 
+## Straight wall corners and carved fittings in Modern
+
+- G0163 draws some walls one source pixel wider than the projection. Where a
+  farther wall stood beside such a corner, the corner had notches. The shader
+  now follows the source page there (`stoneCorner`).
+- The wall beside a flight of stairs had steps at the floor and the ceiling.
+- Gray wall fittings take the grain of the stone, and the joint of the painted
+  wall no longer runs across the mask (G334). Short strips of bare wall above and
+  below locks are gone. Brown plates look like timber, yellow ones like gold,
+  and black locks and doors are black.
+- Checked on the 359 PC 3.4 views of every level, with software OpenGL. Other
+  editions and a real graphics card were not checked.
+
 ## Every level in Modern beside Original
 
 359 views, chosen to show each kind of wall, door, ornament, creature and item

@@ -49,6 +49,21 @@ int main(void)
         fprintf(stderr,"strip beside the lock\n");bad=1;}
     if(cover[73*224+101] || cover[73*224+120]){fprintf(stderr,"edge of the plate removed\n");bad=1;}
     if(!cover[73*224+160] || !cover[73*224+162]){fprintf(stderr,"lone joint stays\n");bad=1;}
+    /* A black lock with one row of bare wall below it, and a mask with a gap. */
+    static uint8_t closed[224*136];
+    memset(art,0,sizeof(art));
+    for(int y=30;y<41;y++)for(int x=98;x<126;x++){
+        uint8_t *p=art+(y*224+x)*4;
+        if(y==40 && (x<110 || x>=114))continue;
+        p[0]=p[1]=p[2]=y==40?182:0;p[3]=255;
+    }
+    dm1_modern_joint_covers(art,cover);
+    if(!cover[40*224+111] || cover[39*224+111]){fprintf(stderr,"one row below the lock\n");bad=1;}
+    for(int y=70;y<90;y++)for(int x=60;x<100;x++)if(y!=80 || x<64){
+        uint8_t *p=art+(y*224+x)*4;p[0]=p[1]=p[2]=y<80?100:140;p[3]=255;}
+    dm1_modern_close_joint(art,closed);
+    if(!closed[80*224+80] || art[(80*224+80)*4]!=126 || art[(79*224+80)*4]!=113 || art[(80*224+80)*4+3]!=255 ||
+       closed[80*224+62] || closed[60*224+80] || closed[41*224+111]){fprintf(stderr,"gap in the mask\n");bad=1;}
     if(!bad)puts("modern marks: ok");
     return bad;
 }

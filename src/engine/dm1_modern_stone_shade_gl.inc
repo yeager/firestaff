@@ -27,12 +27,33 @@
  "  else{z=next.y;next.y+=inv.y;cell.y+=way.y;normal=vec2(0,-way.y);}\n"
  "  if(stoneSolid(cell))return z;}\n"
  " normal=-cameraForward;return 40.0;}\n"
+ "#ifdef CARVED_STONE\n"
+ /* G0163 paints a side wall one source pixel wider than the projection puts it,
+  * only in some graphics. Beside such a corner, look which wall the source
+  * drew just under the top or over the foot of the nearer one, where the
+  * farther one does not reach. Then the corner is straight at every row. */
+ "float stoneCorner(float x,float z,inout vec2 normal){if(sourceSmoothSurfaces!=1)return z;\n"
+ " float edge=abs(abs(x)-80.0)<1.0?80.0:abs(abs(x)-51.555)<1.5?51.555:0.0;if(edge==0.0)return z;\n"
+ " vec2 a,b;float turn=x<0.0?-1.0:1.0,inner=stoneWall(turn*(edge-0.05),a),outer=stoneWall(turn*(edge+0.05),b);\n"
+ " if(abs(inner-outer)<0.2)return z;\n"
+ " bool front=inner<outer;float close=min(inner,outer),away=max(inner,outer);\n"
+ " int column=int(floor(x+112.0)),wall=0,open=0;\n"
+ " for(int i=0;i<2;i++){float row=i==0?stoneCeilingAt(close)+2.0:stoneFloorAt(close)-2.0;\n"
+ "  if(row>stoneCeilingAt(away)-1.0&&row<stoneFloorAt(away)+1.0)continue;\n"
+ "  int owner=int(texelFetch(sourceSurfaceMap,ivec2(column,clamp(int(floor(row)),0,135)),0).r*255.0+0.5)&3;\n"
+ "  if(owner==1)wall++;else if(owner>1)open++;}\n"
+ " if(wall==open)return z;\n"
+ " bool nearer=wall>open;normal=nearer==front?a:b;return nearer?close:away;}\n"
+ "#endif\n"
  "struct StonePlace{int kind;vec3 at,n,t,b,ray;vec2 uv,gx,gy;float far;};\n"
  /* Kind is 0 wall, 1 floor or 2 ceiling, or -1 to find it from the grid. */
  "StonePlace stonePlace(vec2 screen,int kind){StonePlace s;\n"
  " vec2 at=(screen-stoneView.xy)/stoneView.z;float x=at.x,row=at.y;\n"
  " vec2 wall=vec2(0);float z=0.0;\n"
  " if(kind<=0){z=stoneWall(x,wall);\n"
+ "#ifdef CARVED_STONE\n"
+ "  z=stoneCorner(x,z,wall);\n"
+ "#endif\n"
  "  float miss=max(stoneCeilingAt(z)-row,row-stoneFloorAt(z));\n"
  "  if(kind<0)kind=miss<=0.0?0:row<0.5*(stoneTopRow+stoneFootRow)?2:1;\n"
  /* The painted outline can differ from the projection by a few pixels.
@@ -89,14 +110,14 @@
  /* The faces with a niche or a flight of stairs: cell, side that faces the
   * room (0 north, 1 east, 2 south, 3 west) and kind. */
  "uniform int stoneRoomCount;uniform vec4 stoneRooms[48];\n"
- "Room roomHit;int roomPart=-1,roomKind=0;vec3 roomLamp=vec3(0,0,-1);\n"
+ "Room roomHit;int roomPart=-1,roomKind=0,roomFace=0;vec3 roomLamp=vec3(0,0,-1);\n"
  "float stoneRise(float row,float z){return ((stoneFootRow-row)*z/stoneFocal-stoneGround)/((stoneFootRow-stoneTopRow)*z/stoneFocal+stoneRoof-stoneGround);}\n"
  /* Follow the view ray into the room behind this wall face, if it has one. */
  "bool stoneRoom(inout StonePlace s,vec2 screen,vec2 lampGround,float lampHeight){\n"
  " if(s.kind!=0||stoneRoomCount==0)return false;\n"
  " vec2 inside=-s.n.xz,cell=floor(s.at.xz+inside*0.5);int face=s.n.z<-0.5?0:s.n.x>0.5?1:s.n.z>0.5?2:3,kind=0;\n"
  " for(int i=0;i<stoneRoomCount;i++){vec4 q=stoneRooms[i];if(q.xy==cell&&int(q.z)==face){kind=int(q.w);break;}}\n"
- " if(kind==0)return false;\n"
+ " roomFace=kind;if(kind==0)return false;\n"
  " float row=(screen.y-stoneView.y)/stoneView.z;\n"
  " vec2 across=vec2(-inside.y,inside.x),middle=cell+0.5-inside*0.5;\n"
  " vec3 o=vec3(dot(s.at.xz-middle,across)+0.5,stoneRise(row,s.far),0);\n"

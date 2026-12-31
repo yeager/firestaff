@@ -5508,18 +5508,19 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
     if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(view,art,sizeof(art),&opaque) || !opaque)
         memset(art,0,sizeof(art));
     if(!M11_GameView_CopyDm1ModernPlanes(view,planes,marks,sizeof(marks)))memset(marks,0,sizeof(marks));
-    static uint8_t cover[SOURCE_W*SOURCE_H];
+    static uint8_t cover[SOURCE_W*SOURCE_H],closed[SOURCE_W*SOURCE_H];
+    dm1_modern_close_joint(art,closed);
     dm1_modern_joint_covers(art,cover);
     for(int i=0;i<SOURCE_W*SOURCE_H;i++){
         unsigned color=indexed[(i/SOURCE_W+VIEW_Y)*320+i%SOURCE_W];
-        int wall=art[i*4+3] && !owner[i],plate=marks[i] && marks[i]==color;
+        int wall=art[i*4+3] && (!owner[i] || (closed[i] && owner[i]==1u)),plate=marks[i] && marks[i]==color;
         if(paint[i*4+3] || frame[i] || (!wall && !plate))continue;
         const uint8_t *c=pigment[16u|(color&15u)];
         if(wall && rooms && (cover[i] || (rooms[i%SOURCE_W] && rooms[i%SOURCE_W]<4u))){
             memset(paint+i*4,0,3u);paint[i*4+3]=255u;
             bevel[i]=FIXTURE_ROOM;taken++;continue;
         }
-        for(int k=0;k<3;k++)paint[i*4+k]=(uint8_t)((c[k]*255u+31u)/63u);
+        for(int k=0;k<3;k++)paint[i*4+k]=wall && closed[i]?art[i*4+k]:(uint8_t)((c[k]*255u+31u)/63u);
         paint[i*4+3]=255u;
         bevel[i]=(uint8_t)(wall?FIXTURE_WALL:FIXTURE_FLOOR);
         taken++;

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Corners of walls in DM1 Modern are straight, also beside stairs. Masks and heads on the walls are carved from the same stone, wooden and golden plates have natural colors, and black locks and doors are black.
+- Locks and levers two and three squares away are easier to see in CSB Modern.
 - Door fittings in CSB Modern look like real gold, iron and wood. You can see monsters through the barred window of a closed door, and masks, locks and plates on the walls have depth.
 - In CSB Modern, monsters are much easier to see, also behind gates, and no longer throw round dark patches on the wall behind them.
 - Doors in CSB Modern have their hinges, crossbars, emblems and barred windows, at every distance, and these move with the door.

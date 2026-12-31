@@ -689,9 +689,10 @@ static const char fragment_shader[]=
  "  if(kind==0&&place.kind!=0){sourceMaterial=place.kind==1?1.0:7.0;sourceColor=place.kind==1?sourceFloorColor:sourceCeilingColor;}\n"
  "  if(kind>=1)stonePit(place);\n"
  "  vec2 frag=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),lampAt=cameraXZ+cameraForward*stoneLamp.x+vec2(-cameraForward.y,cameraForward.x)*stoneLamp.y;\n"
- /* A niche or a flight of stairs decides for itself which pixels it covers. */
+ /* A niche or a flight of stairs decides for itself which pixels it covers.
+  * The wall beside a flight reaches from the floor to the ceiling. */
  "  if((stoneRoomCount>0||stoneRail!=0)&&kind>=0){StonePlace inner=stonePlace(frag,-1);\n"
- "   if(stoneRoom(inner,frag,lampAt,stoneLamp.z)||recess){place=inner;sourceMaterial=place.kind==1?1.0:place.kind==2?7.0:0.0;\n"
+ "   if(stoneRoom(inner,frag,lampAt,stoneLamp.z)||recess||roomFace>=4){place=inner;sourceMaterial=place.kind==1?1.0:place.kind==2?7.0:0.0;\n"
  "    sourceColor=place.kind==1?sourceFloorColor:place.kind==2?sourceCeilingColor:sourceWallColor;}}\n"
  "  if(kind<0){\n"
  "   stoneRoom(place,frag,lampAt,stoneLamp.z);\n"
@@ -735,7 +736,7 @@ static const char fragment_shader[]=
  "#endif\n"
  /* Lintel and jambs of the door ahead. Dressed stone keeps the joints of
   * the ReDMCSB DUNVIEW.C F0124 graphics G091 and G087. Color marks metal. */
- " float fixtureStone=0.0;\n"
+ " float fixtureStone=0.0,fixtureGloss=1.0;\n"
  " bool framed=stoneMapsReady!=0&&sourceFramePaint==1&&vSpriteLayer<0.0&&ornamentSample.a>0.5;\n"
  /* The torch replaces every other light on these pixels. */
  " bool torchOnly=stoneMapsReady!=0&&(carved||framed);\n"
@@ -769,14 +770,25 @@ static const char fragment_shader[]=
  "   vec4 skin=textureGrad(stoneMaps,vec3(p,6.0),gx,gx.yx),form=textureGrad(stoneMaps,vec3(p,7.0),gx,gx.yx);\n"
  "   vec2 lift=clamp(-1.5*vec2(fixtureRise.x,-fixtureRise.y),-0.62,0.62);\n"
  "   stoneForm=vec4(lift+(form.xy*2.0-1.0)*0.30,0.40+0.12*form.w,clamp(0.35+1.6*paint,0.35,1.0));\n"
+ /* The palette has a pure brown and a pure yellow. In warm light they turn
+  * orange, so give them the colors of timber and gold. Red stays red. */
+ "   if(bevel!=221.0){float share=ornamentSample.g/max(ornamentSample.r,0.001),dull=1.0-smoothstep(0.35,0.6,ornamentSample.b/max(top,0.001));\n"
+ "    float timber=dull*smoothstep(0.20,0.32,share)*(1.0-smoothstep(0.60,0.75,share)),gold=dull*smoothstep(0.70,0.90,share)*(1.0-smoothstep(1.1,1.3,share));\n"
+ "    ornamentSample.rgb=mix(mix(ornamentSample.rgb,top*vec3(0.76,0.52,0.31)*(1.0+0.8*clamp(z-1.9,0.0,0.9)-0.5*clamp(z-2.8,0.0,1.0)),timber),top*vec3(0.98,0.76,0.40),gold);\n"
+ "    stoneForm.z=mix(mix(stoneForm.z,0.62,timber),0.36,gold);}\n"
  "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
  /* Plates in the floor without a color of their own are stone slabs. */
  "   if(top-low<=0.2*top){bool plate=bevel==221.0;stoneForm.z=form.z;if(plate)sourceColor=sourceFloorColor;\n"
  /* Gray fittings on a wall are of the same stone, with some iron among
   * them. The gray of the plain walls and floors is 0.71. */
- "    vec3 stone=textureLod(stoneMaps,vec3(place.uv,plate?2.0:0.0),12.0).rgb*mix(1.0,skin.r/0.80,0.7);\n"
- "    fixtureStone=plate?1.0:0.7;\n"
- "    ornamentSample.rgb=mix(ornamentSample.rgb,stone*clamp(plate?0.62+1.18*paint+0.10*clamp(z-1.9,0.0,3.0):1.45*paint-0.03,0.12,1.45),fixtureStone);}}\n"
+ "    vec3 stone=textureLod(stoneMaps,vec3(place.uv,plate?2.0:0.0),12.0).rgb*mix(1.0,skin.r/0.80,plate?0.7:1.0);\n"
+ /* Masks and heads are cut from the rock and take its grain. Black is lacquer,
+  * but three squares away the graphics use it for the lines of a mask. */
+ "    float close=plate?0.0:1.0-smoothstep(3.0,3.5,z),rock=close*smoothstep(0.10,0.35,paint),black=close*(1.0-smoothstep(0.005,0.05,paint));\n"
+ "    stoneForm.xy+=close*clamp(-1.4*vec2(fixtureRise.x,-fixtureRise.y),-0.5,0.5);stoneForm.xy+=(form.xy*2.0-1.0)*0.45*rock;stoneForm.w*=mix(1.0,form.w,0.6*rock);\n"
+ "    fixtureStone=plate?1.0:mix(0.7,0.88,rock);\n"
+ "    ornamentSample.rgb=mix(ornamentSample.rgb,stone*clamp(plate?0.62+1.18*paint+0.10*clamp(z-1.9,0.0,3.0):1.45*paint-0.03,0.12,1.45),fixtureStone);\n"
+ "    ornamentSample.rgb=mix(ornamentSample.rgb,vec3(0.05,0.055,0.065),black);fixtureGloss=1.0-0.75*black;}}\n"
  "  else if(!fixture&&(bevel<144.0||top-low>0.15)){stoneForm=vec4(0,0,0.5,1);ornamentSample.rgb=pow(ornamentSample.rgb,vec3(0.8));}\n"
  "  else{if(fixture)stoneForm.y+=clamp(1.6*fixtureSlope,-0.6,0.6);ornamentSample.rgb=stoneSkin.rgb*0.80*mix(vec3(1),vec3(clamp(paint/0.45,0.2,1.3)),0.85);}}\n"
  "#endif\n"
@@ -1186,7 +1198,7 @@ static const char fragment_shader[]=
  "   vec3(dot(toLamp,place.t),dot(toLamp,place.b),dot(toLamp,place.n)),stoneLayer,stoneLevel(place.gx,place.gy)),stoneFade*smoothstep(0.05,0.30,dot(toLamp,place.n)));\n"
  "  if(roomPart>=0)seen*=roomLit(roomKind,roomHit.at,roomLamp);\n"
  "  float level=stoneLamp.w/(reach*reach+0.22);\n"
- "  float gloss=pow(max(dot(n,mid),0.0),2.0/(rough*rough*rough*rough))*(0.5/(rough*rough*rough*rough)+0.25)*0.04;\n"
+ "  float gloss=pow(max(dot(n,mid),0.0),2.0/(rough*rough*rough*rough))*(0.5/(rough*rough*rough*rough)+0.25)*0.04*fixtureGloss;\n"
  "  vec3 warm=vec3(1.0,0.60,0.29)*level,cool=vec3(0.060,0.068,0.085);\n"
  "  shaded=base*warm*seen*(facing*mix(0.55,1.0,stoneOpen)+0.10*stoneOpen)+warm*seen*facing*gloss;\n"
  "  shaded+=base*(cool+warm*0.05)*stoneOpen*(0.75+0.25*n.y);\n"
