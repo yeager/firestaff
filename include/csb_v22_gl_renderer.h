@@ -208,6 +208,11 @@ int csb_v22_gl_renderer_set_horizontal_source_flip(
 enum { CSB_V22_GL_MAX_STONE_ROOMS = 24 };
 int csb_v22_gl_renderer_set_stone_rooms(CSB_V22_GLRenderer *renderer,
                                         const float (*rooms)[4], int count);
+/* Openings through door panels, each a box in party space: the low corner and
+ * 1 for an arched top or 0, then the high corner. Panels are not drawn there. */
+enum { CSB_V22_GL_MAX_DOOR_WINDOWS = 12 };
+int csb_v22_gl_renderer_set_door_windows(CSB_V22_GLRenderer *renderer,
+                                         const float (*windows)[8], int count);
 int csb_v22_gl_renderer_set_horizontal_map_pose(
     CSB_V22_GLRenderer *renderer, int map_x, int map_y, int direction);
 

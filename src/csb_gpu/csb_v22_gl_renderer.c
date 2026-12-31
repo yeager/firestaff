@@ -130,6 +130,8 @@ typedef struct CSB_V22_GLState {
     int horizontal_map_x, horizontal_map_y, horizontal_map_direction;
     float stone_rooms[CSB_V22_GL_MAX_STONE_ROOMS][4];
     int stone_room_count;
+    float door_windows[CSB_V22_GL_MAX_DOOR_WINDOWS][8];
+    int door_window_count;
     float ceiling_source_mean[3], floor_source_mean[3];
     /* The F31 detail atlas normally uses fixed source-row gradients.
      * Keep an exact upload receipt so palette transitions can retain it. */
@@ -252,6 +254,15 @@ static const char scene_fragment_source[] =
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
     "uniform float shared_anisotropy;"
     "uniform vec4 shared_rects[11];uniform int shared_enabled;\n"
+    /* The openings between the bars of a door window (color 10 of G441 and
+     * G445, DUNVIEW.C F0111). Two corners each, in party space. */
+    "uniform int door_window_count;uniform vec4 door_windows[24];\n"
+    "bool door_window(vec3 p){for(int i=0;i<door_window_count;i++){"
+    "vec4 lo=door_windows[2*i];vec3 hi=door_windows[2*i+1].xyz;"
+    "if(any(lessThan(p,lo.xyz))||any(greaterThan(p,hi)))continue;"
+    "if(lo.w<0.5)return true;"
+    "vec3 q=(p-lo.xyz)/(hi-lo.xyz);float side=hi.x-lo.x>hi.z-lo.z?q.x:q.z;"
+    "vec2 a=vec2(2.0*side-1.0,max(q.y-0.5,0.0)*1.85);if(dot(a,a)<1.0)return true;}return false;}\n"
     "#ifdef CSB_STRUCTURE\nconst int source_mask=1,actor_detail_mips=0;\n"
     "#else\nuniform int source_mask,actor_detail_mips;\n#endif\n"
     "uniform int floor_normal_filter,ceiling_normal_filter;\n"
@@ -496,6 +507,7 @@ static const char scene_fragment_source[] =
     "vec2 uv=decal_mode!=0?decal_uvq.xy/max(decal_uvq.z,1e-8):vertex_uv;"
     /* Source mortar gains shallow relief in Modern. Preserve the source
      * mask and avoid decals, actors, doors and reflected passes. */
+    "if(door_window_count>0&&source_mask!=0&&decal_mode==0&&door_window(world_pos))discard;"
     "vec2 wall_ux=dFdx(uv),wall_uy=dFdy(uv);"
     "vec3 wall_px=dFdx(world_pos),wall_py=dFdy(world_pos);"
     "\n#ifdef CSB_STONE\n"
@@ -580,6 +592,35 @@ static const char scene_fragment_source[] =
     "float metal=material_metallic,ao=1.0;"
     "if(metallic_bands!=0){int band=clamp(int(uv.x*4.0),0,3);"
     "metal=(metallic_bands & (1<<band))!=0?0.9:0.0;}"
+    /* Fittings on a door: 6 gold, 7 iron, 8 timber, 9 black panels. The cutout and the
+     * shades of the source picture give their edges and rivets relief. */
+    "\n#ifdef CSB_STONE\nif(decal_mode>=6||(decal_mode==1&&abs(world_normal.y)<0.5)){"
+    "vec2 e=vec2(3.0)/vec2(textureSize(albedo_atlas,0));"
+    "vec4 l4=texture(albedo_atlas,uv-vec2(e.x,0.0)),r4=texture(albedo_atlas,uv+vec2(e.x,0.0));"
+    "vec4 u4=texture(albedo_atlas,uv-vec2(0.0,e.y)),d4=texture(albedo_atlas,uv+vec2(0.0,e.y));"
+    "const vec3 w=vec3(0.30,0.59,0.11);"
+    "float top=max(albedo.r,max(albedo.g,albedo.b)),low=min(albedo.r,min(albedo.g,albedo.b));"
+    "float lum=dot(albedo,w),hue=(top-low)/max(top,0.001);"
+    "vec2 rise=vec2(l4.a-r4.a,u4.a-d4.a)*1.1;"
+    "vec2 tone=vec2(dot(l4.rgb,w)*l4.a-dot(r4.rgb,w)*r4.a,dot(u4.rgb,w)*u4.a-dot(d4.rgb,w)*d4.a)/max(top,0.02);"
+    "vec3 slope=vec3(rise+0.35*clamp(tone,-1.0,1.0),1.0);"
+    "bool gem=decal_mode!=8&&hue>0.6&&(albedo.g<0.45*albedo.r||albedo.b>1.5*albedo.r);"
+    /* Locks, plates and masks on a wall keep their color. */
+    /* Gray ones are cut from the rock around them and take its grain. */
+    "if(decal_mode==1){float rock=1.0-smoothstep(0.15,0.35,hue);"
+    "vec2 at=vec2(abs(world_normal.x)>0.5?world_pos.z:world_pos.x,world_pos.y)*2.2;"
+    "vec3 grain=texture(stoneMaps,vec3(at,6.0)).rgb;vec4 dent=texture(stoneMaps,vec3(at,7.0));"
+    "slope.xy=(slope.xy-rise*0.65*rock)*mix(0.8,1.3,rock)+(dent.xy*2.0-1.0)*0.55*rock;"
+    "albedo*=mix(vec3(1.0),clamp(grain/0.80,0.45,1.4)*1.15,rock);ao*=mix(1.0,dent.w,0.6*rock);"
+    "if(hue>0.35&&!gem)metal=0.25;detail.a=mix(0.8,0.42,smoothstep(0.2,0.5,hue));}"
+    "else if(gem){metal=0.0;detail.a=0.12;}"
+    "else if(decal_mode==6){albedo=top*vec3(1.0,0.66,0.21);metal=0.45;detail.a=0.36;}"
+    "else if(decal_mode==7){float rust=smoothstep(0.3,0.7,hue);"
+    "albedo=mix(lum*vec3(1.00,1.14,1.32),lum*vec3(1.6,0.80,0.40),rust);metal=0.40*(1.0-rust);detail.a=mix(0.42,0.8,rust);}"
+    "else if(decal_mode==9){albedo=vec3(0.030,0.032,0.036)+lum*vec3(0.9,1.0,1.1);metal=0.30;detail.a=0.40;slope.xy*=1.6;}"
+    "else{float wood=smoothstep(0.25,0.7,hue);albedo=mix(lum*vec3(0.45,0.50,0.56),lum*vec3(1.75,1.0,0.52),wood);"
+    "metal=0.35*(1.0-wood);detail.a=mix(0.40,0.72,wood);}"
+    "detail.xyz=normalize(slope)*0.5+0.5;}\n#endif\n"
     "int emission_band=clamp(int(uv.x*4.0),0,3);"
     "float emission=(emissive_bands & (1<<emission_band))!=0?emissive_strength:0.0;"
     "if(sculpt_skin!=0){vec2 s=detail.rg*2.0-254.0/255.0;ao=detail.b;"
@@ -2377,6 +2418,25 @@ int csb_v22_gl_renderer_set_stone_rooms(CSB_V22_GLRenderer *renderer,
     return 1;
 }
 
+int csb_v22_gl_renderer_set_door_windows(CSB_V22_GLRenderer *renderer,
+                                         const float (*windows)[8], int count)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || count < 0 || count > CSB_V22_GL_MAX_DOOR_WINDOWS || (count && !windows))
+        return 0;
+    for (int i = 0; i < count; ++i)
+        for (int k = 0; k < 8; ++k)
+            if (!isfinite(windows[i][k])) return 0;
+    if (state->door_window_count != count ||
+        (count && memcmp(state->door_windows, windows, (size_t)count * sizeof(*windows)))) {
+        state->door_window_count = count;
+        if (count) memcpy(state->door_windows, windows, (size_t)count * sizeof(*windows));
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
+    return 1;
+}
+
 int csb_v22_gl_renderer_set_horizontal_map_pose(
     CSB_V22_GLRenderer *renderer, int map_x, int map_y, int direction)
 {
@@ -3396,6 +3456,17 @@ _Static_assert(sizeof(frame_track)/sizeof(*frame_track) <= FRAME_QUAD_LIMIT &&
                sizeof(frame_corner)/sizeof(*frame_corner) <= FRAME_QUAD_LIMIT,
                "Frame mesh exceeds the decal vertex budget");
 
+/* The material of a door ornament, G441 to G452 (DUNVIEW.C F0111): gold on
+ * G443, timber on G444, and iron on the hinges, windows, locks and handles.
+ * G448 is black panels. The marks of G451 and G452 stay flat. */
+static int door_fitting_mode(const CSB_V22_WallOrnamentWorld *world)
+{
+    const int graphic = world->source_graphic;
+    if (world->zone_index != 2000 || graphic < 441 || graphic > 450)
+        return 1;
+    return graphic == 443 ? 6 : graphic == 444 ? 8 : graphic == 448 ? 9 : 7;
+}
+
 /* ReDMCSB DUNVIEW.C F0095:2197-2209 loads the wall-set frame graphics.
  * F0124:7886-7893 selects C726/C727/C733, F0121:7328-7330 selects
  * C724/C725/C730 and F0118:6734-6735 draws C722/C723 without a top.
@@ -4333,6 +4404,10 @@ static int draw_internal(
     if (state->stone_maps && state->stone_room_count)
         glUniform4fv(glGetUniformLocation(program, "stone_rooms"),
                      state->stone_room_count, &state->stone_rooms[0][0]);
+    glUniform1i(glGetUniformLocation(program, "door_window_count"), state->door_window_count);
+    if (state->door_window_count)
+        glUniform4fv(glGetUniformLocation(program, "door_windows"),
+                     2 * state->door_window_count, &state->door_windows[0][0]);
     glUniform3f(glGetUniformLocation(program, "horizontal_map_pose"),
                 (float)state->horizontal_map_x, (float)state->horizontal_map_y,
                 (float)state->horizontal_map_direction);
@@ -4584,7 +4659,9 @@ static int draw_internal(
                         cut ? 5 : frame_vertices ? (d >= decal_count &&
                             wall_decals[d-decal_count].world->source_graphic == 86 &&
                             wall_decals[d-decal_count].world->zone_index == 728 ? 3 :
-                            masonry ? 2 : 4) : 1);
+                            masonry ? 2 : 4) :
+                        d >= decal_count && state->stone_maps ?
+                            door_fitting_mode(wall_decals[d - decal_count].world) : 1);
             glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
                         masonry && state->shared_ready);
             glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"),

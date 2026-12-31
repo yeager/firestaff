@@ -30,6 +30,12 @@ The light row of ReDMCSB PANEL.C F0337 still sets the brightness.
 - **Hidden pits.** F0124 draws an invisible pit with its own bitmap. That
   bitmap used to cover the whole square in one flat color. It is now a stone
   lid with a broken line around it.
+- **Door fittings.** The ornaments of doors (F0111) are given a material by
+  their set: gold (G443), timber (G444), black panels (G448) and iron (the
+  others). Relief comes from the cutout and shading of the source picture.
+  Locks and plates on walls keep their color, and gray masks take the grain of
+  the stone. The barred windows G441 and G445 are openings in the door panel,
+  set with `csb_v22_gl_renderer_set_door_windows`, so the room behind shows.
 - **Ra doors.** The rays of G257 are strokes of light with a white middle.
 - **Wood.** Doors and stair rails keep the grain of G251 with the hue of oak.
 - Creatures, items and wall fittings stand in the same warm light.
@@ -116,6 +122,4 @@ level 8 at 20,18, the farthest ones are left out.
 - The stone has only been checked with software OpenGL, not on a graphics card.
 - Rebirth effects (explosion types 100 and 101) on an open square are not
   drawn. The game only makes them in an altar.
-- Behind the window of a closed door it is black. The original shows creatures
-  and items through it.
 - A niche or barred cell window on a side wall three squares ahead is faint.

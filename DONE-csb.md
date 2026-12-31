@@ -25389,6 +25389,17 @@ The Fluxcage is a lattice of glowing strands in the plane of the field, with a
 dimmer one behind it, in place of the scaled G077 bitmap.
 `csb_v22_wide_teleporter_gl_original_E` covers the field route.
 
+## Metal door fittings in CSB Modern
+
+- Door ornaments (F0111) are gold, iron, timber or black panels with relief
+  and reflections, instead of flat colors.
+- The barred windows G441 and G445 are open. Creatures and items behind a
+  closed door show through them, as in Original.
+- Locks, plates and masks on walls have relief. Gray masks take the grain of
+  the stone, and the joint of the source wall no longer runs across G324.
+- Checked on the 429 FM Towns views of every level, with software OpenGL. Atari
+  ST, Amiga and a real graphics card were not checked.
+
 ## Every level in CSB Modern beside Original
 
 429 views of the FM Towns campaign, chosen to show each kind of wall, door,

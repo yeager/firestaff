@@ -424,6 +424,8 @@ typedef struct CSB_V22_GLViewportState {
     int rebirth_count;
     float stone_rooms[CSB_V22_GL_MAX_STONE_ROOMS][4];
     int stone_room_count;
+    float door_windows[CSB_V22_GL_MAX_DOOR_WINDOWS][8];
+    int door_window_count;
     int carved_stone;
     int torch_fire[CSB_V22_GL_MAX_ACTORS]; /* 1 + the volume of a burning torch. */
     float *sculpt_world[CSB_V22_GL_MAX_ACTORS];
@@ -5816,6 +5818,28 @@ static int cut_wall_text(CSB_V22_GLViewportState *state,
     return csb_v22_wall_ornament_clip(world, cell, face, &state->wall_clips[index]);
 }
 
+/* The stone mask, G324, lets a joint of the source wall show through one row.
+ * The carved wall has its joints elsewhere, so the row is closed. */
+static void close_wall_joint(uint8_t *rgba, int width, int height)
+{
+    for (int y = 1; y + 1 < height; ++y) {
+        uint8_t *row = rgba + (size_t)y * width * 4u;
+        const uint8_t *above = row - (size_t)width * 4u, *below = row + (size_t)width * 4u;
+        int filled = 0, both = 0;
+        for (int x = 0; x < width; ++x) {
+            filled += row[x * 4 + 3] != 0;
+            both += above[x * 4 + 3] && below[x * 4 + 3];
+        }
+        if (filled * 10 > width || both * 5 < width * 2) continue;
+        for (int x = 0; x < width; ++x)
+            if (above[x * 4 + 3] && below[x * 4 + 3]) {
+                for (int c = 0; c < 3; ++c)
+                    row[x * 4 + c] = (uint8_t)((above[x * 4 + c] + below[x * 4 + c]) / 2);
+                row[x * 4 + 3] = 255;
+            }
+    }
+}
+
 /* F0171/F0172 select the ornament independently for each wall face.
  * The existing inscription resolver includes the ordered C02/C03 overrides
  * and random face permissions. F0172 T0172010 treats closed fake walls
@@ -5980,6 +6004,8 @@ static int prepare_wide_wall_decals(
                     }
                     rgba[3] = index == 10 ? 0 : 255;
                 }
+                if (state->carved_stone)
+                    close_wall_joint(state->wall_rgba[count], receipt.width, receipt.height);
                 if (portrait >= 0 && !wide_wall_portrait(profile, palette,
                         graphics, graphics_size, portrait,
                         1004 + 15 * wall_coordinate_set(profile, global) + slot,
@@ -6132,6 +6158,7 @@ static int append_wide_door_ornaments(
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     int built=-1;
     CSB_V22_WideDoorDecor decor;
+    state->door_window_count=0;
     for (int n=0;n<scene->mesh.quad_count;++n) {
         const CSB_V22_MeshQuad *quad=&scene->mesh.quads[n];
         const int i=quad->source_square;
@@ -6162,6 +6189,27 @@ static int append_wide_door_ornaments(
         const float y1=fminf(1.0f-(float)r->y/88.0f,fmaxf(v0,v1));
         if (x1-x0<0.002f || y1-y0<0.002f) continue;
         if (count>=CSB_V22_GL_MAX_WALL_DECALS) break;
+        /* The openings of the barred windows: columns 3 to 26 and rows 3 to 15
+         * of G441, rows 4 to 15 of the arched G445. */
+        const int window=r->graphic_index==441 || r->graphic_index==445;
+        if (window && state->door_window_count<CSB_V22_GL_MAX_DOOR_WINDOWS) {
+            float *box=state->door_windows[state->door_window_count++];
+            const float px[2]={(float)r->x+3.0f,(float)r->x+27.0f};
+            const float py[2]={(float)r->y+16.0f,(float)r->y+(r->graphic_index==445 ? 4.0f : 3.0f)};
+            float at[2][3];
+            for (int k=0;k<2;++k) {
+                const float a=(px[k]/96.0f-u0)/(u1-u0), b=(1.0f-py[k]/88.0f-v0)/(v1-v0);
+                at[k][0]=c[0].x+(c[1].x-c[0].x)*a;
+                at[k][1]=c[0].y+(c[3].y-c[0].y)*b;
+                at[k][2]=c[0].z+(c[1].z-c[0].z)*a;
+            }
+            for (int k=0;k<3;++k) {
+                box[k]=fminf(at[0][k],at[1][k]); box[4+k]=fmaxf(at[0][k],at[1][k]);
+                /* Through the whole thickness of the door. */
+                if (k!=1 && fabsf(quad->normal[k])>0.5f) { box[k]-=0.07f; box[4+k]+=0.07f; }
+            }
+            box[3]=r->graphic_index==445; box[7]=0.0f;
+        }
         int key=-r->graphic_index;
         if (state->wall_graphic[count]!=key) {
             if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,
@@ -6176,11 +6224,9 @@ static int append_wide_door_ornaments(
                 if (index>=16) return -1;
                 /* F31 G441's four native grille colors correspond to
                  * grayscale palette entries in the original closed D1C
-                 * capture. Its index 10 is the dark opening behind the
-                 * bars, not a hole in the picture. */
+                 * capture. */
                 if (r->graphic_index==441) {
-                    if (index==10) index=0;
-                    else if (index==12) index=13;
+                    if (index==12) index=13;
                     else if (index==13) index=12;
                 }
                 uint8_t *rgba=state->wall_rgba[count]+j*4;
@@ -6188,7 +6234,8 @@ static int append_wide_door_ornaments(
                     if (palette[index][k]>63) return -1;
                     rgba[k]=(uint8_t)((palette[index][k]*255u+31u)/63u);
                 }
-                rgba[3]=index==9 ? 0 : 255;
+                /* The original shows the square behind the door in color 10. */
+                rgba[3]=index==9 || (window && indices[j]==10) ? 0 : 255;
             }
             state->wall_graphic[count]=key;
             state->wall_width[count]=r->width; state->wall_height[count]=r->height;
@@ -6852,6 +6899,8 @@ static int draw_wide_contents_internal(
                                                runtime->party_dir)) ||
             !csb_v22_gl_renderer_set_stone_rooms(&state->renderer,
                 (const float (*)[4])state->stone_rooms, state->stone_room_count) ||
+            !csb_v22_gl_renderer_set_door_windows(&state->renderer,
+                (const float (*)[8])state->door_windows, state->door_window_count) ||
             !csb_v22_gl_renderer_set_horizontal_map_pose(&state->renderer,
                 runtime->party_x,runtime->party_y,runtime->party_dir) ||
             !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,

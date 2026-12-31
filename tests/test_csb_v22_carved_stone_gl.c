@@ -145,6 +145,33 @@ int main(void)
     NEED(!csb_v22_gl_renderer_set_stone_rooms(&renderer, NULL, 1));
     NEED(csb_v22_gl_renderer_set_stone_rooms(&renderer, NULL, 0));
 
+    /* A door panel is open between the bars of its window, and an arched
+     * window has round corners. */
+    {
+        const float panel[4][3] = {{-0.5f, 0, -1}, {0.5f, 0, -1}, {0.5f, 1, -1}, {-0.5f, 1, -1}};
+        float box[1][8] = {{-0.3f, 0.3f, -1.1f, 0, 0.3f, 0.7f, -0.9f, 0}};
+        const float w = projection[11] * -1.0f + projection[15];
+        const int middle = row_of(0.5f, -1), high = row_of(0.68f, -1);
+        const int corner = W / 2 + (int)(projection[0] * 0.27f / w * W / 2);
+        const int beside = W / 2 + (int)(projection[0] * 0.4f / w * W / 2);
+#define RED(y, x) (other[((y) * W + (x)) * 4] > 30 && other[((y) * W + (x)) * 4 + 1] * 2 < other[((y) * W + (x)) * 4])
+        quad(panel, 300, 150, 0, 1);
+        NEED(draw(&renderer, NULL, other));
+        NEED(RED(middle, W / 2) && RED(high, corner) && RED(middle, beside));
+        for (int arched = 0; arched < 2; ++arched) {
+            box[0][3] = (float)arched;
+            NEED(csb_v22_gl_renderer_set_door_windows(&renderer, (const float (*)[8])box, 1));
+            NEED(draw(&renderer, NULL, other));
+            NEED(!RED(middle, W / 2) && RED(middle, beside) && RED(high, corner) == arched);
+        }
+        box[0][5] = NAN;
+        NEED(!csb_v22_gl_renderer_set_door_windows(&renderer, (const float (*)[8])box, 1));
+        NEED(!csb_v22_gl_renderer_set_door_windows(&renderer, NULL, 1));
+        NEED(!csb_v22_gl_renderer_set_door_windows(&renderer, (const float (*)[8])box,
+                                                   CSB_V22_GL_MAX_DOOR_WINDOWS + 1));
+        NEED(csb_v22_gl_renderer_set_door_windows(&renderer, NULL, 0));
+    }
+
     /* A hidden pit is stone with a broken line, and not its own bitmap. */
     room(1, 0);
     NEED(draw(&renderer, NULL, other));

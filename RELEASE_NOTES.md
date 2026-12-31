@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Door fittings in CSB Modern look like real gold, iron and wood. You can see monsters through the barred window of a closed door, and masks, locks and plates on the walls have depth.
 - In CSB Modern, monsters are much easier to see, also behind gates, and no longer throw round dark patches on the wall behind them.
 - Doors in CSB Modern have their hinges, crossbars, emblems and barred windows, at every distance, and these move with the door.
 - Pits in CSB Modern are as wide as in Original, and pits in the ceiling show. Teleporters right beside the party show too.
