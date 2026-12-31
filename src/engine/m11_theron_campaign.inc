@@ -65,6 +65,9 @@ typedef struct {
     M12_LauncherRuntimeOptions launcherOptions;
     int launcherOptionsBound;
     uint8_t rgba[THERON_DM1_SHELL_WIDTH * THERON_DM1_SHELL_HEIGHT * 4];
+    TheronDm1Screen screen;
+    int screenReady;
+    unsigned char page[320 * 200];
 } M11_TheronCampaign;
 
 static M11_TheronCampaign* m11_theron_campaign(const M11_GameViewState* state)
@@ -379,6 +382,7 @@ static void m11_theron_campaign_close(void* campaign)
 {
     M11_TheronCampaign* c = campaign;
     if (!c) return;
+    if (c->screenReady) M11_Render_ClearIndexedPaletteRgb6();
     asset_withdraw_built_files();
     theron_dm1_shell_destroy(c->shell);
     if (c->saveLock) fclose(c->saveLock);
@@ -626,6 +630,7 @@ static int m11_theron_campaign_enter(M11_GameViewState* state, int dungeon)
     if (dungeon != 0)
         m11_theron_campaign_import(state, theron_dm1_shell_save(c->shell) +
                                           c->slot * THERON_DM1_SAVE_SLOT_SIZE);
+    c->screenReady = theron_dm1_build_screen(&c->disc, dungeon, &c->screen);
     c->ambience = 0;
     m11_theron_campaign_play(state, c, s_m11_theron_theme_track[dungeon], 0);
     m11_refresh_hash(state);
@@ -993,4 +998,345 @@ static int m11_theron_campaign_draw_jp_message(const M11_GameViewState* state,
             x, bottom - (int)(c->jpMessageCount - row) * 16, 16, M11_COLOR_WHITE);
     }
     return 1;
+}
+
+/* --- Screen ----------------------------------------------------------- */
+
+/* The original has Dungeon Master's panels at other places: the view is seven
+ * lines lower, the status boxes are wider, and the spells and actions sit
+ * higher.  The engine draws its own page; this moves the parts and gives them
+ * the original's palette.  M11_GameView_TheronPointer does the reverse. */
+enum { M11_THERON_BOX = 72, M11_THERON_VIEW_DOWN = 7, M11_THERON_FIGURES = 288 };
+
+static void m11_theron_move(unsigned char* to, const unsigned char* from,
+                            int x, int y, int w, int h, int toX, int toY)
+{
+    int row;
+    for (row = 0; row < h; ++row) {
+        memcpy(to + (toY + row) * 320 + toX, from + (y + row) * 320 + x, (size_t)w);
+    }
+}
+
+/* Names: orange for the leader, light grey for the others. */
+static void m11_theron_name_colours(unsigned char* page, int x, int y, int w, int h)
+{
+    int row, col;
+    for (row = y; row < y + h; ++row) {
+        for (col = x; col < x + w; ++col) {
+            unsigned char* at = &page[row * 320 + col];
+            if (*at == 9u) *at = 13u;
+            else if (*at == 11u) *at = 9u;
+        }
+    }
+}
+
+static void m11_theron_status_box(unsigned char* to, const unsigned char* from, int slot)
+{
+    const int x = 69 * slot, toX = M11_THERON_BOX * slot;
+    int i;
+    if (from[28 * 320 + x + 66] == 0u) return;
+    m11_fill_rect(to, 320, 200, toX, 0, 70, 29, 12u);
+    m11_theron_move(to, from, x, 0, 43, 7, toX, 0);
+    m11_theron_move(to, from, x + 1, 7, 43, 22, toX, 7);
+    if (from[x + 1] == 12u) {
+        /* A portrait instead of a name and hands. */
+        m11_theron_move(to, from, x, 0, 42, 29, toX + 1, 0);
+    }
+    for (i = 0; i < 3; ++i) {
+        m11_draw_rect(to, 320, 200, toX + 43, 7 + 7 * i, 7, 6, 1u);
+        m11_theron_move(to, from, x + 46 + 7 * i, 0, 3, 29, toX + 52 + 6 * i, 0);
+    }
+    m11_theron_name_colours(to, toX, 0, 43, 7);
+    if (from[x + 1] == 12u) return;
+    /* The hand boxes are one column wider than Dungeon Master's. */
+    for (i = 9; i < 27; ++i) {
+        unsigned char* at = &to[320 * i + toX];
+        at[20] = at[19];
+        at[40] = at[39];
+        if (i > 9 && i < 26) at[19] = at[39] = 12u;
+    }
+}
+
+static void m11_theron_figures(const M11_GameViewState* state,
+                               const TheronDm1Screen* screen, unsigned char* to)
+{
+    int slot, x, y;
+    for (slot = 0; slot < state->world.party.championCount; ++slot) {
+        const struct ChampionState_Compat* champion = &state->world.party.champions[slot];
+        int cell = (champion->cell + 4 - state->world.party.direction) & 3;
+        int turn = (champion->direction + 4 - state->world.party.direction) & 3;
+        int left = M11_THERON_FIGURES + ((cell == 1 || cell == 2) ? 16 : 0);
+        int top = cell >= 2 ? 16 : 0;
+        if (!champion->present || !champion->hp.current ||
+            state->dm1HeldChampionIconOrdinal == (unsigned int)cell + 1u) continue;
+        for (y = 0; y < 16; ++y) {
+            for (x = 0; x < 16; ++x) {
+                int fx = x, fy = y, i;
+                uint8_t colour;
+                for (i = 0; i < turn; ++i) {
+                    int swap = fx;
+                    fx = fy;
+                    fy = 15 - swap;
+                }
+                colour = screen->figure[fy * 16 + fx];
+                to[(top + y) * 320 + left + x] = colour != 0xffu ? colour
+                    : m11_c71_icon_invisible(state, slot) ? 1u
+                    : (unsigned char)DM1_ChampionColor[slot];
+            }
+        }
+    }
+}
+
+static void m11_theron_actions(const M11_GameViewState* state, unsigned char* to,
+                               const unsigned char* from)
+{
+    int i, y;
+    if (from[86 * 320 + 233] == 0u && from[86 * 320 + 255] == 0u &&
+        from[86 * 320 + 277] == 0u && from[86 * 320 + 299] == 0u) {
+        /* The result of a blow. */
+        m11_theron_move(to, from, 233, 77, 87, 45, 233, 77);
+        return;
+    }
+    if (state->actingChampionOrdinal != 0u) {
+        m11_theron_move(to, from, 233, 77, 87, 45, 233, 66);
+        /* Names one column further in, choices five columns further out. */
+        for (y = 67; y < 73; ++y) {
+            memmove(&to[y * 320 + 235], &to[y * 320 + 234], 50);
+        }
+        for (y = 75; y < 111; ++y) {
+            unsigned char* row = &to[y * 320];
+            if (row[240] == row[233] && row[300] == row[233]) continue;
+            memmove(row + 234, row + 239, 80);
+            memset(row + 314, 0, 5);
+        }
+        return;
+    }
+    for (i = 0; i < 4; ++i) {
+        const int x = 233 + 22 * i;
+        const unsigned char colour = from[86 * 320 + x];
+        if (!colour) continue;
+        m11_fill_rect(to, 320, 200, x, 72, 20, 56, colour);
+        m11_theron_move(to, from, x + 2, 95, 16, 16, x + 3, 93);
+    }
+}
+
+static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign* c,
+                              unsigned char* to)
+{
+    static uint8_t rgb[256][3];
+    const unsigned char* from = c->page;
+    int i, x, y;
+    for (i = 0; i <= THERON_DM1_LIGHT_LEVELS; ++i) {
+        memcpy(rgb[16 * i], c->screen.rgb[i], sizeof(c->screen.rgb[i]));
+    }
+    (void)M11_Render_SetIndexedPaletteRgb8(rgb);
+    memset(to, 0, 320u * 200u);
+    m11_theron_move(to, from, 0, 176, 320, 24, 0, 176);
+    m11_theron_move(to, from, 0, 33, 224, 136, 0, 33 + M11_THERON_VIEW_DOWN);
+    {
+        /* The engine marks view pixels for one changing palette bank.  Here
+         * every light level has its own bank. */
+        const int bright = state->inventoryPanelActive || state->candidateMirrorPanelActive;
+        const int level = bright ? 0 : m11_compute_dungeon_palette_index(state);
+        for (y = 33 + M11_THERON_VIEW_DOWN; y < 169 + M11_THERON_VIEW_DOWN; ++y) {
+            for (x = 0; x < 224; ++x) {
+                unsigned char* at = &to[y * 320 + x];
+                *at = (unsigned char)((*at & 15u) | (unsigned)level << 4);
+            }
+        }
+    }
+    if (state->inventoryPanelActive) {
+        m11_theron_name_colours(to, 0, 40, 150, 12);
+        /* The name one line down, the statistics two. */
+        for (y = 49; y > 42; --y) memcpy(&to[y * 320], &to[(y - 1) * 320], 150);
+        for (y = 174; y > 151; --y) memcpy(&to[y * 320], &to[(y - 2) * 320], 103);
+        /* The grid of the pack has its fourth line one column to the left. */
+        for (y = 56; y < 89; ++y) {
+            unsigned char* at = &to[y * 320 + 132];
+            if (at[0] == 12u && at[1] == 1u) {
+                at[0] = 1u;
+                at[1] = 12u;
+            }
+        }
+        for (y = 174; y > 167; --y) {
+            unsigned char* row = &to[y * 320];
+            memcpy(row + 104, row - 2 * 320 + 104, 120);
+            /* The load has narrower columns before its fraction and unit. */
+            memmove(row + 138, row + 148, 36);
+            memset(row + 174, 12, 6);
+            memmove(row + 180, row + 184, 39);
+            memset(row + 219, 12, 4);
+        }
+    }
+    for (i = 0; i < 4; ++i) m11_theron_status_box(to, from, i);
+    m11_theron_figures(state, &c->screen, to);
+    for (y = 42; y < 74; ++y) {
+        /* The spells stay lit when the other panels are switched off. */
+        for (x = 233; x < 320; ++x) {
+            const unsigned char colour = from[y * 320 + x];
+            to[(y - 10) * 320 + x] = y == 73 ? 4u : (colour >> 4) == THERON_DM1_DIM_LEVEL
+                ? (unsigned char)(colour & 15u) : colour;
+        }
+    }
+    if (state->candidateMirrorPanelActive && state->world.party.championCount > 1) {
+        /* A candidate gets no spell tab before joining. */
+        m11_fill_rect(to, 320, 200, 279 + 14 * (state->world.party.championCount - 2),
+                      32, 14, 7, 0u);
+    }
+    m11_theron_actions(state, to, from);
+    m11_theron_move(to, from, 233, 124, 87, 45, 233, 124 + M11_THERON_VIEW_DOWN);
+}
+
+/* Lay an object out as the original does.  -1: the original leaves it out. */
+static int m11_theron_object_plan(int graphic, int row, int cell, int alcove, int pile,
+                                  DM1_ItemSpriteBlitPlan* plan)
+{
+    int shiftX, shiftY, x, y, w, h, size, dark, placed;
+    /* C2500 has two far side squares that Theron's Quest never draws. */
+    int square = alcove ? (row - 2548) % 7 : row - 2;
+    dm1_viewport_3d_object_pile_shift_indices(pile, &shiftX, &shiftY);
+    placed = theron_dm1_object_place(s_m11_theron_screen, graphic, square, alcove ? 4 : cell,
+                                     shiftX, shiftY, &x, &y, &w, &h, &size, &dark);
+    if (placed > 0) {
+        plan->draw_x = M11_VIEWPORT_X + x;
+        plan->draw_y = M11_VIEWPORT_Y + y;
+        plan->draw_w = w;
+        plan->draw_h = h;
+        plan->palette_index = dark;
+        plan->scale_units = size;
+    }
+    return placed;
+}
+
+/* What hangs on a wall, where and as large as the original has it.  Returns 0
+ * when that is not known, so that Dungeon Master's rules apply. */
+static int m11_theron_fitting_blit(const M11_AssetSlot* slot, int view, unsigned char* framebuffer,
+                                   int fbW, int fbH, int transparent, unsigned int* written)
+{
+    const TheronDm1Screen* screen = s_m11_theron_screen;
+    int graphic = slot ? (int)slot->graphicIndex : -1;
+    int left, top, w, h, size, dark, right, dx, dy;
+    int canvasX, canvasY;
+    int mirrored = view == 1 || view == 6 || view == 11;
+    if (!screen ||
+        !theron_dm1_fitting_place(screen, graphic, view, &left, &top, &w, &h, &size, &dark)) return 0;
+    canvasX = screen->fittings[graphic - THERON_DM1_FIRST_WALL].canvasX;
+    canvasY = screen->fittings[graphic - THERON_DM1_FIRST_WALL].canvasY;
+    if (mirrored) {
+        right = (left + w - 1) | 1;
+        left = right - ((w - 1) | 1);
+    } else {
+        left &= ~1;
+        right = left + ((w - 1) | 1);
+    }
+    for (dy = 0; dy < h; ++dy) {
+        int fromY = canvasY + dy * 32 / size, y = top + dy;
+        if (y < 0 || y >= 136 || M11_VIEWPORT_Y + y >= fbH || fromY < 0 ||
+            fromY >= (int)slot->height) continue;
+        for (dx = 0; dx <= right - left; ++dx) {
+            int fromX = canvasX + (dx >> 1) * 32 / size * 2 + (dx & 1);
+            int x = mirrored ? right - dx : left + dx;
+            unsigned char pixel;
+            if (x < 0 || x >= 224 || M11_VIEWPORT_X + x >= fbW || fromX < 0 ||
+                fromX >= (int)slot->width) continue;
+            pixel = slot->pixels[(size_t)fromY * slot->width + (size_t)fromX];
+            if (pixel == transparent) continue;
+            framebuffer[(M11_VIEWPORT_Y + y) * fbW + M11_VIEWPORT_X + x] =
+                theron_dm1_object_colour(dark, pixel);
+            ++*written;
+        }
+    }
+    return 1;
+}
+
+/* A click has to hit the fitting where it is drawn. */
+static int m11_theron_front_fitting_zone(M11_GameViewState* state, int graphic,
+                                         DM1_WallOrnamentZoneBlitPc34* zone)
+{
+    M11_TheronCampaign* c = m11_theron_campaign(state);
+    int left, top, w, h, size, dark;
+    if (!c || !c->screenReady ||
+        !theron_dm1_fitting_place(&c->screen, graphic, 12, &left, &top, &w, &h, &size, &dark)) return 0;
+    memset(zone, 0, sizeof(*zone));
+    zone->dstX = left;
+    zone->dstY = top;
+    zone->width = w;
+    zone->height = h;
+    return 1;
+}
+
+/* The original steps through the rows and through pairs of columns. */
+static void m11_theron_object_blit(const M11_AssetSlot* slot, const DM1_ItemSpriteBlitPlan* plan,
+                                   unsigned char* framebuffer, int fbW, int fbH, int transparent)
+{
+    int dx, dy;
+    for (dy = 0; dy < plan->draw_h; ++dy) {
+        int fromY = dy * 32 / plan->scale_units, y = plan->draw_y + dy;
+        if (y < 0 || y >= fbH || fromY >= (int)slot->height) continue;
+        for (dx = 0; dx < ((plan->draw_w + 1) & ~1); ++dx) {
+            int fromX = (dx >> 1) * 32 / plan->scale_units * 2 + (dx & 1);
+            int x = plan->draw_x + dx;
+            unsigned char pixel;
+            if (x < 0 || x >= fbW || fromX >= (int)slot->width) continue;
+            pixel = slot->pixels[(size_t)fromY * slot->width + (size_t)fromX];
+            if (pixel == transparent) continue;
+            framebuffer[y * fbW + x] =
+                theron_dm1_object_colour(plan->palette_index, pixel);
+        }
+    }
+}
+
+void M11_GameView_Draw(M11_GameViewState* state, unsigned char* framebuffer,
+                       int framebufferWidth, int framebufferHeight)
+{
+    M11_TheronCampaign* c = m11_theron_campaign(state);
+    if (!c || !c->screenReady || c->phase != M11_THERON_PHASE_DUNGEON ||
+        !framebuffer || framebufferWidth != 320 || framebufferHeight != 200) {
+        m11_game_view_draw_page(state, framebuffer, framebufferWidth, framebufferHeight);
+        return;
+    }
+    s_m11_theron_dim_panels = 1;
+    s_m11_theron_screen = &c->screen;
+    m11_game_view_draw_page(state, c->page, 320, 200);
+    s_m11_theron_dim_panels = 0;
+    s_m11_theron_screen = NULL;
+    m11_theron_layout(state, c, framebuffer);
+}
+
+void M11_GameView_TheronPointer(const M11_GameViewState* state, int* x, int* y)
+{
+    const M11_TheronCampaign* c = m11_theron_campaign(state);
+    int px, py;
+    if (!c || !c->screenReady || c->phase != M11_THERON_PHASE_DUNGEON || !x || !y) return;
+    px = *x;
+    py = *y;
+    if (px < 0 || py < 0 || px >= 320 || py >= 200) return;
+    if (py < 32 && px >= M11_THERON_FIGURES) {
+        const int right = px >= M11_THERON_FIGURES + 16;
+        const int rear = py >= 16;
+        DM1_V1_LayoutZoneRectPc34 rect;
+        if (dm1_v1_champion_icon_rect_pc34(rear ? (right ? 2 : 3) : right, &rect)) {
+            *x = rect.x + (px & 15);
+            *y = rect.y + ((py & 15) < 14 ? (py & 15) : 13);
+        }
+    } else if (py < 29) {
+        const int slot = px / M11_THERON_BOX, at = px % M11_THERON_BOX;
+        *x = 69 * slot + (at < 43 ? (at < 2 ? at : at + 1)
+                          : at < 52 ? 45 : at < 70 ? 46 + (at - 52) * 20 / 18 : 68);
+    } else if (px < 224) {
+        /* Nothing answers in the gap between the boxes and the view. */
+        if (py >= 33 + M11_THERON_VIEW_DOWN && py < 169 + M11_THERON_VIEW_DOWN)
+            *y = py - M11_THERON_VIEW_DOWN;
+        else if (py < 33 + M11_THERON_VIEW_DOWN)
+            *y = 31;
+    } else if (px >= 233) {
+        if (py < 65) {
+            *y = py < 32 ? 31 : py + 10;
+        } else if (py < 131) {
+            if (state->actingChampionOrdinal != 0u) *y = py < 66 ? 76 : py + 11;
+            else *y = py < 72 || py > 127 ? 122 : 86 + (py - 72) * 35 / 56;
+        } else if (py < 176) {
+            *y = py - M11_THERON_VIEW_DOWN;
+        }
+    }
 }

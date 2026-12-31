@@ -160,6 +160,7 @@ enum {
 #include "csb_v1_viewport_pc34_compat.h"
 #include "csb_v1_f0169_native.h"
 #include "dm1_v1_random_ornament_pc34_compat.h"
+#include "theron_dm1_campaign.h"
 #include "csb_v2_runtime.h"
 #include "csb_v2_smooth_movement.h"
 #include "dm2_v1_boot.h"
@@ -20921,6 +20922,39 @@ static void m11_draw_rect(unsigned char* framebuffer,
     }
 }
 
+/* Theron's Quest darkens a switched-off panel instead of hatching it. */
+static int s_m11_theron_dim_panels;
+
+static const TheronDm1Screen* s_m11_theron_screen;
+static int m11_theron_object_plan(int graphic, int row, int cell, int alcove, int pile,
+                                  DM1_ItemSpriteBlitPlan* plan);
+static void m11_theron_object_blit(const M11_AssetSlot* slot, const DM1_ItemSpriteBlitPlan* plan,
+                                   unsigned char* framebuffer, int fbW, int fbH, int transparent);
+static int m11_theron_fitting_blit(const M11_AssetSlot* slot, int view, unsigned char* framebuffer,
+                                   int fbW, int fbH, int transparent, unsigned int* written);
+
+static int m11_theron_front_fitting_zone(M11_GameViewState* state, int graphic,
+                                         DM1_WallOrnamentZoneBlitPc34* zone);
+
+/* The original Theron's Quest has many pictures of the dungeon view a pixel
+ * or two away from Dungeon Master's places.  Move (x, y) to its place. */
+static void m11_theron_place(int kind, int graphic, int* x, int* y, int w, int h, int flip,
+                             int viewX, int viewY)
+{
+    int dx, dy;
+    if (!s_m11_theron_dim_panels) return;
+    if ((kind == THERON_DM1_PLACE_FLOOR ||
+         (kind == THERON_DM1_PLACE_BUTTON && h > 6)) &&
+        theron_dm1_picture_origin(s_m11_theron_screen, graphic, &dx, &dy)) {
+        *x = viewX + (flip & 1 ? 224 - dx - w : dx);
+        *y = viewY + dy;
+    } else if (kind == THERON_DM1_PLACE_PIECE &&
+               theron_dm1_piece_shift(graphic, *x - viewX, *y - viewY, w, h, &dx, &dy)) {
+        *x += dx;
+        *y += dy;
+    }
+}
+
 static void m11_hatch_rect(unsigned char* framebuffer,
                            int framebufferWidth,
                            int framebufferHeight,
@@ -20931,6 +20965,16 @@ static void m11_hatch_rect(unsigned char* framebuffer,
                            unsigned char sourceColor,
                            int sourceColorPattern) {
     int yy;
+    if (s_m11_theron_dim_panels) {
+        for (yy = y < 0 ? 0 : y; yy < y + h && yy < framebufferHeight; ++yy) {
+            int xx;
+            for (xx = x < 0 ? 0 : x; xx < x + w && xx < framebufferWidth; ++xx) {
+                unsigned char* at = &framebuffer[yy * framebufferWidth + xx];
+                *at = (unsigned char)((*at & 15u) | THERON_DM1_DIM_LEVEL << 4);
+            }
+        }
+        return;
+    }
     for (yy = y; yy < y + h; ++yy) {
         int xx;
         for (xx = x; xx < x + w; ++xx) {
@@ -31526,6 +31570,12 @@ static unsigned short m11_get_viewport_static_first_thing(const struct GameWorld
              * can bind the viewport to an unrelated thing chain, which shows
              * up as misplaced floor objects, creatures, sensors, or effects. */
             return m11_get_flagged_square_first_thing(world, mapIndex, mapX, mapY);
+        }
+        /* The cumulative column table proves the compact form.  A small
+         * dungeon can have fewer squares than table entries, so the size
+         * comparison below cannot tell (Theron's Quest). */
+        if (m11_world_has_compact_sft(world)) {
+            return THING_ENDOFLIST;
         }
         if (world && world->dungeon && world->things) {
             int totalSquares = 0;
@@ -72172,12 +72222,24 @@ static int m11_draw_dm1_media009_wall(
 /* Blit a wall-front graphic with horizontal flip (no transparency).
  * Mirrors ReDMCSB F0105_DUNGEONVIEW_DrawFloorPitOrStairsBitmapFlippedHorizontally
  * for the wall-set swap path. */
+/* Theron's Quest keeps the wall pictures at its own places in the view and
+ * leaves their unused edges transparent. */
+static int m11_theron_wall_rect(const M11_GameViewState* state, int graphic,
+                                int flipped, int* x, int* y, int* width, int* height)
+{
+    if (!state->theronCampaign ||
+        !theron_dm1_wall_rect(graphic, x, y, width, height)) return 0;
+    if (flipped) *x = 224 - *x - *width;
+    return 1;
+}
+
 static int m11_draw_dm1_wall_blit_flipped(const M11_GameViewState* state,
                                           unsigned char* framebuffer,
                                           int fbW,
                                           int fbH,
                                           const M11_DM1WallFrontBlit* blit,
                                           int transparentColor) {
+    M11_DM1WallFrontBlit theronBlit = {0};
     const M11_AssetSlot* slot;
     DM1_ViewportWallHostMaterialReceiptPc34 material;
     int map_wall_set;
@@ -72214,6 +72276,13 @@ static int m11_draw_dm1_wall_blit_flipped(const M11_GameViewState* state,
             blit->graphicIndex, transparentColor, true, blit->width,
             blit->height, &material)) {
         return 0;
+    }
+    if (m11_theron_wall_rect(state, material.graphic_index, 1, &theronBlit.dstX,
+                             &theronBlit.dstY, &theronBlit.width, &theronBlit.height)) {
+        blit = &theronBlit;
+        transparentColor = 10;
+        material.expected_width = blit->width;
+        material.expected_height = blit->height;
     }
     slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
                                 (unsigned int)material.graphic_index);
@@ -72298,6 +72367,7 @@ static int m11_draw_dm1_wall_blit_with_transparency(const M11_GameViewState* sta
                                                     int fbH,
                                                     const M11_DM1WallFrontBlit* blit,
                                                     int transparentColor) {
+    M11_DM1WallFrontBlit theronBlit = {0};
     const M11_AssetSlot* slot;
     DM1_ViewportWallHostMaterialReceiptPc34 material;
     int map_wall_set;
@@ -72332,6 +72402,13 @@ static int m11_draw_dm1_wall_blit_with_transparency(const M11_GameViewState* sta
             blit->graphicIndex, transparentColor, false, blit->width,
             blit->height, &material)) {
         return 0;
+    }
+    if (m11_theron_wall_rect(state, material.graphic_index, 0, &theronBlit.dstX,
+                             &theronBlit.dstY, &theronBlit.width, &theronBlit.height)) {
+        blit = &theronBlit;
+        transparentColor = 10;
+        material.expected_width = blit->width;
+        material.expected_height = blit->height;
     }
     slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
                                 (unsigned int)material.graphic_index);
@@ -72415,6 +72492,17 @@ static int m11_draw_dm1_side_wall_host_receipt(
         nativeReceipt.width = nativeReceipt.material.expected_width = rect.w;
         nativeReceipt.height = nativeReceipt.material.expected_height = rect.h;
         receipt = &nativeReceipt;
+    }
+    if (state->theronCampaign) {
+        nativeReceipt = *receipt;
+        if (m11_theron_wall_rect(state, receipt->material.graphic_index,
+                                 receipt->material.flip_horizontally,
+                                 &nativeReceipt.dst_x, &nativeReceipt.dst_y,
+                                 &nativeReceipt.width, &nativeReceipt.height)) {
+            nativeReceipt.material.expected_width = nativeReceipt.width;
+            nativeReceipt.material.expected_height = nativeReceipt.height;
+            receipt = &nativeReceipt;
+        }
     }
     slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
                                 (unsigned int)receipt->material.graphic_index);
@@ -72531,6 +72619,13 @@ static int m11_draw_dm1_zone_blit(const M11_GameViewState* state,
                                   int fbH,
                                   const M11_DM1ZoneBlit* blit,
                                   int transparentColor) {
+    M11_DM1ZoneBlit placed;
+    if (blit) {
+        placed = *blit;
+        m11_theron_place(THERON_DM1_PLACE_PIECE, placed.graphicIndex,
+                         &placed.dstX, &placed.dstY, placed.width, placed.height, 0, 0, 0);
+        blit = &placed;
+    }
     const M11_AssetSlot* slot;
     if (!state || !state->assetsAvailable || !blit) {
         return 0;
@@ -72591,10 +72686,17 @@ static int m11_draw_dm1_zone_blit_tracked(const M11_GameViewState* state,
                                              const M11_DM1ZoneBlit* blit,
                                              int transparentColor,
                                              int flipMask, int openFrame) {
+    M11_DM1ZoneBlit placed;
     const M11_AssetSlot* slot;
     int y;
     if (!flipMask && !openFrame) {
         return m11_draw_dm1_zone_blit(state, framebuffer, fbW, fbH, blit, transparentColor);
+    }
+    if (blit) {
+        placed = *blit;
+        m11_theron_place(THERON_DM1_PLACE_PIECE, placed.graphicIndex,
+                         &placed.dstX, &placed.dstY, placed.width, placed.height, flipMask, 0, 0);
+        blit = &placed;
     }
     if (!state || !state->assetsAvailable || !blit || !framebuffer) {
         return 0;
@@ -72839,6 +72941,8 @@ static void m11_blit_scaled_palette_map(const M11_AssetSlot* slot,
                                         int dstH,
                                         int transparentColor,
                                         const unsigned char paletteMap[16]) {
+    m11_theron_place(THERON_DM1_PLACE_PIECE, slot ? (int)slot->graphicIndex : -1,
+                     &dstX, &dstY, dstW, dstH, 0, M11_VIEWPORT_X, M11_VIEWPORT_Y);
     int dy;
     if (!slot || !slot->loaded || !slot->pixels || !framebuffer ||
         dstW <= 0 || dstH <= 0) {
@@ -72885,6 +72989,8 @@ static void m11_blit_f0129_palette_map_pc34(
     int dstH,
     int transparentColor,
     const unsigned char paletteMap[16]) {
+    m11_theron_place(THERON_DM1_PLACE_BUTTON, slot ? (int)slot->graphicIndex : -1,
+                     &dstX, &dstY, dstW, dstH, 0, M11_VIEWPORT_X, M11_VIEWPORT_Y);
     uint32_t xStep;
     uint32_t yStep;
     uint32_t yPosition;
@@ -72988,6 +73094,8 @@ static void m11_blit_scaled_palette_map_region(const M11_AssetSlot* slot,
                                                int transparentColor,
                                                const unsigned char paletteMap[16],
                                                const M11_GameViewState *mirror) {
+    m11_theron_place(THERON_DM1_PLACE_BUTTON, slot ? (int)slot->graphicIndex : -1,
+                     &dstX, &dstY, dstW, dstH, 0, M11_VIEWPORT_X, M11_VIEWPORT_Y);
     int dy;
     if (!slot || !slot->loaded || !slot->pixels || !framebuffer ||
         srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) {
@@ -73673,6 +73781,8 @@ static void m11_draw_dm1_floor_pits(const M11_GameViewState* state,
         blit.height = pitBlit->height;
         if (plan.relSide > 0 && m11_is_dm1_source_kind(state->sourceKind) &&
             DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+            m11_theron_place(THERON_DM1_PLACE_PIECE, blit.graphicIndex,
+                             &blit.dstX, &blit.dstY, blit.width, blit.height, 1, 0, 0);
             unsigned int graphic = m11_wallset_graphic_index_for_state(
                 state, (unsigned int)blit.graphicIndex);
             const M11_AssetSlot *slot = graphic == M11_GFX_UNAVAILABLE ? NULL :
@@ -73887,6 +73997,14 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
     const M11_GameViewState *state,const M11_AssetSlot* slot, unsigned char* framebuffer, int fbW, int fbH,
     const M11_DM1ZoneBlit* blit, int flipHorizontal)
 {
+    M11_DM1ZoneBlit placed;
+    if (blit) {
+        placed = *blit;
+        m11_theron_place(THERON_DM1_PLACE_FLOOR, placed.graphicIndex,
+                         &placed.dstX, &placed.dstY, slot ? (int)slot->width : placed.width,
+                         placed.height, flipHorizontal, 0, 0);
+        blit = &placed;
+    }
     int width, height, y;
     if (!slot || !slot->loaded || !slot->pixels || !framebuffer || !blit ||
         fbW <= 0 || fbH <= 0 ||
@@ -75697,6 +75815,7 @@ typedef struct M11_PcOrnamentRaster {
     unsigned int opaqueWritePixelCount;
     M11_Dm1ViewportInscriptionIndexedMaterial* inscriptionCapture;
     int inscriptionCaptureBlits;
+    int viewWall;
 } M11_PcOrnamentRaster;
 
 /* COORD.C F0635:2300-2419, restricted to C696's checked ornament chain.
@@ -75764,6 +75883,7 @@ static int m11_dm1_pc_front_wall_zone(M11_GameViewState* state,
         !dm1_v1_wall_ornament_native_material_pc34(global, 12, &material)) return -1;
     set = dm1_v1_wall_ornament_coord_set_index_pc34(global);
     if (set < 0 || set > 8 || !m11_dm1_pc_ornament_layout(state)) return 0;
+    if (m11_theron_front_fitting_zone(state, (int)material.plan.graphicIndex, outZone)) return 1;
     slot = M11_AssetLoader_Load(&state->assetLoader, (unsigned int)material.plan.graphicIndex);
     if (!slot || !slot->loaded || !slot->pixels ||
         !dm1_v1_wall_ornament_layout_zone_pc34(state->dm1PcWallOrnamentLayout[set*15+14],
@@ -75947,6 +76067,15 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
             r->framebuffer, r->fbWidth, r->fbHeight,
             M11_VIEWPORT_X + xyz[0], M11_VIEWPORT_Y + xyz[1], xyz[2], xyz[3]);
         r->destinationChangedPixelCount = 0u;
+    }
+    if (m11_theron_fitting_blit(r->slot, r->viewWall, r->framebuffer, r->fbWidth,
+                                r->fbHeight, transparent, &r->opaqueWritePixelCount)) {
+        r->destinationChangedPixelCount = r->opaqueWritePixelCount;
+        memcpy(r->rect, xyz, sizeof(r->rect));
+        r->sampledSourceX = source_x;
+        r->sampledSourceY = source_y;
+        r->drawn = 1;
+        return;
     }
     /* BLTSHRNK.C F0129:1136-1145 samples from Q6 cell centres. Palette
      * changes precede F0132's C10 test. F0791 has already corrected the
@@ -76156,6 +76285,7 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
             raster.layoutZoneLast = 1138;
         }
         raster.slot = slot; raster.state = (M11_GameViewState*)state;
+        raster.viewWall = material->viewWallIndex;
         raster.debugCapture = state->debugMovementTraceEnabled ? 1 : 0;
         raster.framebuffer = framebuffer; raster.fbWidth = fbW; raster.fbHeight = fbH;
         raster.palette = plan->paletteMapValid ? plan->paletteMap : NULL;
@@ -76436,6 +76566,11 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
         const int specIndex = dm1_v1_wall_ornament_view_draw_order_at_pc34(i);
         if (specIndex < 0 ||
             !dm1_v1_wall_ornament_view_spec_pc34(specIndex, &spec)) {
+            continue;
+        }
+        /* The original Theron's Quest leaves the walls two squares to the
+         * side bare. */
+        if (s_m11_theron_dim_panels && (spec.relSide < -1 || spec.relSide > 1)) {
             continue;
         }
         if (onlyRelSide != 99 && spec.relSide != onlyRelSide) {
@@ -77393,8 +77528,15 @@ static int m11_draw_dm1_center_door_composite(
     }
 
     for (i = receipt->frameCount; i < receipt->blitCount; ++i) {
-        const DM1_CenterDoorBlitPc34* b = &receipt->blits[i];
+        DM1_CenterDoorBlitPc34 placed = receipt->blits[i];
+        const DM1_CenterDoorBlitPc34* b = &placed;
         int y;
+        if (s_m11_theron_dim_panels) {
+            theron_dm1_door_rect((int)graphicIndex, 0,
+                                 (int)panelSlot->width, (int)panelSlot->height,
+                                 &placed.srcX, placed.srcY, &placed.dstX, &placed.dstY,
+                                 &placed.width, &placed.height);
+        }
         if (b->srcX < 0 || b->srcY < 0 ||
             b->srcX + b->width > panelSlot->width ||
             b->srcY + b->height > panelSlot->height) {
@@ -77930,8 +78072,15 @@ static int m11_draw_dm1_side_door_composite(
                                        panelSlot->width, panelSlot->height);
     }
     for (i = 0; i < panelCount; ++i) {
-        const DM1_SideDoorBlitPc34* b = &resolvedBlits[i];
+        DM1_SideDoorBlitPc34 placed = resolvedBlits[i];
+        const DM1_SideDoorBlitPc34* b = &placed;
         int y;
+        if (s_m11_theron_dim_panels) {
+            theron_dm1_door_rect((int)graphicIndex, placed.dstX < 112 ? -1 : 1,
+                                 (int)panelSlot->width, (int)panelSlot->height,
+                                 &placed.srcX, placed.srcY, &placed.dstX, &placed.dstY,
+                                 &placed.width, &placed.height);
+        }
         if (b->srcX < 0 || b->srcY < 0 ||
             b->srcX + b->width > (int)panelSlot->width ||
             b->srcY + b->height > (int)panelSlot->height) {
@@ -78914,6 +79063,7 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
     unsigned int gfxIdx;
     const M11_AssetSlot* slot;
     DM1_ItemSpriteBlitPlan plan;
+    int theronPlaced = 0;
     DM1_F0115FloorObjectMaterialReceiptPc34 materialReceipt;
     M11_Dm1FloorItemHostPresentationReceipt* presentation = NULL;
     unsigned int destinationBeforeFNV1a = 0u;
@@ -79104,6 +79254,12 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
      * transparency for the C2500 source-zone paths.  CSB runtime object
      * records carry that material decision explicitly; DM1 callers pass
      * negative defaults through m11_draw_item_sprite(). */
+    if (s_m11_theron_dim_panels) {
+        int placed = m11_theron_object_plan((int)slot->graphicIndex, effectiveSourceZoneRow,
+                                            relativeCell, pc34Alcove, pileIndex, &plan);
+        if (placed < 0) return 0;
+        theronPlaced = placed > 0;
+    }
     effectiveTransparentColor =
         (usesF0791Blit && transparentColor >= 0)
             ? transparentColor
@@ -79240,7 +79396,10 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         const int scaled = plan.scale_units != 32;
         int dy;
 
-        if (scaled) {
+        if (theronPlaced) {
+            m11_theron_object_blit(slot, &plan, framebuffer, fbW, fbH,
+                                   effectiveTransparentColor);
+        } else if (scaled) {
             /* ReDMCSB BLTSHRNK.C F0129 uses a truncated Q6 ratio with a
              * half-step accumulator. Palette changes are applied while
              * deriving pixels; DUNVIEW.C F0130 flips the derived bitmap
@@ -104790,6 +104949,8 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
     const M11_AssetSlot* poison = NULL;
     int championIndex;
     int panelX = 0, panelY = 0, panelW = 0, panelH = 0;
+    /* Theron's Quest has thicker bars and sets the words lower. */
+    const int theronDown = s_m11_theron_dim_panels ? 4 : 0;
 
     if (!state || !framebuffer || !state->v1FoodWaterPanelActive ||
         !state->inventoryPanelActive || state->showDebugHUD) {
@@ -104888,16 +105049,16 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
      * C501=(112,83), C502=(112,102). */
     M11_AssetLoader_Blit(food, framebuffer, framebufferWidth, framebufferHeight,
                          M11_VIEWPORT_X + panelX + 32,
-                         M11_VIEWPORT_Y + panelY + 13 - (((int)food->height + 1) / 2),
+                         M11_VIEWPORT_Y + panelY + 13 - (((int)food->height + 1) / 2) + theronDown,
                          M11_COLOR_DARK_GRAY);
     M11_AssetLoader_Blit(water, framebuffer, framebufferWidth, framebufferHeight,
                          M11_VIEWPORT_X + panelX + 32,
-                         M11_VIEWPORT_Y + panelY + 36 - (((int)water->height + 1) / 2),
+                         M11_VIEWPORT_Y + panelY + 36 - (((int)water->height + 1) / 2) + theronDown + 1,
                          M11_COLOR_DARK_GRAY);
     if (poison) {
         M11_AssetLoader_Blit(poison, framebuffer, framebufferWidth, framebufferHeight,
                              M11_VIEWPORT_X + panelX + 32,
-                             M11_VIEWPORT_Y + panelY + 58 - (((int)poison->height + 1) / 2),
+                             M11_VIEWPORT_Y + panelY + 58 - (((int)poison->height + 1) / 2) + theronDown,
                              M11_COLOR_DARK_GRAY);
     }
 
@@ -104919,16 +105080,16 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
             return 1;
         }
         m11_draw_v1_food_water_bar(framebuffer, framebufferWidth, framebufferHeight,
-                                   M11_VIEWPORT_X + foodBar.x,
-                                   M11_VIEWPORT_Y + foodBar.y,
-                                   foodBar.w, foodBar.h,
+                                   M11_VIEWPORT_X + foodBar.x - (theronDown ? 1 : 0),
+                                   M11_VIEWPORT_Y + foodBar.y + (theronDown ? 5 : 0),
+                                   foodBar.w, theronDown ? 8 : foodBar.h,
                                    foodBar.shadow_offset,
                                    m11_displayed_food_for_champion(state, champ),
                                    foodWaterContract->food_base_color);
         m11_draw_v1_food_water_bar(framebuffer, framebufferWidth, framebufferHeight,
-                                   M11_VIEWPORT_X + waterBar.x,
-                                   M11_VIEWPORT_Y + waterBar.y,
-                                   waterBar.w, waterBar.h,
+                                   M11_VIEWPORT_X + waterBar.x - (theronDown ? 1 : 0),
+                                   M11_VIEWPORT_Y + waterBar.y + (theronDown ? 6 : 0),
+                                   waterBar.w, theronDown ? 8 : waterBar.h,
                                    waterBar.shadow_offset,
                                    (int)champ->water,
                                    foodWaterContract->water_base_color);
@@ -105502,7 +105663,13 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
         }
     }
 
-    if (!state->showDebugHUD && m11_dm1_english_input_identity(state)) {
+    if (s_m11_theron_dim_panels && showCandidatePanel) {
+        /* A candidate's page has no PAUSE, sleep or close control. */
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      M11_VIEWPORT_X + 150, M11_VIEWPORT_Y + 1, 73, 12, 12);
+    }
+    if (!state->showDebugHUD && !s_m11_theron_dim_panels &&
+        m11_dm1_english_input_identity(state)) {
         /* PANEL.C F0355:2391-2393 clears C568 unless the original DOS
          * -M option enables G2106_ShowMusicState. That switch is separate
          * from audio playback; PC34 places C568 at viewport (168,3). */
@@ -112073,7 +112240,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     if (state && state->active && state->assetsAvailable &&
         strcmp(state->sourceId, "dm1") == 0 &&
         state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian &&
-        state->world.dungeon) {
+        !s_m11_theron_dim_panels && state->world.dungeon) {
         (void)m11_dm1_amiga_apply_runtime_palette(
             framebuffer, framebufferWidth, framebufferHeight,
             m11_compute_dungeon_palette_index(state),
@@ -112712,7 +112879,7 @@ static void m11_csb_draw_loss(M11_GameViewState *state,
     }
 }
 
-void M11_GameView_Draw(M11_GameViewState* state,
+static void m11_game_view_draw_page(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
                        int framebufferHeight) {

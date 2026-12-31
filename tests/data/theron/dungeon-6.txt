@@ -134,7 +134,7 @@ wait 6
 go 11 2
 go 11 3
 cross 11 11 600
-go 10 19 2
+go 11 20 3
 alc
 cross 11 3 900
 go 11 1

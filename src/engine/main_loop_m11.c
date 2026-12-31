@@ -2061,16 +2061,19 @@ static M11_GameInputResult m11_current_mouse_HandleInput(M11_GameViewState *view
 static M11_GameInputResult m11_current_mouse_HandlePointerButton(M11_GameViewState *view, int x, int y, int buttons)
 {
     m11_bind_current_dm1_mouse(view);
+    M11_GameView_TheronPointer(view,&x,&y);
     return M11_GameView_HandlePointerButton(view,x,y,buttons);
 }
 static M11_GameInputResult m11_current_mouse_HandlePointerButtonRelease(M11_GameViewState *view, int x, int y, int buttons)
 {
     m11_bind_current_dm1_mouse(view);
+    M11_GameView_TheronPointer(view,&x,&y);
     return M11_GameView_HandlePointerButtonRelease(view,x,y,buttons);
 }
 static M11_GameInputResult m11_current_mouse_HandlePointerMove(M11_GameViewState *view, int x, int y)
 {
     m11_bind_current_dm1_mouse(view);
+    M11_GameView_TheronPointer(view,&x,&y);
     return M11_GameView_HandlePointerMove(view,x,y);
 }
 static int m11_current_csb_startup_credits_keydown(

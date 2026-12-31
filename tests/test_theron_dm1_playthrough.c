@@ -53,6 +53,14 @@ static void click(int x, int y) {
         M11_GameView_HandlePointerButtonRelease(&st, x, y, 1);
     tick(1);
 }
+/* What hangs on the wall ahead, where it is drawn. */
+static void touch(void) {
+    int x = 96, y = 35, w = 32, h = 29;
+    M11_GameView_GetD1CWallOrnamentZone(&st, &x, &y, &w, &h);
+    if (getenv("TOUCHES"))
+        printf("   touch %d %d %dx%d\n", x, y, w, h);
+    click(x + w / 2, 33 + y + h / 2);
+}
 static unsigned sq(int x, int y) {
     struct DungeonMapDesc_Compat *m = &st.world.dungeon->maps[P.mapIndex];
     if (x < 0 || y < 0 || x >= m->width || y >= m->height)
@@ -634,12 +642,19 @@ static void reach(void) {
     }
 }
 /* wait and print every missile on this level each tick */
-/* have a monster follow the party onto a square: wait there until it comes, then step aside */
-static int lure(int x, int y, int n) {
+/* have a monster follow the party onto a square: wait there until it comes, then step aside,
+ * to one given side when it matters; a monster that comes from there is fought */
+static int lure(int x, int y, int n, int aside) {
     int e = (int)st.world.gameTick + n, d, k, f = dofight, ok = 0;
     dofight = 0;
     while (!ended && !ok && (int)st.world.gameTick < e) {
-        if (!go(x, y, 60)) {
+        int s = skirt, there;
+        skirt = 1; /* round the monster when it stands in the way */
+        there = go(x, y, 60);
+        skirt = s;
+        if (!there) {
+            if ((ok = group(x, y) >= 0)) /* it went there by itself */
+                break;
             tick(1);
             continue;
         }
@@ -647,7 +662,15 @@ static int lure(int x, int y, int n) {
             tick(1);
         if (ended || d < 0)
             break;
-        for (k = 2; k < 5; k++) {
+        if (aside >= 0) {
+            if (group(x + DX[aside], y + DY[aside]) >= 0) {
+                face(aside);
+                fight(300);
+                continue;
+            }
+            go(x + DX[aside], y + DY[aside], 2);
+        }
+        for (k = 2; k < 5 && aside < 0; k++) {
             int o = (d + (k == 4 ? 3 : k == 3 ? 1 : 2)) & 3;
             if (pass(x + DX[o], y + DY[o]) && group(x + DX[o], y + DY[o]) < 0) {
                 go(x + DX[o], y + DY[o], 2);
@@ -659,6 +682,22 @@ static int lure(int x, int y, int n) {
     }
     dofight = f;
     return ok;
+}
+/* stand here, facing one way, and fight only what comes from that side,
+ * until the bits of a square have a value */
+static int hold(int d, int x, int y, int mask, int v, int n) {
+    int e = (int)st.world.gameTick + n;
+    while (!ended && (int)st.world.gameTick < e) {
+        if (((int)sq(x, y) & mask) == v)
+            return 1;
+        if (!face(d))
+            break;
+        if (group(P.mapX + DX[d], P.mapY + DY[d]) >= 0)
+            fight(100);
+        else
+            tick(1);
+    }
+    return 0;
 }
 static void track(int n) {
     int x, y;
@@ -824,7 +863,7 @@ static int saved_mask(void) {
 
 static int script(FILE *file) {
     char l[300], q[200];
-    int x, y, z, v, n, ok;
+    int x, y, z, v, n, ok, d;
     while (fgets(l, sizeof l, file)) {
         char *h = strchr(l, '#');
         if (h)
@@ -904,7 +943,7 @@ static int script(FILE *file) {
             while (x-- > 0 && ok)
                 ok = fwd();
         } else if (!strcmp(l, "touch"))
-            click(112, 82);
+            touch();
         else if (sscanf(l, "click %d %d", &x, &y) == 2)
             click(x, y);
         else if (sscanf(l, "key %d", &x) == 1) {
@@ -917,7 +956,7 @@ static int script(FILE *file) {
         else if (!strcmp(l, "alc")) {
             int n = 0;
             while (n++ < 8) {
-                click(112, 82);
+                touch();
                 if (hand() >= 0xfffe)
                     break;
                 stowone();
@@ -936,8 +975,10 @@ static int script(FILE *file) {
                 if (!go(x, y, 1))
                     tick(1);
             ok = !ended && P.mapIndex == z && P.mapX == x && P.mapY == y;
-        } else if (sscanf(l, "lure %d %d %d", &x, &y, &n) == 3)
-            ok = lure(x, y, n);
+        } else if (sscanf(l, "lure %d %d %d %d", &x, &y, &n, &z) == 4)
+            ok = lure(x, y, n, z);
+        else if (sscanf(l, "lure %d %d %d", &x, &y, &n) == 3)
+            ok = lure(x, y, n, -1);
         else if (sscanf(l, "belt %d", &x) == 1)
             belt = x;
         else if (!strcmp(l, "cells")) {
@@ -959,7 +1000,9 @@ static int script(FILE *file) {
             while (n-- > 0 && !ended && (int)(sq(x, y) & (unsigned)z) != v)
                 tick(1);
             ok = !ended && (int)(sq(x, y) & (unsigned)z) == v;
-        } else if (sscanf(l, "track %d", &x) == 1)
+        } else if (sscanf(l, "hold %d %d %d %i %i %d", &d, &x, &y, &z, &v, &n) == 6)
+            ok = hold(d, x, y, z, v, n);
+        else if (sscanf(l, "track %d", &x) == 1)
             track(x);
         else if (!strcmp(l, "maps")) {
             int i;
@@ -1031,6 +1074,22 @@ static int script(FILE *file) {
                     printf(" %04x=%s@%c", t, (t >> 10 & 15) == 4 ? "GROUP" : nm(t),
                            "NESW"[t >> 14]);
             printf("\n");
+        } else if (sscanf(l, "where %d %d", &x, &y) == 2) { /* a kind of thing, in every map */
+            int m, u, w, g;
+            unsigned short t;
+            for (m = 0; m < st.world.dungeon->header.mapCount; m++)
+                for (u = 0; u < st.world.dungeon->maps[m].width; u++)
+                    for (w = 0; w < st.world.dungeon->maps[m].height; w++)
+                        for (t = first(m, u, w), g = 0; t < 0xfffe && g++ < 60; t = nx(t)) {
+                            if ((t >> 10 & 15) == 4) {
+                                const unsigned char *b = raw(t);
+                                unsigned short p = (unsigned short)(b[2] | b[3] << 8);
+                                for (v = 0; p < 0xfffe && v++ < 20; p = nx(p))
+                                    if ((p >> 10 & 15) == x && sub(p) == y)
+                                        printf("   monster at m%d (%d,%d)\n", m, u, w);
+                            } else if ((t >> 10 & 15) == x && x >= 5 && sub(t) == y)
+                                printf("   m%d (%d,%d)@%c\n", m, u, w, "NESW"[t >> 14]);
+                        }
         } else if (!strcmp(l, "stop"))
             break;
         else if (sscanf(l, "sq %d %d", &x, &y) == 2)

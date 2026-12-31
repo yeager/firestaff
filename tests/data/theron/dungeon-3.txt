@@ -73,7 +73,7 @@ touch
 wait 12
 stow
 go 9 4 3
-click 111 118
+touch
 wait 5
 face 1
 take 10 24
@@ -131,6 +131,8 @@ go 3 6 1
 cast 3 144
 wait 7
 go 3 7 2
+hunt 150
+go 3 7 2
 take 10 24
 touch
 key 2
@@ -140,7 +142,7 @@ key 5
 track 20
 stow
 go 1 8 3
-click 111 118
+touch
 wait 2
 go 3 7 2
 take 10 24
@@ -175,13 +177,24 @@ go 8 10
 wait 3
 go 8 8
 go 8 7
+wait 100
+go 8 8
+go 8 7
+wait 100
+go 8 8
+go 8 7
+wait 100
+go 8 8
+go 8 7
 wait 2
 go 6 8 0
 until 6 7 0x08 0 300
-dofight 0
+until 6 7 0x08 8 300
+until 6 7 0x08 0 300
 go 6 6
 go 8 5 0
-until 8 4 0x07 0 600
+dofight 0
+hold 3 8 4 0x07 0 700
 go 8 3
 dofight 1
 chase 300

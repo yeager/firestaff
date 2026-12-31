@@ -85516,6 +85516,18 @@ if(BUILD_TESTING AND TARGET firestaff AND Python3_Interpreter_FOUND)
 endif()
 
 
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_dm1_screen tests/test_theron_dm1_screen.c)
+    target_link_libraries(test_theron_dm1_screen PRIVATE firestaff_theron firestaff_m12)
+    if(MSVC)
+        target_compile_options(test_theron_dm1_screen PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_dm1_screen PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME theron_dm1_screen COMMAND test_theron_dm1_screen)
+    set_tests_properties(theron_dm1_screen PROPERTIES LABELS "theron;presentation")
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_dm1_jp_campaign.c")
     add_executable(test_theron_dm1_jp_campaign tests/test_theron_dm1_jp_campaign.c)
     target_link_libraries(test_theron_dm1_jp_campaign PRIVATE firestaff_m12 firestaff_m11)

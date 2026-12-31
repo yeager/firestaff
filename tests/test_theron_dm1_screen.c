@@ -1,0 +1,120 @@
+/* The places of pictures in the Theron's Quest dungeon view.  The arithmetic
+ * is checked always; the tables read from the disc only with the user's own
+ * Track 02 (FIRESTAFF_THERON_US_TRACK02, or files named as arguments). */
+#include "theron_dm1_campaign.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static void doors(void)
+{
+    /* A closed door at the far distance, straight on and to the right. */
+    int srcX = 0, x = 90, y = 30, w = 44, h = 38;
+    theron_dm1_door_rect(246, 0, 48, 48, &srcX, 0, &x, &y, &w, &h);
+    assert(srcX == 0 && x == 88 && y == 28 && w == 48 && h == 48);
+    srcX = 0; x = 151; y = 29; w = 43; h = 38;
+    theron_dm1_door_rect(249, 1, 48, 48, &srcX, 0, &x, &y, &w, &h);
+    assert(srcX == 0 && x == 152 && y == 28 && w == 48 && h == 48);
+    /* Two squares ahead on the left the engine cuts four columns off. */
+    srcX = 4; x = 0; y = 24; w = 60; h = 59;
+    theron_dm1_door_rect(247, -1, 64, 64, &srcX, 0, &x, &y, &w, &h);
+    assert(srcX == 0 && x == 0 && y == 24 && w == 64 && h == 64);
+    /* One square ahead the visible third of the door keeps its columns. */
+    srcX = 64; x = 0; y = 18; w = 32; h = 86;
+    theron_dm1_door_rect(248, -1, 96, 88, &srcX, 0, &x, &y, &w, &h);
+    assert(srcX == 64 && x == 0 && y == 17 && w == 32 && h == 88);
+    /* A half open door never reads outside its picture. */
+    srcX = 0; x = 64; y = 16; w = 96; h = 44;
+    theron_dm1_door_rect(248, 0, 96, 88, &srcX, 44, &x, &y, &w, &h);
+    assert(y == 17 && w == 96 && 44 + h <= 88);
+}
+
+static void pieces(void)
+{
+    int dx, dy;
+    /* The door frame one square ahead, left and right. */
+    assert(theron_dm1_piece_shift(87, 44, 13, 25, 94, &dx, &dy) && dx == -1 && dy == 1);
+    assert(theron_dm1_piece_shift(87, 155, 13, 25, 94, &dx, &dy) && dx == 1 && dy == 1);
+    assert(!theron_dm1_piece_shift(87, 100, 13, 25, 94, &dx, &dy) && !dx && !dy);
+    assert(!theron_dm1_piece_shift(1, 0, 0, 25, 94, &dx, &dy));
+}
+
+static void objects(void)
+{
+    TheronDm1Screen* s = calloc(1, sizeof(*s));
+    int x, y, w, h, size, dark, colour;
+    assert(s);
+    s->objects[2].known = 1;
+    s->objects[2].x = 96;
+    s->objects[2].width = 32;
+    s->objects[2].height = 16;
+    s->objectBottom[9 * 5] = 120;
+    s->objectX[9 * 5] = -40;
+    s->objectBottom[2] = 70;
+    s->objectX[2] = 15;
+    assert(theron_dm1_object_place(s, 500, 9, 0, 0, 0, &x, &y, &w, &h, &size, &dark) == 1);
+    assert(x == 56 && y == 105 && w == 32 && h == 16 && size == 32 && dark == 0);
+    /* Far away: half the size, darker, an even column, a pile shift of two. */
+    assert(theron_dm1_object_place(s, 500, 0, 2, 1, 1, &x, &y, &w, &h, &size, &dark) == 1);
+    assert(x == 120 && y == 64 && w == 16 && h == 8 && size == 16 && dark == 2);
+    assert(theron_dm1_object_place(s, 500, 1, 0, 0, 0, &x, &y, &w, &h, &size, &dark) == -1);
+    assert(theron_dm1_object_place(s, 501, 9, 0, 0, 0, &x, &y, &w, &h, &size, &dark) == 0);
+    assert(theron_dm1_object_place(s, 500, 10, 0, 0, 0, &x, &y, &w, &h, &size, &dark) == 0);
+    assert(theron_dm1_object_place(NULL, 500, 9, 0, 0, 0, &x, &y, &w, &h, &size, &dark) == 0);
+    for (colour = 0; colour < 16; ++colour) {
+        assert(theron_dm1_object_colour(0, (uint8_t)colour) == colour);
+        assert(theron_dm1_object_colour(1, (uint8_t)colour) < 16);
+        assert(theron_dm1_object_colour(2, (uint8_t)colour) < 16);
+    }
+    assert(theron_dm1_object_colour(2, 10) == 10);   /* transparent stays so */
+    free(s);
+}
+
+static void disc_tables(const char* path)
+{
+    FILE* f = fopen(path, "rb");
+    long length;
+    uint8_t *file, *user = NULL;
+    size_t userSize = 0;
+    TheronDm1Disc disc;
+    TheronDm1Screen* s = malloc(sizeof(*s));
+    int d, i;
+    assert(f && s && !fseek(f, 0, SEEK_END));
+    length = ftell(f);
+    assert(length > 0 && !fseek(f, 0, SEEK_SET));
+    file = malloc((size_t)length);
+    assert(file && fread(file, 1, (size_t)length, f) == (size_t)length);
+    fclose(f);
+    assert(theron_dm1_user_data_alloc(file, (size_t)length, &user, &userSize));
+    assert(theron_dm1_disc_open(user, userSize, &disc));
+    for (d = 0; d < 7; ++d) {
+        int objects = 0, floors = 0, fittings = 0, x, y;
+        assert(theron_dm1_build_screen(&disc, d, s));
+        for (i = 0; i < 90; ++i) objects += s->objects[i].known;
+        for (i = 0; i < 12; ++i) floors += s->origins[i].known;
+        for (i = 0; i < 112; ++i) fittings += s->fittings[i].known;
+        printf("edition %d dungeon %d: %d objects, %d floor patterns, %d wall fittings\n",
+               (int)disc.edition, d + 1, objects, floors, fittings);
+        fflush(stdout);
+        assert(objects >= 10 && floors >= 6 && fittings >= 10);
+        assert(theron_dm1_picture_origin(s, 453, &x, &y) && x == 168 && y == 44);
+        /* All dungeons lay objects out alike. */
+        assert(s->objectBottom[9 * 5] != 0 && s->objectBottom[5] == 0 && s->objectX[2] == 14);
+    }
+    free(user);
+    free(file);
+    free(s);
+}
+
+int main(int argc, char** argv)
+{
+    const char* us = getenv("FIRESTAFF_THERON_US_TRACK02");
+    int i;
+    doors();
+    pieces();
+    objects();
+    for (i = 1; i < argc; ++i) disc_tables(argv[i]);
+    if (argc < 2 && us && *us) disc_tables(us);
+    puts("theron screen: ok");
+    return 0;
+}

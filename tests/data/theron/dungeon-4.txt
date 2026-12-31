@@ -39,7 +39,7 @@ wait 12
 wait 10
 go 5 7 1
 touch
-click 111 118
+touch
 wait 8
 go 3 9
 go 3 9 2
@@ -166,7 +166,7 @@ chase 200
 rest 1200
 go 1 30 3
 touch
-click 111 118
+touch
 wait 8
 go 1 27
 need 10 41

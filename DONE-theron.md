@@ -29,6 +29,20 @@
   also in Dungeon Master, so a fifth could not be seen or picked up
   (ReDMCSB DUNVIEW.C F0115:4826-5090).
 
+- The dungeon screen has the original's layout and colours: status boxes, the
+  party figures seen from above, action and spell areas, inventory, mirrors, and
+  a darkened instead of a hatched panel when it is switched off.
+- Objects, doors, door frames, floor patterns, mirrors and other wall fittings
+  stand where the original puts them at every distance. Objects and wall
+  fittings take their places, sizes and darker colours from the original's own
+  tables, read from the disc for each dungeon (routines at $A987, $AEBB and
+  $CDF4 of the US edition).
+- Levers, locks and buttons on a wall answer to a click where they are drawn.
+- Checked by drawing every open square in four directions in Firestaff and in
+  the original program, and counting the pixels that differ.
+- A file that Firestaff saved after the first dungeon was loaded by the original
+  US program, which went on to the map and into the City of Formicia.
+
 Host-side regression tests cover keyboard and mouse chords over the HUD, stale-frame cancellation, and separate physical pad reads. Source-qualified tests cover the US initializer ownership and actor branch, and the JP recurring coordinate frame. Full native gameplay remains unverified.
 
 ## 2026-12-30 — Modern resolution verification

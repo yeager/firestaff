@@ -33,7 +33,6 @@ key 1
 chase 60
 go 4 5 1
 touch
-click 111 118
 wait 2
 avoid 5 4 4
 go 5 4 0
@@ -43,7 +42,6 @@ touch
 stow
 go 5 6 0
 touch
-click 111 118
 wait 2
 avoid 5 4 6
 go 5 4
@@ -57,7 +55,6 @@ stow
 noavoid
 go 5 4 2
 touch
-click 111 118
 wait 2
 avoid 5 6 4
 go 9 5
@@ -99,12 +96,10 @@ belt 1
 fwd 4
 belt 0
 touch
-click 111 118
 wait 3
 hunt 60
 go 3 5 2
 touch
-click 111 118
 wait 3
 go 2 6
 go 3 8
@@ -171,7 +166,6 @@ key 1
 avoid 5 6 6
 face 3
 touch
-click 111 118
 wait 2
 go 5 6 2
 go 4 10 3

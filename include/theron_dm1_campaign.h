@@ -60,6 +60,75 @@ int theron_dm1_jp_text_pool(const TheronDm1Disc* disc, int dungeon,
 int theron_dm1_jp_text(const TheronDm1JpTextPool* pool, unsigned index,
                        const uint8_t** text, size_t* length);
 
+/* What the original's screen has and Dungeon Master's does not: its palette
+ * for the six light levels and for switched-off panels, in the engine's
+ * colour numbers, and the party figure seen from above, facing up.  Figure
+ * pixels are colour numbers, 0xff where the champion's colour goes. */
+enum { THERON_DM1_LIGHT_LEVELS = 6, THERON_DM1_DIM_LEVEL = 6 };
+typedef struct {
+    uint8_t rgb[THERON_DM1_LIGHT_LEVELS + 1][16][3];
+    uint8_t figure[16 * 16];
+    /* Objects on the floor: the size and place of each picture, and the
+     * original's tables of places (ten view squares of five cells, for three
+     * heights).  Graphic numbers start at THERON_DM1_FIRST_OBJECT. */
+    struct { uint8_t known, x, width, height, heights; } objects[90];
+    int8_t objectX[50];
+    uint8_t objectBottom[150];
+    /* Six floor patterns, six more and the door button. */
+    struct { uint8_t known; int16_t x, y; } origins[13];
+    /* What hangs on walls: the box of each picture in the view, and how far
+     * the original moves it at each of its thirteen places. */
+    struct {
+        uint8_t known, x, y, width, height;
+        int8_t canvasX, canvasY;   /* place of the box in the engine's picture */
+        int8_t moveX[13], moveY[13];
+    } fittings[112];
+} TheronDm1Screen;
+enum { THERON_DM1_FIRST_OBJECT = 498, THERON_DM1_FIRST_WALL = 259 };
+/* Where the original draws an object that lies in view square `square`: 0-2
+ * three squares ahead (straight on, left, right), 3-5 two, 6-8 one and 9 the
+ * party's own.  Cells 0-1 are the far half, 2-3 the near half and 4 is an
+ * alcove.  `shiftX` and `shiftY` are the indices of the pile shift.
+ * Returns 1 with the rectangle, -1 when the original leaves the object out
+ * and 0 when it is not known.  *size is in
+ * 32nds and *darkness is 0, 1 or 2. */
+int theron_dm1_object_place(const TheronDm1Screen* screen, int graphic, int square,
+                            int cell, int shiftX, int shiftY, int* x, int* y,
+                            int* width, int* height, int* size, int* darkness);
+/* An engine colour as the original shows it at that darkness: 1 and 2 are the
+ * farther objects, 3 and 4 the farther wall fittings. */
+uint8_t theron_dm1_object_colour(int darkness, uint8_t colour);
+int theron_dm1_build_screen(const TheronDm1Disc* disc, int dungeon,
+                            TheronDm1Screen* screen);
+
+/* Pictures of the dungeon view whose place differs from Dungeon Master's. */
+enum {
+    THERON_DM1_PLACE_PIECE = 0,   /* door frames, pits and stairs */
+    THERON_DM1_PLACE_BUTTON,      /* on a door frame */
+    THERON_DM1_PLACE_FLOOR        /* floor ornaments */
+};
+/* Where the canvas of a floor pattern or door button starts in the view, on
+ * the left or in the middle.  0 when the dungeon has no such picture. */
+int theron_dm1_picture_origin(const TheronDm1Screen* screen, int graphic, int* x, int* y);
+/* Where and how large a wall fitting is at one of the thirteen places of the
+ * DM1 view (0 to 12 as in ReDMCSB's M575_VIEW_WALL_D3L_RIGHT and on).  *size is
+ * in 32nds; darkness suits theron_dm1_object_colour.  0 when not known. */
+int theron_dm1_fitting_place(const TheronDm1Screen* screen, int graphic, int view,
+                             int* x, int* y, int* width, int* height, int* size,
+                             int* darkness);
+/* A door in view.  The engine's pictures of doors are cut a little smaller than
+ * the original's; this widens the rectangle to the whole picture and moves it.
+ * `side` is -1, 0 or 1. */
+void theron_dm1_door_rect(int graphic, int side, int pictureWidth, int pictureHeight,
+                          int* srcX, int srcY, int* x, int* y, int* width, int* height);
+/* How far to move a door frame, pit or stair that the engine is about to draw
+ * at (x, y) of the view.  0 when it stays. */
+int theron_dm1_piece_shift(int graphic, int x, int y, int width, int height,
+                           int* dx, int* dy);
+
+/* Place in the 224 by 136 view of a wall picture (graphics 93 to 107). */
+int theron_dm1_wall_rect(int graphic, int* x, int* y, int* width, int* height);
+
 const char* theron_dm1_source_evidence(void);
 
 #endif
