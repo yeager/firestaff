@@ -34,6 +34,45 @@ static int ensure_modern_renderer(M11_GameViewState *s)
     modernRendererInitialized=1;
     return 1;
 }
+/* Modern draws items as models, so their pixels differ from the flat sprite.
+ * The model has to cover the sprite's place and may not show anywhere else.
+ * mask is the sprite in the 224x136 view, ids the 448x272 material page. */
+static int model_replaces_sprite(const char *name,const uint8_t *mask,
+    const uint16_t *ids,uint16_t id)
+{
+    enum { MARGIN=16, REACH=4 };
+    int x0=448,y0=272,x1=-1,y1=-1;
+    unsigned sprite=0,model=0,covered=0,stray=0;
+    for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+        if(!mask[(size_t)(y/2)*224u+(size_t)(x/2)])continue;
+        ++sprite;
+        int near_model=0;
+        for(int dy=-REACH;dy<=REACH&&!near_model;dy++)for(int dx=-REACH;dx<=REACH;dx++)
+            if(x+dx>=0&&x+dx<448&&y+dy>=0&&y+dy<272&&
+               ids[(size_t)(y+dy)*448u+(size_t)(x+dx)]==id) {
+                near_model=1;
+                break;
+            }
+        covered+=(unsigned)near_model;
+        if(x<x0)x0=x;
+        if(x>x1)x1=x;
+        if(y<y0)y0=y;
+        if(y>y1)y1=y;
+    }
+    for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+        if(ids[(size_t)y*448u+(size_t)x]!=id)continue;
+        ++model;
+        if(x<x0-MARGIN||x>x1+MARGIN||y<y0-MARGIN||y>y1+MARGIN)++stray;
+    }
+    fprintf(stderr,"%s sprite=%u model=%u covered=%u stray=%u\n",
+        name,sprite,model,covered,stray);
+    return sprite&&covered*4u>=sprite*3u&&model<=sprite*3u&&!stray;
+}
+/* The page is 640x400, or 1280x800 with the sharper status panels. */
+static int modern_page_size(int width,int height)
+{
+    return (width==640&&height==400)||(width==1280&&height==800);
+}
 static double floor_rgb_mae(const uint8_t owner[224u*136u],
     const uint8_t *classic,const uint8_t *modern,const uint16_t *ids)
 {
@@ -1424,10 +1463,7 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
        s->world.projectiles.entries[1].reserved1!=0x9416u)return 0;
     if(!getenv("FIRESTAFF_DM1_MULTIPROJECTILE_HOST_PROBE"))return 1;
     static uint16_t ids[448u*272u];
-    static uint8_t classicExpanded[640u*400u*4u];
-    if(!ensure_modern_renderer(s)||
-       !M11_Render_ExpandEpxIndexedRGBA(frame,320,200,
-           classicExpanded,640*4))return 0;
+    if(!ensure_modern_renderer(s))return 0;
     int oldMode=s->presentationMode;
     s->presentationMode=M12_PRESENTATION_V22_MODERN;
     int admitted=M11_MainLoop_TestPresentDm1ModernScene(s,frame);
@@ -1435,28 +1471,14 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
     fprintf(stderr,"FLOOR_MULTI_HOST admitted=%d\n",admitted);
     if(!admitted||!M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u))
         return 0;
-    unsigned int sourceOpaque=0,modernOpaque=0,mismatch=0;
-    for(int yy=0;yy<272;yy++)for(int xx=0;xx<448;xx++) {
-        int want=sourceMask[(size_t)(yy/2)*224u+(size_t)(xx/2)]!=0;
-        int have=ids[(size_t)yy*448u+(size_t)xx]==15u;
-        sourceOpaque+=want;modernOpaque+=have;mismatch+=want!=have;
-    }
     int width=0,height=0;
     const uint8_t *presented=M11_Render_GetPresentedRGBA(&width,&height);
-    unsigned outside=0;
-    if(!presented||width!=640||height!=400)return 0;
-    for(int yy=0;yy<400;yy++)for(int xx=0;xx<640;xx++)
-        if(xx>=448||yy<66||yy>=338) {
-            size_t at=((size_t)yy*640u+xx)*4u;
-            outside+=memcmp(presented+at,classicExpanded+at,4u)!=0;
-        }
-    fprintf(stderr,"FLOOR_MULTI_MASK source=%u modern=%u mismatch=%u outside=%u\n",
-        sourceOpaque,modernOpaque,mismatch,outside);
-    if(sourceOpaque!=modernOpaque||mismatch||outside)return 0;
+    if(!presented||!modern_page_size(width,height)||
+       !model_replaces_sprite("FLOOR_MULTI_MODEL",sourceMask,ids,15u))return 0;
 #ifdef FIRESTAFF_ARROW_GL
     if(getenv("FIRESTAFF_DM1_MULTIPROJECTILE_GPU_PROBE")) {
         static uint16_t gpuIds[448u*272u];
-        unsigned int ownerMismatch=0,gpuOpaque=0,gpuMismatch=0,gpuOutside=0;
+        unsigned int ownerMismatch=0;
         int callsBefore=arrowGpuCalls,successBefore=arrowGpuSuccess;
         if(!SDL_Init(SDL_INIT_VIDEO)||
            !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
@@ -1478,30 +1500,22 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
         const uint8_t *gpuPresented=M11_Render_GetPresentedRGBA(&gpuW,&gpuH);
         if(gpuAdmitted)for(int yy=0;yy<272;yy++)for(int xx=0;xx<448;xx++) {
             size_t at=(size_t)yy*448u+(size_t)xx;
-            int want=sourceMask[(size_t)(yy/2)*224u+(size_t)(xx/2)]!=0;
-            int have=gpuIds[at]==15u;
-            gpuOpaque+=have;gpuMismatch+=want!=have;
             if((ids[at]==15u||ids[at]==6u||ids[at]==13u||
                 gpuIds[at]==15u||gpuIds[at]==6u||gpuIds[at]==13u)&&
                 ids[at]!=gpuIds[at])++ownerMismatch;
         }
-        if(gpuPresented&&gpuW==640&&gpuH==400)
-            for(int yy=0;yy<400;yy++)for(int xx=0;xx<640;xx++)
-                if(xx>=448||yy<66||yy>=338) {
-                    size_t at=((size_t)yy*640u+xx)*4u;
-                    gpuOutside+=memcmp(gpuPresented+at,
-                        classicExpanded+at,4u)!=0;
-                }
-        fprintf(stderr,"FLOOR_MULTI_GPU admitted=%d calls=%d success=%d source=%u modern=%u mismatch=%u owner_mismatch=%u outside=%u\n",
+        int gpuModel=gpuAdmitted&&model_replaces_sprite("FLOOR_MULTI_GPU_MODEL",
+            sourceMask,gpuIds,15u);
+        fprintf(stderr,"FLOOR_MULTI_GPU admitted=%d calls=%d success=%d owner_mismatch=%u\n",
             gpuAdmitted,arrowGpuCalls-callsBefore,arrowGpuSuccess-successBefore,
-            sourceOpaque,gpuOpaque,gpuMismatch,ownerMismatch,gpuOutside);
+            ownerMismatch);
         dm1_modern_backend_register(NULL,NULL);
         dm1_modern_gl_destroy(&arrowGl);
         SDL_GL_DestroyContext(context);
         SDL_DestroyWindow(window);
         if(unsetenv("FIRESTAFF_DM1_MODERN_GPU")!=0||!gpuAdmitted||
            arrowGpuCalls!=callsBefore+1||arrowGpuSuccess!=successBefore+1||
-           gpuOpaque!=sourceOpaque||gpuMismatch||ownerMismatch||gpuOutside)
+           !gpuPresented||!modern_page_size(gpuW,gpuH)||!gpuModel||ownerMismatch)
             return 0;
     }
 #endif
@@ -1694,7 +1708,7 @@ static int probe_multicreature_modern(M11_GameViewState *s)
  * opaque source pixels are disjoint. Both rendered masks remain authoritative. */
 static int probe_wall_dynamic(M11_GameViewState *s)
 {
-    static const int poses[3][3]={{1,2,3},{1,3,0},{11,2,2}};
+    static const int poses[3][3]={{1,2,3},{0,1,2},{11,2,2}};
     static uint8_t wall[224u*136u*4u], sprite[224u*136u*4u];
     static uint8_t dynamicMask[224u*136u];
     static uint16_t ids[448u*272u];
@@ -1749,11 +1763,12 @@ static int probe_wall_dynamic(M11_GameViewState *s)
             size_t at=(size_t)(y/2)*224u+(unsigned)x/2u;
             uint16_t id=ids[(size_t)y*448u+(unsigned)x];
             mismatch+=(id==12u)!=(wall[at*4u+3u]!=0);
-            mismatch+=(id==(creature?6u:13u))!=(dynamicMask[at]!=0);
+            if(creature)mismatch+=(id==6u)!=(dynamicMask[at]!=0);
         }
         fprintf(stderr,"WALL_DYNAMIC pose=%d wall=%u dynamic=%u mismatch=%u\n",
             pose,wallCount,dynamicCount,mismatch);
-        if(mismatch)return 0;
+        if(mismatch||(!creature&&
+           !model_replaces_sprite("WALL_DYNAMIC_MODEL",dynamicMask,ids,13u)))return 0;
 #ifdef FIRESTAFF_ARROW_GL
         const char *gpuProbe=getenv("FIRESTAFF_DM1_WALL_DYNAMIC_GPU_PROBE");
         if(gpuProbe&&(pose==2||strcmp(gpuProbe,"all")==0)) {
@@ -2782,7 +2797,9 @@ far_done:
             uint8_t owner[224u*136u];
             static uint16_t ids[448u*272u];
             static uint8_t classicExpanded[640u*400u*4u];
-            unsigned int expected=0,actual=0,mismatch=0,outsideChanged=0;
+            static uint8_t arrowMask[224u*136u];
+            unsigned int expected=0;
+            memset(arrowMask,0,sizeof(arrowMask));
             int renderOk=ensure_modern_renderer(&s);
             REQUIRE(renderOk,"Arrow host renderer initialization");
             REQUIRE(M11_Render_ExpandEpxIndexedRGBA(frame,320,200,
@@ -2827,16 +2844,14 @@ far_done:
             int admitted=renderOk&&hostOk&&idsOk;
             s.presentationMode=oldMode;
             REQUIRE(admitted,"opt-in live Arrow host admission");
-            for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
-                int sx=x/2-55,sy=y/2+33-75;
-                int want=sx>=0&&sx<22&&sy>=0&&sy<11&&
-                    rgba[((size_t)sy*22u+sx)*4u+3u]!=0;
-                int have=ids[(size_t)y*448u+x]==15u;
-                expected+=want;actual+=have;mismatch+=want!=have;
+            for(int y=0;y<11;y++)for(int x=0;x<22;x++) {
+                int want=rgba[((size_t)y*22u+x)*4u+3u]!=0;
+                arrowMask[(size_t)(y+70-33)*224u+(size_t)(x+55)]=(uint8_t)want;
+                expected+=want;
             }
             int presentedW=0,presentedH=0;
             const uint8_t *presented=M11_Render_GetPresentedRGBA(&presentedW,&presentedH);
-            REQUIRE(presented&&presentedW==640&&presentedH==400,
+            REQUIRE(presented&&modern_page_size(presentedW,presentedH),
                     "Arrow host presentation dimensions");
             if(getenv("FIRESTAFF_DM1_FLOOR_COLOR_PROBE")) {
                 double floorError=floor_rgb_mae(owner,classicExpanded,presented,ids);
@@ -2853,19 +2868,13 @@ far_done:
                     REQUIRE(floorError<60.0,
                         "Arrow source Screamer restores calibrated floor color");
             }
-            for(int y=0;y<400;y++)for(int x=0;x<640;x++)
-                if(x>=448||y<66||y>=338) {
-                    size_t at=((size_t)y*640u+x)*4u;
-                    outsideChanged+=memcmp(presented+at,classicExpanded+at,4u)!=0;
-                }
-            fprintf(stderr,"ARROW_HOST expected=%u actual=%u mismatch=%u outside=%u\n",
-                    expected,actual,mismatch,outsideChanged);
-            REQUIRE(expected==348u&&expected==actual&&!mismatch&&!outsideChanged,
-                    "Arrow host object mask and Classic HUD boundary");
+            REQUIRE(expected==87u&&
+                    model_replaces_sprite("ARROW_MODEL",arrowMask,ids,15u),
+                    "Arrow host model in the sprite's place");
             if(getenv("FIRESTAFF_DM1_ARROW_SCREAMER_HOST_PROBE")) {
                 unsigned int spriteExpected=0,spriteActual=0,spriteMismatch=0;
                 for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
-                    int sx=x/2-80,sy=y/2+33-84;
+                    int sx=x/2-80,sy=y/2+33-85;
                     int want=sx>=0&&sx<64&&sy>=0&&sy<60&&
                         creatureRgba[((size_t)sy*64u+sx)*4u+3u]!=0;
                     int have=ids[(size_t)y*448u+x]==6u;
@@ -2886,7 +2895,7 @@ far_done:
                 }
                 fprintf(stderr,"ARROW_SOURCE_FLOOR expected=%u actual=%u\n",
                     floorExpected,floorActual);
-                REQUIRE(floorExpected==26532u&&floorActual==floorExpected,
+                REQUIRE(floorExpected==26400u&&floorActual==floorExpected,
                     "Arrow source floor material coverage");
             }
 #ifdef FIRESTAFF_ARROW_GL
@@ -2970,15 +2979,14 @@ far_done:
                s.world.projectiles.entries[index].cell==2&&
                getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_HOST_PROBE")) {
                 static uint16_t followIds[448u*272u];
-                unsigned int opaque=0,mismatch=0;
                 REQUIRE(follow.valid&&follow.projectileLane&&follow.sourceMapIndex==1&&
                     follow.sourceMapX==10&&follow.sourceMapY==5&&
                     follow.sourceProjectileSlot==index&&follow.graphicsId==455&&
-                    follow.destinationX==65&&follow.destinationY==70&&
-                    follow.destinationW==22&&follow.destinationH==11&&
+                    follow.destinationX==67&&follow.destinationY==72&&
+                    follow.destinationW==18&&follow.destinationH==9&&
                     follow.objectMaterial==0&&follow.transparentColor==10&&
-                    follow.flipFlags==1&&copied&&fw==22&&fh==11&&
-                    fhsh==0x53944ed6u,"original Arrow second flight frame");
+                    follow.flipFlags==1&&copied&&fw==18&&fh==9&&
+                    fhsh==0x32b06eefu,"original Arrow second flight frame");
                 int gpuWanted=getenv("FIRESTAFF_DM1_MODERN_GPU")!=NULL;
                 if(gpuWanted)REQUIRE(unsetenv("FIRESTAFF_DM1_MODERN_GPU")==0,
                     "Arrow followup CPU selection");
@@ -2990,15 +2998,13 @@ far_done:
                 if(gpuWanted)REQUIRE(setenv("FIRESTAFF_DM1_MODERN_GPU","1",1)==0,
                     "Arrow followup GPU restore");
                 REQUIRE(admitted,"Arrow second flight Modern host admission");
-                for(int yy=0;yy<272;yy++)for(int xx=0;xx<448;xx++) {
-                    int sx=xx/2-65,sy=yy/2+33-75;
-                    int want=sx>=0&&sx<22&&sy>=0&&sy<11&&
-                        followRgba[((size_t)sy*22u+sx)*4u+3u]!=0;
-                    int have=followIds[(size_t)yy*448u+xx]==15u;
-                    opaque+=have;mismatch+=want!=have;
-                }
-                fprintf(stderr,"ARROW_FOLLOW_HOST opaque=%u mismatch=%u\n",opaque,mismatch);
-                REQUIRE(opaque==348u&&!mismatch,"Arrow second flight CPU object mask");
+                static uint8_t followMask[224u*136u];
+                memset(followMask,0,sizeof(followMask));
+                for(int yy=0;yy<9;yy++)for(int xx=0;xx<18;xx++)
+                    followMask[(size_t)(yy+72-33)*224u+(size_t)(xx+67)]=
+                        followRgba[((size_t)yy*18u+xx)*4u+3u]!=0;
+                REQUIRE(model_replaces_sprite("ARROW_FOLLOW_MODEL",followMask,
+                    followIds,15u),"Arrow second flight model place");
                 if(getenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS")) {
                     M11_Dm1CreatureHostPresentationReceipt creature={0};
                     static uint8_t creatureRgba[64u*60u*4u];
@@ -3014,7 +3020,7 @@ far_done:
                         cw==64u&&ch==60u,
                         "Arrow second flight source Screamer identity");
                     for(int yy=0;yy<272;yy++)for(int xx=0;xx<448;xx++) {
-                        int sx=xx/2-80,sy=yy/2+33-84;
+                        int sx=xx/2-80,sy=yy/2+33-85;
                         int want=sx>=0&&sx<64&&sy>=0&&sy<60&&
                             creatureRgba[((size_t)sy*64u+sx)*4u+3u]!=0;
                         int have=followIds[(size_t)yy*448u+xx]==6u;

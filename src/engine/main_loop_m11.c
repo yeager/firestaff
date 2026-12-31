@@ -2810,18 +2810,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             sourceProjectile.sourceProjectileSlot == 0 &&
             sourceProjectile.objectMaterial == 0 &&
             sourceProjectile.graphicsId == 455 &&
-            sourceProjectile.destinationX == (nextFrame ? 65 : 55) &&
-            sourceProjectile.destinationY == 70 &&
-            sourceProjectile.destinationW == 22 &&
-            sourceProjectile.destinationH == 11 &&
+            sourceProjectile.destinationX == (nextFrame ? 67 : 55) &&
+            sourceProjectile.destinationY == (nextFrame ? 72 : 70) &&
+            sourceProjectile.destinationW == (nextFrame ? 18 : 22) &&
+            sourceProjectile.destinationH == (nextFrame ? 9 : 11) &&
             sourceProjectile.transparentColor == 10 &&
             sourceProjectile.flipFlags == 1 &&
             M11_GameView_CopyDm1ProjectileProjectedRgba((M11_GameViewState *)view,
                 sourceProjectileRgba, sizeof(sourceProjectileRgba), &sw, &sh) &&
-            sw == 22u && sh == 11u) {
+            sw == (nextFrame ? 18u : 22u) && sh == (nextFrame ? 9u : 11u)) {
             for (size_t i = 0; i < sw * sh * 4u; ++i)
                 checksum = (checksum ^ sourceProjectileRgba[i]) * 16777619u;
-            liveArrowProjectileTrial = checksum == 0x53944ed6u &&
+            liveArrowProjectileTrial = checksum == (nextFrame ? 0x32b06eefu : 0x53944ed6u) &&
                 M11_GameView_CopyDm1ModernStaticOwnership(
                     view, sourceStaticOwnership, sizeof(sourceStaticOwnership));
             liveArrowNextFrame = nextFrame;
@@ -4363,15 +4363,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     }
     if (!sourceProjectileReceipts && liveArrowProjectileTrial) {
         Dm1ModernPrimitive projectile;
-        Dm1ModernTexture texture = { sourceProjectileRgba, 22, 11, 22 * 4 };
+        Dm1ModernTexture texture = { sourceProjectileRgba, liveArrowNextFrame ? 18 : 22,
+            liveArrowNextFrame ? 9 : 11, (liveArrowNextFrame ? 18 : 22) * 4 };
         Dm1ModernCamera sourceCamera = {0};
         sourceCamera.x = 11.5f;
         sourceCamera.z = 5.5f;
         sourceCamera.yawRadians = 3.141592654f;
         sourceCamera.fieldOfViewRadians = 1.10f;
         if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
-                0.25f, liveArrowNextFrame ? 65 : 55,
-                75, 22, 11, 0, &texture, &projectile)) return 0;
+                0.25f, liveArrowNextFrame ? 67 : 55, liveArrowNextFrame ? 72 : 70,
+                liveArrowNextFrame ? 18 : 22, liveArrowNextFrame ? 9 : 11, 0, &texture, &projectile)) return 0;
         projectile.kind = DM1_MODERN_PROJECTILE;
         projectile.materialId = 15;
         for (int c = 0; c < 3; ++c) scene.materials[15].baseColor[c] = 1.0f;
