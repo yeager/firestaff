@@ -1,5 +1,6 @@
 #include "theron_dm1_shell.h"
 #include "theron_jp_font.h"
+#include "theron_v1_dungeon_handoff.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
 #include <stdio.h>
