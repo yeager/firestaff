@@ -39,6 +39,8 @@ The light row of ReDMCSB PANEL.C F0337 still sets the brightness.
 - **Locks and plates on side walls.** F0107 has a second, narrow graphic of each
   ornament for side walls, with only a few pixels. The carved stone hangs the
   front graphic there instead, turned with the wall (`turn_front_ornament`).
+- **Teleporters beside the party.** C703 and C705 cover the edge of the view.
+  The field stands on the side and on the front of its square.
 - **Ra doors.** The rays of G257 are strokes of light with a white middle.
 - **Wood.** Doors and stair rails keep the grain of G251 with the hue of oak.
 - Creatures, items and wall fittings stand in the same warm light.

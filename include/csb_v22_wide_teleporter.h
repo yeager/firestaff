@@ -21,6 +21,7 @@ typedef struct CSB_V22_WideTeleporters {
 
 /* F0172/F0113 admit only open, visible teleporters through D3.
  * Modern uses a centered world plane, matching the existing scene mesh.
+ * A square beside the party gets its side and its front instead.
  * Results are ordered far to near. D4 is outside the source field pass. */
 int csb_v22_wide_teleporters_build(const CSB_V22_WideCells *cells,
                                    CSB_V22_WideTeleporters *output);

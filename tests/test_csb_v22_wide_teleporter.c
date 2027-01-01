@@ -20,15 +20,18 @@ static int local(void)
         result.fields[0].position[0][2]!=-3 ||
         result.fields[1].position[0][0]!=-2.5f ||
         result.fields[2].position[0][2]!=0) return 0;
-    /* Beside the party the field covers the wall ahead (C703 and C705). */
+    /* Beside the party the field covers the side and the front of its square
+     * (C703 and C705). */
     cells.cells[2]=(CSB_V22_WideCell){0,-1,0,0,0xac};
     CSB_V22_WideThings things={0};
-    if (!csb_v22_wide_fields_build(&cells,&things,0,&result) || result.count!=4) return 0;
+    if (!csb_v22_wide_fields_build(&cells,&things,0,&result) || result.count!=5) return 0;
     int beside=0;
-    for (int i=0;i<result.count;++i)
-        if (result.fields[i].position[0][0]==-1.5f)
-            beside=result.fields[i].position[0][2]==-.49f;
-    if (!beside) return 0;
+    for (int i=0;i<result.count;++i) {
+        const float (*q)[3]=(const float (*)[3])result.fields[i].position;
+        if (q[0][0]==-.5f && q[1][0]==-.5f && q[0][2]==.5f && q[1][2]==-.5f) beside|=1;
+        if (q[0][0]==-1.5f && q[1][0]==-.5f && q[0][2]==.5f && q[1][2]==.5f) beside|=2;
+    }
+    if (beside!=3) return 0;
     cells.cells[2]=(CSB_V22_WideCell){1,0,0,0,0xa4};
     things.count=2;
     things.items[0].type=things.items[1].type=15;

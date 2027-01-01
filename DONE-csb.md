@@ -25970,3 +25970,11 @@ The stone locks and slots have even edges instead of broken white dashes
   creature (Amiga) or to find a route (Atari ST); drawing was not at fault. These runs
   were made before the Thieves' Eye change. Nobody has played these editions
   by hand in the 3D view.
+
+## Teleporter beside the party in Modern
+
+The field on D0L and D0R (ReDMCSB DUNVIEW.C F0125, F0126, zones C703 and C705)
+was one plane on the wall ahead. It now covers the side of its square that faces
+the party and the front (`csb_v22_wide_fields_build`). Looked at in seven views
+at 2560 x 720 and 896 x 544 on FM Towns. Software OpenGL only. Test:
+`csb_v22_wide_teleporter`.
