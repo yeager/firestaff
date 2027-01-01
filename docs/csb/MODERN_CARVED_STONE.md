@@ -48,6 +48,9 @@ The light row of ReDMCSB PANEL.C F0337 still sets the brightness.
 - **Wood.** Doors and stair rails keep the grain of G251 with the hue of oak.
 - Creatures, items and wall fittings stand in the same warm light.
 
+The ceiling has gentler relief than walls and floors, because the carried light
+almost grazes it. See "Ceiling" in `docs/dm1/modern_carved_stone.md`.
+
 ## Original bitmaps
 
 Wall and floor ornaments use the smooth shapes of DM1 Modern

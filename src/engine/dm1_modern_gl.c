@@ -778,7 +778,7 @@ static const char fragment_shader[]=
  "  if(roomPart==7){stoneSkin.rgb=vec3(0.40,0.45,0.27);stoneForm=vec4(0.0,0.0,0.36,1.0);}\n"
  /* Close surfaces add the plain rock at a finer scale. One level is enough
   * for this grain and avoids two anisotropic lookups on most of the view. */
- "  float close=1.0-smoothstep(1.4,3.4,place.far);\n"
+ "  float close=(1.0-smoothstep(1.4,3.4,place.far))*(place.kind==2?0.3:1.0);\n"
  "  if(close>0.0&&roomPart!=3&&roomPart<6){vec2 at=stoneUv.yx*5.0+vec2(0.37,0.11);\n"
  "   float fine=stoneLevel(place.gx*5.0,place.gy*5.0);\n"
  "   vec4 skin=textureLod(stoneMaps,vec3(at,6.0),fine);\n"
@@ -1137,6 +1137,8 @@ static const char fragment_shader[]=
  " n=normalize(n+vec3(n.z*slope.x,slope.y,-n.x*slope.x));}\n"
  " else if(bevel==255.0){vec3 bitangent=masonry?vec3(0,1,0):cross(n,tangent);\n"
  "  n=normalize(tangent*mapNormal.x+bitangent*mapNormal.y+n*mapNormal.z);}\n"
+ /* The lamp grazes the ceiling, where every pit would become a black speck. */
+ " if(carved&&place.kind==2){stoneForm.xy*=0.5;stoneOpen=mix(1.0,stoneOpen,0.7);}\n"
  " if(carved||framed)n=normalize(place.t*stoneForm.x+place.b*stoneForm.y+place.n*sqrt(max(0.04,1.0-dot(stoneForm.xy,stoneForm.xy))));\n"
  " vec3 l=normalize(lightDirection);vec3 keyColor=lightColor;\n"
  /* Floor items in a carved room take the carried light of the stone around
@@ -1325,7 +1327,7 @@ static const char fragment_shader[]=
   * here. A creature behind that wall casts no shadow on it. */
  "  if(meshShadows!=0&&pointIntensity>0.0&&(place.kind!=0||place.far-stoneBack>vDepth-0.8)){vec3 d=vWorldPosition-pointPosition;float far=length(d);\n"
  "   if(far>0.001&&far<16.0)seen=mix(0.25,1.0,meshVisibility(d/far,far));}\n"
- "  if(facing>0.0&&stoneFade>0.0)seen*=mix(1.0,0.12+0.88*stoneShadow(stoneUv,stoneTop,\n"
+ "  if(facing>0.0&&stoneFade>0.0)seen*=mix(1.0,(place.kind==2?0.55:0.12)+(place.kind==2?0.45:0.88)*stoneShadow(stoneUv,stoneTop,\n"
  "   vec3(dot(toLamp,place.t),dot(toLamp,place.b),dot(toLamp,place.n)),stoneLayer,stoneLevel(place.gx,place.gy)),stoneFade*smoothstep(0.05,0.30,dot(toLamp,place.n)));\n"
  "  if(roomPart>=0)seen*=roomLit(roomKind,roomHit.at,roomLamp);\n"
  "  else if(carved){float shade=fittingShadow(place,toLamp);seen*=shade;stoneOpen*=0.4+0.6*shade;}\n"

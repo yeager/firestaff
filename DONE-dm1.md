@@ -15152,3 +15152,10 @@ No measurable cost in a 3840 x 2160 view. When a door crosses the edge of the
 middle view, each new reflection draws the side bands again. The panel beside
 the view stands up to three source pixels higher than in the original graphic.
 Test: `dm1_modern_soft_pixels`.
+
+## Calmer stone ceiling
+
+The ceiling of DM1 and CSB Modern was covered with hard black specks close to
+the party. Its relief is now gentler; the joints remain. Compared before and
+after in three DM1 and three CSB views at 2560 x 720, in software OpenGL only.
+Tests: `dm1_modern_carved_stone_gl`, `csb_v22_carved_stone_gl`.

@@ -111,12 +111,14 @@
 "vec4 form=textureGrad(stoneMaps,vec3(uv,layer+1.0),gx,gy);"
 "form.xy=form.xy*2.0-1.0;open=form.w;"
 /* Close surfaces add the plain rock at a finer scale. */
-"float close=kind==3?0.0:1.0-smoothstep(1.4,3.4,far);"
+"float close=kind==3?0.0:(1.0-smoothstep(1.4,3.4,far))*(kind==2?0.3:1.0);"
 "if(close>0.0){vec2 p=uv.yx*5.0+vec2(0.37,0.11);"
 "float fine=stoneLevel(gx*5.0,gy*5.0);"
 "vec4 grain=textureLod(stoneMaps,vec3(p,6.0),fine),dent=textureLod(stoneMaps,vec3(p,7.0),fine);"
 "form.xy+=(dent.yx*2.0-1.0)*0.5*close;open*=mix(1.0,dent.w,0.5*close);"
 "skin.rgb*=mix(vec3(1.0),clamp(grain.rgb/0.80,0.5,1.3),0.6*close);}"
+/* The lamp grazes the ceiling, where every pit would become a black speck. */
+"if(kind==2){form.xy*=0.5;open=mix(1.0,open,0.7);}"
 "vec3 n=normalize(t*form.x+b*form.y+n0*sqrt(max(0.04,1.0-dot(form.xy,form.xy))));"
 /* Handrails: oak with growth rings along the rail. */
 "if(part==3){vec2 slow=vec2(0.5,0.12),fine=vec2(3.8,0.2);"
@@ -150,7 +152,7 @@
 "if(facing>0.0&&key_actor_shadows!=0&&actor_shadow_count>0&&side.y>0.85){"
 "uint bits=actor_shadow_count==32?0xffffffffu:((1u<<uint(actor_shadow_count))-1u);"
 "seen*=mix(0.25,1.0,body_visibility(stone_lamp,stone_pos,bits,0.045));}"
-"if(facing>0.0&&fade>0.0)seen*=mix(1.0,0.12+0.88*stoneShadow(uv,top,"
+"if(facing>0.0&&fade>0.0)seen*=mix(1.0,(kind==2?0.55:0.12)+(kind==2?0.45:0.88)*stoneShadow(uv,top,"
 "vec3(dot(to_lamp,t),dot(to_lamp,b),dot(to_lamp,n0)),layer,stoneLevel(gx,gy)),fade*smoothstep(0.05,0.30,dot(to_lamp,n0)));"
 "if(part>=0)seen*=roomLit(room_type,room.at,room_lamp);"
 "else if(kind==0&&stone_fitting_count>0&&side.y<0.5&&!shaft&&!above){float shade=stone_fitting_shadow(stone_pos,face);seen*=shade;open*=0.4+0.6*shade;}"

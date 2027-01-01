@@ -350,6 +350,13 @@ the wall was stretched over them as a dark strip. The software renderer can
 draw one brighter row at such an edge, because it shares texture gradients
 between neighbouring pixels.
 
+## Ceiling
+
+The carried light almost grazes the ceiling, so at full relief every small pit
+there is a black speck. The ceiling uses half the slope, 30 percent of the
+close grain, 70 percent of the enclosed shade and relief shadows that stop at
+55 percent. CSB uses the same numbers in `csb_v22_carved_stone_glsl.inc`.
+
 ## Cost
 
 Carved pixels skip the maps and lookups of the plain material. The number of
