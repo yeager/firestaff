@@ -340,6 +340,5 @@ static void dm2_runtime_recompute_light(DM2_V1_RuntimeState *rt)
     if (!game || !rt->c_light_map_descriptor.valid ||
         !rt->c_light_map_descriptor.dynamic_light) return;
     dm2_runtime_try_light_mode8(rt, game->party_x, game->party_y);
-    (void)dm2_runtime_recalc_dynamic_light(rt, rt->gdat_scene_source_word_mask,
-        rt->gdat_scene_rain, rt->gdat_scene_highest_light_level);
+    (void)dm2_runtime_recalc_dynamic_light(rt, rt->gdat_scene_rain, rt->gdat_scene_highest_light_level);
 }

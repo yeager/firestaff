@@ -138,8 +138,10 @@ int main(void) {
     uint8_t high_maximum = 180;
     memcpy(&hero.ability[DM2_ABILITY_DEXTERITY][DM2_MAX],
            &high_maximum, sizeof(high_maximum));
+    /* The DOS program divides by an arithmetic shift, so a negative quarter
+     * rounds down: -10, -7, -5, -3, -2. */
     dm2_v1_hero_2c1d_0300(&hero, DM2_ABILITY_DEXTERITY, -10);
-    assert((uint8_t)hero.ability[DM2_ABILITY_DEXTERITY][DM2_CUR] == 96);
+    assert((uint8_t)hero.ability[DM2_ABILITY_DEXTERITY][DM2_CUR] == 98);
 
     /* Small delta within 20 of max: no diminishing */
     dm2_v1_party_hero_init(&hero);

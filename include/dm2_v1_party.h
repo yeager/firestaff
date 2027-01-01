@@ -84,7 +84,7 @@ typedef struct {
     int16_t  food;                           /* @0x44 */
     int16_t  water;                          /* @0x46 */
     int16_t  poison;                         /* @0x48 */
-    int8_t   ability[DM2_NUM_ABILITIES][2];  /* @0x4A cur/max */
+    uint8_t  ability[DM2_NUM_ABILITIES][2];  /* @0x4A cur/max */
     int8_t   eability[DM2_NUM_ABILITIES];    /* @0x58 enhanced */
     int32_t  skill[5][4];                    /* @0x5F */
     int8_t   sbonus[5][4];                   /* @0xAF */

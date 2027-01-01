@@ -1,12 +1,63 @@
+## Weapon blows, the final fight and its end (2026-12)
+
+Measured against the running DOS program by a tick-by-tick comparison, then
+written anew here. A diagnostic version with the same rules agreed with the DOS
+game in every recorded case of the final fight on level 38: the party standing
+still, fighting, casting, dying, and five deaths of Dragoth, where the game ends
+in the same tick. The committed version has not been measured side by side yet.
+
+Weapon blows:
+
+- 0 to 15 points are drawn and added to the strength before the weight of the
+  weapon counts (`c_querydb.cpp:2254-2262`); every blow was too weak.
+- The skill level is the champion's level of that skill, not one raw entry.
+- Darkness makes blows miss. `v1e0286` in `CALC_PLAYER_ATTACK_DAMAGE`
+  (`c_hero.cpp:291`) is how dark the party sees it (`c_light.cpp:140-180`), not
+  the strength of the party.
+- Luck compares without a sign (`jbe`, `seta` at 0x1c97a5 and 0x1c97cb).
+- Creatures whose picture says so cannot be struck (`c_hero.cpp:254-272`), and
+  such a blow draws no numbers for luck or strength.
+- Half of the blows turn a creature round and nine of ten are noticed, whatever
+  the weapon (`c_hero.cpp:460`).
+- A hit with a poisoned weapon costs the stamina of a hit.
+
+Order inside a tick:
+
+- Repeated hand commands run after the tick counter moves on
+  (`startend.cpp:878`, `950-963`), hands rest at its end (`871`), and a repeat
+  no longer arms itself again (`c_engage.cpp:842`).
+- A spell that pushes or pulls a party in the middle of a step shoves it from
+  the square it is leaving (`c_moverec.cpp:295`, `c_move.cpp:1955-1968`).
+
+Creatures, missiles and light:
+
+- Creatures strike the party through a gate (`c_creature.cpp:1072-1086`), and a
+  missile that a gate sends back to its own square flies on
+  (`c_tim_proc.cpp:760-890`).
+- Level 38 has light and rain of its own; maps without word 0x68 had none. The
+  light follows a glowing thing that moves (`c_moverec.cpp:497-516`), the weather
+  of the new level on arrival, and light commands of items, also in saves.
+- Abilities above 127 are no longer negative.
+- The party can walk and strike until the final film. Firestaff locked it out
+  for 160 ticks after the last blow; the DOS program counts that lock down in
+  its waiting loop, in less than a millisecond (`c_creature.cpp:232`).
+
+The final fight was won twice without endless health, by an automatic player
+that clicks the real buttons. It is not a whole honest game: the party came from
+an original DOS save, was placed on level 38 by a tool, and about every 18 ticks
+the player kept the best of many tries, as if saving and loading again. Dragoth
+(2200 health) fell after 272 and 311 rounds with all four champions alive, and
+the game went on to the final film.
+
 ## Rain seen through an opening (2026-12)
 
 When it rains, the DOS program fills the opening of some floor pictures with
 rain before it draws their frame (`c_gui_vp.cpp:993-1053`, `4735-4767`; word 99
 of the picture). These are the cave mouths and arches on maps 11, 18, 19, 22,
 23, 24, 28, 31, 32, 34 and 43, so rain is now seen from inside them. The two
-random numbers this takes are drawn as in the source; the order of the two is a
-guess, since the source leaves it to the compiler. Seen on DOS screenshots of
-Firestaff, not yet compared with the original. Modern mode does not show it.
+random numbers this takes are drawn in the order of the DOS program (machine
+code at 0x1d1a8a). Seen on DOS screenshots of Firestaff, not yet compared with
+the original. Modern mode does not show it.
 
 ## Three last differences in how creatures think (2026-12)
 

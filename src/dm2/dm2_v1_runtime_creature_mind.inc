@@ -3511,7 +3511,7 @@ static int mind_eat(DM2_Mind *m)
     if ((draw & 7) == 0) {
         (void)mind_items(m, 0x81, m->x, m->y, m->x, m->y, -1, 6);
         mind_set_slot16(m, 0x0e, mind_pack(m->x, m->y, m->map));
-    } else if ((draw & 15) == 0) {
+    } else if ((mind_rand(m) & 15) == 0) { /* a second draw, m_19BA4 */
         mind_set_slot16(m, 0x0e, -1);
     }
     return DM2_MIND_NO;

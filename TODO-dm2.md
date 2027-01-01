@@ -26,9 +26,10 @@ The DOS viewport has been compared with the original program in an emulator
 (`DONE-dm2.md`, "Viewport compared with the original program"); the known
 differences are item 11. Most important first:
 
-1. Play the castle and the final fight without endless health. The route from
-   map 9 to the ending has only been walked with health, stamina, food and
-   water refilled, so the difficulty there is untried.
+1. Play the castle without endless health. The route from map 9 to level 38 has
+   only been walked with health, stamina, food and water refilled, so the
+   difficulty there is untried. The final fight itself has been won without
+   help (`DONE-dm2.md`, "Weapon blows, the final fight and its end").
 2. Play Macintosh, Amiga and FM Towns past the village. All three share the
    PC rules, interface and mouse table now (`DONE-dm2.md`, "The Macintosh,
    Amiga and FM Towns editions"), but only the first maps have been played
@@ -36,8 +37,10 @@ differences are item 11. Most important first:
    walking. FM Towns has its own puzzles on several levels.
    A scripted search from New Game reaches Dragoth's level in all three, with
    endless health and not by ordinary play.
-   `test_dm2_v1_mac_m11_new_game_real_media` still checks an older Macintosh
-   status panel layout and fails with retail media.
+   `test_dm2_v1_mac_m11_new_game_real_media` follows the shared panel layout
+   now, but its music check has not been run with the retail media.
+   598e8cdd1f added a Macintosh step between overlapping maps from CODE 15 at
+   0x2482, and dd17b1748a took it out again; which one is right is unverified.
 3. Play the French and JewelCase editions further. Only New Game, steps,
    the champion sheet, loading a late save and the closing movie were tried.
 4. Creatures that finish these commands in play have not been seen: jumping

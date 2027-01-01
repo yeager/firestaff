@@ -158,8 +158,13 @@ int dm2_v1_combat_attack_creature_source(
                 0x0fu) {
             resolved.rand_poison_resist_dir = dm2_v1_drops_randdir(rng);
         }
-        memset(&damage, 0, sizeof(damage));
-        (void)dm2_v1_calc_player_attack_damage_receipt(&resolved, &damage);
+        {
+            /* A poisoned hit costs the stamina of a hit as well. */
+            const int entered = damage.attack_damage_branch_entered;
+            memset(&damage, 0, sizeof(damage));
+            (void)dm2_v1_calc_player_attack_damage_receipt(&resolved, &damage);
+            damage.attack_damage_branch_entered = entered;
+        }
     }
     if (!damage.valid || damage.fail_closed) {
         if (out_damage) *out_damage = damage;
@@ -174,8 +179,10 @@ int dm2_v1_combat_attack_creature_source(
     if (out_damage) *out_damage = damage;
     return dm2_v1_caii_attack_creature(
         pool_set, dungeon, caii, queue, rng, map_id, game_tick,
-        request->creature_record, x, y, target_x, target_y, 0x200du,
-        request->power_base, damage.hit ? damage.final_damage : 0, receipt);
+        request->creature_record, x, y, target_x, target_y,
+        /* c_hero.cpp:460: half of the blows turn the creature round, and nine
+         * of ten are noticed, whatever the weapon. */
+        0x6002u, 0x5a, damage.hit ? damage.final_damage : 0, receipt);
 }
 
 int dm2_v1_calc_player_attack_damage_receipt(

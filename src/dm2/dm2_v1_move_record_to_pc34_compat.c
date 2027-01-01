@@ -99,6 +99,13 @@ void dm2_v1_move_record_notify(DM2_V1_RecordPoolSet *pool_set,
                      record, map, x, y, game_tick);
 }
 
+static DM2_V1_MoveRecordListener move_listener;
+
+void dm2_v1_move_record_set_listener(DM2_V1_MoveRecordListener listener)
+{
+    move_listener = listener;
+}
+
 int dm2_v1_move_record_to(
     DM2_V1_RecordPoolSet *pool_set,
     DM2_V1_DungeonData *dungeon,
@@ -151,6 +158,7 @@ int dm2_v1_move_record_to(
         return 1;
     }
 
+    if (dest_x >= 0 && move_listener) move_listener(record_handle, current_map);
     move_publish_tile_links(pool_set, dungeon, current_map, from_x, from_y);
     move_publish_tile_links(pool_set, dungeon, current_map, dest_x, dest_y);
 

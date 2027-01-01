@@ -258,7 +258,7 @@ int dm2_v1_runtime_update_weather_frame(
             dm2_v1_runtime_get_party_y(), frame.thunder_volume);
     if (frame.light_recalc_requests && rt->c_light_map_descriptor.dynamic_light)
         (void)dm2_runtime_recalc_dynamic_light(rt,
-            rt->gdat_scene_source_word_mask, rt->gdat_scene_rain,
+            rt->gdat_scene_rain,
             rt->gdat_scene_highest_light_level);
     if (out_slots)
         memcpy(out_slots, rt->weather_distant_slots,

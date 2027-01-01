@@ -84,6 +84,11 @@ void dm2_v1_move_record_notify(DM2_V1_RecordPoolSet *pool_set,
     DM2_V1_DungeonData *dungeon, DM2_V1_SourceTimerQueue *queue, int stage,
     uint16_t record, int map, int x, int y, uint32_t game_tick);
 
+/* The listener is told of every record that dm2_v1_move_record_to puts on a
+ * tile, after the move. NULL removes it. */
+typedef void (*DM2_V1_MoveRecordListener)(int16_t record, int map);
+void dm2_v1_move_record_set_listener(DM2_V1_MoveRecordListener listener);
+
 int dm2_v1_move_record_to(
     DM2_V1_RecordPoolSet *pool_set,
     DM2_V1_DungeonData *dungeon,

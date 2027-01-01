@@ -58961,11 +58961,6 @@ static M11_GameInputResult m11_handle_input(M11_GameViewState* state, M12_MenuIn
             input == M12_MENU_INPUT_BACK || input == M12_MENU_INPUT_ACCEPT ||
             input == M12_MENU_INPUT_ACTION);
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-        dm2_v1_runtime_input_locked() &&
-        !dm2_v1_runtime_all_heroes_defeated() &&
-        input != M12_MENU_INPUT_BACK)
-        return M11_GAME_INPUT_IGNORED;
-    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         dm2_v1_runtime_all_heroes_defeated()) {
         if (state->dm2DosFatalMenuActive == 1) {
             if (input == M12_MENU_INPUT_UP || input == M12_MENU_INPUT_DOWN) {
@@ -64081,10 +64076,6 @@ static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, i
         dm2_v1_runtime_game_ended())
         return m11_dm2_end_screen_input(state,
             (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0);
-    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-        dm2_v1_runtime_input_locked() &&
-        !dm2_v1_runtime_all_heroes_defeated())
-        return M11_GAME_INPUT_IGNORED;
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosFatalMenuActive == 1) {
         if (!(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34))

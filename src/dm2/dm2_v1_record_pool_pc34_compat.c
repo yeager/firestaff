@@ -1598,6 +1598,9 @@ int dm2_v1_record_pool_cut_from_list(DM2_V1_RecordPoolSet *set,
                 }
                 dm2_v1_pool_wr16(set, prev_addr, next);
             }
+            /* CUT_RECORD_FROM ends with *sourcep = OBJECT_END_MARKER. */
+            dm2_v1_pool_wr16(set, dm2_v1_record_pool_address_mut(set, record),
+                             DM2_V1_RECORD_HANDLE_END);
             return 1;
         }
         previous = cursor;

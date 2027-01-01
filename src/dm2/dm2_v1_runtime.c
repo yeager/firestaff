@@ -189,8 +189,8 @@ static void dm2_runtime_refresh_map_transition_context(
 static void dm2_runtime_try_light_mode8(
     DM2_V1_RuntimeState *rt, int x, int y);
 static int dm2_runtime_recalc_dynamic_light(
-    DM2_V1_RuntimeState *rt, uint32_t scene_mask,
-    uint32_t scene_rain, uint32_t highest_light_level);
+    DM2_V1_RuntimeState *rt, uint32_t scene_rain, uint32_t highest_light_level);
+static void dm2_runtime_glow_moved(int16_t handle, int map);
 static int dm2_runtime_attack_creature_at(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
     int map, int x, int y, int target_x, int target_y,
@@ -290,7 +290,6 @@ struct DM2_V1_RuntimeState {
     DM2_V1_RuntimeDefeatReceipt last_defeat;
     int source_all_heroes_defeated;
     int source_game_ended; /* actuator 0x12 fired */
-    int source_input_lock; /* v1e0526: ticks left while the last enemy falls */
     int source_weather_light_valid;
     /* c_startend.cpp/ddat.v1e0288: the one-based hero number excluded by
      * PROCESS_POISON.  This is transferred with the GAME_LOAD party owner. */
@@ -2600,8 +2599,7 @@ static void dm2_runtime_spell_recalc_light(void *context)
     if (rt->c_light_map_descriptor.valid &&
         rt->c_light_map_descriptor.dynamic_light &&
         !dm2_runtime_recalc_dynamic_light(
-            rt, rt->gdat_scene_source_word_mask,
-            rt->gdat_scene_rain, rt->gdat_scene_highest_light_level)) {
+            rt, rt->gdat_scene_rain, rt->gdat_scene_highest_light_level)) {
         light_ctx->failed = 1;
     }
 }
@@ -3366,6 +3364,9 @@ static void dm2_runtime_refresh_gdat_scene_control(DM2_V1_RuntimeState *rt)
     }
     scene_word_mask = rt->gdat_scene_control_present_mask;
     rt->gdat_scene_source_word_mask = scene_word_mask;
+    /* Word 0x67 is added to the light every time it is worked out again
+     * (RECALC_LIGHT_LEVEL), so it is kept with the others. */
+    rt->gdat_scene_rain = scene_rain;
     /* c_gui_vp.cpp::DM2_DISPLAY_VIEWPORT resolves the selected
      * GRAPHICSSET's ceiling/floor IMG3 pair before its light and wall
      * passes.  The control words above authenticate the map identity, but
@@ -3450,7 +3451,7 @@ static void dm2_runtime_refresh_gdat_scene_control(DM2_V1_RuntimeState *rt)
             dm2_runtime_try_light_mode8(rt, game->party_x, game->party_y);
         }
         (void)dm2_runtime_recalc_dynamic_light(
-            rt, scene_word_mask, scene_rain, highest_light_level);
+            rt, scene_rain, highest_light_level);
     }
     /* c_weather.cpp consumes the active MapGraphicsStyle after GRAPHICSSET
      * control resolution. Preserve the verified environment image/palette
@@ -3666,6 +3667,19 @@ static void dm2_runtime_refresh_source_weather_zone(DM2_V1_RuntimeState *rt)
     rt->weather_chain.zone_index = zone <= DM2_V1_UPDATE_WEATHER_MAX_ZONE
         ? (int16_t)zone : -1;
     dm2_runtime_refresh_weather_gates(rt, loader);
+    /* LOAD_LOCALLEVEL_DYN runs UPDATE_WEATHER(0) and only then asks for the
+     * light (c_loadlevel.cpp:1079-1081), so the daylight counts from the new
+     * level's own weather and not from the one that was left. */
+    if (rt->weather_chain.zone_index >= 0)
+        rt->weather_chain.weather_allowed = (int8_t)
+            dm2_v1_update_weather_table1d6b76[
+                4 * rt->weather_chain.zone_index +
+                DM2_V1_UPDATE_WEATHER_FLAG_BASE];
+    if (rt->c_light_map_descriptor.valid &&
+        rt->c_light_map_descriptor.dynamic_light)
+        (void)dm2_runtime_recalc_dynamic_light(
+            rt, rt->gdat_scene_rain,
+            rt->gdat_scene_highest_light_level);
 }
 
 static void dm2_runtime_refresh_map_transition_context(DM2_V1_RuntimeState *rt)
@@ -4897,6 +4911,7 @@ static void dm2_runtime_refresh_g1_map0_teleporter_transition(
 static void dm2_runtime_bind_caii_source_providers(void);
 
 void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
+    dm2_v1_move_record_set_listener(dm2_runtime_glow_moved);
     dm2_runtime_bind_caii_source_providers();
     dm2_v1_gdat_scene_m11_command_plan_free(
         &g_dm2_runtime.gdat_scene_material_plan);
@@ -5949,6 +5964,9 @@ static int dm2_runtime_spell_make_potion(
     return 1;
 }
 
+static int dm2_runtime_hero_ability(DM2_V1_RuntimeState *rt,
+                                    const DM2_V1_Hero *hero, int ability);
+
 /* SKWINSPX/v5/skevents.cpp:2330 queries the skill indexed by
  * SPELL_DEF byte 5. Ability 3 is wisdom and serves a different purpose. */
 static int dm2_runtime_spell_skill_level(const DM2_V1_RuntimeState *rt,
@@ -6668,7 +6686,6 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     memset(&rt->last_defeat, 0, sizeof(rt->last_defeat));
     rt->source_all_heroes_defeated = 0;
     rt->source_game_ended = 0;
-    rt->source_input_lock = 0;
     dm2_runtime_mind_reset();
     memset(rt->source_command_hand, 0, sizeof(rt->source_command_hand));
     for (int hero = 0; hero < DM2_MAX_HEROES; ++hero) {
@@ -9803,7 +9820,7 @@ static int dm2_runtime_ccm_luck(void *context, int16_t index, int16_t input)
     bit = dm2_v1_drops_randbit(rng);
     if (bit) {
         roll100 = (int16_t)dm2_v1_drops_rand16(rng, 100u);
-        shortcut = roll100 > input;
+        shortcut = (uint16_t)roll100 > (uint16_t)input;
     }
     if (!shortcut) {
         /* Source aura IDs 3..6 map to abilities 1..4. Luck (0)
@@ -9876,7 +9893,7 @@ static void dm2_runtime_ccm_noise(void *context, int16_t index, uint8_t type,
     DM2_V1_RuntimeState *rt = goal->runtime;
     (void)index;
     if (!rt->sound_queue_ready) return;
-    env.current_map = (int16_t)rt->dungeon_level;
+    env.current_map = (int16_t)goal->map;
     env.gate_map_a = rt->sound_env.gate_map_a;
     env.gate_map_b = rt->sound_env.gate_map_b;
     env.half_volume = rt->source_sleeping;
@@ -9928,7 +9945,7 @@ static int16_t dm2_runtime_ccm_creature_attacks_player(void *context,
                                         (int16_t)creature_record);
     if (!dungeon || !record ||
         !dm2_v1_dungeon_c_light_map_descriptor_receipt(
-            dungeon, game->current_level, &map_descriptor) ||
+            dungeon, goal->map, &map_descriptor) ||
         !map_descriptor.valid) return 0;
     /* SKULLWIN/c_map.cpp:342-344 selects v1e03c0 from the map
      * descriptor array. c_creature.cpp:679 reads its word at 0x0c,
@@ -10092,6 +10109,37 @@ static int16_t dm2_runtime_ccm_attack_creature(void *context, int16_t x,
                                                      &receipt);
 }
 
+/* MOVE_RECORD_TO asks for a new light walk when a thing that glows is moved on
+ * the party's level (c_moverec.cpp:497-516). */
+static void dm2_runtime_glow_moved(int16_t handle, int map)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_AssetLoader *loader =
+        rt->boot ? dm2_v1_boot_asset_loader(rt->boot) : NULL;
+    const uint8_t *record = dm2_v1_record_pool_address(&rt->record_pools,
+                                                       handle);
+    uint16_t glow = 0u;
+    uint8_t cls1 = 0u, cls2 = 0u;
+    if (!loader || !record || map != rt->dungeon_level) return;
+    if (dm2_v1_record_handle_pool(handle) == 4) {
+        cls1 = 15u;
+        cls2 = record[4];
+    } else {
+        DM2_V1_SkprojectQueryCls1Receipt a;
+        DM2_V1_SkprojectQueryCls2Receipt b;
+        memset(&a, 0, sizeof(a));
+        memset(&b, 0, sizeof(b));
+        if (!dm2_v1_skproject_query_cls1_from_record_ex(
+                (uint16_t)handle, &rt->record_pools, &cls1, &a) || !a.valid ||
+            !dm2_v1_skproject_query_cls2_from_record(
+                (uint16_t)handle, &rt->record_pools, &cls2, &b) || !b.valid)
+            return;
+    }
+    (void)dm2_v1_query_gdat_entry_data_index(
+        loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0xf8, &glow);
+    if (glow != 0u) rt->light_check_pending = 1;
+}
+
 static int32_t dm2_runtime_ccm_attack_party(
     DM2_RuntimeCcmGoalContext *goal, uint8_t *slot, uint8_t command,
     uint16_t creature_type)
@@ -10130,9 +10178,18 @@ static int32_t dm2_runtime_ccm_attack_party(
     state.party_x = (int16_t)(slot[0x18] & 0x1fu);
     state.party_y = (int16_t)(((slot[0x18] | (slot[0x19] << 8)) >> 5) & 0x1f);
     state.current_map = (int16_t)goal->map;
-    state.party_map = goal->map == game->current_level &&
-        state.party_x == game->party_x && state.party_y == game->party_y
-        ? (int16_t)goal->map : (int16_t)-1;
+    {
+        /* A blow through a gate reaches the party beside its other side
+         * (v1e08d4/d6/d8, DM2_1c9a_0648; c_creature.cpp:1072-1086). */
+        const DM2_RuntimePartyPlace behind =
+            dm2_runtime_party_behind_gate(goal->runtime);
+        const int gate = goal->map == behind.map;
+        const int px = gate ? behind.x : game->party_x;
+        const int py = gate ? behind.y : game->party_y;
+        state.party_map = (gate || goal->map == game->current_level) &&
+            state.party_x == px && state.party_y == py
+            ? (int16_t)goal->map : (int16_t)-1;
+    }
     state.heros_in_party = goal->runtime->source_party.heros_in_party;
     for (int i = 0; i < DM2_MAX_HEROES; ++i) {
         state.hero_hp[i] = goal->runtime->source_party.hero[i].curHP;
@@ -10895,7 +10952,9 @@ static int dm2_runtime_wound_creature(
              * at it from at most two tiles away. */
             if (!gs || !dm2_runtime_party_watches(rt, gs, map, x, y))
                 return 1;
-            rt->source_input_lock = 0xa0; /* c_creature.cpp:232 */
+            /* v1e0526 = 0xa0 (c_creature.cpp:232) is counted down by the
+             * waiting loop, not per tick, and is gone within a millisecond:
+             * the player goes on until the film. */
         }
         (void)dm2_v1_caii_ai_13e4_0360(
             &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue, map,
@@ -11671,6 +11730,10 @@ static void dm2_runtime_note_creature_move(
     DM2_V1_RuntimeCreatureMovementReceipt *movement =
         &rt->last_creature_movement;
     if (!record) return;
+    if (from_map != to_map) {
+        dm2_runtime_glow_moved(handle, from_map);
+        dm2_runtime_glow_moved(handle, to_map);
+    }
     memset(movement, 0, sizeof(*movement));
     movement->sequence = ++rt->creature_movement_sequence;
     movement->game_tick = (uint32_t)rt->tick_count;
@@ -15974,8 +16037,7 @@ static int dm2_runtime_light_timer(
      * Refresh the source-derived render receipt without rebuilding unrelated
      * scene owners. An unprovable recalculation must not retain stale light. */
     if (rt->c_light_map_descriptor.dynamic_light &&
-        !dm2_runtime_recalc_dynamic_light(rt, rt->gdat_scene_source_word_mask,
-            rt->gdat_scene_rain, rt->gdat_scene_highest_light_level))
+        !dm2_runtime_recalc_dynamic_light(rt, rt->gdat_scene_rain, rt->gdat_scene_highest_light_level))
         memset(&rt->c_light_receipt, 0, sizeof(rt->c_light_receipt));
     return 1;
 }
@@ -17576,7 +17638,7 @@ static int dm2_runtime_step_missile_timer(
     uint8_t *raw_backup = NULL;
     uint8_t *record;
     uint8_t *dungeon_record;
-    int map, start_map, x, y, size_dungeon = 0;
+    int map, start_map, teleported = 0, x, y, size_dungeon = 0;
     int16_t missile;
     uint16_t packed_b, energy_step;
     int spent = 0;
@@ -17971,10 +18033,18 @@ static int dm2_runtime_step_missile_timer(
                 next_x = x;
                 next_y = y;
                 if (teleporter_route > 0) {
-                    if (!dm2_runtime_move_record_between_tiles(
-                            &rt->record_pools, dungeon, map, x, y,
-                            teleporter_map, teleporter_x, teleporter_y,
-                            missile, teleporter_missile))
+                    teleported = 1;
+                    /* A teleporter may send it back to where it came from:
+                     * then it goes to the end of the same list. */
+                    if (teleporter_map == map && teleporter_x == x &&
+                        teleporter_y == y
+                            ? !dm2_runtime_missile_reorient_on_tile(
+                                  &rt->record_pools, dungeon, map, x, y,
+                                  missile, teleporter_missile)
+                            : !dm2_runtime_move_record_between_tiles(
+                                  &rt->record_pools, dungeon, map, x, y,
+                                  teleporter_map, teleporter_x, teleporter_y,
+                                  missile, teleporter_missile))
                         goto missile_rollback;
                     map = teleporter_map;
                     next_x = teleporter_x;
@@ -18026,7 +18096,8 @@ static int dm2_runtime_step_missile_timer(
                 ((uint32_t)(map & 0xff) << 24) |
                 ((tick + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
             /* The creatures ahead are warned first. */
-            if (next_x != x || next_y != y || map != start_map)
+            if (teleported || next_x != x || next_y != y ||
+                map != start_map)
                 dm2_runtime_missile_warn_ahead(rt, dungeon, map, next_x,
                                                next_y, move_dir);
             if (!dm2_runtime_requeue_missile(rt, dungeon, missile, &continuation))
@@ -18289,7 +18360,7 @@ static int dm2_runtime_player_defeated(DM2_V1_RuntimeState *rt, int hero_index)
     dm2_runtime_set_source_light(rt, (int16_t)(rt->source_light_level + light_delta));
     if (light_recalc_pending && rt->c_light_map_descriptor.dynamic_light &&
         !dm2_runtime_recalc_dynamic_light(
-            rt, rt->gdat_scene_source_word_mask, rt->gdat_scene_rain,
+            rt, rt->gdat_scene_rain,
             rt->gdat_scene_highest_light_level)) goto rollback;
 
     hero->curHP = 0;
@@ -18429,7 +18500,7 @@ static void dm2_runtime_burn_recalc(void *context)
     if (rt->c_light_map_descriptor.valid &&
         rt->c_light_map_descriptor.dynamic_light)
         (void)dm2_runtime_recalc_dynamic_light(
-            rt, rt->gdat_scene_source_word_mask, rt->gdat_scene_rain,
+            rt, rt->gdat_scene_rain,
             rt->gdat_scene_highest_light_level);
 }
 
@@ -18593,6 +18664,14 @@ static void dm2_runtime_tick(void) {
     DM2_V1_TimerDispatcher dispatcher;
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
 
+    /* DM2_2759_12e6 runs after the player's input and after the tick counter
+     * has moved on (SKULLWIN/startend.cpp:878, 950-963): behind the sounds,
+     * damage and champion statistics of the tick before. */
+    if (rt->boot && rt->boot->source_game_load_session_ready &&
+        !rt->source_all_heroes_defeated && !rt->source_game_ended) {
+        (void)dm2_v1_runtime_begin_player_turn();
+        dm2_runtime_repeat_hand_commands(rt);
+    }
     dm2_v1_runtime_end_player_turn();
 
 
@@ -18608,7 +18687,6 @@ static void dm2_runtime_tick(void) {
     (void)dm2_v1_dungeon_release_empty_tiles(
         (DM2_V1_DungeonData *)rt->boot->dungeon_data);
     dm2_runtime_level_arrival(rt);
-    if (rt->source_input_lock > 0) --rt->source_input_lock;
     rt->tick_count++;
 
     /* SKW_2e62_0cfa(true) calls SKW_UPDATE_RIGHT_PANEL once per
@@ -18652,8 +18730,6 @@ static void dm2_runtime_tick(void) {
      * together with the low byte: once every 512 ticks. */
     if (((uint32_t)rt->tick_count & 0x1ffu) == 0u)
         dm2_runtime_burn_lighting_items(rt);
-
-    dm2_runtime_tick_hand_cooldowns(rt);
 
     /* startend.cpp's source tick decrements these two restored c_move
      * globals before it polls input (lines 890-900).  They are independent
@@ -18821,18 +18897,21 @@ static void dm2_runtime_tick(void) {
      * processing and before drawing the player viewport; DOS/SKULLWIN use
      * ddat.v1e0390. Wall/floor ornate animators and trickwall timers publish
      * the matching player-map request above. */
-    if (rt->light_check_pending) {
-        rt->light_check_pending = 0;
-        dm2_runtime_refresh_gdat_scene_control(rt);
-    } else if (rt->boot->dm2_state) {
+    {
         /* MOVE_RECORD_TO asks for the same check whenever the party moves,
-         * skdungn.cpp:2570. Turning on the spot does not. */
+         * skdungn.cpp:2570. Turning on the spot does not. A check made for
+         * another reason counts for the square it was made on, or a step
+         * there and back again would go unseen. */
         const DM2_V1_GameState *game =
             (const DM2_V1_GameState *)rt->boot->dm2_state;
-        const int pose = (game->current_level << 10) | (game->party_x << 5) |
-            game->party_y;
-        if (pose != rt->light_pose) {
-            rt->light_pose = pose;
+        const int pose = game ? (game->current_level << 10) |
+            (game->party_x << 5) | game->party_y : rt->light_pose;
+        const int moved = pose != rt->light_pose;
+        rt->light_pose = pose;
+        if (rt->light_check_pending) {
+            rt->light_check_pending = 0;
+            dm2_runtime_refresh_gdat_scene_control(rt);
+        } else if (moved) {
             dm2_runtime_recompute_light(rt);
         }
     }
@@ -18850,12 +18929,6 @@ static void dm2_runtime_tick(void) {
         if (rt->weather_chain_started)
             (void)dm2_v1_runtime_update_weather_frame(NULL, NULL);
     }
-
-    /* SKWINDOS/dm2byf.cpp::SKW_2759_12e6 and
-     * SKWINSPX/src/v5/startend.cpp::DM2_2759_12e6 run after the event loop
-     * and immediately before source sound flushing. Keep command-generated
-     * noise in this tick's queue so the following DM2_SOUND8 drain owns it. */
-    dm2_runtime_repeat_hand_commands(rt);
 
     /* Drain sound queue — DM2_SOUND8 (c_sound.cpp:633-647).
      * Timer handlers (0x15, 0x5A), actuator events, and repeated hand
@@ -18877,6 +18950,11 @@ static void dm2_runtime_tick(void) {
     }
     if (((uint32_t)rt->tick_count & (rt->source_sleeping ? 15u : 63u)) == 0)
         dm2_runtime_update_mana_tick(rt);
+
+    /* The hands rest after that (startend.cpp:871-872): blows of this tick
+     * still meet the guard of a hand that gets ready in it, and a champion
+     * who has just died keeps the command and the guard. */
+    dm2_runtime_tick_hand_cooldowns(rt);
 
     /* CDDA flush: push queued FM Towns PCM to the SDL3 audio stream */
     {
@@ -28629,7 +28707,8 @@ static void dm2_runtime_take_creature_push(DM2_V1_RuntimeState *rt)
     if (alive == 0 || (force < 0xfe && force <= load / alive + 40)) return;
     /* PERFORM_MOVE lets a step forward or back wait half the walk delay
      * (c_move.cpp:264-300). */
-    if (((dir - dm2_v1_runtime_get_party_dir()) & 1) == 0 &&
+    if (rt->pushed_step_wait <= 0 && /* a step already waiting goes on, :264 */
+        ((dir - dm2_v1_runtime_get_party_dir()) & 1) == 0 &&
         rt->source_movement_valid &&
         dm2_runtime_source_party_walk_delay(rt, &delay, weight) && delay > 1) {
         rt->pushed_step_dir = dir;
@@ -28648,10 +28727,17 @@ static int dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt)
     int left;
     if (!rt) return 0;
     dm2_runtime_take_creature_push(rt);
-    if (rt->pushed_step_wait <= 0 || --rt->pushed_step_wait != 0) return 0;
+    if (rt->pushed_step_wait <= 0) return 0;
+    if (rt->pushed_step_wait > 1) {
+        --rt->pushed_step_wait;
+        return 0;
+    }
     left = rt->dungeon_level;
     rt->last_step_used_gate = 0;
+    /* The count is still one inside PERFORM_MOVE (startend.cpp:833-837), so a
+     * shove on the way goes at once. */
     (void)dm2_runtime_move_internal(rt->pushed_step_dir, 0, 1, 0, NULL);
+    rt->pushed_step_wait = 0;
     /* A gate loads its level inside PERFORM_MOVE instead. */
     return rt->dungeon_level != left && !rt->last_step_used_gate;
 }
@@ -28734,7 +28820,8 @@ static int dm2_runtime_push_pull_lift(
 /* A missile in the quarter of a champion strikes. Returns 1 when one did; the
  * chain has changed then. */
 static int dm2_runtime_missile_strikes_party(DM2_V1_RuntimeState *rt, int map,
-                                             int x, int y, const int who[4])
+                                             int x, int y, const int who[4],
+                                             int from_x, int from_y)
 {
     DM2_V1_DungeonData *dungeon =
         (DM2_V1_DungeonData *)rt->boot->dungeon_data;
@@ -28747,9 +28834,16 @@ static int dm2_runtime_missile_strikes_party(DM2_V1_RuntimeState *rt, int map,
         if (dm2_v1_record_handle_pool(at) == 14 && who[cell]) {
             const uint16_t slot =
                 dm2_runtime_missile_rd16(&rt->record_pools, record + 6);
+            const uint16_t object =
+                dm2_runtime_missile_rd16(&rt->record_pools, record + 2);
+            const int force = record[4];
+            int flight = 0;
             size_t i = 0;
             while (i < rt->timer_queue.count &&
                    rt->timer_queue.source_indices[i] != slot) ++i;
+            if (i < rt->timer_queue.count)
+                flight = ((uint16_t)rt->timer_queue.timers[i].value_b >> 10) &
+                    3;
             if (i < rt->timer_queue.count &&
                 rt->timer_queue.timers[i].type != 0x1du &&
                 dm2_runtime_missile_hit_champion(
@@ -28760,6 +28854,15 @@ static int dm2_runtime_missile_strikes_party(DM2_V1_RuntimeState *rt, int map,
                     DM2_V1_RECORD_HANDLE_NULL, 1)) {
                 (void)dm2_v1_source_timer_cancel_source_index(
                     &rt->timer_queue, slot);
+                /* c_move.cpp:1955-1968: a push or pull spell shoves the party
+                 * from the square it is about to leave, inside its step. */
+                if ((object == 0xff89u || object == 0xff8au) && force != 0) {
+                    dm2_runtime_missile_shove(
+                        rt, dungeon, map, from_x, from_y,
+                        object == 0xff89u ? flight : (flight + 2) & 3,
+                        force > 0xfe ? 0xfe : force < 0x28 ? 0x28 : force);
+                    dm2_runtime_take_creature_push(rt);
+                }
                 return 1;
             }
         }
@@ -28795,9 +28898,11 @@ static void dm2_runtime_party_meets_missiles(DM2_V1_RuntimeState *rt, int map,
         if (!leave[front]) leave[front] = leave[(front + 3) & 3];
         if (!leave[other]) leave[other] = leave[(other + 1) & 3];
     }
-    while (dm2_runtime_missile_strikes_party(rt, map, from_x, from_y, leave)) {}
+    while (dm2_runtime_missile_strikes_party(rt, map, from_x, from_y, leave,
+                                             from_x, from_y)) {}
     while (enters &&
-           dm2_runtime_missile_strikes_party(rt, map, to_x, to_y, enter)) {}
+           dm2_runtime_missile_strikes_party(rt, map, to_x, to_y, enter,
+                                             from_x, from_y)) {}
 }
 
 static int dm2_runtime_move_internal(int dir, int commit_facing,
@@ -34832,13 +34937,6 @@ int dm2_v1_runtime_all_heroes_defeated(void)
         g_dm2_runtime.source_all_heroes_defeated;
 }
 
-/* c_input.cpp:308 and 910: no command is taken for 0xa0 ticks after the last
- * enemy got its death blow. */
-int dm2_v1_runtime_input_locked(void)
-{
-    return g_dm2_runtime.source_input_lock > 0;
-}
-
 int dm2_v1_runtime_game_ended(void)
 {
     return g_dm2_runtime.source_game_ended;
@@ -36493,8 +36591,7 @@ static void dm2_runtime_light_set_level(void *context, int16_t level)
 }
 
 static int dm2_runtime_recalc_dynamic_light(
-    DM2_V1_RuntimeState *rt, uint32_t scene_mask,
-    uint32_t scene_rain, uint32_t highest_light_level)
+    DM2_V1_RuntimeState *rt, uint32_t scene_rain, uint32_t highest_light_level)
 {
     DM2_V1_RecalcLightLevelCallbacks callbacks;
     DM2_V1_CLightSourceState source;
@@ -36512,9 +36609,8 @@ static int dm2_runtime_recalc_dynamic_light(
         !rt->source_weather_light_valid ||
         rt->source_party.heros_in_party < 0 ||
         rt->source_party.heros_in_party > DM2_MAX_HEROES ||
-        /* GRAPHICSSET 0x67 may be absent: source type-11 lookup returns
-         * zero for that entry. 0x68 is present on these admitted maps. */
-        (scene_mask & (1u << 4)) == 0u ||
+        /* GRAPHICSSET 0x67 and 0x68 may be absent: the source's type-11
+         * lookup returns zero for them (0x68 on level 38). */
         scene_rain > UINT16_MAX || highest_light_level > UINT16_MAX ||
         !dm2_v1_1c9a_light_visibility_level_inputs(
             &rt->c_light_visibility, rt->dungeon_level,
@@ -36850,7 +36946,6 @@ static int dm2_runtime_attack_creature_at(
     int slot;
     int16_t field;
     uint16_t dbspec_word[16] = {0};
-    int skill;
     int have_wield_power;
     int have_wield_flags;
     int16_t wield_variant_field = 0;
@@ -36902,6 +36997,10 @@ static int dm2_runtime_attack_creature_at(
     request.hero_index = rt->source_party.curacthero - 1;
     request.hero_hp = hero->curHP;
     request.creature_defense = ai->Defense;
+    /* c_hero.cpp:254-272: nothing strikes a creature while its picture says
+     * so (DM2_1c9a_0958), as for one whose defence is 0xff. */
+    if (dm2_runtime_creature_untouchable(rt, record, ai))
+        request.creature_defense = 0xff;
     request.creature_armor = ai->ArmorClass;
     request.creature_ai_flags = ai->w0AIFlags;
     if (!dm2_runtime_query_cmd_field(
@@ -36995,7 +37094,6 @@ static int dm2_runtime_attack_creature_at(
      * stores the sixteen learned entries in groups 1..4; the aggregate row
      * is not the level source for attack-strength calculation. */
     if (request.skill_type < 0 || request.skill_type >= 20) return 0;
-    skill = request.skill_type / 4 + 1;
     /* COMPUTE_PLAYER_ATTACK_OR_THROW_STRENGTH consumes words 1, 5, 8 and 9;
      * CALC_PLAYER_ATTACK_DAMAGE separately reads word 13 for poison. Other
      * DB5 words remain optional and must not reject a valid WIELD. */
@@ -37006,19 +37104,9 @@ static int dm2_runtime_attack_creature_at(
             item, (uint8_t)word, &dbspec, rt);
         dbspec_word[word] = (uint16_t)value;
     }
-    /* c_hero.cpp indexes the sixteen learned skills as group 1..4, then
-     * stores each level as 0x40 << level.  CMDSTR field 0 is that flat
-     * learned-skill index; the aggregate skill[0] row is only for UI and
-     * must not be passed as a level. */
-    {
-        int32_t encoded = hero->skill[skill][request.skill_type % 4];
-        int level = 0;
-        while (encoded >= 0x40 && level < 31) {
-            encoded >>= 1;
-            ++level;
-        }
-        request.hero_skill_level = (int16_t)level;
-    }
+    /* DM2_QUERY_PLAYER_SKILL_LV(hero, skill, 1). */
+    request.hero_skill_level = (int16_t)dm2_runtime_spell_skill_level(
+        rt, hero, request.skill_type);
     g_dm2_last_wield_attack.hero_skill_level = request.hero_skill_level;
     request.bodyflag = (uint8_t)hero->bodyflag;
     request.item_weight = dbspec_word[1];
@@ -37027,80 +37115,19 @@ static int dm2_runtime_attack_creature_at(
     request.dbspec_word9 = dbspec_word[9];
     request.dbspec_word13 = dbspec_word[13];
     request.hero_max_load = (uint16_t)dm2_v1_hero_get_max_load_raw(hero, 0);
-    /* c_querydb.cpp:2237-2378 first builds RG3 (ability + load + skill and
-     * DBSPEC bonuses), then passes that value to c_hero::get_stamina_adj.
-     * Passing the raw ability here silently discarded every weapon/skill
-     * contribution and made authentic WIELD damage collapse to zero. */
-    {
-        int32_t pre_strength = (int32_t)request.hero_ability +
-                               (int32_t)request.item_weight - 12;
-        uint16_t quarter_load = (uint16_t)(request.hero_max_load >> 4);
-        if (request.item_weight > quarter_load) {
-            uint16_t excess = (uint16_t)(request.item_weight - quarter_load);
-            uint16_t threshold = (uint16_t)(((quarter_load - 12u) / 2u) +
-                                            quarter_load);
-            pre_strength -= (int32_t)(excess / 2u);
-            if (request.item_weight > threshold)
-                pre_strength -= 2 * (int32_t)(request.item_weight - threshold);
-        }
-        if (request.skill_type >= 0) {
-            pre_strength += 2 * (int32_t)request.hero_skill_level;
-            if (request.skill_type == 0 ||
-                (request.skill_type >= 4 && request.skill_type <= 7) ||
-                request.skill_type == 9)
-                pre_strength += (int32_t)request.dbspec_word8;
-            else if (request.skill_type == 1 ||
-                     (request.skill_type >= 10 && request.skill_type <= 11)) {
-                uint16_t bonus = request.dbspec_word9;
-                if (bonus != 0) {
-                    int word5_8000 = (request.dbspec_word5 & 0x8000u) != 0;
-                    if ((!word5_8000 && request.skill_type == 11) ||
-                        (word5_8000 && request.skill_type != 11))
-                        bonus = 0;
-                }
-                pre_strength += (int32_t)bonus;
-            }
-        }
-        if (pre_strength > INT16_MAX) pre_strength = INT16_MAX;
-        if (pre_strength < INT16_MIN) pre_strength = INT16_MIN;
-        request.stamina_adj = dm2_v1_hero_get_stamina_adj_raw(
-            hero, (int16_t)pre_strength);
-    }
     request.creature_skill_exp_factor = (uint8_t)((ai->w22 >> 8) & 0x0fu);
     /* DM2_CALC_PLAYER_ATTACK_DAMAGE receives a map descriptor difficulty
-     * and ddat.v1e0286 party power, not the current map ordinal.  Both are
-     * derivable from the already authenticated source state: the map
-     * descriptor is retained by the runtime handoff and c_ai.cpp's party
-     * power helper consumes the four aggregate skill records of each hero.
-     * Keeping this derivation here prevents the combat receipt from
-     * silently substituting host/session metadata for game data. */
-    {
-        DM2_V1_PartySkillData party_skills;
-        memset(&party_skills, 0, sizeof(party_skills));
-        party_skills.heroes_in_party = rt->source_party.heros_in_party;
-        for (int hero_index = 0;
-             hero_index < party_skills.heroes_in_party &&
-             hero_index < DM2_V1_MAX_HEROES;
-             ++hero_index) {
-            for (int skill_index = 0; skill_index < DM2_V1_SKILLS_PER_HERO;
-                 ++skill_index) {
-                int32_t source_skill =
-                    rt->source_party.hero[hero_index].skill[0][skill_index];
-                if (source_skill < 0) source_skill = 0;
-                if (source_skill > UINT16_MAX) source_skill = UINT16_MAX;
-                party_skills.skill[hero_index][skill_index] =
-                    (uint16_t)source_skill;
-            }
-        }
-        request.map_difficulty = rt->c_light_map_descriptor.valid
-            ? (int16_t)rt->c_light_map_descriptor.difficulty : 0;
-        request.party_power_level =
-            (int16_t)dm2_v1_compute_party_power_level(&party_skills);
-    }
+     * and ddat.v1e0286, not the current map ordinal. The latter is how dark
+     * the party sees it, 0 to 5 (c_hero.cpp:291, c_light.cpp:140-180), so
+     * blows miss more often in the dark. */
+    request.map_difficulty = rt->c_light_map_descriptor.valid
+        ? (int16_t)rt->c_light_map_descriptor.difficulty : 0;
+    request.party_power_level = rt->c_light_receipt.valid
+        ? (int16_t)rt->c_light_receipt.light_level : 0;
     /* c_hero.cpp::CALC_PLAYER_ATTACK_DAMAGE enters the luck gate only
      * after the dexterity comparison fails. Its RANDDIR()==0 branch admits
      * the hit; otherwise use_luck may admit it and mutate current luck. */
-    {
+    if (hit_roll_allowed) {
         int32_t def_val =
             (2 * (int32_t)request.map_difficulty +
              (int32_t)request.creature_defense +
@@ -37120,7 +37147,7 @@ static int dm2_runtime_attack_creature_at(
                 if (randbit != 0) {
                     rand16_100 = (int16_t)dm2_v1_drops_rand16(
                         &rt->session_rng, 100u);
-                    shortcut = rand16_100 > input;
+                    shortcut = (uint16_t)rand16_100 > (uint16_t)input;
                 }
                 if (!shortcut) {
                     if (hero->ench_power != 0 && hero->ench_aura == 6) {
@@ -37155,8 +37182,24 @@ static int dm2_runtime_attack_creature_at(
              2 * (int32_t)request.party_power_level - 16) / 2;
         DM2_V1_SkprojectComputePlayerAttackOrThrowStrengthReceipt strength;
         memset(&strength, 0, sizeof(strength));
-        if ((int32_t)request.hero_dexterity > hit_threshold ||
-            request.luck_gate_passed) {
+        if (hit_roll_allowed &&
+            ((int32_t)request.hero_dexterity > hit_threshold ||
+             request.luck_gate_passed)) {
+            /* c_querydb.cpp:2254-2262: 0 to 15 points are drawn first and
+             * then the strength, which may draw as well under an aura. */
+            const int luck_of_the_arm =
+                (int)(dm2_v1_drops_rand24(&rt->session_rng) & 15u);
+            request.hero_ability = (uint8_t)(luck_of_the_arm +
+                dm2_runtime_hero_ability(rt, hero, DM2_ABILITY_STRENGTH));
+            (void)dm2_v1_skproject_compute_player_attack_or_throw_strength(
+                request.hero_ability, request.hero_max_load,
+                request.item_weight, (uint8_t)request.hero_skill_level,
+                request.skill_type, request.dbspec_word5,
+                request.dbspec_word8, request.dbspec_word9,
+                request.bodyflag, (uint8_t)request.hand, 0,
+                &source_strength, &strength);
+            request.stamina_adj = dm2_v1_hero_get_stamina_adj_raw(
+                hero, (int16_t)strength.pre_strength);
             (void)dm2_v1_skproject_compute_player_attack_or_throw_strength(
                 request.hero_ability, request.hero_max_load,
                 request.item_weight, (uint8_t)request.hero_skill_level,
@@ -37639,13 +37682,6 @@ static int16_t dm2_runtime_alloc_new_creature(
     hp = hp_base + (int)dm2_v1_drops_rand16(
         &rt->session_rng, (uint16_t)((hp_base >> 3) + 1));
     if (hp <= 0 || hp > 0xffff) goto create_minion_rollback;
-    if (!dm2_runtime_kind_allowed_on(dungeon, ai, creature_type & 0x7fff,
-                                     map)) {
-        /* MOVE_RECORD_TO answers 1: no creature, and no fault either
-         * (c_moverec.cpp:520-540, c_dballoc.cpp:1240). */
-        ok = 1;
-        goto create_minion_rollback;
-    }
 
     dm2_runtime_record_wr16(rt, record, DM2_V1_RECORD_HANDLE_END);
     dm2_runtime_record_wr16(rt, record + 2, DM2_V1_RECORD_HANDLE_END);
@@ -37686,6 +37722,18 @@ static int16_t dm2_runtime_alloc_new_creature(
             dungeon, (uint16_t)missile, NULL, NULL, &raw_size);
         if (!raw_record || raw_size < 8) goto create_minion_rollback;
         memcpy(raw_record, missile_record, 8u);
+    }
+    if (!dm2_runtime_kind_allowed_on(dungeon, ai, creature_type & 0x7fff,
+                                     map)) {
+        /* MOVE_RECORD_TO answers 1: no creature, and no fault either. The
+         * original forgets to give the record back (c_moverec.cpp:520-540,
+         * c_dballoc.cpp:1240), so it stays taken. */
+        ok = 1;
+        if (has_missile) goto create_minion_rollback;
+        dm2_v1_record_pool_set_free(&pool_backup);
+        free(raw_backup);
+        context->failed = 0;
+        return DM2_V1_RECORD_HANDLE_NULL;
     }
     context->waiting = 0;
     context->at_x = x;
@@ -39425,6 +39473,8 @@ int dm2_v1_runtime_engage_command(
         receipt->skill_exp_gained = 0;
         return 0;
     }
+    /* The light command wrote the light word itself; the saved copy follows. */
+    if (bind_light) dm2_runtime_set_source_light(rt, rt->source_light_level);
     return result;
 }
 
@@ -39878,7 +39928,9 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
              * probability gate. */
             consume_charge = 1;
         } else {
-            if (result) {
+            /* A repeat leaves the command before this (c_engage.cpp:842) and
+             * then always rolls for the charge (startend.cpp:686-699). */
+            if (result && !repeated) {
                 rt->source_command_hand[active_hero][hand].remaining =
                     (uint16_t)repeat_count;
                 if (repeat_count != 0) {
@@ -39891,10 +39943,10 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                     rt->source_command_hand[active_hero][hand].consume_chance = 1u;
                 }
             }
-            consume_charge =
+            consume_charge = !repeated &&
                 rt->source_command_hand[active_hero][hand].remaining == 0u;
-            if (!consume_charge &&
-                rt->source_command_hand[active_hero][hand].consume_chance) {
+            if (!consume_charge && (repeated ||
+                rt->source_command_hand[active_hero][hand].consume_chance)) {
                 uint16_t range = rt->source_command_hand[active_hero][hand]
                                      .random_range;
                 consume_charge = dm2_v1_drops_rand16(

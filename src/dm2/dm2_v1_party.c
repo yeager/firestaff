@@ -133,13 +133,15 @@ int dm2_v1_hero_use_luck_raw(
     int randbit, int16_t rand16_100,
     int16_t rand16_luck_aura, uint32_t rand24_luck_roll)
 {
-    if (randbit && rand16_100 > input)
+    /* The DOS program compares without a sign (c_hero.cpp:136):
+     * a command whose chance goes below zero never gets through on luck. */
+    if (randbit && (uint16_t)rand16_100 > (uint16_t)input)
         return 1;
 
     int16_t adj = dm2_v1_hero_get_adj_ability1_raw(
         hero, DM2_ABILITY_LUCK, DM2_CUR, rand16_luck_aura);
     int result = ((int32_t)((rand24_luck_roll & 0xffffu) % (uint32_t)(2 * adj)) >
-                  (int32_t)input) ? 1 : 0;
+                  (int32_t)(uint16_t)input) ? 1 : 0;
 
     int16_t w2 = dm2_between_value(10, 220,
         dm2_v1_hero_get_adj_ability1_raw(hero, DM2_ABILITY_LUCK, DM2_MAX, 0));
