@@ -522,6 +522,35 @@ static void craft_weapon(const DM2_ModernFixture *f, int type)
         TUBE(&cobra, {65, 7, 4, 1.8f, 1.6f}, {68, 9, 4.5f, 2, 1.8f}, {70, 10.6f, 4, 1, 0.9f});
         wall_ball(f, 68, 8.2f, 6, 0.6f, 0.8f, 0.5f, &s_gemRed);
         break;
+    case 26: { /* crossbow */
+        static const Dm2Paint oak = { {1.9f, 0.90f, 0.24f}, 0 }, horn = { {1.25f, 1.02f, 0.66f}, 3 };
+        STICK(&oak, {2.5f, 6.6f, 3, 1.6f, 1.6f}, {6, 6, 3, 2.4f, 2}, {12, 6.8f, 3, 2.2f, 2}, {20, 11, 3, 2.2f, 2}, {30, 12.4f, 3, 2.2f, 2}, {38, 14.4f, 2.8f, 1.5f, 1.6f}, {46, 15, 2.6f, 1.9f, 1.9f}, {53, 16.4f, 2.4f, 2.3f, 2.1f}, {58.5f, 17, 2.2f, 1.9f, 1.8f});
+        STICK(&horn, {13, 10.6f, 4.6f, 2, 1.1f}, {19, 9, 4.8f, 1.9f, 1.1f}, {26, 5.4f, 5, 1.5f, 0.9f}, {32.5f, 1.8f, 5.4f, 0.8f, 0.6f});
+        STICK(&horn, {15, 10, 4.6f, 2, 1.1f}, {10, 12.6f, 4.2f, 1.8f, 1.1f}, {5, 15.6f, 3.4f, 1.4f, 0.9f}, {0.8f, 18.6f, 2.4f, 0.7f, 0.6f});
+        STICK(&s_paintSteel, {13, 7.4f, 5, 0.9f, 0.6f}, {20, 5.2f, 5.4f, 0.9f, 0.6f}, {32, 0.7f, 5.6f, 0.5f, 0.5f});
+        STICK(&s_paintSteel, {12, 8.4f, 5, 0.9f, 0.6f}, {5, 12.6f, 4.2f, 0.9f, 0.6f}, {0.6f, 17.4f, 2.6f, 0.5f, 0.5f});
+        wall_bar(f, 32.4f, 1.8f, 5.4f, 31, 11.4f, 5.4f, 0.22f, 0.22f, 3, &s_dyeWhite);
+        wall_bar(f, 0.8f, 18.4f, 2.6f, 31, 11.6f, 5.4f, 0.22f, 0.22f, 3, &s_dyeWhite);
+        wall_ball(f, 31, 11.4f, 4.8f, 1.5f, 1.3f, 1, &s_paintSteel);
+        TUBE(&s_paintSteel, {5.4f, 5, 3.6f, 0.6f, 0.6f}, {6, 1.6f, 4, 0.6f, 0.6f}, {9, 0.8f, 4, 0.6f, 0.6f}, {10.4f, 2, 4, 0.6f, 0.6f}, {10.2f, 5.4f, 3.6f, 0.6f, 0.6f});
+        TUBE(&s_paintSteel, {33, 11.6f, 5, 0.8f, 0.7f}, {38, 11.4f, 5, 0.8f, 0.7f}, {41, 9.6f, 5, 0.5f, 0.5f});
+        TUBE(&s_paintIron, {36, 15.6f, 3, 0.7f, 0.7f}, {39, 18, 3, 0.6f, 0.6f}, {45, 19, 2.6f, 0.5f, 0.5f});
+        break; }
+    case 28: { /* slayer: a moon on a black shaft */
+        static const Dm2Paint vane = { {0.22f, 0.62f, 0.30f}, 3 };
+        wall_bar(f, 3, 3.5f, 2, 46, 3.5f, 2, 0.7f, 0.7f, 3, &s_paintBlack);
+        STICK(&s_paintBlade, {3.6f, 0.2f, 2, 0.3f, 0.4f}, {1.6f, 1.6f, 2, 0.8f, 0.6f}, {0.9f, 3.5f, 2, 1.1f, 0.7f}, {1.6f, 5.4f, 2, 0.8f, 0.6f}, {3.6f, 6.8f, 2, 0.3f, 0.4f});
+        PLATE(&vane, 3, 1.6f, 2.4f, 0.2f, {37.5f, 2.6f}, {40, 0.2f}, {46.5f, 0.2f}, {45, 3.5f}, {46.5f, 6.8f}, {40, 6.8f}, {37.5f, 4.4f});
+        break; }
+    case 33: { /* crooked branch with pale leaves */
+        static const Dm2Paint bark = { {2.4f, 1.0f, 0.22f}, 0 }, pale = { {0.55f, 1.25f, 0.60f}, 3 };
+        STICK(&bark, {0.5f, 9, 1.4f, 0.8f, 0.8f}, {6, 7.8f, 1.6f, 1.3f, 1.3f}, {13, 7.2f, 1.6f, 1.3f, 1.3f}, {19, 5, 2, 1.4f, 1.4f}, {25, 4.4f, 2, 1.5f, 1.5f}, {31, 6, 1.8f, 1.4f, 1.4f}, {38, 5.6f, 1.6f, 1.2f, 1.2f}, {46, 7.4f, 1.5f, 1.2f, 1.2f}, {54, 7.4f, 1.5f, 1, 1}, {59, 6, 1.6f, 0.5f, 0.5f});
+        STICK(&bark, {7, 7.8f, 1.6f, 1, 1}, {4.4f, 6, 2.4f, 0.8f, 0.8f}, {3, 3.8f, 3, 0.4f, 0.4f});
+        STICK(&bark, {23, 4.6f, 2, 1.1f, 1.1f}, {25.6f, 2.8f, 3, 0.9f, 0.9f}, {24, 0.4f, 4, 0.4f, 0.4f});
+        STICK(&bark, {36, 5.8f, 1.6f, 1, 1}, {39.4f, 3.8f, 2.6f, 0.8f, 0.8f}, {42.6f, 1.6f, 3.4f, 0.4f, 0.4f});
+        wall_petal(f, (const float[3][3]){ {22.5f, 4.4f, 2.5f}, {18, 1.2f, 3.8f}, {12, 0.6f, 3} }, 1.4f, &pale);
+        wall_petal(f, (const float[3][3]){ {51, 5.6f, 2.4f}, {46.6f, 2.6f, 4}, {43.6f, 0.4f, 3} }, 2, &pale);
+        break; }
     case 41: { /* branch with blue flowers */
         static const float bloom[3][2] = { {43, 2.6f}, {46, 11}, {35, 12.6f} };
         static const float leaves[5][4] = { {15, 3.6f, 11, 0.6f}, {25, 3.4f, 24, 0.2f}, {18, 5, 18.5f, 9.5f}, {30, 5.4f, 33, 8.6f}, {36, 12, 39.5f, 13.6f} };

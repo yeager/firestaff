@@ -154,6 +154,10 @@ its square is, and depth only decides what hides what.
   as their pictures do.
 - Type 23 is Lord Dragoth. `dragoth` in `tools/edit_dm1_creature.py` gives him
   his colors. His level has no walls, so `day` there only lights the creatures.
+- Loose items press the grass down (`find_laid`), or the nearest blades would
+  hide them. Their places are therefore part of what `geometry_changed` checks.
+- The branch, the crossbow and the slayer (16/33, 26 and 28) are built in
+  `dm2_modern_crafts.inc`, because DM1's models look like other things there.
 - Brush (FLOOR_GFX 5 and 58) is built before the grass, which stays away from
   its squares, because grass and hedges may use all vertices.
 - Map 38 has a ceiling and floor of one black row. The scene is then `hollow`:

@@ -441,10 +441,11 @@ static const char s_spriteFragment[] =
     "vec4 flames(){float x=2.0*uv.x-1.0,y=1.0-uv.y;\n"
     " x+=(smoke(vec2(3.0*uv.x+9.0,2.5*y-1.7*seconds))-0.5)*0.9*y;\n"
     " float n=smoke(vec2(4.2*uv.x+31.0,2.4*y-2.6*seconds));\n"
-    " float heat=1.35*n+0.55-1.25*y-1.15*x*x;heat*=smoothstep(0.0,0.14,y)*smoothstep(1.0,0.80,y+0.25*abs(n-0.5))*smoothstep(1.0,0.62,abs(2.0*uv.x-1.0));\n"
+    " float tongue=smoothstep(0.32,0.68,smoke(vec2(9.0*uv.x+0.5*seconds,0.8*y-1.5*seconds+5.0)));\n"
+    " float heat=1.35*n+0.70-1.0*y*(2.7-2.2*tongue)-0.95*x*x;heat*=smoothstep(0.0,0.14,y)*smoothstep(1.0,0.80,y+0.25*abs(n-0.5))*smoothstep(1.0,0.62,abs(2.0*uv.x-1.0));\n"
     " float a=smoothstep(0.18,0.42,heat);\n"
     " vec3 c=mix(vec3(0.75,0.10,0.01),vec3(1.0,0.45,0.04),smoothstep(0.2,0.5,heat));\n"
-    " c=mix(c,vec3(1.0,0.85,0.30),smoothstep(0.45,0.80,heat));\n"
+    " c=mix(c,vec3(1.0,0.85,0.30),smoothstep(0.35,0.70,heat));\n"
     " c=mix(c,vec3(1.0,0.98,0.80),smoothstep(0.80,1.15,heat));\n"
     " vec2 cell=vec2(uv.x*9.0+0.6*sin(3.0*y+seconds),y*7.0-1.9*seconds),q=fract(cell)-0.5;\n"
     " float spark=pick(floor(cell))>0.86?smoothstep(0.12,0.02,length(q))*(1.0-y):0.0;\n"
@@ -1216,7 +1217,7 @@ static void add_stems(const Dm2Face *face, int mx, int my, float distance)
     const int count = distance < 2.2f ? 17 : 11, parts = distance < 2.2f ? 7 : distance < 3.6f ? 5 : 3;
     for (int i = 0; i < count; ++i) {
         float a = ((float)i + 0.8f * hash3(mx, my, i, 171)) / (float)count, b = -0.01f;
-        float out = 0.10f + 0.07f * hash3(mx, my, i, 172), at[2][3];
+        float out = 0.065f + 0.045f * hash3(mx, my, i, 172), at[2][3];
         float lean = 0.7f * (hash3(mx, my, i, 173) - 0.5f);
         const float thick = 0.010f + 0.012f * hash3(mx, my, i, 174);
         const float tall = 0.24f + 0.34f * hash3(mx, my, i, 175);
@@ -1229,7 +1230,7 @@ static void add_stems(const Dm2Face *face, int mx, int my, float distance)
             lean = 0.6f * lean + 2.2f * (hash3(mx, my, 16 * i + n, 176) - 0.5f);
             a += lean * tall / (float)parts;
             b += tall / (float)parts;
-            out += 0.05f * (hash3(mx, my, 16 * i + n, 177) - 0.6f);
+            out += 0.03f * (hash3(mx, my, 16 * i + n, 177) - 0.6f);
         }
     }
 }
@@ -1254,7 +1255,7 @@ static void add_leaves(const Dm2Frame *frame, const Dm2Face *face, float distanc
         const float size = (0.015f + 0.021f * hash3(mx, my, i, 76)) * grow;
         const float bulge = 0.5f + 0.5f * noise3((float[3]){ 0.5f * (float)mx + a, b * 1.5f,
                                                  0.5f * (float)my }, 4.0f, 4.0f, 77);
-        const float deep = (0.02f + 0.13f * out) * (0.45f + 0.75f * bulge);
+        const float deep = 0.62f * (0.02f + 0.13f * out) * (0.45f + 0.75f * bulge);
         float root[3], u[3], v[3], n[3];
         /* The foot is open and dark. */
         if (hash3(mx, my, i, 79) > 0.16f + 3.2f * b) continue;
@@ -1277,7 +1278,25 @@ static void add_leaves(const Dm2Frame *frame, const Dm2Face *face, float distanc
     }
 }
 
-static void add_grass(const Dm2Frame *frame, float x, float z)
+/* Loose items press the grass down, or the nearest blades would hide them. */
+enum { DM2_LAID = 24 };
+
+/* The place and half the width of each item that lies on the ground. */
+static void find_laid(const DM2_ModernScene *scene, float laid[DM2_LAID][3])
+{
+    int count = 0;
+    memset(laid, 0, DM2_LAID * sizeof(*laid));
+    for (int i = 0; i < scene->body_count && count < DM2_LAID; ++i) {
+        const DM2_ModernBody *b = &scene->bodies[i];
+        if ((!b->kind && b->model <= 200) || b->y > 0.07f - DM2_SCENE_GROUND) continue;
+        laid[count][0] = b->x;
+        laid[count][1] = b->z;
+        laid[count++][2] = 0.02f + 0.5f / 125.4f * (b->kind ? fabsf(b->width) * (b->part > 0 ? b->part : 1.0f)
+                                                            : b->size);
+    }
+}
+
+static void add_grass(const Dm2Frame *frame, const float laid[DM2_LAID][3], float x, float z)
 {
     const float distance = z + DM2_SCENE_EYE;
     const int mx = (int)lroundf(frame->x + x * frame->right[0] + z * frame->ahead[0]);
@@ -1286,11 +1305,14 @@ static void add_grass(const Dm2Frame *frame, float x, float z)
     if (s_dm2gl.count > s_dm2gl.limit) return;
     for (int i = 0; i < count; ++i) {
         const float wx = hash3(mx, my, i, 81) - 0.5f, wy = hash3(mx, my, i, 82) - 0.5f;
-        const float tall = (0.022f + 0.040f * hash3(mx, my, i, 83)) *
+        float tall = (0.022f + 0.040f * hash3(mx, my, i, 83)) *
             (0.6f + 0.5f * noise3((float[3]){ (float)mx + wx, 0, (float)my + wy }, 3.0f, 1.0f, 84));
         const float bend = (hash3(mx, my, i, 85) - 0.5f) * 0.9f;
         const float root[3] = { x + wx * frame->right[0] + wy * frame->right[1], -DM2_SCENE_GROUND,
                                 z + wx * frame->ahead[0] + wy * frame->ahead[1] };
+        for (int k = 0; k < DM2_LAID && laid[k][2] > 0; ++k)
+            if (fabsf(root[0] - laid[k][0]) < laid[k][2] && root[2] < laid[k][1] + 0.05f &&
+                root[2] > laid[k][1] - 0.16f) { tall *= 0.3f; break; }
         const float u[3] = { distance < 2.0f ? 0.0040f : 0.0062f, 0, 0 };
         const float v[3] = { bend * tall, tall, 0.35f * bend * tall };
         add_card(root, u, v, (float[3]){ 0.3f * bend, 0.85f, -0.45f }, hash3(mx, my, i, 86), 1.0f, 6);
@@ -1432,6 +1454,7 @@ typedef struct Dm2Plan {
     DM2_ModernFixture fixtures[DM2_SCENE_FIXTURE_MAX];
     int fixture_count, x, y, direction, style, sky, niche_count;
     float top, reach, camera[3];
+    float laid[DM2_LAID][3];
 } Dm2Plan;
 
 static int geometry_changed(const DM2_ModernScene *scene)
@@ -1451,6 +1474,7 @@ static int geometry_changed(const DM2_ModernScene *scene)
     memcpy(now.fixtures, scene->fixtures, sizeof(now.fixtures));
     now.top = scene->top;
     now.reach = scene->reach;
+    if (scene->style == 2) find_laid(scene, now.laid);
     memcpy(now.camera, scene->start, sizeof(now.camera));
     /* What was built for a party on its way does for one that has arrived. */
     if (!now.camera[0] && !now.camera[1] && !now.camera[2])
@@ -1499,7 +1523,9 @@ static int build_geometry(const DM2_ModernScene *scene)
     const float roof = DM2_SCENE_ROOF, ground = -DM2_SCENE_GROUND;
     const float top = scene->sky ? scene->top : roof;
     const float open = (float)!scene->sky;
+    float laid[DM2_LAID][3];
     Dm2Frame frame;
+    find_laid(scene, laid);
     s_dm2gl.count = 0;
     s_dm2gl.mask_count = 0;
     s_dm2gl.failed = 0;
@@ -1554,7 +1580,7 @@ static int build_geometry(const DM2_ModernScene *scene)
                     {0, top - ground, 0}, {-1,0,0}, {nearEnd, farEnd, 1, open}, 0 }, row, column, 1);
             if (scene->style == 2 && row >= DM2_SCENE_BEHIND - 1 &&
                 !(scene->cells[row][column] & DM2_SCENE_PIT) && !under_brush(scene, x + 0.5f, z + 0.5f))
-                add_grass(&frame, x + 0.5f, z + 0.5f);
+                add_grass(&frame, laid, x + 0.5f, z + 0.5f);
             if (frame.cave && row >= DM2_SCENE_BEHIND - 1 &&
                 !find_hatch(scene, x, z, 0, hatch) && !find_hatch(scene, x, z, 1, hatch))
                 add_spikes(&frame, x + 0.5f, z + 0.5f, scene->sky);

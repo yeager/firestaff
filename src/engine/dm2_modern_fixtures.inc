@@ -486,12 +486,12 @@ static void add_leaf_ball(const Dm2Frame *frame, int mx, int my, int id, const f
 }
 
 /* Its leaves are lighter than a hedge, and green in the marsh too. */
-static void lighten_leaves(int first)
+static void lighten_leaves(int first, float light)
 {
     for (int i = first; i < s_dm2gl.count; ++i) {
         static const uint8_t green[4] = { 70, 147, 64, 200 };
         if (s_dm2gl.vertices[i].kind != 5) continue;
-        s_dm2gl.vertices[i].corners[1] *= 2.2f;
+        s_dm2gl.vertices[i].corners[1] *= light;
         memcpy(s_dm2gl.vertices[i].paint, green, sizeof(green));
     }
 }
@@ -506,7 +506,11 @@ static void add_crown(const Dm2Frame *frame, const DM2_ModernFixture *f)
         {0.47f, 0.60f, -0.08f}, {-0.39f, 0.55f, -0.30f}, {-0.23f, 0.86f, 0.05f},
         {0.50f, 0.49f, -0.13f}, {0.12f, 0.80f, 0.22f}, {0.02f, 0.98f, 0.0f},
         {-0.16f, 0.90f, -0.24f}, {0.20f, 0.88f, -0.26f}, {-0.10f, 0.84f, 0.30f},
-        {0.26f, 0.72f, 0.30f} };
+        {0.26f, 0.72f, 0.30f},
+        {-0.76f, 0.70f, 0.14f}, {0.74f, 0.72f, 0.06f}, {-0.66f, 0.86f, -0.08f}, {0.62f, 0.90f, -0.04f},
+        {0.72f, 0.58f, -0.22f}, {-0.70f, 0.56f, -0.10f}, {0.10f, 0.74f, 0.62f}, {-0.08f, 0.76f, -0.64f} };
+    /* The outer twigs grow from these ends. */
+    static const uint8_t bough[8] = { 0, 3, 2, 1, 5, 4, 9, 11 };
     static const float entwined[][3] = { {-0.08f, 1.05f, -0.47f}, {-0.32f, 0.80f, 0.47f},
         {-0.25f, 0.91f, 0.43f}, {0.34f, 0.79f, -0.40f}, {-0.26f, 0.98f, -0.27f},
         {-0.13f, 1.09f, -0.26f}, {-0.21f, 1.09f, 0.19f}, {-0.25f, 0.92f, 0.23f},
@@ -524,10 +528,16 @@ static void add_crown(const Dm2Frame *frame, const DM2_ModernFixture *f)
         const float *e = ends[i];
         const float at[3] = { f->x + unit * (e[2] * s - e[0] * c), unit * (e[1] + (thin ? 0 : 0.03f)) - DM2_SCENE_GROUND,
                               f->z + unit * (e[2] * c + e[0] * s) };
+        if (!thin && i >= count - 8) {
+            const float *b = ends[bough[i - (count - 8)]];
+            const float from[3] = { f->x + unit * (b[2] * s - b[0] * c), unit * (b[1] - 0.05f) - DM2_SCENE_GROUND,
+                                    f->z + unit * (b[2] * c + b[0] * s) };
+            add_bar(from, at, 0.016f, 0.006f, 0, &s_paintBark);
+        }
         add_leaf_ball(frame, mx, my, i, at, (thin ? 0.085f : 0.16f) + 0.04f * hash3(mx, my, i, 106),
                       leaves, thin ? 1.8f * grow : grow);
     }
-    if (thin) lighten_leaves(first);
+    lighten_leaves(first, thin ? 2.2f : 1.7f);
 }
 
 /* A leafy tree: a trunk that forks twice and a cloud of leaves at the ends. */
@@ -616,7 +626,7 @@ static void add_twisted_tree(const Dm2Frame *frame, float x, float z)
         add_leaf_ball(frame, mx, my, 40 + i, end, 0.085f, leaves, 1.9f);
         add_leaf_ball(frame, mx, my, 60 + i, twig, 0.055f, leaves / 2, 1.7f);
     }
-    lighten_leaves(first);
+    lighten_leaves(first, 2.2f);
 }
 
 #include "dm2_modern_wall_fixtures.inc"
@@ -739,8 +749,8 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     static const float root[][2] = { {0.46f, -0.02f}, {0.40f, 0.05f}, {0.30f, 0.13f},
         {0.265f, 0.22f}, {0.26f, 0.32f}, {0.275f, 0.42f}, {0.32f, 0.54f}, {0.40f, 0.64f},
         {0.50f, 0.74f} };
-    static const float boulder[][2] = { {0.26f, -0.02f}, {0.33f, 0.05f}, {0.365f, 0.16f},
-        {0.355f, 0.27f}, {0.31f, 0.38f}, {0.24f, 0.46f}, {0.13f, 0.515f}, {0.0f, 0.53f} };
+    static const Dm2Paint clay = { {0.62f, 0.27f, 0.045f}, 0 };
+    float boulder[21][2];
     const float base = -DM2_SCENE_GROUND, x = f->x, z = f->z;
     if (f->wall == 5) { add_gateway(frame, f); return; }
     if (f->wall) { add_wall_fixture(frame, f); return; }
@@ -773,7 +783,12 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         else add_turned(frame, x, z, base, root, SDL_arraysize(root), 64, 3, &s_paintRock, 0.24f);
         break;
     case 7:
-        if (frame->cave) add_turned(frame, x, z, base, boulder, SDL_arraysize(boulder), 64, 0, NULL, 0.13f);
+        for (int i = 0; i <= 20; ++i) {
+            const float a = -0.75f + 2.3208f * (float)i / 20;
+            boulder[i][0] = i < 20 ? 0.405f * powf(cosf(a), 0.85f) : 0.0f;
+            boulder[i][1] = 0.20f + (a < 0 ? 0.32f : 0.385f) * sinf(a);
+        }
+        if (frame->cave) add_turned(frame, x, z, base, boulder, SDL_arraysize(boulder), 64, 3, &clay, 0.13f);
         else add_turned(frame, x, z, base, boulder, SDL_arraysize(boulder), 64, 3, &s_paintRock, 0.13f);
         break;
     case 25: case 59: case 60:

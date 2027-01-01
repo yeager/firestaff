@@ -319,30 +319,39 @@ static void gate_brush(const Dm2Frame *frame, const DM2_ModernFixture *f)
     }
 }
 
+/* The rough side of a burning mound: ridges that run down from the rim. */
+static void mound_point(const void *shape, float a, float b, float out[3])
+{
+    const DM2_ModernFixture *f = shape;
+    const float turn = 6.2831853f * a, wave = 11 * turn + 0.9f * sinf(3 * turn) + 0.5f * sinf(7 * b + 2 * turn);
+    const float ridge = powf(0.5f + 0.5f * cosf(wave), 0.7f), middle = sinf(3.1415927f * b);
+    const float down = 1 - b, r = 0.152f + 0.255f * powf(down, 1.5f) * (0.80f + 0.30f * ridge) +
+        0.060f * (ridge - 0.55f) * (0.4f + middle);
+    out[0] = f->x + r * cosf(turn);
+    out[1] = 0.128f * b - 0.012f * down + 0.018f * middle * ridge + 0.010f * b * sinf(5 * turn) - DM2_SCENE_GROUND;
+    out[2] = f->z + r * sinf(turn);
+}
+
 static void gate_small_thing(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     static const Dm2Paint white = { {1.75f, 1.75f, 1.70f}, 0 };
     static const Dm2Paint petal = { {1.9f, 1.5f, 0.15f}, 3 };
     static const float stone[][2] = { {0.150f, -0.02f}, {0.163f, 0.03f}, {0.150f, 0.08f}, {0.115f, 0.12f},
                                       {0.060f, 0.142f}, {0, 0.148f} };
-    static const float cone[][2] = { {0.37f, -0.01f}, {0.27f, 0.025f}, {0.18f, 0.06f}, {0.14f, 0.075f},
-                                     {0.12f, 0.06f}, {0.11f, 0.02f} };
-    static const float embers[][2] = { {0.150f, 0.070f}, {0.125f, 0.105f}, {0.07f, 0.122f}, {0, 0.126f} };
+    static const float cone[][2] = { {0.33f, -0.01f}, {0.235f, 0.030f}, {0.175f, 0.080f}, {0.147f, 0.118f},
+                                     {0.135f, 0.120f}, {0.120f, 0.05f} };
+    static const Dm2Paint soot = { {0.34f, 0.15f, 0.035f}, 0 };
+    static const float embers[][2] = { {0.140f, 0.090f}, {0.120f, 0.128f}, {0.07f, 0.142f}, {0, 0.146f} };
     if (f->type == 1) {
         add_turned(frame, f->x, f->z + 0.12f, -DM2_SCENE_GROUND, stone, SDL_arraysize(stone), 32, 3, &white, 0);
     } else if (f->type == 8) {
         /* The burning mound. Its fire flickers. */
         const float heat = f->heading == 1 ? 1.0f : 0.75f;
         const Dm2Paint glow = { {1.0f * heat, 0.05f * heat, 0.01f}, 2 };
-        add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, cone, SDL_arraysize(cone), 44, 3, NULL, 0);
+        add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, cone, SDL_arraysize(cone), 44, 3, &soot, 0);
         add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, embers, 4, 24, 3, &glow, 0);
-        for (int i = 0; i < 17; ++i) {
-            const float a = 0.3696f * (float)i, r = 17 + 2 * sinf(3.0f * (float)i), q = 44 + 8 * sinf(2.0f * (float)i);
-            wall_bar(f, 112 + r * cosf(a), 96, r * sinf(a), 112 + 0.6f * q * cosf(a + 0.05f), 102, 0.6f * q * sinf(a + 0.05f),
-                     4.5f, 4.5f, 3, NULL);
-            wall_bar(f, 112 + 0.6f * q * cosf(a + 0.05f), 102, 0.6f * q * sinf(a + 0.05f), 112 + q * cosf(a), 111, q * sinf(a),
-                     4.5f, 0.8f, 3, NULL);
-        }
+        add_patch(mound_point, f, 132, 10, 3, (float[3]){ f->x, -0.1f - DM2_SCENE_GROUND, f->z },
+                  (float[2]){ 1.6f, 0.3f }, NULL, 0);
     } else {
         for (int i = 0; i < 9; ++i) {
             const float a = 0.698f * (float)i, r = 9 + 3 * sinf(2.0f * (float)i), tall = 15 + 8 * fabsf(sinf(1.3f * (float)i));

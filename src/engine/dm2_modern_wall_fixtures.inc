@@ -318,20 +318,20 @@ typedef struct Dm2Curtain {
 static void curtain_point(const void *shape, float a, float b, float out[3])
 {
     const Dm2Curtain *s = shape;
-    const float fold = sinf(21.0f * a + 1.4f * sinf(5.0f * a + 2.0f * b));
+    const float fold = sinf(26.0f * a + 1.7f * sinf(4.0f * a + 3.2f * b));
     const float x = s->x0 + (s->x1 - s->x0) * a + s->flare * b * b;
     wall_at(s->f, x + 0.8f * fold * b, s->y0 + (s->y1 - s->y0) * b + 1.2f * fold * b * b,
-            9.0f + 4.6f * fold * (0.65f + 0.35f * b), out);
+            13.5f + 3.6f * fold * (0.55f + 0.45f * b), out);
 }
 
 static void wall_curtain(const DM2_ModernFixture *f, float x0, float x1, float flare)
 {
-    static const Dm2Paint cloth = { {0.56f, 0.25f, 0.06f}, 0 };
+    static const Dm2Paint cloth = { {0.48f, 0.215f, 0.032f}, 4 };
     const Dm2Curtain curtain = { f, x0, x1, 34, 92, flare };
     const int first = s_dm2gl.count;
     float inside[3];
     wall_at(f, 0.5f * (x0 + x1), 63, -200, inside);
-    add_patch(curtain_point, &curtain, 48, 6, 3, inside, (float[2]){ 0.32f, 0.36f }, &cloth, 0);
+    add_patch(curtain_point, &curtain, 72, 14, 3, inside, (float[2]){ 0.32f, 0.36f }, &cloth, 0);
     /* The weave runs down. */
     for (int n = first; n < s_dm2gl.count; ++n) {
         Dm2Vertex *v = &s_dm2gl.vertices[n];
