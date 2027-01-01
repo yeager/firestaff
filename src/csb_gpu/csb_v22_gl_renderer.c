@@ -3984,6 +3984,13 @@ static int draw_internal(
                 bottom = fminf(bottom, vertices[v * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS + 1]);
             float t = fminf(1.0f, fmaxf(0.0f, (bottom - 0.005f) / 0.075f));
             float weight = 1.0f - t*t*(3.0f - 2.0f*t);
+            /* A thing on the floor covers its own contact. Let the soft
+             * edge show around it. */
+            if (actor->sculpt_skin && !actor->dof_subject) {
+                contact[2] = 1.30f * contact[2] + 0.030f;
+                contact[3] = 1.30f * contact[3] + 0.030f;
+                weight *= 1.9f;
+            }
             for (int k = 0; k < patches; ++k)
                 actor_contact_weights[contact_count++] = weight;
         }
