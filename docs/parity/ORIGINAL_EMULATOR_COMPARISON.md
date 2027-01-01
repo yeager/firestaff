@@ -83,11 +83,15 @@ stops at the first tick that differs.
   remaining known differences are listed in `TODO-csb.md`.
 - CSB, 2026-12-31: rest, all weapons, spells, food, clothes and throwing, each
   as its own run on map 7. Results in `DONE-csb.md`.
-- DM2 (DOS English): pictures, light and rules. 226 recordings from all levels
-  with walking, clicks, fights, creatures against creatures, spells, potions,
-  food, torches, chests, traps and launchers. With diagnostic patches for the
-  faults found, 212 are identical in every tick. The other 14 come from the
-  recordings themselves or from values the original reads from unset memory.
-  Most start from one saved game; the route from New Game to the ending was not
-  recorded.
+- DM2 (DOS English): pictures, light and rules. About 500 recordings from all
+  levels and three saved games, with walking, clicks, fights, creatures
+  against creatures, spells, potions, food, torches, chests, traps, launchers,
+  every kind of weapon, champions taken out of their cells, magic maps,
+  creatures that arrive where there is no room, and the final fight
+  with Dragoth's death. With diagnostic patches for the faults found, 465 are
+  identical in every tick. The others, some thirty, come from the recordings
+  themselves or from values the original reads from unset memory. Main at
+  51b794af holds items 1 to 145 of the findings; items 146 to 168 are listed in
+  the findings but not corrected there. The route from New Game to the ending
+  was not recorded.
 - One run per position is a sample. It does not prove a whole map.
