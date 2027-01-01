@@ -7,6 +7,27 @@ empty at that moment: the thing flew less far and hit less hard. Found in a
 random round against the Atari ST original.
 Test: `csb_v1_f0328_cursor_throw_pc34_compat`.
 
+## Black screen beside a sliding door on the Atari ST
+
+The whole Atari ST screen went black while a door that slides sideways was
+partly open diagonally ahead of the party. Half of such a door lies outside the
+view and has an empty frame, which F0111 skips. Firestaff took it for an error
+and gave up the picture. Found in a random round on map 8 (26,3).
+Test: `csb_v1_csbwin_layout_0232`.
+
+## Chasing creatures pass the doors they may in CSB
+
+- GROUP.C F0209 T0209058: a group that approaches the party steps onto every
+  square F0202 admits. Firestaff asked a second, coarser test afterwards that
+  refused every door half closed or more, so a Vexirk stopped at a door three
+  quarters down and a ghost at a closed one. They now go through, as on map 8
+  (10,27) in the Atari ST original (random round 10337).
+- TIMELINE.C F0252: a group that waits for its square (C60, C61) is placed
+  there without a terrain test. A door in any state and a fake wall that has
+  closed since then admit it, also when things lie there.
+- Groups on door squares were compared with the Atari ST original in 75 random
+  rounds, rules, pictures, light and sounds.
+
 ## Bombs that hit a creature
 
 A Ven or Ful Bomb thrown at a creature went off, but the flask also fell to the

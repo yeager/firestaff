@@ -131,7 +131,6 @@ static int csb_v1_csbwin_planar_bitmap_blit_wall_projection_internal(
     int source_width;
     int x;
     int y;
-    int copied = 0;
 
     if (!csb_v1_csbwin_planar_bitmap_valid(source) || !projection ||
         !csb_v1_csbwin_viewport_projection_rectangle_is_valid(projection) ||
@@ -170,10 +169,10 @@ static int csb_v1_csbwin_planar_bitmap_blit_wall_projection_internal(
                 continue;
             destination[(size_t)destination_y * destination_stride +
                         destination_x] = color;
-            copied = 1;
         }
     }
-    return copied;
+    /* A picture that is see-through here is drawn all the same. */
+    return 1;
 }
 
 int csb_v1_csbwin_planar_bitmap_blit_wall_projection(

@@ -1340,6 +1340,30 @@ static void check_viewport_door_plans(
     CSB_V1_CSBWinDoorFramePlan frame_plan;
     const CSB_V1_CSBWinViewportProjectionRectangle *first;
     const CSB_V1_CSBWinViewportProjectionRectangle *second;
+    CSB_V1_CSBWinViewportLayout022e sliding = *layout;
+
+    for (unsigned family = 0u; family < CSB_V1_CSBWIN_DOOR_PANEL_COUNT;
+         ++family)
+        for (unsigned index = 0u; index < 10u; ++index)
+            if (!sliding.door_rectangles[family][index].source_stride)
+                sliding.door_rectangles[family][index].source_stride = 48u;
+    layout = &sliding;
+    /* F0111 skips a half door without a width: beside the square ahead, the
+     * far half lies outside the view while the door slides sideways. */
+    for (unsigned state = 1u; state <= 3u; ++state) {
+        sliding.door_rectangles[CSB_V1_CSBWIN_DOOR_PANEL_F1R1]
+            [6u + state].source_stride = 0u;
+        sliding.door_rectangles[CSB_V1_CSBWIN_DOOR_PANEL_F1L1]
+            [3u + state].source_stride = 0u;
+        CHECK(csb_v1_csbwin_viewport_door_panel_projections(
+            layout, CSB_V1_CSBWIN_DOOR_PANEL_F1R1, (uint8_t)state, 0,
+            &first, &second));
+        CHECK(first && !second);
+        CHECK(csb_v1_csbwin_viewport_door_panel_projections(
+            layout, CSB_V1_CSBWIN_DOOR_PANEL_F1L1, (uint8_t)state, 0,
+            &first, &second));
+        CHECK(!first && second);
+    }
 
     CHECK(csb_v1_csbwin_viewport_door_panel_projections(
         layout, CSB_V1_CSBWIN_DOOR_PANEL_F2, 0u, 0, &first, &second));
@@ -1358,7 +1382,6 @@ static void check_viewport_door_plans(
           !second);
     CHECK(!csb_v1_csbwin_viewport_door_panel_projections(
         layout, CSB_V1_CSBWIN_DOOR_PANEL_COUNT, 1u, 0, &first, &second));
-
     CHECK(csb_v1_csbwin_viewport_build_door_frame_plan(
         layout, CSB_V1_CSBWIN_DOOR_PANEL_F1, &frame_plan));
     CHECK(frame_plan.valid && frame_plan.count == 3u &&

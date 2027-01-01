@@ -862,8 +862,12 @@ int csb_v1_csbwin_viewport_door_panel_projections(
         *out_first = &layout->door_rectangles[family][door_state];
         return 1;
     }
-    *out_first = &layout->door_rectangles[family][4u + door_state - 1u];
-    *out_second = &layout->door_rectangles[family][7u + door_state - 1u];
+    /* DUNVIEW.C F0111 skips a half whose frame has no width: the far half of
+     * a door beside the square ahead lies outside the view. */
+    if (layout->door_rectangles[family][4u + door_state - 1u].source_stride)
+        *out_first = &layout->door_rectangles[family][4u + door_state - 1u];
+    if (layout->door_rectangles[family][7u + door_state - 1u].source_stride)
+        *out_second = &layout->door_rectangles[family][7u + door_state - 1u];
     return 1;
 }
 
