@@ -25585,6 +25585,9 @@ and everything carried after every tick. Found and fixed:
 - A creature that a teleporter sends straight back to its own square keeps its
   place in the list of things there (MOVESENS.C F0267 returns before F0164).
   Firestaff put it last, behind the objects on the square.
+- A thrown object that hits a door drops on the near side of the doorway.
+  PROJEXPL.C F0219 passes the missile as it was before its half step to F0217
+  for a door only; Firestaff dropped the object on the far side.
 
 Checks: `csb_v1_keyboard_commands_pc34_compat` and
 `csb_v1_runtime_tick_accumulator`.

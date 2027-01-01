@@ -14586,7 +14586,10 @@ static int csb_v1_runtime_materialize_projectile_associated_object(
     map_index = tick_result->newMapIndex;
     map_x = tick_result->newMapX;
     map_y = tick_result->newMapY;
-    cell = tick_result->newCell & 3;
+    /* PROJEXPL.C F0219 passes the missile as it was before the half step
+     * (L0521) to F0217 for a door, so the object drops on the near side. */
+    cell = (tick_result->resultKind == PROJECTILE_RESULT_HIT_DOOR
+                ? projectile->cell : tick_result->newCell) & 3;
     if (map_index < 0 || map_x < 0 || map_y < 0) return 0;
 
     placed_thing = (uint16_t)((associated_thing & 0x3FFFu) |

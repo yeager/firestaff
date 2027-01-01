@@ -17167,6 +17167,65 @@ static void test_csb_f0217_projectile_door(void)
     }
 }
 
+/* PROJEXPL.C F0219 gives F0217 the missile as it was before the half step
+ * into the door, so F0215 drops a thrown object on the near side. */
+static void test_csb_f0219_object_drops_before_door(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    uint8_t raw[128];
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat move;
+    int slot = -1;
+
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    d.square_first_thing_base = 66;
+    d.square_first_thing_count = 1;
+    d.thing_data_bases[0] = 70;
+    d.thing_type_counts[0] = 1;
+    d.thing_data_bases[5] = 80;
+    d.thing_type_counts[5] = 1;
+    raw[real_format_square_offset(1, 1)] = (4u << 5) | 0x10u | 4u;
+    test_put_le16(raw, 60, 0u);
+    test_put_le16(raw, 62, 0u);
+    test_put_le16(raw, 64, 1u);
+    test_put_le16(raw, 66, 0u);
+    test_put_le16(raw, 70, 0xfffeu);
+    test_put_le16(raw, 72, 0u);
+    test_put_le16(raw, 80, 0xfffeu);
+    test_put_le16(raw, 82, 30u);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_ST21_EN;
+    p.current_level = 0;
+    p.party_x = p.party_y = 0;
+    p.csbwin_random_seed_valid = 1;
+    p.csbwin_random_seed = 2;
+    memset(&input, 0, sizeof(input));
+    input.category = PROJECTILE_CATEGORY_KINETIC;
+    input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION;
+    input.mapX = 1;
+    input.mapY = 2;
+    input.cell = 1;
+    input.firstMoveGraceFlag = 1;
+    input.kineticEnergy = 200;
+    input.attack = 20;
+    input.stepEnergy = 1;
+    input.associatedThing = THING_TYPE_WEAPON << 10;
+    CHECK(F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &move),
+          "F0219 creates a thrown weapon that flies north to a door");
+    queue_projectile_move_event(&p, &move);
+    for (int tick = 0; tick < 6 && p.projectiles.count; ++tick)
+        CHECK(csb_v1_runtime_tick_v1(&p), "F0219 advances the thrown weapon");
+    CHECK(p.projectiles.count == 0 &&
+              test_get_le16(raw, 70) ==
+                  (uint16_t)((2u << 14) | (THING_TYPE_WEAPON << 10)),
+          "a thrown weapon that hits a door drops on the near side");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 /* F0220:822-831 passes its independently rolled attack to F0232
  * with magic=true and ticks=0, for fireball and lightning only. */
 static void test_explosion_c25_door_destruction_writeback(void)
@@ -35181,6 +35240,7 @@ int main(int argc, char **argv)
     test_explosion_c25_party_damage_and_group_hp_writeback();
     test_f0190_death_transaction_rolls_back_bad_slot_chain();
     test_csb_f0217_projectile_door();
+    test_csb_f0219_object_drops_before_door();
     test_explosion_c25_door_destruction_writeback();
     test_timeline_wall_gate_and_generator_sensor_mutations();
     test_input_forward_c008_party_possession_sensor();
