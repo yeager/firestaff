@@ -2166,8 +2166,29 @@ static int dm1fd_sleep_away_from(M11_GameViewState *s, int map, int gi)
             s->world.party.champions[0].mana.current, s->world.gameTick);
     return dm1iron_party_alive(s);
 }
+/* The quarry was out of reach: say where it is. Only play without help, whose
+ * fights pursue again and again, goes on from there. */
+static int dm1fd_reports_hunt(const M11_GameViewState *s, int map, int gi)
+{
+    int gx = -1, gy = -1;
+    const int at = locate_group(s, gi, &gx, &gy, NULL);
+    fprintf(stderr, "HUNT group%d at %d:%d,%d from %d:%d,%d\n", gi, at, gx, gy,
+            s->world.party.mapIndex, s->world.party.mapX, s->world.party.mapY);
+    return dm1fd_fights_alone(map) && at == map;
+}
 /* Play without help: a blow with IAIDO's weapon, then out of reach until the
  * next one. The party saves each time the enemy has lost a good part. */
+static int dm1fd_gave_up(const M11_GameViewState *s, int gi, int where)
+{
+    int gx = -1, gy = -1;
+    const int at = locate_group(s, gi, &gx, &gy, NULL);
+    fprintf(stderr, "FIGHT group%d at %d:%d,%d health%u given up at %d map%d %d,%d health%d/%d/%d/%d\n",
+            gi, at, gx, gy, (unsigned)s->world.things->groups[gi].health[0], where,
+            s->world.party.mapIndex, s->world.party.mapX, s->world.party.mapY,
+            s->world.party.champions[0].hp.current, s->world.party.champions[1].hp.current,
+            s->world.party.champions[2].hp.current, s->world.party.champions[3].hp.current);
+    return 0;
+}
 static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
                                  int map, int gi)
 {
@@ -2180,7 +2201,7 @@ static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
         unsigned char actions[3] = {255, 255, 255};
         int gx = -1, gy = -1, x, y, w, h, row = -1, left = 0;
         dm1fd_rest_over_stairs(s, map);
-        if (s->world.party.mapIndex != map || !dm1iron_party_alive(s)) return 0;
+        if (s->world.party.mapIndex != map || !dm1iron_party_alive(s)) return dm1fd_gave_up(s, gi, 1);
         dm1fd_heal_hurt(s, fb);
         if (locate_group(s, gi, &gx, &gy, NULL) != map) break;
         for (int i = 0; i <= group->count && i < 4; ++i) left += group->health[i];
@@ -2208,9 +2229,9 @@ static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
         if (caster >= 0) {
             (void)dm1fd_face_with_test_refill(s, gx > s->world.party.mapX ? 1 :
                 gx < s->world.party.mapX ? 3 : gy > s->world.party.mapY ? 2 : 0);
-            if (!dm1stairs_fireball(s, fb, caster)) return 0;
+            if (!dm1stairs_fireball(s, fb, caster)) return dm1fd_gave_up(s, gi, 2);
             for (int t = 0; t < 3; ++t)
-                if (!dm1wt_poison(s)) return 0;
+                if (!dm1wt_poison(s)) return dm1fd_gave_up(s, gi, 3);
             int after = 0;
             for (int i = 0; i <= group->count && i < 4; ++i) after += group->health[i];
             fprintf(stderr, "Fireball by hero%d at group%d health %d->%d\n",
@@ -2218,12 +2239,16 @@ static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
             continue;
         }
         if (s->actionDisabledTicks[1]) {
-            if (!dm1fd_wait_out_of_reach(s, map, gi)) return 0;
+            /* Out of reach already, the wait takes no time by itself. */
+            const uint32_t now = s->world.gameTick;
+            if (!dm1fd_wait_out_of_reach(s, map, gi) ||
+                (s->world.gameTick == now && !dm1fd_test_refill_idle_tick(s)))
+                return dm1fd_gave_up(s, gi, 4);
             continue;
         }
         if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) {
             (void)dm1fd_pursue_group_with_test_refill(s, map, gi);
-            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            if (!dm1fd_test_refill_idle_tick(s)) return dm1fd_gave_up(s, gi, 5);
             if (locate_group(s, gi, &gx, &gy, NULL) != map ||
                 abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1)
                 continue;
@@ -2245,17 +2270,17 @@ static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
         }
         if (row < 0 || !M11_GameView_GetV1ActionMenuRowZone(row, &x, &y, &w, &h) ||
             !dm1heal_click(s, fb, x + w / 2, y + h / 2)) {
-            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            if (!dm1fd_test_refill_idle_tick(s)) return dm1fd_gave_up(s, gi, 6);
             continue;
         }
-        if (!dm1wt_poison(s)) return 0;
+        if (!dm1wt_poison(s)) return dm1fd_gave_up(s, gi, 7);
     }
     if (armour && !group->health[0]) {
         /* The Armour fell in this fight, to the party's own blows or spells. */
         if (gi == 54) dm1fd_topaz_armour_lethal_melee_seen = 1;
         else dm1fd_emerald_armour_lethal_melee_seen = 1;
     }
-    return !group->health[0];
+    return !group->health[0] || dm1fd_gave_up(s, gi, 99);
 }
 static int dm1fd_walk_with_native_route_combat_impl(M11_GameViewState *s,
                                                unsigned char *fb, int map,

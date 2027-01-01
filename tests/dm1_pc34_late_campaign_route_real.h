@@ -2042,7 +2042,9 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                 M11_GameView_GetObjectIconIndexForThing(s, 0x2898) == 188 &&
                                                                 dm1cavern_owners(s, 0x2898) == 1,
                                                             "the original live Armour20 carries the unique original Emerald Key");
-                                                        DM1_LATE_REQUIRE(s, dm1fd_pursue_group_with_test_refill(s, 11, 20) &&
+                                                        /* Without help the fight itself goes on looking for it. */
+                                                        DM1_LATE_REQUIRE(s, (dm1fd_pursue_group_with_test_refill(s, 11, 20) ||
+                                                                 dm1fd_reports_hunt(s, 11, 20)) &&
                                                                 /* Armour20 can block the way and fall during the pursuit. */
                                                                 (dm1fd_emerald_armour_lethal_melee_seen ||
                                                                  dm1fd_kill_group_with_native_melee(s, fb, 11, 20)),
