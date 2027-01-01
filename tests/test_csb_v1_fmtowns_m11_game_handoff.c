@@ -3201,6 +3201,138 @@ static void verify_original_equipment_mastery(CSB_V1_RuntimeProfile *runtime)
           "F31 equipment oracle restores the complete source champion");
 }
 
+/* A corridor square with an undecorated wall ahead, from ordinal `first`. */
+static int f31_next_wall_place(CSB_V1_RuntimeProfile *runtime, int first)
+{
+    const CSB_V1_DungeonData *dungeon = runtime->dungeon_handle;
+    for (int place = first; place < 32 * 32 * 4; ++place) {
+        const int x = place / 4 % 32, y = place / 128, dir = place & 3;
+        int here = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, x, y);
+        int ahead = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level,
+            x + (dir == 1) - (dir == 3), y + (dir == 2) - (dir == 0));
+        if (here < 0 || (here >> 5) != 1 || (here & 0x10) || ahead < 0 ||
+            (ahead & 0xf0)) continue;
+        runtime->party_x = x;
+        runtime->party_y = y;
+        runtime->party_dir = dir;
+        return place;
+    }
+    return -1;
+}
+
+/* A hit wakes the party inside the tick. F0002 then draws the dungeon in
+ * the same tick, not the WAKE UP page, and spends its random numbers. */
+static void check_f31_hit_wakes_to_dungeon(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    M11_GameViewState *saved_view = malloc(sizeof(*saved_view));
+    CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+    CSB_V1_RuntimeProfile *saved_runtime = malloc(sizeof(*saved_runtime));
+    static const uint8_t lightning[4] = {0, 2, 2, 4};
+    const int caster = view->dm1SpellCasting.magicCasterIndex;
+    CSB_V1_Champion *champion = &runtime->party_state.Champions[caster];
+    uint8_t seen[256] = {0};
+    int colours = 0;
+    CHECK(saved_view && saved_runtime, "F31 wake fixture snapshots the game");
+    if (!saved_view || !saved_runtime) {
+        free(saved_view);
+        free(saved_runtime);
+        return;
+    }
+    *saved_view = *view;
+    *saved_runtime = *runtime;
+    if (view->inventoryPanelActive) (void)M11_GameView_ToggleInventoryPanel(view);
+    CHECK(f31_next_wall_place(runtime, 0) >= 0, "F31 wake fixture faces a wall");
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+    champion->CurrentMana = 1000;
+    champion->SkillExperienceValid = 1;
+    for (int i = 0; i < 20; ++i) champion->SkillExperience[i] = 100000;
+    view->world.party.champions[caster].mana.current = 1000;
+    for (int i = 0; i < runtime->party_state.ChampionCount; ++i)
+        runtime->party_state.Champions[i].CurrentHealth =
+            runtime->party_state.Champions[i].MaximumHealth = 900;
+    if (!view->spellPanelOpen) (void)M11_GameView_OpenSpellPanel(view);
+    (void)M11_GameView_ClearSpell(view);
+    for (int i = 0; i < 4; ++i) (void)M11_GameView_EnterRune(view, lightning[i]);
+    CHECK(M11_GameView_CastSpell(view), "F31 wake fixture casts at the wall");
+    (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_REST_TOGGLE);
+    CHECK(view->resting, "F31 wake fixture sleeps");
+    for (int i = 0; i < 8 && view->resting; ++i)
+        (void)M11_GameView_AdvanceIdleTick(view);
+    for (size_t i = 0; i < 224u * 136u; ++i)
+        if (!seen[view->csbAtariStSourceViewport[i]]) {
+            seen[view->csbAtariStSourceViewport[i]] = 1;
+            ++colours;
+        }
+    CHECK(!runtime->csbwin_party_sleeping && !view->resting,
+          "F31 a blast wakes the party");
+    CHECK(view->csbAtariStSourceViewportValid == 1 &&
+              view->csbAtariStSourceViewportTime + 1u == runtime->game_time &&
+              colours > 3,
+          "F31 the waking tick shows the dungeon, not the WAKE UP page");
+    saved_view->audioState = view->audioState; /* its buffers may have moved */
+    saved_runtime->audio_runtime = runtime->audio_runtime;
+    *runtime = *saved_runtime;
+    *view = *saved_view;
+    free(saved_runtime);
+    free(saved_view);
+}
+
+/* F0664 only ends the wait: one CSB tick, and no more than one tick off the
+ * delay between two steps. */
+static void check_f31_wall_knock_delay(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+    M11_GameViewState *saved_view = malloc(sizeof(*saved_view));
+    CSB_V1_RuntimeProfile *saved_runtime = malloc(sizeof(*saved_runtime));
+    int vx, vy, kx = -1, ky = -1, knocked = 0;
+    CHECK(saved_view && saved_runtime, "F31 knock fixture snapshots the game");
+    if (!saved_view || !saved_runtime) {
+        free(saved_view);
+        free(saved_runtime);
+        return;
+    }
+    *saved_view = *view;
+    *saved_runtime = *runtime;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    for (int y = 0; y < 136 && kx < 0; ++y)
+        for (int x = 0; x < 224 && kx < 0; ++x)
+            if (csb_v1_fmtowns_f0664_wall_knock_kind(
+                    profile->fmtowns_layout696_bytes,
+                    profile->fmtowns_layout696_size, 0, 0, x, y)) {
+                kx = x + 4;
+                ky = y + 4;
+            }
+    CHECK(kx >= 0, "F31 C744 has a knock box");
+    for (int place = 0; !knocked; ++place) {
+        uint32_t time;
+        place = f31_next_wall_place(runtime, place);
+        if (place < 0) break;
+        M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+        view->world.disabledMovementTicks = 5;
+        time = runtime->game_time;
+        (void)M11_GameView_HandlePointerButton(view, vx + kx, vy + ky,
+                                               DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (runtime->game_time != time) {
+            knocked = 1;
+            CHECK(runtime->game_time == time + 1u &&
+                      view->world.disabledMovementTicks == 4,
+                  "F31 a knock runs one tick and takes one tick off the delay");
+        } else {
+            CHECK(view->world.disabledMovementTicks == 5,
+                  "F31 a click without a tick leaves the delay alone");
+        }
+        saved_view->audioState = view->audioState;
+        saved_runtime->audio_runtime = runtime->audio_runtime;
+        *runtime = *saved_runtime;
+        *view = *saved_view;
+    }
+    CHECK(knocked, "F31 a plain wall answers a knock");
+    free(saved_runtime);
+    free(saved_view);
+}
+
 /* Exercise F31's original G0487 through the same public rune and cast
  * paths as the UI. No original media is copied into the test. */
 static void check_f31_native_spell_casts(M11_GameViewState *view)
@@ -3241,6 +3373,31 @@ static void check_f31_native_spell_casts(M11_GameViewState *view)
     }
     *saved_view = *view;
     *saved_runtime = profile->runtime;
+    /* The first click after a game is loaded opens the spell panel and then
+     * belongs to the control under it: C254 here, not the rune row above. */
+    {
+        const int dy = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 8 : 0;
+        CSB_V1_Champion *champion =
+            &profile->runtime.party_state.Champions[caster];
+        champion->CurrentMana = 1000;
+        view->world.party.champions[caster].mana.current = 1000;
+        (void)M11_GameView_ClearSpell(view);
+        view->spellPanelOpen = 0;
+        (void)M11_GameView_HandlePointerButton(view, 311, 68 + dy,
+                                               DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(view->spellPanelOpen && view->spellBuffer.runeCount == 0 &&
+                  champion->CurrentMana == 1000,
+              "F31 first click on the recant button takes no mana");
+        (void)M11_GameView_ClearSpell(view);
+        view->spellPanelOpen = 0;
+        (void)M11_GameView_HandlePointerButton(view, 239, 58 + dy,
+                                               DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(view->spellBuffer.runeCount == 1 && champion->Incantation[0] == 0x60 &&
+                  champion->CurrentMana < 1000,
+              "F31 first click on a rune enters that rune");
+        profile->runtime = *saved_runtime;
+        *view = *saved_view;
+    }
     for (unsigned i = 0; i < sizeof(spells) / sizeof(spells[0]); ++i) {
         CSB_V1_Champion *champion;
         uint32_t xp;
@@ -11122,6 +11279,8 @@ int main(int argc, char **argv)
 
             const int spell_failures_before = failures;
             check_f31_native_spell_casts(&view);
+            check_f31_hit_wakes_to_dungeon(&view);
+            check_f31_wall_knock_delay(&view);
 
             /* F0408 clears invalid incantations without consuming RNG;
              * a valid F0412 cast uses the native CSB runtime. */

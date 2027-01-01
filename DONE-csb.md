@@ -25766,14 +25766,35 @@ are expected to differ; these did not belong there and are fixed:
 - FM Towns: clicks made while a step waits are handled after the step, and a
   blocked step discards them (F0366), as on the other editions.
 
+- FM Towns: a party woken by a hit sees the dungeon in the same tick, as on the
+  other editions, instead of the WAKE UP page (F0002 draws when G0300 is clear).
+- FM Towns and Amiga: knocking on a plain wall (F0664) ended DM1's input phase
+  as well, so the next step could come one tick early. A knock now only ends
+  the wait, like every other click that sets StopWaiting.
+- FM Towns: the door button (F0377) ends the wait at once.
+- FM Towns Japanese: the first click in the spell area of a loaded game was
+  moved up eight pixels twice. It could enter a rune and take mana.
+
+FM Towns Japanese was also played against FM Towns English, with each click
+moved to where the Japanese layout (CJDATA item 696) has the same control.
+Apart from the spell area fault, all 86 rounds gave the same game.
+
+Differences between Amiga and FM Towns that the originals really have: the
+random wall ornaments (F0169 uses 16-bit sums on Amiga, 32-bit in CHTWE.EXP),
+the size of objects in an alcove one square ahead (27/32 on Amiga, full size on
+FM Towns, F0115), and the place of the inventory's sleep button (C564).
+
 Found against the running Atari ST 2.1 program:
 
 - A Parry level gained from a blow already counts against that blow: F0230
   awards the experience before it reads the level and the vitality.
+- Two half-square creatures facing the party, such as wolves side by side, are
+  both drawn; only one was (DUNVIEW.C F0115, L0167). Picture of seed 3334 now
+  equal to the original in all 140 ticks.
 - A party woken by a hit or a poison cloud sees the dungeon, and uses its
   random numbers, in the same tick.
 
 All of this is scripted play. Nobody has played these editions by hand.
 
-Checks: `csb_v1_runtime_tick_accumulator`,
+Checks: `csb_v1_fmtowns_m11_game_handoff`, `csb_v1_runtime_tick_accumulator`,
 `csb_atari_movement_inventory_gate`, `csb_v1_atari_st_m12_m11_real_media_handoff`.

@@ -9224,9 +9224,14 @@ static int m11_csb_atari_st_draw_creature_groups(
                     input.remaining_view_cells = order.remaining_after[order_index];
                     input.drawing_last_back_row_cell =
                         order.drawing_last_back_row_cell[order_index];
+draw_pair:
                     result = csb_v1_atari_f0115_plan_creature(&input, &plan);
                     if (result < 0) return -1;
-                    if (result == 0) continue;
+                    if (result == 0) {
+                        if (!plan.pair_follows) continue;
+                        input.second_of_pair = 1;
+                        goto draw_pair;
+                    }
                     if (plan.source_depth == 0) {
                         unsigned int color_index;
                         for (color_index = 0u; color_index < 16u;
@@ -9324,6 +9329,11 @@ static int m11_csb_atari_st_draw_creature_groups(
                                 draw_height, plan.source_depth,
                                 transparent_color, plan.mirrored,
                                 pixels_written);
+                    }
+                    if (plan.pair_follows) {
+                        input.second_of_pair = 1;
+                        pixels_written = 0u;
+                        goto draw_pair;
                     }
                 }
             }
@@ -12403,7 +12413,9 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
         free(candidate_page);
         return 0;
     }
-    if (m11_csb_is_fmtowns_profile(profile) &&
+    /* The source frame only runs when G0300 is clear. state->resting follows
+     * later when a hit woke the party in this tick. */
+    if (!source_frame && m11_csb_is_fmtowns_profile(profile) &&
         (state->resting || profile->runtime.csbwin_party_sleeping) &&
         !state->inventoryPanelActive && !state->candidateMirrorPanelActive &&
         !state->candidateMirrorRenameActive) {
@@ -37246,6 +37258,7 @@ static int m11_dm1_spell_panel_recant_last_rune(M11_GameViewState* state)
 static M11_GameInputResult
 m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
 {
+    const int screen_y = y;
     DM1_V1_SpellAreaRectPc34 parent;
     TouchClickZonePc34Compat zone;
     const CSB_V1_BootProfile *csb_profile = state && m11_source_is_csb(state)
@@ -37305,7 +37318,7 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
          * too), so this click belongs to the rune under it. */
         if (!csb_native || !opened)
             return opened ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
-        (void)m11_handle_dm1_spell_area_pointer(state, x, y);
+        (void)m11_handle_dm1_spell_area_pointer(state, x, screen_y);
         return M11_GAME_INPUT_REDRAW;
     }
     if (!TOUCHCLICK_Compat_HitTestWithButton(
@@ -69789,9 +69802,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             /* CLIKVIEW.C F0377 sets StopWaiting after queuing C10.
              * GAMELOOP.C F0002 resumes at T+1 and presents a source frame.
              * The regular tick owns the clock, timeline and panel hook. */
-            if (atariSt || m11_csb_is_amiga_profile(profile))
-                return M11_GameView_AdvanceIdleTick(state);
-            return M11_GAME_INPUT_REDRAW;
+            return M11_GameView_AdvanceIdleTick(state);
         }
     }
     /* CLIKVIEW.C F0377:452-465 tests the two party-square pile
@@ -70034,12 +70045,10 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                         &((CSB_V1_BootProfile *)profile)->runtime, &sound);
                     m11_sync_csb_state_from_boot_profile(state, profile);
                 }
-                /* F0664 sets StopWaiting even if LEFT was released. */
-                state->vblankTiming.stopWaitingForInput = 1;
-                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
-                        "WAIT")) return M11_GAME_INPUT_IGNORED;
-                return M11_GAME_INPUT_REDRAW;
+                /* F0664 sets StopWaiting even if LEFT was released. The next
+                 * CSB tick follows at once; ending DM1's input phase here
+                 * shortened the delay between two steps. */
+                return M11_GameView_AdvanceIdleTick(state);
             }
         }
     }

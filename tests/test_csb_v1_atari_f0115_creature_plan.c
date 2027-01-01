@@ -552,6 +552,56 @@ int main(int argc, char **argv)
         return 5;
     }
 
+    /* L0167: two half-square creatures (type 11, cells 0 and 2) that face the
+     * party are both drawn on the last cell, side by side, each with its own
+     * aspect. A single one, or a pair seen from the side, asks for no second. */
+    {
+        CSB_V1_AtariF0115CreaturePlan second;
+        input.creature_type = 11;
+        input.creature_count_minus_one = 1;
+        input.cells = 0x08;
+        input.directions = 0x0a;
+        input.creature_size = 1;
+        input.graphic_info = 0x0000;
+        input.view_square = 6; /* D1C */
+        input.view_cell = 2;
+        input.remaining_view_cells = 0;
+        input.aspect[0] = 0;
+        input.aspect[1] = 0;
+        result = csb_v1_atari_f0115_plan_creature(&input, &plan);
+        input.second_of_pair = 1;
+        if (result != 1 || !plan.pair_follows ||
+            csb_v1_atari_f0115_plan_creature(&input, &second) != 1 ||
+            second.pair_follows || second.creature_index != !plan.creature_index ||
+            second.coordinate_cell != !plan.coordinate_cell ||
+            second.anchor_x == plan.anchor_x ||
+            second.direction_delta != plan.direction_delta) {
+            fprintf(stderr, "Atari F0115 must draw both creatures of a pair\n");
+            free(c558);
+            csb_atari_st_graphics_loader_close(&loader);
+            return 6;
+        }
+        input.second_of_pair = 0;
+        input.directions = 0x05;
+        if (csb_v1_atari_f0115_plan_creature(&input, &plan) < 0 ||
+            plan.pair_follows) {
+            fprintf(stderr, "Atari F0115 pair seen from the side is drawn cell by cell\n");
+            free(c558);
+            csb_atari_st_graphics_loader_close(&loader);
+            return 6;
+        }
+        input.creature_count_minus_one = 0;
+        input.cells = 0x00;
+        input.directions = 0x02;
+        if (csb_v1_atari_f0115_plan_creature(&input, &plan) != 1 ||
+            plan.pair_follows) {
+            fprintf(stderr, "Atari F0115 lone half-square creature has no partner\n");
+            free(c558);
+            csb_atari_st_graphics_loader_close(&loader);
+            return 6;
+        }
+    }
+
     /* Walk original C558 poses for every CSB creature profile. The test
      * intentionally uses authentic type/size/GraphicInfo tables and checks
      * every visible M618 selection through Firestaff's real Atari decoder.

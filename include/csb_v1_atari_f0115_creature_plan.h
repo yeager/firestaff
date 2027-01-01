@@ -36,6 +36,7 @@ typedef struct CSB_V1_AtariF0115CreatureInput {
     int remaining_view_cells;
     int drawing_last_back_row_cell;
     int door_front_view_pass; /* 0 ordinary; 1 first pass; 2 second pass */
+    int second_of_pair;       /* set after a plan reported pair_follows */
 } CSB_V1_AtariF0115CreatureInput;
 
 typedef struct CSB_V1_AtariF0115CreaturePlan {
@@ -60,6 +61,7 @@ typedef struct CSB_V1_AtariF0115CreaturePlan {
     int uses_special_d2_front;
     int flipped_special_d2_front;
     int requires_derived_depth_bitmap;
+    int pair_follows;        /* L0167: draw again with second_of_pair */
 } CSB_V1_AtariF0115CreaturePlan;
 
 /* ReDMCSB F0115 receives a packed OrderedViewCellOrdinals word from each

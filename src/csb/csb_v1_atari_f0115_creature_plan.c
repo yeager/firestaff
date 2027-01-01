@@ -73,6 +73,7 @@ int csb_v1_atari_f0115_plan_creature(
     int uses_attack = 0;
     int uses_special_d2 = 0;
     int flipped = 0;
+    int pair_follows = 0;
     uint8_t aspect_frame;
     uint16_t gi;
     uint8_t x;
@@ -149,6 +150,18 @@ int csb_v1_atari_f0115_plan_creature(
                     (occupied_cell == input->party_direction ||
                      occupied_cell == ((input->party_direction + 3) & 3))
                     ? 0 : 1; /* C00/C01_VIEW_CELL_LEFT/RIGHT_COLUMN */
+                /* DUNVIEW.C F0115 L0167: two half-square creatures seen from
+                 * the front or back are both drawn now, the other one in the
+                 * other column with its own aspect and the same direction. */
+                if (input->creature_count_minus_one > 0) {
+                    if (input->second_of_pair) {
+                        creature_index = !creature_index;
+                        coordinate_cell = !coordinate_cell;
+                        aspect_frame = input->aspect[creature_index];
+                    } else {
+                        pair_follows = 1;
+                    }
+                }
             }
         } else {
             return 0;
@@ -170,7 +183,11 @@ int csb_v1_atari_f0115_plan_creature(
     }
     x = input->c558[coordinate_offset];
     y = input->c558[coordinate_offset + 1u];
-    if (y == 0u) return 0;
+    if (y == 0u) {
+        /* T0115126: the other one of a pair can still be in view. */
+        out_plan->pair_follows = pair_follows;
+        return 0;
+    }
     if (x >= 224u || y > 135u) return -1;
 
     gi = input->graphic_info;
@@ -215,6 +232,7 @@ int csb_v1_atari_f0115_plan_creature(
         input->view_square <= 5 ? 1 : 0;
 
     out_plan->creature_index = creature_index;
+    out_plan->pair_follows = pair_follows;
     out_plan->absolute_cell = absolute_cell;
     out_plan->coordinate_set = (int)coordinate_set;
     out_plan->coordinate_cell = coordinate_cell;
