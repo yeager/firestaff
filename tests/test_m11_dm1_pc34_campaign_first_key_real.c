@@ -1491,7 +1491,8 @@ static int dm1fd_kill_group_with_native_spell(M11_GameViewState *s,
      * against non-material creatures; C019 and C020 have attribute 0x0040. */
     int admittedNonmaterial = group->creatureType == CREATURE_TYPE_WATER_ELEMENTAL ||
         group->creatureType == CREATURE_TYPE_MATERIALIZER;
-    if (!poison && !admittedNonmaterial && dm1fd_tomb_return_hunt) {
+    if (!poison && !admittedNonmaterial &&
+        (dm1fd_tomb_return_hunt || getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))) {
         struct DM1CreatureInfo_Compat info;
         if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(&s->world, group->creatureType, &info))
             return 0;
@@ -1563,6 +1564,15 @@ static int dm1fd_kill_group_with_native_spell(M11_GameViewState *s,
         if (locate_group(s, groupIndex, &gx, &gy, NULL) != map ||
             abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) continue;
         refill_party_for_test(s);
+        /* Play without help: a caster short of mana holds out for it. */
+        if (getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") &&
+            s->world.party.champions[0].mana.current < 12) {
+            for (int wait = 0; wait < 512 && group->health[0] &&
+                 s->world.party.champions[0].mana.current < 12; ++wait)
+                if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            if (s->world.party.champions[0].mana.current < 12) return 0;
+            continue;
+        }
         unsigned before = group->health[0];
         fprintf(stderr, "DM1_NATIVE_AIM group%d target%d,%d tile%02x casterCell%d direction%d\n",
             groupIndex, gx, gy,
@@ -2034,6 +2044,72 @@ static void dm1fd_heal_hurt(M11_GameViewState *s, unsigned char *fb)
                 s->world.party.champions[2].mana.current, s->world.gameTick);
     }
 }
+static int dm1fd_weary(const M11_GameViewState *s)
+{
+    for (int c = 0; c < s->world.party.championCount; ++c) {
+        const struct ChampionState_Compat *hero = &s->world.party.champions[c];
+        if (hero->present && hero->hp.current &&
+            (hero->hp.current * 2 < hero->hp.maximum ||
+             hero->stamina.current * 3 < hero->stamina.maximum)) return 1;
+    }
+    return 0;
+}
+/* Play without help: creatures do not use stairs, so a hurt party that is
+ * hunted takes the nearest staircase, sleeps on the other side and returns,
+ * as players do. Every step is an ordinary key. */
+static void dm1fd_rest_over_stairs(M11_GameViewState *s, int map)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    static uint32_t notBefore;
+    const struct DungeonMapDesc_Compat *desc = &s->world.dungeon->maps[map];
+    int bestX = -1, bestY = -1, bestD = 0, best = 40, other;
+    const int px = s->world.party.mapX, py = s->world.party.mapY;
+    uint32_t start = s->world.gameTick;
+    if (!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") || map < 8 ||
+        s->world.party.mapIndex != map || start < notBefore ||
+        !dm1fd_weary(s) || dm1m4_nearest_group(s, map, px, py) >= 4) return;
+    for (int x = 0; x < desc->width; ++x)
+        for (int y = 0; y < desc->height; ++y) {
+            const unsigned char tile = s->world.dungeon->tiles[map].squareData[
+                x * desc->height + y];
+            if ((tile >> 5) != DUNGEON_ELEMENT_STAIRS) continue;
+            for (int d = 0; d < 4; ++d) {
+                const int nx = x - dx[d], ny = y - dy[d];
+                const int away = abs(nx - px) + abs(ny - py);
+                if (nx < 0 || ny < 0 || nx >= desc->width || ny >= desc->height ||
+                    away >= best || !dm1fd_plan_square(s, map, nx, ny, NULL, 0)) continue;
+                best = away; bestX = nx; bestY = ny; bestD = d;
+            }
+        }
+    notBefore = start + 60;
+    if (bestX < 0) return;
+    if (!dm1fd_evade(s, map, bestX, bestY, 2) ||
+        !dm1fd_face_with_test_refill(s, bestD)) {
+        fprintf(stderr, "STAIRS rest not reached from %d,%d T%u->%u\n", px, py,
+                start, s->world.gameTick);
+        return;
+    }
+    for (int n = 0; n < 40 && s->world.party.mapIndex == map; ++n) {
+        if (!dm1cavern_wait_step_gate(s) || !dm1wt_poison(s)) return;
+        (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_UP);
+    }
+    other = s->world.party.mapIndex;
+    if (other == map) return;
+    for (int n = 0; n < 6 && !dm1_rested(s) && dm1iron_party_alive(s); ++n)
+        if (!dm1_rest_while_safe(s, other)) break;
+    fprintf(stderr, "STAIRS rest %d:%d,%d over map%d T%u->%u HP%d/%d/%d\n", map,
+            px, py, other, start, s->world.gameTick,
+            s->world.party.champions[0].hp.current,
+            s->world.party.champions[1].hp.current,
+            s->world.party.champions[2].hp.current);
+    /* The stairs are behind the party. */
+    for (int n = 0; n < 200 && s->world.party.mapIndex == other; ++n) {
+        if (!dm1cavern_wait_step_gate(s) || !dm1wt_poison(s)) return;
+        (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_DOWN);
+        if (s->world.party.mapIndex == other &&
+            !dm1fd_test_refill_idle_tick(s)) return;
+    }
+}
 /* Play without help: a blow with IAIDO's weapon, then out of reach until the
  * next one. The party saves each time the enemy has lost a good part. */
 static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
@@ -2047,6 +2123,8 @@ static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
     for (int turn = 0; turn < 3000 && group->health[0]; ++turn) {
         unsigned char actions[3] = {255, 255, 255};
         int gx = -1, gy = -1, x, y, w, h, row = -1, left = 0;
+        dm1fd_rest_over_stairs(s, map);
+        if (s->world.party.mapIndex != map || !dm1iron_party_alive(s)) return 0;
         dm1fd_heal_hurt(s, fb);
         if (locate_group(s, gi, &gx, &gy, NULL) != map) break;
         for (int i = 0; i <= group->count && i < 4; ++i) left += group->health[i];
@@ -2212,7 +2290,7 @@ static int dm1fd_walk_with_native_route_combat_impl(M11_GameViewState *s,
         unsigned beforeCount = s->world.things->groups[blocker].count;
         int type = s->world.things->groups[blocker].creatureType;
         int tombNonmaterial = 0, tombFireImmune = 0;
-        if (dm1fd_tomb_return_hunt) {
+        if (dm1fd_tomb_return_hunt || getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
             struct DM1CreatureInfo_Compat info;
             if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(&s->world, type, &info)) return 0;
             /* DEFS.H M060 is Resistances[7:4], not Properties[15:12].
@@ -2318,6 +2396,8 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
     if (!previousActive && map >= 8 && getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
         if (!dm1iron_party_alive(s) || !dm1fd_fetch_food(s, fb, map, x, y)) return 0;
         dm1fd_heal_hurt(s, fb);
+        dm1fd_rest_over_stairs(s, map);
+        if (s->world.party.mapIndex != map) return 0;
         (void)dm1rest_checkpoint(s, "on the way", 3, 7);
     }
     dm1fd_route_combat_active = 1;
