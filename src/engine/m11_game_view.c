@@ -93915,6 +93915,7 @@ static struct {
     unsigned short thing;
     int x,y,left,top,right,bottom,icon,subtype;
     uint8_t before[18*18],after[18*18],written[18*18];
+    uint8_t pixels[16*16];
 } s_dm1ModernCursor;
 
 int M11_GameView_CsbModernCursor(const M11_GameViewState *state,
@@ -94016,7 +94017,6 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
         unsigned short thing=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
         int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thing);
         if (thing!=THING_NONE && thing!=THING_ENDOFLIST && sub>=0 &&
-            THING_GET_TYPE(thing)!=THING_TYPE_WEAPON &&
             dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,thing,
                 state->world.party.direction)==iconIndex) {
             s_dm1ModernCursor.owner=state;s_dm1ModernCursor.tick=state->world.gameTick;
@@ -94028,6 +94028,7 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
             for(int y=0;y<16;y++)for(int x=0;x<16;x++){
                 uint8_t packed=objectBitmap[y*8+x/2];
                 unsigned pixel=(x&1)?packed&15u:packed>>4;
+                s_dm1ModernCursor.pixels[y*16+x]=(uint8_t)pixel;
                 if(pixel==12u)continue;
                 if(x<s_dm1ModernCursor.left)s_dm1ModernCursor.left=x;
                 if(x>s_dm1ModernCursor.right)s_dm1ModernCursor.right=x;
@@ -94112,6 +94113,27 @@ int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
     *height=s_dm1ModernCursor.bottom-s_dm1ModernCursor.top+1;
     *type=THING_GET_TYPE(s_dm1ModernCursor.thing);*subtype=(unsigned)sub;
     return 1;
+}
+
+const uint8_t *M11_GameView_Dm1ModernLeaderCursorIcon(const M11_GameViewState *state)
+{
+    return state && s_dm1ModernCursor.owner==state &&
+        s_dm1ModernCursor.tick==state->world.gameTick?s_dm1ModernCursor.pixels:NULL;
+}
+
+/* Whether a carried object may cover pixels of this page near the pointer. */
+static int m11_dm1_carried_object_drawn(const M11_GameViewState *state,const uint8_t *indexed)
+{
+    unsigned short thing=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+    if(!state->pointerPositionKnown||thing==THING_NONE||thing==THING_ENDOFLIST)return 0;
+    if(s_dm1ModernCursor.owner!=state||s_dm1ModernCursor.tick!=state->world.gameTick||
+       s_dm1ModernCursor.x!=state->pointerX-8||s_dm1ModernCursor.y!=state->pointerY-8)return 1;
+    for(int y=0;y<18;y++)for(int x=0;x<18;x++){
+        int at=y*18+x;
+        if(s_dm1ModernCursor.written[at]&&indexed[(s_dm1ModernCursor.y+y)*320+
+           s_dm1ModernCursor.x+x]!=s_dm1ModernCursor.before[at])return 1;
+    }
+    return 0;
 }
 
 static int m11_v1_inventory_slot_icon_index_for_thing(const M11_GameViewState* state,
@@ -107397,7 +107419,7 @@ int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,
            state->world.things,thing,state->world.party.direction))return 0;
     int left=draw->x,top=draw->y;
     /* Also protect an object pointer whose pixels happen to match the icon. */
-    if(state->pointerPositionKnown && state->pointerX>=left-16 && state->pointerX<left+32 &&
+    if(m11_dm1_carried_object_drawn(state,indexed) && state->pointerX>=left-16 && state->pointerX<left+32 &&
        state->pointerY>=top-16 && state->pointerY<top+32)return 0;
     for(int row=0;row<16;row++)
         if(memcmp(indexed+(top+row)*320+left,draw->pixels+row*16,16))return 0;

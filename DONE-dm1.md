@@ -1,3 +1,21 @@
+## Lit inventory icons in Modern
+
+Modern replaced some inventory icons with pictures of 3D models. Objects that
+share a model became impossible to tell apart: all potions lost the rune that
+names them, full and empty waterskins looked the same, and the shields, most
+helmets, two crowns and two amulets shared a picture. Weapons stayed flat.
+
+icon_has_own_model in m11_dm1_modern_progressive.c now keeps a model only when
+no other object of the type shows it. Every other object uses its original
+icon through m11_modern_icon.c, which takes outline and colors from the 16x16
+source and adds a rounded, lit surface. The same picture is used for the
+pointer. Icons beside a carried object keep their Modern look.
+
+Robes and aketons had turned sideways after their models were rebuilt
+(00945ad27b). All 163 object icons of PC 3.4 were compared by eye with the
+original inventory, and pages from Atari ST 1.2, Amiga 2.0 and Amiga 3.6 with
+PC. FIRESTAFF_MODERN_HUD_SMOOTH=0 keeps the earlier icons.
+
 ## Modern creatures without hidden work
 
 The scene shader colored each pixel of the Pain Rat on level 9 about 2.4

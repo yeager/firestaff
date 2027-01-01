@@ -9723,6 +9723,7 @@ set(M11_SOURCES
     src/engine/dm1_modern_scene.c
     src/engine/m11_dm1_modern_progressive.c
     src/engine/m11_modern_hud_scaler.c
+    src/engine/m11_modern_icon.c
     src/engine/m11_neural_net.c
     src/engine/m11_neural_view.c
     src/engine/dm1_modern_soft_pixels.c
@@ -16507,6 +16508,13 @@ if(BUILD_TESTING)
         target_link_libraries(test_m11_modern_hud_scaler PRIVATE m)
     endif()
     add_test(NAME m11_modern_hud_scaler COMMAND test_m11_modern_hud_scaler)
+    add_executable(test_m11_modern_icon tests/test_m11_modern_icon.c
+        src/engine/m11_modern_icon.c src/engine/m11_modern_hud_scaler.c)
+    target_include_directories(test_m11_modern_icon PRIVATE include)
+    if(UNIX)
+        target_link_libraries(test_m11_modern_icon PRIVATE m)
+    endif()
+    add_test(NAME m11_modern_icon COMMAND test_m11_modern_icon)
     # REAL-ESRGAN scaling filter: the network on drawn pictures, and V2.1.
     add_executable(test_m11_neural_net tests/test_m11_neural_net.c)
     target_link_libraries(test_m11_neural_net PRIVATE firestaff_m11)

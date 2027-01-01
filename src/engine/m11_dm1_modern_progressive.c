@@ -2,6 +2,7 @@
 #include "dm1_modern_source_edges.h"
 #include "m11_dm1_modern_progressive.h"
 #include "m11_modern_hud_scaler.h"
+#include "m11_modern_icon.h"
 #include "m11_dm1_single_pose.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_vexirk_palette.h"
@@ -4694,6 +4695,24 @@ typedef struct {
     uint8_t rgba[ICON_SIDE*ICON_SIDE*4];
 } InventoryModel;
 
+/* The player tells objects apart by their icons: the rune on a flask, the
+ * water left in a skin, the emblem of a shield. A model may replace an icon
+ * only when no other object shows the same model. */
+static int icon_has_own_model(unsigned type,unsigned subtype)
+{
+    enum { UNKNOWN,OWN,SHARED };
+    static uint8_t known[16][64];
+    if(type>=16u||subtype>=64u||type==THING_TYPE_POTION||type==THING_TYPE_SCROLL||
+       (type==THING_TYPE_JUNK&&subtype==1u)||(type==THING_TYPE_ARMOUR&&subtype==57u))return 0;
+    if(known[type][subtype]==UNKNOWN){
+        const DM1ModernItemImport *asset=dm1_modern_item_import_checked(type,subtype);
+        known[type][subtype]=OWN;
+        for(unsigned i=0;asset&&i<64u;i++)
+            if(i!=subtype&&dm1_modern_item_import_checked(type,i)==asset)known[type][subtype]=SHARED;
+    }
+    return known[type][subtype]==OWN;
+}
+
 static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsigned direction,
     Dm1ModernScene *scene,float *storage,uint16_t *ids,uint8_t *viewport)
 {
@@ -4701,7 +4720,8 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     static InventoryModel cache[16];
     static unsigned cursor;
     const DM1ModernItemImport *asset=dm1_modern_item_import_checked(type,subtype);
-    if(!asset||type==THING_TYPE_WEAPON)return NULL;
+    if(!asset||type==THING_TYPE_WEAPON||
+       (m11_modern_hud_smooth_enabled()&&!icon_has_own_model(type,subtype)))return NULL;
     if(type!=THING_TYPE_JUNK||subtype!=0u)direction=0;
     for(unsigned i=0;i<16;i++)
         if(cache[i].asset==asset&&cache[i].compassDirection==direction)return cache+i;
@@ -4842,7 +4862,7 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         /* Garment and cuirass meshes have their necks at the top
          * of the inventory icons. Preserve the independent floor poses. */
         int upright=type==THING_TYPE_ARMOUR&&
-            (subtype==5u||subtype==7u||subtype==16u||subtype==32u||subtype==34u||subtype==39u||subtype==44u||subtype==49u||
+            (subtype==16u||subtype==39u||subtype==44u||subtype==49u||
              greaves);
         int ix=upright?ICON_SIDE-1-y:x;
         int iy=upright?x:y;
@@ -4875,6 +4895,27 @@ failed:
     return NULL;
 }
 
+/* Light the original icon of an object without a model of its own. An icon is redrawn
+ * only when its pixels or colors change. */
+static const InventoryModel *lit_icon(const uint8_t pixels[256],const uint8_t palette[256][3])
+{
+    typedef struct { InventoryModel model; uint8_t pixels[256],colors[16][3]; int ready; } LitIcon;
+    static LitIcon *cache[48];
+    static unsigned cursor;
+    _Static_assert((int)ICON_SIDE==(int)M11_MODERN_ICON_SIDE,"icon size");
+    if(!m11_modern_hud_smooth_enabled())return NULL;
+    for(unsigned i=0;i<48;i++)
+        if(cache[i]&&cache[i]->ready&&!memcmp(cache[i]->pixels,pixels,256)&&
+           !memcmp(cache[i]->colors,palette,sizeof(cache[i]->colors)))return &cache[i]->model;
+    LitIcon **slot=&cache[cursor++%48];
+    if(!*slot)*slot=(LitIcon *)calloc(1,sizeof(**slot));
+    if(!*slot)return NULL;
+    memcpy((*slot)->pixels,pixels,256);
+    memcpy((*slot)->colors,palette,sizeof((*slot)->colors));
+    (*slot)->ready=m11_modern_icon_draw(pixels,12,palette,(*slot)->model.rgba);
+    return (*slot)->ready?&(*slot)->model:NULL;
+}
+
 static int progressive_inventory(const M11_GameViewState *view,const uint8_t *indexed,
     uint8_t *rgba,int scale,Dm1ModernScene *scene,float *storage,uint16_t *ids,uint8_t *viewport)
 {
@@ -4905,7 +4946,13 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
         if(l>=r||t>=b)continue;
         const InventoryModel *model=inventory_model(type,sub,
             (unsigned)view->world.party.direction&3u,scene,storage,ids,viewport);
-        if(!model)continue;
+        if(!model){
+            uint8_t pixels[256];
+            for(int y=0;y<16;y++)memcpy(pixels+y*16,indexed+(top+y)*320+left,16);
+            model=lit_icon(pixels,(const uint8_t (*)[3])palette);
+            if(!model)continue;
+            gem=0;l=t=0;r=b=15;
+        }
         if(!drawn&&view->inventoryPanelActive&&!M11_Dm1ModernDrawHud(indexed,rgba,scale,0))return 0;
         drawn++;
         int w=(r-l+1)*scale,h=(b-t+1)*scale;
@@ -4919,17 +4966,15 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
             }
             memcpy(dst,palette[12],3);dst[3]=255;
             if(dx<0||dy<0||dx>=w||dy>=h)continue;
-            int samples=scale<8?2:1,amount=0,sum[3]={0};
+            int samples=scale<8||!model->asset?2:1,amount=0,sum[3]={0};
             for(int v=0;v<samples;v++)for(int u=0;u<samples;u++){
                 int sx=((dx*samples+u)*2+1)*ICON_SIDE/(2*w*samples);
                 int sy=((dy*samples+v)*2+1)*ICON_SIDE/(2*h*samples);
                 const uint8_t *src=model->rgba+4*(sy*ICON_SIDE+sx);
-                if(src[3]){
-                    for(int c=0;c<3;c++)sum[c]+=src[c];
-                    amount++;
-                }
+                for(int c=0;c<3;c++)sum[c]+=src[c]*src[3];
+                amount+=src[3];
             }
-            int n=samples*samples;
+            int n=samples*samples*255;
             for(int c=0;c<3;c++)dst[c]=(uint8_t)((sum[c]+(n-amount)*dst[c])/n);
         }
     }
@@ -4997,15 +5042,14 @@ static void progressive_cursor(const InventoryModel *model,uint8_t *rgba,int sca
                 int u=((4*mx+2*sx+1)*ICON_SIDE)/(4*mw);
                 int v=((4*my+2*sy+1)*ICON_SIDE)/(4*mh);
                 const uint8_t *p=model->rgba+4*(v*ICON_SIDE+u);
-                if(!p[3])continue;
-                count++;
-                for(int c=0;c<3;c++)sum[c]+=p[c];
+                count+=p[3];
+                for(int c=0;c<3;c++)sum[c]+=(unsigned)p[c]*p[3];
             }
             if(!count)continue;
             uint8_t *dst=rgba+4*((size_t)dy*stride+dx);
             for(int c=0;c<3;c++){
                 unsigned opacity=shadow?count:count*2u;
-                unsigned denominator=shadow?8u:8u;
+                unsigned denominator=8u*255u;
                 unsigned color=shadow?0u:sum[c]*2u;
                 dst[c]=(uint8_t)((color+(denominator-opacity)*dst[c])/denominator);
             }
@@ -5685,10 +5729,12 @@ static int progressive_compose(const M11_GameViewState *view,
     unsigned cursorType=0,cursorSubtype=0;
     GemGlints glintData;
     const GemGlints *glints=NULL;
-    if(dm1_modern_scene_requested(view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")) &&
+    int carried=dm1_modern_scene_requested(view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")) &&
        M11_GameView_Dm1ModernLeaderCursorFrame(view,indexed,restored,
-           &cursorLeft,&cursorTop,&cursorWidth,&cursorHeight,&cursorType,&cursorSubtype)){
-        const DM1ModernItemImport *asset=dm1_modern_item_import_checked(cursorType,cursorSubtype);
+           &cursorLeft,&cursorTop,&cursorWidth,&cursorHeight,&cursorType,&cursorSubtype);
+    if(carried){
+        const DM1ModernItemImport *asset=cursorType==THING_TYPE_WEAPON?NULL:
+            dm1_modern_item_import_checked(cursorType,cursorSubtype);
         if(cursorType==THING_TYPE_JUNK&&cursorSubtype>=26&&cursorSubtype<=28){
             if(gem_cursor_glints(view,cursorSubtype,cursorWidth,cursorHeight,&glintData))
                 glints=&glintData;
@@ -5710,6 +5756,17 @@ static int progressive_compose(const M11_GameViewState *view,
                         (unsigned)view->world.party.direction&3u,&scene,storage,ids,viewport);
                     if(model){cursorCopy=*model;cursorModel=&cursorCopy;indexed=restored;}
                 }
+            }
+        }
+        const uint8_t *icon=cursorModel?NULL:M11_GameView_Dm1ModernLeaderCursorIcon(view);
+        uint8_t colors[256][3];
+        if(icon&&M11_Render_CopyIndexedPaletteRgb8(colors)){
+            /* The lit icon is the full box, including the glints of a gem. */
+            cursorModel=lit_icon(icon,(const uint8_t (*)[3])colors);
+            if(cursorModel){
+                glints=NULL;indexed=restored;
+                cursorLeft=view->pointerX-8;cursorTop=view->pointerY-8;
+                cursorWidth=cursorHeight=16;
             }
         }
     }
@@ -6623,9 +6680,10 @@ int M11_Dm1ModernProgressiveCursorRequested(const M11_GameViewState *view,const 
     return view&&indexed&&dm1_modern_scene_requested(view->presentationMode,
         getenv("FIRESTAFF_DM1_MODERN_3D"))&&
         M11_GameView_Dm1ModernLeaderCursorFrame(view,indexed,restored,&x,&y,&w,&h,&type,&subtype)&&
-        (type!=THING_TYPE_JUNK||subtype<26||subtype>28||
-         gem_cursor_glints(view,subtype,w,h,&glints))&&
-        dm1_modern_item_import_checked(type,subtype)!=NULL;
+        (m11_modern_hud_smooth_enabled()||
+         ((type!=THING_TYPE_JUNK||subtype<26||subtype>28||
+           gem_cursor_glints(view,subtype,w,h,&glints))&&
+          type!=THING_TYPE_WEAPON&&dm1_modern_item_import_checked(type,subtype)!=NULL));
 }
 
 int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,
