@@ -1998,6 +1998,8 @@ typedef struct M11_GameViewState {
     int csbFmtownsUtilityJapaneseEditorActive;
     uint16_t csbFmtownsUtilityAckVblanksRemaining;
     uint32_t csbFmtownsUtilityAckVblankPhase;
+    /* Text of save dialog stages 2..4 (error) and 11 (please wait). */
+    CSB_V1_FmtownsUtilityMessage csbFmtownsUtilityMessage;
     /* CEDT001.C F7001's GAME / PORTRAIT / CANCEL dialog. */
     int csbFmtownsUtilitySaveDialogActive;
     /* CEDT001.C F7004's distinct GAME / PORTRAIT / CANCEL dialog. */

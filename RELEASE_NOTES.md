@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - In CSB Modern, blades, keys, coins, chains and other metal things on the floor are bright. They were almost black before. Everything on the floor also has a soft shadow under it.
+- The portrait editor in CSB for FM Towns tells you when a game, a champion or a new adventure is saved, and why it could not be. In the Japanese one, you can now see which game you load.
 - In CSB, you can no longer put a thing inside a closed false wall.
 - In CSB, the disk on a champion's page now opens the save list on Amiga and FM Towns. Before, it only closed the page. The list has the original's choices, with Cancel.
 - The Japanese CSB for FM Towns shows its Japanese text without any extra file. Before, most of it was blank unless you had the computer's font ROM.

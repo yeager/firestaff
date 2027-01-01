@@ -2134,6 +2134,51 @@ static int flip_file_byte(const char *path, long offset)
     return fclose(file) == 0;
 }
 
+/* The wait box goes away by itself after half a second. */
+static int wait_box_passes(M11_GameViewState *view,
+                           CSB_V1_FmtownsUtilityMessage message)
+{
+    int shown = view->csbFmtownsUtilitySaveDialogActive == 11 &&
+                view->csbFmtownsUtilityMessage == message;
+    (void)M11_GameView_TickSessionTimerMs(view, 450u);
+    shown = shown && view->csbFmtownsUtilitySaveDialogActive == 11;
+    (void)M11_GameView_TickSessionTimerMs(view, 100u);
+    return shown && !view->csbFmtownsUtilitySaveDialogActive;
+}
+
+/* LOAD CHAMPIONS, GAME, CHAOS STRIKES BACK in the English editor. */
+static M11_GameInputResult load_game_in_editor(M11_GameViewState *view)
+{
+    M11_GameInputResult result;
+    strcpy(view->lastOutcome, "");
+    (void)M11_GameView_HandlePointerButton(
+        view, 50, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    (void)M11_GameView_HandlePointerButton(
+        view, 112, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    (void)M11_GameView_TickSessionTimerMs(view, 84u);
+    (void)M11_GameView_AdvanceIdleTick(view);
+    result = M11_GameView_HandlePointerButton(
+        view, 160, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    for (int i = 0; i < 200 && (view->csbFmtownsUtilityCsbDialogStage ||
+                                view->csbFmtownsUtilityGameSourceDialogActive); ++i) {
+        (void)M11_GameView_TickSessionTimerMs(view, 20u);
+        (void)M11_GameView_AdvanceIdleTick(view);
+    }
+    return result;
+}
+
+static int messages_bind(const CSB_V1_FmtownsUtilityHandoffReceipt *handoff)
+{
+    CSB_V1_FmtownsUtilityLoadStatusReceipt status;
+    int message;
+    for (message = 0; message < CSB_V1_FMTOWNS_UTILITY_MESSAGE_COUNT; ++message)
+        if (!csb_v1_fmtowns_utility_message_open(
+                handoff, (CSB_V1_FmtownsUtilityMessage)message, &status) ||
+            !status.valid || !status.damaged[0]) return 0;
+    return !csb_v1_fmtowns_utility_message_open(
+        handoff, CSB_V1_FMTOWNS_UTILITY_MESSAGE_COUNT, &status);
+}
+
 static int test_set_env(const char *name, const char *value)
 {
 #ifdef _WIN32
@@ -7997,6 +8042,13 @@ int main(int argc, char **argv)
                       &view.csbFmtownsUtilityHandoffReceipt, &error) && error.valid &&
                       memcmp(error.damaged, "\nEACH CHAMPION MUST\nHAVE A UNIQUE FIRST NAME!", 45u) == 0,
                   "F31E G7081 comes from the original utility");
+            CHECK(messages_bind(&view.csbFmtownsUtilityHandoffReceipt) &&
+                      csb_v1_fmtowns_utility_message_open(
+                          &view.csbFmtownsUtilityHandoffReceipt,
+                          CSB_V1_FMTOWNS_UTILITY_MESSAGE_WRONG_GAME, &error) &&
+                      strcmp((const char *)error.damaged,
+                             "\nCAN'T MAKE NEW ADVENTURE\nFROM THIS SAVED GAME.") == 0,
+                  "F31E wait and error messages come from the original utility");
             view.csbFmtownsUtilityParty.Champions[selected].Name[0] = '\0';
             (void)M11_GameView_HandlePointerButton(&view, 150, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
             CHECK(view.csbFmtownsUtilitySaveDialogActive == 2,
@@ -8039,7 +8091,9 @@ int main(int argc, char **argv)
                 (void)M11_GameView_TickSessionTimerMs(&view, 84u);
                 (void)M11_GameView_AdvanceIdleTick(&view);
                 created = result == M11_GAME_INPUT_REDRAW &&
-                    strcmp(view.lastOutcome, "GAME SAVED") == 0;
+                    strcmp(view.lastOutcome, "GAME SAVED") == 0 &&
+                    wait_box_passes(&view,
+                        CSB_V1_FMTOWNS_UTILITY_MESSAGE_SAVING_GAME);
                 CHECK(created,
                       "F31E C06 GAME runs F7052 against the selected source world");
                 memset(&utility_save, 0, sizeof(utility_save));
@@ -8079,7 +8133,9 @@ int main(int argc, char **argv)
                 (void)M11_GameView_TickSessionTimerMs(&view, 84u);
                 (void)M11_GameView_AdvanceIdleTick(&view);
                 CHECK(created && result == M11_GAME_INPUT_REDRAW &&
-                          strcmp(view.lastOutcome, "GAME SAVED") == 0,
+                          strcmp(view.lastOutcome, "GAME SAVED") == 0 &&
+                          wait_box_passes(&view,
+                              CSB_V1_FMTOWNS_UTILITY_MESSAGE_SAVING_GAME),
                       "F31E C06 F7052 updates an existing native M746 slot");
                 memset(&utility_save, 0, sizeof(utility_save));
                 memset(&utility_state, 0, sizeof(utility_state));
@@ -8095,12 +8151,9 @@ int main(int argc, char **argv)
                 snprintf(view.csbFmtownsUtilityParty.Champions[0].Name,
                          sizeof(view.csbFmtownsUtilityParty.Champions[0].Name),
                          "%s", "CHANGED");
-                result = M11_GameView_HandlePointerButton(
-                    &view, 50, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
-                result = M11_GameView_HandlePointerButton(
-                    &view, 112, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                result = load_game_in_editor(&view);
                 CHECK(created && result == M11_GAME_INPUT_REDRAW &&
-                          strcmp(view.lastOutcome, "GAME LOADED") == 0 &&
+                          !view.csbFmtownsUtilityCsbDialogStage &&
                           strcmp(view.csbFmtownsUtilityParty.Champions[0].Name,
                                  "SAVED2") == 0,
                       "F31E C06 F7004/F7051 restores the saved party into the editor");
@@ -8114,21 +8167,24 @@ int main(int argc, char **argv)
                 snprintf(view.csbFmtownsUtilityParty.Champions[0].Name,
                          sizeof(view.csbFmtownsUtilityParty.Champions[0].Name),
                          "%s", "DAMAGED");
-                result = M11_GameView_HandlePointerButton(
-                    &view, 50, 190, DM1_V1_MOUSE_MASK_LEFT_PC34);
-                result = M11_GameView_HandlePointerButton(
-                    &view, 112, 112, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                result = load_game_in_editor(&view);
                 CHECK(created && result == M11_GAME_INPUT_REDRAW &&
-                          strcmp(view.lastOutcome, "GAME LOADED") == 0 &&
+                          view.csbFmtownsUtilityCsbDialogStage == 3 &&
                           strcmp(view.csbFmtownsUtilityParty.Champions[0].Name,
-                                 "AB") == 0,
-                      "F31E C06 F7051 restores the native CSBGAME.BAK slot");
-                memset(&utility_save, 0, sizeof(utility_save));
-                CHECK(created && csb_v1_fmtowns_game_user_save_open(
-                          (const CSB_V1_BootProfile *)view.csbBootProfile,
-                          &direct_handoff, utility_save_path, &utility_save) &&
-                          utility_save.valid && !utility_save.recovered_from_backup,
-                      "F31E C06 backup recovery republishes a canonical F0435 slot");
+                                 "DAMAGED") == 0,
+                      "F31E C06 F7051 reports a damaged save and keeps the party");
+                /* OK goes back to the choice of game, CANCEL to the editor. */
+                for (int i = 0; i < 2; ++i) {
+                    (void)M11_GameView_HandlePointerButton(
+                        &view, 160, 132, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    for (int j = 0; j < 20; ++j) {
+                        (void)M11_GameView_TickSessionTimerMs(&view, 20u);
+                        (void)M11_GameView_AdvanceIdleTick(&view);
+                    }
+                }
+                CHECK(!view.csbFmtownsUtilityCsbDialogStage &&
+                          !view.csbFmtownsUtilityGameSourceDialogActive,
+                      "F31E C06 returns to the editor after a damaged save");
                 remove(utility_save_path);
                 if (snprintf(utility_backup_path, sizeof(utility_backup_path),
                              "%s/CSBGAME.BAK", utility_dir) >= 0)
@@ -8197,14 +8253,17 @@ int main(int argc, char **argv)
               "F31E C06 F7004 PORTRAIT enters the source-owned file picker");
         memset(framebuffer, 0, sizeof(framebuffer));
         f31_draw_source_frame(&view, framebuffer, 320, 200);
-        CHECK(framebuffer[63u * 320u + 77u] == 13u,
+        CHECK(framebuffer[62u * 320u + 77u] == 2u &&
+                  framebuffer[67u * 320u + 80u] == 15u,
               "F31E C06 file picker presents its real list and arrow raster");
         result = M11_GameView_HandlePointerButton(
             &view, 80, 63, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   !view.csbFmtownsUtilityFilePickerActive &&
                   strcmp(view.csbFmtownsUtilityParty.Champions[0].Name,
-                         view.csbFmtownsUtilityPortraitCatalog.entries[0].portrait.name) == 0,
+                         view.csbFmtownsUtilityPortraitCatalog.entries[0].portrait.name) == 0 &&
+                  wait_box_passes(&view,
+                      CSB_V1_FMTOWNS_UTILITY_MESSAGE_LOADING_CHAMPION),
               "F31E C06 F7002 imports the selected authenticated CMP into the party");
         result = M11_GameView_HandlePointerButton(
             &view, 290, 67, DM1_V1_MOUSE_MASK_LEFT_PC34);
@@ -8212,7 +8271,8 @@ int main(int argc, char **argv)
         f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   view.csbFmtownsUtilitySelectedColor == 3u &&
-                  framebuffer[68u * 320u + 287u] == 15u,
+                  framebuffer[70u * 320u + 285u] == 15u &&
+                  framebuffer[70u * 320u + 288u] == 2u,
               "F31E C06 palette selection redraws the original selected swatch");
         /* CEDT006.C F7046 is the source C06 right-button path. Choose an
          * actual MINI.DAT pixel that is not G2274[3], rather than arranging a
@@ -8442,6 +8502,8 @@ int main(int argc, char **argv)
                                   &view.csbFmtownsUtilityHandoffReceipt, &error) &&
                                   error.valid,
                               "F31J G7081 and G7060 bind to the original utility");
+                        CHECK(messages_bind(&view.csbFmtownsUtilityHandoffReceipt),
+                              "F31J wait and error messages come from the original utility");
                         result = M11_GameView_HandlePointerButton(
                             &view, 300, 380, DM1_V1_MOUSE_MASK_LEFT_PC34);
                         CHECK(result == M11_GAME_INPUT_REDRAW &&
@@ -8534,8 +8596,9 @@ int main(int argc, char **argv)
                                           "F31J F7001 GAME preserves the live dungeon owner");
                                 }
                                 CHECK(result == M11_GAME_INPUT_REDRAW &&
-                                          !view.csbFmtownsUtilitySaveDialogActive &&
-                                          strcmp(view.lastOutcome, "GAME SAVED") == 0,
+                                          strcmp(view.lastOutcome, "GAME SAVED") == 0 &&
+                                          wait_box_passes(&view,
+                                              CSB_V1_FMTOWNS_UTILITY_MESSAGE_SAVING_GAME),
                                       "F31J F7001 GAME executes F7052");
                                 CHECK(csb_v1_fmtowns_game_handoff_open(
                                           bp, CSB_FMTOWNS_SWITCH_JAPANESE, &game) &&
@@ -8594,7 +8657,8 @@ int main(int argc, char **argv)
                                 {
                                     FILE *file = fopen(path, "rb");
                                     CHECK(result == M11_GAME_INPUT_REDRAW &&
-                                              !view.csbFmtownsUtilitySaveDialogActive && file,
+                                              file && wait_box_passes(&view,
+                                                  CSB_V1_FMTOWNS_UTILITY_MESSAGE_SAVING_CHAMPION),
                                           "F31J F7001 PORTRAIT writes the private medium");
                                     if (file) fclose(file);
                                 }

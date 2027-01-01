@@ -393,11 +393,29 @@ typedef struct {
 /* F7051's wait and damaged-save messages, owned by UTILJ. */
 typedef struct {
     int valid;
-    uint8_t loading[44];
-    uint8_t damaged[48];
+    uint8_t loading[72];
+    uint8_t damaged[72];
     uint8_t ok[5];
     uint32_t source_fnv1a;
 } CSB_V1_FmtownsUtilityLoadStatusReceipt;
+
+/* Dungeon ID in the header of a save made in the prison (MINI.DAT). */
+enum { CSB_V1_FMTOWNS_SAVE_HEADER_DUNGEON_CSB_PRISON = 12 };
+
+/* The editor's wait and error messages, CEDTDATA.C G7072..G7084. */
+typedef enum {
+    CSB_V1_FMTOWNS_UTILITY_MESSAGE_UNIQUE_NAMES = 0, /* G7081 */
+    CSB_V1_FMTOWNS_UTILITY_MESSAGE_SAVING_GAME,      /* G7072 */
+    CSB_V1_FMTOWNS_UTILITY_MESSAGE_SAVING_CHAMPION,  /* G7073 */
+    CSB_V1_FMTOWNS_UTILITY_MESSAGE_LOADING_CHAMPION, /* G7074 */
+    CSB_V1_FMTOWNS_UTILITY_MESSAGE_LOADING_ADVENTURE, /* G7075 */
+    CSB_V1_FMTOWNS_UTILITY_MESSAGE_SAVING_ADVENTURE, /* G7076 */
+    CSB_V1_FMTOWNS_UTILITY_MESSAGE_CHAMPION_ERROR,   /* G7077 */
+    CSB_V1_FMTOWNS_UTILITY_MESSAGE_GAME_ERROR,       /* G7078 */
+    CSB_V1_FMTOWNS_UTILITY_MESSAGE_NEEDS_GAME,       /* G7083 */
+    CSB_V1_FMTOWNS_UTILITY_MESSAGE_WRONG_GAME,       /* G7084 */
+    CSB_V1_FMTOWNS_UTILITY_MESSAGE_COUNT
+} CSB_V1_FmtownsUtilityMessage;
 
 /* F7001/F7004's F31J dialog text and G7064 button labels. */
 typedef struct {
@@ -688,6 +706,13 @@ int csb_v1_fmtowns_utility_vitals_open(
 
 int csb_v1_fmtowns_utility_load_status_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
+
+/* Read one message, with the OK button's text, from the player's own
+ * UTILE.EXP or UTILJ.EXP. It is put in both `loading` and `damaged`. */
+int csb_v1_fmtowns_utility_message_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityMessage message,
     CSB_V1_FmtownsUtilityLoadStatusReceipt *out_receipt);
 
 /* F7001's selected-champion name error uses G7081 and G7060. */

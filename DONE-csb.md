@@ -1,3 +1,25 @@
+## The FM Towns portrait editor answers
+
+The portrait editor (Utility Disk) of CSB for FM Towns did its work without a
+word. MAKE NEW ADVENTURE looked dead: nothing told whether the new adventure was
+made or why it could not be. It now shows the messages of UTILE.EXP and
+UTILJ.EXP (CEDTDATA.C G7072 to G7084): please wait while a game, a champion or a
+new adventure is loaded and saved, an error while saving, and the reason when a
+new adventure cannot be made. The order of the questions is the program's own
+(UTILE.EXP 0x5034, F7086). The work takes no time in Firestaff, so a wait message
+stays for half a second.
+
+In the Japanese editor the question which game to load was not drawn, so LOAD and
+then GAME looked dead too. Message boxes, that question and the list of portraits
+now lie over the editor as in the original (F7072) instead of on a black page.
+
+Tests: `csb_v1_fmtowns_m11_game_handoff` with a prison save (messages, damaged
+save). A scripted player also went from New Game to the prison, resurrected two
+champions, saved with the disk icon, made the new adventure in the editor and
+resumed it, all with real clicks in the real window of the English edition.
+Nobody has done this by hand. A new adventure from a Dungeon Master save is still
+missing.
+
 ## Nothing can be put inside a closed false wall
 
 With a thing in hand and a closed false wall ahead, a click on the floor ahead
