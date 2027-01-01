@@ -148,11 +148,11 @@ done:
 /* PANEL.C F0352 waits eight VBlanks before showing C203. F0353
  * restores the action-hand panel on release. F0349/F0350 similarly
  * own an empty-hand mouth hold when the normal page is a scroll. */
-static int check_eye_mouth(int variant)
+static int check_eye_mouth(int variant, int with_eye)
 {
     M11_GameViewState *view = calloc(1, sizeof(*view));
     CSB_V1_BootProfile *profile = calloc(1, sizeof(*profile));
-    unsigned char layout[36] = {0};
+    unsigned char layout[36] = {0}, towns_layout[36];
     int ok = 0;
     if (!view || !profile) goto done;
     put_be16(layout, 0xfc0d);
@@ -172,6 +172,8 @@ static int check_eye_mouth(int variant)
         put_be16(rec + 4, i ? 12 : 56);
         put_be16(rec + 6, 13);
     }
+    /* FM Towns stores the same records with the low byte first. */
+    for (int i = 0; i < 36; ++i) towns_layout[i] = layout[i ^ 1];
     M11_GameView_Init(view);
     profile->variant_id = variant;
     profile->runtime.variant_id = variant;
@@ -183,6 +185,8 @@ static int check_eye_mouth(int variant)
     view->active = 1;
     view->sourceKind = M11_GAME_SOURCE_CSB_BOOT;
     view->csbBootProfile = profile;
+    profile->fmtowns_layout696_bytes = towns_layout;
+    profile->fmtowns_layout696_size = sizeof(towns_layout);
     view->csbAmigaLayout696 = layout;
     view->csbAmigaLayout696Size = sizeof(layout);
     view->inventoryPanelActive = 1;
@@ -192,15 +196,17 @@ static int check_eye_mouth(int variant)
     view->world.party.champions[0].hp.current = 100;
     view->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
         (THING_TYPE_SCROLL << 10);
-    if (M11_GameView_HandlePointerButton(view, 16, 50, DM1_V1_MOUSE_MASK_LEFT_PC34)
-            != M11_GAME_INPUT_REDRAW || !view->dm1EyeDelayPending) goto done;
-    M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 140);
-    if (view->v1EyePressActive) goto done;
-    M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 20);
-    if (!view->v1EyePressActive || view->dm1EyeLookingIcon != 1) goto done;
-    if (M11_GameView_HandlePointerButtonRelease(view, 16, 50, DM1_V1_MOUSE_MASK_LEFT_PC34)
-            != M11_GAME_INPUT_REDRAW || view->v1EyePressActive ||
-        view->dm1EyeLookingIcon != 2 || view->dm1SourcePointerHidden) goto done;
+    if (with_eye) {
+        if (M11_GameView_HandlePointerButton(view, 16, 50, DM1_V1_MOUSE_MASK_LEFT_PC34)
+                != M11_GAME_INPUT_REDRAW || !view->dm1EyeDelayPending) goto done;
+        M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 140);
+        if (view->v1EyePressActive) goto done;
+        M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 20);
+        if (!view->v1EyePressActive || view->dm1EyeLookingIcon != 1) goto done;
+        if (M11_GameView_HandlePointerButtonRelease(view, 16, 50, DM1_V1_MOUSE_MASK_LEFT_PC34)
+                != M11_GAME_INPUT_REDRAW || view->v1EyePressActive ||
+            view->dm1EyeLookingIcon != 2 || view->dm1SourcePointerHidden) goto done;
+    }
     if (M11_GameView_HandlePointerButton(view, 60, 50, DM1_V1_MOUSE_MASK_LEFT_PC34)
             != M11_GAME_INPUT_REDRAW || !view->dm1PressingMouth ||
         !view->v1FoodWaterPanelActive || !view->dm1SourcePointerHidden) goto done;
@@ -209,7 +215,7 @@ static int check_eye_mouth(int variant)
         view->v1FoodWaterPanelActive || view->dm1SourcePointerHidden) goto done;
     ok = 1;
 done:
-    if (!ok) fprintf(stderr, "CSB Amiga eye/mouth transition failed for variant %d\n", variant);
+    if (!ok) fprintf(stderr, "CSB eye/mouth transition failed for variant %d\n", variant);
     free(profile);
     free(view);
     return ok;
@@ -222,12 +228,13 @@ int main(void)
     int ok = 1;
     for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i)
         if (!check_candidate_inventory_keys(variants[i]) || !check_rest(variants[i]) ||
-            !check_right_click(variants[i]) || !check_eye_mouth(variants[i])) ok = 0;
+            !check_right_click(variants[i]) || !check_eye_mouth(variants[i], 1)) ok = 0;
     {
         const int other_variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
                                       CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA};
         for (size_t i = 0; i < sizeof(other_variants) / sizeof(other_variants[0]); ++i)
-            if (!check_candidate_inventory_keys(other_variants[i])) ok = 0;
+            if (!check_candidate_inventory_keys(other_variants[i]) ||
+                !check_eye_mouth(other_variants[i], 0)) ok = 0;
     }
     return ok ? 0 : 1;
 }

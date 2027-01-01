@@ -15664,6 +15664,14 @@ static int m11_csb_native_eye_vblank_profile(const CSB_V1_BootProfile *profile)
                        m11_csb_is_amiga_profile(profile));
 }
 
+/* PANEL.C F0349/F0350: in every edition FOOD and WATER stay only while the
+ * mouth is held; the release draws the chest or scroll again. */
+static int m11_csb_holds_mouth_profile(const CSB_V1_BootProfile *profile)
+{
+    return m11_csb_native_eye_vblank_profile(profile) ||
+           m11_csb_is_fmtowns_profile(profile);
+}
+
 /* ReDMCSB DEFS.H MEDIA720_A31E_A31M_A33M_A35E_A35M gives this native
  * GRAPHICS.DAT layout directly: M644=78, M646=86 and M647=40.  F0094/F0095
  * select those records before F0128 draws the same 224x136 dungeon aperture
@@ -61356,7 +61364,7 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
                                                 M11_GAME_INPUT_IGNORED;
     }
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        m11_csb_holds_mouth_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
         state->dm1PressingMouth)
         return m11_finish_dm1_mouth_press(state) ? M11_GAME_INPUT_REDRAW :
                                                   M11_GAME_INPUT_IGNORED;
@@ -94807,7 +94815,7 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
         /* PANEL.C F0349: an empty-hand mouth hold temporarily replaces
          * a chest/scroll with FOOD. F0350 restores F0347 on mouse-up. */
         if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-            m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+            m11_csb_holds_mouth_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
             state->dm1PressingMouth = 1;
             state->dm1IgnoreMouseMovements = 1;
             state->dm1SourcePointerHidden = 1;

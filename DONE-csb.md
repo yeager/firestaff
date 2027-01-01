@@ -25674,6 +25674,15 @@ Checks: `csb_v1_runtime_tick_accumulator`, `csb_v1_atari_message_area`,
 `csb_v1_m11_launcher_handoff_boundary`
 and `tests/test_csb_v22_scene_things_original.c`, run by hand with two dungeon files.
 
+## FOOD and WATER go away when the mouth is released
+
+With a chest or a scroll in the action hand, pressing the mouth with an empty
+hand shows FOOD and WATER. On Atari ST and FM Towns Firestaff left them there
+after the button was released, and the chest could not be used until the page
+was opened again. Every edition draws the chest or scroll again on release
+(PANEL.C F0350); Firestaff did so on Amiga only. Found by comparing random
+clicks with the original on Atari ST 2.1; FM Towns follows the source.
+
 ## Creatures and things inside a closed false wall (Atari ST)
 
 On Atari ST 2.1 Firestaff drew a dragon that stood in a closed false wall in
