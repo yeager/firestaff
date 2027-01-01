@@ -258,6 +258,102 @@ static void test_group_returned_by_teleporter_turns(void)
     if (direction != 1) printf("  direction: %d\n", direction);
 }
 
+/* A worm with active group number 2 steps from the party's map into a C05 to a
+ * map that refuses its type. F0188 then runs with the other map as the current
+ * one, where F0145 returns the record's byte: the active group number. So three
+ * of four dropped pieces lie in cell 2, and only the fourth in a drawn cell.
+ * way 1: the C05 leads into a wall, as 9(21,24) and 9(25,3) of the original do.
+ * way 2: a pit opens under the worm instead, and it survives the fall. */
+static void test_refused_active_group_drops_by_its_number(int way)
+{
+    int seed, i, drops = 0, in_cell = 0, removed = 0;
+
+    for (seed = 1; seed <= 24; ++seed) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        struct DM1_Event_V1 event;
+        unsigned char raw[176];
+        unsigned short group = (unsigned short)(THING_TYPE_GROUP << 10);
+        unsigned short thing;
+
+        memset(&dungeon, 0, sizeof(dungeon));
+        memset(raw, 0, sizeof(raw));
+        dungeon.raw_data = raw;
+        dungeon.raw_size = (int)sizeof(raw);
+        dungeon.level_count = 2;
+        dungeon.level_widths[0] = 9;
+        dungeon.level_heights[0] = 1;
+        dungeon.level_widths[1] = 1;
+        dungeon.level_heights[1] = 1;
+        dungeon.level_offsets[1] = 11;
+        dungeon.map_levels[1] = 1;
+        dungeon.map_creature_type_count[0] = 1;
+        dungeon.map_creature_type_count[1] = 1;
+        dungeon.square_bytes = 1;
+        dungeon.square_first_thing_base = 100;
+        dungeon.square_first_thing_count = 4;
+        dungeon.thing_data_bases[THING_TYPE_TELEPORTER] = 110;
+        dungeon.thing_type_counts[THING_TYPE_TELEPORTER] = 1;
+        dungeon.thing_data_bases[THING_TYPE_GROUP] = 120;
+        dungeon.thing_type_counts[THING_TYPE_GROUP] = 1;
+        dungeon.thing_data_bases[THING_TYPE_JUNK] = 140;
+        dungeon.thing_type_counts[THING_TYPE_JUNK] = 6; /* F0166 keeps three. */
+        for (i = 0; i < 9; ++i) raw[i] = 0x20u;
+        raw[0] = 0x30u;
+        raw[1] = 0xb8u;
+        raw[9] = 15u;            /* Map 0 admits worms, */
+        raw[11] = way == 1 ? 0x00u : 0x20u;
+        if (way == 2) raw[0] = 0x50u; /* Closed C02. */
+        raw[12] = 2u;            /* map 1 only type 2. */
+        for (i = 0; i < 10; ++i) put_le16(raw, 76 + 2 * i, i > 1 ? 2 : i);
+        put_le16(raw, 100, group);
+        put_le16(raw, 102, (unsigned short)(THING_TYPE_TELEPORTER << 10));
+        put_le16(raw, 104, THING_NONE);
+        put_le16(raw, 106, THING_NONE);
+        put_le16(raw, 110, THING_ENDOFLIST);
+        put_le16(raw, 112, 0x6000u);
+        put_le16(raw, 114, 0x0100u);
+        put_le16(raw, 120, THING_ENDOFLIST);
+        put_le16(raw, 122, THING_ENDOFLIST);
+        raw[124] = 15u;
+        raw[125] = 0xffu;
+        put_le16(raw, 126, 100u);
+        put_le16(raw, 134, 0x0107u);
+        for (i = 0; i < 6; ++i) put_le16(raw, 140 + 4 * i, THING_NONE);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+        profile.dungeon_handle = &dungeon;
+        profile.party_x = 3;
+        profile.champion_count = 1;
+        profile.game_time = 100u;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = (uint32_t)seed * 7919u;
+        memset(&event, 0, sizeof(event));
+        event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+        event.type = way == 2 ? DM1_EVENT_PIT : DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        event.c_effect = way == 2 ? DM1_EFFECT_SET : 0;
+        profile.active_group_state[2].valid = 1;
+        profile.active_group_state[2].group_thing = group;
+        profile.active_group_state[2].cells = 0xffu;
+        profile.active_group_state[2].directions = 1u;
+        profile.active_group_state[2].target_map_x = 3;
+        (void)csb_v1_runtime_add_timeline_event(&profile, &event);
+        (void)csb_v1_runtime_tick_v1(&profile);
+        removed += read_le16(raw + 120) == THING_NONE;
+        thing = raw[11] & 0x10u ? read_le16(raw + 102 +
+            (raw[0] & 0x10u ? 2 : 0)) : THING_ENDOFLIST;
+        for (i = 0; i < 4 && thing != THING_ENDOFLIST; ++i) {
+            ++drops;
+            in_cell += thing >> 14 == 2;
+            thing = read_le16(raw + 140 + 4 * (thing & 0x3ffu));
+        }
+    }
+    CHECK(removed == 24, "a map that refuses worms removes the group");
+    CHECK(drops >= 24 && in_cell * 10 >= drops * 7,
+          "F0188 drops in the cell of the active group number");
+    printf("  way %d: %d removed, %d drops, %d in cell 2\n", way, removed, drops, in_cell);
+}
+
 /* A native C15/C25 pair follows a single open C05. A stale owner
  * fingerprint must leave the square and event unchanged. */
 static void test_open_square_explosion(int stale)
@@ -592,6 +688,9 @@ int main(void)
     test_level_load_event();
     test_open_square_group_reaches_party_map();
     test_group_returned_by_teleporter_turns();
+    test_refused_active_group_drops_by_its_number(0);
+    test_refused_active_group_drops_by_its_number(1);
+    test_refused_active_group_drops_by_its_number(2);
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
     CSB_V1_F0175GroupThingReceiptPc34 group_receipt;

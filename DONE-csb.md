@@ -1,3 +1,22 @@
+## Creatures that may not be on the level they come to
+
+F0267 removes a creature when F0139 refuses its kind on the level where its way
+ends, and leaves its things there. Three things were wrong or missing:
+
+- Two teleporters on level 9, (21,24) and (25,3), send creatures into the solid
+  wall 7(25,16). F0267 does not ask what the target is made of. Firestaff did,
+  and left the creature standing on the teleporter for ever.
+- A creature that falls through a pit or takes stairs is checked as well, not
+  only one that is teleported.
+- While the party is on the level it leaves, F0188 finds the number of its
+  ACTIVE_GROUP where it looks for its cells, because F0145 is asked about the
+  other level. That number decides in which corner the things lie. The same is
+  true for the last creature of a group that a fall kills.
+
+Found in two random rounds of 500 moments on levels 0 and 9 against the Atari
+ST original; both are identical now, with every object in the dungeon.
+Test: `csb_v1_f0249_open_square_group_receipt_pc34_compat`.
+
 ## Creatures that a teleporter sends straight back
 
 A group that chases the party may step into a teleporter that leads back to the
