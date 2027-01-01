@@ -116938,12 +116938,68 @@ static void m11_dm1_modern_side_bitmap(M11_Dm1ModernEffects *out,int kind,
     out->count=number;
 }
 
+/* The picture of a projectile beside the view. DUNGEON.C F0142 selects it. */
+static int m11_dm1_modern_side_projectile(const M11_GameViewState *state,
+    const struct ProjectileInstance_Compat *p,int lane,
+    DM1_ProjectileMaterialResolutionPc34 *material,int *flips,int *scale,
+    const M11_AssetSlot **slot)
+{
+    const int facing=state->world.party.direction&3;
+    int type=-1,subtype=-1,ordinal=0;
+    *flips=0;
+    if(THING_GET_TYPE(p->reserved1)!=THING_TYPE_EXPLOSION &&
+       !m11_projectile_associated_thing_material(state,(unsigned short)p->reserved1,
+           &type,&subtype,&ordinal))return 0;
+    if(!dm1_v1_projectile_material_resolve_pc34(p->projectileSubtype,type,subtype,
+           ordinal,material) || !material->valid)return 0;
+    if(material->uses_object_aspect)*scale=dm1_viewport_3d_object_source_scale_units(0);
+    else{
+        if(!dm1_v1_projectile_orientation_pc34(material->aspect_index,
+               (p->direction-facing)&3,(p->cell-facing)&3,lane,
+               p->mapX,p->mapY,&material->graphic_index,flips))return 0;
+        *scale=dm1_v1_projectile_scale_units_for_energy(1,2,material->aspect_index,
+            p->kineticEnergy);
+    }
+    *slot=M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
+        (unsigned)material->graphic_index);
+    return *slot && (*slot)->loaded && (*slot)->pixels && (*slot)->width && (*slot)->height;
+}
+
+int M11_GameView_CopyDm1ModernThrown(const M11_GameViewState *state,int slot,
+    M11_Dm1ModernThrown *out)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    DM1_ProjectileMaterialResolutionPc34 material;
+    const M11_AssetSlot *picture;
+    if(!state || !out || slot<0 || slot>=PROJECTILE_LIST_CAPACITY ||
+       !state->assetsAvailable || !m11_is_dm1_source_kind(state->sourceKind) ||
+       !m11_dm1_modern_faces(state))return 0;
+    const struct GameWorld_Compat *world=&state->world;
+    const struct ProjectileInstance_Compat *p=&world->projectiles.entries[slot];
+    const int facing=world->party.direction&3;
+    if(p->slotIndex!=slot || !p->reserved3 || p->mapIndex!=world->party.mapIndex ||
+       THING_GET_TYPE(p->reserved1)==THING_TYPE_EXPLOSION)return 0;
+    const int at=(p->cell-facing)&3;
+    const int across=4*((p->mapY-world->party.mapY)*dx[facing]-
+        (p->mapX-world->party.mapX)*dy[facing])+(at==1 || at==2?1:-1);
+    memset(out,0,sizeof(*out));
+    if(!m11_dm1_modern_side_projectile(state,p,across<0?-1:1,&material,&out->flips,
+           &out->scaleUnits,&picture))return 0;
+    out->thing=(unsigned short)p->reserved1;
+    out->mapX=p->mapX;out->mapY=p->mapY;out->cell=p->cell&3;
+    out->course=(p->direction-facing)&3;
+    out->graphic=material.graphic_index;
+    out->width=picture->width;out->height=picture->height;
+    out->object=!!material.uses_object_aspect;
+    return 1;
+}
+
 /* Spells, explosions and thrown things beside the original view. The source
  * has no zones there, so its size and height at D1 (DUNVIEW.C F0115:5635-5900
  * and 5915-6137) are carried over by perspective. */
 int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
     const M11_Dm1ModernSideView *side,const float *depth,const float *things,
-    M11_Dm1ModernEffects *out)
+    const uint8_t *modelled,M11_Dm1ModernEffects *out)
 {
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
     enum { MOST=PROJECTILE_LIST_CAPACITY+EXPLOSION_LIST_CAPACITY };
@@ -116960,7 +117016,7 @@ int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
         int map,x,y,cell;
         if(i<PROJECTILE_LIST_CAPACITY){
             const struct ProjectileInstance_Compat *p=&world->projectiles.entries[i];
-            if(p->slotIndex!=i || !p->reserved3)continue;
+            if(p->slotIndex!=i || !p->reserved3 || (modelled && modelled[i]))continue;
             map=p->mapIndex;x=p->mapX;y=p->mapY;cell=p->cell;
         }else{
             const struct ExplosionInstance_Compat *e=
@@ -116989,25 +117045,11 @@ int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
         const float z=order[n].z,center=side->center+order[n].across*side->focal/z;
         if(i<PROJECTILE_LIST_CAPACITY){
             const struct ProjectileInstance_Compat *p=&world->projectiles.entries[i];
-            const int cell=(p->cell-facing)&3;
             DM1_ProjectileMaterialResolutionPc34 material;
-            int type=-1,subtype=-1,ordinal=0,flips=0,scale;
-            if(THING_GET_TYPE(p->reserved1)!=THING_TYPE_EXPLOSION &&
-               !m11_projectile_associated_thing_material(state,(unsigned short)p->reserved1,
-                   &type,&subtype,&ordinal))continue;
-            if(!dm1_v1_projectile_material_resolve_pc34(p->projectileSubtype,type,subtype,
-                   ordinal,&material) || !material.valid)continue;
-            if(material.uses_object_aspect)scale=dm1_viewport_3d_object_source_scale_units(0);
-            else{
-                if(!dm1_v1_projectile_orientation_pc34(material.aspect_index,
-                       (p->direction-facing)&3,cell,center<side->center?-1:1,
-                       p->mapX,p->mapY,&material.graphic_index,&flips))continue;
-                scale=dm1_v1_projectile_scale_units_for_energy(1,2,material.aspect_index,
-                    p->kineticEnergy);
-            }
-            const M11_AssetSlot *slot=M11_AssetLoader_Load(
-                (M11_AssetLoader *)&state->assetLoader,(unsigned)material.graphic_index);
-            if(!slot || !slot->loaded || !slot->pixels || !slot->width || !slot->height)continue;
+            const M11_AssetSlot *slot;
+            int flips,scale;
+            if(!m11_dm1_modern_side_projectile(state,p,center<side->center?-1:1,
+                   &material,&flips,&scale,&slot))continue;
             const int spell=material.uses_object_aspect?0:
                 m11_dm1_modern_spell_kind(material.graphic_index);
             /* The near half of D1 lies 0.75 squares ahead. */

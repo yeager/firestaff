@@ -77,7 +77,7 @@ static int check_side(const char *archive)
         view.world.dungeon->tiles[1].squareData[
             in.mapX * view.world.dungeon->maps[1].height + in.mapY] = 0x20;
         REQUIRE(F0212_ORCH_CreateSourceProjectile_Compat(&view.world, &in, &slot), "side launch");
-        REQUIRE(M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, NULL, &effects) == 1 &&
+        REQUIRE(M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, NULL, NULL, &effects) == 1 &&
                 effects.kinds[1] == DM1_EFFECT_FIRE, "side %d fireball", side);
         for (int i = 0; i < 224 * 136; i++) if (effects.owners[i]) {
             if (i % 224 < left) left = i % 224;
@@ -86,15 +86,47 @@ static int check_side(const char *archive)
         /* The far left cell of that lane, from the camera behind the party. */
         const float at = 308.0f + (side - 0.25f) * 290.0f / 3.5625f - band.left;
         REQUIRE(abs((left + right) / 2 - (int)at) <= 3, "side %d at %d..%d for %d", side, left, right, (int)at);
-        REQUIRE(!M11_GameView_CopyDm1ModernSideEffects(&view, &band, shut, NULL, &effects),
+        REQUIRE(!M11_GameView_CopyDm1ModernSideEffects(&view, &band, shut, NULL, NULL, &effects),
                 "a wall hides side %d", side);
         /* The fireball stands 3.5625 squares away. */
         static float near[224 * 136], far[224 * 136];
         for (int i = 0; i < 224 * 136; i++) { near[i] = 2.0f; far[i] = 3.5f; }
-        REQUIRE(!M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, near, &effects),
+        REQUIRE(!M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, near, NULL, &effects),
                 "a nearer creature hides side %d", side);
-        REQUIRE(M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, far, &effects) == 1,
+        REQUIRE(M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, far, NULL, &effects) == 1,
                 "side %d is in front of its own cell", side);
+        M11_GameView_Shutdown(&view);
+    }
+    /* A thrown thing beside the view keeps what F0115 knows about it, and is
+     * left out of the flat pictures once it has a model. */
+    {
+        const M11_Dm1ModernSideView band = {1.3125f, 290.0f, 308.0f, 37.1f, 0.0f};
+        uint8_t modelled[PROJECTILE_LIST_CAPACITY] = {0};
+        struct ProjectileCreateInput_Compat in = {0};
+        M11_Dm1ModernThrown shot;
+        int slot = -1, thing = -1;
+        if (start(archive)) return 1;
+        for (int i = 0; thing < 0 && i < view.world.things->weaponCount; i++)
+            if (view.world.things->weapons[i].type == 27) thing = THING_TYPE_WEAPON << 10 | i;
+        REQUIRE(thing >= 0, "no arrow in the dungeon");
+        in.category = PROJECTILE_CATEGORY_KINETIC; in.ownerKind = PROJECTILE_OWNER_CHAMPION;
+        in.mapIndex = 1; in.mapX = X + 2; in.mapY = Y + 2;
+        in.cell = 2; in.direction = 1; in.kineticEnergy = 200; in.attack = 100; in.stepEnergy = 5;
+        in.associatedThing = thing;
+        view.world.dungeon->tiles[1].squareData[
+            in.mapX * view.world.dungeon->maps[1].height + in.mapY] = 0x20;
+        REQUIRE(F0212_ORCH_CreateSourceProjectile_Compat(&view.world, &in, &slot), "arrow");
+        REQUIRE(M11_GameView_CopyDm1ModernThrown(&view, slot, &shot) && shot.thing == thing &&
+                shot.mapX == X + 2 && shot.mapY == Y + 2 && shot.cell == 2 && shot.course == 3 &&
+                shot.graphic == 456 && !shot.object && shot.width > shot.height &&
+                shot.scaleUnits > 0, "arrow with graphic %d on course %d", shot.graphic, shot.course);
+        REQUIRE(!M11_GameView_CopyDm1ModernThrown(&view, slot + 1, &shot) &&
+                !M11_GameView_CopyDm1ModernThrown(&view, -1, &shot), "an empty slot");
+        REQUIRE(M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, NULL, modelled, &effects) == 1 &&
+                effects.kinds[1] == DM1_EFFECT_THING, "flat arrow");
+        modelled[slot] = 1;
+        REQUIRE(!M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, NULL, modelled, &effects),
+                "the arrow with a model is drawn twice");
         M11_GameView_Shutdown(&view);
     }
     if (start(archive)) return 1;

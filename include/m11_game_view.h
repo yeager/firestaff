@@ -4071,13 +4071,23 @@ int M11_GameView_DrawDm1ModernDoorButton(const M11_GameViewState *state,
 /* The camera of the wide side views. It stands back squares behind the
  * party. Center is its middle column and left the first column of a page. */
 typedef struct { float back,focal,center,horizon,left; } M11_Dm1ModernSideView;
+/* A thing in the air, with the graphic, flips and size that F0115 gives it at
+ * D1. Lane is the side of the view it is on, and course its direction seen
+ * from the party. Returns zero for spells and empty slots. */
+typedef struct {
+    unsigned short thing;
+    int mapX,mapY,cell,course,graphic,width,height,flips,scaleUnits,object;
+} M11_Dm1ModernThrown;
+int M11_GameView_CopyDm1ModernThrown(const M11_GameViewState *state,int slot,
+    M11_Dm1ModernThrown *out);
 /* Spells, explosions and thrown things in a 224 x 136 page beside the view.
  * Depth holds the distance of the wall in each column. Things holds the
  * distance of the creature or item at each pixel, or 0. It may be NULL.
+ * Modelled marks the projectile slots that have a 3D model and may be NULL.
  * Returns their number. */
 int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
     const M11_Dm1ModernSideView *side,const float *depth,const float *things,
-    M11_Dm1ModernEffects *out);
+    const uint8_t *modelled,M11_Dm1ModernEffects *out);
 /* Final lintel and jamb writers of the door ahead in any door state. Zero
  * where the panel, an item or a creature covers them. */
 int M11_GameView_CopyDm1ModernProgressiveDoorSurround(

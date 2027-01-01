@@ -882,7 +882,7 @@ static uint64_t lateral_mesh_hash(uint64_t hash,const Dm1ModernPrimitive *mesh,
  * anything outside its reviewed list. FIRESTAFF_DM1_MODERN_SIDE_FILL=0
  * keeps that behaviour for the source comparisons. The default draws the
  * dungeon around the original viewport from the same map data instead.
- * Wall and floor ornaments, projectiles and Things without a Modern model
+ * Wall and floor ornaments, spells and Things without a Modern model
  * are left out of the bands. */
 static int lateral_fill_requested(void)
 {
@@ -898,7 +898,11 @@ typedef struct LateralFill {
     Dm1ModernPrimitive mesh[LATERAL_FILL_MESHES];
     uint32_t seen[DM1_MODERN_GRID_SIZE]; /* One bit per x in each z row. */
     uint32_t open[DM1_MODERN_GRID_SIZE]; /* Fake walls that are open now. */
+    uint8_t thrown[PROJECTILE_LIST_CAPACITY]; /* Slots that have a model here. */
 } LateralFill;
+
+/* Slots whose model is among the central primitives. */
+static uint8_t s_thrownSlots[PROJECTILE_LIST_CAPACITY];
 
 /* The central mesh uses the same world camera. Reusing it in the bands
  * continues a creature or item that crosses the viewport edge. Its writer
@@ -1014,28 +1018,36 @@ static void lateral_fill_group(const M11_GameViewState *view,const Dm1ModernCame
 
 /* DUNVIEW.C F0115:4854-4933 draws every floor object with one front
  * image, in the quarter of its own cell. */
-static void lateral_fill_item(const M11_GameViewState *view,const Dm1ModernCamera *camera,
-    unsigned short thing,int x,int z,int pile,float fx,float fz,float focal,LateralFill *fill)
+static int lateral_item_model(const M11_GameViewState *view,unsigned short thing,
+    float focal,Dm1ModernPrimitive *p)
 {
     const struct DungeonThings_Compat *things=view->world.things;
-    Dm1ModernPrimitive p={0};
-    if(!lateral_floor_model(view,thing,focal,&p)){
+    memset(p,0,sizeof(*p));
+    if(!lateral_floor_model(view,thing,focal,p)){
         unsigned type,subtype;
         unsigned short w,h;
         int raw=dm1_v1_dungeon_get_object_subtype_pc34(things,thing);
-        if(raw<0)return;
+        if(raw<0)return 0;
         unsigned graphic=dm1_item_sprite_index(THING_GET_TYPE(thing),raw);
         if(!dm1_modern_item_identity(things,thing,graphic,&type,&subtype) ||
            !dm1_modern_floor_item_import_checked(type,subtype) ||
            !M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&w,&h) ||
-           !w || !h || w>96 || h>64)return;
-        p=(Dm1ModernPrimitive){0};
-        p.kind=DM1_MODERN_ITEM;p.materialId=13;
-        p.sourceItemMesh=1;p.sourceItemType=(uint8_t)type;
-        p.sourceItemSubtype=(uint8_t)subtype;
-        p.sourceItemFacing=(uint8_t)((view->world.party.direction+2)&3);
-        p.width=w/focal;p.height=h/focal;
+           !w || !h || w>96 || h>64)return 0;
+        *p=(Dm1ModernPrimitive){0};
+        p->kind=DM1_MODERN_ITEM;p->materialId=13;
+        p->sourceItemMesh=1;p->sourceItemType=(uint8_t)type;
+        p->sourceItemSubtype=(uint8_t)subtype;
+        p->sourceItemFacing=(uint8_t)((view->world.party.direction+2)&3);
+        p->width=w/focal;p->height=h/focal;
     }
+    return 1;
+}
+
+static void lateral_fill_item(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,int x,int z,int pile,float fx,float fz,float focal,LateralFill *fill)
+{
+    Dm1ModernPrimitive p;
+    if(!lateral_item_model(view,thing,focal,&p))return;
     unsigned cell=THING_GET_CELL(thing);
     /* Keep the parts of a pile apart like the F0115 pile shifts. */
     static const float shift[5][2]={{0,0},{0.06f,0.04f},{-0.06f,0.05f},{0.05f,-0.05f},{-0.05f,-0.04f}};
@@ -1044,6 +1056,43 @@ static void lateral_fill_item(const M11_GameViewState *view,const Dm1ModernCamer
     if(lateral_depth(camera,fx,fz,p.x,p.z)<0.5f)return;
     p.y=-0.5f+p.height*0.5f;
     lateral_fill_add(fill,&p);
+}
+
+/* Things in the air. F0115:5635-5900 draws the near half of D1 with the
+ * bottom at line 48. Keep the size and height above the floor from there.
+ * lateral_stone_mesh gives a picture its own size one square ahead, where
+ * 0.518 squares lie between the eye and the floor, and the horizon is at
+ * line 37.1. */
+static void lateral_fill_thrown(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    float fx,float fz,float focal,LateralFill *fill)
+{
+    const float from=0.75f+STONE_BACK,share=from/(1.0f+STONE_BACK);
+    for(int slot=0;slot<PROJECTILE_LIST_CAPACITY;slot++){
+        M11_Dm1ModernThrown shot;
+        Dm1ModernPrimitive p;
+        if(s_thrownSlots[slot]){fill->thrown[slot]=1;continue;}
+        if(!M11_GameView_CopyDm1ModernThrown(view,slot,&shot) ||
+           shot.mapX<0 || shot.mapY<0 || shot.mapX>=DM1_MODERN_GRID_SIZE ||
+           shot.mapY>=DM1_MODERN_GRID_SIZE || !(fill->seen[shot.mapY]>>shot.mapX&1u) ||
+           !lateral_item_model(view,shot.thing,focal,&p))continue;
+        const float size=share*shot.scaleUnits/32.0f;
+        p.x=shot.mapX+(shot.cell==1 || shot.cell==2?0.75f:0.25f);
+        p.z=shot.mapY+(shot.cell<2?0.25f:0.75f);
+        if(lateral_depth(camera,fx,fz,p.x,p.z)<0.5f)continue;
+        if(shot.object){p.width*=size;p.height*=size;}
+        else{
+            const unsigned subtype=p.sourceItemSubtype;
+            p.width=shot.width*size/focal;
+            if(!dm1_modern_fit_flight(&p,subtype,shot.graphic,shot.width,shot.course,
+                   shot.flips))continue;
+            p.sourceItemFacing=(uint8_t)((view->world.party.direction+2)&3);
+        }
+        const float middle=48.0f-37.1f-0.5f*shot.height*shot.scaleUnits/32.0f;
+        p.y=-0.5f+(0.518f*STONE_FOCAL-middle*from)/((1.0f+STONE_BACK)*focal);
+        const int before=fill->count;
+        lateral_fill_add(fill,&p);
+        if(fill->count>before)fill->thrown[slot]=1;
+    }
 }
 
 /* A Thing in the central draw list is only covered when its model
@@ -1137,6 +1186,7 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
             lateral_fill_add(fill,p);
     }
     fill->central=fill->count;
+    if(scene->carvedStone)lateral_fill_thrown(view,camera,fx,fz,focal,fill);
     /* Nearest squares first, so the bound only drops distant Things. */
     int cx=(int)camera->x,cz=(int)camera->z;
     for(int ring=0;ring<DM1_MODERN_GRID_SIZE;ring++)
@@ -1190,7 +1240,7 @@ static uint64_t lateral_fill_hash(uint64_t hash,const Dm1ModernScene *scene,cons
         MESH_FIELD(sourceItemType);MESH_FIELD(sourceItemSubtype);
         MESH_FIELD(sourceItemFacing);MESH_FIELD(sourceItemMirror);
         MESH_FIELD(sourceItemDisplayTilt);MESH_FIELD(sourceItemGreavesFloor);
-        MESH_FIELD(sourceItemNeutralLoss);
+        MESH_FIELD(sourceItemNeutralLoss);MESH_FIELD(sourceItemFlight);
         MESH_FIELD(bodyPixel);MESH_FIELD(bodyFloor);MESH_FIELD(bodyStrike);
     }
 #undef MESH_FIELD
@@ -1731,7 +1781,8 @@ static uint8_t *lateral_draw_effects(const M11_GameViewState *view,const Dm1Mode
             (void)lateral_stone_ray(view,scene,camera,fill,0,left+x+0.5f,&depth[x],&along,&hit);
         }
         dm1_modern_side_things_page(nearest,SOURCE_W,SOURCE_H,things,scale,left,VIEW_Y);
-        if(!M11_GameView_CopyDm1ModernSideEffects(view,&side,depth,nearest,&effects))continue;
+        if(!M11_GameView_CopyDm1ModernSideEffects(view,&side,depth,nearest,
+               fill->thrown,&effects))continue;
         if(!copied){
             if(bytes>capacity){
                 uint8_t *next=(uint8_t *)realloc(copy,bytes);
@@ -4437,6 +4488,7 @@ static void progressive_bind_thrown(const M11_GameViewState *view,
             dm1_modern_apply_floor_palette(&p,&item,M11_GameView_GetDungeonPaletteIndex(view));
         p.sourceVisibility=(Dm1ModernTexture){all,SOURCE_W,SOURCE_H,SOURCE_W*4};
         if(!dm1_modern_scene_add_primitive(scene,&p))continue;
+        s_thrownSlots[r.sourceProjectileSlot]=1;
         s_effects.draws[n]=255u;
         used++;
     }
@@ -5947,6 +5999,7 @@ static int progressive_compose(const M11_GameViewState *view,
     }
     /* Thrown things fly in front of the scene that is already bound. */
     const int thrownFrom=scene.primitiveCount;
+    memset(s_thrownSlots,0,sizeof(s_thrownSlots));
     if(live && s_effects.count)progressive_bind_thrown(view,&camera,&scene);
     const int thrownTo=scene.primitiveCount;
     int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
