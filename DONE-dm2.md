@@ -140,6 +140,10 @@ as in the original (`c_events.cpp:734-945`).
   that hits a champion during a step also hits a creature there
   (`c_move.cpp:1455-1520`). 578 of 597 recordings agree in every tick; the other
   19 are faults in the recordings.
+- A bag or chest open in a champion's hand was empty in a game saved then. The
+  original goes back to the party's hands before it shows the save menu
+  (`c_savegame.cpp:2086-2096`), and so do the menu and the writer now. Found by
+  playing: the party's food was gone after loading.
 - Things on a table at the far edge of the third square ahead had a size read
   from beyond the end of a table (`table1d6b76`, entry 17).
 - A shop's glass case could write to freed memory when it restocked goods: the

@@ -109,6 +109,7 @@
 - Loading a saved game in Dungeon Master II while a sound is heard no longer crashes the game.
 - Explosions and gas clouds are seen in Dungeon Master II, things that lie straight to the left and right of the party are drawn, lightning bolts have their right size, and creatures and things stand in the right order around gates and between squares.
 - Messages in Dungeon Master II for DOS show as three lines that stay as long as in the original, the number of a hit has its red box, the star of a hit no longer goes away too early, and the right push or pull arrow lights up. A table that is held is drawn closer.
+- Saving Dungeon Master II while a bag or chest is open in a champion's hand no longer loses what is in it.
 - A shop that restocks its glass case no longer risks crashing Dungeon Master II, and games saved in the FM Towns version have a folder of their own.
 - DM1 on Atari ST and Amiga shows the champions' status boxes, bars, party icons and damage pictures again, fireballs and thrown items fly in a new game, and the original's own screens appear when the party dies. An original Amiga save brings its portraits.
 - In DM1 the spell area no longer goes black after a spell cast while an attack menu is open.

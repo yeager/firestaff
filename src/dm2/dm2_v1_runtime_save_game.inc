@@ -371,6 +371,10 @@ int dm2_v1_runtime_encode_sksave(const char *name, uint8_t **out_bytes,
     if (out_bytes) *out_bytes = NULL;
     if (out_size) *out_size = 0u;
     if (!out_bytes || !out_size || !dm2_v1_runtime_sksave_ready()) return 0;
+    /* GAME_SAVE_MENU first goes back to the party's hands, which puts the
+     * things of an open chest or bag back into it
+     * (SKULLWIN/c_savegame.cpp:2086-2096). */
+    if (rt->open_chest_valid && !dm2_v1_runtime_close_open_chest()) return 0;
     save = (DM2_RuntimeSave *)calloc(1u, sizeof(*save));
     if (!save) return 0;
     save->rt = rt;

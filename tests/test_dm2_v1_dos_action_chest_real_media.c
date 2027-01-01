@@ -391,6 +391,21 @@ int main(void)
         owner != box || slots[0] != kid ||
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
         owner != box || slots[0] != kid) goto done;
+    /* Saving puts what an open chest holds back into it first; it was
+     * missing from the saved game. */
+    stage = 9;
+    if (dm2_v1_runtime_sksave_ready()) {
+        uint8_t *saved = NULL;
+        size_t saved_size = 0u;
+        const int written =
+            dm2_v1_runtime_encode_sksave("CHEST", &saved, &saved_size);
+        free(saved);
+        if (!written || saved_size == 0u ||
+            dm2_v1_runtime_get_open_chest(&owner, slots) ||
+            !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
+            owner != box || slots[0] != kid) goto done;
+        puts("saved with the chest open");
+    }
     if (dm2_v1_runtime_set_champion_inventory_object(3, 1, moneybox) != 0 ||
         dm2_v1_runtime_get_active_hand_chest(&owner, slots)) goto done;
     ok = 1;

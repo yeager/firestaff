@@ -30,6 +30,11 @@ static int m11_dm2_save_menu_open(M11_GameViewState *state)
     int count = 0, slot = 0;
     if (!state || !dm2_v1_boot_uses_pc_interface(state->dm2BootProfile) ||
         !dm2_v1_runtime_sksave_ready()) return 0;
+    /* DISPLAY_RIGHT_PANEL_SQUAD_HANDS comes first in GAME_SAVE_MENU
+     * (SKULLWIN/c_savegame.cpp:2094): a hand's panel or an open bag closes.
+     * An open magic map takes one call to fold and one to leave. */
+    if (dm2_v1_runtime_close_action_panel())
+        (void)dm2_v1_runtime_close_action_panel();
     memset(state->dm2StartupSaveSelectNames, 0,
            sizeof(state->dm2StartupSaveSelectNames));
     if (m11_dm2_startup_save_slots(state, slots, &count))
