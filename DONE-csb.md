@@ -814,6 +814,36 @@ Firestaff, corrected against ReDMCSB:
 - After a load the groups on the party's map start anew, as MAIN.C F0003 does
   (BUG0_63), on Atari ST, Amiga and FM Towns.
 
+## Raised weapons under the ceiling, and the old review notes, in CSB Modern
+
+A Stone Golem, Skeleton, Ant Man or Deth Knight that struck lifted its weapon
+to 1.2 times the height of the room, so the ceiling hid it for about 0.15
+seconds. What is raised beside the head is now shortened to fit
+(`under_ceiling` in `csb_v22_gl_sculpt.c`). `csb_v22_gl_sculpt` tests the whole
+blow of every body.
+
+`TODO-csb.md` held 224 notes about the 3D view, most of them older than its
+place in the game, the jointed bodies, the carved stone and the models of DM1
+Modern. They are closed, or joined into one list for a real graphics card.
+Checked by script on FM Towns English:
+
+- The 24 jointed bodies through a whole walk, in 290 steps, and a blow in 15:
+  feet stay on the floor, nothing jumps between two pictures, and the walk
+  loops without a seam. Only the claw of the Giant Scorpion dips a tenth of a
+  square into the floor at the end of its blow.
+- Every kind of door in the campaign: both grates, the three wooden doors, the
+  three iron doors and the Ra door, opening, closed and destroyed, beside
+  Original. The same parts show. On sliding doors Modern keeps the handle on
+  the inner edge, where DUNVIEW.C F0111 cuts the picture so that it moves out.
+- All 149 kinds of objects in the campaign, on the floor and in flight. Each
+  is drawn with a model.
+- 48 places on ten levels, and a Red Dragon on maps 0 and 9, drawn alone and after other
+  places: the same picture to the pixel. The 818 pixels that once differed on
+  map 9 did not come back.
+
+These are single pictures from software OpenGL. Nobody has looked at the
+movement on a real graphics card.
+
 ## CSB Modern: jointed creature bodies
 
 The FM Towns Modern scene now draws the DM1 Modern bodies for the 18

@@ -136,6 +136,22 @@ static float slide(float low, float high, float room_low, float room_high)
     return low < room_low ? room_low - low : 0.0f;
 }
 
+/* A swing may lift a weapon higher than the resting body, which only just fits
+ * under the ceiling. Shorten what is raised beside the head, as if the arm
+ * leaned over, so the weapon is not cut off. DUNVIEW.C F0115 keeps every
+ * creature graphic below the ceiling too. */
+#define SCULPT_SHOULDER 0.62f
+#define SCULPT_CEILING 0.97f
+
+static float under_ceiling(float y, float beside, float top)
+{
+    if (top <= SCULPT_CEILING || y <= SCULPT_SHOULDER) return y;
+    const float low = SCULPT_SHOULDER + (y - SCULPT_SHOULDER) *
+        (SCULPT_CEILING - SCULPT_SHOULDER) / (top - SCULPT_SHOULDER);
+    const float t = fminf(1.0f, fmaxf(0.0f, (beside - 0.12f) / 0.1f));
+    return fminf(y + (low - y) * t * t * (3.0f - 2.0f * t), SCULPT_CEILING);
+}
+
 int csb_v22_sculpt_build(const CSB_V22_Sculpt *sculpt,
                          const CSB_V22_SculptPlace *place,
                          float phase, float attack, float *out, size_t floats)
@@ -175,6 +191,9 @@ int csb_v22_sculpt_build(const CSB_V22_Sculpt *sculpt,
         x += run * ahead[0] + step * side[0];
         z += run * ahead[1] + step * side[1];
     }
+    float top = 0.0f;
+    for (unsigned i = 0; i < sculpt->body.vertexCount; ++i)
+        top = fmaxf(top, place->lift + all * sculpt->pose[i][1]);
     for (unsigned i = 0; i < sculpt->body.indexCount; ++i) {
         const unsigned vertex = sculpt->body.indices[i];
         const float *p = sculpt->pose[vertex];
@@ -185,7 +204,7 @@ int csb_v22_sculpt_build(const CSB_V22_Sculpt *sculpt,
         n *= size;
         m *= size;
         v[0] = x + a * side[0] + b * ahead[0];
-        v[1] = place->lift + all * p[1];
+        v[1] = under_ceiling(place->lift + all * p[1], hypotf(a, b), top);
         v[2] = z + a * side[1] + b * ahead[1];
         v[3] = sculpt->body.vertices[vertex].uv[0];
         v[4] = sculpt->body.vertices[vertex].uv[1];

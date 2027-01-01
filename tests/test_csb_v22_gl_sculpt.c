@@ -65,6 +65,17 @@ int main(void)
                 if (delta == 3) CHECK(high[0] < place.square_x + 0.5f);
                 if (delta == 1) CHECK(low[0] > place.square_x - 0.5f);
             }
+        /* A raised weapon stays below the ceiling through the whole blow. */
+        for (int step = 0; step <= 12; ++step) {
+            CSB_V22_SculptPlace place = {0};
+            float high = -9.0f;
+            place.delta = 2;
+            CHECK(csb_v22_sculpt_build(&sculpt, &place, 0.0f, (float)step / 12.0f,
+                                       corners[0], floats));
+            for (size_t i = 0; i < count; ++i)
+                high = fmaxf(high, corners[0][i * 8u + 1u]);
+            CHECK(high < 0.98f);
+        }
         /* A quarter turn moves +z to +x, seen from the party. */
         {
             CSB_V22_SculptPlace front = {0}, right = {0};
