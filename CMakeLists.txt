@@ -43478,7 +43478,7 @@ if(TARGET firestaff_csb_v22_gpu)
         FILES_MATCHING PATTERN "*.jpg" PATTERN "*.mesh")
     install(DIRECTORY assets-v2/items/skins/
         DESTINATION share/firestaff/items/skins
-        FILES_MATCHING PATTERN "*.jpg" PATTERN "*.bin")
+        FILES_MATCHING PATTERN "*.jpg" PATTERN "*.uv")
     install(FILES docs/MODERN_ASSETS_NOTICE.md DESTINATION share/firestaff/licenses)
     install(FILES LICENSE DESTINATION share/firestaff/licenses RENAME Firestaff-LICENSE.txt)
 endif()

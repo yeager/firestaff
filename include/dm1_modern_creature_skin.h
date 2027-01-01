@@ -32,7 +32,7 @@ int dm1_modern_creature_skin_directory(int type,char *directory,size_t size);
  * linear colour and the colour that the vertices give.
  * NNN_relief.jpg stacks the tangent slopes along +u and +v and the change
  * in roughness.
- * NNN_uv.bin has a place in these maps for every corner of the mesh.
+ * NNN_corners.uv has a place in these maps for every corner of the mesh.
  *
  * tools/bake_dm1_item_skin.py makes them. They live in assets-v2/items/skins and are
  * installed below share/firestaff. */

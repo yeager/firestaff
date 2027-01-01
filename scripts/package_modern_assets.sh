@@ -22,11 +22,15 @@ for body in "$SKINS"/*_body.mesh; do
   bodies=$((bodies + 1))
 done
 items=0
-for corners in "$ITEMS"/*_uv.bin; do
-  prefix="${corners%_uv.bin}"
+for corners in "$ITEMS"/*_corners.uv; do
+  prefix="${corners%_corners.uv}"
   cp "$corners" "${prefix}_color.jpg" "${prefix}_relief.jpg" "$SHARE/items/skins/"
   items=$((items + 1))
 done
+if [ "$bodies" -eq 0 ] || [ "$items" -eq 0 ]; then
+  echo "Modern creatures or items are missing" >&2
+  exit 1
+fi
 for surface in floor iron-door; do
   for channel in basecolor normal_opengl orm; do
     cp "$ENVIRONMENT/shared-dungeon-pbr-v1/maps/${surface}_${channel}.png" \

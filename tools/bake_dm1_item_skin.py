@@ -195,7 +195,7 @@ def store(folder, graphic, uv, page):
         Image.fromarray(pixels).save(path, quality=quality, optimize=True, subsampling=0)
         size += path.stat().st_size
     corners = np.clip(np.round(uv.reshape(-1, 2) * 65535), 0, 65535).astype("<u2")
-    path = folder / f"{graphic}_uv.bin"
+    path = folder / f"{graphic}_corners.uv"
     path.write_bytes(MAGIC + struct.pack("<II", graphic, len(corners)) + corners.tobytes())
     return size + path.stat().st_size
 

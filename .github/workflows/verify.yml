@@ -704,13 +704,14 @@ jobs:
         run: >-
           cmake --build build --parallel 3 --target
           test_dm1_modern_item_batch_gl test_dm1_modern_creature_render_gl
+          test_dm1_modern_item_skins
 
       - name: Run Modern OpenGL comparisons
         run: |
           set -o pipefail
           ctest --test-dir build --output-on-failure --no-tests=error \
             --parallel 2 --timeout 5400 \
-            -R '^dm1_modern_(item_batch_gl|creature_render_gl)$' 2>&1 | tee modern-gl.log
+            -R '^dm1_modern_(item_batch_gl|creature_render_gl|item_skins)$' 2>&1 | tee modern-gl.log
           # Without an OpenGL context both tests skip, and ctest still passes.
           if grep -q 'Skipped' modern-gl.log; then
             echo "::error::A Modern OpenGL comparison was skipped"

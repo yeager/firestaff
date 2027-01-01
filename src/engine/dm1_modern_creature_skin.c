@@ -117,8 +117,8 @@ uint16_t *dm1_modern_item_skin_corners(unsigned graphic,unsigned corners){
  uint16_t *uv=NULL;
  FILE *file;
  if(graphic>999u||!corners||
-    !skin_directory("items","uv.bin",(int)graphic,directory,sizeof(directory))||
-    !skin_file(directory,(int)graphic,"uv.bin",path,sizeof(path))||
+    !skin_directory("items","corners.uv",(int)graphic,directory,sizeof(directory))||
+    !skin_file(directory,(int)graphic,"corners.uv",path,sizeof(path))||
     !(file=fopen(path,"rb")))return NULL;
 #define WORD(p) ((unsigned)(p)[0]|(unsigned)(p)[1]<<8)
  if(fread(head,1,16,file)==16&&!memcmp(head,"FSISKIN1",8)&&WORD(head+8)==graphic&&
