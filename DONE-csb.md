@@ -1,3 +1,12 @@
+## Slime, puddles and grates in CSB Modern
+
+Floor marks were flat blue, green and orange. As in DM1 Modern, blue is a dark
+puddle, green is wet slime and brown is the rusty iron of a grate. Green low on
+a wall, from a drain or in the bowl of a fountain, is slime too; the green gems
+in locks sit higher and stay emerald. Compared on 70 places of the
+level-by-level list whose original picture has such colors near the floor, FM
+Towns edition.
+
 ## Rounder wall fittings in CSB Modern
 
 The cutout of a wall fitting is a soft mean of its source mask, so torch

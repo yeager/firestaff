@@ -11,6 +11,7 @@
 - In DM1 Modern, the 24 champion portraits in the mirrors are smooth, with calmer colors.
 - In CSB Modern, yellow key locks are gold, copper locks have dark keyholes, and the blue and green stones look polished. They were flat, bright colors.
 - In CSB Modern, torch holders, claw marks and locks have rounder outlines, the star-shaped lock is all gold, and red stones on doors look like rubies.
+- In CSB Modern, slime, puddles and grates look like slime, water and rusty iron. They were flat green, blue and orange.
 - In CSB Modern on wide screens, grates and slime on the floor beside the party are whole. They were cut off or missing.
 - In Chaos Strikes Back on Amiga, monsters two and three squares away show again, and far walls no longer cover nearer ones.
 - In Chaos Strikes Back on Atari ST, monsters beside the party and some wall texts that were missing show. The barred window of a cell door is in the right place in Modern.

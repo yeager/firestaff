@@ -641,7 +641,11 @@ static const char scene_fragment_source[] =
     "*smoothstep(0.08,0.2,plate.g/max(plate.r,0.001));"
     "albedo=mix(albedo,vec3(0.17,0.07,0.03),copper);detail.a=mix(detail.a,0.5,copper);"
     "float emerald=smoothstep(0.25,0.5,albedo.g)*step(1.6*max(albedo.r,albedo.b),albedo.g);"
+    /* Green low on a wall is slime, from a drain or in the bowl of a
+     * fountain. Gems sit in the locks, higher up. */
+    "float slime=(1.0-smoothstep(0.42,0.46,world_pos.y))*smoothstep(1.3,1.7,albedo.g/max(max(albedo.r,albedo.b),0.005))*smoothstep(0.01,0.04,albedo.g);"
     "albedo=mix(albedo,vec3(0.01,0.15,0.06)*(0.5+1.2*abs(fract(world_pos.y*5.0)-0.5)),emerald);"
+    "albedo=mix(albedo,vec3(0.065,0.135,0.028)*(0.7+0.6*dent.w),slime);"
     "metal*=1.0-emerald;detail.a=mix(detail.a,0.12,emerald);}"
     /* The red stones on a door are rubies with one bright and one dark side. */
     "else if(gem){metal=0.0;detail.a=0.12;if(albedo.r>2.0*max(albedo.g,albedo.b))"
@@ -652,7 +656,17 @@ static const char scene_fragment_source[] =
     "else if(decal_mode==9){albedo=vec3(0.030,0.032,0.036)+lum*vec3(0.9,1.0,1.1);metal=0.30;detail.a=0.40;slope.xy*=1.6;}"
     "else{float wood=smoothstep(0.25,0.7,hue);albedo=mix(lum*vec3(0.45,0.50,0.56),lum*vec3(1.75,1.0,0.52),wood);"
     "metal=0.35*(1.0-wood);detail.a=mix(0.40,0.72,wood);}"
-    "detail.xyz=normalize(slope)*0.5+0.5;}\n#endif\n"
+    "detail.xyz=normalize(slope)*0.5+0.5;}\n"
+    /* Colored marks in the floor, as in DM1 Modern: blue is a puddle, green
+     * slime, and brown the rusty iron of a grate. */
+    "if(decal_mode==1&&world_normal.y>0.5){float top=max(albedo.r,max(albedo.g,albedo.b)),low=min(albedo.r,min(albedo.g,albedo.b));"
+    "if(top>0.02&&top-low>0.35*top){vec2 at=world_pos.xz*1.6;vec4 rough=texture(stoneMaps,vec3(at,7.0));float grain=texture(stoneMaps,vec3(at,6.0)).r;"
+    "float wet=smoothstep(1.2,1.6,max(albedo.g,albedo.b)/max(albedo.r,0.01)),blue=wet*smoothstep(0.9,1.2,albedo.b/max(albedo.g,0.01));"
+    "float swell=smoothstep(0.0,0.16,textureLod(stoneMaps,vec3(world_pos.xz*0.55,6.0),3.0).a-0.5);"
+    "vec3 rust=mix(vec3(0.085,0.072,0.066),vec3(0.17,0.115,0.082),smoothstep(0.35,0.75,grain))*mix(0.15,1.2,smoothstep(0.02,0.085,dot(albedo,vec3(0.30,0.59,0.11))));"
+    "albedo=mix(rust,mix(vec3(0.065,0.135,0.028)*mix(0.5,1.5,rough.w),mix(vec3(0.026,0.048,0.066),vec3(0.075,0.105,0.125),swell),blue),wet);"
+    "metal=0.0;detail.a=mix(0.75,mix(0.30,0.12,blue),wet);"
+    "detail.xyz=mix(detail.xyz,normalize(vec3((rough.xy*2.0-1.0)*mix(0.45,0.04,blue),1.0))*0.5+0.5,wet);}}\n#endif\n"
     "int emission_band=clamp(int(uv.x*4.0),0,3);"
     "float emission=(emissive_bands & (1<<emission_band))!=0?emissive_strength:0.0;"
     "if(sculpt_skin!=0){vec2 s=detail.rg*2.0-254.0/255.0;ao=detail.b;"
