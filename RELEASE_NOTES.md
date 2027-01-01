@@ -26,6 +26,9 @@
 - In CSB Modern, the inventory stays visible with a chest or a scroll in the action hand. The dungeon covered it before. Disabled arrows on the Atari ST are now dimmed instead of dotted.
 - In CSB Modern on 16:10 and wider screens, the dungeon has the same size and position in the HUD's opening as in Original. It was too large and off centre.
 - The Vi altar in DM1 and CSB Modern has its two contacts on the side walls again, and the lightning that brings a champion back jumps between them.
+- In DM1 Modern, things in an alcove in front of you are whole. Keys, coins and flasks were cut to pieces, and a whip was almost invisible.
+- Alcoves and altars in DM1 and CSB Modern have proper stone joints around their frames.
+- In DM1 Modern, pale patches above and below the red gems in the walls are gone.
 - On wide screens in DM1 Modern, things in alcoves in the side views are 3D models. They were blurred original pixels before.
 - On wide screens in DM1 Modern, locks, mirrors, hooks and texts on the walls in the side views are as sharp and as lit as in the middle view. They were enlarged original pixels before, and one that crossed the edge was cut in two.
 - In DM1 Modern, the Black Flame and the Materializer light the walls, floor and ceiling around them, as in CSB Modern.

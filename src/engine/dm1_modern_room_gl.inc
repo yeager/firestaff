@@ -28,16 +28,19 @@
  "void roomBall(inout Room r,vec3 o,vec3 d,vec3 middle,vec3 size,int part){vec3 p=(o-middle)/size,q=d/size;\n"
  " float a=dot(q,q),b=dot(p,q),c=dot(p,p)-1.0,root=b*b-a*c;if(root<0.0)return;float t=(-b-sqrt(root))/a;if(t<0.0||t>=r.t)return;\n"
  " r.t=t;r.part=part;vec3 at=p+q*t;r.n=normalize(at/(size*vec3(1,roomTall,1)));r.row=0.5+0.5*at.y;r.open=1.0;}\n"
+ /* The joint around dressed stone. It hides the cut against the relief of the
+  * wall. */
+ "float roomJoint(float edge){return mix(mix(0.45,0.16,smoothstep(0.0,0.003,edge)),1.0,smoothstep(0.004,0.0105,edge));}\n"
  /* The Vi altar has a stone tablet with its rune. */
- "bool roomTablet(inout Room r,vec2 p){float y=(p.y-0.62)/0.137,x=abs(p.x-0.5),edge=min(min(y,1.0-y)*0.137,mix(0.094,0.122,y)-x);\n"
- " if(edge<0.0)return false;r.t=0.0;r.part=5;r.base=mix(0.62,1.12,smoothstep(0.004,0.012,edge));\n"
+ "bool roomTablet(inout Room r,vec2 p){float y=(p.y-0.62)/0.137,x=abs(p.x-0.5),beside=min((1.0-y)*0.137,mix(0.094,0.122,y)-x),edge=min(y*0.137,beside);\n"
+ " if(edge<0.0)return false;r.t=0.0;r.part=5;r.base=mix(1.0,1.12,smoothstep(0.004,0.012,edge))*roomJoint(beside);\n"
  " float wave=0.007*sin((p.x-0.5)*85.0),line=min(abs(p.y-0.704-wave),abs(p.y-0.674-wave));\n"
  " r.base*=mix(1.0,0.22,(1.0-smoothstep(0.004,0.008,line))*(1.0-smoothstep(0.036,0.042,x)));return true;}\n"
  /* Follow a ray that enters the face at o, with d.z above 0. */
  "Room roomTrace(int kind,vec3 o,vec3 d){Room r;r.t=1.0e6;r.at=o;r.n=vec3(0,0,-1);r.part=-1;r.open=1.0;r.base=1.0;r.row=0.0;r.fire=vec3(0);\n"
  " if(kind==2&&roomTablet(r,o.xy))return r;\n"
  " float edge=roomEdge(kind,o.xy);\n"
- " if(edge>0.0){if(kind<4&&edge<roomFrame){r.t=0.0;r.part=5;}return r;}\n"
+ " if(edge>0.0){if(kind<4&&edge<roomFrame){r.t=0.0;r.part=5;r.base=roomJoint(roomFrame-edge);}return r;}\n"
  " if(kind<4){r.t=(roomDeep-o.z)/d.z;r.part=0;\n"
  "  if(d.y<0.0){float t=(0.262-o.y)/d.y;if(t<r.t){r.t=t;r.n=vec3(0,1,0);r.part=1;}}\n"
  "  float half_=kind==1?0.281:kind==2?0.265:0.262;\n"

@@ -1,3 +1,15 @@
+## Whole things in the alcove ahead
+
+A thing in an alcove ahead (F0115, C2548) was cut to the pixels of its original
+drawing in DM1 Modern, since only walls, floors and ceilings let a model show
+outside them. Thin things lost most of their shape, as the Whip on map 12. The
+pixels of the carved niche now count too. Found while closing the joints around
+niches and the rune stone of the altar (`roomJoint`), which DM1 and CSB share.
+The strip of bare wall above and below the red gem (ornament 47) is five
+pixels wide and is now left out like the narrower ones. Looked at on PC 3.4 in
+28 views of alcoves and 227 views of wall ornaments, and in CSB for FM Towns in
+20 views of alcoves, all with software OpenGL. CSB never cut its things.
+
 ## Whole explosions beside the party in the side bands
 
 At 32:9 in Modern an explosion beside the party ended in a straight line at

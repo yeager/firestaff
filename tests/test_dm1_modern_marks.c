@@ -49,6 +49,17 @@ int main(void)
         fprintf(stderr,"strip beside the lock\n");bad=1;}
     if(cover[73*224+101] || cover[73*224+120]){fprintf(stderr,"edge of the plate removed\n");bad=1;}
     if(!cover[73*224+160] || !cover[73*224+162]){fprintf(stderr,"lone joint stays\n");bad=1;}
+    /* Five pixels of bare wall with specks above a gem, and the shaded foot of
+     * a hook, also five pixels wide. */
+    static const uint8_t foot[5]={146,73,73,73,109};
+    memset(art,0,sizeof(art));
+    for(int y=37;y<42;y++)for(int x=0;x<5;x++)for(int c=0;c<4;c++){
+        art[(y*224+109+x)*4+c]=c==3?255:x==y-37?146:182;
+        art[((y+50)*224+110+x)*4+c]=c==3?255:foot[x];
+    }
+    dm1_modern_joint_covers(art,cover);
+    if(!cover[38*224+111] || !cover[41*224+113]){fprintf(stderr,"strip above the gem\n");bad=1;}
+    if(cover[88*224+112]){fprintf(stderr,"foot of the hook removed\n");bad=1;}
     /* A black lock with one row of bare wall below it, and a mask with a gap. */
     static uint8_t closed[224*136];
     memset(art,0,sizeof(art));

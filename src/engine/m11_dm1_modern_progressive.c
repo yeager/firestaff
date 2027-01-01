@@ -4673,6 +4673,22 @@ fail:
  * anchor. A throw has neither a C2500 pickup zone nor floor support.
  * Only admit a single centre or right-lane Silk Shirt with a complete
  * pre-blit backdrop and an exact final opaque writer mask. */
+/* F0115:4837 (C2548) puts a thing into the alcove of the wall ahead. The shader
+ * builds the alcove, so the shape of the model may leave the original drawing
+ * there as it does on the floor. */
+static void progressive_open_alcoves(Dm1ModernScene *scene,const uint8_t *bevel,
+                                     const uint8_t *writers)
+{
+    for(int k=0;k<scene->primitiveCount;k++){
+        const Dm1ModernPrimitive *p=&scene->primitives[k];
+        uint8_t *mask=(uint8_t *)p->sourceVisibility.rgba8;
+        if(p->kind!=DM1_MODERN_ITEM || !p->sourceItemMesh || !mask ||
+           p->sourceVisibility.width!=SOURCE_W || p->sourceVisibility.height!=SOURCE_H)continue;
+        for(int i=0;i<SOURCE_W*SOURCE_H;i++)
+            if(bevel[i]==FIXTURE_ROOM && !writers[i])mask[i*4+3]=255u;
+    }
+}
+
 /* Spells, explosions and thrown things lifted from the frame drawn now. */
 static M11_Dm1ModernEffects s_effects;
 
@@ -6621,6 +6637,7 @@ static int progressive_compose(const M11_GameViewState *view,
         fixtures=progressive_fixture_paint(view,indexed,pigment,owner,frameOwners,
                                            progressive_door_row(view,map,tiles),
                                            roomColumns,modelled,framePaint,frameBevel,energyPixels);
+        progressive_open_alcoves(&scene,frameBevel,itemWriters);
         /* The light of an energy door lies over the scene behind it. Its
          * pixels take the surface of the nearest ones between the strokes. */
         for(int turn=0;turn<12;turn++){

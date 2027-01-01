@@ -30,6 +30,7 @@ static inline float dm1_modern_mark_step(float low,float high,float x)
  * bricks above and below them (G0268 and on, and beside the fountain G0330).
  * Carved stone has its joints elsewhere, so the strip would show as a patch.
  * Mark three or more short gray rows below each other in the same columns.
+ * Rows of five pixels need an even tone, since a hook has dark ones too.
  * White is the edge of a plate if a second edge or a keyhole lies near it in
  * the row. One or two rows are enough where they end at a row of twelve pixels
  * or more. Both pages hold 224 x 136 pixels, and art is RGBA. */
@@ -42,12 +43,15 @@ static inline void dm1_modern_joint_covers(const uint8_t *art,uint8_t *cover)
     for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;){
         const uint8_t *row=art+y*WIDTH*4;
         int end=x,plain=1,white=0;
+        unsigned least=255u,most=0u;
         for(;end<WIDTH && row[end*4+3];end++){
             const uint8_t *c=row+end*4;
             const unsigned high=c[0]>c[1]?(c[0]>c[2]?c[0]:c[2]):(c[1]>c[2]?c[1]:c[2]);
             const unsigned low=c[0]<c[1]?(c[0]<c[2]?c[0]:c[2]):(c[1]<c[2]?c[1]:c[2]);
             if(high<40u || high-low>high/5u)plain=0;
             white|=low>=225u;
+            if(low<least)least=low;
+            if(high>most)most=high;
         }
         for(int side=-1;white && plain && side<=1;side+=2){
             int at=side<0?x-1:end,size=0;
@@ -55,7 +59,7 @@ static inline void dm1_modern_joint_covers(const uint8_t *art,uint8_t *cover)
             while(at>=0 && at<WIDTH && row[at*4+3]){at+=side;size++;}
             if(size && size<=6)plain=0;
         }
-        if(plain && end-x>=3 && end-x<=4)runs[y][x]=(uint8_t)(end-x);
+        if(plain && end-x>=3 && end-x<=(3u*least>=2u*most?5:4))runs[y][x]=(uint8_t)(end-x);
         x=end>x?end:x+1;
     }
     for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++){
