@@ -49,20 +49,20 @@ msgstr "KERKER KON NIET WORDEN GELADEN"
 msgid "CHECK DUNGEON.DAT"
 msgstr "CONTROLEER DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:757 src/engine/main_loop_m11.c:15540
-#: src/engine/main_loop_m11.c:15563 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:757 src/engine/main_loop_m11.c:15625
+#: src/engine/main_loop_m11.c:15648 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
-#: src/engine/main_loop_m11.c:15536 src/engine/main_loop_m11.c:15559
+#: src/engine/main_loop_m11.c:15621 src/engine/main_loop_m11.c:15644
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB-HULPDISKETTE NIET GEREED"
 
-#: src/engine/main_loop_m11.c:15538
+#: src/engine/main_loop_m11.c:15623
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "GECONTROLEERDE CSB-BESTANDEN VOOR FM TOWNS NODIG"
 
-#: src/engine/main_loop_m11.c:15561
+#: src/engine/main_loop_m11.c:15646
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1 NODIG: HCSB.HTC, HCSB.DAT EN MINI.DAT"
 
