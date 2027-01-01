@@ -868,6 +868,20 @@ static void unpack_global_data(const unsigned char* src,
     state->party->activeChampionIndex = (int)gd.leaderIndex;
 }
 
+/* REVIVE.C F0280 ends names and titles with a zero byte and the original
+ * prints them up to it, while Firestaff pads them with spaces.  Without the
+ * zero the original ran on from the name into the title. */
+static void pack_champion_text(unsigned char* dst, const unsigned char* text,
+                               size_t size)
+{
+    size_t length = 0u;
+
+    while (length < size - 1u && text[length] != 0u) length++;
+    while (length > 0u && text[length - 1u] == ' ') length--;
+    memset(dst, 0, size);
+    memcpy(dst, text, length);
+}
+
 static void pack_champion_excluding_portrait(
     unsigned char* dst,
     const struct ChampionState_Compat* champion)
@@ -883,8 +897,8 @@ static void pack_champion_excluding_portrait(
      * PARTY part as M516_CHAMPIONS[] followed by G0407_s_Party.
      * These offsets match DEFS.H CHAMPION_EXCLUDING_PORTRAIT and
      * the matching DM1 original-save handoff reader. */
-    memcpy(dst + 0, champion->name, CHAMPION_NAME_LENGTH);
-    memcpy(dst + 8, champion->title, CHAMPION_TITLE_LENGTH);
+    pack_champion_text(dst + 0, champion->name, CHAMPION_NAME_LENGTH);
+    pack_champion_text(dst + 8, champion->title, CHAMPION_TITLE_LENGTH);
     dst[28] = (uint8_t)(champion->direction & 0x03);
     dst[32] = (uint8_t)champion->actionIndex;
     dst[40] = champion->directionMaximumDamageReceived;
@@ -3218,6 +3232,9 @@ static int pc34_pack_live_party(const struct GameWorld_Compat* world,
             pool, DM1_EVENT_ENABLE_CHAMPION_ACTION, i));
         write_i16_le(record + 46, (int16_t)pc34_event_index_of_champion(
             pool, DM1_EVENT_HIDE_DAMAGE_RECEIVED, i));
+        /* F0330 sets DISABLE_ACTION with this event and F0253 clears both.
+         * Without the bit the original lets the champion act at once. */
+        if (read_i16_le(record + 44) >= 0) write_u16_le(record + 48, 0x0008u);
         write_i16_le(record + 64, (int16_t)champion->actionDefense);
         memcpy(record + 70, more->statistics, 21u);
         for (k = 0; k < LIFECYCLE_SKILL_COUNT; ++k) {

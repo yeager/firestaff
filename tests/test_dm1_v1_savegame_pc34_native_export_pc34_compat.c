@@ -129,10 +129,11 @@ static void expect_pc34_export_test_champion(
     const char* prefix)
 {
     CHECK(got->present == 1, prefix);
-    CHECK(memcmp(got->name, expected->name, CHAMPION_NAME_LENGTH) == 0,
-          "pc34 champion: name preserved");
-    CHECK(memcmp(got->title, expected->title, CHAMPION_TITLE_LENGTH) == 0,
-          "pc34 champion: title preserved");
+    /* The original ends both with a zero byte, never with spaces. */
+    CHECK(memcmp(got->name, "WUUF\0\0\0", CHAMPION_NAME_LENGTH) == 0,
+          "pc34 champion: name ends with a zero byte");
+    CHECK(memcmp(got->title, "BIKA THE BRAVE\0\0\0\0\0", CHAMPION_TITLE_LENGTH) == 0,
+          "pc34 champion: title ends with a zero byte");
     CHECK(got->direction == DIR_WEST,
           "pc34 champion: champion direction preserved");
     CHECK(got->directionMaximumDamageReceived == DIR_SOUTH &&
