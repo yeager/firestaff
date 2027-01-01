@@ -708,6 +708,13 @@ float M11_GamepadPointerStep(int processedValue, uint32_t elapsedMs, int windowH
     return v * (v < 0.0f ? -v : v) * (float)windowHeight * (float)elapsedMs / 1000.0f;
 }
 
+float M11_GamepadJumpCost(float dx, float dy, int stepX, int stepY)
+{
+    const float ahead = dx * (float)stepX + dy * (float)stepY;
+    const float aside = dx * (float)stepY + dy * (float)stepX;
+    return ahead <= 0.0f ? -1.0f : ahead + aside * aside / ahead;
+}
+
 int M11_InputHeldMotionCandidateIndex(int last, int offset, int count)
 {
     if (count <= 0 || last < -1 || last >= count || offset < 0 || offset >= count)

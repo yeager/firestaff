@@ -228,8 +228,10 @@ A gamepad works too, in Dungeon Master, Chaos Strikes Back and Theron's Quest:
 | Left stick, shoulder buttons | Walk and step sideways |
 | Right stick | Turn |
 | Left trigger held, with the right stick | Steer the pointer. On a champion's page the right stick always does |
+| Left trigger held, with the D-pad | Jump to the next thing that can be clicked |
 | Right trigger | Click with the pointer |
 | A | Choose in menus, and enter the dungeon |
+| B | Close a champion's page, otherwise ask to leave the game |
 
 Nexus was made for a gamepad and has its own keys:
 

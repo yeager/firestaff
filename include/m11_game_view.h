@@ -3643,6 +3643,12 @@ int M11_GameView_GetV1DamageNumberOriginPc34(int slot, int amount,
 int M11_GameView_GetV1ChampionIconZone(int slot,
                                        int* outX, int* outY,
                                        int* outW, int* outH);
+/* Which thing a click at this place of the 320x200 picture would reach, as a
+ * number that differs between neighbours, or 0. For a gamepad's pointer, which
+ * jumps between them; the click itself is still resolved by the mouse routes. */
+/* 1 in a dungeon whose picture has Dungeon Master's places to click. */
+int M11_GameView_UsesDm1Pointer(const M11_GameViewState* state);
+int M11_GameView_PointerTarget(const M11_GameViewState* state, int x, int y);
 int M11_GameView_GetV1ActionIconCellZone(
     int champion_slot, int* out_x, int* out_y, int* out_w, int* out_h);
 /* ReDMCSB ACTIDRAW.C F0386's final action-cell hatch decision.  This

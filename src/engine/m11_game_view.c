@@ -65375,6 +65375,70 @@ static int m11_source_mouse_parent(const M11_GameViewState *state,int x,int y,in
     return command;
 }
 
+static int m11_in_zone(int x, int y, int zx, int zy, int zw, int zh)
+{
+    return x >= zx && y >= zy && x < zx + zw && y < zy + zh;
+}
+
+int M11_GameView_UsesDm1Pointer(const M11_GameViewState* state)
+{
+    return state && state->active && state->world.dungeon && !state->dialogOverlayActive &&
+        !state->partyDead && !state->gameWon && !state->candidateMirrorRenameActive &&
+        (m11_is_dm1_source_kind(state->sourceKind) ||
+         state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) &&
+        !M11_GameView_GetTheronCampaignFrame(state, NULL, NULL, NULL);
+}
+
+int M11_GameView_PointerTarget(const M11_GameViewState* state, int x, int y)
+{
+    int command, i, zx, zy, zw, zh;
+    if (!M11_GameView_UsesDm1Pointer(state)) return 0;
+    M11_GameView_TheronPointer(state, &x, &y); /* its panels lie elsewhere */
+    if (state->resting)
+        return DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+            DM1_V1_MOUSE_LIST_PARTY_RESTING_PC34, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL);
+    if (state->inventoryPanelActive) {
+        command = DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+            DM1_V1_MOUSE_LIST_INVENTORY_PC34, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL);
+        if (command == 81 && m11_v1_open_chest_valid(state))
+            command = DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+                DM1_V1_MOUSE_LIST_PANEL_CHEST_PC34, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL);
+        if (command) return command;
+    }
+    command = DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+        DM1_V1_MOUSE_LIST_INTERFACE_PC34, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL);
+    if (command == 111) { /* the weapons, or the chosen weapon's ways to strike */
+        if (state->actingChampionOrdinal) {
+            if (M11_GameView_GetV1ActionPassZone(&zx, &zy, &zw, &zh) &&
+                m11_in_zone(x, y, zx, zy, zw, zh)) return 200;
+            for (i = 0; i < 3; ++i)
+                if (M11_GameView_GetV1ActionMenuRowZone(i, &zx, &zy, &zw, &zh) &&
+                    m11_in_zone(x, y, zx, zy, zw, zh)) return 201 + i;
+        } else {
+            for (i = 0; i < state->world.party.championCount; ++i)
+                if (M11_GameView_GetV1ActionIconCellZone(i, &zx, &zy, &zw, &zh) &&
+                    m11_in_zone(x, y, zx, zy, zw, zh)) return 205 + i;
+        }
+        return 0;
+    }
+    if (command == 100) { /* COMMAND.C G0454: C101..C106 runes, C108 cast, C107 recant */
+        if (y >= 51 && y <= 61 && x >= 235 && x < 319) return 210 + (x - 235) / 14;
+        if (y >= 63 && y <= 73) return x >= 305 ? 217 : 216;
+        return y < 50 && x >= 233 ? 220 + (x - 233) / 22 : 0;
+    }
+    /* A hero's box and hands, if there is such a hero. */
+    i = command >= 7 && command <= 10 ? command - 7 : command >= 12 && command <= 15 ? command - 12
+        : command >= 20 && command <= 27 ? (command - 20) / 2 : -1;
+    if (i >= state->world.party.championCount) return 0;
+    if (command) return command;
+    if (state->inventoryPanelActive) return 0;
+    command = DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+        DM1_V1_MOUSE_LIST_MOVEMENT_PC34, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL);
+    /* The view: what is ahead, and the floor before the party's feet. */
+    if (command == 80) return y < 136 ? 230 : x < 112 ? 231 : 232;
+    return command;
+}
+
 static int m11_desktop_destination(const M11_GameViewState *state,int x,int y,
     struct Dm1V1DesktopDragMetadataPc34Compat *desktop)
 {

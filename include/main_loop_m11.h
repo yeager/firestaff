@@ -303,6 +303,9 @@ int M11_GamepadAxisEdge(int8_t *held, int processedValue);
 int M11_GamepadTriggerHeld(int held, int rawValue);
 /* How far the right stick moves the pointer, in window points. */
 float M11_GamepadPointerStep(int processedValue, uint32_t elapsedMs, int windowHeight);
+/* How far a place dx,dy away is for a push in direction stepX,stepY, straight
+ * ahead counting much less than sideways; negative when it does not lie that way. */
+float M11_GamepadJumpCost(float dx, float dy, int stepX, int stepY);
 int M11_InputHeldMotionCandidateIndex(int last, int offset, int count);
 /* Resolve CSB gameplay movement through the configured host bindings. Returns
    1 for a movement key (including a deliberately unbound default key). */
