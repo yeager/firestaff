@@ -1,3 +1,16 @@
+## Creatures beside the party in DM1 Modern
+
+In the side views of wide screens the jointed creature bodies took the size of
+the nearer square and the floor of another camera, so they were about half as
+high as they should be and sank into the floor. They now scale with their
+square. Creatures and things on the squares right beside the party (D0L, D0R)
+were left out there and now show. In the main view DUNVIEW.C F0125/F0126 leave
+a few pixels of such a creature at the edge; carved views show the body there,
+in one piece with the side view.
+
+Looked at 24 places with a creature on that square and 16 with things, PC 3.4,
+at 1280x360. `m11_dm1_modern_side_fill_real` checks the height of a Ghost there.
+
 ## Wall slabs and empty corners at 32:9 in DM1 Modern
 
 The stone camera stands behind the party, so the side bands see past the near

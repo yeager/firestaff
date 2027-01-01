@@ -4,8 +4,6 @@
   The reviewed Modern rectangles depend on it.
 - Things at D3L2 and D3R2 that a nearer wall hides completely are still
   recorded as drawn. They do not show.
-- In carved views a creature right beside the party (D0L, D0R) keeps its few
-  original pixels at the edge of the picture, without a model.
 - Without carved stone (no OpenGL, or `FIRESTAFF_DM1_MODERN_STONE=0`) some
   views with a creature beside the corridor keep the original sprites.
 

@@ -3009,7 +3009,7 @@ static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
  Dm1ModernPrimitive placed=*p;
  take_body(body->frame,&placed);
  float fit[2]={1.0f,0.0f};
- if(stone_maps_active(state,scene)&&!stone_side_view(state,scene)){
+ if(stone_maps_active(state,scene)&&!stone_side_view(state,scene)&&!p->stonePlaced){
   /* In squares of the stone camera. The nearest square beside the party
    * stands less than half a unit off the axis of this one. */
   const float ch=cosf(camera->yawRadians),sh=sinf(camera->yawRadians);

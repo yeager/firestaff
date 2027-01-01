@@ -154,6 +154,7 @@ typedef struct Dm1ModernPrimitive {
      * world size of one D1 source pixel (0 when unknown), the height of the
      * graphic's lowest row and how far the live strike has come. */
     float bodyPixel,bodyFloor,bodyStrike,previousBodyStrike;
+    uint8_t stonePlaced; /* Size and place already belong to the stone camera. */
 } Dm1ModernPrimitive;
 
 /* Source metadata only. Door renderers remain gated pending art validation. */

@@ -517,6 +517,9 @@ static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernC
  * 1.3125 cells behind the party, 290 source pixels focal length. */
 #define STONE_BACK 1.3125f
 #define STONE_FOCAL 290.0f
+/* It sees creatures and things on the squares right beside the party
+ * (D0L, D0R) too. The physical camera stands between them. */
+#define LATERAL_STONE_NEAREST -0.4f
 
 /* That camera can see squares that no physical side ray crosses. Accept
  * only plain walls and corridors without a Thing or footprints there. */
@@ -569,7 +572,7 @@ static int lateral_stone_mesh(const Dm1ModernCamera *camera,Dm1ModernPrimitive *
     float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
     float dx=p->x-camera->x,dz=p->z-camera->z;
     float side=dz*fx-dx*fz,z=dx*fx+dz*fz+STONE_BACK;
-    if(z<STONE_BACK+0.5f)return 0;
+    if(z<STONE_BACK+(whole?0.5f:LATERAL_STONE_NEAREST))return 0;
     float depth=z*focal/STONE_FOCAL,size=(1.0f+STONE_BACK)*focal/STONE_FOCAL;
     float center=LATERAL_VIEW_CENTER+side*STONE_FOCAL/z;
     float extent=0.75f*p->width*size*STONE_FOCAL/z;
@@ -587,6 +590,8 @@ static int lateral_stone_mesh(const Dm1ModernCamera *camera,Dm1ModernPrimitive *
     p->z=p->previousZ=camera->z+fz*depth+fx*side;
     p->y=p->previousY=floorY+lift*size;
     p->width*=size;p->height*=size;
+    /* A sculpt takes its size and its floor from the body. */
+    p->bodyFloor=floorY+(p->bodyFloor+0.5f)*size;p->bodyPixel*=size;
     p->hasPreviousCreaturePose=0;
     return 1;
 }
@@ -611,6 +616,7 @@ static int lateral_stone_central(const Dm1ModernCamera *camera,Dm1ModernPrimitiv
     p->z=p->previousZ=camera->z+dz*size;
     p->y*=size;p->previousY=p->y;
     p->width*=size;p->height*=size;
+    p->bodyFloor*=size;p->bodyPixel*=size;
     p->hasPreviousCreaturePose=0;
     return 1;
 }
@@ -963,7 +969,7 @@ static float lateral_depth(const Dm1ModernCamera *camera,float fx,float fz,float
  * G0224 coordinate set if it levitates (MOVESENS.C F0264). */
 static void lateral_fill_group(const M11_GameViewState *view,const Dm1ModernCamera *camera,
     const struct DungeonMapDesc_Compat *map,unsigned short thing,int x,int z,
-    float fx,float fz,float focal,LateralFill *fill)
+    float fx,float fz,float focal,float nearest,LateralFill *fill)
 {
     const struct DungeonThings_Compat *things=view->world.things;
     int index=THING_GET_INDEX(thing),mapIndex=view->world.party.mapIndex;
@@ -1006,7 +1012,7 @@ static void lateral_fill_group(const M11_GameViewState *view,const Dm1ModernCame
         p.kind=DM1_MODERN_CREATURE;p.materialId=6;
         p.sourceCreatureMesh=1;p.sourceCreatureType=(uint8_t)type;
         p.x=x+0.5f+ox;p.z=z+0.5f+oz;
-        if(lateral_depth(camera,fx,fz,p.x,p.z)<0.5f)continue;
+        if(lateral_depth(camera,fx,fz,p.x,p.z)<nearest)continue;
         p.width=w/focal;p.height=h/focal;
         p.y=-0.5f+p.height*0.5f;
         int zx,ground,base;
@@ -1090,7 +1096,8 @@ static int lateral_item_model(const M11_GameViewState *view,unsigned short thing
 }
 
 static void lateral_fill_item(const M11_GameViewState *view,const Dm1ModernCamera *camera,
-    unsigned short thing,int x,int z,int pile,float fx,float fz,float focal,LateralFill *fill)
+    unsigned short thing,int x,int z,int pile,float fx,float fz,float focal,float nearest,
+    LateralFill *fill)
 {
     Dm1ModernPrimitive p;
     if(!lateral_item_model(view,thing,focal,&p))return;
@@ -1099,7 +1106,7 @@ static void lateral_fill_item(const M11_GameViewState *view,const Dm1ModernCamer
     static const float shift[5][2]={{0,0},{0.06f,0.04f},{-0.06f,0.05f},{0.05f,-0.05f},{-0.05f,-0.04f}};
     p.x=x+((cell==1||cell==2)?0.75f:0.25f)+shift[pile%5][0];
     p.z=z+(cell<2?0.25f:0.75f)+shift[pile%5][1];
-    if(lateral_depth(camera,fx,fz,p.x,p.z)<0.5f)return;
+    if(lateral_depth(camera,fx,fz,p.x,p.z)<nearest)return;
     p.y=-0.5f+p.height*0.5f;
     lateral_fill_add(fill,&p);
 }
@@ -1227,12 +1234,14 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
     }
     for(int i=0;i<scene->primitiveCount && i<DM1_MODERN_PRIMITIVE_CAPACITY;i++){
         const Dm1ModernPrimitive *p=&scene->primitives[i];
+        if(p->stonePlaced)continue;
         if((p->kind==DM1_MODERN_CREATURE && p->sourceCreatureMesh && p->materialId==6) ||
            (p->kind==DM1_MODERN_ITEM && p->sourceItemMesh && p->materialId==13))
             lateral_fill_add(fill,p);
     }
     fill->central=fill->count;
     if(scene->carvedStone)lateral_fill_thrown(view,camera,fx,fz,focal,fill);
+    const float nearest=scene->carvedStone?LATERAL_STONE_NEAREST:0.5f;
     /* Nearest squares first, so the bound only drops distant Things. */
     int cx=(int)camera->x,cz=(int)camera->z;
     for(int ring=0;ring<DM1_MODERN_GRID_SIZE;ring++)
@@ -1248,17 +1257,78 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
                 if(things->groups && index<things->groupCount &&
                    !(central && lateral_fill_covered(scene,camera,1,
                        things->groups[index].creatureType,0,x,z,fx,fz)))
-                    lateral_fill_group(view,camera,map,thing,x,z,fx,fz,focal,fill);
+                    lateral_fill_group(view,camera,map,thing,x,z,fx,fz,focal,nearest,fill);
             }else if(type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK){
                 int raw=dm1_v1_dungeon_get_object_subtype_pc34(things,thing);
                 if(!(central && lateral_fill_covered(scene,camera,0,type,raw,x,z,fx,fz)))
                     lateral_fill_item(view,camera,thing,x,z,pile[THING_GET_CELL(thing)]++,
-                                      fx,fz,focal,fill);
+                                      fx,fz,focal,nearest,fill);
             }
             thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
         }
     }
     return 1;
+}
+
+/* PC34 draws a few pixels of a creature on the square beside the party
+ * (DUNVIEW.C F0125/F0126). In a carved view the whole body stands there, as
+ * in the side views. Returns the number of sprites that it replaces. */
+static int progressive_bind_beside(const M11_GameViewState *view,
+    const struct DungeonMapDesc_Compat *map,const Dm1ModernCamera *camera,
+    Dm1ModernScene *scene,uint8_t *bound)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    static LateralFill fill;
+    static uint8_t all[SOURCE_W*SOURCE_H*4];
+    const struct DungeonThings_Compat *things=view->world.things;
+    const int right=(view->world.party.direction+1)&3;
+    const float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+    const float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    int replaced=0;
+    if(!things || !things->groups)return 0;
+    memset(all,255,sizeof(all));
+    for(int side=-1;side<=1;side+=2){
+        const int x=view->world.party.mapX+side*dx[right];
+        const int z=view->world.party.mapY+side*dy[right];
+        if(x<0 || z<0 || x>=map->width || z>=map->height || scene->solid[z][x])continue;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(view->world.dungeon,
+            things,view->world.party.mapIndex,x,z);
+        for(int guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST &&
+                        THING_GET_TYPE(thing)!=THING_TYPE_GROUP;guard++)
+            thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+        if(thing==THING_NONE || thing==THING_ENDOFLIST ||
+           THING_GET_TYPE(thing)!=THING_TYPE_GROUP)continue;
+        fill.count=0;
+        lateral_fill_group(view,camera,map,thing,x,z,fx,fz,focal,LATERAL_STONE_NEAREST,&fill);
+        int added=0;
+        for(int i=0;i<fill.count;i++){
+            Dm1ModernPrimitive p=fill.mesh[i];
+            if(!lateral_stone_mesh(camera,&p,0))continue;
+            /* Nothing stands nearer. Move the body along its sight lines in
+             * front of a wall ahead, which the physical camera has at 0.5. */
+            const float nearer=0.45f;
+            p.x=p.previousX=camera->x+nearer*(p.x-camera->x);
+            p.z=p.previousZ=camera->z+nearer*(p.z-camera->z);
+            p.y*=nearer;p.previousY=p.y;
+            p.width*=nearer;p.height*=nearer;
+            p.bodyFloor*=nearer;p.bodyPixel*=nearer;
+            p.stonePlaced=1;
+            p.sprite=(Dm1ModernTexture){all,1,1,4};p.sourceMaskY=VIEW_Y;
+            p.sourceVisibility=(Dm1ModernTexture){all,SOURCE_W,SOURCE_H,SOURCE_W*4};
+            added+=dm1_modern_scene_add_primitive(scene,&p)!=0;
+        }
+        for(unsigned n=0;added && n<M11_DM1_CREATURE_DRAW_MAX &&
+                         n<M11_GameView_GetDm1CreatureDrawCount();n++){
+            M11_Dm1CreatureHostPresentationReceipt draw;
+            static uint8_t scratch[SOURCE_W*SOURCE_H*4];
+            unsigned w,h;
+            if(bound[n] || !M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+                   (M11_GameViewState *)view,n,&draw,scratch,sizeof(scratch),&w,&h) ||
+               draw.groupThing!=thing)continue;
+            bound[n]=1u;replaced++;
+        }
+    }
+    return replaced;
 }
 
 static uint64_t lateral_fill_hash(uint64_t hash,const Dm1ModernScene *scene,const LateralFill *fill)
@@ -6018,6 +6088,8 @@ static int progressive_compose(const M11_GameViewState *view,
         creatures=general=progressive_bind_any_creatures(view,dungeon,map,&camera,&scene,
             indexed,palette,creatureWriters,creatureBound,&floorSensor,poseKeys);
     }
+    const int beside=scene.carvedStone && !M11_GameView_GetDm1CreatureDrawOverflow()?
+        progressive_bind_beside(view,map,&camera,&scene,creatureBound):0;
     memset(itemWriters,0,sizeof(itemWriters));
     memset(itemBound,0,sizeof(itemBound));
     unsigned itemMeshes=0;
@@ -6065,7 +6137,7 @@ static int progressive_compose(const M11_GameViewState *view,
         M11_GameView_CopyDm1ModernProgressiveProjectileOwners(view,runEnd,sizeof(runEnd));
     int flight=shot && !field && !creatures && !allItems &&
         progressive_bind_shirt_flight(view,&camera,&scene,indexed,palette,runEnd,sourceEpx);
-    if(creatures || allItems || anyItems || field || flight){
+    if(creatures || beside || allItems || anyItems || field || flight){
         /* Calibrate newly exposed surfaces from the pixels underneath the
          * original sprites. Never expand the final writer or EPX masks. */
         static uint8_t backdrop[SOURCE_W*SOURCE_H],indices[SOURCE_W*SOURCE_H];
@@ -6091,7 +6163,7 @@ static int progressive_compose(const M11_GameViewState *view,
         if(allItems && !anyItems){
             if(!M11_GameView_RestoreDm1ModernItemBackground(
                 view,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
-        }else if((creatures || anyItems) && !M11_GameView_RestoreDm1ModernCreatureBackground(
+        }else if((creatures || beside || anyItems) && !M11_GameView_RestoreDm1ModernCreatureBackground(
             view,admittedActors,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
         scene.sourceSurfaceOwner=backdrop;
         surface=indices;stride=SOURCE_W;
@@ -6152,7 +6224,8 @@ static int progressive_compose(const M11_GameViewState *view,
         memset(floorPlates,0,sizeof(floorPlates));
     for(int p=0;p<scene.primitiveCount;p++){
         Dm1ModernPrimitive *primitive=&scene.primitives[p];
-        if(flight || (p>=thrownFrom && p<thrownTo) || !primitive->sourceVisibility.rgba8)continue;
+        if(flight || (p>=thrownFrom && p<thrownTo) || primitive->stonePlaced ||
+           !primitive->sourceVisibility.rgba8)continue;
         uint8_t *mask=(uint8_t *)primitive->sourceVisibility.rgba8;
         /* F0115 draws G580 and the D2 side helmet before the D0 wall.
          * Geometry may extend onto floor but never over the nearer wall. */

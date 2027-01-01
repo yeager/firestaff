@@ -158,6 +158,36 @@ static int map_edges(void)
     return good;
 }
 
+/* A creature on the square beside the party stands in the side view with its
+ * whole body: a Ghost of map 3 to the left. */
+static int beside_party(void)
+{
+    struct DungeonThings_Compat *things=view.world.things;
+    const int groups=things->groupCount;
+    int top=0,bottom=-1;
+    const int light=view.world.magic.magicalLightAmount;
+    place(3,28,17,0);
+    view.world.magic.magicalLightAmount=99;
+    SDL_Surface *with=frame();
+    things->groupCount=0;
+    SDL_Surface *without=frame();
+    things->groupCount=groups;
+    view.world.magic.magicalLightAmount=light;
+    for(int y=0;with && without && y<with->h;y++){
+        const uint8_t *a=(const uint8_t *)with->pixels+(size_t)y*(size_t)with->pitch;
+        const uint8_t *b=(const uint8_t *)without->pixels+(size_t)y*(size_t)without->pitch;
+        int changed=0;
+        for(int x=0;x<340*4;x++)changed+=abs(a[x]-b[x])>24;
+        if(changed<8)continue;
+        if(bottom<0)top=y;
+        bottom=y;
+    }
+    const int good=with && without && bottom-top>with->h/2 && bottom>with->h*2/3;
+    if(!good)fprintf(stderr,"creature beside the party covers rows %d to %d of %d\n",top,bottom,with?with->h:0);
+    SDL_DestroySurface(with);SDL_DestroySurface(without);
+    return good;
+}
+
 static int same_canvas(const SDL_Surface *a,const SDL_Surface *b,int x,int w)
 {
     for(int y=0;y<a->h;y++)
@@ -278,7 +308,7 @@ int main(void)
     if(!open_window(W,H,M11_DISPLAY_ASPECT_32_9))return 1;
     backend(1);
     if(dump)view.world.magic.magicalLightAmount=99; /* Lit pictures for review. */
-    const int doors=side_doors(),edges=map_edges();
+    const int doors=side_doors(),edges=map_edges(),beside=beside_party();
     int poses=0,filled=0,failed=0,changed=0,compared=0,strict=0,at=0;
     for(int m=0;m<view.world.dungeon->header.mapCount;m++){
         const struct DungeonMapDesc_Compat *map=&view.world.dungeon->maps[m];
@@ -341,5 +371,5 @@ int main(void)
     backend(0);
     M11_Render_Shutdown();
     M11_GameView_Shutdown(&view);
-    return doors && edges && poses && filled==poses && !changed && !failed ? 0 : 1;
+    return doors && edges && beside && poses && filled==poses && !changed && !failed ? 0 : 1;
 }
