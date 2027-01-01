@@ -17,52 +17,52 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/engine/main_loop_m11.c:718
+#: src/engine/main_loop_m11.c:721
 msgid "NEXUS LOAD FAILED"
 msgstr "NEXUS GAGAL DIMUAT"
 
-#: src/engine/main_loop_m11.c:720
+#: src/engine/main_loop_m11.c:723
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
 msgstr "PERIKSA ISO/BIN ATAU BERKAS HASIL EKSTRAK"
 
-#: src/engine/main_loop_m11.c:727
+#: src/engine/main_loop_m11.c:730
 msgid "THERON STARTUP FAILED"
 msgstr "THERON GAGAL DIMULAI"
 
-#: src/engine/main_loop_m11.c:729
+#: src/engine/main_loop_m11.c:732
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
 msgstr "PERIKSA CUE/BIN DAN RINCIAN MULAI"
 
-#: src/engine/main_loop_m11.c:747
+#: src/engine/main_loop_m11.c:750
 msgid "CSB LOAD FAILED"
 msgstr "CSB GAGAL DIMUAT"
 
-#: src/engine/main_loop_m11.c:749
+#: src/engine/main_loop_m11.c:752
 msgid "CHECK GRAPHICS/DUNGEON DATA"
 msgstr "PERIKSA GRAPHICS.DAT DAN DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:752
+#: src/engine/main_loop_m11.c:755
 msgid "DUNGEON LOAD FAILED"
 msgstr "DUNGEON GAGAL DIMUAT"
 
-#: src/engine/main_loop_m11.c:754
+#: src/engine/main_loop_m11.c:757
 msgid "CHECK DUNGEON.DAT"
 msgstr "PERIKSA DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:757 src/engine/main_loop_m11.c:15625
-#: src/engine/main_loop_m11.c:15648 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:760 src/engine/main_loop_m11.c:15630
+#: src/engine/main_loop_m11.c:15653 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC KEMBALI KE MENU"
 
-#: src/engine/main_loop_m11.c:15621 src/engine/main_loop_m11.c:15644
+#: src/engine/main_loop_m11.c:15626 src/engine/main_loop_m11.c:15649
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "DISK UTILITAS CSB BELUM SIAP"
 
-#: src/engine/main_loop_m11.c:15623
+#: src/engine/main_loop_m11.c:15628
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "MEMERLUKAN BERKAS CSB FM TOWNS TERVERIFIKASI"
 
-#: src/engine/main_loop_m11.c:15646
+#: src/engine/main_loop_m11.c:15651
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "PERLU ATARI R1: HCSB.HTC, HCSB.DAT DAN MINI.DAT"
 
