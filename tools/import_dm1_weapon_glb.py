@@ -191,7 +191,7 @@ POSED = {
     563: dict(size=(30, 13), poses=(
         (336.41, -0.41, 2.33, 30.29, 26.68, 24.44, 15.21, 8.4),), steel=(0.50, 0.85, 2.0)),
     572: dict(size=(16, 7), poses=(
-        (305.31, 5.53, -2.46, 15.03, 11.41, 8.64, 7.01, 4.1),), tone=(4.0, 3.2, 0.7)),
+        (305.31, 5.53, -2.46, 15.03, 11.41, 8.64, 7.01, 4.1),), tone=(6.0, 4.6, 0.9), vivid=0.52),
     573: dict(size=(16, 15), poses=(
         (87.4, -0.57, 1.95, 11.25, 19.42, 19.88, 8.73, 12.42),), tone=(1.15, 0.58, 0.38)),
     574: dict(size=(15, 9), poses=(
@@ -372,7 +372,7 @@ def dye(baked, spec):
     if "leather" not in spec:
         # Metal and rope are grey and keep their colour.
         value = color.max(1)
-        plain = value - color.min(1) < 0.30 * value
+        plain = value - color.min(1) < spec.get("vivid", 0.30) * value
         return np.where(plain[:, None], color, color * spec.get("tone", 1.0))
     value = color.max(1)
     grey = value - color.min(1) < 0.30 * value

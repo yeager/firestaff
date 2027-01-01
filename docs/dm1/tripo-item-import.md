@@ -581,7 +581,8 @@ each. Claude Opus 5.6 fitted and reviewed them. The GLB files are not in Git.
 
 The same table holds more objects from Tripo, made the same way. `arch` bends
 a straight model along its length, and `tone` corrects its colours without
-touching grey metal and rope.
+touching grey metal and rope. `vivid` raises the limit for what counts as
+grey, so that only the gold cap of the rabbit's foot is toned, not its fur.
 
 | Graphic | Object | Source triangles | Plain GLB SHA256 | Outline overlap |
 | --- | --- | ---: | --- | ---: |

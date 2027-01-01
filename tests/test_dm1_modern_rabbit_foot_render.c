@@ -41,7 +41,7 @@ static int foot_colors(const float *rgb,const uint16_t *ids)
   if(c[0]>0.03f&&c[1]>0.6f*c[0]&&c[1]>2.0f*c[2])gold++;
   if(c[0]>0.035f&&c[1]>0.75f*c[0]&&c[2]>0.7f*c[0])fur++;
  }
- if(gold>=12&&fur>=40)return 1;
+ if(gold>=8&&fur>=40)return 1;
  fprintf(stderr,"G572 gold=%u fur=%u\n",gold,fur);
  return 0;
 }
