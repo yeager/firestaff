@@ -11,7 +11,10 @@ renderer before using the existing fallback.
 The layout accepts drawable sizes up to 16384 per axis and aspect ratios from
 8:5 through 32:9. The renderer must use the full output with logical scaling,
 custom viewport, clipping and render targets disabled. The world projection
-must match that full drawable extent. Pointer routing uses the same HUD
+must match that full drawable extent. It is the original camera of the
+224x136 view, placed so that this view fills its opening in the HUD at the
+HUD's scale (height/200); the world continues outside the opening on all
+sides. `csb_v22_wide_frame_build` builds it. Pointer routing uses the same HUD
 layout and world projection. The 320×200 HUD stays in one piece in the middle
 of the output and the world continues on both sides. Window-coordinate routing assumes the window
 and drawable cover the same surface, with no letterboxing or additional

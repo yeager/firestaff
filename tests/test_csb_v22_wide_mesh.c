@@ -17,12 +17,32 @@ static int bad_door(void *context, int level, int x, int y)
     return -1;
 }
 
+/* The ceiling of the party's row goes on behind it. Take those quads out
+ * and return their number, so that the rest can be compared by square. */
+static int take_ceiling_behind(CSB_V22_WideMesh *mesh)
+{
+    int kept = 0, taken = 0;
+    for (int i = 0; i < mesh->quad_count; ++i) {
+        const CSB_V22_MeshQuad q = mesh->quads[i];
+        float z = 0;
+        for (int v = 0; v < 4; ++v) z += q.vertices[v].z;
+        if (q.surface == CSB_V22_MESH_CEILING && z == 4.0f) ++taken;
+        else mesh->quads[kept++] = q;
+    }
+    mesh->quad_count = kept;
+    return taken;
+}
+
 int main(void)
 {
     CSB_V22_WideCells cells;
     CSB_V22_WideMesh mesh, previous;
     assert(csb_v22_wide_cells_build(corridor, NULL, 0, 10, 10, 0, 32, 9, &cells));
+    int row = 0;
+    for (int i = 0; i < cells.count; ++i) row += cells.cells[i].depth == 0;
+    assert(row > 1);
     assert(csb_v22_wide_mesh_build(&cells, 0, 0, NULL, NULL, NULL, &mesh));
+    assert(take_ceiling_behind(&mesh) == row);
     assert(mesh.quad_count == 186);
     for (int i = 0; i < mesh.quad_count; ++i) {
         assert(mesh.quads[i].source_square == i / 2);
@@ -31,6 +51,7 @@ int main(void)
     /* D4 retains only horizontal surfaces even for a closed door. */
     cells.cells[92].raw_square = 128 | 1;
     assert(csb_v22_wide_mesh_build(&cells, 0, 0, NULL, NULL, NULL, &mesh));
+    assert(take_ceiling_behind(&mesh) == row);
     assert(mesh.quad_count == 186);
     for (int i = 0; i < mesh.quad_count; ++i)
         if (mesh.quads[i].source_square == 92)
@@ -53,6 +74,7 @@ int main(void)
     assert(!memcmp(&mesh, &previous, sizeof(mesh)));
     cells.cells[door_cell].raw_square = 160 | 12;
     assert(csb_v22_wide_mesh_build(&cells, 0, 0, NULL, NULL, NULL, &mesh));
+    assert(take_ceiling_behind(&mesh) == row);
     assert(mesh.quad_count == 186);
     for (int i = 0; i < mesh.quad_count; ++i)
         assert(mesh.quads[i].surface != CSB_V22_MESH_TELEPORTER_FIELD);
@@ -62,6 +84,7 @@ int main(void)
     cells.cells[door_cell].raw_square = 32;
     cells.cells[door_cell].ceiling_pit = 1;
     assert(csb_v22_wide_mesh_build(&cells, 0, 0, NULL, NULL, NULL, &mesh));
+    assert(take_ceiling_behind(&mesh) == row);
     assert(mesh.quad_count == 186 + 7);
     int rims = 0, shafts = 0;
     for (int i = 0; i < mesh.quad_count; ++i) {
@@ -94,6 +117,7 @@ int main(void)
     cells.cells[center].raw_square=0xc1;
     cells.cells[other].raw_square=0xc1;
     assert(csb_v22_wide_mesh_build(&cells,0,0,NULL,NULL,NULL,&mesh));
+    (void)take_ceiling_behind(&mesh);
     int center_count=0,other_walls=0;
     for (int i=0;i<mesh.quad_count;++i) {
         const CSB_V22_MeshQuad *q=&mesh.quads[i];

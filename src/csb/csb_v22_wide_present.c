@@ -5,14 +5,32 @@
 #include <stdint.h>
 #include <string.h>
 
+/* The camera of the original view. It fills the 224x136 opening in the HUD as
+ * in the original, and the world goes on around it at the same scale. */
+static void wide_projection(const CSB_V22_WideHud *hud, float p[16])
+{
+    const float scale = hud->height / 200.0f;
+    const float left = (hud->width - 320.0f * scale) * 0.5f;
+    const float middle = hud->source[0].height + 68.0f;
+    const float sx = 224.0f * scale / hud->width, sy = 136.0f / 200.0f;
+    const float tx = 2.0f * (left + 112.0f * scale) / hud->width - 1.0f;
+    const float ty = 1.0f - middle / 100.0f;
+    (void)csb_v22_source_projection(224, 136, p);
+    for (int column = 0; column < 4; ++column) {
+        float *c = p + 4 * column;
+        c[0] = sx * c[0] + tx * c[3];
+        c[1] = sy * c[1] + ty * c[3];
+    }
+}
+
 int csb_v22_wide_frame_build(int width, int height, int source_x, int source_y,
                               int percent, CSB_V22_WideFrame *output)
 {
     CSB_V22_WideFrame next = {0};
     if (!output || source_x != 0 || percent < 50 || percent > 100 ||
         !csb_v22_render_extent_valid(width, height) ||
-        !csb_v22_wide_hud_layout(width, height, source_y, &next.hud) ||
-        !csb_v22_source_projection(width, height, next.projection)) return 0;
+        !csb_v22_wide_hud_layout(width, height, source_y, &next.hud)) return 0;
+    wide_projection(&next.hud, next.projection);
     next.world = (CSB_V22_PickViewport){0, 0, width, height};
     next.render_percent = percent;
     /* Match the GL renderer's independently rounded framebuffer dimensions.
@@ -110,7 +128,7 @@ int csb_v22_wide_present_map_source(const CSB_V22_WidePresenter *presenter,
 {
     CSB_V22_PointerHit hit;
     CSB_V22_PointerRoute route;
-    double nx, ny, sx, sy;
+    double scale, sx, sy;
     if (!source_x || !source_y) return 0;
     route = csb_v22_wide_present_route_window(presenter, window_width,
         window_height, window_x, window_y, &hit);
@@ -120,13 +138,10 @@ int csb_v22_wide_present_map_source(const CSB_V22_WidePresenter *presenter,
         return 1;
     }
     if (route != CSB_V22_POINTER_WORLD) return 0;
-    /* The wide camera shares the source eye and vertical projection.
-     * Undo its horizontal expansion to recover the F31 C007 coordinates. */
-    nx = (2.0 * (hit.pixel_x + 0.5) / presenter->frame.hud.width - 1.0) *
-        (136.0 * presenter->frame.hud.width / (224.0 * presenter->frame.hud.height));
-    ny = 1.0 - 2.0 * (hit.pixel_y + 0.5) / presenter->frame.hud.height;
-    sx = (nx + 1.0) * 112.0;
-    sy = (1.0 - ny) * 68.0;
+    /* The opening shows the original view at the scale of the HUD. */
+    scale = presenter->frame.hud.height / 200.0;
+    sx = (hit.pixel_x + 0.5 - (presenter->frame.hud.width - 320.0 * scale) * 0.5) / scale;
+    sy = (hit.pixel_y + 0.5) / scale - presenter->frame.hud.source[0].height;
     if (sx < 0 || sx >= 224 || sy < 0 || sy >= 136) return 0;
     *source_x = (int)sx;
     *source_y = presenter->frame.hud.source[0].height + (int)sy;

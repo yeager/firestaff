@@ -110,7 +110,7 @@ void M11_CsbV22Wide_SetCursor(const uint8_t icon[18*18], int left, int top,
 }
 
 /* Place the icon at the host pointer. Without one, use the center of the
- * source pixel the game holds. The HUD and the world have different scales. */
+ * source pixel the game holds. */
 static void place_cursor(const CSB_V22_WideHud *hud, const uint8_t palette[256][3],
                          int window_width, int window_height)
 {
@@ -119,7 +119,7 @@ static void place_cursor(const CSB_V22_WideHud *hud, const uint8_t palette[256][
     scale=scale<1?1:scale>M11_CSB_CURSOR_MAX_SCALE?M11_CSB_CURSOR_MAX_SCALE:scale;
     const int side=18*scale;
     const double x=s_icon_x+0.5, y=s_icon_y+0.5;
-    double at_x=w*0.5+(x-112.0)*h/136.0, at_y=(y-hud->source[0].height)*h/136.0;
+    double at_x=(w-320.0*h/200.0)*0.5+x*h/200.0, at_y=y*h/200.0;
     float mouse_x, mouse_y;
     int source_x, source_y;
     s_cursor.image=NULL;

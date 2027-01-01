@@ -116,6 +116,13 @@ static int compare_pose(CSB_V1_DungeonData *d, int level, int x, int y, int dir,
                           narrow.quads[q].surface == CSB_V22_MESH_WALL);
         for (int q = 0; q < wide.quad_count; ++q)
             actual += wide.quads[q].source_square == index;
+        /* The ceiling of the party's row goes on behind it. */
+        for (int q = 0; q < narrow.quad_count; ++q)
+            if (c->local.depth == 0 && narrow.quads[q].source_square == s &&
+                narrow.quads[q].surface == CSB_V22_MESH_CEILING) {
+                ++expected;
+                break;
+            }
         if (expected != actual) return 0;
     }
     for (int q = 0; q < wide.quad_count; ++q) {
@@ -320,7 +327,8 @@ int main(void)
                 mesh.quads[q].surface!=CSB_V22_MESH_CEILING) goto fail;
             ++count;
         }
-        if (count!=2) goto fail;
+        /* Floor, ceiling and the ceiling that goes on behind. */
+        if (count!=3) goto fail;
     }
     /* F31E/J (15,6,N): the corridor at D3L2 opens onto the
      * source horizon. D4 is an object-only pass, not a wall pass. */

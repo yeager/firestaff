@@ -106,6 +106,9 @@ static int carried(void)
         view.pointerPositionKnown = 1;
         view.pointerX = at[i][0]; view.pointerY = at[i][1];
         uint8_t *kept = NULL;
+        /* Let temporal antialiasing settle on the still view first. */
+        for (int n = 0; n < 8; ++n)
+            (void)M11_MainLoop_TestPresentDm1ModernGameFrame(&view, at[i][0], at[i][1]);
         for (int carry = 0; carry < 2; ++carry) {
             view.leaderHandObjectPresent = carry;
             view.leaderHandThing = carry ? thing : THING_NONE;

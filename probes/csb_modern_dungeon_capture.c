@@ -6,6 +6,7 @@
 #include "csb_v22_scene_source.h"
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_source_projection.h"
+#include "csb_v22_wide_present.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -130,7 +131,13 @@ int main(int argc,char **argv)
     SDL_GLContext context=window?SDL_GL_CreateContext(window):NULL;
     const size_t bytes=(size_t)width*height*4u;
     uint8_t *pixels=malloc(bytes);
-    if(!context || !pixels || !csb_v22_source_projection(width,height,projection))return 1;
+    /* From 16:10 the game continues the original view on all sides. */
+    CSB_V22_WideFrame frame;
+    const int viewport_y=launch.profile->variant_id==CSB_V1_VARIANT_FMTOWNS_JA?31:33;
+    if(csb_v22_wide_frame_build(width,height,0,viewport_y,100,&frame))
+        memcpy(projection,frame.projection,sizeof(projection));
+    else if(!csb_v22_source_projection(width,height,projection))return 1;
+    if(!context || !pixels)return 1;
     for(int i=5;i<argc;i++){
         char name[64],path[1024];
         int level,x,y,direction,light,quads=0,steps=0;

@@ -59,5 +59,8 @@ int main(void)
     }
     printf("Original F31 atlas: %d floor and %d ceiling quads use distinct regions\n",
            floor_count, ceiling_count);
-    return floor_count == 93 && ceiling_count == 93 ? 0 : 1;
+    /* The ceiling of the party's row goes on behind it. */
+    int row = 0;
+    for (int i = 0; i < cells.count; ++i) row += cells.cells[i].depth == 0;
+    return floor_count == 93 && ceiling_count == 93 + row ? 0 : 1;
 }

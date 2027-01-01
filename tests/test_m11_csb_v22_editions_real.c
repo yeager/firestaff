@@ -110,12 +110,12 @@ static int carried(void)
             continue;
         }
         capture("carried", rgba, w2, h2);
-        /* The wide view fills the window height and is centered in it. */
+        /* The wide view continues the HUD's opening at the same scale. */
         int ox, oy;
         csb_v1_boot_viewport_origin_pc34((const CSB_V1_BootProfile *)view.csbBootProfile, &ox, &oy);
         const int wide = M11_CsbV22Wide_Requested(), reach = side * h / 200;
-        const int cx = wide ? w / 2 + (px - ox - 112) * h / 136 : px * w / 320;
-        const int cy = wide ? (py - oy) * h / 136 : py * h / 200;
+        const int cx = wide ? (w - h * 8 / 5) / 2 + px * h / 200 : px * w / 320;
+        const int cy = py * h / 200;
         if (w2 == w && h2 == h) for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
             const uint8_t *a = rgba + ((size_t)y * w + x) * 4u, *b = kept + ((size_t)y * w + x) * 4u;
             /* The HUD on the right may print the name of the object. */

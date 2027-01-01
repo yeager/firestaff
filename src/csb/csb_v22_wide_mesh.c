@@ -22,6 +22,20 @@ static void continue_wall_behind(CSB_V22_SceneMesh *mesh, int lateral)
     for (int v = 0; v < 4; ++v) front->vertices[v].z += 1.0f;
 }
 
+/* The top corners of a wide picture see a little of the ceiling behind the
+ * party's row. Put the next length there. */
+static void continue_ceiling_behind(CSB_V22_SceneMesh *mesh)
+{
+    const int count = mesh->quad_count;
+    for (int q = 0; q < count && mesh->quad_count < CSB_V22_SCENE_MESH_MAX_QUADS; ++q) {
+        if (mesh->quads[q].surface != CSB_V22_MESH_CEILING) continue;
+        CSB_V22_MeshQuad *behind = &mesh->quads[mesh->quad_count++];
+        *behind = mesh->quads[q];
+        for (int v = 0; v < 4; ++v) behind->vertices[v].z += 1.0f;
+        return;
+    }
+}
+
 /* F0112 shows an open pit of the level above in the ceiling. Replace the
  * ceiling of the square by a rim and a shaft that leads up. */
 static void open_ceiling(CSB_V22_SceneMesh *mesh, const CSB_V22_WideCell *cell)
@@ -47,7 +61,7 @@ static void open_ceiling(CSB_V22_SceneMesh *mesh, const CSB_V22_WideCell *cell)
     };
     int at = -1;
     for (int q = 0; q < mesh->quad_count; ++q)
-        if (mesh->quads[q].surface == CSB_V22_MESH_CEILING) at = q;
+        if (mesh->quads[q].surface == CSB_V22_MESH_CEILING && at < 0) at = q;
     if (at < 0 || mesh->quad_count + 7 > CSB_V22_SCENE_MESH_MAX_QUADS) return;
     const CSB_V22_MeshQuad whole = mesh->quads[at];
     for (int n = 0; n < 8; ++n) {
@@ -123,6 +137,7 @@ int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
             (cell.square_type == 0 ||
              (cell.square_type == 6 && !(cell.raw_square & 4))))
             continue_wall_behind(&cell_mesh, wide->lateral);
+        if (wide->depth == 0) continue_ceiling_behind(&cell_mesh);
         if (wide->ceiling_pit) open_ceiling(&cell_mesh, wide);
         for (int q = 0; q < cell_mesh.quad_count; ++q) {
             CSB_V22_MeshQuad quad = cell_mesh.quads[q];

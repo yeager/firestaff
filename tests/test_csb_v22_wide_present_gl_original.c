@@ -5,7 +5,6 @@
 #include <SDL3/SDL.h>
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_fmtowns_material.h"
-#include "csb_v22_source_projection.h"
 #include "csb_v22_wide_present.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 
@@ -139,7 +138,7 @@ int main(int argc, char **argv)
     if (!compositor || !SDL_GL_GetCurrentContext() ||
         !csb_v22_wide_frame_build(W,H,0,viewport_y,100,&frame) ||
         !csb_v22_wide_hud_layout(W,H,viewport_y,&hud) ||
-        !csb_v22_source_projection(W,H,projection) ||
+        !memcpy(projection,frame.projection,sizeof(projection)) ||
         !SDL_RenderClear(renderer) || !SDL_FlushRenderer(renderer) ||
         !csb_v22_gl_viewport_open(&viewport,W,H,&profile,palette) ||
         !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,

@@ -1,3 +1,22 @@
+## The wide CSB Modern view sits in the HUD's opening
+
+From 16:10 up, CSB Modern scaled the dungeon by the height of the window and
+centred it there, while the HUD keeps the original opening above and left of
+the middle. The opening showed the dungeon 1.47 times too large and off centre.
+The camera now puts the original 224x136 view exactly in the opening and
+continues it on all sides. Clicks and the carried object follow the same
+mapping. The ceiling of the party's row goes on one square behind it, since the
+wide picture sees a little of it at the top.
+
+`csb_v22_wide_present` projects points and clicks for every supported size. The
+HUD test passes in English and Japanese FM Towns at 2560x720 and the editions
+test on Atari ST 2.1 and Amiga 3.1 and 3.3 at 1280x360 and 1280x800. 477 places
+were captured at 32:9 before the ceiling was finished and about a fifth of them
+were looked at; 44 were captured again afterwards without a black strip.
+
+The Japanese inventory, chest and scroll were also looked at, with the
+complete Japanese files.
+
 ## The inventory stays open in CSB Modern with a chest or a scroll in hand
 
 With a chest or a scroll in the action hand, CSB Modern drew the dungeon over
