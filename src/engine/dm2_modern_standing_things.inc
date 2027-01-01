@@ -94,13 +94,40 @@ static void stand_gate(const Dm2Frame *frame, const DM2_ModernFixture *f)
         stand_block(frame, f, 112, 8, 0, 42, 19, 66, 0, 0.10f, &gray);
 }
 
+/* Rust that has run down the boiler from a seam: a few thin streaks side by
+ * side, all of different length. */
+static void boiler_rust(const DM2_ModernFixture *f, const float (*tank)[2], int count,
+                        float turn, float height, int salt)
+{
+    static const Dm2Paint rust = { {0.62f, 0.27f, 0.10f}, 0 };
+    for (int i = 0; i < 7; ++i) {
+        const float a = turn + 0.045f * ((float)i - 3.0f) + 0.02f * hash3(i, salt, 1, 231);
+        const float fall = 0.020f + 0.075f * hash3(i, salt, 2, 232) * hash3(i, salt, 3, 233);
+        float at[2][2];
+        for (int end = 0; end < 2; ++end) {
+            const float y = height - (end ? fall : 0.0f);
+            float r = tank[count - 1][0];
+            for (int k = 0; k + 1 < count; ++k)
+                if (y <= tank[k][1] && y > tank[k + 1][1])
+                    r = tank[k][0] + (tank[k + 1][0] - tank[k][0]) *
+                        (tank[k][1] - y) / (tank[k][1] - tank[k + 1][1]);
+            at[end][0] = 125 * r - 0.25f;
+            at[end][1] = STAND_FLOOR - 125 * y;
+        }
+        wall_bar(f, 112 + at[0][0] * cosf(a), at[0][1], at[0][0] * sinf(a),
+                 112 + at[1][0] * cosf(a), at[1][1], at[1][0] * sinf(a),
+                 0.9f + 0.5f * hash3(i, salt, 4, 234), 0.25f, 0, &rust);
+    }
+}
+
 static void stand_boiler(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     static const float tank[][2] = { {0, 0.665f}, {0.12f, 0.66f}, {0.20f, 0.640f}, {0.218f, 0.60f},
         {0.250f, 0.47f}, {0.290f, 0.32f}, {0.300f, 0.25f}, {0.270f, 0.16f}, {0.200f, 0.11f}, {0, 0.10f} };
     static const Dm2Paint plate = { {0.66f, 0.74f, 0.70f}, 3 };
-    static const float way[12][3] = { {109, 23, 0}, {103, 14, 0}, {94, 12, 0}, {86, 20, 0}, {82, 34, 0},
-        {77, 46, 0}, {70, 58, 0}, {70, 72, 0}, {78, 87, 0}, {90, 96, 0}, {101, 97, 0}, {107, 103, 0} };
+    static const Dm2Paint lead = { {0.24f, 0.26f, 0.31f}, 1 };
+    static const float way[12][3] = { {109, 26, 0}, {103, 17, 0}, {93, 15, 0}, {84, 22, 0}, {79, 35, 0},
+        {73, 46, 0}, {66, 58, 0}, {65, 73, 0}, {73, 89, 0}, {87, 100, 0}, {101, 102, 0}, {107, 110, 0} };
     add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, tank, SDL_arraysize(tank), 44, 3, &plate, 0);
     for (int ring = 0; ring < 6; ++ring) {
         static const float level[6][2] = { {0.236f, 0.535f}, {0.258f, 0.445f}, {0.2745f, 0.385f},
@@ -126,15 +153,30 @@ static void stand_boiler(const Dm2Frame *frame, const DM2_ModernFixture *f)
                      &s_paintBlack);
         }
     }
+    for (int i = 0; i < 9; ++i) {
+        static const float seam[3] = { 0.47f, 0.32f, 0.535f };
+        boiler_rust(f, tank, SDL_arraysize(tank), 0.70f * (float)i + 0.3f, seam[i % 3], i);
+    }
     for (int side = 0; side < 2; ++side) {
-        float hose[12][4];
-        for (int i = 0; i < 12; ++i) {
-            hose[i][0] = side ? 224 - way[i][0] : way[i][0];
-            hose[i][1] = way[i][1];
-            hose[i][2] = way[i][2];
-            hose[i][3] = 6.8f;
+        /* A smooth curve through the points of `way` (Catmull-Rom). */
+        float hose[11 * 5 + 1][4];
+        for (int i = 0; i < 11 * 5 + 1; ++i) {
+            const int k = i < 55 ? i / 5 : 10;
+            const float t = (float)(i - 5 * k) / 5.0f;
+            const float *p[4] = { way[k ? k - 1 : 0], way[k], way[k + 1], way[k < 10 ? k + 2 : 11] };
+            for (int c = 0; c < 3; ++c)
+                hose[i][c] = 0.5f * (2 * p[1][c] + t * (p[2][c] - p[0][c] +
+                    t * (2 * p[0][c] - 5 * p[1][c] + 4 * p[2][c] - p[3][c] +
+                    t * (3 * p[1][c] - p[0][c] - 3 * p[2][c] + p[3][c]))));
+            if (side) hose[i][0] = 224 - hose[i][0];
+            hose[i][3] = 7.2f;
         }
-        wall_limb(f, hose, 12, &s_paintPlate);
+        for (int i = 0; i < 55; ++i) {
+            const float *q = hose[i], *n = hose[i + 1];
+            wall_bar(f, q[0], q[1], q[2], n[0], n[1], n[2], q[3], n[3], 3, &lead);
+            /* Just enough to close the bends. */
+            wall_ball(f, q[0], q[1], q[2], 0.96f * q[3], 0.96f * q[3], 0.96f * q[3], &lead);
+        }
         for (int foot = 0; foot < 2; ++foot)
             wall_bar(f, side ? 137 : 87, 84, foot ? 16 : -16, side ? 142 : 82, 103, foot ? 21 : -21,
                      4, 5, 3, &s_paintPlate);
