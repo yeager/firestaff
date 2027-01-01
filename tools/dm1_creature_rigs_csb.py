@@ -374,12 +374,12 @@ MUNCHER_ARMS = {
 }
 
 
-def muncher_pose(t, body=(0, 0, 0), head=(0, 0, 0), arms=(0, 0), tail=0.0, shift=(0, 0, 0)):
-    """arms swings both arms forward and inward, in degrees. tail tucks the tail forward."""
+def muncher_pose(t, body=(0, 0, 0), head=(0, 0, 0), arms=(0, 0), lift=0.0, tail=0.0, shift=(0, 0, 0)):
+    """arms swings both arms forward and inward, in degrees. lift raises them. tail tucks the tail forward."""
     pose = {"shift": {"Body": tuple(shift)}, "Body": attitude(*body), "Head": attitude(*head)}
     for side, s in ((".L", 1), (".R", -1)):
         snake = [8 * wave(2 * t - 0.12 * i + 0.25 * s) for i in range(3)]
-        pose["Arm" + side] = turn((0, 1, 0), -s * (float(arms[0]) + snake[0])) @ turn((0, 0, 1), s * snake[1])
+        pose["Arm" + side] = turn((0, 1, 0), -s * (float(arms[0]) + snake[0])) @ turn((0, 0, 1), s * (float(lift) + snake[1]))
         pose["Fore" + side] = pitch(-0.5 * float(arms[1]) + snake[1])
         pose["Maw" + side] = pitch(-0.5 * float(arms[1]) + snake[2])
     for i in range(7):
@@ -433,8 +433,8 @@ RIGS[57] = dict(
     strike=lambda u: muncher_pose(
         0.1,
         **between_two(
-            dict(body=(-22, 0, 0), head=(-16, 0, 0), arms=(-26, -20), tail=-20, shift=(0, 0.02, -0.18)),
-            dict(body=(10, 0, 0), head=(8, 0, 0), arms=(34, 70), tail=60, shift=(0, 0, 0.18)),
+            dict(body=(-22, 0, 0), head=(-16, 0, 0), arms=(-26, -20), lift=-10, tail=-20, shift=(0, 0.02, -0.18)),
+            dict(body=(-4, 0, 0), head=(4, 0, 0), arms=(10, 45), lift=42, tail=30, shift=(0, 0, 0.18)),
         )(u),
     ),
     span=52 / 46 / 1.8,

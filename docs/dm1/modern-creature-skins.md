@@ -140,7 +140,10 @@ mesh and the rig:
   strike. Column and jets slide into themselves, so nothing passes the floor.
 - The Wizard Eye has two grey inner eyelids. They leave a slit at rest and open in
   the strike.
-- The Vexirk raises both hands beside its hood when it casts.
+- The Vexirk raises both hands beside its hood when it casts. It wears a grey habit with
+  a yellow cord, and only two red eyes show in the hood.
+- The Muncher is red with dark blotches and has larger mouths on its arms. It throws them
+  up, facing the party, in the strike.
 - The Trolin's hide is dappled in blue, and green on the legs.
 - The Red Dragon, the Pain Rat, the Couatl and the Hellhound have a lower jaw that
   opens in the bite (`add_jaw`). The Couatl has new fangs, since the old ones were
@@ -255,7 +258,7 @@ covers the shared meshes and uses another scale.
 | Mummy | 22 | 22 | 18 | 21 | 83 | The hands look bare from a distance |
 | Skeleton | 21 | 21 | 18 | 21 | 81 | Shield arm moves stiffly |
 | Couatl | 22 | 21 | 18 | 22 | 83 | Feathers do not fold |
-| Vexirk | 21 | 20 | 17 | 21 | 79 | The robe hides every step |
+| Vexirk | 21 | 21 | 17 | 22 | 81 | The robe hides every step |
 | Magenta Worm | 22 | 21 | 18 | 22 | 83 | The front legs never touch the floor |
 | Trolin | 22 | 22 | 18 | 21 | 83 | Club and hand form one stiff piece |
 | Giant Wasp | 22 | 21 | 17 | 21 | 81 | Small in the view, as in Original |
@@ -271,7 +274,7 @@ covers the shared meshes and uses another scale.
 | Flying Eye (CSB) | 21 | 20 | 16 | 21 | 78 | Four claws on each hand |
 | Hellhound (CSB) | 22 | 21 | 18 | 22 | 83 | Dark against dark halls |
 | Ant Man (CSB) | 20 | 21 | 17 | 19 | 77 | Club and hand form one stiff piece |
-| Muncher (CSB) | 21 | 21 | 17 | 20 | 79 | Armpits stretch in the strike |
+| Muncher (CSB) | 22 | 21 | 18 | 21 | 82 | The middle mouth stays half closed |
 | Viper Demon (CSB) | 22 | 21 | 18 | 21 | 82 | The coil does not slither |
 
 The [Black Flame and Materializer](#fire-and-plasma) are not scored. They

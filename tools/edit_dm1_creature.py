@@ -478,6 +478,45 @@ def screamer(model):
     model.maps["colour"] = (c * (1 - lime) + lime * (0.35 * c * (0.85, 0.9, 1.0) + 0.65 * moss)).astype(c.dtype)
 
 
+def vexirk(model):
+    """A grey habit with a yellow cord, red hands, and nothing but two red eyes in the hood."""
+    p, _, at = model.texels()
+    tint = model.maps["colour"][at]
+    light = tint.mean(1, keepdims=True)
+    out = np.abs(p[:, 0])
+    cloth = light * np.array((1.25, 1.30, 1.42))
+    hand = (ramp((out - 0.40) / 0.02) * ramp((p[:, 1] - 0.74) / 0.02) * ramp((1.02 - p[:, 1]) / 0.02) * ramp((light[:, 0] - 0.20) / 0.08))[:, None]
+    belt = ramp((0.024 - np.abs(p[:, 1] - 1.092)) / 0.006) * (out < 0.24)
+    end = ramp((light[:, 0] - 0.19) / 0.04) * (np.abs(p[:, 0] - 0.035) < 0.045) * (p[:, 1] > 0.55) * (p[:, 1] < 1.1) * (p[:, 2] > 0.1)
+    cord = np.maximum(belt, end)[:, None]
+    tint = cloth * (1 - hand) + hand * light * np.array((1.05, 0.33, 0.24))
+    tint = tint * (1 - cord) + cord * np.clip(light * 2.6, 0, 1) * np.array((0.95, 0.72, 0.20))
+    face = np.linalg.norm((p - (0, 1.53, 0.33)) / (0.095, 0.14, 0.115), axis=1)
+    tint *= (0.10 + 0.90 * ramp((face - 0.92) / 0.12))[:, None]
+    eye = np.hypot((out - 0.037) / 0.016, (p[:, 1] - 1.561 - 0.25 * (out - 0.037)) / 0.007)
+    eye = (ramp((1.15 - eye) / 0.3) * (p[:, 2] > 0.34) * (p[:, 2] < 0.43))[:, None]
+    model.maps["colour"][at] = np.clip(tint * (1 - eye) + eye * np.array((1.0, 0.10, 0.03)), 0, 1)
+
+
+def muncher(model):
+    """Larger mouths at the ends of the arms, and red skin with dark blotches."""
+    p = model.p
+    grow = 0.60 * ramp((1.26 - p[:, 1]) / 0.16) * (np.abs(p[:, 0]) > 0.40) * (p[:, 2] > 0.0)
+    for s in (1, -1):
+        wrist = np.array((0.65 * s, 1.20, 0.31))
+        side = s * p[:, 0] > 0
+        p[side] += (grow[side, None] * (p[side] - wrist))
+    q, _, at = model.texels()
+    tint = model.maps["colour"][at]
+    light = tint.mean(1)
+    pale = ramp((light - 0.40) / 0.1) * ramp((0.20 - (tint[:, 0] - tint[:, 2])) / 0.05)
+    amber = ramp((tint[:, 1] - tint[:, 2] - 0.12) / 0.06)
+    keep = np.maximum(pale, amber)[:, None]
+    blotch = np.clip(0.75 + 0.35 * stains(q, 0.12, 0.04), 0.35, 1.1)[:, None]
+    skin = (0.35 * tint + 0.65 * light[:, None]) * np.array((1.40, 0.56, 0.46)) * blotch
+    model.maps["colour"][at] = np.clip(tint * keep + skin * (1 - keep), 0, 1)
+
+
 def horse_head(model):
     """DM2: a larger head, held high, with a lighter face. It used to sink between the collars."""
 
@@ -731,8 +770,8 @@ def gate_leg(model):
 EYES = (0.034, 1.631, 0.20)  # Dragoth's
 EYE = (0.055, 0.82, 0.40)
 EDITS = {
-    0: scorpion, 1: swamp_slime, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl,
-    17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man,
+    0: scorpion, 1: swamp_slime, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 14: vexirk,
+    17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man, 57: muncher,
     109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 213: hollow_oak, 219: twisted_tree, 220: gate_leg, 118: tree_gorgon,
 }
 

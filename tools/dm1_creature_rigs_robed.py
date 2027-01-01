@@ -302,6 +302,7 @@ RIGS[14] = dict(
             dict(chest=(-9, 0, 0), left=(34, 34), right=(34, 34), left_fore=(66, 0), right_fore=(66, 0), hands=(6, 6), head=(-14, 0, 0)),
         )(u)
     ),
+    glow=lambda c: np.clip((c[..., 0] - c[..., 1] - 0.55) * 5, 0, 1),
     span=57 / 64 / 1.8,
     frame=64,
 )
