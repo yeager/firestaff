@@ -157,7 +157,7 @@ static int dialog(const char *name, const uint8_t *before, int choices)
         message > 200 && labels > 100;
 }
 
-/* C140 opens the save menu. Quit asks first when the last save is old. */
+/* C140 opens the save menu. Going back to the launcher asks first when the last save is old. */
 static int dialogs(void)
 {
     static uint8_t before[320 * 200];
@@ -167,14 +167,15 @@ static int dialogs(void)
     M11_GameView_Draw(&view, M11_Render_GetFramebuffer(), 320, 200);
     memcpy(before, M11_Render_GetFramebuffer(), sizeof(before));
     (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_DISK_MENU);
-    ok = view.csbDiskMenuActive && dialog("save-menu", before, 3);
+    ok = view.csbDiskMenuActive && dialog("save-menu", before, 4);
     profile->runtime.game_time = view.loadGameTick + view.lastSaveTick + 200u;
-    (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN);
-    (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN);
-    (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT);
-    ok = ok && view.quitGuardActive == 3 && dialog("quit-question", before, 2);
-    profile->runtime.game_time = tick;
+    /* Atari ST and Amiga have no plain quit in this menu, so leave it and go
+     * back from the game itself. */
     (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK);
+    ok = ok && !view.csbDiskMenuActive;
+    (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK);
+    ok = ok && view.quitGuardActive == 2 && dialog("quit-question", before, 2);
+    profile->runtime.game_time = tick;
     (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK);
     return ok && !view.dialogOverlayActive && !view.csbDiskMenuActive;
 }
