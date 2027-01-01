@@ -1626,8 +1626,8 @@ msgid "ESC SETTINGS"
 msgstr "НАСТРОЙКИ"
 
 #: src/ui/menu_startup_m12.c:8104
-msgid "ENTER LOAD   ACTION IMPORTS TO CSB   SAVE EXPORTS PC34   ESC SETTINGS"
-msgstr "ВВЕДИТЕ ЗАГРУЗИТЬ ДЕЙСТВИЕ ИМПОРТ В CSB СОХРАНИТЬ ЭКСПОРТ PC34 НАСТРОЙКИ ESC"
+msgid "ENTER LOAD   SAVE EXPORTS PC34   ESC SETTINGS"
+msgstr "ENTER: ЗАГРУЗИТЬ   SAVE: ЭКСПОРТ PC34   ESC: НАСТРОЙКИ"
 
 #: src/ui/menu_startup_m12.c:8108
 msgid "ENTER LOAD   ACTION STARTS MAIN ADVENTURE   ESC SETTINGS"

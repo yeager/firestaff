@@ -1625,7 +1625,7 @@ msgid "ESC SETTINGS"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:8104
-msgid "ENTER LOAD   ACTION IMPORTS TO CSB   SAVE EXPORTS PC34   ESC SETTINGS"
+msgid "ENTER LOAD   SAVE EXPORTS PC34   ESC SETTINGS"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:8108

@@ -17,6 +17,13 @@ priority first. The faults that stopped the route are fixed, see
    each time. Play it through in a window, on at least one edition, and compare
    with an original or an emulator.
 
+## Dungeon Master party into the main adventure (deferred)
+
+The original utility disk takes the party of a saved Dungeon Master game into
+the main adventure (CEDTINCD.C F7051). The start menu offered this, but the
+importer expects a file layout no game writes, so it is hidden. Save work is
+deferred (AGENTS.md). Taking a CSB prison party there is not affected.
+
 ## CSB rules against the original Atari ST program
 
 Measured in an emulator, see `docs/parity/ORIGINAL_EMULATOR_COMPARISON.md`.

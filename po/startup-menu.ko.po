@@ -1626,8 +1626,8 @@ msgid "ESC SETTINGS"
 msgstr "설정"
 
 #: src/ui/menu_startup_m12.c:8104
-msgid "ENTER LOAD   ACTION IMPORTS TO CSB   SAVE EXPORTS PC34   ESC SETTINGS"
-msgstr "로드 작업 입력 CSB로 가져오기 내보내기 PC34 ESC 설정 저장"
+msgid "ENTER LOAD   SAVE EXPORTS PC34   ESC SETTINGS"
+msgstr "ENTER: 불러오기   SAVE: PC34 내보내기   ESC: 설정"
 
 #: src/ui/menu_startup_m12.c:8108
 msgid "ENTER LOAD   ACTION STARTS MAIN ADVENTURE   ESC SETTINGS"

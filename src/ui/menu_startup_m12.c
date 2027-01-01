@@ -3380,29 +3380,6 @@ int M12_StartupMenu_ImportDM1PC34CorpusReceipt(
                                                       outReceipt);
 }
 
-static int m12_save_browser_select_first_game(M12_StartupMenuState* state,
-                                              const char* gameId) {
-    int i;
-    if (!state || !gameId) {
-        return 0;
-    }
-    for (i = 0; i < state->saveBrowser.entryCount; ++i) {
-        if (state->saveBrowser.entries[i].valid &&
-            strcmp(state->saveBrowser.entries[i].gameId, gameId) == 0) {
-            state->saveBrowser.selectedIndex = i;
-            if (state->saveBrowser.selectedIndex < state->saveBrowser.scrollOffset ||
-                state->saveBrowser.selectedIndex >= state->saveBrowser.scrollOffset + 8) {
-                state->saveBrowser.scrollOffset =
-                    state->saveBrowser.selectedIndex > 7
-                        ? state->saveBrowser.selectedIndex - 7
-                        : 0;
-            }
-            return 1;
-        }
-    }
-    return 0;
-}
-
 /* The newest CSB prison party is the usual one to take to the main game. */
 static int m12_save_browser_select_csb_prison_party(
     M12_StartupMenuState* state) {
@@ -7461,22 +7438,7 @@ static int m12_main_action_csb_utility_import(M12_StartupMenuState* state) {
     if (M12_StartupMenu_OpenSaveBrowser(state) != 0) {
         return 1;
     }
-    if (!m12_save_browser_select_csb_prison_party(state) &&
-        !m12_save_browser_select_first_game(state, "dm1")) {
-        M12_MenuView returnView = state->saveBrowserReturnView;
-        m12_enter_message_view(state);
-        if (returnView == M12_MENU_VIEW_MAIN ||
-            returnView == M12_MENU_VIEW_SETTINGS) {
-            state->messageReturnView = returnView;
-            state->messageReturnNavLevel = (returnView == M12_MENU_VIEW_MAIN)
-                                               ? (int)M12_NAV_MAIN
-                                               : (int)g_nav_level;
-        }
-        m12_set_buffered_message(state,
-                                 m12_tr(state, "NO DM1 SAVES FOUND"),
-                                 m12_tr(state, "SAVE OR IMPORT DM1 FIRST"),
-                                 m12_text(state, M12_TEXT_ESC_RETURNS_TO_MENU));
-    }
+    (void)m12_save_browser_select_csb_prison_party(state);
     return 1;
 }
 
@@ -8051,8 +8013,9 @@ static void m12_save_browser_request_csb_import(M12_StartupMenuState* state) {
         return;
     }
     entry = M12_SaveBrowser_GetSelected(&state->saveBrowser);
-    if (!entry || !entry->valid ||
-        (strcmp(entry->gameId, "dm1") != 0 && !entry->csbNewAdventureReady)) {
+    /* A Dungeon Master save is not offered yet: the importer behind
+     * csbImportDm1SavePath cannot read a real one (TODO-csb.md). */
+    if (!entry || !entry->valid || !entry->csbNewAdventureReady) {
         (void)M12_SaveBrowser_HandleInput(&state->saveBrowser, 7);
         return;
     }
@@ -8101,7 +8064,7 @@ const char* M12_StartupMenu_SaveBrowserFooterText(
     }
     if (strcmp(entry->gameId, "dm1") == 0) {
         return m12_tr(state,
-                      "ENTER LOAD   ACTION IMPORTS TO CSB   SAVE EXPORTS PC34   ESC SETTINGS");
+                      "ENTER LOAD   SAVE EXPORTS PC34   ESC SETTINGS");
     }
     if (entry->csbNewAdventureReady) {
         return m12_tr(state,

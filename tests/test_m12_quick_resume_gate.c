@@ -1737,15 +1737,9 @@ int main(void) {
                 "main CSB action should open utility save browser")) return 1;
     if (!expect(state.saveBrowserReturnView == M12_MENU_VIEW_MAIN,
                 "main CSB utility save browser should remember main return view")) return 1;
-    if (!expect(state.saveBrowser.entryCount > 0 &&
-                state.saveBrowser.selectedIndex >= 0 &&
-                state.saveBrowser.entries[state.saveBrowser.selectedIndex].valid == 1 &&
-                strcmp(state.saveBrowser.entries[state.saveBrowser.selectedIndex].gameId,
-                       "dm1") == 0,
-                "main CSB action should preselect a DM1 import candidate")) return 1;
     if (!expect(state.launchRequested == 0 &&
                 state.csbImportDm1LaunchRequested == 0,
-                "main CSB action should not launch before import confirmation")) return 1;
+                "main CSB action should not launch anything")) return 1;
     M12_StartupMenu_HandleInput(&state, M12_MENU_INPUT_BACK);
     if (!expect(state.view == M12_MENU_VIEW_MAIN,
                 "main CSB utility save browser Back should return to main")) return 1;
@@ -1759,8 +1753,8 @@ int main(void) {
     if (!expect(write_raw_csbgame_roster_quicksave(noDm1CsbSavePath),
                 "should write CSB-only save browser fixture")) return 1;
     /* Prior cases deliberately left a valid CSB quick-resume path in the
-     * process configuration. Clear it so this case isolates the no-DM1
-     * import blocker instead of opening the unrelated Continue row. */
+     * process configuration. Clear it so this case isolates the save
+     * list instead of opening the unrelated Continue row. */
     M12_Config_SetLastSavePath("");
     M12_StartupMenu_InitWithDataDir(&state, noDm1Template, NULL);
     force_csb_available(&state);
@@ -1768,17 +1762,14 @@ int main(void) {
     state.languageExplicit = 1;
     state.selectedIndex = 1;
     M12_StartupMenu_HandleInput(&state, M12_MENU_INPUT_ACTION);
-    if (!expect(state.view == M12_MENU_VIEW_MESSAGE &&
-                strcmp(state.messageLine1, "NO DM1 SAVES FOUND") == 0,
-                "main CSB action without DM1 saves should show import blocker")) return 1;
-    if (!expect(state.messageReturnView == M12_MENU_VIEW_MAIN,
-                "main CSB no-DM1 blocker should return to main")) return 1;
+    if (!expect(state.view == M12_MENU_VIEW_SAVE_BROWSER,
+                "main CSB action without DM1 saves opens the save list")) return 1;
     if (!expect(state.launchRequested == 0 &&
                 state.csbImportDm1LaunchRequested == 0,
-                "main CSB no-DM1 blocker should not request launch")) return 1;
+                "main CSB save list should not request launch")) return 1;
     M12_StartupMenu_HandleInput(&state, M12_MENU_INPUT_BACK);
     if (!expect(state.view == M12_MENU_VIEW_MAIN,
-                "main CSB no-DM1 blocker Back should return to main")) return 1;
+                "main CSB save list Back should return to main")) return 1;
 
     M12_StartupMenu_InitWithDataDir(&state, tmpTemplate, NULL);
     force_dm1_available(&state);
@@ -1787,43 +1778,17 @@ int main(void) {
                 "startup should open save browser for CSB DM1 import")) return 1;
     if (!expect(select_save_entry(&state, "firestaff-dm1-browser.sav"),
                 "save browser should select DM1 save for CSB import")) return 1;
+    /* Hidden until the importer can read a real DM1 save (TODO-csb.md). */
     if (!expect(strstr(M12_StartupMenu_SaveBrowserFooterText(&state),
-                       "ACTION IMPORTS TO CSB") != NULL &&
+                       "CSB") == NULL &&
                 strstr(M12_StartupMenu_SaveBrowserFooterText(&state),
                        "SAVE EXPORTS PC34") != NULL,
-                "DM1 save browser footer should advertise CSB import and PC34 export")) return 1;
+                "DM1 save footer offers the PC34 export and no CSB import")) return 1;
     M12_StartupMenu_HandleInput(&state, M12_MENU_INPUT_ACTION);
-    if (!expect(state.view == M12_MENU_VIEW_MESSAGE &&
-                state.csbImportDm1ConfirmActive == 1,
-                "save browser action on DM1 save should open CSB import confirmation")) return 1;
-    if (!expect(state.launchRequested == 0 &&
+    if (!expect(state.csbImportDm1ConfirmActive == 0 &&
+                state.launchRequested == 0 &&
                 state.csbImportDm1LaunchRequested == 0,
-                "CSB DM1 import confirmation should not launch before confirm")) return 1;
-    M12_StartupMenu_HandleInput(&state, M12_MENU_INPUT_BACK);
-    if (!expect(state.view == M12_MENU_VIEW_SAVE_BROWSER &&
-                state.csbImportDm1ConfirmActive == 0 &&
-                state.launchRequested == 0,
-                "CSB DM1 import confirmation Back should cancel and return to save browser")) return 1;
-    M12_StartupMenu_HandleInput(&state, M12_MENU_INPUT_ACTION);
-    if (!expect(state.csbImportDm1ConfirmActive == 1,
-                "CSB DM1 import confirmation should re-arm after cancel")) return 1;
-    M12_StartupMenu_HandleInput(&state, M12_MENU_INPUT_ACCEPT);
-    if (!expect(state.launchRequested == 1,
-                "confirmed save browser action on DM1 save should request CSB import launch")) return 1;
-    if (!expect(state.quickResumeLaunchRequested == 0,
-                "CSB DM1 import launch should not mark quick Resume requested")) return 1;
-    if (!expect(state.csbImportDm1LaunchRequested == 1,
-                "CSB DM1 import launch should mark import requested")) return 1;
-    intent = M12_StartupMenu_GetLaunchIntent(&state);
-    if (!expect(intent.valid == 1 &&
-                intent.gameId &&
-                strcmp(intent.gameId, "csb") == 0,
-                "CSB DM1 import launch intent should target CSB")) return 1;
-    if (!expect(intent.savePath == NULL,
-                "CSB DM1 import launch intent must not treat DM1 save as Resume")) return 1;
-    if (!expect(intent.csbImportDm1SavePath &&
-                strcmp(intent.csbImportDm1SavePath, nativeSavePath) == 0,
-                "CSB DM1 import launch intent should carry selected DM1 save path")) return 1;
+                "action on a DM1 save does not import it into CSB")) return 1;
 
     {
         /* The menu still holds the path it read at start. Closing the program
