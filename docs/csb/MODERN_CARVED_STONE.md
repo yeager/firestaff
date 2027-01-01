@@ -41,7 +41,10 @@ The light row of ReDMCSB PANEL.C F0337 still sets the brightness.
   front graphic there instead, turned with the wall (`turn_front_ornament`).
 - **Teleporters beside the party.** C703 and C705 cover the edge of the view.
   The field stands on the side and on the front of its square.
-- **Ra doors.** The rays of G257 are strokes of light with a white middle.
+- **Ra doors.** The rays of G257 are lightning with a white middle and a halo.
+  The solid pass leaves the door out. `draw_energy_doors` adds its light after
+  the creatures, over the scene behind it. The filter is the one of DM1 Modern
+  (`dm1_modern_soft_pixels.c`).
 - **Wood.** Doors and stair rails keep the grain of G251 with the hue of oak.
 - Creatures, items and wall fittings stand in the same warm light.
 

@@ -15140,3 +15140,15 @@ D0L and D0R. The square table of the F0128 scheduler refused that step, so the
 field was missing in Original and Modern. Seen at map 7, 26 17 facing north and
 south on PC 3.4, and facing south in Modern on Atari ST 1.2, Amiga 2.0 and 3.6.
 Not compared with the running original program.
+
+## Ra doors as lightning
+
+The strokes of the energy door (ReDMCSB DUNVIEW.C F0111, G0693 set 3) were
+enlarged pixels with loose dots, and dull pieces of metal beside the original
+view. They are now joined, glowing lightning in DM1 and CSB Modern with the
+pattern of the original. Looked at on DM1 PC 3.4, Atari ST 1.2, Amiga 2.0 and
+3.6, and on CSB FM Towns, Atari ST, Amiga 3.1 and 3.5, in software OpenGL only.
+No measurable cost in a 3840 x 2160 view. When a door crosses the edge of the
+middle view, each new reflection draws the side bands again. The panel beside
+the view stands up to three source pixels higher than in the original graphic.
+Test: `dm1_modern_soft_pixels`.

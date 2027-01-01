@@ -84907,7 +84907,7 @@ if(NOT MSVC)
 endif()
 add_test(NAME dm1_modern_effects COMMAND test_dm1_modern_effects)
 add_executable(test_dm1_modern_side_marks
-    tests/test_dm1_modern_side_marks.c src/engine/dm1_modern_side_marks.c)
+    tests/test_dm1_modern_side_marks.c src/engine/dm1_modern_side_marks.c src/engine/dm1_modern_soft_pixels.c)
 if(NOT MSVC)
     target_link_libraries(test_dm1_modern_side_marks PRIVATE m)
 endif()

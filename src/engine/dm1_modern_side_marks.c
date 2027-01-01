@@ -1,4 +1,5 @@
 #include "dm1_modern_side_marks.h"
+#include "dm1_modern_soft_pixels.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -286,6 +287,31 @@ void dm1_modern_side_things_page(float *page,int pageWidth,int pageHeight,
     }
 }
 
+/* Whether a panel holds the strokes of an energy door, which are drawn in
+ * bright yellow and cyan only (G0693 set 3). Then they are made ready. */
+static int energy_panel(const uint8_t *page,const uint8_t (*palette)[3])
+{
+    static uint8_t kinds[PAGE_W*PAGE_H],colors[PAGE_W*PAGE_H][3];
+    int all=0,vivid=0;
+    memset(kinds,DM1_SOFT_NONE,sizeof(kinds));
+    for(int y=0;y<88;y++)for(int x=0;x<96;x++){
+        const int at=y*PAGE_W+x;
+        if(page[at]==255u)continue;
+        const uint8_t *c=palette[page[at]&31u];
+        const int high=c[0]>c[1]?c[0]>c[2]?c[0]:c[2]:c[1]>c[2]?c[1]:c[2];
+        const int low=c[0]<c[1]?c[0]<c[2]?c[0]:c[2]:c[1]<c[2]?c[1]:c[2];
+        all++;
+        if(high<60 || 2*(high-low)<high || c[1]*3<high*2)continue;
+        vivid++;
+        kinds[at]=DM1_SOFT_BOLT;
+        /* Light keeps its own color beside the warm stone. */
+        for(int k=0;k<3;k++)colors[at][k]=2*c[k]>=high?255u:0u;
+    }
+    if(vivid*2<=all)return 0;
+    dm1_modern_bolts_prepare(kinds,(const uint8_t (*)[3])colors);
+    return 1;
+}
+
 void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const Dm1ModernSideDoor *doors,
     const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],
@@ -309,11 +335,16 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
         }
     }
     if(!light_of_stone(rgba,scale,first,last,columns,WALL,1))return;
+    int ready=-1,energy=0;
     for(int x=first;x<last;x++){
         const Dm1ModernSideColumn *column=&columns[x];
         if(column->page<0 || !(column->depth>0.1f))continue;
         const Dm1ModernSideDoor *door=&doors[column->page];
         const uint8_t *page=pages[column->page];
+        if(ready!=column->page){
+            ready=column->page;
+            energy=door->seeThrough && energy_panel(page,palette);
+        }
         const float (*tone)[3]=(const float (*)[3])(door->seeThrough?grate:panel);
         const float gone=1.0f-door->closed;
         float u=(column->along-jamb)/width,bottom=1.0f;
@@ -339,6 +370,11 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
             const float v=((y+0.5f)/scale-high)/lines;
             if(v<0.0f || v>=bottom)continue;
             const float px=u*96.0f,py=(door->vertical?v+gone:v)*88.0f;
+            if(energy){
+                dm1_modern_bolts_add(out,px,py);
+                if(linear)dm1_modern_side_linear(linear+at*4u,out,gain);
+                continue;
+            }
             /* Four taps soften the pixel steps of the panel. */
             Sample s={0};
             for(int i=0;i<4;i++){

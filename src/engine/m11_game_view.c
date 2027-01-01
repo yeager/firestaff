@@ -78719,6 +78719,17 @@ static int m11_dm1_media009_door_ornament(
     return 1;
 }
 
+/* How F0111 last reflected the energy door in front of or beside the party.
+ * Modern draws the part of it that a wide side view shows the same way. */
+static uint8_t s_dm1DoorFlip[4][3];
+
+static void m11_dm1_note_door_flip(const M11_ViewportCell* cell, int flipMask)
+{
+    if (cell->relForward >= 0 && cell->relForward < 4 &&
+        cell->relSide >= -1 && cell->relSide <= 1)
+        s_dm1DoorFlip[cell->relForward][cell->relSide + 1] = (uint8_t)flipMask;
+}
+
 static int m11_draw_dm1_media009_door(
     M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
     int forward, int side, const M11_ViewportCell* cell)
@@ -78756,14 +78767,17 @@ static int m11_draw_dm1_media009_door(
     /* F0111:4265-4270 consumes two Random(2) draws, unlike the later
      * Random(4) branch. Flip the composed bitmap before applying masks. */
     if (doorSet == 3) {
-        if (F0732_COMBAT_RngRandom_Compat(&state->world.masterRng,2)) {
+        const int flipX=F0732_COMBAT_RngRandom_Compat(&state->world.masterRng,2)!=0;
+        const int flipY=F0732_COMBAT_RngRandom_Compat(&state->world.masterRng,2)!=0;
+        m11_dm1_note_door_flip(cell,flipX|flipY<<1);
+        if (flipX) {
             for (int y=0; y<source->height; ++y)
                 for (int x=0; x<source->width/2; ++x) {
                     int a=y*source->width+x,b=(y+1)*source->width-1-x;
                     unsigned char t=pixels[a];pixels[a]=pixels[b];pixels[b]=t;
                 }
         }
-        if (F0732_COMBAT_RngRandom_Compat(&state->world.masterRng,2)) {
+        if (flipY) {
             for (int y=0; y<source->height/2; ++y)
                 for (int x=0; x<source->width; ++x) {
                     int a=y*source->width+x,b=(source->height-1-y)*source->width+x;
@@ -79472,6 +79486,7 @@ static void m11_draw_dm1_center_doors(M11_GameViewState* state,
             doorSet, cell->doorState, random4, &consumed);
         if (material.panelFlipMask < 0 || consumed !=
             (doorSet == 3 && cell->doorState != 0)) continue;
+        m11_dm1_note_door_flip(cell, material.panelFlipMask);
         if (material.panelVisible)
             (void)m11_draw_dm1_center_door_composite(
                 state, framebuffer, fbW, fbH, cell, depth, &material);
@@ -79860,6 +79875,7 @@ static int m11_draw_dm1_side_door_composite(
         }
     }
     flipMask = composition.flipMask;
+    m11_dm1_note_door_flip(cell, flipMask);
     if (!dm1_v1_f0111_flip_composite_pc34(pixels,
             (size_t)panelSlot->width * panelSlot->height, panelSlot->width,
             panelSlot->height, flipMask)) return 0;
@@ -117484,7 +117500,6 @@ unsigned M11_GameView_DrawDm1ModernDoorPanel(const M11_GameViewState *state,
         if(cell.doorOrnamentOrdinal>0 &&
            m11_dm1_door_ornament_info(state,cell.doorOrnamentOrdinal,&graphic,&global))
             (void)m11_dm1_media009_door_ornament((M11_GameViewState *)state,pixels,W,H,global,2);
-        if(cell.doorState==5)(void)m11_dm1_media009_door_ornament((M11_GameViewState *)state,pixels,W,H,15,2);
     }else if(cell.doorOrnamentOrdinal>0 &&
        m11_dm1_door_ornament_info(state,cell.doorOrnamentOrdinal,&graphic,&global)){
         const DM1_DoorOrnamentPanelPc34 panel={0,plan.closedPanel.dstX,plan.closedPanel.dstY,W,H};
@@ -117495,7 +117510,15 @@ unsigned M11_GameView_DrawDm1ModernDoorPanel(const M11_GameViewState *state,
             m11_blit_dm1_door_ornament_pc34(slot,&ornament,pixels,W,H,
                 -plan.closedPanel.dstX,-plan.closedPanel.dstY);
     }
-    if(cell.doorState==5 && !legacy)
+    /* F0111 reflects the whole energy door anew for each picture,
+     * before F0109 breaks it. */
+    int flip=0;
+    if(side>=-1 && side<=1 && forward>=0 && forward<4 &&
+       m11_dm1_current_door_set(state,&cell)==3)flip=s_dm1DoorFlip[forward][side+1]&3;
+    (void)dm1_v1_f0111_flip_composite_pc34(pixels,sizeof(pixels),W,H,flip);
+    if(cell.doorState==5 && legacy)
+        (void)m11_dm1_media009_door_ornament((M11_GameViewState *)state,pixels,W,H,15,2);
+    else if(cell.doorState==5)
         m11_compose_dm1_door_mask_pc34(M11_AssetLoader_Load(
             (M11_AssetLoader *)&state->assetLoader,M11_GFX_DOOR_MASK_DESTROYED),15,0,pixels,W,H);
     for(int i=0;i<W*H;i++)holes+=pixels[i]==10u;
@@ -117505,7 +117528,7 @@ unsigned M11_GameView_DrawDm1ModernDoorPanel(const M11_GameViewState *state,
         for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(pixels[y*W+x]!=10u)
             page[y*M11_VIEWPORT_W+x]=(uint8_t)(16u|(pixels[y*W+x]&15u));
     }
-    return ((unsigned)cell.doorState<<16)|(index<<20)|
+    return ((unsigned)cell.doorState<<16)|(index<<20)|((unsigned)flip<<14)|
         (cell.doorOrnamentOrdinal>0?1u+(unsigned)global:0u);
 }
 

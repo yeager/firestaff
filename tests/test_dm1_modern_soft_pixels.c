@@ -51,6 +51,21 @@ int main(void)
     memset(kinds,0,sizeof(kinds));
     draw();
     for(int i=0;i<W*H*4;i++)if(canvas[i]!=40){fputs("scene changed\n",stderr);return 1;}
+    /* A row of single dots, two apart, becomes one thread of light. A block
+     * turns white in the middle, and the scene far away stays as it was. */
+    for(int i=0;i<12;i++)kinds[(40+2*i)*224+40+i]=DM1_SOFT_BOLT;
+    for(int i=0;i<36;i++)kinds[(80+i/6)*224+80+i%6]=DM1_SOFT_BOLT;
+    memset(colors,0,sizeof(colors));
+    for(int i=0;i<224*136;i++)colors[i][0]=colors[i][1]=255;
+    draw();
+    low=255;
+    for(int y=46*S;y<58*S;y++){
+        const int x=(int)((y/(float)S-40.5f)*0.5f*S+40.5f*S);
+        if(at(x,y,0)<low)low=at(x,y,0);
+    }
+    if(low<70 || at(83*S,83*S,2)<200 || at(45*S,60*S,0)!=40 || at(40*S,43*S,2)>90){
+        fprintf(stderr,"lightning: thread %d, block %d\n",low,at(83*S,83*S,2));bad=1;}
+    memset(kinds,0,sizeof(kinds));
     /* CSB Modern enlarges single bitmaps with the same shapes. */
     static uint8_t icon[16*16*4],large[16*S*16*S*4];
     for(int i=0;i<256;i++){icon[i*4]=200;icon[i*4+3]=i%16<=i/16?255:0;}

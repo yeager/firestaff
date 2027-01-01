@@ -173,7 +173,7 @@ static void draw_sparks(uint8_t *canvas,int stride,int scale,
         }
     }
     builtScale=scale;
-    for(int sy=0;sy<HEIGHT;sy++)for(int sx=0;sx<WIDTH;sx++)if(kinds[sy*WIDTH+sx]>=DM1_SOFT_SPARK){
+    for(int sy=0;sy<HEIGHT;sy++)for(int sx=0;sx<WIDTH;sx++)if(kinds[sy*WIDTH+sx]==DM1_SOFT_SPARK || kinds[sy*WIDTH+sx]==DM1_SOFT_GLOW){
         const int glow=kinds[sy*WIDTH+sx]==DM1_SOFT_GLOW;
         const uint8_t *color=colors[sy*WIDTH+sx];
         unsigned strongest=color[0]>color[1]?color[0]:color[1];
@@ -196,11 +196,144 @@ static void draw_sparks(uint8_t *canvas,int stride,int scale,
     }
 }
 
+/* Lightning of an energy door. The original drew bolts that end in rows of
+ * single dots. A filter that is long along a line and narrow across it, in
+ * twelve directions, joins the dots to thin threads. A round filter gives
+ * the thick parts. The CSB shader energy_door repeats these numbers. */
+enum { BOLT_REACH=4, BOLT_SIDE=2*BOLT_REACH+1, BOLT_TAPS=BOLT_SIDE*BOLT_SIDE,
+       BOLT_TURNS=12, BOLT_PARTS=BOLT_TURNS+2, BOLT_FINE=4,
+       BOLT_W=WIDTH*BOLT_FINE, BOLT_H=HEIGHT*BOLT_FINE };
+
+/* The linear light of the bolts, 0 to 4095, at BOLT_FINE samples per source pixel. */
+typedef struct {
+    uint16_t light[BOLT_H+2][BOLT_W+2][3];
+    uint8_t cells[CELLS],shape[CELLS],seen[CELLS][3];
+    int ready;
+} Bolts;
+/* The view, and the last door of a side band. */
+static Bolts s_bolts[2];
+static uint16_t s_linear[256];
+static uint8_t s_shown[4096];
+
+static void update_bolts(Bolts *bolts,const uint8_t *kinds,const uint8_t (*colors)[3])
+{
+    static float weight[BOLT_FINE*BOLT_FINE][BOLT_TAPS][BOLT_PARTS];
+    static int ready;
+    uint8_t *shape=bolts->shape,(*seen)[3]=bolts->seen;
+    int same=bolts->ready;
+    for(int i=0;i<CELLS;i++){
+        const uint8_t on=kinds[i]==DM1_SOFT_BOLT;
+        if(on!=shape[i] || (on && memcmp(seen[i],colors[i],3)))same=0;
+        shape[i]=on;
+        if(on)memcpy(seen[i],colors[i],3);
+    }
+    if(same)return;
+    bolts->ready=1;
+    if(!ready){
+        for(int i=0;i<256;i++)s_linear[i]=(uint16_t)(4095.0f*powf(i/255.0f,2.2f)+0.5f);
+        for(int i=0;i<4096;i++)s_shown[i]=(uint8_t)(255.0f*powf(i/4095.0f,1.0f/2.2f)+0.5f);
+        for(int s=0;s<BOLT_FINE*BOLT_FINE;s++)for(int t=0;t<BOLT_TAPS;t++){
+            const float dx=(float)(t%BOLT_SIDE-BOLT_REACH)+0.5f-(s%BOLT_FINE+0.5f)/BOLT_FINE;
+            const float dy=(float)(t/BOLT_SIDE-BOLT_REACH)+0.5f-(s/BOLT_FINE+0.5f)/BOLT_FINE;
+            const float d2=dx*dx+dy*dy,rim=1.0f-d2/12.25f;
+            if(rim<=0.0f)continue;
+            for(int k=0;k<BOLT_TURNS;k++){
+                const float a=3.14159265f*k/BOLT_TURNS,along=dx*cosf(a)+dy*sinf(a);
+                weight[s][t][k]=rim*0.25f*expf(-along*along/6.48f-(d2-along*along)/0.405f);
+            }
+            weight[s][t][BOLT_TURNS]=0.22f*expf(-d2/1.445f);
+            weight[s][t][BOLT_TURNS+1]=rim*rim*0.078f;
+        }
+        ready=1;
+    }
+    memset(bolts->light,0,sizeof(bolts->light));
+    memset(bolts->cells,0,sizeof(bolts->cells));
+    for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++){
+        int tap[BOLT_TAPS],taps=0,strongest=1;
+        float tone[3]={0};
+        for(int j=-BOLT_REACH;j<=BOLT_REACH;j++)for(int i=-BOLT_REACH;i<=BOLT_REACH;i++){
+            const int px=x+i,py=y+j;
+            if(px<0 || py<0 || px>=WIDTH || py>=HEIGHT || !shape[py*WIDTH+px])continue;
+            tap[taps++]=(j+BOLT_REACH)*BOLT_SIDE+i+BOLT_REACH;
+            for(int c=0;c<3;c++)tone[c]+=colors[py*WIDTH+px][c];
+        }
+        if(!taps)continue;
+        bolts->cells[y*WIDTH+x]=1u;
+        for(int c=0;c<3;c++)if(tone[c]>strongest)strongest=(int)tone[c];
+        for(int c=0;c<3;c++)tone[c]=powf(tone[c]/strongest,2.2f);
+        for(int s=0;s<BOLT_FINE*BOLT_FINE;s++){
+            float sum[BOLT_PARTS]={0},line=0.0f;
+            for(int t=0;t<taps;t++){
+                const float *w=weight[s][tap[t]];
+                for(int k=0;k<BOLT_PARTS;k++)sum[k]+=w[k];
+            }
+            for(int k=0;k<BOLT_TURNS;k++){const float v=sum[k]*sum[k]*sum[k];line+=v*v;}
+            line=ramp(0.16f,0.75f,1.25f*powf(line/BOLT_TURNS,1.0f/6.0f));
+            const float white=0.9f*line*line*line+1.3f*ramp(0.42f,0.72f,sum[BOLT_TURNS]);
+            const float color=0.9f*line+0.75f*sum[BOLT_TURNS+1];
+            static const float hot[3]={1.0f,0.96f,0.78f};
+            uint16_t *out=bolts->light[y*BOLT_FINE+s/BOLT_FINE+1][x*BOLT_FINE+s%BOLT_FINE+1];
+            for(int c=0;c<3;c++){
+                /* The toe hides the rim of the glow. */
+                const float v=tone[c]*color+hot[c]*white;
+                out[c]=(uint16_t)(4095.0f*(1.0f-expf(-1.6f*v*v/(v+0.03f))));
+            }
+        }
+    }
+}
+
+/* Add the light between four samples to a pixel of the scene. */
+static void add_bolt(const Bolts *bolts,uint8_t *out,int row,int at,int fx,int fy)
+{
+    const uint16_t (*first)[3]=&bolts->light[row][at],(*next)[3]=&bolts->light[row+1][at];
+    for(int c=0;c<3;c++){
+        const int a=first[0][c]*(256-fx)+first[1][c]*fx,b=next[0][c]*(256-fx)+next[1][c]*fx;
+        const int v=(a*(256-fy)+b*fy)>>16,under=s_linear[out[c]];
+        if(v)out[c]=s_shown[under+(4095-under)*v/4095];
+    }
+}
+
+static void draw_bolts(uint8_t *canvas,int stride,int scale,
+    const uint8_t *kinds,const uint8_t (*colors)[3])
+{
+    Bolts *bolts=&s_bolts[0];
+    int column[MAX_SCALE],share[MAX_SCALE];
+    update_bolts(bolts,kinds,colors);
+    /* Place of each output pixel among the samples of its cell, from -1. */
+    for(int p=0;p<scale;p++){
+        const float at=(p+0.5f)*BOLT_FINE/scale-0.5f;
+        column[p]=(int)floorf(at);
+        share[p]=(int)((at-column[p])*256.0f);
+    }
+    for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++)if(bolts->cells[y*WIDTH+x])
+        for(int py=0;py<scale;py++){
+            uint8_t *out=canvas+(size_t)(y*scale+py)*stride+(size_t)x*scale*4u;
+            const int row=y*BOLT_FINE+column[py]+1,fy=share[py];
+            for(int px=0;px<scale;px++,out+=4){
+                const int at=x*BOLT_FINE+column[px]+1,fx=share[px];
+                add_bolt(bolts,out,row,at,fx,fy);
+            }
+        }
+}
+
+void dm1_modern_bolts_prepare(const uint8_t *kinds,const uint8_t (*colors)[3])
+{
+    if(kinds && colors)update_bolts(&s_bolts[1],kinds,colors);
+}
+
+void dm1_modern_bolts_add(uint8_t *out,float x,float y)
+{
+    x=x*BOLT_FINE+0.5f;y=y*BOLT_FINE+0.5f;
+    if(!out || !s_bolts[1].ready || !(x>=0.0f) || !(y>=0.0f) || x>=BOLT_W || y>=BOLT_H)return;
+    add_bolt(&s_bolts[1],out,(int)y,(int)x,(int)((x-(int)x)*256.0f),(int)((y-(int)y)*256.0f));
+}
+
 int dm1_modern_soft_pixels_draw(uint8_t *canvas,int stride,int scale,
     const uint8_t *kinds,const uint8_t (*colors)[3])
 {
     if(!canvas || !kinds || !colors || scale<1 || scale>MAX_SCALE || stride<WIDTH*scale*4)return -1;
     draw_sparks(canvas,stride,scale,kinds,colors);
+    if(memchr(kinds,DM1_SOFT_BOLT,CELLS))draw_bolts(canvas,stride,scale,kinds,colors);
     int drawn=update_layer(scale,kinds,colors);
     if(drawn<0)return drawn;
     const size_t each=(size_t)scale*scale;

@@ -456,6 +456,7 @@ static const char scene_fragment_source[] =
     /* Sample the unwrapped coordinates so the implicit derivatives remain
      * continuous across G076/G077 tile boundaries. The field sampler wraps
      * both axes and filters the source mask through its mip chain. */
+    "\n#ifdef CSB_STONE\nif(field_mode==3){energy_door(vertex_uv);return;}\n#endif\n"
     "if(field_mode!=0){vec2 fuv=vertex_uv*4.0+field_offset;"
     "vec4 field=texture(albedo_atlas,fuv);"
     /* F0113 draws G076 and F0115 draws G077 at their source square.
@@ -522,7 +523,8 @@ static const char scene_fragment_source[] =
     "int stone_kind=stone_surface(uv,wall_px,wall_py);"
     "if(decal_mode==5){wall_text(uv);return;}"
     "if(stone_kind>=0){carved_stone(uv,stone_kind,wall_px,wall_py);return;}"
-    "if(source_mask!=0&&decal_mode==0&&planar_pass==0&&energy_door(uv))return;"
+    /* Draw_energy_doors adds the lightning later. */
+    "vec4 energy;if(source_mask!=0&&decal_mode==0&&planar_pass==0&&energy_rect(uv,energy))discard;"
     "\n#endif\n"
     "if(shared_enabled!=0&&source_mask!=0&&decal_mode==0&&planar_pass==0&&"
     "abs(world_normal.y)<0.05){vec4 wr=shared_rects[2];"
@@ -3955,6 +3957,52 @@ static void draw_door_relief(CSB_V22_GLState *state, const CSB_V22_Submission *p
     }
 }
 
+/* The rays of Ra doors in the carved dungeon, as light over the scene behind
+ * them (F0111 with G257, and G439 for a broken door). */
+static void draw_energy_doors(CSB_V22_GLState *state, const CSB_V22_Submission *packet)
+{
+    GLint src_rgb, dst_rgb, src_a, dst_a;
+    int ready = 0;
+    if (!state->stone_maps || !state->shared_ready) return;
+    for (int i = 0; i + 6 <= packet->vertex_count; i += 6) {
+        float u = 0, v = 0;
+        int inside = 0;
+        for (int k = 0; k < 6; ++k) {
+            const float *a = packet->vertices + (i+k)*CSB_V22_DRAW_VERTEX_FLOATS;
+            u += a[3]/6; v += a[4]/6;
+        }
+        for (int k = 7; k <= 10; k += 3) {
+            const float *r = state->shared_rects[k];
+            inside |= u > r[0] && u < r[2] && v > r[1] && v < r[3];
+        }
+        if (!inside) continue;
+        if (!ready) {
+            ready = 1;
+            glGetIntegerv(GL_BLEND_SRC_RGB, &src_rgb);
+            glGetIntegerv(GL_BLEND_DST_RGB, &dst_rgb);
+            glGetIntegerv(GL_BLEND_SRC_ALPHA, &src_a);
+            glGetIntegerv(GL_BLEND_DST_ALPHA, &dst_a);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, state->albedo);
+            glEnable(GL_BLEND);
+            glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+            glColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+            glDepthMask(GL_FALSE);
+            glUniform1i(glGetUniformLocation(state->scene_program, "field_mode"), 3);
+            glBindVertexArray(state->scene_vao);
+        }
+        glDrawArrays(GL_TRIANGLES, i, 6);
+    }
+    if (!ready) return;
+    glBindVertexArray(state->vao);
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+    glUniform1i(glGetUniformLocation(state->scene_program, "field_mode"), 0);
+    glDepthMask(GL_TRUE);
+    glColorMaski(1, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDisable(GL_BLEND);
+    glBlendFuncSeparate((GLenum)src_rgb, (GLenum)dst_rgb, (GLenum)src_a, (GLenum)dst_a);
+}
+
 static int draw_internal(
     CSB_V22_GLRenderer *renderer, const CSB_V22_Submission *packet,
     const CSB_V22_GLActorDraw *actors, int actor_count,
@@ -5165,6 +5213,7 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "chest_wood"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "sculpt_skin"), 0);
     glUniform2f(glGetUniformLocation(state->scene_program, "fountain"), 0.0f, 0.0f);
+    if (!planar_pass) draw_energy_doors(state, packet);
     /* The F0133 field is a transparent overlay above the scene. The
      * Modern plane is depth-tested after opaque actors and never writes
      * depth. Mirrored passes omit it to avoid unsupported transparency. */

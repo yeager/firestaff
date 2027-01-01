@@ -5914,6 +5914,13 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
         int i=y*SOURCE_W+x;
         unsigned g=graphic[i],material=FIXTURE_STONE,depth,value;
         if(!kind[i])continue;
+        /* The strokes of an energy door also show through the clear corners
+         * of its button. They are its only bright yellow or cyan. */
+        if(energy && g==255u && !door[i]){
+            const uint8_t *c=pigment[16u|(indexed[(y+VIEW_Y)*320+x]&15u)];
+            const unsigned other=c[0]>c[2]?c[0]:c[2],least=c[0]<c[2]?c[0]:c[2];
+            if(c[1]>=30u && other>=30u && least*4u<other){glow[i]=1u;continue;}
+        }
         if(door[i] && !woodDoor){
             /* Grates and iron doors. The strokes of the energy door are
              * light, drawn after the scene. */
@@ -6551,6 +6558,34 @@ static int progressive_compose(const M11_GameViewState *view,
         fixtures=progressive_fixture_paint(view,indexed,pigment,owner,frameOwners,
                                            progressive_door_row(view,map,tiles),
                                            roomColumns,modelled,framePaint,frameBevel,energyPixels);
+        /* The light of an energy door lies over the scene behind it. Its
+         * pixels take the surface of the nearest ones between the strokes. */
+        for(int turn=0;turn<12;turn++){
+            static uint8_t from[SOURCE_W*SOURCE_H];
+            int left=0,found=0;
+            for(int i=0;i<SOURCE_W*SOURCE_H;i++){
+                from[i]=0;
+                if(!energyPixels[i] || owner[i] || framePaint[i*4+3])continue;
+                left=1;
+                static const int step[4]={-1,1,-SOURCE_W,SOURCE_W};
+                for(int k=0;k<4 && !from[i];k++){
+                    const int at=i+step[k];
+                    if(at<0 || at>=SOURCE_W*SOURCE_H || (k<2 && at/SOURCE_W!=i/SOURCE_W))continue;
+                    if(owner[at] || framePaint[at*4+3])from[i]=(uint8_t)(k+1);
+                }
+                found|=from[i];
+            }
+            if(!left || !found)break;
+            for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(from[i]){
+                static const int step[5]={0,-1,1,-SOURCE_W,SOURCE_W};
+                const int at=i+step[from[i]];
+                if(owner[at])owner[i]=owner[at],modelled[i]=1u;
+                else{
+                    memcpy(framePaint+i*4,framePaint+at*4,4u);
+                    frameBevel[i]=frameBevel[at];
+                }
+            }
+        }
         /* The shader treats the turned fittings as painted ones. */
         if(turned)fixtures=1;
         if(fixtures){
@@ -6837,7 +6872,7 @@ static int progressive_compose(const M11_GameViewState *view,
     int soft=0;
     if(live && gpuPresented && scene.carvedStone && !doorPresented){
         for(int i=0;i<SOURCE_W*SOURCE_H;i++){
-            softKinds[i]=sourceKind[i]?DM1_SOFT_NONE:energyPixels[i]?DM1_SOFT_GLOW:
+            softKinds[i]=energyPixels[i]?DM1_SOFT_BOLT:sourceKind[i]?DM1_SOFT_NONE:
                 nativeColors[i]==2u?DM1_SOFT_SPARK:DM1_SOFT_SHAPE;
             memcpy(softColors[i],(nativeColors[i] || energyPixels[i]?nativePalette:packedPalette)+
                 indexed[(i/SOURCE_W+VIEW_Y)*320+i%SOURCE_W],3u);

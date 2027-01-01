@@ -166,8 +166,15 @@ material replaces, after the scene and on the processor. Items and missiles
 get a smooth outline and their speckles melt together. The result is kept
 until the pixels change. Sparks of a teleporter (ReDMCSB `DUNVIEW.C` F0113)
 become points of light in their original places and colors. The strokes of an
-energy door shine in the color of the active palette, and the space between
-them stays open. This step runs only with the carved stone.
+energy door (G0693 set 3) become lightning in the color of the active palette,
+and the space between them stays open. The original draws bolts that end in
+rows of single dots. Gaussian filters in twelve directions, long along a line
+and narrow across it, join the dots to threads, and a round one gives the
+thick parts. The light is added to the scene in linear values. Each pixel under
+a stroke takes the surface of its nearest neighbour, so the stone or the room
+behind goes on below the light. F0111 reflects the door anew for each picture,
+and the side bands use the same reflection (`s_dm1DoorFlip`). This step runs
+only with the carved stone.
 
 ## Rebirth at the altar
 
