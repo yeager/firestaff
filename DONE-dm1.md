@@ -1,3 +1,12 @@
+## Water in the modelled fountain
+
+The basin of the Medusa fountain is filled and a thin stream runs into it in
+DM1 and CSB Modern. The original shows blue-green water there; the model was
+dry. `tools/add_dm1_fountain_water.py` adds 912 triangles to the mesh and
+paints the broken light on the ripples, since the shader mirrors no room in
+them. Looked at from the front, two squares away and along the wall in DM1,
+and from the front and the side in CSB on FM Towns.
+
 ## Sleep passes quickly
 
 While the party slept, Dungeon Master on PC, Atari ST and Amiga kept the waking

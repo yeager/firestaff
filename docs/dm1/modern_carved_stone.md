@@ -110,13 +110,14 @@ plates without a color of their own become stone slabs.
 
 ## Modelled wall fittings
 
-The two fountains, the torch, its empty holder, the manacles, the skull, the
+The Medusa fountain, the demon's face, the torch, its empty holder, the manacles, the skull, the
 iron ring and the lever are models (`dm1_modern_fittings.h` has the ornament
 numbers). The original graphic decides where each one hangs and how high it
 is, through the camera of the stone. The wall goes on behind it, and the
 eight nearest ones darken it softly. The pulled lever is the same model turned
 over. `tools/import_dm1_wall_fitting.py` makes the meshes and, as items 900
-to 907, their fine maps. Without the carved stone and in the CPU renderer the
+to 907, their fine maps. `tools/add_dm1_fountain_water.py` then fills the
+basin of the fountain. The water stands still. Without the carved stone and in the CPU renderer the
 original graphics remain. CSB Modern hangs the same models
 (`csb_v22_scan_load_fitting`), since its graphics have the same numbers, and
 keeps a broad one on its own square of wall. `test_dm1_modern_fittings` checks the models and

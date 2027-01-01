@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 and CSB Modern, the fountains, torches, torch holders, manacles, skulls, iron rings and levers on the walls are real 3D objects with iron, wood and stone you can see up close. They catch the torchlight and cast a soft shadow on the wall. Water runs from the fountain's mouth into its basin. They were flat pictures.
 - In DM1 and CSB Modern, the fountains, torches, torch holders, manacles, skulls, iron rings and levers on the walls are real 3D objects with iron, wood and stone you can see up close. They catch the torchlight and cast a soft shadow on the wall. They were flat pictures.
 - In CSB Modern, monsters in the next room no longer make monsters or things that you see disappear in crowded places.
 - In DM1 Modern, the fountains, torches, torch holders, manacles, skulls, iron rings and levers on the walls are real 3D objects with iron, wood and stone you can see up close. They catch the torchlight and cast a soft shadow on the wall. They were flat pictures.
