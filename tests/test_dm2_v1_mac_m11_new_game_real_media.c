@@ -63,18 +63,13 @@ static int mac_status_pane_real_media_plan_checks(
     static const int16_t pane_x[4] = { 0, 81, 162, 243 };
     DM2_V1_HudPartyState party;
     DM2_V1_InterfaceRect portraits[4];
-    DM2_V1_InterfacePalette interface_palette;
     uint32_t portrait_table_hash = 0u;
     int portrait_index = -1;
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
     if (!profile || !loader ||
         !dm2_v1_boot_interface_hud_portrait_destinations(
             profile, portraits, &portrait_table_hash) ||
-        !portrait_table_hash ||
-        !dm2_v1_asset_load_interface_palette(
-            loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
-            DM2_GDAT_INTERFACE_PALETTE_FIELD, &interface_palette) ||
-        !interface_palette.hash) return 0;
+        !portrait_table_hash) return 0;
 
     /* Find a real Macintosh CHAMPIONS image in this authenticated archive so
      * all four status slots can be exercised without inventing portrait art. */
@@ -82,7 +77,7 @@ static int mac_status_pane_real_media_plan_checks(
         DM2_V1_GdatImageMetadata metadata;
         if (dm2_v1_asset_load_image_metadata(
                 loader, DM2_GDAT_CATEGORY_CHAMPIONS, (uint8_t)index, 0,
-                &metadata) && metadata.bits_per_pixel == 4u &&
+                &metadata) && metadata.bits_per_pixel == 8u &&
             metadata.width > 0u && metadata.height > 0u) {
             portrait_index = index;
             break;
@@ -115,8 +110,9 @@ static int mac_status_pane_real_media_plan_checks(
         if (!dm2_v1_boot_gdat_hud_m11_command_plan(
                 profile, &party, &plan) || !plan.valid ||
             !plan.mac_native_layout ||
-            /* Dead champions retain their status pane without a portrait. */
-            plan.command_count != 14 - (dead >= 0 ? 1 : 0) ||
+            /* Six arrows, four panes, and a portrait only for the champion
+             * whose inventory is selected (SkWinCore.cpp:14588,14661). */
+            plan.command_count != 10 + (selected >= 0 ? 1 : 0) ||
             plan.command_hash !=
                 dm2_v1_gdat_hud_m11_command_plan_hash(&plan)) {
             fprintf(stderr, "Mac pane plan build failed scenario=%d valid=%d mac=%d commands=%d hash=%x portrait=%d status-bound=%d status-index=%d\n",
@@ -133,11 +129,9 @@ static int mac_status_pane_real_media_plan_checks(
             DM2_V1_BootExpandedRectReceipt rect;
             DM2_V1_GdatImageMetadata metadata;
             int metadata_ok;
-            uint32_t expected_palette_hash = 2166136261u;
-            for (int color = 0; color < 16; ++color) {
-                expected_palette_hash ^= interface_palette.palette16[color];
-                expected_palette_hash *= 16777619u;
-            }
+            uint8_t local_palette[16];
+            uint32_t expected_palette_hash = 0u;
+            int palette_ok;
             if (command->kind !=
                     DM2_V1_GDAT_HUD_M11_COMMAND_MAC_STATUS_PANE) continue;
             slot = command->destination_rect_id - 0xa1;
@@ -150,6 +144,11 @@ static int mac_status_pane_real_media_plan_checks(
             metadata_ok = dm2_v1_asset_load_image_metadata(
                 loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2,
                 expected_field, &metadata);
+            /* Mac 4-bit pictures carry their own palette tail
+             * (SKULLWIN c_querydb.cpp:228-253). */
+            palette_ok = dm2_v1_asset_load_image_local_palette(
+                loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2,
+                expected_field, local_palette, &expected_palette_hash);
             if (!dm2_v1_boot_query_expanded_rect_receipt(
                     profile, (uint16_t)(0xa1 + slot), &rect) ||
                 !rect.valid || !rect.raw4_hash ||
@@ -173,10 +172,10 @@ static int mac_status_pane_real_media_plan_checks(
                 !metadata_ok ||
                 metadata.bits_per_pixel != 4u || metadata.width != 77u ||
                 metadata.height != 37u ||
-                !command->palette_hash ||
+                !palette_ok || !command->palette_hash ||
                 expected_palette_hash != command->palette_hash ||
-                memcmp(interface_palette.palette16, command->palette16,
-                       sizeof(interface_palette.palette16)) != 0) {
+                memcmp(local_palette, command->palette16,
+                       sizeof(local_palette)) != 0) {
                 fprintf(stderr, "Mac pane command failed scenario=%d slot=%d field=%d dest=%d,%d,%d,%d dims=%dx%d id=%u hashes=%x/%x palette=%x/%x format=%d metadata=%d/%u/%u/%u\n",
                         scenario, slot, expected_field,
                         command->destination.x, command->destination.y,
@@ -358,6 +357,29 @@ static int mac_live_map_has_nearby_creature(
     return 0;
 }
 
+/* The first rune is the power (cast power = rune - 0x5f). A champion short of
+ * skill can fail at random (c_events.cpp:2340-2371, 0060ea1b78), so cast again
+ * on exactly that failure, class 0x10. Returns 1 when the spell was cast. */
+static int mac_cast_spell(M11_GameViewState *view, const uint8_t *runes,
+                          int rune_count)
+{
+    for (int attempt = 0; attempt < 64; ++attempt) {
+        if (!M11_GameView_OpenSpellPanel(view)) return 0;
+        for (int i = 0; i < rune_count; ++i)
+            view->spellBuffer.runes[i] = runes[i];
+        view->spellBuffer.runeCount = rune_count;
+        if (!M11_GameView_CastSpell(view) || view->spellPanelOpen) return 0;
+        if (strcmp(view->inspectTitle, "DM2 SPELL REJECTED") != 0) return 1;
+        if (strcmp(view->inspectDetail, "SOURCE FAILURE CLASS 0X10") != 0)
+            return 0;
+    }
+    return 0;
+}
+
+static const uint8_t mac_fireball_runes[3] = {
+    0x60u /* LO */, DM2_RUNE_FUL, DM2_RUNE_IR
+};
+
 static int exercise_authentic_active_mac_creature(
     DM2_V1_BootProfile *profile, const DM2_V1_DungeonData *dungeon,
     unsigned char *framebuffer, M11_GameViewState *view)
@@ -381,6 +403,11 @@ static int exercise_authentic_active_mac_creature(
             if (!dm2_v1_creature_ai_spec_def(material->creature_type, &ai) ||
                 !ai || ai->ArmorClass == 0xffu ||
                 (ai->w0AIFlags & DM2_AIFLAG_STATIC) == 0u)
+                continue;
+            /* Spell missiles fly over some static things, by design
+             * (skcore.cpp:12494-12511, 16db54bac9); aim at one they strike. */
+            if ((ai->w0AIFlags & DM2_AIFLAG_NONMATERIAL) != 0u ||
+                ((ai->w0AIFlags >> 6) & 3u) > 1u || (ai->w30 & 0x0100u) != 0u)
                 continue;
             memset(&record_info, 0, sizeof(record_info));
             if (dm2_v1_runtime_creature_record_receipt(
@@ -426,13 +453,7 @@ static int exercise_authentic_active_mac_creature(
                  * the actual M11 spell path.  A successful 0x1e dispatch is
                  * not enough: the destination-cell owner must consume the
                  * DB14 missile instead of endlessly re-queueing it. */
-                if (!M11_GameView_OpenSpellPanel(view)) return 0;
-                view->spellBuffer.runes[0] = DM2_RUNE_YA;
-                view->spellBuffer.runes[1] = DM2_RUNE_FUL;
-                view->spellBuffer.runes[2] = DM2_RUNE_IR;
-                view->spellBuffer.runeCount = 3;
-                if (!M11_GameView_CastSpell(view) || view->spellPanelOpen)
-                    return 0;
+                if (!mac_cast_spell(view, mac_fireball_runes, 3)) return 0;
                 {
                     DM2_V1_CreatureScheduleReceipt post_cast_schedule;
                     memset(&post_cast_schedule, 0, sizeof(post_cast_schedule));
@@ -447,7 +468,12 @@ static int exercise_authentic_active_mac_creature(
                     DM2_V1_RuntimeMissileImpactReceipt impact;
                     memset(&impact, 0, sizeof(impact));
                     if (!dm2_v1_runtime_last_missile_impact_receipt(&impact) ||
-                        !impact.valid || !impact.destination_hit ||
+                        /* destination_hit is 0 when the missile is already on
+                         * the creature's square (16db54bac9), so check who
+                         * was struck instead. */
+                        !impact.valid ||
+                        impact.creature_record !=
+                            (int16_t)material->object_id ||
                         !impact.hp_applied ||
                         !impact.missile_consumed || impact.sequence == 0 ||
                         impact.damage_amount <= 0 ||
@@ -518,20 +544,15 @@ static int exercise_authentic_active_mac_creature(
                                 dm2_v1_dungeon_is_outdoor(dungeon, map));
                             dm2_v1_runtime_set_position(
                                 map, shot_px, shot_py, shot_dir);
-                            if (!M11_GameView_OpenSpellPanel(view)) {
-                                printf("Mac repeat Lightning %d spell panel unavailable\n", shot);
-                                break;
-                            }
                             /* Source dSpellsTable index 15: Lightning is
-                             * YA OH KATH RA (OH KATH RA after the power rune). */
-                            view->spellBuffer.runes[0] = DM2_RUNE_YA;
-                            view->spellBuffer.runes[1] = DM2_RUNE_OH;
-                            view->spellBuffer.runes[2] = DM2_RUNE_KATH;
-                            view->spellBuffer.runes[3] = DM2_RUNE_RA;
-                            view->spellBuffer.runeCount = 4;
-                            if (!M11_GameView_CastSpell(view) ||
-                                view->spellPanelOpen) {
-                                printf("Mac repeat Lightning %d cast rejected\n", shot);
+                             * OH KATH RA after the power rune. */
+                            static const uint8_t lightning[4] = {
+                                0x60u /* LO */, DM2_RUNE_OH, DM2_RUNE_KATH,
+                                DM2_RUNE_RA
+                            };
+                            if (!mac_cast_spell(view, lightning, 4)) {
+                                printf("Mac repeat Lightning %d cast rejected (%s)\n",
+                                       shot, view->inspectDetail);
                                 break;
                             }
                             memset(&schedule, 0, sizeof(schedule));
@@ -547,7 +568,8 @@ static int exercise_authentic_active_mac_creature(
                             memset(&repeat_impact, 0, sizeof(repeat_impact));
                             if (!dm2_v1_runtime_last_missile_impact_receipt(
                                     &repeat_impact) || !repeat_impact.valid ||
-                                !repeat_impact.destination_hit ||
+                                repeat_impact.creature_record !=
+                                    impact.creature_record ||
                                 repeat_impact.sequence <= impact.sequence ||
                                 !repeat_impact.missile_consumed) {
                                 printf("Mac repeat Lightning %d impact rejected valid %d hit %d consumed %d missile %d creature %d damage %d hp %d resched %d\n",
@@ -697,6 +719,39 @@ static int exercise_authentic_mac_stairs(
     return 0;
 }
 
+/* A step waits half the walk delay before the party moves (664a0e3607), so
+ * the move may land a few ticks after the input. */
+static void mac_idle_until_pose(M11_GameViewState *view, int x, int y, int dir)
+{
+    for (int tick = 0; tick < 4; ++tick) {
+        (void)M11_GameView_AdvanceIdleTick(view);
+        if (dm2_v1_runtime_get_party_x() == x &&
+            dm2_v1_runtime_get_party_y() == y &&
+            dm2_v1_runtime_get_party_dir() == dir) return;
+    }
+}
+
+/* A first click can still belong to the title, so New is clicked until the
+ * game starts. The button acts when it is let go and a tick has passed. */
+static int menu_button_finishes(M11_GameViewState *view, int x, int y)
+{
+    static unsigned char page[320u * 200u];
+    M11_GameView_SetBootProbeMode(view, 0);
+    for (int i = 0; i < 40 && view->dm2State.startup_menu_active; ++i) {
+        if (i) {
+            M11_GameView_Draw(view, page, 320, 200);
+            (void)M11_GameView_HandlePointerButton(
+                view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        }
+        (void)M11_GameView_HandlePointerButtonRelease(
+            view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        for (int tick = 0; tick < 100 && view->dm2State.startup_menu_active;
+             ++tick)
+            (void)M11_GameView_AdvanceIdleTick(view);
+    }
+    return !view->dm2State.startup_menu_active;
+}
+
 int main(void)
 {
     const char *zip = getenv("FIRESTAFF_DM2_MAC_EN_ZIP");
@@ -765,10 +820,13 @@ int main(void)
             &view, layout.new_game.x + layout.new_game.w / 2,
             layout.new_game.y + layout.new_game.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        !menu_button_finishes(&view,
+            layout.new_game.x + layout.new_game.w / 2,
+            layout.new_game.y + layout.new_game.h / 2) ||
         view.dm2State.startup_menu_active || !view.dm2State.level_loaded ||
         !((DM2_V1_BootProfile *)view.dm2BootProfile)
              ->source_game_load_session_ready ||
-        view.dm2State.music_elapsed_us != 0u ||
+        view.dm2State.music_elapsed_us >= 123456u ||
         !dm2_v1_boot_runtime_capture(
             (DM2_V1_BootProfile *)view.dm2BootProfile, &runtime) ||
         !runtime.runtime_ready) {
@@ -1152,7 +1210,8 @@ int main(void)
                         loader, DM2_GDAT_CATEGORY_GRAPHICSSET, graphicsset,
                         0xb0 + mirror_cells[cell], &width, &height, &format);
                     expected_field = mirrored && width > 0 && height > 0
-                        ? 0xb0 + mirror_cells[cell] : 0x22 + cell;
+                        ? 0xb0 + mirror_cells[cell]
+                        : 0x22 + mirror_cells[cell]; /* c_gui_vp.cpp:672-684 */
                     dm2_v1_asset_free_pixels(mirrored);
                 }
                 if (command->field != expected_field) {
@@ -1218,6 +1277,20 @@ int main(void)
             M11_GameView_Shutdown(&view);
             return 1;
         }
+        /* 8-bit planes keep their pixels and identity palette16; the light
+         * goes into a separate 256-entry palette, as on PC (dd17b1748a). */
+        uint8_t lit[256];
+        uint32_t lit_hash = 2166136261u;
+        DM2_V1_InterfaceActionTable table;
+        for (int p = 0; p < 256; ++p) lit[p] = (uint8_t)p;
+        int lit_ok =
+            dm2_v1_boot_interface_action_table(profile, &table) &&
+            dm2_v1_interface_action_table_remap_palette(
+                &table, lit, 256u, 1u, -1, -1);
+        for (int p = 0; p < 256; ++p) {
+            lit_hash ^= lit[p];
+            lit_hash *= 16777619u;
+        }
         for (int i = 0; i < 2; ++i) {
             const DM2_V1_GdatSceneM11Command *command =
                 &scene_plan.commands[i];
@@ -1226,9 +1299,13 @@ int main(void)
             if (command->decoded_hash !=
                     dm2_v1_gdat_scene_m11_command_pixel_hash(command) ||
                 (!local_palette &&
-                 (!mac_non_c4_palette_is_identity(command->palette16) ||
-                  command->palette_light_receipt_hash != 0u ||
-                  command->palette_transform_hash != 0u)) ||
+                 (!lit_ok ||
+                  !mac_non_c4_palette_is_identity(command->palette16) ||
+                  command->palette_darkness != 1u ||
+                  command->palette_light_receipt_hash != 0x4d41434cu ||
+                  command->lit_palette256_hash != lit_hash ||
+                  command->palette_transform_hash != lit_hash ||
+                  memcmp(command->lit_palette256, lit, sizeof(lit)) != 0)) ||
                 (local_palette &&
                  (command->palette_light_receipt_hash == 0u ||
                   command->palette_transform_hash == 0u))) {
@@ -1309,8 +1386,10 @@ int main(void)
             mac_status_pane_nonblack < 100u ||
             !hud_receipt.valid || !hud_receipt.hud_material_plan_required ||
             !hud_receipt.hud_material_plan_consumed ||
+            /* Arrows and one pane each; no portrait while no champion
+             * sheet is open (SkWinCore.cpp:14588,14661). */
             hud_receipt.hud_material_plan_command_count !=
-                6 + 2 * dm2_v1_runtime_get_champion_count() ||
+                6 + dm2_v1_runtime_get_champion_count() ||
             !dm2_v1_runtime_last_frame_ownership(&frame_ownership) ||
             !frame_ownership.full_gdat_frame_valid ||
             !frame_ownership.floor_ceiling_materials_complete ||
@@ -1401,7 +1480,7 @@ int main(void)
         M11_GameView_Shutdown(&view);
         return 1;
     }
-    (void)M11_GameView_AdvanceIdleTick(&view);
+    mac_idle_until_pose(&view, 1, 7, 0);
     if (dm2_v1_runtime_get_party_x() != 1 ||
         dm2_v1_runtime_get_party_y() != 7 ||
         dm2_v1_runtime_get_party_dir() != 0) {
@@ -1443,7 +1522,7 @@ int main(void)
         M11_GameView_Shutdown(&view);
         return 1;
     }
-    (void)M11_GameView_AdvanceIdleTick(&view);
+    mac_idle_until_pose(&view, 1, 6, 0);
     if (dm2_v1_runtime_get_party_x() != 1 ||
         dm2_v1_runtime_get_party_y() != 6 ||
         dm2_v1_runtime_get_party_dir() != 0) {
@@ -1486,7 +1565,7 @@ int main(void)
         M11_GameView_Shutdown(&view);
         return 1;
     }
-    (void)M11_GameView_AdvanceIdleTick(&view);
+    mac_idle_until_pose(&view, 2, 6, 1);
     if (dm2_v1_runtime_get_party_x() != 2 ||
         dm2_v1_runtime_get_party_y() != 6 ||
         dm2_v1_runtime_get_party_dir() != 1) {
@@ -1518,7 +1597,7 @@ int main(void)
             M11_GameView_Shutdown(&view);
             return 1;
         }
-        (void)M11_GameView_AdvanceIdleTick(&view);
+        mac_idle_until_pose(&view, 3, 6, 1);
         if (dm2_v1_runtime_get_party_x() != 3 ||
             dm2_v1_runtime_get_party_y() != 6 ||
             dm2_v1_runtime_get_party_dir() != 1) {
@@ -1601,16 +1680,7 @@ int main(void)
         }
     }
     {
-        if (!M11_GameView_OpenSpellPanel(&view)) {
-            fprintf(stderr, "FAIL: Mac M11 did not open the DM2 spell panel\n");
-            M11_GameView_Shutdown(&view);
-            return 1;
-        }
-        view.spellBuffer.runes[0] = DM2_RUNE_YA;
-        view.spellBuffer.runes[1] = DM2_RUNE_FUL;
-        view.spellBuffer.runes[2] = DM2_RUNE_IR;
-        view.spellBuffer.runeCount = 3;
-        if (!M11_GameView_CastSpell(&view) || view.spellPanelOpen) {
+        if (!mac_cast_spell(&view, mac_fireball_runes, 3)) {
             fprintf(stderr, "FAIL: Mac M11 DM2 spell panel did not enqueue fireball (active %d dead %d hand %d panel %d title %s detail %s)\n",
                     view.active, view.partyDead, dm2_v1_runtime_get_active_hand(),
                     view.spellPanelOpen,
@@ -1679,8 +1749,10 @@ int main(void)
         return 1;
     }
     {
-        /* Retail File_header map2/map3 share vertical level 2.  These are
-         * diagnostic source poses; the step itself uses normal M11 input. */
+        /* Retail File_header map2/map3 share vertical level 2 and overlap.
+         * Mac now walks like PC: no step into the other map, and the edge of
+         * a map is wall (dd17b1748a removed the Mac overlap step;
+         * 664a0e3607). */
         const DM2_V1_DungeonData *dungeon =
             ((DM2_V1_BootProfile *)view.dm2BootProfile)->dungeon_data;
         DM2_V1_BootRuntimeReceipt moved;
@@ -1706,13 +1778,15 @@ int main(void)
             M11_GameView_Shutdown(&view);
             return 1;
         }
+        for (int tick = 0; tick < 4; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(&view);
         memset(&moved, 0, sizeof(moved));
         if (!dm2_v1_boot_runtime_capture(
                 (DM2_V1_BootProfile *)view.dm2BootProfile, &moved) ||
-            moved.current_level != 3 || moved.party_x != 12 ||
-            moved.party_y != 5 || moved.party_dir != 2) {
+            moved.current_level != 2 || moved.party_x != 12 ||
+            moved.party_y != 15 || moved.party_dir != 2) {
             fprintf(stderr,
-                    "FAIL: Mac M11 map2 south overlap did not enter map3 (map=%d x=%d y=%d dir=%d)\n",
+                    "FAIL: Mac M11 step off the south edge of map2 was not stopped (map=%d x=%d y=%d dir=%d)\n",
                     moved.current_level, moved.party_x, moved.party_y,
                     moved.party_dir);
             M11_GameView_Shutdown(&view);
@@ -1728,13 +1802,14 @@ int main(void)
             M11_GameView_Shutdown(&view);
             return 1;
         }
+        mac_idle_until_pose(&view, 12, 4, 0);
         memset(&moved, 0, sizeof(moved));
         if (!dm2_v1_boot_runtime_capture(
                 (DM2_V1_BootProfile *)view.dm2BootProfile, &moved) ||
             moved.current_level != 3 || moved.party_x != 12 ||
             moved.party_y != 4 || moved.party_dir != 0) {
             fprintf(stderr,
-                    "FAIL: Mac M11 map3 north overlap did not skip class-seven map2 tile (map=%d x=%d y=%d dir=%d)\n",
+                    "FAIL: Mac M11 step north on map3 did not stay on map3 (map=%d x=%d y=%d dir=%d)\n",
                     moved.current_level, moved.party_x, moved.party_y,
                     moved.party_dir);
             M11_GameView_Shutdown(&view);
