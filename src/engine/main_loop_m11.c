@@ -22921,7 +22921,11 @@ native_end_return_to_menu:
              * question's selection once; it is not a held step there. */
             !gameView.graphicsPopupActive && !gameView.dialogOverlayActive &&
             !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
-            (gameView.sourceKind != M11_GAME_SOURCE_BUILTIN_CATALOG ||
+            /* A key that stays down a little longer than a tick is one key.
+             * The Atari ST, the Amiga and the FM Towns wait at least as long
+             * as the PC before a held key repeats. */
+            ((gameView.sourceKind != M11_GAME_SOURCE_BUILTIN_CATALOG &&
+              !m11_game_view_is_csb(&gameView)) ||
              M11_InputHeldMotionRepeats(dm1MotionPressedMs, SDL_GetTicks())) &&
             /* CSB and THQUEST own their clocks independently of DM1's
              * VBlank wait flag. Sample before the corresponding idle tick. */

@@ -1,3 +1,12 @@
+## One key press, one turn
+
+Outside Original mode a turn or step key that was down a little longer than one
+tick acted twice: in the real window on Amiga, 29 of 35 presses of 240 ms turned
+the party twice, and on a computer that draws Modern slowly shorter presses did
+so too. A held key now waits 250 ms before it repeats, as Dungeon Master already
+did (`M11_InputHeldMotionRepeats`). With it none of 9 presses turned twice, and a
+key held longer still repeats. Checked with real key presses in the real window.
+
 ## Creatures that may not be on the level they come to
 
 F0267 removes a creature when F0139 refuses its kind on the level where its way
