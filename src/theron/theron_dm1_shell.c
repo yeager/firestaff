@@ -134,6 +134,9 @@ struct TheronDm1Shell {
     int textFrame;
 
     unsigned int held, previous;
+    int pointed;            /* entry of the map a click asked for, or -1 */
+    unsigned int click;     /* buttons a click holds down for some frames */
+    int clickFrames;
     int music, musicChanged, musicPlaying, musicFrames;
     uint8_t save[THERON_DM1_SAVE_SIZE];
     int saveChanged, slot;
@@ -1447,11 +1450,13 @@ static void script_step(TheronDm1Shell* s) {
 
 /* --- waiting ------------------------------------------------------------- */
 
+/* The map's cursor goes down the page; these are the dungeons and the signs. */
+static const uint8_t toDungeon[7] = {0, 2, 5, 1, 4, 3, 6};
+static const uint8_t toPlace[7] = {1, 4, 2, 5, 6, 3, 7};
+
 static int choice_tick(TheronDm1Shell* s) {
     /* The cursor movement is an animation that the sprites acknowledge with
      * flags 1 and 2 ($6E3E, $6DA4). */
-    static const uint8_t toDungeon[7] = {0, 2, 5, 1, 4, 3, 6};
-    static const uint8_t toPlace[7] = {1, 4, 2, 5, 6, 3, 7};
     unsigned int held = s->held;
     int cursor = s->vars[0], from, to;
     if (s->choicePhase == 1) {             /* wait for the acknowledge */
@@ -1460,6 +1465,11 @@ static int choice_tick(TheronDm1Shell* s) {
         return 0;
     }
     if (s->choicePhase == 3) return !s->flags[1];
+    if (s->pointed >= 0) {       /* go where the click was, then take it */
+        held = cursor < s->pointed ? THERON_DM1_BUTTON_DOWN
+             : cursor > s->pointed ? THERON_DM1_BUTTON_UP : THERON_DM1_BUTTON_I;
+        if (cursor == s->pointed) s->pointed = -1;
+    }
     if (s->choiceKind == 0) {
         if (held == THERON_DM1_BUTTON_DOWN || held == THERON_DM1_BUTTON_UP) {
             s->vars[0] = held == THERON_DM1_BUTTON_DOWN;
@@ -1644,6 +1654,8 @@ void theron_dm1_shell_start(TheronDm1Shell* s, TheronDm1ShellEntry entry,
     s->musicChanged = 1;
     s->text.active = s->menu.active = 0;
     s->previous = 0xff;
+    s->pointed = -1;
+    s->clickFrames = 0;
 }
 
 TheronDm1ShellStatus theron_dm1_shell_tick(TheronDm1Shell* s,
@@ -1653,6 +1665,10 @@ TheronDm1ShellStatus theron_dm1_shell_tick(TheronDm1Shell* s,
     if (s->status != THERON_DM1_SHELL_RUNNING) return s->status;
     s->previous = s->held;
     s->held = heldButtons & 0xffu;
+    if (s->clickFrames > 0) {
+        --s->clickFrames;
+        s->held |= s->click;
+    }
     /* SELECT or RUN leaves the opening and the pages after a dungeon
      * ($40D9).  The original looks between two commands; a short press during
      * a long pause counts here as well. */
@@ -1798,6 +1814,69 @@ void theron_dm1_shell_render_rgba(const TheronDm1Shell* shell,
             p[3] = 255;
         }
     }
+}
+
+/* The box of one animated object as it is drawn now, left top right bottom. */
+static int object_box(TheronDm1Shell* s, int index, int box[4]) {
+    const ShellFile* f = shell_file(s, s->anim);
+    const ShellObject* o = &s->objects[index];
+    unsigned int base, at;
+    int any = 0;
+    if (!f || !(o->flags & 0x80)) return 0;
+    base = file16(f, file16(f, 4) + 2u * (unsigned int)index);
+    at = base + file16(f, base + 2u * o->frame);
+    for (; at + 8 <= f->size && file8(f, at + 6) != 0xff; at += 8) {
+        unsigned int attr = file16(f, at + 6), tall = attr >> 12 & 3u;
+        int y = (int)(int16_t)file16(f, at) + o->y - 64;
+        int x = (int)(int16_t)file16(f, at + 2) + o->x - 32;
+        int right = x + (attr & 0x100u ? 32 : 16);
+        int bottom = y + (tall == 0 ? 16 : tall == 1 ? 32 : 64);
+        if (!any || x < box[0]) box[0] = x;
+        if (!any || y < box[1]) box[1] = y;
+        if (!any || right > box[2]) box[2] = right;
+        if (!any || bottom > box[3]) box[3] = bottom;
+        any = 1;
+    }
+    return any;
+}
+
+void theron_dm1_shell_point(TheronDm1Shell* s, int x, int y) {
+    /* New game and load game, as the title page draws them. */
+    enum { LEFT = 68, RIGHT = 158, NEW_TOP = 139, LOAD_TOP = 156, BOTTOM = 173 };
+    int i;
+    if (!s || s->status != THERON_DM1_SHELL_RUNNING || s->clickFrames > 0) return;
+    if (s->wait == WAIT_MENU && s->menu.active) {
+        const ShellFile* f = shell_file(s, s->textFile);
+        unsigned int m = s->menu.level[s->menu.depth].menu;
+        int n = (int)(file8(f, m + 15) & 127u);
+        int left = (int)file8(f, m + 2) * 8, width = (int)file8(f, m + 4) * 8;
+        int height = (int)file8(f, m + 5) * 8;
+        for (i = 0; i < n; ++i) {
+            int top = (int)file8(f, m + 17u + 4u * (unsigned int)i) * 8;
+            if (x < left || x >= left + width || y < top || y >= top + height) continue;
+            menu_mark(s, 0);
+            *menu_var(s, s->menu.depth) = (uint8_t)file8(f, m + 16u + 4u * (unsigned int)i);
+            menu_mark(s, 1);
+            break;
+        }
+        if (i == n) return;
+    } else if (s->wait == WAIT_CHOICE && s->choiceKind == 0) {
+        if (x >= LEFT && x < RIGHT && y >= NEW_TOP && y < BOTTOM) s->pointed = y >= LOAD_TOP;
+        return;
+    } else if (s->wait == WAIT_CHOICE) {
+        for (i = 0; i < 7; ++i) {
+            int box[4];
+            if (object_box(s, toPlace[toDungeon[i]] - 1, box) &&
+                x >= box[0] && x < box[2] && y >= box[1] && y < box[3]) {
+                s->pointed = i;
+                break;
+            }
+        }
+        return;
+    }
+    /* RUN leaves the opening; a menu would not know it. */
+    s->click = THERON_DM1_BUTTON_I | (s->wait == WAIT_MENU ? 0u : THERON_DM1_BUTTON_RUN);
+    s->clickFrames = 4;
 }
 
 int theron_dm1_shell_menu_open(const TheronDm1Shell* s) {

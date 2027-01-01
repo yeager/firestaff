@@ -76041,6 +76041,20 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_dm1_shell_jp COMMAND test_theron_dm1_shell_jp)
     set_tests_properties(theron_dm1_shell_jp PROPERTIES
         LABELS "theron;native;real_data" SKIP_RETURN_CODE 77)
+
+    add_executable(test_theron_dm1_shell_pointer tests/test_theron_dm1_shell_pointer.c)
+    target_link_libraries(test_theron_dm1_shell_pointer PRIVATE firestaff_theron firestaff_m12)
+    if(MSVC)
+        target_compile_options(test_theron_dm1_shell_pointer PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_dm1_shell_pointer PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME theron_dm1_shell_pointer_us
+        COMMAND test_theron_dm1_shell_pointer FIRESTAFF_THERON_US_TRACK02)
+    add_test(NAME theron_dm1_shell_pointer_jp
+        COMMAND test_theron_dm1_shell_pointer FIRESTAFF_THERON_TRACK02_JP_RAW)
+    set_tests_properties(theron_dm1_shell_pointer_us theron_dm1_shell_pointer_jp PROPERTIES
+        LABELS "theron;native;real_data" SKIP_RETURN_CODE 77)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)

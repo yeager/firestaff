@@ -243,6 +243,8 @@ static int m11_theron_campaign_game_won(M11_GameViewState* state);
 static int m11_theron_campaign_party_dead(M11_GameViewState* state);
 static M11_GameInputResult m11_theron_campaign_input(M11_GameViewState* state,
                                                      M12_MenuInput input);
+static M11_GameInputResult m11_theron_campaign_click(M11_GameViewState* state,
+                                                     int x, int y);
 static M11_GameInputResult m11_theron_campaign_advance(M11_GameViewState* state,
                                                        uint32_t elapsedMs);
 #include "vga_palette_pc34_compat.h"
@@ -60879,7 +60881,7 @@ M11_GameInputResult M11_GameView_HandlePointer(M11_GameViewState* state,
                                                int primaryButton) {
     if (m11_theron_campaign_in_shell(state))
         return primaryButton
-            ? m11_theron_campaign_input(state, M12_MENU_INPUT_ACCEPT)
+            ? m11_theron_campaign_click(state, x, y)
             : M11_GAME_INPUT_IGNORED;
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         dm2_v1_runtime_all_heroes_defeated() && !state->dm2DosFatalMenuActive)
@@ -64715,8 +64717,8 @@ static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, i
 {
     M11_GameInputResult result;
     if (m11_theron_campaign_in_shell(state))
-        return (buttonMask & 1)
-            ? m11_theron_campaign_input(state, M12_MENU_INPUT_ACCEPT)
+        return (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)
+            ? m11_theron_campaign_click(state, x, y)
             : M11_GAME_INPUT_IGNORED;
     if (state && state->active && state->csbLossPhase)
         return m11_csb_loss_input(state, 0, 0, x, y, buttonMask);

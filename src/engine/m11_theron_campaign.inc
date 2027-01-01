@@ -820,6 +820,13 @@ static M11_GameInputResult m11_theron_campaign_input(M11_GameViewState* state,
     return M11_GAME_INPUT_IGNORED;
 }
 
+static M11_GameInputResult m11_theron_campaign_click(M11_GameViewState* state,
+                                                     int x, int y)
+{
+    theron_dm1_shell_point(m11_theron_campaign(state)->shell, x, y);
+    return M11_GAME_INPUT_IGNORED;
+}
+
 /* One host tick.  In the scenes `elapsedMs` milliseconds went by. */
 static M11_GameInputResult m11_theron_campaign_advance(M11_GameViewState* state,
                                                        uint32_t elapsedMs)

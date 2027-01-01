@@ -94,7 +94,10 @@ in both programs, for a skeleton, the spell caster and the dragon.
 The real program was started on a virtual screen and driven by mouse clicks and
 key presses: the start menu, New Game, walking with the arrows on the screen and
 on the keyboard, a hero from his mirror, the pause, F10, a saved game, the map,
-the next dungeon and Modern. Only the first rooms were played this way. It showed
+the next dungeon and Modern. Only the first rooms were
+played this way; random clicks and keys in a later dungeon went on for four
+minutes in each of the American edition, the same in Modern and the Japanese
+edition, without a stop or a crash. It showed
 and fixed these:
 
 - The start menu searches for every game at once, and that search never looked
@@ -102,6 +105,10 @@ and fixed these:
   (`Dungeon-Master-Therons-Quest_TurboGrafx-CD_EN.zip`). The game was reported as
   missing and could be started only with `--game theron`. The same disc image is
   now also found unpacked (`.ccd`, `.img`, `.sub`), with its music.
+- The title, the list of files and the map of dungeons did not answer the mouse
+  at all. A click now takes the line or the sign it points at, and does nothing
+  beside them (`theron_dm1_shell_point`). The original has no pointer, so this is
+  Firestaff's own; buttons and keys work as before.
 - In the F10 panel a click landed one row too low, because Theron's pointer map
   for the dungeon screen was used for the panel too.
 - In the F10 panel an arrow key that was held for a moment counted twice, in

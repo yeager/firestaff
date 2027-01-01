@@ -1885,6 +1885,17 @@ static int m11_map_window_pointer_to_game_source(
                                            &framebufferX, &framebufferY)) {
         return 0;
     }
+    {
+        /* Theron's Quest's scenes fill the output with their own page, in
+         * Modern four times as large. */
+        int pageW, pageH, shownW, shownH;
+        if (M11_GameView_GetTheronCampaignFrame(gameView, NULL, &pageW, &pageH) &&
+            M11_Render_GetContentSize(&shownW, &shownH) && shownW > 0 && shownH > 0) {
+            *outX = framebufferX * pageW / shownW;
+            *outY = framebufferY * pageH / shownH;
+            return 1;
+        }
+    }
     if (m11_nexus_native_title_menu_active(gameView) ||
         m11_nexus_native_frame_presented(gameView)) {
         *outX = framebufferX;

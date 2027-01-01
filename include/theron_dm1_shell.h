@@ -71,6 +71,11 @@ int theron_dm1_shell_slot(const TheronDm1Shell* shell);
 /* 1 while a text menu waits for a choice; button II leaves it. */
 int theron_dm1_shell_menu_open(const TheronDm1Shell* shell);
 
+/* A pointer, which the original does not have: button I at a point of the
+ * 256x224 picture.  A click on a line of a menu, or on a sign of the map,
+ * moves the cursor there and takes it.  A click beside them does nothing. */
+void theron_dm1_shell_point(TheronDm1Shell* shell, int x, int y);
+
 /* CD music.  Take returns a track number to start, 0 to stop, or -1 when
  * nothing changed.  The host reports whether a track is still sounding. */
 int theron_dm1_shell_take_music(TheronDm1Shell* shell);
