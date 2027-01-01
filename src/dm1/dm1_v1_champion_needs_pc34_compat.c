@@ -76,8 +76,11 @@ int DM1_V1_Needs_TimeEffectsPassCountForSource(
     uint32_t game_time, int party_is_resting, DM1_NeedsEditionPolicy policy)
 {
     uint16_t mask;
-    if (policy < DM1_NEEDS_EDITION_LATER || policy > DM1_NEEDS_EDITION_IIGS_G20_G21)
+    if (policy < DM1_NEEDS_EDITION_LATER || policy > DM1_NEEDS_EDITION_THERON)
         return 0;
+    /* Theron's Quest, file offset 0xB4 of every dungeon: twice as often. */
+    if (policy == DM1_NEEDS_EDITION_THERON)
+        return ((uint16_t)game_time & (party_is_resting ? 7u : 31u)) == 0u;
     /* GAMELOOP.C:131-143 MEDIA002/240/388. */
     mask = party_is_resting && policy != DM1_NEEDS_EDITION_EARLY_ATARI ? 15u : 63u;
     if (((uint16_t)game_time & mask) != 0u) return 0;
@@ -341,9 +344,11 @@ void dm1_needs_apply_time_effects_with_policy(
                              + ((gt & 0x0040) << 2)) >> 2);
 
     int wiz_priest_level = champ->wizard_skill_level + champ->priest_skill_level;
+    /* F0331 in Theron's Quest is at file offset 0xD8EF of every dungeon. */
+    int theron = policy == DM1_NEEDS_EDITION_THERON;
 
     if (champ->current_mana < champ->max_mana &&
-        time_criteria < (unsigned)(champ->wisdom_current + wiz_priest_level)) {
+        time_criteria < (unsigned)(champ->wisdom_current + wiz_priest_level + theron)) {
         /* CHAMPION.C:2336-2351 MEDIA002 spends one stamina cost for
          * (MaxMana>>6)+1; MEDIA240 scales cost by its larger mana gain. */
         int early = policy == DM1_NEEDS_EDITION_EARLY_ATARI;
@@ -352,6 +357,8 @@ void dm1_needs_apply_time_effects_with_policy(
         mana_gain++;
         int stamina_cost = max_value(7, 16 - wiz_priest_level);
         if (!early) stamina_cost *= mana_gain;
+        /* 0xD9B1: one byte, at most 7, whatever the gain. */
+        if (theron) stamina_cost = min_value(7, (16 - wiz_priest_level) & 0xFF);
         /* Apply stamina cost (may cause damage) */
         int mana_damage = dm1_needs_decrement_stamina(&cur_stamina, max_stamina,
                                                        (int16_t)stamina_cost);
@@ -365,6 +372,14 @@ void dm1_needs_apply_time_effects_with_policy(
         out->mana_delta = (int16_t)actual_mana;
     } else if (champ->current_mana > champ->max_mana) {
         out->mana_delta = -1;
+    }
+    if (theron) {
+        /* 0xD9EA: only the low bytes are compared before the excess is taken
+         * away, so a hero with 256 mana or more can lose one here. */
+        int mana = champ->current_mana +
+            (out->mana_delta > 0 ? out->mana_delta : 0);
+        if ((champ->max_mana & 0xFF) < (mana & 0xFF)) --mana;
+        out->mana_delta = (int16_t)(mana - champ->current_mana);
     }
 
     /*
@@ -381,6 +396,8 @@ void dm1_needs_apply_time_effects_with_policy(
 
     int stamina_loss = 0;
     int stamina_amount = dm1_needs_compute_stamina_amount(max_stamina);
+    /* 0xDA50: below 256 the byte wraps, and 255 is bounded to 6. */
+    if (theron && max_stamina < 256) stamina_amount = 6;
 
     /* CHAMPION.C:2370-2384 keeps both early resting gain and delays. */
     int early = policy == DM1_NEEDS_EDITION_EARLY_ATARI;
@@ -392,9 +409,9 @@ void dm1_needs_apply_time_effects_with_policy(
     /* CHAMPION.C F0331:2370-2384 assigns the difference to the
      * unsigned 16-bit AL1008_ui_Delay before comparing thresholds. */
     uint16_t delay = (uint16_t)(ctx->game_time - ctx->last_movement_time);
-    if (delay > (early ? 100u : 80u)) {
+    if (delay > (early ? 100u : theron ? 79u : 80u)) {
         stamina_amount++;
-        if (delay > (early ? 500u : 250u)) stamina_amount++;
+        if (delay > (early ? 500u : theron ? 255u : 250u)) stamina_amount++;
     }
 
     do {
@@ -427,7 +444,10 @@ void dm1_needs_apply_time_effects_with_policy(
             }
             water -= stamina_above_half ? 1 : (cycle_count >> 2);
         }
-    } while (--cycle_count && ((cur_stamina - stamina_loss) < max_stamina));
+    /* 0xDB1F compares without sign: below zero also ends the loop. */
+    } while (--cycle_count && (theron
+        ? (uint16_t)(cur_stamina - stamina_loss) < (uint16_t)max_stamina
+        : (cur_stamina - stamina_loss) < max_stamina));
 
     /* Apply net stamina change */
     int stam_damage = dm1_needs_decrement_stamina(&cur_stamina, max_stamina,

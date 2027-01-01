@@ -226,7 +226,9 @@ int F0733b_COMBAT_GetChampionWoundDefenseRng_Compat(
     /* ReDMCSB CHAMPION.C F0313 lines 1364-1366 subtracts
      * 8 + M004_RANDOM(4) for an already-wounded target slot. */
     if ((champ->wounds & (1 << woundSlotIndex)) != 0) {
-        adjusted -= 8 + F0732_COMBAT_RngRandom_Compat(rng, 4);
+        int penalty = 8 + F0732_COMBAT_RngRandom_Compat(rng, 4);
+        /* Theron's Quest (0x54FF) subtracts the low byte from itself. */
+        adjusted -= champ->theronRules ? (adjusted & 0xFF) : penalty;
         rngCalls++;
     }
 
@@ -235,7 +237,7 @@ int F0733b_COMBAT_GetChampionWoundDefenseRng_Compat(
     if (champ->isResting) {
         adjusted >>= 1;
     }
-    adjusted >>= 1;
+    if (!champ->theronRules) adjusted >>= 1;
     if (adjusted < 0) {
         adjusted = 0;
     } else if (adjusted > 100) {
@@ -1013,12 +1015,40 @@ int F0735_COMBAT_ResolveChampionMeleeWithStrength_Compat(
         strengthContext, out);
 }
 
+static int combat_theron_add(int strength, int step)
+{
+    step &= 0xFF;
+    if (step < 0x80) return strength + step > 0xFF ? 100 : strength + step;
+    strength = (strength + step) & 0xFF;
+    return strength < 0x80 ? strength : 0;
+}
+
+int DM1_TheronStrengthRoll_Compat(struct RngState_Compat* rng)
+{
+    /* 0x4667 ends with an addition of 0xC3, and 0x532C adds without clearing
+     * its carry. */
+    int roll = F0732_COMBAT_RngRandom_Compat(rng, 256);
+    return (roll & 15) + (roll < 0xC3);
+}
+
+int DM1_TheronHandStrength_Compat(int strengthPlusRandom, int maximumLoad,
+    int objectWeight)
+{
+    int strength = strengthPlusRandom & 0xFF;
+    int weight = objectWeight & 0xFF;
+    int sixteenth = (maximumLoad >> 4) & 0xFF;
+    int threshold = (sixteenth + (((sixteenth - 12) & 0xFF) >> 1)) & 0xFF;
+    return combat_theron_add(strength, weight <= sixteenth ? weight - 12 :
+        weight <= threshold ? (weight - sixteenth) >> 1 : (weight - threshold) << 1);
+}
+
 /* I34E FIRES F0311 image E170..E1F9; F0230 calls it at 278D before
  * threshold RANDOM32 at 2795. All inputs are ephemeral actual source data.
  * Do not make a read-only champion snapshot consume these three samples. */
 static int combat_f0311_dexterity_source(
     const DM1F0230DexteritySourceInputPc34_Compat* source,
-    struct RngState_Compat* rng, int* outDexterity, int clampMinimum)
+    struct RngState_Compat* rng, int* outDexterity, int clampMinimum,
+    int theronRules)
 {
     int dexterity, high, low;
     int32_t penalty;
@@ -1037,7 +1067,7 @@ static int combat_f0311_dexterity_source(
     if (source->resting) dexterity >>= 1;
     high = 100 - F0732_COMBAT_RngRandom_Compat(rng, 8);
     low = 1 + F0732_COMBAT_RngRandom_Compat(rng, 8);
-    dexterity >>= 1;
+    if (!theronRules) dexterity >>= 1;
     if (dexterity < low) dexterity = low;
     if (dexterity > high) dexterity = high;
     *outDexterity = dexterity;
@@ -1049,14 +1079,14 @@ int F0311_COMBAT_GetDexterityForAtariF20Source_Compat(
     const DM1F0230DexteritySourceInputPc34_Compat* source,
     struct RngState_Compat* rng, int* outDexterity)
 {
-    return combat_f0311_dexterity_source(source, rng, outDexterity, 0);
+    return combat_f0311_dexterity_source(source, rng, outDexterity, 0, 0);
 }
 
 int F0311_COMBAT_GetDexterityForI34ESource_Compat(
     const DM1F0230DexteritySourceInputPc34_Compat* source,
     struct RngState_Compat* rng, int* outDexterity)
 {
-    return combat_f0311_dexterity_source(source,rng,outDexterity,1);
+    return combat_f0311_dexterity_source(source,rng,outDexterity,1,0);
 }
 /* Exact source primitive with an optional receipt of ACTUAL RNG calls.
  * Exported F0193 ABI below retains the same inputs/output and source order. */
@@ -1133,6 +1163,9 @@ static int combat_resolve_creature_melee(
     int luckyRngCalls;
     int defenderEscapes;
     int shouldAttemptDamage;
+    /* Theron's Quest, file offset 0x8D22: one-byte arithmetic, the map's
+     * difficulty is not doubled, and dexterity 255 is nothing special. */
+    int theron = i34Source == 4;
 
     if (out == 0) {
         return 0;
@@ -1164,18 +1197,23 @@ static int combat_resolve_creature_melee(
      * random-4 and F0308 luck call occur only after the dexterity comparison
      * failed, preserving the original left-to-right RNG order. */
     defenderEscapes = 0;
-    shouldAttemptDamage = defender->isResting || attacker->dexterity == 255;
+    shouldAttemptDamage = defender->isResting ||
+        (attacker->dexterity == 255 && !theron);
     if (!shouldAttemptDamage) {
         int dexterity = defender->dexterity;
         if (dexteritySource) {
             if (!combat_f0311_dexterity_source(dexteritySource, rng, &dexterity,
-                    i34Source == 1 || i34Source == 2)) return 0;
+                    i34Source == 1 || i34Source == 2, theron)) return 0;
             out->rngCallCount += 3;
         }
         rand1 = F0732_COMBAT_RngRandom_Compat(rng, 32);
         out->rngCallCount++;
         out->rawAttackRoll = rand1;
-        if (i34Source != 0) {
+        if (theron) {
+            dexFails = dexterity < ((rand1 + attacker->dexterity +
+                (attacker->doubledMapDifficulty >> 1) +
+                attacker->creatureDifficulty - 16) & 0xFF);
+        } else if (i34Source != 0) {
             /* Every build with 16-bit int (Atari ST, Amiga, PC) compares
              * F0311's unsigned result, and so the whole sum, unsigned. FM
              * Towns has 32-bit int.
@@ -1244,6 +1282,7 @@ static int combat_resolve_creature_melee(
         out->rngCallCount++;
         atk = (rnd16 + attacker->attack + attacker->doubledMapDifficulty)
             - (defender->skillLevelParry << 1);
+        if (theron) atk = (atk - (attacker->doubledMapDifficulty >> 1)) & 0xFF;
 
         if (atk <= 1) {
             r2 = F0732_COMBAT_RngRandom_Compat(rng, 2);
@@ -1263,9 +1302,11 @@ static int combat_resolve_creature_melee(
         add2 = F0732_COMBAT_RngRandom_Compat(rng, 4);
         out->rngCallCount++;
         atk += add1 + add2;
+        if (theron) atk &= 0xFF;
         add1 = F0732_COMBAT_RngRandom_Compat(rng, atk > 0 ? atk : 1);
         out->rngCallCount++;
         atk += add1;
+        if (theron) atk &= 0xFF;
         atk >>= 2;
         atk += F0732_COMBAT_RngRandom_Compat(rng, 4) + 1;
         out->rngCallCount++;
@@ -1401,6 +1442,7 @@ int F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
     if (!resolveDamage || !postlude || !dexteritySource) return 0;
     return combat_resolve_creature_melee(attacker, defender, rng, out,
         resolveDamage, context, postlude, dexteritySource,
+        edition == DM1_MELEE_EDITION_THERON ? 4 :
         edition == DM1_MELEE_EDITION_ATARI_AMIGA2 ? 3 : 0);
 }
 

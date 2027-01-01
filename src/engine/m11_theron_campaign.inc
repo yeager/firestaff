@@ -89,6 +89,39 @@ static int m11_theron_campaign_in_shell(const M11_GameViewState* state)
     return c && c->phase == M11_THERON_PHASE_SHELL;
 }
 
+/* Theron's Quest keeps Dungeon Master's rule tables in every dungeon block. All
+ * seven blocks of both editions agree, and differ from DM1 in what follows.
+ * Offsets are those of dungeon 1. */
+
+/* 0x1CCB7, MENU.C G0485: the two dearest of the fourth runes cost 5 and 6,
+ * not 6 and 7 (times the power rune's multiplier over 8). */
+static int m11_theron_campaign_rune_cost(const M11_GameViewState* state, int step,
+    int symbol, int manaCost)
+{
+    if (!m11_theron_campaign(state) || step != 3 || symbol < 4) return manaCost;
+    return ((symbol + 1) * (8 + 4 * (state->spellBuffer.runes[0] - 96))) >> 3;
+}
+
+/* 0x1CCD5, MENU.C G0487: 22 spells. Magic Footprints, Thieve's Eye and
+ * ZO KATH RA are not among them. */
+static int m11_theron_campaign_lacks_spell(const M11_GameViewState* state,
+    const struct SpellDefinition_Compat* spell)
+{
+    return m11_theron_campaign(state) && spell->kind == C3_SPELL_KIND_OTHER_COMPAT &&
+           (spell->type == C6_SPELL_TYPE_OTHER_FOOTPRINTS_COMPAT ||
+            spell->type == C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT ||
+            spell->type == C7_SPELL_TYPE_OTHER_ZOKATHRA_COMPAT);
+}
+
+/* 0x1CD43, MENU.C G0489: the Conduit has no WINDOW. */
+static void m11_theron_campaign_action_set(const M11_GameViewState* state,
+    unsigned int setIndex, DM1_V1_ActionSetPc34* set)
+{
+    if (!m11_theron_campaign(state) || setIndex != 33u) return;
+    set->actionIndices[2] = DM1_V1_ACTION_NONE_PC34;
+    set->actionProperties[1] = 0;
+}
+
 /* Squares from the party at which a sound falls silent; 0 for other games. */
 static int m11_theron_campaign_sound_reach(const M11_GameViewState* state, int soundIndex)
 {
@@ -670,6 +703,7 @@ static int m11_theron_campaign_enter(M11_GameViewState* state, int dungeon)
 static void m11_theron_campaign_bind_creatures(M11_GameViewState* state,
                                                const M11_TheronCampaign* c)
 {
+    DM1_BindMeleeEdition_Compat(&state->world, DM1_MELEE_EDITION_THERON);
     if (!c->screenReady) return;
     memcpy(state->world.editionCreatureRanges, c->screen.creatureRanges,
            sizeof(state->world.editionCreatureRanges));

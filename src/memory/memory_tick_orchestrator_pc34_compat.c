@@ -3021,6 +3021,26 @@ static int orch_decrease_torches_light_power_f0338_compat(
     return receipt.changedCount;
 }
 
+/* F0337 in Theron's Quest, file offset 0x41CD of every dungeon. Torches are
+ * averaged from the weakest of the four strongest upwards; magic counts in
+ * power steps and goes through its own table. */
+static int orch_theron_light_palette_compat(const int sortedTorches[8],
+    int magic, int* outLevel)
+{
+    static const unsigned char steps[14] = {0,0,0,1,2,3,4,6,6,6,7,7,8,8};
+    static const unsigned char palettes[9] = {5,4,4,3,2,2,1,1,0};
+    int level = sortedTorches[3];
+    level = (sortedTorches[2] + level) >> 1;
+    level = (sortedTorches[1] + level) >> 1;
+    level = (sortedTorches[0] + 1 + level) >> 1;
+    if (magic < 0) level -= steps[magic < -13 ? 13 : -magic];
+    else level += steps[magic > 13 ? 13 : magic];
+    if (level < 0) level = 0;
+    if (level > 8) level = 8;
+    *outLevel = level;
+    return palettes[level];
+}
+
 int F0890b_ORCH_ComputeDungeonViewLight_Compat(
     const struct GameWorld_Compat* world,
     struct DungeonViewLight_Compat* outLight)
@@ -3080,6 +3100,14 @@ int F0890b_ORCH_ComputeDungeonViewLight_Compat(
                 outLight->torchLightPower[i] = tmp;
             }
         }
+    }
+
+    if (world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON) {
+        outLight->paletteIndex = orch_theron_light_palette_compat(
+            outLight->torchLightPower, world->magic.magicalLightAmount,
+            &outLight->totalLightAmount);
+        outLight->refreshPaletteRequested = 1;
+        return 1;
     }
 
     for (i = 0; i < 5; i++) {
@@ -3799,12 +3827,16 @@ static int orch_f0312_hand_strength_from_raw_compat(
             strength -= (objectWeight - loadThreshold) << 1;
         }
     }
+    if (world && world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON)
+        strength = DM1_TheronHandStrength_Compat(rawStrength, maxLoad,
+            objectWeight);
     strength = orch_f0312_stamina_adjusted_value_compat(
         world, champion, strength);
     if ((champion->wounds & (1u << handWoundIndex)) != 0) {
         strength >>= 1;
     }
-    strength >>= 1;
+    if (!world || world->dm1MeleeEdition != DM1_MELEE_EDITION_THERON)
+        strength >>= 1;
     if (strength < 0) return 0;
     if (strength > 100) return 100;
     return strength;
@@ -4040,6 +4072,7 @@ int F0322_ORCH_BuildDefenderSnapshot_Compat(
             .statistics[LIFECYCLE_STAT_LUCK];
         int legacy = world->dm1MeleeEdition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
             world->dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS ||
+            world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON ||
             world->pc34F0306FirstOperandFirst != 0;
         int current = luck[LIFECYCLE_STAT_CURRENT];
         int minimum = luck[LIFECYCLE_STAT_MINIMUM];
@@ -4049,6 +4082,8 @@ int F0322_ORCH_BuildDefenderSnapshot_Compat(
         outChampion->statisticLuckMax = !legacy && maximum >= 128 ? maximum - 256 : maximum;
         outChampion->useLegacyF0308LuckRange = legacy;
     }
+    outChampion->theronRules =
+        world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON;
     outChampion->wounds = champion->wounds;
     orch_fill_defender_wound_defense_baseline_compat(
         world, champion, attackType == COMBAT_ATTACK_SHARP, outChampion);
@@ -4103,7 +4138,8 @@ static int orch_f0313_wound_defense_source_compat(
                 &defense, &shield, &weight)) return 0;
         if (shield) {
             int rawStrength = (int)champion->attributes[CHAMPION_ATTR_STRENGTH] +
-                F0732_COMBAT_RngRandom_Compat(rng, 16);
+                (defender->theronRules ? DM1_TheronStrengthRoll_Compat(rng)
+                 : F0732_COMBAT_RngRandom_Compat(rng, 16));
             int strength;
             ++*rngCalls;
             strength = orch_f0312_hand_strength_from_raw_compat(world,
@@ -4215,6 +4251,7 @@ static int orch_resolve_champion_damage_f0321_source_compat(
             /* CHAMPION.C F0321:1888-1892 gates Ninja on MEDIA720.
              * Atari DM1 and Apple IIGS predate that addition. */
             if (!world->iigsCreatureProfileBound &&
+                world->dm1MeleeEdition != DM1_MELEE_EDITION_THERON &&
                 !world->pc34PreserveMegamaxF0307Bug)
                 defense += F0888_ORCH_GetChampionF0303SkillLevel_Compat(
                     world, championIndex, DM1_SKILL_IDX_NINJA);
@@ -8060,7 +8097,10 @@ static int orch_cmd_attack_f0407_closed_door_compat(
         result->closedDoorMelee.championIndex = input->commandArg1;
         result->closedDoorMelee.actionIndex = actionIndex;
         result->closedDoorMelee.doorThingIndex = doorIndex;
-        result->closedDoorMelee.disabledTicks = doorPlan.disabledTicksOverride;
+        result->closedDoorMelee.disabledTicks =
+            world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON
+                ? dm1_v1_action_disabled_ticks_f0407_pc34(actionIndex)
+                : doorPlan.disabledTicksOverride;
     }
 
 
@@ -8070,7 +8110,9 @@ static int orch_cmd_attack_f0407_closed_door_compat(
     memset(&destructionIn, 0, sizeof(destructionIn));
     memset(&destructionPlan, 0, sizeof(destructionPlan));
     destructionIn.closedDoorState = 1;
-    destructionIn.meleeDestructible = door->meleeDestructible;
+    /* Theron's Quest: blows make the two sounds and never break a door. */
+    destructionIn.meleeDestructible = door->meleeDestructible &&
+        world->dm1MeleeEdition != DM1_MELEE_EDITION_THERON;
     destructionIn.attack = attack;
     destructionIn.defense = orch_cmd_attack_door_defense_pc34_compat(world, door);
     destructionIn.destructionDelayTicks = doorPlan.destructionDelayTicks;
@@ -19070,7 +19112,20 @@ static int orch_cmd_attack_apply_f0190_fear_compat(
         return 0;
     }
 
-    if (nativeMeleePc34) {
+    if (world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON) {
+        /* File offset 0xF31D of every dungeon: the creature's type stands
+         * where GROUP.C F0190:883-889 has its resistance to fear. */
+        if (DM1_FEAR_RESISTANCE(rollPlan.fearContext.creatureInfo.properties) !=
+                DM1_IMMUNE_TO_FEAR) {
+            int courage = rollPlan.fearContext.creatureType +
+                rollPlan.originalGroupCount - 1;
+            if (F0732_COMBAT_RngRandom_Compat(&world->masterRng, 16) + 1 >= courage) {
+                shouldFlee = 1;
+                fleeDelay = F0732_COMBAT_RngRandom_Compat(&world->masterRng,
+                    100 - (courage << 2)) + 20;
+            }
+        }
+    } else if (nativeMeleePc34) {
         if (!dm1_v1_melee_f0190_fear_for_source_pc34(
                 &rollPlan.fearContext, rollPlan.originalGroupCount,
                 &world->masterRng, &shouldFlee, &fleeDelay)) return 0;
@@ -22354,7 +22409,8 @@ static int orch_apply_f0207_creature_attack_compat(
             const struct ChampionState_Compat* champion =
                 &world->party.champions[targetChampion];
             DM1F0230DexteritySourceInputPc34_Compat dexteritySource = {0};
-            if (!defender.isResting && attacker.dexterity != 255) {
+            if (!defender.isResting && (attacker.dexterity != 255 ||
+                world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON)) {
                 dexteritySource.currentDexterity = champion->attributes[CHAMPION_ATTR_DEXTERITY];
                 dexteritySource.load = champion->load;
                 dexteritySource.maximumLoad = F0309_CHAMPION_GetMaximumLoadForSource_Compat(
@@ -24448,6 +24504,41 @@ static int movement_command_disabled_redmcsb_compat(
     return 0;
 }
 
+/* F0412 in Theron's Quest, file offset 0x645E of every dungeon: light in power
+ * steps, and its own durations. */
+static void orch_theron_spell_effect_compat(struct SpellEffect_Compat* effect,
+    int championIndex, int fireShieldDefense)
+{
+    int power = (effect->powerOrdinal + 1) << 2, light = 0;
+    if (effect->spellKind != C3_SPELL_KIND_OTHER_COMPAT) return;
+    switch (effect->spellType) {
+    case C0_SPELL_TYPE_OTHER_LIGHT_COMPAT:
+        light = (power >> 1) + 1;
+        effect->durationTicks = 10000 + (power - 8) * 512;
+        break;
+    case C5_SPELL_TYPE_OTHER_MAGIC_TORCH_COMPAT:
+        light = (power >> 2) + 1;
+        effect->durationTicks = 2000 + (((power - 3) >> 1) << 8);
+        break;
+    case C1_SPELL_TYPE_OTHER_DARKNESS_COMPAT:
+        light = -(power >> 2);
+        effect->durationTicks = 40;
+        break;
+    case C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT:
+        effect->durationTicks = 10260 + 256 * championIndex;
+        return;
+    case C8_SPELL_TYPE_OTHER_FIRESHIELD_COMPAT:
+        effect->durationTicks = power * power;
+        effect->magicStateDelta[1] =
+            (power * power >> 5) >> (fireShieldDefense > 50 ? 2 : 0);
+        return;
+    default:
+        return;
+    }
+    effect->magicStateDelta[3] = light;
+    effect->followupEventAux0 = -light;
+}
+
 static int orch_resolve_cmd_melee_runtime_compat(
     struct GameWorld_Compat* world, int nativeMeleePc34, int championIndex,
     const DM1_WeaponInfo* weapon, int hasWeapon,
@@ -25487,7 +25578,12 @@ cmd_attack_legacy_marker:
                 int successful;
                 if(effect.durationTicks<0 || effect.durationTicks>65535 ||
                    !DM1_PC34_C77C78CreateShield(world,champIdx,0,(uint16_t)effect.durationTicks,0,&successful))return 0;
-            }else F0760_MAGIC_ApplyStateDelta_Compat(&effect,&world->magic);
+            }else {
+                if (world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON)
+                    orch_theron_spell_effect_compat(&effect, champIdx,
+                        world->magic.fireShieldDefense);
+                F0760_MAGIC_ApplyStateDelta_Compat(&effect,&world->magic);
+            }
             if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
                 effect.followupEventKind==TIMELINE_EVENT_MAGIC_LIGHT_DECAY) {
                 unsigned amount=(unsigned)world->magic.magicalLightAmount&65535u;
@@ -26227,6 +26323,8 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             if (F0864_RUNTIME_HandleLightDecay_Compat(ev.aux0, world->gameTick,
                                                       world->partyMapIndex, &lr)) {
                 int newAmt;
+                if (world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON)
+                    lr.magicalLightAmountDelta = ev.aux0 < 0 ? -1 : ev.aux0 > 0;
                 F0867_RUNTIME_ComputeTotalLightAmount_Compat(
                     world->magic.magicalLightAmount, lr.magicalLightAmountDelta, &newAmt);
                 world->magic.magicalLightAmount = newAmt;

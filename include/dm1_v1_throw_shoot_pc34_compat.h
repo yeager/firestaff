@@ -394,6 +394,7 @@ typedef struct {
     int partyDirection;
     int throwSide;
     int f0306FirstOperandFirst;
+    int theronRules; /* DM1_TheronHandStrength_Compat */
 } DM1_ThrowF0328ProjectileInputPc34;
 
 typedef struct {

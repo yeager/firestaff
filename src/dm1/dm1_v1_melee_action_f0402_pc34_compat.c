@@ -1774,7 +1774,8 @@ static int dm1_v1_melee_champion_is_lucky_f0308_pc34(
 static int melee_source_media009(const DM1_MeleeNativeSourceInputPc34* source)
 {
     return source->edition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
-        source->edition == DM1_MELEE_EDITION_FMTOWNS;
+        source->edition == DM1_MELEE_EDITION_FMTOWNS ||
+        source->edition == DM1_MELEE_EDITION_THERON;
 }
 
 static int melee_lucky_for_source_pc34(
@@ -2209,6 +2210,8 @@ static int melee_resolve_damage_internal(
     int d1;
     int d2;
     int skillRoll;
+    /* Theron's Quest, file offset 0x8EB6 of every dungeon. */
+    int theron = source && source->edition == DM1_MELEE_EDITION_THERON;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
     out->outcome = COMBAT_OUTCOME_MISS;
@@ -2255,7 +2258,7 @@ static int melee_resolve_damage_internal(
             if (source->resting) dexterity >>= 1;
             high = 100 - F0732_COMBAT_RngRandom_Compat(rng, 8);
             low = 1 + F0732_COMBAT_RngRandom_Compat(rng, 8);
-            dexterity >>= 1;
+            if (!theron) dexterity >>= 1;
             if (dexterity < low) dexterity = low;
             if (dexterity > high) dexterity = high;
             out->rngCallCount += 3;
@@ -2268,7 +2271,8 @@ static int melee_resolve_damage_internal(
             dexThreshold += source->paletteIndex << 1;
         /* PC34 FIRES image29EE CMP/29F0 JA: unsigned WORD comparison.
          * A negative threshold wraps; legacy int snapshots keep old policy. */
-        dexOk = source && source->edition != DM1_MELEE_EDITION_FMTOWNS ? ((uint16_t)dexterity > (uint16_t)dexThreshold)
+        if (theron) dexThreshold = ((dexThreshold + 16) & 0xFF) - 16;
+        dexOk = source && !theron && source->edition != DM1_MELEE_EDITION_FMTOWNS ? ((uint16_t)dexterity > (uint16_t)dexThreshold)
                        : dexterity > dexThreshold;
     }
 
@@ -2306,7 +2310,8 @@ static int melee_resolve_damage_internal(
         DM1_MeleeF0312StrengthPlanPc34 plan;
         int value;
         /* F0312 only after successful hit gate (actual image2A1E). */
-        strength.random16 = F0732_COMBAT_RngRandom_Compat(rng, 16);
+        strength.random16 = theron ? DM1_TheronStrengthRoll_Compat(rng)
+            : F0732_COMBAT_RngRandom_Compat(rng, 16);
         out->rngCallCount++;
         strength.maximumLoad = source->maximumLoad;
         /* F0140 weight applies to every held object, not just C05 weapons.
@@ -2320,9 +2325,12 @@ static int melee_resolve_damage_internal(
         if (!dm1_v1_melee_strength_plan_f0312_pc34(&strength, &plan)) return 0;
         value = F0306_CHAMPION_GetStaminaAdjustedValueForSource_Compat(
             strength.currentStamina, strength.maximumStamina >> 1,
-            plan.strengthBeforeStamina, source->firstOperandFirst);
+            theron ? DM1_TheronHandStrength_Compat(
+                strength.random16 + strength.championStrength,
+                strength.maximumLoad, strength.objectWeight)
+                : plan.strengthBeforeStamina, source->firstOperandFirst);
         if (strength.actionHandWounded) value >>= 1;
-        value >>= 1;
+        if (!theron) value >>= 1;
         if (value < 0) value = 0;
         if (value > 100) value = 100;
         baseDamage = value;
@@ -2421,7 +2429,7 @@ weak_branch:
     skillRoll = F0732_COMBAT_RngRandom_Compat(rng, 64);
     out->rngCallCount++;
     if (skillRoll < attacker->skillLevelAction) {
-        baseDamage = baseDamage + baseDamage + 10;
+        baseDamage = (theron ? baseDamage : baseDamage + baseDamage) + 10;
     }
     if (baseDamage < 0) baseDamage = 0;
     out->damageApplied = baseDamage;

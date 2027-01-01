@@ -1,5 +1,36 @@
 ## 2026-12-30 — Native input and scene ownership
 
+## 2027-01-01 — the original's own rules for blows, spells, light and rest
+
+Theron's Quest keeps Dungeon Master's rule tables, but its program is eight-bit
+code with changes and faults of its own. All seven dungeon blocks of both
+editions were compared with Firestaff's DM1 tables, and the routines were read
+and called one by one in the development-only reference player. The weapon,
+armour, action, food and potion tables are the same. What follows was different
+and now follows the original (`DM1_MELEE_EDITION_THERON`,
+`DM1_NEEDS_EDITION_THERON`; offsets are in the source):
+
+- Heroes regain health, stamina and mana, and grow hungry, every 32 ticks and
+  every 8 at rest: twice as often as in DM1. Mana costs at most 7 stamina.
+- A spell above the hero's level always fails; in DM1 wisdom can save it.
+- There are 22 spells: no Magic Footprints, Thieve's Eye or ZO KATH RA. The two
+  dearest fourth runes cost less. BLOW HORN, HEAL, CALM and BRANDISH teach
+  nothing, and the Conduit has no WINDOW.
+- Torches and spells light the dungeon by another sum. LIGHT takes no charge,
+  and spells of light, darkness, invisibility and fire shield last otherwise.
+- Blows at a closed door make their two sounds and never break it.
+- A hero's strength, dexterity and protection are not halved. A weapon adds its
+  weight but not its own strength to a blow, a very strong hero with a light
+  weapon can only graze, and a wounded part of the body has no protection.
+- A monster's fear depends on its kind and number, its blow on the map's single
+  difficulty, and a hero's lucky blow adds 10 without doubling.
+
+Checked against the original: strength in 150 of 150 tries, one step of rest or
+hunger in 1,497 of 1,500 (the other three are damage that arrives one tick
+later), and the light at every magical strength and with up to three torches.
+The blow of a monster, a hero's blow, fear, and the wounds were read, not
+measured. `theron_dm1_rules` keeps a sample of the original's numbers.
+
 ## 2027-01-01 — plates, buttons, locks and alcoves against the original
 
 Every floor square with a plate (437), every wall with a button, lock, alcove

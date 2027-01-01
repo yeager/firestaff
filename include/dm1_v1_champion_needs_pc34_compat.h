@@ -77,7 +77,8 @@ typedef struct {
 typedef enum DM1_NeedsEditionPolicy {
     DM1_NEEDS_EDITION_LATER = 0,
     DM1_NEEDS_EDITION_EARLY_ATARI = 1, /* S10EA/S10EB/S11E, MEDIA002 */
-    DM1_NEEDS_EDITION_IIGS_G20_G21 = 2 /* MEDIA388 extra resting pass */
+    DM1_NEEDS_EDITION_IIGS_G20_G21 = 2, /* MEDIA388 extra resting pass */
+    DM1_NEEDS_EDITION_THERON = 3 /* every 32 ticks, 8 at rest; cheap mana */
 } DM1_NeedsEditionPolicy;
 
 /* GAMELOOP.C:131-143: count complete F0331 calls after GameTime++.

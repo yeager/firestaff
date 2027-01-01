@@ -229,6 +229,12 @@ static void m11_theron_campaign_say_failure(M11_GameViewState* state, int reason
 static void m11_theron_campaign_say_coin(M11_GameViewState* state, int heads);
 static void m11_theron_campaign_say_level(M11_GameViewState* state, int hero, int skill);
 static void m11_theron_campaign_say_resurrected(M11_GameViewState* state, int hero);
+static int m11_theron_campaign_rune_cost(const M11_GameViewState* state, int step,
+    int symbol, int manaCost);
+static int m11_theron_campaign_lacks_spell(const M11_GameViewState* state,
+    const struct SpellDefinition_Compat* spell);
+static void m11_theron_campaign_action_set(const M11_GameViewState* state,
+    unsigned int setIndex, DM1_V1_ActionSetPc34* set);
 static int m11_theron_campaign_wants_tick(M11_GameViewState* state);
 static int m11_theron_campaign_sound_reach(const M11_GameViewState* state, int soundIndex);
 static int m11_theron_campaign_game_won(M11_GameViewState* state);
@@ -36919,7 +36925,10 @@ int M11_GameView_EnterRune(M11_GameViewState* state, int symbolIndex) {
         if (!champion->present || !champion->hp.current ||
             !dm1_v1_graphic560_symbol_mana_cost_f0399_pc34(step, symbolIndex,
                 step ? (char)state->spellBuffer.runes[0] : (char)-1, &cost) ||
-            !cost.accepted || champion->mana.current < cost.manaCost) return 0;
+            !cost.accepted) return 0;
+        cost.manaCost = m11_theron_campaign_rune_cost(state, step, symbolIndex,
+            cost.manaCost);
+        if (champion->mana.current < cost.manaCost) return 0;
         champion->mana.current -= cost.manaCost;
         state->spellBuffer.runes[step] = 96 + 6 * step + symbolIndex;
         for (int i = step + 1; i < 4; ++i) state->spellBuffer.runes[i] = 0;
@@ -37863,7 +37872,8 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
     }
 
     /* Look up spell in table */
-    if (!F0752_MAGIC_LookupSpellInTable_Compat(packed, &tableIndex, &spell)) {
+    if (!F0752_MAGIC_LookupSpellInTable_Compat(packed, &tableIndex, &spell) ||
+        m11_theron_campaign_lacks_spell(state, &spell)) {
         if (!m11_apply_dm1_spell_failure_feedback_f0412(
                 state, casterIndex, SPELL_FAILURE_MEANINGLESS_SPELL,
                 -1,
@@ -37969,7 +37979,12 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
     /* Validate the cast */
     memset(&effect, 0, sizeof(effect));
     /* A missing flask has its own non-zero result, C3 (MENU.C F0412:1849). */
-    if (SPELL_CAST_SUCCESS != (m11_is_dm1_source_kind(state->sourceKind)
+    /* Theron's Quest, file offset 0x645E of every dungeon: the practice loop
+     * runs wisdom + 15 times, so a spell above the hero's level never works. */
+    int tooHard = state->world.dm1MeleeEdition == DM1_MELEE_EDITION_THERON &&
+        req.skillLevelForSpell < spell.baseRequiredSkillLevel + spellPowerOrdinal;
+    if (tooHard) failureReason = SPELL_FAILURE_NEEDS_MORE_PRACTICE;
+    if (tooHard || SPELL_CAST_SUCCESS != (m11_is_dm1_source_kind(state->sourceKind)
               ? F0754_MAGIC_ValidatePaidCastRequest_Compat
               : F0754_MAGIC_ValidateCastRequest_Compat)(&req, &spell,
                                                  spellPowerOrdinal,
@@ -38242,11 +38257,19 @@ static void m11_apply_champion_time_effects_pass(
                         ? champ->attributeMaximums[attribute]
                         : champ->attributes[attribute]);
             }
+            if (policy == DM1_NEEDS_EDITION_THERON) {
+                /* 0xDA05: the loop over a hero's twenty skills takes them
+                 * all from the first hero's first skill. */
+                int16_t* first = &state->world.lifecycle.champions[0]
+                    .skills20[0].temporaryExperience;
+                *first = (int16_t)(*first > 20 ? *first - 20 : 0);
+            } else
             (void)F0847_LIFECYCLE_ApplyTemporaryXPDecay_Compat(
                 lifecycleChampion);
             (void)F0846_LIFECYCLE_ApplyStatDriftForSource_Compat(
                 lifecycleChampion, state->world.gameTick, isResting,
-                policy == DM1_NEEDS_EDITION_EARLY_ATARI);
+                policy == DM1_NEEDS_EDITION_EARLY_ATARI ? 1 :
+                policy == DM1_NEEDS_EDITION_THERON ? 2 : 0);
             for (statistic = LIFECYCLE_STAT_STRENGTH;
                  statistic < LIFECYCLE_STAT_COUNT; ++statistic) {
                 int attribute = attributeForStatistic[statistic];
@@ -38279,6 +38302,8 @@ static void m11_apply_champion_time_effects(M11_GameViewState* state)
         strcmp(state->bootAssetMd5, "7eee396993745e8af212f44d75ff6c1a") == 0 ||
         strcmp(state->bootAssetMd5, "5095a13692702235d2e74f6b2b1367a9") == 0) {
         policy = DM1_NEEDS_EDITION_EARLY_ATARI;
+    } else if (state->world.dm1MeleeEdition == DM1_MELEE_EDITION_THERON) {
+        policy = DM1_NEEDS_EDITION_THERON;
     } else if (state->dm1IigsActive &&
                (state->dm1IigsAudioMetadata.program_version == DM1_V1_IIGS_PROGRAM_G20 ||
                 state->dm1IigsAudioMetadata.program_version == DM1_V1_IIGS_PROGRAM_G21)) {
@@ -54942,7 +54967,8 @@ static void m11_iigs_equipment_change(M11_GameViewState* state, int champion,
         if (icon == 12 || icon == 13) {
             raw[3] = (raw[3]&0x3fU)|(factor > 0 ? 0x40U : 0);
             state->world.things->junks[THING_GET_INDEX(thing)].chargeCount = factor > 0 ? 1 : 0;
-            state->world.magic.magicalLightAmount += 12*factor; /* G0039[2] */
+            state->world.magic.magicalLightAmount += (state->world.dm1MeleeEdition ==
+                DM1_MELEE_EDITION_THERON ? 4 : 12)*factor; /* G0039[2] */
         } else if (icon == 10 || icon == 11) {
             raw[3] = (raw[3]&0x3fU)|(factor > 0 ? 0x40U : 0);
             state->world.things->junks[THING_GET_INDEX(thing)].chargeCount = factor > 0 ? 1 : 0;
@@ -86016,6 +86042,7 @@ static int m11_build_action_list_f0383(
         for (i = 0; i < 44u; ++i)
             actionSkills[i] = (unsigned char)
                 dm1_v1_graphic560_action_skill_index_get_pc34((int)i);
+        m11_theron_campaign_action_set(state, setIndex, &actionSet);
     }
     memset(&input, 0, sizeof(input));
     input.actionObjectChargeCountKnown = m11_action_object_charge_count_f0382(
@@ -86821,8 +86848,10 @@ static int m11_action_base_xp_f0407(
 {
     const CSB_V1_BootProfile *profile;
     if (state && (state->world.dm1MeleeEdition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
-                  state->world.dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS)) {
-        /* MENU.C G0497, MEDIA359, and item 560 of the Atari ST files: BLOW
+                  state->world.dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS ||
+                  state->theronCampaign)) {
+        /* MENU.C G0497, MEDIA359, item 560 of the Atari ST files and the
+         * same table in Theron's Quest (file offset 0x1D0B7 of a dungeon): BLOW
          * HORN, HEAL, CALM and BRANDISH teach nothing. SHOOT gives 9 in
          * Atari ST 1.0. */
         if (action_index == 4 || action_index == 36 || action_index == 37 ||
@@ -86950,7 +86979,9 @@ static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* s
             champ->inventory[CHAMPION_SLOT_ACTION_HAND] = thrownThing;
         }
     }
-    rngStrength16 = F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, 16);
+    rngStrength16 = state->world.dm1MeleeEdition == DM1_MELEE_EDITION_THERON
+        ? DM1_TheronStrengthRoll_Compat(&state->world.masterRng)
+        : F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, 16);
     rngKinetic16 = source ? 0 : F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, 16);
     rngAttack32 = source ? 0 : F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, 32);
     throwIn.objectWeight = objectWeight;
@@ -86964,6 +86995,8 @@ static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* s
     throwIn.championCurrentStamina = (int)champ->stamina.current;
     throwIn.championMaximumStamina = (int)champ->stamina.maximum;
     throwIn.f0306FirstOperandFirst = state->world.pc34F0306FirstOperandFirst;
+    throwIn.theronRules =
+        state->world.dm1MeleeEdition == DM1_MELEE_EDITION_THERON;
     /* CHAMPION.C F0312 uses native DEFS.H bit 1 for the action hand.
      * The legacy combat snapshot uses a different bit assignment. */
     throwIn.actionHandWounded =
@@ -91793,6 +91826,12 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
             if (!dm1_v1_action_light_plan_f0407_pc34(&lightPlan) ||
                 !lightPlan.valid) {
                 return 0;
+            }
+            /* Theron's Quest counts light in power steps, and the action
+             * leaves the charge alone. */
+            if (state->world.dm1MeleeEdition == DM1_MELEE_EDITION_THERON) {
+                lightPlan.magicalLightAmountDelta = 2;
+                lightPlan.decrementsActionHandCharges = 0;
             }
             if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
                 CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;

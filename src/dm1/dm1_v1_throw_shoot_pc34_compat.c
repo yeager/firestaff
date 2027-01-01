@@ -257,6 +257,10 @@ int dm1_v1_throw_projectile_plan_f0328_pc34(
         strength += in->weaponStrength;
         strength += in->f0312SkillBonus << 1;
     }
+    if (in->theronRules)
+        strength = DM1_TheronHandStrength_Compat(
+            in->rngStrength16 + in->championStrength, maxLoad,
+            in->objectWeight);
     halfMaximumStamina = in->championMaximumStamina >> 1;
     if (halfMaximumStamina > 0 &&
         in->championCurrentStamina < halfMaximumStamina) {
@@ -273,7 +277,7 @@ int dm1_v1_throw_projectile_plan_f0328_pc34(
     if (in->actionHandWounded) {
         strength >>= 1;
     }
-    strength >>= 1;
+    if (!in->theronRules) strength >>= 1;
     if (strength < 0) strength = 0;
     if (strength > 100) strength = 100;
 

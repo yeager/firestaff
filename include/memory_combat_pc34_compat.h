@@ -165,6 +165,7 @@ struct CombatantChampionSnapshot_Compat {
      * M002_RANDOM(Luck), while MEDIA722 uses M002_RANDOM((uint8_t)Luck << 1).
      * Set from the authenticated CSB media variant; zero keeps PC/I34 rules. */
     int useLegacyF0308LuckRange;
+    int theronRules; /* F0313 keeps the full sum; a wounded part has no defense. */
     /* Live F0303 Ninja level used by F0321 C2 self damage. */
     int skillLevelNinja;
 };
@@ -368,8 +369,20 @@ typedef enum DM1MeleeEdition {
     DM1_MELEE_EDITION_UNKNOWN = 0,
     DM1_MELEE_EDITION_ATARI_AMIGA2, /* MEDIA009: 16-bit int, unsigned Luck */
     DM1_MELEE_EDITION_FMTOWNS,      /* MEDIA488: 32-bit int, unsigned Luck */
-    DM1_MELEE_EDITION_AMIGA36       /* MEDIA722, as PC 3.4 */
+    DM1_MELEE_EDITION_AMIGA36,      /* MEDIA722, as PC 3.4 */
+    DM1_MELEE_EDITION_THERON        /* Theron's Quest: 8-bit arithmetic */
 } DM1MeleeEdition;
+
+/* F0312 in Theron's Quest (file offset 0x5318 of every dungeon), up to the
+ * stamina adjustment. The sum is one byte: a step above 255 gives 100, and a
+ * negative step gives 0 unless the result is 0..127. The caller adjusts for
+ * stamina, halves for a wounded hand and bounds to 100, without DM1's final
+ * halving. A weapon adds only its weight: the original looks at what the hero
+ * wears on the feet when it decides whether to add a weapon's strength. */
+int DM1_TheronHandStrength_Compat(int strengthPlusRandom, int maximumLoad,
+    int objectWeight);
+/* The number added to Strength: 0..15, and the carry left by the dice. */
+int DM1_TheronStrengthRoll_Compat(struct RngState_Compat* rng);
 
 int F0736_COMBAT_ResolveCreatureMelee_Compat(
     const struct CombatantCreatureSnapshot_Compat* attacker,

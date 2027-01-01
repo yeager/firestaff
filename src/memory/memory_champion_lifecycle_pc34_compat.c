@@ -624,8 +624,11 @@ int F0846_LIFECYCLE_ApplyStatDrift_Compat(
 
 int F0846_LIFECYCLE_ApplyStatDriftForSource_Compat(
     struct ChampionLifecycleState_Compat* champ,
-    uint32_t gameTime, int isResting, int earlyAtari)
+    uint32_t gameTime, int isResting, int edition)
 {
+    /* 1: early Atari, one step at the slow pace; 2: Theron's Quest, one step
+     * at the later editions' pace (file offset 0xDBEA). */
+    int earlyAtari = edition == 1;
     int i;
     uint32_t period;
     if (champ == 0) return 0;
@@ -652,7 +655,7 @@ int F0846_LIFECYCLE_ApplyStatDriftForSource_Compat(
             curv += 1;
         } else if (curv > maxv) {
             int step;
-            if (earlyAtari) {
+            if (edition) {
                 /* CHAMPION.C:2450-2476 MEDIA002, not the later ratio. */
                 step = 1;
             } else if (maxv > 0) {
