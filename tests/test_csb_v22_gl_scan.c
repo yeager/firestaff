@@ -151,6 +151,6 @@ int main(void)
     CHECK(!csb_v22_scan_load_fitting(&none, DM1_FITTING_TORCH + 1));
     graphic = -1;
     printf("%d shared models\n", models);
-    CHECK(models == 83);
+    CHECK(models == 84);
     return 0;
 }

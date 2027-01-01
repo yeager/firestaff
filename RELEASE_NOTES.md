@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 and CSB Modern, the lock picks on the floor are a rolled leather case with steel picks, and the ashes are a loose heap. They were shapeless. The waterskin, rope and Screamer slice have colours closer to Original.
 - In CSB Modern, blades, keys, coins, chains and other metal things on the floor are bright. They were almost black before. Everything on the floor also has a soft shadow under it.
 - The portrait editor in CSB for FM Towns tells you when a game, a champion or a new adventure is saved, and why it could not be. In the Japanese one, you can now see which game you load.
 - In CSB, you can no longer put a thing inside a closed false wall.

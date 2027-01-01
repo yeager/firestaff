@@ -55,7 +55,8 @@ the two bright fittings within the icon’s 10×5 footprint. At 4× the backpack
 overlaps 473 of 734 union samples (64.4%). The band is more diagonal
 than the source icon. Status hand and F0702 pointer tests check the
 same display pose separately from G574. On the open floor, scans of Tripo models
-have replaced Ashes, Bones, Choker, Rabbit’s Foot and 14 more, see
+and two models made in Python have replaced Ashes, Bones, Choker, Lock Picks,
+Rabbit’s Foot and 14 more, see
 [the import notes](tripo-item-import.md). Ashes,
 both Bones identities and Lock Picks keep their original icons.
 

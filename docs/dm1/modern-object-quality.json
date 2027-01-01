@@ -5334,7 +5334,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1240 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -5349,16 +5349,16 @@
         "evidence": "PC34 G0237/G0209 matches G576 for Thing bindings 10/49 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 11,
-        "evidence": "Folded leather case, pinched strap and raised stud."
+        "score": 13,
+        "evidence": "Rolled leather edge, strap, buckle and hooked steel picks."
       },
       "reference": {
-        "score": 10,
-        "evidence": "The brown case and binding match G576 at 76.9% mask overlap. Its bright closure is barely visible."
+        "score": 12,
+        "evidence": "PC34 G576. The dark brown roll slants down to the right like the source. The pale spot of the source is the buckle, further to the left."
       },
       "photorealism": {
-        "score": 4,
-        "evidence": "The folds suggest leather, but smooth faces and a dim stud make the materials hard to distinguish."
+        "score": 10,
+        "evidence": "Leather and steel read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-10-49-floor"

@@ -66,11 +66,11 @@ msgstr "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 
-#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6707
+#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6684
 msgid "ACCESSIBILITY"
 msgstr "AKSESIBILITAS"
 
-#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6704
+#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6681
 msgid "AUDIO"
 msgstr "AUDIO"
 
@@ -83,12 +83,12 @@ msgstr "KONTROL"
 msgid "GAME"
 msgstr "GAME"
 
-#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6689
-#: src/ui/menu_startup_m12.c:12088
+#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6666
+#: src/ui/menu_startup_m12.c:12051
 msgid "GRAPHICS"
 msgstr "GRAFIS"
 
-#: src/ui/menu_startup_m12.c:329 src/ui/menu_startup_m12.c:6710
+#: src/ui/menu_startup_m12.c:329 src/ui/menu_startup_m12.c:6687
 msgid "ONLINE"
 msgstr "DARING"
 
@@ -268,7 +268,7 @@ msgstr "TR"
 
 #: src/ui/menu_startup_m12.c:538 src/ui/menu_startup_m12.c:544
 #: src/ui/menu_startup_m12.c:566 src/ui/menu_startup_m12.c:569
-#: src/ui/menu_startup_m12.c:6154 src/ui/menu_startup_m12.c:6298
+#: src/ui/menu_startup_m12.c:6131 src/ui/menu_startup_m12.c:6275
 msgid "AUTO"
 msgstr "OTOMATIS"
 
@@ -355,7 +355,7 @@ msgstr "RUANG"
 #: src/ui/menu_startup_m12.c:548 src/ui/menu_startup_m12.c:564
 #: src/ui/menu_startup_m12.c:570 src/ui/menu_startup_m12.c:572
 #: src/ui/menu_startup_m12.c:573 src/ui/menu_startup_m12.c:574
-#: src/ui/menu_startup_m12.c:6284 src/ui/menu_startup_m12.c:6389
+#: src/ui/menu_startup_m12.c:6261 src/ui/menu_startup_m12.c:6366
 msgid "OFF"
 msgstr "MATI"
 
@@ -412,8 +412,8 @@ msgstr "VULKAN"
 msgid "AVAILABLE"
 msgstr "TERSEDIA"
 
-#: src/ui/menu_startup_m12.c:567 src/ui/menu_startup_m12.c:12113
-#: src/ui/menu_startup_m12.c:14297 src/ui/menu_startup_render_modern_m12.c:2240
+#: src/ui/menu_startup_m12.c:567 src/ui/menu_startup_m12.c:12076
+#: src/ui/menu_startup_m12.c:14260 src/ui/menu_startup_render_modern_m12.c:2240
 msgid "UNAVAILABLE"
 msgstr "TIDAK TERSEDIA"
 
@@ -526,14 +526,14 @@ msgid "REMASTERED"
 msgstr "REMASTER"
 
 #: src/ui/menu_startup_m12.c:932 src/ui/menu_startup_m12.c:953
-#: src/ui/menu_startup_m12.c:11528 src/ui/menu_startup_m12.c:11971
+#: src/ui/menu_startup_m12.c:11491 src/ui/menu_startup_m12.c:11934
 #: src/ui/menu_startup_render_modern_m12.c:1622
 #: src/ui/menu_startup_render_modern_m12.c:2911
 msgid "DUNGEON MASTER"
 msgstr "DUNGEON MASTER"
 
 #: src/ui/menu_startup_m12.c:933 src/ui/menu_startup_m12.c:963
-#: src/ui/menu_startup_m12.c:11530 src/ui/menu_startup_m12.c:11985
+#: src/ui/menu_startup_m12.c:11493 src/ui/menu_startup_m12.c:11948
 #: src/ui/menu_startup_render_modern_m12.c:1624
 #: src/ui/menu_startup_render_modern_m12.c:2914
 msgid "CHAOS STRIKES BACK"
@@ -560,15 +560,15 @@ msgstr "DISK UTILITAS CSB (KOTA FM)"
 msgid "CSB UTILITY DISK — HINT ORACLE"
 msgstr "DISK UTILITAS CSB — PETUNJUK ORACLE"
 
-#: src/ui/menu_startup_m12.c:940 src/ui/menu_startup_m12.c:13069
-#: src/ui/menu_startup_m12.c:13072 src/ui/menu_startup_render_modern_m12.c:1996
+#: src/ui/menu_startup_m12.c:940 src/ui/menu_startup_m12.c:13032
+#: src/ui/menu_startup_m12.c:13035 src/ui/menu_startup_render_modern_m12.c:1996
 #: src/ui/menu_startup_render_modern_m12.c:2297
 msgid "MUSEUM OF LORE"
 msgstr "MUSEUM LORE"
 
-#: src/ui/menu_startup_m12.c:941 src/ui/menu_startup_m12.c:9819
-#: src/ui/menu_startup_m12.c:11724 src/ui/menu_startup_m12.c:13104
-#: src/ui/menu_startup_m12.c:13107 src/ui/menu_startup_m12.c:13254
+#: src/ui/menu_startup_m12.c:941 src/ui/menu_startup_m12.c:9782
+#: src/ui/menu_startup_m12.c:11687 src/ui/menu_startup_m12.c:13067
+#: src/ui/menu_startup_m12.c:13070 src/ui/menu_startup_m12.c:13217
 msgid "SETTINGS"
 msgstr "PENGATURAN"
 
@@ -788,8 +788,8 @@ msgstr "V1 MEMPERTAHANKAN PERILAKU DASAR"
 msgid "CHRISTOPHE FONTANEL DOCUMENTED VITAL HISTORY"
 msgstr "CHRISTOPHE FONTANEL MENDOKUMENTASIKAN SEJARAH PENTING"
 
-#: src/ui/menu_startup_m12.c:987 src/ui/menu_startup_m12.c:13086
-#: src/ui/menu_startup_m12.c:13089
+#: src/ui/menu_startup_m12.c:987 src/ui/menu_startup_m12.c:13049
+#: src/ui/menu_startup_m12.c:13052
 msgid "CREDITS"
 msgstr "KREDIT"
 
@@ -933,8 +933,8 @@ msgstr "ATAS/BAWAH GERAK   ENTER BUKA   ESC KELUAR"
 msgid "PERSISTED OPTIONS"
 msgstr "OPSI TERSIMPAN"
 
-#: src/ui/menu_startup_m12.c:1211 src/ui/menu_startup_m12.c:12086
-#: src/ui/menu_startup_m12.c:14309
+#: src/ui/menu_startup_m12.c:1211 src/ui/menu_startup_m12.c:12049
+#: src/ui/menu_startup_m12.c:14272
 msgid "LANGUAGE"
 msgstr "BAHASA"
 
@@ -958,8 +958,8 @@ msgstr "MODE JENDELA"
 msgid "CHANGES SAVE IMMEDIATELY TO CONFIG"
 msgstr "PERUBAHAN LANGSUNG TERSIMPAN KE KONFIGURASI"
 
-#: src/ui/menu_startup_m12.c:1217 src/ui/menu_startup_m12.c:12419
-#: src/ui/menu_startup_m12.c:12462
+#: src/ui/menu_startup_m12.c:1217 src/ui/menu_startup_m12.c:12382
+#: src/ui/menu_startup_m12.c:12425
 msgid "LEFT/RIGHT CYCLE   ENTER ADVANCE   ESC BACK"
 msgstr "KIRI/KANAN PUTAR   ENTER LANJUT   ESC KEMBALI"
 
@@ -1041,11 +1041,11 @@ msgstr "ARCHIVE: %s  OPTION: %s"
 msgid "RESTART WITH THE OPTION, THEN RESCAN GAME DATA"
 msgstr "RESTART WITH THE OPTION, THEN RESCAN GAME DATA"
 
-#: src/ui/menu_startup_m12.c:2185 src/ui/menu_startup_m12.c:10401
+#: src/ui/menu_startup_m12.c:2185 src/ui/menu_startup_m12.c:10364
 msgid "Dungeon Master"
 msgstr "Dungeon Master"
 
-#: src/ui/menu_startup_m12.c:2187 src/ui/menu_startup_m12.c:10401
+#: src/ui/menu_startup_m12.c:2187 src/ui/menu_startup_m12.c:10364
 msgid "Chaos Strikes Back"
 msgstr "Chaos Strikes Back"
 
@@ -1057,7 +1057,7 @@ msgstr "Dungeon Master II: The Legend of Skullkeep"
 msgid "Dungeon Master Nexus"
 msgstr "Dungeon Master Nexus"
 
-#: src/ui/menu_startup_m12.c:2194 src/ui/menu_startup_m12.c:10402
+#: src/ui/menu_startup_m12.c:2194 src/ui/menu_startup_m12.c:10365
 msgid "Theron's Quest"
 msgstr "Theron's Quest"
 
@@ -1083,7 +1083,7 @@ msgid "BUILDING SEARCH ROOTS"
 msgstr "MEMBANGUN AKAR PENCARIAN"
 
 #: src/ui/menu_startup_m12.c:2226 src/ui/menu_startup_m12.c:2228
-#: src/ui/menu_startup_m12.c:11248
+#: src/ui/menu_startup_m12.c:11211
 msgid "CHECKING ORIGINAL FILE CANDIDATES"
 msgstr "MEMERIKSA CALON FILE ASLI"
 
@@ -1098,9 +1098,9 @@ msgstr "MENCOCOKKAN FILE YANG DIPERLUKAN"
 #: src/ui/menu_startup_m12.c:2239 src/ui/menu_startup_m12.c:2244
 #: src/ui/menu_startup_m12.c:2622 src/ui/menu_startup_m12.c:2737
 #: src/ui/menu_startup_m12.c:2996 src/ui/menu_startup_m12.c:3105
-#: src/ui/menu_startup_m12.c:11246 src/ui/menu_startup_m12.c:11256
-#: src/ui/menu_startup_m12.c:12410 src/ui/menu_startup_m12.c:12456
-#: src/ui/menu_startup_m12.c:15175
+#: src/ui/menu_startup_m12.c:11209 src/ui/menu_startup_m12.c:11219
+#: src/ui/menu_startup_m12.c:12373 src/ui/menu_startup_m12.c:12419
+#: src/ui/menu_startup_m12.c:15138
 msgid "SCANNING GAME DATA"
 msgstr "MEMINDAI DATA GAME"
 
@@ -1113,12 +1113,12 @@ msgid "SCAN COMPLETE"
 msgstr "PEMINDAIAN SELESAI"
 
 #: src/ui/menu_startup_m12.c:2248 src/ui/menu_startup_m12.c:2906
-#: src/ui/menu_startup_m12.c:3133 src/ui/menu_startup_m12.c:15128
+#: src/ui/menu_startup_m12.c:3133 src/ui/menu_startup_m12.c:15091
 msgid "DATA SCAN CANCELLED"
 msgstr "PEMINDAIAN DATA DIBATALKAN"
 
-#: src/ui/menu_startup_m12.c:2288 src/ui/menu_startup_m12.c:3685
-#: src/ui/menu_startup_m12.c:6405 src/ui/menu_startup_m12.c:6645
+#: src/ui/menu_startup_m12.c:2288 src/ui/menu_startup_m12.c:3662
+#: src/ui/menu_startup_m12.c:6382 src/ui/menu_startup_m12.c:6622
 msgid "NOT SET"
 msgstr "TIDAK DIATUR"
 
@@ -1147,8 +1147,8 @@ msgstr "%d FOLDER REQUIRES ACCESS"
 msgid "ALLOW ACCESS IN SYSTEM SETTINGS, THEN RESCAN"
 msgstr "ALLOW ACCESS IN SYSTEM SETTINGS, THEN RESCAN"
 
-#: src/ui/menu_startup_m12.c:2531 src/ui/menu_startup_m12.c:11151
-#: src/ui/menu_startup_m12.c:11315
+#: src/ui/menu_startup_m12.c:2531 src/ui/menu_startup_m12.c:11114
+#: src/ui/menu_startup_m12.c:11278
 msgid "TITLE START AVAILABLE"
 msgstr "TITLE START AVAILABLE"
 
@@ -1156,7 +1156,7 @@ msgstr "TITLE START AVAILABLE"
 msgid "DATA DIRECTORY UPDATED"
 msgstr "DIREKTORI DATA DIPERBARUI"
 
-#: src/ui/menu_startup_m12.c:2579 src/ui/menu_startup_m12.c:3528
+#: src/ui/menu_startup_m12.c:2579 src/ui/menu_startup_m12.c:3505
 msgid "DATA DIRECTORY UNCHANGED"
 msgstr "DIREKTORI DATA TIDAK BERUBAH"
 
@@ -1169,7 +1169,7 @@ msgid "WAITING FOR CURRENT FILE CHECK TO FINISH"
 msgstr "MENUNGGU PEMERIKSAAN FILE SAAT INI SAMPAI SELESAI"
 
 #: src/ui/menu_startup_m12.c:2907 src/ui/menu_startup_m12.c:3136
-#: src/ui/menu_startup_m12.c:11258 src/ui/menu_startup_m12.c:15131
+#: src/ui/menu_startup_m12.c:11221 src/ui/menu_startup_m12.c:15094
 msgid "GAME AVAILABILITY WAS NOT UPDATED"
 msgstr "KETERSEDIAAN GAME TIDAK DIPERBARUI"
 
@@ -1178,11 +1178,11 @@ msgid "DATA DIRECTORY NOT FOUND"
 msgstr "DATA GAME TIDAK DITEMUKAN"
 
 #: src/ui/menu_startup_m12.c:2949 src/ui/menu_startup_m12.c:3089
-#: src/ui/menu_startup_m12.c:3137 src/ui/menu_startup_m12.c:15132
+#: src/ui/menu_startup_m12.c:3137 src/ui/menu_startup_m12.c:15095
 msgid "CHOOSE AN EXISTING FOLDER"
 msgstr "PILIH FOLDER YANG ADA"
 
-#: src/ui/menu_startup_m12.c:3134 src/ui/menu_startup_m12.c:15129
+#: src/ui/menu_startup_m12.c:3134 src/ui/menu_startup_m12.c:15092
 msgid "DATA SCAN FAILED"
 msgstr "PEMINDAIAN DATA GAGAL"
 
@@ -1202,11 +1202,11 @@ msgstr "EKSPOR GAGAL"
 msgid "CHECK YOUR SETTINGS FOLDER"
 msgstr "PERIKSA FOLDER PENGATURAN ANDA"
 
-#: src/ui/menu_startup_m12.c:3278 src/ui/menu_startup_m12.c:3431
+#: src/ui/menu_startup_m12.c:3278 src/ui/menu_startup_m12.c:3408
 msgid "DM1 PC34 SAVE EXPORTED"
 msgstr "DM1 PC34 SIMPAN DIEKSPOR"
 
-#: src/ui/menu_startup_m12.c:3284 src/ui/menu_startup_m12.c:3438
+#: src/ui/menu_startup_m12.c:3284 src/ui/menu_startup_m12.c:3415
 msgid "PC34 EXPORT FAILED"
 msgstr "EKSPOR PC34 GAGAL"
 
@@ -1214,7 +1214,7 @@ msgstr "EKSPOR PC34 GAGAL"
 msgid "CHECK QUICK RESUME SAVE"
 msgstr "PERIKSA CEPAT RESUME SIMPAN"
 
-#: src/ui/menu_startup_m12.c:3312 src/ui/menu_startup_m12.c:14599
+#: src/ui/menu_startup_m12.c:3312 src/ui/menu_startup_m12.c:14562
 msgid "NO SAVES FOUND"
 msgstr "DATA GAME TIDAK DITEMUKAN"
 
@@ -1222,664 +1222,656 @@ msgstr "DATA GAME TIDAK DITEMUKAN"
 msgid "SAVE A GAME FIRST"
 msgstr "SIMPAN GAME PERTAMA"
 
-#: src/ui/menu_startup_m12.c:3439
+#: src/ui/menu_startup_m12.c:3416
 msgid "SELECT A VALID DM1 SAVE"
 msgstr "PILIH SIMPAN DM1 YANG VALID"
 
-#: src/ui/menu_startup_m12.c:3466
+#: src/ui/menu_startup_m12.c:3443
 msgid "SAVE MANIFEST IMPORTED"
 msgstr "SIMPAN MANIFEST IMPOR"
 
-#: src/ui/menu_startup_m12.c:3467
+#: src/ui/menu_startup_m12.c:3444
 msgid "QUICK RESUME PATH UPDATED"
 msgstr "JALUR RESUME CEPAT DIPERBARUI"
 
-#: src/ui/menu_startup_m12.c:3472
+#: src/ui/menu_startup_m12.c:3449
 msgid "IMPORT FAILED"
 msgstr "IMPOR GAGAL"
 
-#: src/ui/menu_startup_m12.c:3473
+#: src/ui/menu_startup_m12.c:3450
 msgid "EXPORT A SAVE MANIFEST FIRST"
 msgstr "EKSPOR MANIFEST SIMPAN TERLEBIH DAHULU"
 
-#: src/ui/menu_startup_m12.c:3511
+#: src/ui/menu_startup_m12.c:3488
 msgid "CHOOSE GAME DATA FOLDER"
 msgstr "DATA GAME TIDAK DITEMUKAN"
 
-#: src/ui/menu_startup_m12.c:3512
+#: src/ui/menu_startup_m12.c:3489
 msgid "THE LAUNCHER WILL RESCAN AFTER SELECTION"
 msgstr "PELUNCUR AKAN MEMINDAI ULANG SETELAH SELEKSI"
 
-#: src/ui/menu_startup_m12.c:3684 src/ui/menu_startup_m12.c:6579
+#: src/ui/menu_startup_m12.c:3661 src/ui/menu_startup_m12.c:6556
 msgid "CUSTOM MUSIC"
 msgstr "KUSTOM"
 
-#: src/ui/menu_startup_m12.c:3689 src/ui/menu_startup_m12.c:3698
-#: src/ui/menu_startup_m12.c:14834 src/ui/menu_startup_m12.c:14839
+#: src/ui/menu_startup_m12.c:3666 src/ui/menu_startup_m12.c:3675
+#: src/ui/menu_startup_m12.c:14797 src/ui/menu_startup_m12.c:14802
 msgid "CUSTOM MUSIC FOLDER UNCHANGED"
 msgstr "CUSTOM MUSIC FOLDER UNCHANGED"
 
-#: src/ui/menu_startup_m12.c:3690 src/ui/menu_startup_m12.c:3727
-#: src/ui/menu_startup_m12.c:3785
+#: src/ui/menu_startup_m12.c:3667 src/ui/menu_startup_m12.c:3704
+#: src/ui/menu_startup_m12.c:3762
 msgid "NATIVE FILE DIALOG DISABLED"
 msgstr "DIALOG FILE ASLI DONAKTIFKAN"
 
-#: src/ui/menu_startup_m12.c:3699 src/ui/menu_startup_m12.c:3735
-#: src/ui/menu_startup_m12.c:3793
+#: src/ui/menu_startup_m12.c:3676 src/ui/menu_startup_m12.c:3712
+#: src/ui/menu_startup_m12.c:3770
 msgid "NOT ENOUGH MEMORY"
 msgstr "NOT ENOUGH MEMORY"
 
-#: src/ui/menu_startup_m12.c:3721
+#: src/ui/menu_startup_m12.c:3698
 msgid "CHOOSE UNICODE FONT"
 msgstr "PILIH FONT UNICODE"
 
-#: src/ui/menu_startup_m12.c:3722
+#: src/ui/menu_startup_m12.c:3699
 msgid "SELECT A BROAD TTF OR OTF FONT"
 msgstr "PILIH FONT TTF ATAU OTF LUAS"
 
-#: src/ui/menu_startup_m12.c:3726 src/ui/menu_startup_m12.c:3734
-#: src/ui/menu_startup_m12.c:14871
+#: src/ui/menu_startup_m12.c:3703 src/ui/menu_startup_m12.c:3711
+#: src/ui/menu_startup_m12.c:14834
 msgid "UNICODE FONT UNCHANGED"
 msgstr "FONT UNICODE TIDAK BERUBAH"
 
-#: src/ui/menu_startup_m12.c:3779
+#: src/ui/menu_startup_m12.c:3756
 msgid "CHOOSE V2.2 ARTPACK"
 msgstr "PILIH PAKET SENI V2.2"
 
-#: src/ui/menu_startup_m12.c:3780
+#: src/ui/menu_startup_m12.c:3757
 msgid "SELECT A .FSART FILE"
 msgstr "PILIH TUJUAN"
 
-#: src/ui/menu_startup_m12.c:3784 src/ui/menu_startup_m12.c:3792
-#: src/ui/menu_startup_m12.c:14912
+#: src/ui/menu_startup_m12.c:3761 src/ui/menu_startup_m12.c:3769
+#: src/ui/menu_startup_m12.c:14875
 msgid "V2.2 ARTPACK UNCHANGED"
 msgstr "V2.2 ARTPACK TIDAK BERUBAH"
 
-#: src/ui/menu_startup_m12.c:6382
+#: src/ui/menu_startup_m12.c:6359
 msgid "NEEDS LOGIN"
 msgstr "MEMBUTUHKAN LOGIN"
 
-#: src/ui/menu_startup_m12.c:6384 src/ui/menu_startup_m12.c:12411
-#: src/ui/menu_startup_m12.c:12457
+#: src/ui/menu_startup_m12.c:6361 src/ui/menu_startup_m12.c:12374
+#: src/ui/menu_startup_m12.c:12420
 msgid "READY"
 msgstr "SIAP"
 
-#: src/ui/menu_startup_m12.c:6386
+#: src/ui/menu_startup_m12.c:6363
 msgid "BACKEND PENDING"
 msgstr "BACKEND TERTUNDA"
 
-#: src/ui/menu_startup_m12.c:6411
+#: src/ui/menu_startup_m12.c:6388
 msgid "SET"
 msgstr "REGANGKAN"
 
-#: src/ui/menu_startup_m12.c:6428 src/ui/menu_startup_m12.c:6641
+#: src/ui/menu_startup_m12.c:6405 src/ui/menu_startup_m12.c:6618
 msgid "EDITING"
 msgstr "PENGATURAN"
 
-#: src/ui/menu_startup_m12.c:6533
+#: src/ui/menu_startup_m12.c:6510
 msgid "SCALE"
 msgstr "SKALA"
 
-#: src/ui/menu_startup_m12.c:6534 src/ui/menu_startup_m12.c:14357
+#: src/ui/menu_startup_m12.c:6511 src/ui/menu_startup_m12.c:14320
 msgid "ASPECT RATIO"
 msgstr "RASIO ASPEK"
 
-#: src/ui/menu_startup_m12.c:6535
+#: src/ui/menu_startup_m12.c:6512
 msgid "PIXEL SNAP"
 msgstr "SNAP PIKSEL"
 
-#: src/ui/menu_startup_m12.c:6536
+#: src/ui/menu_startup_m12.c:6513
 msgid "FILTER"
 msgstr "FILTER"
 
-#: src/ui/menu_startup_m12.c:6537
+#: src/ui/menu_startup_m12.c:6514
 msgid "VSYNC"
 msgstr "VSYNC"
 
-#: src/ui/menu_startup_m12.c:6538
+#: src/ui/menu_startup_m12.c:6515
 msgid "FPS OVERLAY"
 msgstr "OVERLAY FPS"
 
-#: src/ui/menu_startup_m12.c:6539
+#: src/ui/menu_startup_m12.c:6516
 msgid "VIEWPORT STYLE"
 msgstr "GAYA PANDANGAN"
 
-#: src/ui/menu_startup_m12.c:6540
+#: src/ui/menu_startup_m12.c:6517
 msgid "INPUT MODE"
 msgstr "MODE JENDELA"
 
-#: src/ui/menu_startup_m12.c:6542
+#: src/ui/menu_startup_m12.c:6519
 msgid "TOUCH CONTROLS"
 msgstr "KONTROL"
 
-#: src/ui/menu_startup_m12.c:6543
+#: src/ui/menu_startup_m12.c:6520
 msgid "MOVEMENT MODE"
 msgstr "MODE GERAKAN"
 
-#: src/ui/menu_startup_m12.c:6544
+#: src/ui/menu_startup_m12.c:6521
 msgid "SMOOTH TURN PAN"
 msgstr "PAN BALIK HALUS"
 
-#: src/ui/menu_startup_m12.c:6545
+#: src/ui/menu_startup_m12.c:6522
 msgid "DATA DIRECTORY"
 msgstr "DIREKTORI DATA"
 
-#: src/ui/menu_startup_m12.c:6546
+#: src/ui/menu_startup_m12.c:6523
 msgid "ORIGINAL DATA"
 msgstr "ASLI"
 
-#: src/ui/menu_startup_m12.c:6547
+#: src/ui/menu_startup_m12.c:6524
 msgid "DEBUG OVERLAY"
 msgstr "DEBUG OVERLAY"
 
-#: src/ui/menu_startup_m12.c:6548
+#: src/ui/menu_startup_m12.c:6525
 msgid "DEVELOPER GATES"
 msgstr "GERBANG PENGEMBANG"
 
-#: src/ui/menu_startup_m12.c:6549
+#: src/ui/menu_startup_m12.c:6526
 msgid "MASTER VOLUME"
 msgstr "REMASTER"
 
-#: src/ui/menu_startup_m12.c:6550
+#: src/ui/menu_startup_m12.c:6527
 msgid "MUSIC VOLUME"
 msgstr "VOLUME MUSIK"
 
-#: src/ui/menu_startup_m12.c:6551
+#: src/ui/menu_startup_m12.c:6528
 msgid "SFX VOLUME"
 msgstr "VOLUME SFX"
 
-#: src/ui/menu_startup_m12.c:6552
+#: src/ui/menu_startup_m12.c:6529
 msgid "MUTE AUDIO"
 msgstr "AUDIO"
 
-#: src/ui/menu_startup_m12.c:6553
+#: src/ui/menu_startup_m12.c:6530
 msgid "AUDIO DEVICE"
 msgstr "PERANGKAT AUDIO"
 
-#: src/ui/menu_startup_m12.c:6554
+#: src/ui/menu_startup_m12.c:6531
 msgid "BRIGHTNESS"
 msgstr "KECERAHAN"
 
-#: src/ui/menu_startup_m12.c:6555
+#: src/ui/menu_startup_m12.c:6532
 msgid "FONT SCALE"
 msgstr "SKALA"
 
-#: src/ui/menu_startup_m12.c:6556
+#: src/ui/menu_startup_m12.c:6533
 msgid "UNICODE FONT"
 msgstr "FONT UNIKODE"
 
-#: src/ui/menu_startup_m12.c:6557
+#: src/ui/menu_startup_m12.c:6534
 msgid "HIGH CONTRAST"
 msgstr "KONTRAS TINGGI"
 
-#: src/ui/menu_startup_m12.c:6558
+#: src/ui/menu_startup_m12.c:6535
 msgid "COLORBLIND"
 msgstr "buta warna"
 
-#: src/ui/menu_startup_m12.c:6559
+#: src/ui/menu_startup_m12.c:6536
 msgid "AUTO PAUSE"
 msgstr "JEDA OTOMATIS"
 
-#: src/ui/menu_startup_m12.c:6560
+#: src/ui/menu_startup_m12.c:6537
 msgid "THEME"
 msgstr "TEMA"
 
-#: src/ui/menu_startup_m12.c:6561
+#: src/ui/menu_startup_m12.c:6538
 msgid "BACKGROUND"
 msgstr "LATAR BELAKANG"
 
-#: src/ui/menu_startup_m12.c:6562
+#: src/ui/menu_startup_m12.c:6539
 msgid "QUICK RESUME"
 msgstr "LANJUTKAN CEPAT"
 
-#: src/ui/menu_startup_m12.c:6563
+#: src/ui/menu_startup_m12.c:6540
 msgid "V2.2 ARTPACK"
 msgstr "V2.2 PAKET SENI"
 
-#: src/ui/menu_startup_m12.c:6564
+#: src/ui/menu_startup_m12.c:6541
 msgid "RETROACHIEVEMENTS"
 msgstr "PENCAPAIAN RETRO"
 
-#: src/ui/menu_startup_m12.c:6565
+#: src/ui/menu_startup_m12.c:6542
 msgid "RETROACHIEVEMENTS HARDCORE"
 msgstr "PENCAPAIAN RETRO HARDCORE"
 
-#: src/ui/menu_startup_m12.c:6566
+#: src/ui/menu_startup_m12.c:6543
 msgid "RETROACHIEVEMENTS USER"
 msgstr "PENGGUNA PENCAPAIAN RETRO"
 
-#: src/ui/menu_startup_m12.c:6567
+#: src/ui/menu_startup_m12.c:6544
 msgid "RETROACHIEVEMENTS API TOKEN"
 msgstr "TOKEN API PENCAPAIAN RETRO"
 
-#: src/ui/menu_startup_m12.c:6568
+#: src/ui/menu_startup_m12.c:6545
 msgid "RETROACHIEVEMENTS SERVER"
 msgstr "SERVER PENCAPAIAN RETRO"
 
-#: src/ui/menu_startup_m12.c:6569 src/ui/menu_startup_m12.c:14554
+#: src/ui/menu_startup_m12.c:6546 src/ui/menu_startup_m12.c:14517
 msgid "SAVE BROWSER"
 msgstr "SIMPAN BROWSER"
 
-#: src/ui/menu_startup_m12.c:6570
+#: src/ui/menu_startup_m12.c:6547
 msgid "SESSION TIMER"
 msgstr "PENGATUR WAKTU SESI"
 
-#: src/ui/menu_startup_m12.c:6571
+#: src/ui/menu_startup_m12.c:6548
 msgid "MINIMAP"
 msgstr "MINIMAL"
 
-#: src/ui/menu_startup_m12.c:6572
+#: src/ui/menu_startup_m12.c:6549
 msgid "AUTOMAP"
 msgstr "OTOMATIS"
 
-#: src/ui/menu_startup_m12.c:6573
+#: src/ui/menu_startup_m12.c:6550
 msgid "COMBAT LOG"
 msgstr "LOG PERTEMPURAN"
 
-#: src/ui/menu_startup_m12.c:6574
+#: src/ui/menu_startup_m12.c:6551
 msgid "SOUNDTRACK"
 msgstr "SUARA"
 
-#: src/ui/menu_startup_m12.c:6575
+#: src/ui/menu_startup_m12.c:6552
 msgid "AMBIENT SOUND"
 msgstr "DATA GAME TIDAK DITEMUKAN"
 
-#: src/ui/menu_startup_m12.c:6576
+#: src/ui/menu_startup_m12.c:6553
 msgid "AMBIENT VOLUME"
 msgstr "VOLUME LINGKUNGAN"
 
-#: src/ui/menu_startup_m12.c:6577
+#: src/ui/menu_startup_m12.c:6554
 msgid "UI SCALE"
 msgstr "SKALA"
 
-#: src/ui/menu_startup_m12.c:6578
+#: src/ui/menu_startup_m12.c:6555
 msgid "UI FONT"
 msgstr "FONT UI"
 
-#: src/ui/menu_startup_m12.c:6580
+#: src/ui/menu_startup_m12.c:6557
 msgid "CUSTOM DUNGEONS"
 msgstr "DUNGEON"
 
-#: src/ui/menu_startup_m12.c:6581
+#: src/ui/menu_startup_m12.c:6558
 msgid "SCREENSHOTS"
 msgstr "tangkapan layar"
 
-#: src/ui/menu_startup_m12.c:6582
+#: src/ui/menu_startup_m12.c:6559
 msgid "ARTPACK"
 msgstr "PAKET SENI"
 
-#: src/ui/menu_startup_m12.c:6583
+#: src/ui/menu_startup_m12.c:6560
 msgid "STREAMER MODE"
 msgstr "MODE STREAMER"
 
-#: src/ui/menu_startup_m12.c:6587
+#: src/ui/menu_startup_m12.c:6564
 msgid "EXPORT DM1 PC34 SAVE"
 msgstr "EKSPOR DM1 PC34 SIMPAN"
 
-#: src/ui/menu_startup_m12.c:6588
+#: src/ui/menu_startup_m12.c:6565
 msgid "EXPORT SAVE MANIFEST"
 msgstr "EKSPOR SIMPAN MANIFEST"
 
-#: src/ui/menu_startup_m12.c:6589
+#: src/ui/menu_startup_m12.c:6566
 msgid "IMPORT SAVE MANIFEST"
 msgstr "IMPOR SIMPAN MANIFEST"
 
-#: src/ui/menu_startup_m12.c:6650
+#: src/ui/menu_startup_m12.c:6627
 msgid "OPEN..."
 msgstr "OPENGL"
 
-#: src/ui/menu_startup_m12.c:6668
+#: src/ui/menu_startup_m12.c:6645
 msgid "WRITE PC34..."
 msgstr "TULIS PC34..."
 
-#: src/ui/menu_startup_m12.c:6669
+#: src/ui/menu_startup_m12.c:6646
 msgid "WRITE..."
 msgstr "TULIS..."
 
-#: src/ui/menu_startup_m12.c:6670
+#: src/ui/menu_startup_m12.c:6647
 msgid "READ..."
 msgstr "BACA..."
 
-#: src/ui/menu_startup_m12.c:6686
+#: src/ui/menu_startup_m12.c:6663
 msgid "GENERAL"
 msgstr "UMUM"
 
-#: src/ui/menu_startup_m12.c:6692 src/ui/menu_startup_m12.c:14248
+#: src/ui/menu_startup_m12.c:6669 src/ui/menu_startup_m12.c:14211
 msgid "RENDERER"
 msgstr "RENDERER"
 
-#: src/ui/menu_startup_m12.c:6695
+#: src/ui/menu_startup_m12.c:6672
 msgid "INPUT"
 msgstr "MASUKAN"
 
-#: src/ui/menu_startup_m12.c:6698
+#: src/ui/menu_startup_m12.c:6675
 msgid "DATA"
 msgstr "DIREKTORI DATA"
 
-#: src/ui/menu_startup_m12.c:6701
+#: src/ui/menu_startup_m12.c:6678
 msgid "DEBUG"
 msgstr "DEBUG"
 
-#: src/ui/menu_startup_m12.c:6712
+#: src/ui/menu_startup_m12.c:6689
 msgid "APPEARANCE"
 msgstr "PENAMPILAN"
 
-#: src/ui/menu_startup_m12.c:7250 src/ui/menu_startup_m12.c:7337
-#: src/ui/menu_startup_m12.c:12412 src/ui/menu_startup_m12.c:12458
+#: src/ui/menu_startup_m12.c:7227 src/ui/menu_startup_m12.c:7314
+#: src/ui/menu_startup_m12.c:12375 src/ui/menu_startup_m12.c:12421
 msgid "DATA FILES NOT FOUND"
 msgstr "BERKAS ASLI TIDAK DITEMUKAN"
 
-#: src/ui/menu_startup_m12.c:7337
+#: src/ui/menu_startup_m12.c:7314
 msgid "ENTER FOR GAME MENU"
 msgstr "ENTER ATAU ESC KEMBALI KE MENU"
 
-#: src/ui/menu_startup_m12.c:7338
+#: src/ui/menu_startup_m12.c:7315
 msgid "THIS GAME IS NOT SUPPORTED YET"
 msgstr "GAME INI BELUM DIDUKUNG"
 
-#: src/ui/menu_startup_m12.c:7476
-msgid "NO DM1 SAVES FOUND"
-msgstr "DATA GAME TIDAK DITEMUKAN"
-
-#: src/ui/menu_startup_m12.c:7477
-msgid "SAVE OR IMPORT DM1 FIRST"
-msgstr "SIMPAN ATAU IMPOR DM1 DULU"
-
-#: src/ui/menu_startup_m12.c:7930 src/ui/menu_startup_m12.c:7994
+#: src/ui/menu_startup_m12.c:7892 src/ui/menu_startup_m12.c:7956
 msgid "LOADING SAVE"
 msgstr "MEMUAT SIMPAN"
 
-#: src/ui/menu_startup_m12.c:7970
+#: src/ui/menu_startup_m12.c:7932
 msgid "MINI.DAT FROM THE UTILITY DISK REQUIRED"
 msgstr "PERLU MINI.DAT DARI DISKET UTILITAS"
 
-#: src/ui/menu_startup_m12.c:7971
+#: src/ui/menu_startup_m12.c:7933
 msgid "THE SAVE COULD NOT BE CONVERTED"
 msgstr "SIMPANAN TIDAK DAPAT DIKONVERSI"
 
-#: src/ui/menu_startup_m12.c:7974
+#: src/ui/menu_startup_m12.c:7936
 msgid "MAIN ADVENTURE NOT STARTED"
 msgstr "PETUALANGAN UTAMA TIDAK DIMULAI"
 
-#: src/ui/menu_startup_m12.c:8041
+#: src/ui/menu_startup_m12.c:8003
 msgid "IMPORTING PARTY"
 msgstr "PIHAK IMPOR"
 
-#: src/ui/menu_startup_m12.c:8082
+#: src/ui/menu_startup_m12.c:8045
 msgid "START THE MAIN ADVENTURE WITH THIS PARTY?"
 msgstr "MULAI PETUALANGAN UTAMA DENGAN KELOMPOK INI?"
 
-#: src/ui/menu_startup_m12.c:8083
+#: src/ui/menu_startup_m12.c:8046
 msgid "IMPORT DM1 PARTY TO CSB?"
 msgstr "IMPOR PIHAK DM1 KE CSB?"
 
-#: src/ui/menu_startup_m12.c:8086
+#: src/ui/menu_startup_m12.c:8049
 msgid "ENTER STARTS / ESC CANCELS"
 msgstr "ENTER MULAI / ESC BATAL"
 
-#: src/ui/menu_startup_m12.c:8088
+#: src/ui/menu_startup_m12.c:8051
 msgid "ENTER STARTS IN THE PRISON / ESC CANCELS"
 msgstr "ENTER MULAI DI PENJARA / ESC BATAL"
 
-#: src/ui/menu_startup_m12.c:8100
+#: src/ui/menu_startup_m12.c:8063
 msgid "ESC SETTINGS"
 msgstr "PENGATURAN"
 
-#: src/ui/menu_startup_m12.c:8104
+#: src/ui/menu_startup_m12.c:8067
 msgid "ENTER LOAD   SAVE EXPORTS PC34   ESC SETTINGS"
 msgstr "ENTER: MUAT   SAVE: EKSPOR PC34   ESC: PENGATURAN"
 
-#: src/ui/menu_startup_m12.c:8108
+#: src/ui/menu_startup_m12.c:8071
 msgid "ENTER LOAD   ACTION STARTS MAIN ADVENTURE   ESC SETTINGS"
 msgstr "ENTER MUAT   ACTION PETUALANGAN UTAMA   ESC PENGATURAN"
 
-#: src/ui/menu_startup_m12.c:8110
+#: src/ui/menu_startup_m12.c:8073
 msgid "ENTER LOAD   ESC SETTINGS"
 msgstr "ENTER ATAU ESC KEMBALI KE MENU"
 
-#: src/ui/menu_startup_m12.c:9822
+#: src/ui/menu_startup_m12.c:9785
 msgid "SELECT TO VERIFY ORIGINAL DATA"
 msgstr "ASLI"
 
-#: src/ui/menu_startup_m12.c:9833
+#: src/ui/menu_startup_m12.c:9796
 msgid "MISSING OR MISMATCHED"
 msgstr "HILANG ATAU TIDAK COCOK"
 
-#: src/ui/menu_startup_m12.c:10394
+#: src/ui/menu_startup_m12.c:10357
 msgid "Start or continue a game"
 msgstr "Mulai atau lanjutkan permainan"
 
-#: src/ui/menu_startup_m12.c:10395
+#: src/ui/menu_startup_m12.c:10358
 msgid "Display, video, audio and controls"
 msgstr "Tampilan, video, audio, dan kontrol"
 
-#: src/ui/menu_startup_m12.c:10396
+#: src/ui/menu_startup_m12.c:10359
 msgid "Museum, bestiary, spell reference and more"
 msgstr "Museum, bestiari, referensi mantra, dan lainnya"
 
-#: src/ui/menu_startup_m12.c:10397
+#: src/ui/menu_startup_m12.c:10360
 msgid "Exit Firestaff"
 msgstr "Keluar dari Firestaff"
 
-#: src/ui/menu_startup_m12.c:10402
+#: src/ui/menu_startup_m12.c:10365
 msgid "DM Nexus"
 msgstr "DM Nexus"
 
-#: src/ui/menu_startup_m12.c:10402
+#: src/ui/menu_startup_m12.c:10365
 msgid "Dungeon Master II"
 msgstr "Dungeon Master II"
 
-#: src/ui/menu_startup_m12.c:10411
+#: src/ui/menu_startup_m12.c:10374
 msgid "V1 / V2.0 / V2.1 / V2.2"
 msgstr "V1 / V2.0 / V2.1 / V2.2"
 
-#: src/ui/menu_startup_m12.c:10412 src/ui/menu_startup_m12.c:10413
+#: src/ui/menu_startup_m12.c:10375 src/ui/menu_startup_m12.c:10376
 msgid "V1 / V2"
 msgstr "V1 / V2"
 
-#: src/ui/menu_startup_m12.c:10414
+#: src/ui/menu_startup_m12.c:10377
 msgid "V1 / SATURN CAPTURE GATED"
 msgstr "V1 / PEREKAMAN SATURN DIKUNCI"
 
-#: src/ui/menu_startup_m12.c:10415
+#: src/ui/menu_startup_m12.c:10378
 msgid "V1 Only (Phase 1)"
 msgstr "Hanya V1 (Fase 1)"
 
-#: src/ui/menu_startup_m12.c:10418 src/ui/menu_startup_m12.c:10419
-#: src/ui/menu_startup_m12.c:10420 src/ui/menu_startup_m12.c:10421
-#: src/ui/menu_startup_m12.c:10422
+#: src/ui/menu_startup_m12.c:10381 src/ui/menu_startup_m12.c:10382
+#: src/ui/menu_startup_m12.c:10383 src/ui/menu_startup_m12.c:10384
+#: src/ui/menu_startup_m12.c:10385
 msgid "No data files"
 msgstr "Tidak ada berkas data"
 
-#: src/ui/menu_startup_m12.c:11152
+#: src/ui/menu_startup_m12.c:11115
 msgid "MENU AND CAPTURE PROOFS NOT READY"
 msgstr "MENU AND CAPTURE PROOFS NOT READY"
 
-#: src/ui/menu_startup_m12.c:11153
+#: src/ui/menu_startup_m12.c:11116
 msgid "TITLE START"
 msgstr "TITLE START"
 
-#: src/ui/menu_startup_m12.c:11154
+#: src/ui/menu_startup_m12.c:11117
 msgid "VERIFIED SOURCE DATA"
 msgstr "VERIFIED SOURCE DATA"
 
-#: src/ui/menu_startup_m12.c:11319
+#: src/ui/menu_startup_m12.c:11282
 msgid "VERIFIED TITLE START; MENU AND CAPTURE STILL GATED"
 msgstr "VERIFIED TITLE START; MENU AND CAPTURE STILL GATED"
 
-#: src/ui/menu_startup_m12.c:11373
+#: src/ui/menu_startup_m12.c:11336
 msgid "New Game (Original)"
 msgstr "Game Baru (Asli)"
 
-#: src/ui/menu_startup_m12.c:11374
+#: src/ui/menu_startup_m12.c:11337
 msgid "New Game (Original + Filters)"
 msgstr "Game Baru (Asli + Filter)"
 
-#: src/ui/menu_startup_m12.c:11375
+#: src/ui/menu_startup_m12.c:11338
 msgid "New Game (Original 10x Upscale)"
 msgstr "Game Baru (Asli Upscale 10x)"
 
-#: src/ui/menu_startup_m12.c:11376
+#: src/ui/menu_startup_m12.c:11339
 msgid "Continue Saved Game"
 msgstr "Lanjutkan Game Tersimpan"
 
-#: src/ui/menu_startup_m12.c:11377
+#: src/ui/menu_startup_m12.c:11340
 msgid "New Game (Modern Graphics)"
 msgstr "Game Baru (Grafis Modern)"
 
-#: src/ui/menu_startup_m12.c:11385
+#: src/ui/menu_startup_m12.c:11348
 msgid "Museum of Lore"
 msgstr "Museum Cerita Lama"
 
-#: src/ui/menu_startup_m12.c:11386
+#: src/ui/menu_startup_m12.c:11349
 msgid "Manual / Docs"
 msgstr "Manual / Dokumen"
 
-#: src/ui/menu_startup_m12.c:11387
+#: src/ui/menu_startup_m12.c:11350
 msgid "Bestiary"
 msgstr "Bestiarium"
 
-#: src/ui/menu_startup_m12.c:11388
+#: src/ui/menu_startup_m12.c:11351
 msgid "Spell Reference"
 msgstr "Referensi Mantra"
 
-#: src/ui/menu_startup_m12.c:11389
+#: src/ui/menu_startup_m12.c:11352
 msgid "Map Viewer"
 msgstr "Penampil Peta"
 
-#: src/ui/menu_startup_m12.c:11390
+#: src/ui/menu_startup_m12.c:11353
 msgid "Item Encyclopedia"
 msgstr "Ensiklopedia Item"
 
-#: src/ui/menu_startup_m12.c:11391
+#: src/ui/menu_startup_m12.c:11354
 msgid "Changelog"
 msgstr "Log Perubahan"
 
-#: src/ui/menu_startup_m12.c:11392
+#: src/ui/menu_startup_m12.c:11355
 msgid "Screenshot Gallery"
 msgstr "Galeri Tangkapan Layar"
 
-#: src/ui/menu_startup_m12.c:11421
+#: src/ui/menu_startup_m12.c:11384
 msgid "NO DATA SOURCE YET"
 msgstr "TIDAK ADA SUMBER"
 
-#: src/ui/menu_startup_m12.c:11494
+#: src/ui/menu_startup_m12.c:11457
 msgid "Up/Down Navigate  |  Enter Select"
 msgstr "Atas/Bawah navigasi  |  Enter pilih"
 
-#: src/ui/menu_startup_m12.c:11518
+#: src/ui/menu_startup_m12.c:11481
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Select"
 msgstr "Escape kembali  |  Atas/Bawah navigasi  |  Enter pilih"
 
-#: src/ui/menu_startup_m12.c:11547
+#: src/ui/menu_startup_m12.c:11510
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Start"
 msgstr "Escape kembali  |  Atas/Bawah navigasi  |  Enter mulai"
 
-#: src/ui/menu_startup_m12.c:11571
+#: src/ui/menu_startup_m12.c:11534
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Open"
 msgstr "Escape kembali  |  Atas/Bawah navigasi  |  Enter buka"
 
-#: src/ui/menu_startup_m12.c:11715
+#: src/ui/menu_startup_m12.c:11678
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr "< > ganti tab   Atas/Bawah navigasi   Enter ubah"
 
-#: src/ui/menu_startup_m12.c:12374 src/ui/menu_startup_render_modern_m12.c:2450
+#: src/ui/menu_startup_m12.c:12337 src/ui/menu_startup_render_modern_m12.c:2450
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr "TIDAK ADA PLATFORM ASLI YANG DIDUKUNG"
 
-#: src/ui/menu_startup_m12.c:12375
+#: src/ui/menu_startup_m12.c:12338
 msgid "ESC BACK"
 msgstr "ESC BACK"
 
-#: src/ui/menu_startup_m12.c:12398 src/ui/menu_startup_m12.c:14234
+#: src/ui/menu_startup_m12.c:12361 src/ui/menu_startup_m12.c:14197
 msgid "V2.1 UPSCALED"
 msgstr "V2.1 UPSCALED"
 
-#: src/ui/menu_startup_m12.c:14221
+#: src/ui/menu_startup_m12.c:14184
 msgid "GAME OPTIONS"
 msgstr "OPSI GAME"
 
-#: src/ui/menu_startup_m12.c:14262
+#: src/ui/menu_startup_m12.c:14225
 msgid "ARCHITECTURE"
 msgstr "STATUS ARSIP"
 
-#: src/ui/menu_startup_m12.c:14275
+#: src/ui/menu_startup_m12.c:14238
 msgid "VERSION"
 msgstr "VERSI"
 
-#: src/ui/menu_startup_m12.c:14296
+#: src/ui/menu_startup_m12.c:14259
 msgid "PATCH"
 msgstr "TAMBALAN"
 
-#: src/ui/menu_startup_m12.c:14322
+#: src/ui/menu_startup_m12.c:14285
 msgid "CHEATS"
 msgstr "KECURANGAN"
 
-#: src/ui/menu_startup_m12.c:14335
+#: src/ui/menu_startup_m12.c:14298
 msgid "SPEED"
 msgstr "KECEPATAN"
 
-#: src/ui/menu_startup_m12.c:14347
+#: src/ui/menu_startup_m12.c:14310
 msgid "ENABLE CHEATS TO UNLOCK SPEED / HOTKEYS"
 msgstr "AKTIFKAN KECURANGAN UNTUK MEMBUKA KECEPATAN / TOMBOL PINTAS"
 
-#: src/ui/menu_startup_m12.c:14369
+#: src/ui/menu_startup_m12.c:14332
 msgid "LOCKED BY V1 ORIGINAL MODE"
 msgstr "DIKUNCI OLEH MODE V1 ASLI"
 
-#: src/ui/menu_startup_m12.c:14379
+#: src/ui/menu_startup_m12.c:14342
 msgid "RESOLUTION"
 msgstr "RESOLUSI"
 
-#: src/ui/menu_startup_m12.c:14394
+#: src/ui/menu_startup_m12.c:14357
 msgid "LOCKED BY V2.0 FILTERED MODE"
 msgstr "DIKUNCI OLEH MODE V1 ASLI"
 
-#: src/ui/menu_startup_m12.c:14415
+#: src/ui/menu_startup_m12.c:14378
 msgid "> DATA FILES NOT FOUND"
 msgstr "BERKAS ASLI TIDAK DITEMUKAN"
 
-#: src/ui/menu_startup_m12.c:14417
+#: src/ui/menu_startup_m12.c:14380
 msgid "> RENDERER UNAVAILABLE"
 msgstr "BACKEND RENDERER TIDAK TERSEDIA"
 
-#: src/ui/menu_startup_m12.c:14418
+#: src/ui/menu_startup_m12.c:14381
 msgid "> LAUNCH"
 msgstr "> LUNCURKAN"
 
-#: src/ui/menu_startup_m12.c:14431
+#: src/ui/menu_startup_m12.c:14394
 msgid "ESC: BACK  ARROWS: NAVIGATE  ENTER: SELECT"
 msgstr "ESC: KEMBALI  PANAH: NAVIGASI  ENTER: PILIH"
 
-#: src/ui/menu_startup_m12.c:14829
+#: src/ui/menu_startup_m12.c:14792
 msgid "CUSTOM MUSIC FOLDER SELECTED"
 msgstr "CUSTOM MUSIC FOLDER SELECTED"
 
-#: src/ui/menu_startup_m12.c:14835
+#: src/ui/menu_startup_m12.c:14798
 msgid "NO FOLDER SELECTED"
 msgstr "NO FOLDER SELECTED"
 
-#: src/ui/menu_startup_m12.c:14840
+#: src/ui/menu_startup_m12.c:14803
 msgid "FOLDER MISSING OR PATH TOO LONG"
 msgstr "FOLDER MISSING OR PATH TOO LONG"
 
-#: src/ui/menu_startup_m12.c:14865
+#: src/ui/menu_startup_m12.c:14828
 msgid "UNICODE FONT SELECTED"
 msgstr "FONT UNICODE DIPILIH"
 
-#: src/ui/menu_startup_m12.c:14873 src/ui/menu_startup_m12.c:14914
+#: src/ui/menu_startup_m12.c:14836 src/ui/menu_startup_m12.c:14877
 msgid "NO FILE SELECTED"
 msgstr "TIDAK ADA FILE YANG DIPILIH"
 
-#: src/ui/menu_startup_m12.c:14874 src/ui/menu_startup_m12.c:14915
+#: src/ui/menu_startup_m12.c:14837 src/ui/menu_startup_m12.c:14878
 msgid "FILE PATH TOO LONG"
 msgstr "FILE PATH TOO LONG"
 
-#: src/ui/menu_startup_m12.c:14899
+#: src/ui/menu_startup_m12.c:14862
 msgid "V2.2 ARTPACK SELECTED"
 msgstr "V2.2 ARTPACK DIPILIH"
 
-#: src/ui/menu_startup_m12.c:14905
+#: src/ui/menu_startup_m12.c:14868
 msgid "V2.2 ARTPACK REJECTED"
 msgstr "V2.2 ARTPACK DITOLAK"
 
@@ -1989,6 +1981,12 @@ msgstr "OK"
 #: src/ui/menu_startup_render_modern_m12.c:2837
 msgid "CANCEL"
 msgstr "BATAL"
+
+#~ msgid "NO DM1 SAVES FOUND"
+#~ msgstr "DATA GAME TIDAK DITEMUKAN"
+
+#~ msgid "SAVE OR IMPORT DM1 FIRST"
+#~ msgstr "SIMPAN ATAU IMPOR DM1 DULU"
 
 #~ msgid "NO SOURCE"
 #~ msgstr "TIDAK ADA SUMBER"

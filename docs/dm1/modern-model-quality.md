@@ -230,7 +230,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-47-floor Corbamite, floor | object | 12 | 9 | 8 | 8 | 12 | 11 | 9 | 69 |
 | object-10-48-display Choker | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
 | object-10-48-floor Choker, floor | object | 12 | 9 | 8 | 8 | 11 | 9 | 9 | 66 |
-| object-10-49-floor Lock Picks | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |
+| object-10-49-floor Lock Picks | object | 12 | 9 | 8 | 8 | 13 | 12 | 10 | 72 |
 | object-10-50-floor Magnifier | object | 12 | 9 | 8 | 8 | 11 | 11 | 9 | 68 |
 
 ## Evidence

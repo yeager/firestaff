@@ -126,7 +126,7 @@ int main(void)
   if(dm1_modern_item_identity(&things,thing,graphic,&type,&sub))return 1;
   things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
  }
- /* Shared Bob finds only replace the verified D1C floor lane. */
+ /* Scans of the small finds replace only their own floor graphic. */
  {
   static const unsigned rows[][4]={{4,539,48,14},
                                    {48,574,15,9},{49,576,15,8}};
@@ -140,10 +140,10 @@ int main(void)
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
    if(!p.sourceItemMesh||!p.sourceItemDisplayTilt||!dm1_modern_item_pose(&p)||
       !!dm1_modern_item_import_checked(THING_TYPE_JUNK,v)!=(v==48))return 1;
-   /* The two scans also lie on the other rows of the floor. */
+   /* These scans also lie on the other rows of the floor. */
    r.sourceZoneRow=5;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
-   if(!p.sourceItemMesh!=(v==49))return 1;
+   if(!p.sourceItemMesh)return 1;
    r.sourceZoneRow=8;r.sourceZone=2548;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
    if(p.sourceItemMesh)return 1;
@@ -781,8 +781,8 @@ int main(void)
    {10,8,503,10,4},{10,9,517,16,4},{10,16,517,16,4},{10,17,561,16,5},
    {10,24,561,16,5},{10,25,575,23,14},{10,32,525,29,15},{10,39,557,16,8},
    {10,40,558,16,7},{10,41,558,16,7},{10,46,572,16,7},{10,48,574,15,9},
-   {10,50,577,17,9},{9,0,498,47,27}};
-  if(dm1_modern_floor_scan_import(THING_TYPE_JUNK,49)||dm1_modern_floor_scan_import(THING_TYPE_JUNK,26))return 1;
+   {10,49,576,15,8},{10,50,577,17,9},{9,0,498,47,27}};
+  if(dm1_modern_floor_scan_import(THING_TYPE_JUNK,26))return 1;
   for(unsigned n=0;n<sizeof(scans)/sizeof(scans[0]);n++)for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
    unsigned t=scans[n].type,v=scans[n].subtype;
    const DM1ModernItemImport *scan=dm1_modern_floor_scan_import(t,v);

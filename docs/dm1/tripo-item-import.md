@@ -683,6 +683,101 @@ each, replace older authored shapes, and the first sword, mirror and ore.
 | G575 | `boulder` | 49,534 | `523c18e5e11834caf68d8a673623aaad46422aeb9e398f272c3970b98a15e328` | 69% |
 | G577 | `magnifier` | 49,216 | `0a688d273cd835b3dbfc78c938da0ac6b3bac99b3f10aff1eedf00c5c3499f31` | 79% |
 
+G539 and G576 have no scans. The bought ash heap looked like a piece of fur, and
+the old lock picks were a shapeless lump.
+[make_dm1_floor_models.py](../../tools/make_dm1_floor_models.py) shapes a heap
+with two crests and a rolled leather case, and writes them as GLB files for the
+same two tools. Bake them with `--triangles 5000`.
+
+The overlap leaves out the cast shadows of the native graphics. It was measured
+on a 1,500-triangle version during fitting. Claude Opus 5.6 fitted and reviewed
+the models.
+
+## Textured floor clothes, flasks, shields and other objects
+
+The same table holds 24 more floor graphics made from 19 Tripo models. Tripo
+made these from text descriptions alone, one attempt each. `cloth` dyes grey
+cloth and glass, `cork` paints a flask stopper, `steel` and `polish` give plate
+armour a metal finish, `mirror` flips a model and `part` keeps one half of a
+pair. The boxes, flasks and garments share a source and differ in colour. The
+flask roles in `dm1_modern_weapons.c` keep the necks clear.
+
+| Graphic | Object | Source | Outline overlap |
+| --- | --- | --- | ---: |
+| G500 | Scroll | `parchment-scroll` | 89% |
+| G501 | Blue flask | `tall-flask` | 77% |
+| G506 | Elven garments | `folded-cloth` | 83% |
+| G508 | Bezerker Helm | `fur-helmet` | 82% |
+| G509 | Large shields | `wide-shield` | 91% |
+| G521 | Leg plates | `leg-plates` | 77% |
+| G522 | Folded hides | `folded-hide` | 85% |
+| G523 | White garments | `folded-cloth` | 87% |
+| G540 | Bones | `bone-heap` | 54% |
+| G552 | Crowns | `jewel-crown` | 92% |
+| G553 | Small shields | `round-shield` | 98% |
+| G554 | Sandals | `sandals` | 78% and 74% |
+| G555 | Foot plates | `foot-plates` | 50% |
+| G562 | Green magic box | `jewel-box` | 94% |
+| G565 | Dragon Steak | `raw-steak` | 86% |
+| G566 | Green potions | `round-flask` | 85% |
+| G567 | Red potions | `round-flask` | 85% |
+| G568 | Blue garments | `folded-cloth` | 83% |
+| G569 | Worm Round | `worm-slice` | 96% |
+| G570 | Screamer Slice | `fungus-slice` | 96% |
+| G571 | Rope | `rope-coil` | 83% |
+| G578 | Blue magic box | `jewel-box` | 94% |
+| G579 | Empty flask | `tall-flask` | 55% |
+| G583 | Halter | `gold-halter` | 61% |
+
+| Source | Source triangles | Plain GLB SHA256 |
+| --- | ---: | --- |
+| `folded-cloth` | 49,200 | `823e7c46ade19ca3afd81585f867a2eab7f280e32ff02b66f8df64048c0b5706` |
+| `folded-hide` | 47,888 | `70a32b48cf0286e3dbf510334014585dca6bb4537764ce4b21db86d3e805f294` |
+| `fur-helmet` | 48,798 | `ca48869fffc2c077218108512ae70f610594cca4a76b28846d856babc7808939` |
+| `wide-shield` | 49,622 | `81fab0e2adbcdacb7d71e562e7ab18b83802b00c3b8caebbe3206122349fe1cf` |
+| `round-shield` | 48,056 | `3c7a5b5804b2d0e159d44b9bf13527bb79f5a739f5dfebea2144f192cf1a8b46` |
+| `leg-plates` | 48,420 | `31501f34d8c425a1db0c03e8fb204bf0ec1657ddef3c5f5acc285a51d567fb9b` |
+| `foot-plates` | 48,172 | `4050c307a49aaa4d659e73b91dc37bbf5ef5ce0b508860983ff4986ebf25b340` |
+| `sandals` | 48,700 | `bd2984d38135f49fad88af39042758457ab0b17da443f745760ae08758b1a7b5` |
+| `bone-heap` | 48,934 | `f3fd85a444c999fb7911f6a3e7b3675322bd3a06699c2a7f059974d6a7db272e` |
+| `gold-halter` | 49,840 | `1c6f92595eea7cf303ed71566464fda457ef97c5a87097f3a23df41ec3e4c012` |
+| `jewel-crown` | 49,588 | `5f57539eb3bed7ca6321141cfa464214ad3775817eb9e111beeb7f608dce9810` |
+| `round-flask` | 47,808 | `e1687befb7ba014d47f6fc9c74dbdf96ac4ebe3be7619fd2e6c78eff6ab0ecfb` |
+| `tall-flask` | 49,672 | `171a72505c0c64d895a3426b00dcdfd0f560d66d29cd966086a24448d82ac8cb` |
+| `worm-slice` | 48,236 | `ac0a22b86c2cb53e1a66a7d208718343ad4bb900f6a6be721d63c89bb573c817` |
+| `fungus-slice` | 49,364 | `9e22e8f219e3f5b4600cbeb7f6f28b0c5570bf5256cd6042f236707042c19063` |
+| `raw-steak` | 49,020 | `2a5c0f53d6e58e3b766e82d15c36ccab575b11ad64fab0a917c37475e9b358c1` |
+| `rope-coil` | 46,986 | `3c050eecd83ad7e99d60c41a8bfde8925208034a201ff8b34b6b88511d2aabd0` |
+| `jewel-box` | 42,496 | `5ed6f0a1e8fc0ea4419643df15fddf1a6c240b41b465983a8f2fe1692642f6c7` |
+| `parchment-scroll` | 48,382 | `9f4085b5b838b912eda2be4b5b929c3b94d765aa71e626704b4b5bcb408ec656` |
+
+The overlap was measured on a 1,500-triangle version during fitting. Claude
+Opus 5.6 fitted and reviewed the models. The GLB files are not in Git.
+
+## Chest, keys, coins, jewellery and the longsword
+
+Seventeen more Tripo models, made from text descriptions alone with one attempt
+each, replace older authored shapes, and the first sword, mirror and ore.
+
+| Graphic | Source | Source triangles | Plain GLB SHA256 | Outline overlap |
+| --- | --- | ---: | --- | ---: |
+| G498 | `chest` | 43,090 | `6a727ee5762b0e2e1e7f23c0f70438a81fec39ba840bcf9fc6ebeabc8ede20fc` | 88% |
+| G503 | `coin` | 48,324 | `b96d60575e97be592037ffeda64c199ea51d8fe9d89f8933f44307eb53db7931` | 83% |
+| G511 | `longsword` | 49,894 | `895a22046d6ae2a67bfba70326acb3fcb1c723c0ff6a5f8644e9382a71ad32a2` | 77% |
+| G514 | `gold-necklace` | 49,110 | `4d4f1826a751eef276353e45eddd28256d366240d23877122af75a237dffca96` | outline |
+| G517 | `iron-key` | 49,914 | `7982ec67c1d6f3050fee023de9bf5d4a479bb6756f2360b073e9beaa4419c34b` | 58% |
+| G525 | `cheese` | 48,452 | `b7f8f601c5b60b7392c325dca25f8b11d0cf84398a34fe8a0b5ea90fc616f385` | 94% |
+| G533 | `compass` | 49,484 | `25ca68e30bcde9238eb367d2670c18fafeb98d145d4797192cb04a009081fb00` | 65% |
+| G557 | `moonstone-necklace` | 48,604 | `27a3fb22a7ad881b049aa8a16902274ba5bc2dd167d1fa8b556eb0ced7ee44c0` | outline |
+| G558 | `cord-pendant` | 49,842 | `394b512102427284d1fa4a1005baaa0b5c5676aca042ac91a5633ae12d9fe57e` | outline |
+| G561 | `gold-key` | 49,596 | `9b5fae82ec38f5bcd5e6809cfbc4d10ef55e2dab20852094f524c2f83e8bed9f` | 69% |
+| G563 | `dawn-mirror` | 48,530 | `1460d0cc402305c11afe623dc02bb7b9e395d57857ee88cf0e745e1ea84c7c11` | 69% |
+| G572 | `rabbit-foot` | 49,792 | `c1dc53a9a0c9d6c1a2e29fcb75cab906e23e06fa6f1135bd565f025ac39a4885` | 75% |
+| G573 | `ore-lump` | 49,734 | `dfdd735159e3615e498f5f3bbf69f848fd3d3c2ca0c0a75822fa763299476417` | 88% |
+| G574 | `choker` | 49,494 | `79c7fca6005ae4046bac7eef4f0a19738a8b2017afd5cd541b5686666e0f8dde` | 59% |
+| G575 | `boulder` | 49,534 | `523c18e5e11834caf68d8a673623aaad46422aeb9e398f272c3970b98a15e328` | 69% |
+| G577 | `magnifier` | 49,216 | `0a688d273cd835b3dbfc78c938da0ac6b3bac99b3f10aff1eedf00c5c3499f31` | 79% |
+
 G539 has no scan. The bought heap looked like a piece of fur, so
 [make_dm1_ash_heap.py](../../tools/make_dm1_ash_heap.py) shapes a height field
 with two crests and writes it as a GLB for the same two tools. Bake it with
