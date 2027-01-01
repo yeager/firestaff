@@ -55,6 +55,19 @@ int main(void)
         fprintf(stderr, "F0128 static-only edge cells mismatch\n");
         return 3;
     }
+    /* F0172: 0xd1 is a closed imaginary wall with a thing list, 0xd5 the
+     * same one open. The party can stand inside one. */
+    if (!csb_v1_atari_f0128_square_hides_things(0x00, 1, 0) ||
+        !csb_v1_atari_f0128_square_hides_things(0xd1, 1, 0) ||
+        !csb_v1_atari_f0128_square_hides_things(0xd0, 2, -1) ||
+        !csb_v1_atari_f0128_square_hides_things(0xd1, 0, 1) ||
+        csb_v1_atari_f0128_square_hides_things(0xd1, 0, 0) ||
+        csb_v1_atari_f0128_square_hides_things(0xd5, 1, 0) ||
+        csb_v1_atari_f0128_square_hides_things(0x30, 1, 0) ||
+        !csb_v1_atari_f0128_square_hides_things(-1, 1, 0)) {
+        fprintf(stderr, "F0172 closed fake wall mismatch\n");
+        return 4;
+    }
     puts("ReDMCSB F0128 Atari per-square schedule verified");
     return 0;
 }

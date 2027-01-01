@@ -11025,7 +11025,9 @@ static int m11_csb_atari_st_draw_scheduled_cell(
         } else {
             /* A wall returns after F0107; its conditional alcove F0115 pass
              * is dispatched immediately by draw_wall_ornament(). */
-            if (pass != M11_CSB_ATARI_F0115_NORMAL || square_type == 0) {
+            if (pass != M11_CSB_ATARI_F0115_NORMAL ||
+                csb_v1_atari_f0128_square_hides_things(
+                    raw_square, entry->forward, entry->right)) {
                 return 0;
             }
             order = entry->normal_orders[0];

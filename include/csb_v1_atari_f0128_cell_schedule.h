@@ -29,4 +29,9 @@ csb_v1_atari_f0128_cell_schedule(size_t *count);
 const CSB_V1_AtariF0128StaticEdge *
 csb_v1_atari_f0128_static_edges(size_t *count);
 
+/* DUNGEON.C F0172 makes a wall of a closed fake wall, so F0116-F0126 draw
+ * nothing that stands in it. F0127 still draws the party's own square. */
+int csb_v1_atari_f0128_square_hides_things(int raw_square, int forward,
+                                           int right);
+
 #endif

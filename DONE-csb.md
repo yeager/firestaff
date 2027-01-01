@@ -25673,3 +25673,14 @@ during the same random play.
 Checks: `csb_v1_runtime_tick_accumulator`, `csb_v1_atari_message_area`,
 `csb_v1_m11_launcher_handoff_boundary`
 and `tests/test_csb_v22_scene_things_original.c`, run by hand with two dungeon files.
+
+## Creatures and things inside a closed false wall (Atari ST)
+
+On Atari ST 2.1 Firestaff drew a dragon that stood in a closed false wall in
+front of that wall. F0172 (DUNGEON.C) turns such a square into a wall, so the
+original draws only the wall. Things and projectiles there are hidden too. The
+party's own square is still drawn. The other editions and the Modern scene
+already followed this. Found in the same random play, and the round is now
+identical to the original, picture and sound.
+
+Check: `csb_v1_atari_f0128_cell_schedule`.

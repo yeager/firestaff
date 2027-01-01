@@ -44,3 +44,13 @@ csb_v1_atari_f0128_static_edges(size_t *count)
     if (count) *count = sizeof(k_static_edges) / sizeof(k_static_edges[0]);
     return k_static_edges;
 }
+
+int csb_v1_atari_f0128_square_hides_things(int raw_square, int forward,
+                                           int right)
+{
+    const int type = (raw_square >> 5) & 7;
+
+    if (raw_square < 0) return 1;
+    if (type == 0) return 1;
+    return type == 6 && !(raw_square & 0x04) && (forward || right);
+}
