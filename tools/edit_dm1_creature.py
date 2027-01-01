@@ -296,12 +296,13 @@ def wizard_eye(model):
 
 
 def golem(model):
-    """The smooth clay gets the grain, the pits and the dull face of hewn stone."""
+    """Clean marble gets the grain, the pits and the dirt of old, hewn stone."""
     even = lambda p, tint: np.ones(len(p))
-    fur(model, even, lambda p: np.ones_like(p), length=0.006, shade=0.13, relief=0.75)
+    fur(model, even, lambda p: np.ones_like(p), length=0.006, shade=0.13, relief=0.6)
     p, _, at = model.texels()
-    blot = stains(p, 0.09, 0.035)
-    model.maps["colour"][at] *= np.exp(0.16 * blot[:, None] * (1.0, 0.95, 0.85))
+    blot = stains(p, 0.11, 0.035) + 0.8 * stains(p * (1, 0.25, 1) + 3, 0.05, 0.02)
+    low = np.clip(0.5 - p[:, 1], 0, 0.5)
+    model.maps["colour"][at] *= np.exp((0.065 * blot - 0.3 * low)[:, None] * (0.95, 1.0, 1.1))
     model.maps["surface"][at] = 0.25 + 0.75 * np.maximum(model.maps["surface"][at], 0.72)
 
 
@@ -342,15 +343,12 @@ def scorpion(model):
 
 
 def mummy(model):
-    """Threads in the bandages, and dry skin without gloss."""
-    linen = lambda tint: np.clip(5 * (tint.max(1) - 0.30), 0, 1)
+    """Threads in the bandages, dust in patches and grimy feet."""
     around = lambda p: np.stack([-p[:, 2] + 1e-3, 0.12 * np.ones(len(p)), p[:, 0]], 1)
-    fur(model, lambda p, tint: linen(tint), around, length=0.06, shade=0.06, relief=0.6)
+    fur(model, lambda p, tint: np.clip(5 * (tint.max(1) - 0.30), 0, 1), around, length=0.06, shade=0.06, relief=0.6)
     p, _, at = model.texels()
-    skin = 1 - linen(model.maps["colour"][at])
-    rough = model.maps["surface"][at]
-    rough[:, 1] = np.maximum(rough[:, 1], 0.92 * skin)
-    model.maps["surface"][at] = rough
+    low = np.clip(0.6 - p[:, 1], 0, 0.6)
+    model.maps["colour"][at] *= np.exp((0.16 * stains(p, 0.13, 0.04) - 0.3 * low)[:, None] * (0.75, 1.0, 1.3))
 
 
 def oitu(model):

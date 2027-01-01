@@ -40,9 +40,11 @@ source files stay outside Git. Their SHA-256 values are in the rig lists
 proportions, colour grading and motion. Claude wrote the descriptions,
 rigs and motion.
 
-Nine bodies come from a second Tripo model with a stricter description,
-bought on 2026-12-31 at 50 credits each: Giant Scorpion, Swamp Slime,
-Giggler, Pain Rat, Ruster, Trolin, Giant Wasp, Demon and Lord Chaos.
+Twelve bodies come from a second Tripo model with a stricter description,
+bought on 2026-12-31 and 2027-01-01 at 50 credits each: Giant Scorpion, Swamp Slime,
+Giggler, Pain Rat, Ruster, Trolin, Giant Wasp, Demon,
+Lord Chaos, Mummy, Stone Golem and Red Dragon. A second Magenta Worm was bought too,
+but the first one is redder and has finer rings, so it stays.
 
 Three models were edited after Tripo. The scorpion's fourth pair of legs and four
 legs and a wing of the wasp are copies of their own parts, and the Lord Order file kept one of two figures. The Water
@@ -119,7 +121,7 @@ Hellhound: noise in space is smeared along the lie of the
 coat, so that strands cross the seams of the map. The same step without a
 direction gives the Ant Man's shell pits and stains, and the Stone Golem the
 grain and dull face of hewn stone. Lord Order's cloak has a weave and a dirty
-hem. The Mummy's bandages have threads and its skin is dull, and the Oitu looks like
+hem. The Mummy's bandages have threads and patches of dust, and the Oitu looks like
 old bone.
 
 ## Closer to Original
@@ -151,6 +153,10 @@ mesh and the rig:
 - The Mummy strikes with raised arms that leave its face free. The Oitu rears up
   with open claws, and the Ruster lifts its open beak and spreads its feelers. Its tail
   curls over the shell and ends in a three-pronged fork.
+- The Mummy is wrapped from crown to toe, and the Stone Golem is a smooth, carved statue.
+- The Red Dragon has a large, smooth head without horns and opens its mouth wide in the
+  bite.
+- The Magenta Worm crawls along the floor and rears up only before it strikes.
 - Lord Chaos has a horned beast's head with glowing eyes over a closed cloak, which
   lifts with the arms in the strike. Lord Order's cloak swings more in the walk.
 
@@ -239,12 +245,12 @@ covers the shared meshes and uses another scale.
 | Screamer | 22 | 20 | 17 | 19 | 78 | The roots never move |
 | Rock Pile | 20 | 19 | 19 | 23 | 81 | Red roots of the arms show between the resting stones |
 | Ghost | 21 | 21 | 17 | 21 | 80 | Faint in front of dark halls |
-| Stone Golem | 21 | 22 | 18 | 18 | 79 | Human face |
-| Mummy | 20 | 21 | 18 | 20 | 79 | Loose strips swing as one piece |
+| Stone Golem | 22 | 22 | 18 | 21 | 83 | Club and hand form one stiff piece |
+| Mummy | 22 | 22 | 18 | 21 | 83 | The hands look bare from a distance |
 | Skeleton | 21 | 21 | 18 | 21 | 81 | Shield arm moves stiffly |
 | Couatl | 22 | 21 | 18 | 22 | 83 | Feathers do not fold |
 | Vexirk | 21 | 20 | 17 | 21 | 79 | The robe hides every step |
-| Magenta Worm | 22 | 21 | 17 | 21 | 81 | Coil shape hides the crawl |
+| Magenta Worm | 22 | 21 | 18 | 22 | 83 | The front legs never touch the floor |
 | Trolin | 22 | 22 | 18 | 21 | 83 | Club and hand form one stiff piece |
 | Giant Wasp | 22 | 21 | 17 | 21 | 81 | Small in the view, as in Original |
 | Animated Armour | 22 | 22 | 18 | 21 | 83 | Plates bend slightly at the joints |
@@ -252,7 +258,7 @@ covers the shared meshes and uses another scale.
 | Oitu | 20 | 20 | 19 | 20 | 79 | Rear legs cross in profile |
 | Demon | 22 | 21 | 20 | 22 | 85 | Tentacles of two demons in one square cross |
 | Lord Chaos | 21 | 21 | 17 | 23 | 82 | The cloak hides every step |
-| Red Dragon | 22 | 21 | 18 | 22 | 83 | Tail mostly hidden in front views |
+| Red Dragon | 22 | 21 | 19 | 23 | 85 | Hind feet slide slightly in the walk |
 | Lord Order | 20 | 22 | 16 | 19 | 77 | Not placed in the original dungeon, seen only in tests |
 | Grey Lord | 21 | 20 | 16 | 20 | 77 | Not placed in the original dungeon, seen only in tests |
 | Slime Devil (CSB) | 22 | 21 | 17 | 21 | 81 | The foot ripples but does not creep |

@@ -16,22 +16,22 @@ from dm1_joints import turn
 
 RIGS = {**beasts.RIGS, **robed.RIGS, **csb.RIGS, **dm2.RIGS, **dm2_items.ITEMS}
 
-# Mummy: Tripo text-to-model, bare skin dried to a matt finish.
+# Mummy: Tripo text-to-model, the second one, wrapped from crown to toe.
 MUMMY = dict(
-    crown=(0, 1.8, 0.03),
-    pelvis=(0, 0.98, -0.02),
-    waist=(0, 1.14, -0.02),
-    chest=(0, 1.34, -0.03),
-    neck=(0, 1.55, 0.0),
-    shoulder=(0.215, 1.47, -0.06),
-    elbow=(0.42, 1.26, -0.06),
-    wrist=(0.565, 1.08, 0.04),
-    palm=(0.60, 1.00, 0.08),
-    tips=(0.60, 0.88, 0.13),
-    hip=(0.12, 0.94, -0.02),
-    knee=(0.17, 0.57, 0.0),
-    ankle=(0.21, 0.11, -0.08),
-    toe=(0.25, 0.03, 0.12),
+    crown=(0, 1.8, 0.02),
+    pelvis=(0, 0.97, -0.03),
+    waist=(0, 1.10, -0.03),
+    chest=(0, 1.28, -0.04),
+    neck=(0, 1.55, -0.02),
+    shoulder=(0.225, 1.43, -0.05),
+    elbow=(0.33, 1.17, -0.06),
+    wrist=(0.375, 0.98, 0.03),
+    palm=(0.375, 0.91, 0.06),
+    tips=(0.37, 0.79, 0.09),
+    hip=(0.10, 0.92, -0.02),
+    knee=(0.165, 0.52, -0.02),
+    ankle=(0.215, 0.11, -0.07),
+    toe=(0.25, 0.03, 0.10),
 )
 
 
@@ -76,7 +76,7 @@ MUMMY_BLOW = stance(
     shift=(0, 0.13),
     hips=(9, -8, 0),
     chest=(30, -10, 0),
-    head=(-14, 4, -5),
+    head=(-27, 4, -5),
     left_arm=((0.66, 0.10, 0.70), (0.05, 0.62, 0.78), (-0.12, 0.05, 1.0)),
     right_arm=((-0.62, 0.24, 0.68), (-0.04, 0.72, 0.68), (0.12, 0.10, 1.0)),
     curl=(30, 30),
@@ -86,91 +86,70 @@ MUMMY_BLOW = stance(
 )
 
 
-def mummy_rags(p):
-    """How far a point hangs below the forearm that its strip of linen is tied to."""
-    x = np.abs(p[:, 0])
-    return np.where((x > 0.33) & (x < 0.515), 1.26 - 1.24 * (x - 0.42) - p[:, 1], 0)
-
-
-def mummy_joints():
-    joints = biped(
-        MUMMY,
-        dict(
-            pelvis=0.17,
-            spine=0.17,
-            chest=0.17,
-            head=0.11,
-            upper=0.085,
-            fore=0.08,
-            hand=0.05,
-            thigh=0.11,
-            shin=0.10,
-            foot=0.08,
-        ),
-    )
-    for side, out in ((".L", 1), (".R", -1)):
-        joints.append(
-            ("Rag" + side, "Elbow" + side, (0.45 * out, 1.17, -0.03), (0.455 * out, 0.84, -0.03), 0.1, 1, 1)
-        )
-    return joints
-
-
-def hang(pose, sway):
-    """Loose strips keep pointing at the floor."""
-    pose["Rag.L"], pose["Rag.R"] = (0.03, -1, sway), (-0.03, -1, sway)
-    return pose
-
-
 def mummy_limits():
-    body = lambda p: np.abs(p[:, 0]) < 0.30
-    arm = lambda p: mummy_rags(p) < 0.13
-    keep = {n: body for n in ("Pelvis", "Spine", "Chest", "Hip.L", "Hip.R", "Knee.L", "Knee.R")}
+    out = lambda p: np.abs(p[:, 0])
+    arm = lambda p: (p[:, 1] > 0.72) & (out(p) > np.interp(p[:, 1], [0.95, 1.1, 1.25, 1.42], [0.27, 0.235, 0.205, 0.16]))
+    body = lambda p: ~arm(p) | (p[:, 1] > 1.3) & (out(p) < 0.22)
+    keep = {n: body for n in ("Pelvis", "Spine", "Chest", "Head")}
     for side in (".L", ".R"):
         keep.update({n + side: arm for n in ("Shoulder", "Elbow", "Wrist", "Fingers")})
-        keep["Rag" + side] = lambda p: mummy_rags(p) > 0.06
+        keep.update({n + side: lambda p: ~arm(p) & (p[:, 1] < 1.0) for n in ("Hip", "Knee", "Ankle")})
     return keep
 
 
 RIGS[10] = dict(
     name="Mummy",
-    sha256="901d7d5defa72e94724fb4640bfd6d4dc2c05da1e6402e3308d17a475465df18",
-    joints=mummy_joints(),
-    limits=mummy_limits(),
-    walk=lambda t: hang(mummy_walk(t), 0.30 * np.sin(4 * np.pi * t)),
-    strike=lambda u: hang(
-        biped_pose(MUMMY, blend([(0, MUMMY_READY), (0.45, MUMMY_READY), (1, MUMMY_BLOW)], u)),
-        -0.45 * np.sin(np.pi * u),
+    sha256="d400e88aede79852e7af22b37bd4d0d30b676a68997df3f5580850ac94411e1b",
+    joints=biped(
+        MUMMY,
+        dict(
+            pelvis=0.19,
+            spine=0.19,
+            chest=0.20,
+            head=0.11,
+            upper=0.085,
+            fore=0.075,
+            hand=0.05,
+            thigh=0.12,
+            shin=0.10,
+            foot=0.08,
+        ),
     ),
+    limits=mummy_limits(),
+    grade=lambda c: c * (0.80, 0.77, 0.70),
+    rough=(0.55, 1.0),
+    walk=mummy_walk,
+    strike=lambda u: biped_pose(MUMMY, blend([(0, MUMMY_READY), (0.45, MUMMY_READY), (1, MUMMY_BLOW)], u)),
     span=82 / 64 / 1.8,
     frame=64,
 )
 
 
-# Stone Golem: Tripo text-to-model. The right hand and the club are one stiff joint.
+# Stone Golem: Tripo text-to-model, the second one. The right hand and the club are one stiff joint.
 GOLEM = {
-    "crown": (0.04, 1.8, 0.04),
-    "pelvis": (0.03, 0.94, -0.03),
-    "waist": (0.03, 1.10, -0.02),
-    "chest": (0.03, 1.28, -0.06),
-    "neck": (0.035, 1.60, -0.02),
-    "shoulder.L": (0.36, 1.47, -0.11),
-    "elbow.L": (0.50, 1.20, -0.11),
-    "wrist.L": (0.60, 0.95, -0.01),
-    "palm.L": (0.61, 0.86, 0.01),
-    "tips.L": (0.60, 0.76, 0.02),
-    "shoulder.R": (-0.29, 1.47, -0.11),
-    "elbow.R": (-0.43, 1.20, -0.11),
-    "wrist.R": (-0.55, 0.95, 0.0),
-    "palm.R": (-0.60, 0.16, 0.21),
-    "tips.R": (-0.605, 0.10, 0.22),
-    "hip.L": (0.18, 0.90, -0.03),
-    "hip.R": (-0.12, 0.90, -0.03),
-    "knee.L": (0.26, 0.56, -0.01),
-    "knee.R": (-0.19, 0.56, -0.01),
-    "ankle.L": (0.31, 0.15, -0.08),
-    "ankle.R": (-0.25, 0.15, -0.08),
-    "toe.L": (0.36, 0.04, 0.14),
-    "toe.R": (-0.30, 0.04, 0.14),
+    "crown": (0.04, 1.8, -0.18),
+    "pelvis": (0.04, 0.95, -0.21),
+    "waist": (0.04, 1.10, -0.20),
+    "chest": (0.04, 1.30, -0.23),
+    "neck": (0.04, 1.58, -0.22),
+    "shoulder.L": (0.33, 1.47, -0.28),
+    "elbow.L": (0.49, 1.20, -0.28),
+    "wrist.L": (0.60, 0.98, -0.20),
+    "palm.L": (0.62, 0.91, -0.17),
+    "tips.L": (0.63, 0.84, -0.15),
+    "shoulder.R": (-0.25, 1.47, -0.28),
+    "elbow.R": (-0.41, 1.20, -0.28),
+    "wrist.R": (-0.51, 0.98, -0.20),
+    "palm.R": (-0.65, 0.55, 0.36),
+    "tips.R": (-0.66, 0.51, 0.40),
+    "hip.L": (0.17, 0.90, -0.22),
+    "hip.R": (-0.09, 0.90, -0.22),
+    "knee.L": (0.24, 0.56, -0.19),
+    "knee.R": (-0.16, 0.56, -0.19),
+    "ankle.L": (0.29, 0.14, -0.27),
+    "ankle.R": (-0.21, 0.14, -0.27),
+    "toe.L": (0.33, 0.04, -0.08),
+    "toe.R": (-0.25, 0.04, -0.08),
 }
 
 
@@ -188,7 +167,7 @@ def golem_walk(t):
             chest=(9 + 2 * d, -9 * s, 4 * c),
             head=(-2, 4 * s, -2 * c),
             left_arm=((0.55, -0.80, 0.24 - 0.10 * s), (-0.55, 0.12, 0.80 - 0.06 * s), (-0.80, 0.10, 0.55)),
-            right_arm=((-0.55, -0.80, 0.16 + 0.10 * s), (0.10, 0.20, 0.95), (-0.46, 0.72 + 0.04 * d, -0.46)),
+            right_arm=((-0.55, -0.80, 0.16 + 0.10 * s), (0.10, 0.20, 0.95), (-0.16, 0.90 + 0.04 * d, -0.34)),
             curl=(8, 0),
             left_foot=left[0],
             right_foot=right[0],
@@ -228,9 +207,9 @@ GOLEM_BLOW = stance(
 
 
 def golem_limits():
-    out = lambda p: np.abs(p[:, 0] - 0.035)
-    arm = lambda p: out(p) > np.interp(p[:, 1], [0.70, 0.80, 0.95, 1.05, 1.25, 1.45], [0.49, 0.42, 0.42, 0.33, 0.25, 0.20])
-    leg = lambda p: (out(p) < 0.49) & (p[:, 1] < 1.12)
+    out = lambda p: np.abs(p[:, 0] - 0.04)
+    arm = lambda p: out(p) > np.interp(p[:, 1], [0.95, 1.10, 1.25, 1.35, 1.45], [0.42, 0.33, 0.30, 0.27, 0.21])
+    leg = lambda p: (out(p) < 0.42) & (p[:, 1] < 1.0)
     keep = {n: lambda p: out(p) < 0.42 for n in ("Pelvis", "Spine", "Chest", "Head")}
     for side in (".L", ".R"):
         keep.update({n + side: arm for n in ("Shoulder", "Elbow", "Wrist", "Fingers")})
@@ -241,7 +220,7 @@ def golem_limits():
 
 RIGS[9] = dict(
     name="Stone Golem",
-    sha256="bbcae7e06dbc80b185888f193e77b2fefb276ca896bfca3aeceb12225864b3e3",
+    sha256="eaf508e719d8621de0fc95653a607a63e7157644974f5f66ea1bb54e221f8a3b",
     joints=biped(
         GOLEM,
         dict(
@@ -258,6 +237,7 @@ RIGS[9] = dict(
         ),
     ),
     limits=golem_limits(),
+    grade=lambda c: c * (0.66, 0.67, 0.68),
     walk=golem_walk,
     strike=lambda u: biped_pose(GOLEM, blend([(0, GOLEM_READY), (0.45, GOLEM_READY), (1, GOLEM_BLOW)], u)),
     span=101 / 64 / 1.8,

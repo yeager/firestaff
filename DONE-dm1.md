@@ -448,10 +448,11 @@ Slime and the Screamer. Poses follow Original: the Rock Pile hides as a heap,
 the Water Elemental rises from a pool, the Wizard Eye has eyelids, and seven
 creatures have jaws that open.
 
-Nine bodies were replaced on 2026-12-31 by a second model with a
+Twelve bodies were replaced on 2026-12-31 and 2027-01-01 by a second model with a
 stricter description: Giant Scorpion, Swamp Slime, Giggler, Pain Rat, Ruster,
-Trolin, Giant Wasp, Demon and Lord Chaos. They were checked at rest and in the strike in both games
-where they occur, in software OpenGL only.
+Trolin, Giant Wasp, Demon, Lord Chaos, Mummy, Stone
+Golem and Red Dragon. They were checked at rest and in the strike in the games where
+they occur, in software OpenGL only.
 
 ## DM1 Modern speed at 4K and ultrawide
 

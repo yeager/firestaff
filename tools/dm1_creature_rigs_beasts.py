@@ -143,87 +143,103 @@ RIGS[4] = add_jaw(
 )
 
 
-# Red Dragon: Tripo text-to-model.
+# Red Dragon: Tripo text-to-model, the second one. The sculpt stands in mid-stride and looks to its
+# left, so the poses set the hind feet side by side (DRAGON_STAND) and turn the head back.
 DRAGON = dict(
-    rump=(0, 0.95, -0.20),
-    middle=(0, 1.00, 0.55),
-    neck=(0, 1.15, 1.30),
-    head=(0, 1.20, 1.62),
-    nose=(0, 0.95, 2.20),
+    rump=(-0.25, 1.15, -0.35),
+    middle=(-0.28, 1.15, 0.35),
+    neck=(-0.24, 1.25, 1.05),
+    head=(-0.14, 1.20, 1.42),
+    nose=(0.12, 1.05, 2.15),
     tail=[
-        (0, 1.00, -0.30),
-        (0, 0.90, -0.75),
-        (-0.12, 0.85, -1.10),
-        (-0.35, 0.92, -1.45),
-        (-0.50, 1.12, -1.80),
-        (-0.30, 1.45, -2.10),
-        (0.45, 1.74, -2.02),
+        (-0.20, 1.25, -0.50),
+        (-0.09, 1.15, -0.88),
+        (0.34, 1.08, -1.25),
+        (0.85, 1.20, -1.60),
+        (1.00, 1.41, -1.86),
+        (0.82, 1.60, -2.10),
+        (0.50, 1.78, -2.15),
     ],
-    FL=((0.42, 1.05, 1.15), (0.60, 0.62, 1.08), (0.62, 0.24, 1.28), (0.66, 0.05, 1.50)),
-    FR=((-0.42, 1.05, 1.18), (-0.60, 0.62, 1.15), (-0.60, 0.24, 1.48), (-0.64, 0.05, 1.70)),
-    HL=((0.40, 0.95, 0.15), (0.56, 0.58, 0.32), (0.62, 0.22, 0.02), (0.68, 0.05, 0.28)),
-    HR=((-0.40, 0.95, 0.10), (-0.56, 0.58, 0.26), (-0.62, 0.22, -0.10), (-0.70, 0.05, 0.16)),
+    FL=((0.10, 1.05, 0.95), (0.28, 0.68, 0.78), (0.34, 0.28, 1.05), (0.42, 0.05, 1.25)),
+    FR=((-0.58, 1.05, 0.95), (-0.74, 0.68, 0.80), (-0.72, 0.28, 1.05), (-0.74, 0.05, 1.25)),
+    HL=((0.15, 1.05, -0.15), (0.38, 0.62, -0.02), (0.52, 0.28, -0.40), (0.60, 0.05, -0.18)),
+    HR=((-0.62, 1.05, -0.35), (-0.78, 0.62, -0.35), (-0.84, 0.28, -0.72), (-0.88, 0.05, -0.50)),
 )
+DRAGON_STAND = dict(FL=0.0, FR=0.0, HL=-0.12, HR=0.16)
+
+
+def dragon_stance(neck, head, feet, **rest):
+    return rest | dict(
+        neck=(neck[0], neck[1] - 6, neck[2]),
+        head=(head[0], head[1] - 13, head[2]),
+        feet={n: tuple(np.add(feet[n], (0, 0, z))) for n, z in DRAGON_STAND.items()},
+    )
 
 
 def dragon_walk(t):
     """A heavy stalk, one stride in a loop. Head low and swinging, tail curled around the body."""
-    return quadruped_pose(
-        DRAGON,
+    return quadruped_pose(DRAGON, **dragon_stance(
         rump=(1.5 * wave(2 * t), 5 * wave(t), 2 * wave(t + 0.25)),
         chest=(-3 + 2 * wave(2 * t + 0.2), -7 * wave(t), -2 * wave(t + 0.25)),
-        neck=(-6 + 4 * wave(t + 0.1), 9 * wave(t + 0.35), 0),
+        neck=(3 + 4 * wave(t + 0.1), 9 * wave(t + 0.35), 0),
         head=(4 * wave(2 * t), 8 * wave(t + 0.45), 0),
         shift=(0, -0.05 + 0.02 * wave(2 * t), 0),
         feet=amble(t, 0.22, 0.15, 1),
-        tail=[(1.5 * wave(t - 0.1 * i), 16 + 8 * wave(t - 0.12 * i)) for i in range(6)],
-    )
+        tail=[(1.5 * wave(t - 0.1 * i), 4 + 8 * wave(t - 0.12 * i)) for i in range(6)],
+    ))
 
 
-DRAGON_READY = dict(
+DRAGON_READY = dragon_stance(
     rump=(-8, 0, 0),
     chest=(-15, 6, 0),
-    neck=(-24, 6, 0),
-    head=(34, 0, 0),
+    neck=(-14, 6, 0),
+    head=(24, 0, 0),
     shift=(0, -0.04, -0.20),
     feet=dict(FL=(0.05, 0.10, 0.05), FR=(0, 0, 0), HL=(0, 0, 0.05), HR=(0, 0, -0.08)),
-    tail=[(-3, 14)] * 6,
+    tail=[(-3, 4)] * 6,
 )
-DRAGON_BLOW = dict(
+DRAGON_BLOW = dragon_stance(
     rump=(5, 0, 0),
     chest=(4, -4, 0),
     neck=(-2, -4, 0),
-    head=(-20, 0, 6),
+    head=(-12, 0, 6),
     shift=(0, -0.06, 0.24),
     feet=dict(FL=(0.05, 0.0, 0.30), FR=(0, 0, 0.05), HL=(0, 0, 0.05), HR=(0, 0.04, 0.05)),
-    tail=[(2, 26)] * 6,
+    tail=[(2, 10)] * 6,
 )
+
+
+def dragon_limits():
+    out = lambda p: np.abs(p[:, 0] + 0.24)
+    keep = {f"Tail{i}": lambda p: p[:, 2] < -0.35 for i in range(6)}
+    keep.update({n: lambda p: p[:, 1] > 0.50 for n in ("Rump", "Chest", "Neck", "Head")})
+    for n in ("FL", "FR", "HL", "HR"):
+        side = 1 if n[1] == "L" else -1
+        zone = (lambda p: (p[:, 2] > 0.35) & (p[:, 2] < 1.5)) if n[0] == "F" else (lambda p: p[:, 2] < 0.40)
+        leg = lambda p, side=side, zone=zone: zone(p) & (p[:, 1] < 1.1) & (side * (p[:, 0] + 0.24) > 0.15)
+        keep.update({j + n: leg for j in ("Hip.", "Knee.", "Foot.")})
+    return keep
+
 
 RIGS[24] = dict(
     name="Red Dragon",
-    sha256="d16f295864d24b4d86148d119279e27cfe2d9182d0fe9a511f9d1c2d7365e0c7",
-    joints=quadruped(DRAGON, dict(rump=0.45, chest=0.50, neck=0.34, head=0.24, tail=0.20, leg=(0.24, 0.17, 0.15))),
-    limits={
-        **{f"Tail{i}": lambda p: p[:, 2] < -0.15 for i in range(6)},
-        **{n: lambda p: p[:, 1] > 0.35 for n in ("Rump", "Chest", "Neck", "Head")},
-        **{
-            j + n: lambda p: (p[:, 1] < 1.1) & (np.abs(p[:, 0]) > 0.28)
-            for j in ("Hip.", "Knee.", "Foot.")
-            for n in ("FL", "FR", "HL", "HR")
-        },
-    },
+    sha256="b24fa320f0200f4ce557c6cce8c88915252cb94734f3755849efffa682fb3989",
+    joints=quadruped(DRAGON, dict(rump=0.55, chest=0.58, neck=0.42, head=0.26, tail=0.24, leg=(0.24, 0.18, 0.16))),
+    limits=dragon_limits(),
+    grade=lambda c: 0.82 * (0.82 * c + 0.18 * c.mean(-1, keepdims=True)) * (1.0, 0.98, 0.85),
+    rough=(0.45, 0.95),
     grip=7.0,
     walk=dragon_walk,
     strike=quadruped_strike(DRAGON, DRAGON_READY, DRAGON_BLOW),
     span=0.43,
     frame=128,
-    offset=(0, 0, -1.2),
+    offset=(0.24, 0, -1.2),
 )
 RIGS[24] = add_jaw(
-    RIGS[24], "Head", (0, 1.10, 1.78), (0, 0.85, 2.17),
-    line=[(1.77, 1.13), (1.80, 1.13), (1.90, 1.08), (2.0, 0.985), (2.1, 0.92), (2.2, 0.89)],
-    inside=lambda p: p[:, 1] > 0.70,
-    walk=lambda t: -5 + 5 * wave(2 * t + 0.3), strike=(-9, 24),
+    RIGS[24], "Head", (-0.14, 1.08, 1.42), (0.09, 0.68, 2.05),
+    line=[(1.38, 1.12), (1.50, 1.06), (1.60, 1.01), (1.80, 0.95), (2.30, 0.90)],
+    inside=lambda p: p[:, 1] > 0.55,
+    walk=lambda t: -18 + 6 * wave(2 * t + 0.3), strike=(-20, 3), yaw=20,
 )
 
 
@@ -276,7 +292,7 @@ RIGS[15] = dict(
     + chain("Back", "Front0", WORM_BACK, [0.42] * 6 + [0.30, 0.20, 0.15]),
     grip=6.0,
     relax=8,
-    walk=lambda t: worm_pose(t, (4, 26, 58, 62, 22 + 6 * wave(t), -8 + 7 * wave(t + 0.2)), 0.05 * wave(2 * t)),
+    walk=lambda t: worm_pose(t, (2, 8, 20, 24, 2 + 5 * wave(t), -12 + 6 * wave(t + 0.2)), 0.05 * wave(2 * t)),
     strike=lambda u: worm_pose(0.05, **between_two(WORM_READY, WORM_BLOW)(u)),
     span=0.43,
     frame=64,

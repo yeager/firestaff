@@ -325,7 +325,7 @@ CHAOS = dict(
 def chaos_paint(c):
     """Cold charcoal cloth, which torchlight would turn brown. The amber eyes keep their colour."""
     eyes = np.clip((c[..., :1] - 1.3 * c[..., 2:] - 0.10) * 8, 0, 1)
-    return eyes * c + (1 - eyes) * c.mean(-1, keepdims=True) * (0.95, 1.15, 1.55)
+    return eyes * c + (1 - eyes) * c.mean(-1, keepdims=True) * (1.10, 1.20, 1.45)
 
 
 RIGS[23] = dict(
