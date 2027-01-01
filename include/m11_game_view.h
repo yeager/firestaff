@@ -2336,6 +2336,7 @@ typedef struct M11_GameViewState {
     /* English PC34 source audio belongs to the live frontend session,
      * never to World/save data or a copied movement transaction. */
     DM1_PendingSound dm1Pc34PendingSound;
+    DM1_AmigaPendingSounds dm1AmigaPendingSounds;
     int dm1Pc34SourceSoundBound;
     DM1SourceSoundRuntime_Compat dm1Pc34SourceSoundRuntime;
     /* I34 ENDGAME.C F0446 coroutine: 0 inactive, 1 needs F0128 draw,
@@ -2748,6 +2749,7 @@ M11_GameInputResult M11_GameView_AdvanceDm1Pc34EndgameClockMs(
 /* F0357 plus source F0360 resolution against the actual active M11 list. */
 void M11_GameView_DiscardDm1SourceInput(M11_GameViewState* state);
 /* F0380 input-wait polling; never ages a source tick just for host polling. */
+int M11_GameView_Dm1EditionQueueReady(const M11_GameViewState* state);
 M11_GameInputResult M11_GameView_PollDm1SourceCommands(M11_GameViewState* state);
 int M11_GameView_UsesDm1SourceCommandQueue(const M11_GameViewState* state);
 /* Terminal UI owns raw input and holds old queued gameplay until F0444's

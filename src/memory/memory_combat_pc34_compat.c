@@ -1212,8 +1212,10 @@ static int combat_resolve_creature_melee(
      * random-4 and F0308 luck call occur only after the dexterity comparison
      * failed, preserving the original left-to-right RNG order. */
     defenderEscapes = 0;
+    /* Only MEDIA722 (Amiga 3.x, PC 3.4) tests for a dexterity of 255. */
     shouldAttemptDamage = defender->isResting ||
-        (attacker->dexterity == 255 && !theron);
+        (attacker->dexterity == 255 && !theron &&
+         (!dexteritySource || i34Source == 1 || i34Source == 2));
     if (!shouldAttemptDamage) {
         int dexterity = defender->dexterity;
         if (dexteritySource) {

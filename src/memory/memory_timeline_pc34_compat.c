@@ -50,8 +50,9 @@ static int timeline_native_queue_is_valid(
         queue->capacity < 1 ||
         queue->capacity > TIMELINE_QUEUE_STORAGE_CAPACITY ||
         queue->nativePool.maxEvents != queue->capacity ||
-        queue->nativePool.orderingPolicy != DM1_EVENT_ORDER_PC34_MEDIA707 ||
-        !queue->nativePool.pc34FreeListValid ||
+        (queue->nativePool.orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707
+            ? !queue->nativePool.pc34FreeListValid
+            : queue->nativePool.orderingPolicy != DM1_EVENT_ORDER_MEDIA203_STRICT) ||
         queue->nativePool.gameTick != queue->nowTick ||
         queue->count != queue->nativePool.eventCount || queue->count < 0 ||
         queue->count > queue->capacity) return 0;
@@ -62,7 +63,8 @@ static int timeline_native_queue_is_valid(
     for (slot = 0; slot < queue->capacity; ++slot) {
         if (queue->nativePool.events[slot].type != DM1_EVENT_NONE) {
             ++occupied;
-            if (queue->nativePool.pc34FreeNext[slot] !=
+            if (queue->nativePool.pc34FreeListValid &&
+                queue->nativePool.pc34FreeNext[slot] !=
                 DM1_EVENT_FREE_SLOT_END) return 0;
         }
     }
@@ -77,6 +79,13 @@ static int timeline_native_queue_is_valid(
     for (slot = 0; slot < queue->capacity; ++slot) {
         if ((queue->nativePool.events[slot].type != DM1_EVENT_NONE) !=
             (heapSlots[slot] != 0)) return 0;
+    }
+
+    /* The older editions take the lowest free slot (F0238). */
+    if (!queue->nativePool.pc34FreeListValid) {
+        for (slot = 0; slot < queue->capacity &&
+             queue->nativePool.events[slot].type != DM1_EVENT_NONE; ++slot) {}
+        return queue->nativePool.firstUnusedIndex == slot;
     }
 
     /* The LIFO unused chain must be acyclic, disjoint from active EVENTs,
@@ -388,6 +397,16 @@ int F0730_TIMELINE_InitNativePC34_Compat(
     uint32_t nowTick,
     int sourceCapacity)
 {
+    return F0730E_TIMELINE_InitNativeWithPolicy_Compat(
+        queue, nowTick, sourceCapacity, DM1_EVENT_ORDER_PC34_MEDIA707);
+}
+
+int F0730E_TIMELINE_InitNativeWithPolicy_Compat(
+    struct TimelineQueue_Compat* queue,
+    uint32_t nowTick,
+    int sourceCapacity,
+    enum DM1_EventOrderPolicy_V1 policy)
+{
     if (!queue || sourceCapacity < 1 ||
         sourceCapacity > TIMELINE_QUEUE_STORAGE_CAPACITY) return 0;
 
@@ -398,7 +417,7 @@ int F0730_TIMELINE_InitNativePC34_Compat(
     }
     queue->nativePool.maxEvents = sourceCapacity;
     if (!dm1v1_event_queue_set_ordering_policy(
-            &queue->nativePool, DM1_EVENT_ORDER_PC34_MEDIA707)) {
+            &queue->nativePool, policy)) {
         memset(queue, 0, sizeof(*queue));
         return 0;
     }

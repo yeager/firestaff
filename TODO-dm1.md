@@ -63,11 +63,14 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    net steps back a few seconds, and stderr then says "DM1 stopped at tick".
    Each such line is a fault to fix. Random play
    (`test_m11_dm1_pc34_soak_real <seeds> <ticks>`) finds none now.
-3. Draw creature groups on FM Towns in the cell order of PC 3.4, as Atari ST
+3. Let saves made by the original Atari ST and Amiga programs continue on the
+   original's event list, as those of PC 3.4 do. They load on the older list,
+   which can swap simultaneous events.
+4. Draw creature groups on FM Towns in the cell order of PC 3.4, as Atari ST
    and Amiga already do (no FM Towns DM1 media was at hand). Give Modern mode
    models for the weapons the original shows from behind in flight (arrow,
    dagger, axe, club); they are still drawn as the original's pixels.
-4. Finish FM Towns and Apple IIgs. The original's screens when the party dies
+5. Finish FM Towns and Apple IIgs. The original's screens when the party dies
    are missing on both, Resume at the IIgs entrance does nothing, and Modern
    mode still shows the original picture there.
 

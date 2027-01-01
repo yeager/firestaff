@@ -1564,7 +1564,9 @@ int F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
         return 0;
     }
     *outDistance = 0;
-    if (ctx->theronRules && ctx->partyInvisibilityEventCount &&
+    if ((ctx->theronRules ||
+         (ctx->creatureInfo.editionRules & DM1_CREATURE_RULES_BEFORE_MEDIA720)) &&
+        ctx->partyInvisibilityEventCount &&
         !(ctx->creatureInfo.attributes & 0x0800)) return 0;
 
     if (ctx->creatureInfo.attributes & 0x0004) {
@@ -1608,6 +1610,18 @@ int F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
             *outDistance = F0817g_DM1_GROUP_GetTheronDistanceBetweenSquares_Compat(
                 ctx->currentGroupMapX, ctx->currentGroupMapY, ctx->partyMapX,
                 ctx->partyMapY, 0, ctx->isViewSquareBlocked, ctx->viewBlockerContext);
+            return *outDistance > 0;
+        }
+        if (ctx->creatureInfo.editionRules & DM1_CREATURE_RULES_BEFORE_MEDIA720) {
+            /* GROUP.C F0200 before MEDIA720: a plain, signed range of at
+             * least one square, and no luck. */
+            if (!(ctx->creatureInfo.attributes & 0x1000))
+                sightRange -= ctx->dungeonViewPaletteIndex >> 1;
+            if (ctx->currentGroupDistanceToParty > (sightRange < 1 ? 1 : sightRange))
+                return 0;
+            *outDistance = F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
+                ctx->currentGroupMapX, ctx->currentGroupMapY, ctx->partyMapX,
+                ctx->partyMapY, ctx->isViewSquareBlocked, ctx->viewBlockerContext);
             return *outDistance > 0;
         }
         if (ctx->partyInvisibilityEventCount &&

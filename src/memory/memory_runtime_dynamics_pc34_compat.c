@@ -205,11 +205,12 @@ int F0862_RUNTIME_ComputeSpawnedGroupHealth_Compat(
 
     for (i = 0; i < 4; i++) outHealth[i] = 0;
 
-    /* Fontanel GROUP.C:539-546: health = base*mult + random(base>>2 + 1). */
-    for (i = 0; i < total; i++) {
+    /* GROUP.C F0185: health = base*mult + random(base>>2 + 1), and the last
+     * creature of the group gets the first number. */
+    for (i = total - 1; i >= 0; i--) {
         int jitter = 0;
         int jitterRange = (base >> 2) + 1;
-        if (rng != 0 && jitterRange > 1) {
+        if (rng != 0) {
             jitter = F0732_COMBAT_RngRandom_Compat(rng, jitterRange);
             calls++;
         }

@@ -399,6 +399,13 @@ struct DM1ConsumedFluxcageEventPc34_Compat {
     struct DM1MovedFluxcageTransportPc34_Compat owner;
     uint32_t consumedTick;
 };
+enum DM1_NativeEdition_Compat {
+    DM1_NATIVE_EDITION_PC34 = 0,
+    DM1_NATIVE_EDITION_ATARI_ST = 1,
+    DM1_NATIVE_EDITION_AMIGA2 = 2,
+    DM1_NATIVE_EDITION_AMIGA36 = 3
+};
+
 struct GameWorld_Compat {
     /* ---- Orchestrator scalars (mirror GAMELOOP.C globals) ---- */
     /* Public boundary: GameTime of the OPEN F0380 input phase. */
@@ -525,8 +532,17 @@ struct GameWorld_Compat {
     /* ReDMCSB CHAMPION.C F0306 BUGX_XX is determined by the original
      * executable/compiler, not by dungeon data or a player preference. */
     int32_t                            pc34F0306FirstOperandFirst;
+    /* Native event list of an edition with copy protection: F0256's C53 takes
+     * slot 0 at New Game and C22 a slot on most level changes. Slot numbers
+     * decide which of two equal events comes first (F0234). */
+    int32_t                            dm1NativeEdition; /* enum DM1_NativeEdition_Compat */
+    uint32_t                           dm1LastC22Tick;   /* G0418 */
     /* DM1MeleeEdition: which build of F0230, F0231, F0308 and F0311 runs. */
     int32_t                            dm1MeleeEdition;
+    /* 0x80000000 on Atari ST: its compiler compares game times as signed
+     * numbers (PROGRAM 0x24452, 0x244d0, 0x25fe8), so the last creature
+     * attack at -200 lies in the past there. 0 where they are unsigned. */
+    uint32_t                           dm1AttackClockBias;
 
     /* Debug/diagnostic receipt stream. It is transient and deliberately
      * excluded from source save serialization and deterministic world hash. */
@@ -620,6 +636,12 @@ int F0882N_WORLD_InitPc34NativeNewGameBufferWithResult_Compat(
     int dungeonByteCount,
     int withoutChecksum,
     uint32_t seed,
+    struct GameWorld_Compat* outWorld,
+    struct TickResult_Compat* result);
+/* The same constructor for the event list of another edition. */
+int F0882E_WORLD_InitEditionNativeNewGameBufferWithResult_Compat(
+    const unsigned char* dungeonBytes, int dungeonByteCount,
+    enum DM1_NativeEdition_Compat edition, uint32_t seed,
     struct GameWorld_Compat* outWorld,
     struct TickResult_Compat* result);
 /* The caller authenticates the native program owner that supplied 27 rows.

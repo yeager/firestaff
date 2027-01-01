@@ -36,6 +36,14 @@ map 33672, game time 33690, event count 3318e, thing data pointers 33936 + 4 *
 type, map data e0b22, active groups pointer 33186. Writing 7fffffff to 30a36
 stops the disk check that otherwise ends the game.
 
+To hold DM1 Atari ST 1.2 between ticks: game loop gate 336aa (0 holds it after
+the next tick), vertical blank count 33688 and its limit 33686, stop flag G0321
+3367e, random seed 33584, champion count 336a2. Set the count to 7000 and the
+limit to 7f00, then the stop flag and the gate to 1, and wait until the clock
+has moved. When G0321 is set after a tick, a step was taken and the next tick
+must begin at once. The event list is at the pointers 33196 (records) and 33192
+(order), with the count at 33190.
+
 CSB Atari ST 2.1 in Hatari (A4 = 0x35c58): map 32e9c, direction 32e9e, y 32ea0,
 x 32ea2, next party map 32e74, game time 32e92, seed 32d86, champions 31bf6
 (0x320 bytes each), active groups pointer 32986, events pointer 32996, creature
@@ -79,6 +87,10 @@ stops at the first tick that differs.
 - DM2: things poked into a hand leave the load and the light as they were.
 - Above the creature count, the original leaves old bits in the group's cells.
 
+- The picture of a teleporter field takes two random numbers, every time it is
+  drawn (`F0113`). They come after the tick's events and before the party's next step.
+- The Megamax compiler of the Atari ST programs compares `unsigned long` values
+  as signed. Look at the program itself where a clock can be "before" another.
 - Creatures turn and missiles fly while pictures are taken. Save the memory
   with the picture and load both into Firestaff.
 
@@ -86,6 +98,9 @@ stops at the first tick that differs.
 
 - DM1 Atari ST 1.2: every open square in four directions on all 14 levels,
   25,500 pictures of the dungeon. Results in `DONE-dm1.md`.
+- DM1 Atari ST 1.2: rounds of random clicks, equal in every tick. Five are
+  kept as numbers in `tests/data/dm1_atari_st_rounds` and replayed by
+  `m11_dm1_atari12_round_*_real`.
 - DM1: 47 scenarios on all 14 maps, 120 ticks each. With diagnostic patches 45
   were identical for all 120 ticks and one for the 87 ticks the original ran.
 - CSB, 160 ticks per run. Main at 2ae0ca34: maps 1 and 5 identical. With the

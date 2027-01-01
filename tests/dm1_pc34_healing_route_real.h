@@ -8,15 +8,25 @@
 #include "dm1_v1_mouse_routes_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 
+/* COMMAND.C:92-95: on the Atari ST only the right button opens and closes an
+ * inventory from a champion's bars. */
+static int dm1heal_button(const M11_GameViewState *s, int x, int y)
+{
+    return s->assetLoader.atariStDm1 && y < 29 && x < 276 &&
+        x % 69 >= 43 && x % 69 < 67
+        ? M11_DM1_MOUSE_MASK_RIGHT : M11_DM1_MOUSE_MASK_LEFT;
+}
+
 static int dm1heal_click(M11_GameViewState *s, unsigned char *fb, int x, int y)
 {
+    const int button = dm1heal_button(s, x, y);
     M11_GameView_Draw(s, fb, 320, 200);
-    int result = M11_GameView_HandlePointerButton(s, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    int result = M11_GameView_HandlePointerButton(s, x, y, button);
     if (M11_GameView_UsesDm1SourceCommandQueue(s))
         for (int guard = 0; guard < 64 &&
              s->dm1V1MovementPipeline.commandQueue.count; ++guard)
             (void)M11_GameView_PollDm1SourceCommands(s);
-    (void)M11_GameView_HandlePointerButtonRelease(s, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_HandlePointerButtonRelease(s, x, y, button);
     if (M11_GameView_UsesDm1SourceCommandQueue(s))
         for (int guard = 0; guard < 64 &&
              s->dm1V1MovementPipeline.commandQueue.count; ++guard)

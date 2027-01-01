@@ -38,14 +38,23 @@ static int start(const char *archive, const char *md5)
     return M11_GameView_Start(&game, &spec);
 }
 
-static void click(int x, int y)
+static void press(int x, int y, int button)
 {
     int i;
-    (void)M11_GameView_HandlePointerButton(&game, x, y,
-                                           M11_DM1_MOUSE_MASK_LEFT);
-    (void)M11_GameView_HandlePointerButtonRelease(&game, x, y,
-                                                  M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_HandlePointerButton(&game, x, y, button);
+    (void)M11_GameView_HandlePointerButtonRelease(&game, x, y, button);
     for (i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(&game);
+}
+
+static void click(int x, int y)
+{
+    press(x, y, M11_DM1_MOUSE_MASK_LEFT);
+}
+
+static void toggle_page(void)
+{
+    press(69 + 50, 15, game.assetLoader.atariStDm1
+        ? M11_DM1_MOUSE_MASK_RIGHT : M11_DM1_MOUSE_MASK_LEFT);
 }
 
 /* Counts pixels that are not black. */
@@ -197,6 +206,14 @@ static int check_inventory(void)
     M11_GameView_Draw(&game, frame, 320, 200);
     arrows = drawn(224, 124, 96, 45);
     click(69 + 50, 15);
+    if (game.assetLoader.atariStDm1) {
+        /* COMMAND.C:92-95: on the Atari ST only the right button opens it. */
+        if (game.inventoryPanelActive) {
+            fputs("FAIL: the left button opened the page\n", stderr);
+            return 0;
+        }
+        toggle_page();
+    }
     M11_GameView_Draw(&game, frame, 320, 200);
     for (y = 0; y < 29; ++y)
         for (x = 0; x < 32; ++x) {
@@ -218,13 +235,13 @@ static int check_inventory(void)
     for (y = 53, look = 0; y < 69; ++y)
         for (x = 6; x < 22; ++x) look = look * 3 + frame[(33 + y) * 320 + x];
     hero->wounds = 0;
-    click(69 + 50, 15);
+    toggle_page();
     if (look == healthy || game.inventoryPanelActive) {
         fputs("FAIL: the wounded hand looks healthy\n", stderr);
         return 0;
     }
     hero->inventory[CHAMPION_SLOT_ACTION_HAND] = (unsigned short)(THING_TYPE_CONTAINER << 10);
-    click(69 + 50, 15);
+    toggle_page();
     if (game.v1OpenChestThing != hero->inventory[CHAMPION_SLOT_ACTION_HAND]) {
         fputs("FAIL: the chest in the hand did not open\n", stderr);
         return 0;
@@ -249,7 +266,7 @@ static int check_inventory(void)
         }
     }
     game.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
-    click(69 + 50, 15);
+    toggle_page();
     hero->inventory[CHAMPION_SLOT_ACTION_HAND] = THING_NONE;
     return 1;
 }
@@ -258,7 +275,7 @@ static int check_inventory(void)
 static int check_food_labels(void)
 {
     int line, x, y;
-    click(69 + 50, 15);
+    toggle_page();
     M11_GameView_Draw(&game, frame, 320, 200);
     for (line = 0; line < 2; ++line) {
         int lit = 0;
@@ -272,7 +289,7 @@ static int check_food_labels(void)
             return 0;
         }
     }
-    click(69 + 50, 15);
+    toggle_page();
     return 1;
 }
 
@@ -440,9 +457,22 @@ static int check_damage(void)
         int inside = 0, outside = 0, digit = 0;
         game.inventoryPanelActive = 0;
         if (pass) M11_GameView_ToggleInventoryPanel(&game);
-        M11_GameView_Draw(&game, clean, 320, 200);
-        M11_GameView_NotifyChampionDamage(&game,
-            game.world.party.activeChampionIndex, 7);
+        {
+            /* The blow lands in a tick, and the same tick's picture without
+             * the mark is the clean one. */
+            int blow[CHAMPION_MAX_PARTY] = {0};
+            int *timer = &game.championDamageTimer[
+                game.world.party.activeChampionIndex];
+            int shown;
+            blow[game.world.party.activeChampionIndex] = 7;
+            if (!F0325G_WORLD_StageMovementStaminaDamage_Compat(
+                    &game.world, blow)) return 0;
+            (void)M11_GameView_AdvanceIdleTick(&game);
+            shown = *timer;
+            *timer = 0;
+            M11_GameView_Draw(&game, clean, 320, 200);
+            *timer = shown;
+        }
         /* The picture must not depend on how often the host draws. */
         for (i = 0; i < 20; ++i) M11_GameView_TickAnimation(&game);
         M11_GameView_Draw(&game, frame, 320, 200);

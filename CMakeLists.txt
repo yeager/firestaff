@@ -16948,6 +16948,23 @@ if(BUILD_TESTING)
             LABELS "dm1;real-media;viewport;endgame;skip-safe")
     endforeach()
 
+    # Random play recorded in the original, tick by tick.
+    add_executable(test_m11_dm1_recorded_rounds_real
+        tests/test_m11_dm1_recorded_rounds_real.c)
+    target_link_libraries(test_m11_dm1_recorded_rounds_real PRIVATE firestaff_m11)
+    foreach(round_number 107 110 111 114 118)
+        foreach(round_mode play save)
+            add_test(NAME m11_dm1_atari12_round_${round_number}_${round_mode}_real
+                COMMAND test_m11_dm1_recorded_rounds_real 9ce2eaf7a9e78620e3f17594437caffa
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/dm1_atari_st_rounds/round_${round_number}.txt
+                    ${round_mode})
+            set_tests_properties(m11_dm1_atari12_round_${round_number}_${round_mode}_real PROPERTIES
+                SKIP_RETURN_CODE 77 TIMEOUT 300
+                ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_QUICKSAVE_PATH=${CMAKE_CURRENT_BINARY_DIR}/round_${round_number}_${round_mode}.sav;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
+                LABELS "dm1;atari-st;real-media;save;skip-safe")
+        endforeach()
+    endforeach()
+
     add_test(NAME m11_dm1_pc34_soak_modern_real COMMAND test_m11_dm1_pc34_soak_real 1 400)
     set_tests_properties(m11_dm1_pc34_soak_modern_real PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 600

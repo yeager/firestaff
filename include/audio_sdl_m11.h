@@ -202,6 +202,9 @@ int M11_Audio_EmitDm1FmtownsSound(M11_AudioState* state,
     int sourceVolume);
 int M11_Audio_EmitDm1AmigaSound(M11_AudioState* state,
     const unsigned char* graphics, size_t graphicsSize, int pc34Index);
+int M11_Audio_EmitDm1AmigaSoundStereo(M11_AudioState* state,
+    const unsigned char* graphics, size_t graphicsSize, int pc34Index,
+    unsigned char leftVolume, unsigned char rightVolume);
 int M11_Audio_PlayDm1Amiga36Sound(M11_AudioState* state,
     const unsigned char* graphics, size_t graphicsSize, int soundIndex,
     unsigned char leftVolume, unsigned char rightVolume);

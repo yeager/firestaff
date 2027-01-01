@@ -23196,7 +23196,8 @@ native_end_return_to_menu:
             }
         }
         if(input==M12_MENU_INPUT_NONE && pointerResult==M11_GAME_INPUT_IGNORED &&
-           M11_GameView_UsesDm1SourceCommandQueue(&gameView))
+           (M11_GameView_UsesDm1SourceCommandQueue(&gameView) ||
+            M11_GameView_Dm1EditionQueueReady(&gameView)))
             pointerResult=m11_current_mouse_PollDm1SourceCommands(&gameView);
         else if(input==M12_MENU_INPUT_NONE && pointerResult==M11_GAME_INPUT_IGNORED)
             pointerResult=M11_GameView_RunDm1WaitingClicks(&gameView);

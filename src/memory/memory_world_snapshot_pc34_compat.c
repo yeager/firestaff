@@ -60,6 +60,7 @@ static const struct {
     WORLD_FIELD(party),
     WORLD_FIELD(pendingSensorEffects),
     WORLD_FIELD(timeline),
+    WORLD_FIELD(dm1NativeEdition),
     WORLD_FIELD(masterRng),
     WORLD_FIELD(skillRecentlyUpgraded),
     WORLD_FIELD(skillUpgradeFlagEnabled),
@@ -606,6 +607,9 @@ static int read_checked(const unsigned char* payload, size_t size,
         TRY(read_fixed(payload, size, s_worldFields[i].name,
                        (unsigned char*)world + s_worldFields[i].offset,
                        s_worldFields[i].size));
+    /* A save from before the older editions had their own event list. */
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+        world->dm1NativeEdition = DM1_NATIVE_EDITION_PC34;
     if (base && world->dungeonFingerprint != base->dungeonFingerprint)
         return WORLD_SNAPSHOT_ERROR_DUNGEON;
     if (!world_is_loadable(world))

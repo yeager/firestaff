@@ -114,6 +114,14 @@ struct DM1CreatureInfo_Compat {
     int animationTicks;      /* nextBehavior[3:0], nonAttackAspect[7:4], attackAspect[11:8] */
     int woundProbabilities;
     int attackType;
+    int editionRules;        /* DM1_CREATURE_RULES_* */
+};
+
+/* Where the creature rules of an edition differ from PC 3.4. */
+enum {
+    DM1_CREATURE_RULES_BEFORE_MEDIA720 = 1, /* Atari ST, IIGS, Amiga 2.x, FM Towns */
+    DM1_CREATURE_RULES_PLAIN_IDLE_FLIP = 2, /* Atari ST, FM Towns: F0179 Couatl */
+    DM1_CREATURE_RULES_NO_DOUBLE_DRAW = 4   /* Atari ST: Lord Chaos keeps his directions */
 };
 
 /* Range extraction macros (source: DEFS.H lines 1651-1654) */

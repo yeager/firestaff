@@ -2092,8 +2092,9 @@ int M11_Audio_EmitDm1AtariSoundResident(M11_AudioState* state,
     return accepted;
 }
 
-int M11_Audio_EmitDm1AmigaSound(M11_AudioState* state,
-    const unsigned char* graphics, size_t graphicsSize, int pc34Index)
+int M11_Audio_EmitDm1AmigaSoundStereo(M11_AudioState* state,
+    const unsigned char* graphics, size_t graphicsSize, int pc34Index,
+    unsigned char leftVolume, unsigned char rightVolume)
 {
     unsigned char* raw;
     size_t length = 0;
@@ -2116,13 +2117,21 @@ int M11_Audio_EmitDm1AmigaSound(M11_AudioState* state,
     if (!raw) return 0;
     if (dm1_v1_legacy_graphics_read_raw(graphics, graphicsSize, 1,
             sounds[pc34Index].graphic, raw, 65535u, &length) && length > 2u) {
-        accepted = M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaVolume(state,
+        accepted = M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(state,
             raw + 2u, (int)(length - 2u), sounds[pc34Index].period,
-            m11_fnv1a_bytes(raw + 2u, (int)(length - 2u)), 64);
+            m11_fnv1a_bytes(raw + 2u, (int)(length - 2u)),
+            leftVolume, rightVolume);
         if (accepted) state->lastSoundIndex = pc34Index;
     }
     free(raw);
     return accepted;
+}
+
+int M11_Audio_EmitDm1AmigaSound(M11_AudioState* state,
+    const unsigned char* graphics, size_t graphicsSize, int pc34Index)
+{
+    return M11_Audio_EmitDm1AmigaSoundStereo(state, graphics, graphicsSize,
+                                             pc34Index, 64, 64);
 }
 
 /* ReDMCSB DATA.C MEDIA719 binds A36 events to these native graphic rows and

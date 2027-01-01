@@ -68,9 +68,9 @@ int F0884_WORLD_AwardSkillExperience_Compat(
     life = &world->lifecycle.champions[championIndex];
     base = skillIndex < 4 ? skillIndex : (skillIndex - 4) >> 2;
     gained = F0849_LIFECYCLE_AddSkillExperienceWithPolicy_Compat(life, skillIndex,
-        experience, mapDifficulty, world->gameTick,
-        world->lifecycle.lastCreatureAttackTime, &before, &after,
-        world->skillAccumulatorPolicy);
+        experience, mapDifficulty, world->gameTick + world->dm1AttackClockBias,
+        world->lifecycle.lastCreatureAttackTime + world->dm1AttackClockBias,
+        &before, &after, world->skillAccumulatorPolicy);
     /* CHAMPION.C F0303:742 and F0304:882-895: resting mastery is one
      * on both sides, so practice does not trigger a level-up while asleep. */
     if (world->partyIsResting || world->lifecycle.rest.isResting) gained = 0;
@@ -2210,9 +2210,12 @@ static void init_save_header(struct GameWorld_Compat* w) {
     w->saveHeader.sectionCount = SAVEGAME_SECTION_COUNT;
 }
 
+static int orch_schedule_copy_protection_event(
+    struct GameWorld_Compat* world, int type, int mapIndex, int ticks);
+
 static int world_init_default_with_seed_policy_compat(
     struct GameWorld_Compat* world, uint32_t seed, int preserveZeroSeed,
-    int nativeSourceCapacity)
+    int nativeSourceCapacity, int nativeEdition)
 {
     int i;
     if (!world) return 0;
@@ -2249,8 +2252,17 @@ static int world_init_default_with_seed_policy_compat(
     /* Select the empty NEWGAME heap before F0196/F0195 or any producer.
      * Never reinterpret or clear an already populated compact timeline. */
     if (nativeSourceCapacity > 0) {
-        if (!F0730_TIMELINE_InitNativePC34_Compat(
-                &world->timeline, 0, nativeSourceCapacity)) return 0;
+        if (!F0730E_TIMELINE_InitNativeWithPolicy_Compat(
+                &world->timeline, 0, nativeSourceCapacity,
+                nativeEdition == DM1_NATIVE_EDITION_ATARI_ST ||
+                nativeEdition == DM1_NATIVE_EDITION_AMIGA2
+                    ? DM1_EVENT_ORDER_MEDIA203_STRICT
+                    : DM1_EVENT_ORDER_PC34_MEDIA707)) return 0;
+        world->dm1NativeEdition = nativeEdition;
+        /* F0233 calls F0256 for a new game. */
+        if (nativeEdition != DM1_NATIVE_EDITION_PC34 &&
+            !orch_schedule_copy_protection_event(
+                world, DM1_EVENT_WATCHDOG, 0, 300)) return 0;
     } else F0720_TIMELINE_Init_Compat(&world->timeline, 0);
     F0730_COMBAT_RngInit_Compat(
         &world->masterRng,
@@ -2280,7 +2292,7 @@ static int world_init_default_with_seed_policy_compat(
 }
 
 int F0881_WORLD_InitDefault_Compat(struct GameWorld_Compat* world, uint32_t seed) {
-    return world_init_default_with_seed_policy_compat(world, seed, 0, 0);
+    return world_init_default_with_seed_policy_compat(world, seed, 0, 0, 0);
 }
 
 int F0882_WORLD_InitFromDungeonDatWithResult_Compat(
@@ -2403,6 +2415,26 @@ static int orch_bind_iigs_creature_profile(struct GameWorld_Compat* world,
     return 1;
 }
 
+/* C22 and C53 do nothing here, they only take a slot. */
+static int orch_schedule_copy_protection_event(
+    struct GameWorld_Compat* world, int type, int mapIndex, int ticks)
+{
+    struct DM1_Event_V1 source;
+    struct TimelineEvent_Compat payload;
+    int slot;
+    memset(&source, 0, sizeof(source));
+    memset(&payload, 0, sizeof(payload));
+    source.type = (uint8_t)type;
+    payload.fireAtTick = world->timeline.nowTick + (uint32_t)ticks;
+    source.map_time = DM1_MAP_TIME_MAKE(mapIndex, payload.fireAtTick);
+    payload.kind = type == DM1_EVENT_WATCHDOG
+        ? TIMELINE_EVENT_WATCHDOG : TIMELINE_EVENT_CPSE_CHECK;
+    payload.mapIndex = mapIndex;
+    payload.aux0 = payload.aux2 = type;
+    return F0733_TIMELINE_NativeSchedule_Compat(
+        &world->timeline, &source, &payload, &slot);
+}
+
 static int world_init_from_dungeon_dat_buffer_compat(
     const unsigned char* dungeonBytes,
     int dungeonByteCount,
@@ -2463,7 +2495,8 @@ static int world_init_from_dungeon_dat_buffer_compat(
     outWorld->dungeonFingerprint = dungeon_file_fingerprint(
         "dm1-fmtowns-dungeon-buffer");
     if (!world_init_default_with_seed_policy_compat(
-            outWorld, seed, nativeRows ? 1 : 0, nativeCapacity)) goto fail;
+            outWorld, seed, nativeRows ? 1 : 0, nativeCapacity,
+            nativePc34NewGame ? nativePc34NewGame - 1 : 0)) goto fail;
     if (nativeRows && !orch_bind_iigs_creature_profile(outWorld, nativeRows)) goto fail;
     F0501_DUNGEON_DecodePartyLocation_Compat(
         dungeon->header.initialPartyLocation, &direction, &py, &px);
@@ -2550,6 +2583,17 @@ int F0882N_WORLD_InitPc34NativeNewGameBufferWithResult_Compat(
     return world_init_from_dungeon_dat_buffer_compat(
         dungeonBytes, dungeonByteCount, seed, outWorld,
         withoutChecksum ? 2 : 0, NULL, result, 1);
+}
+
+int F0882E_WORLD_InitEditionNativeNewGameBufferWithResult_Compat(
+    const unsigned char* dungeonBytes, int dungeonByteCount,
+    enum DM1_NativeEdition_Compat edition, uint32_t seed,
+    struct GameWorld_Compat* outWorld,
+    struct TickResult_Compat* result)
+{
+    return world_init_from_dungeon_dat_buffer_compat(
+        dungeonBytes, dungeonByteCount, seed, outWorld, 0, NULL, result,
+        1 + (int)edition);
 }
 
 int F0882M_WORLD_InitFromPcMultilangBodyBuffer_Compat(
@@ -2769,6 +2813,24 @@ F0890e_ORCH_GetCreatureProfileForWorld_Compat(
     return CREATURE_GetProfile_Compat(creatureType);
 }
 
+/* Atari ST, Amiga 2.x and FM Towns were made before MEDIA720 (PC 3.4 and
+ * Amiga 3.x), which changed many rules. */
+static int orch_edition_before_media720_compat(const struct GameWorld_Compat* world)
+{
+    return world && (world->dm1MeleeEdition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
+                     world->dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS);
+}
+
+/* GROUP.C F0179: only Atari ST and FM Towns 2.0 flip an idle Couatl as any
+ * other creature. The later ones (MEDIA355) also play its wings. */
+static int orch_creature_edition_rules_compat(const struct GameWorld_Compat* world)
+{
+    if (!orch_edition_before_media720_compat(world)) return 0;
+    return DM1_CREATURE_RULES_BEFORE_MEDIA720 |
+        (world->pc34F0306FirstOperandFirst ? DM1_CREATURE_RULES_PLAIN_IDLE_FLIP : 0) |
+        (world->pc34PreserveMegamaxF0307Bug ? DM1_CREATURE_RULES_NO_DOUBLE_DRAW : 0);
+}
+
 int F0890d_ORCH_GetCreatureInfoForWorld_Compat(
     const struct GameWorld_Compat* world, int creatureType,
     struct DM1CreatureInfo_Compat* out)
@@ -2781,6 +2843,7 @@ int F0890d_ORCH_GetCreatureInfoForWorld_Compat(
             out->ranges = world->editionCreatureRanges[creatureType];
         if (world && world->editionCreatureProperties[creatureType])
             out->properties = world->editionCreatureProperties[creatureType];
+        out->editionRules = orch_creature_edition_rules_compat(world);
         return 1;
     }
     r = world->iigsCreatureInfo + creatureType;
@@ -2802,6 +2865,7 @@ int F0890d_ORCH_GetCreatureInfoForWorld_Compat(
     out->animationTicks = r->animation_ticks;
     out->woundProbabilities = r->wound_probabilities;
     out->attackType = r->attack_type;
+    out->editionRules = DM1_CREATURE_RULES_BEFORE_MEDIA720;
     return 1;
 }
 
@@ -3675,7 +3739,12 @@ int F0888_ORCH_GetCreatureSnapshot_Compat(
     in.profileWoundProbabilities = profile->woundProbabilities;
     in.profileProperties = profile->properties;
     in.doubledMapDifficulty = doubledMapDifficulty;
-    if (world->magic.event71CountInvisibility > 0 &&
+    if (world->dm1MeleeEdition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
+        world->dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS) {
+        /* PROJEXPL.C F0230 before MEDIA720: neither darkness nor
+         * Invisibility changes how often a creature hits. */
+        in.creatureDifficulty = 0;
+    } else if (world->magic.event71CountInvisibility > 0 &&
         !(profile->attributes & DM1_ATTR_SEE_INVISIBLE)) {
         in.creatureDifficulty = 16;
     } else if (profile->attributes & DM1_ATTR_NIGHT_VISION) {
@@ -4262,10 +4331,10 @@ static int orch_resolve_champion_damage_f0321_source_compat(
             attack -= world->magic.fireShieldDefense;
         } else if (attackType == COMBAT_ATTACK_SELF) {
             defense >>= 1;
-            /* CHAMPION.C F0321:1888-1892 gates Ninja on MEDIA720.
-             * Atari DM1 and Apple IIGS predate that addition. */
+            /* CHAMPION.C F0321:1888-1892 gates Ninja on MEDIA720. */
             if (!world->iigsCreatureProfileBound &&
                 world->dm1MeleeEdition != DM1_MELEE_EDITION_THERON &&
+                !orch_edition_before_media720_compat(world) &&
                 !world->pc34PreserveMegamaxF0307Bug)
                 defense += F0888_ORCH_GetChampionF0303SkillLevel_Compat(
                     world, championIndex, DM1_SKILL_IDX_NINJA);
@@ -5585,8 +5654,7 @@ static int orch_f0198_square_blocks_smell_compat(
            (squareType == DUNGEON_ELEMENT_FAKEWALL &&
             !(squareByte & 0x04u) &&
             (!(squareByte & 0x01u) ||
-             world->dm1MeleeEdition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
-             world->dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS));
+             orch_edition_before_media720_compat(world)));
 }
 
 /* Theron's Quest 0xF5D5 (sight) and 0xF610 (smell). The column may lie
@@ -13767,7 +13835,8 @@ static int DM1_PC34_C13Dispatch(struct GameWorld_Compat* world,
     int found;
     if (!context || !context->DM1_PC34_C13ProfileBound ||
         !context->sourceSoundRuntime || !context->sourceSoundRuntime->request ||
-        world->dm1RebirthBonesPolicy != DM1_REBIRTH_BONES_RECLAIM ||
+        (world->dm1RebirthBonesPolicy != DM1_REBIRTH_BONES_RECLAIM &&
+         world->dm1NativeEdition == DM1_NATIVE_EDITION_PC34) ||
         !DM1_PC34_C13SourceMatches(world, source, event)) return 0;
     if (source->c_effect == 0) {
         if (!DM1_PC34_C13Revive(world, source->priority)) return 0;
@@ -13797,7 +13866,8 @@ static int DM1_PC34_C13Dispatch(struct GameWorld_Compat* world,
         if (!found) return 1;
         if (!orch_unlink_thing_from_square_compat(world, event->mapIndex,
                 event->mapX, event->mapY, bones) ||
-            !orch_set_next_thing_compat(world->things, bones, THING_NONE)) return 0;
+            (world->dm1RebirthBonesPolicy == DM1_REBIRTH_BONES_RECLAIM &&
+             !orch_set_next_thing_compat(world->things, bones, THING_NONE))) return 0;
         delay = 1;
     }
     /* F0255 modifies its copied EVENT, not GameTime, and F0238 allocates
@@ -14278,7 +14348,8 @@ static int orch_process_native_f0266_impact_compat(
         !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, projectileIndex)) return -1;
     native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
     if (native && (!runtimeContext->projectileSourceProfileBound ||
-        runtimeContext->projectileSourceProfile == DM1_F0216_SOURCE_LEGACY)) return -1;
+        (runtimeContext->projectileSourceProfile == DM1_F0216_SOURCE_LEGACY &&
+         world->dm1NativeEdition == DM1_NATIVE_EDITION_PC34))) return -1;
     creatureIndex = group ? orch_group_creature_index_for_cell_f0176_compat(
         world, group, world->partyMapIndex, sourceCell)
         : orch_living_champion_in_cell_f0285_compat(world, sourceCell);
@@ -18082,6 +18153,29 @@ int F0186_GROUP_MaterializeFixedDropsOnWorld_Compat(
         world, creatureType, sourceCell, mapIndex, mapX, mapY, outSoundId);
 }
 
+/* F0186 and F0188 with C02_MODE_PLAY_ONE_TICK_LATER. A full native event list
+ * ends the original program; 0 stops the caller there. */
+static int orch_request_drop_sound_next_tick_compat(
+    struct GameWorld_Compat* world, int soundId, int mapIndex, int mapX, int mapY)
+{
+    struct TimelineEvent_Compat sound;
+    if (soundId < 0) return 1;
+    memset(&sound, 0, sizeof(sound));
+    sound.kind = TIMELINE_EVENT_PLAY_SOUND;
+    sound.fireAtTick = world->gameTick + 1u;
+    sound.mapIndex = mapIndex;
+    sound.mapX = mapX;
+    sound.mapY = mapY;
+    sound.aux0 = soundId;
+    if (orch_publish_source_thud_mode2_pc34(world, &sound, NULL) ==
+            ORCH_SOURCE_THUD_FAILED &&
+        F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        world->pc34NativeTimelineFault = 1;
+        return 0;
+    }
+    return 1;
+}
+
 static int orch_drop_moving_fixed_possessions_compat(
     struct GameWorld_Compat* world,
     int creatureType,
@@ -18102,9 +18196,12 @@ static int orch_drop_moving_fixed_possessions_compat(
         return 0;
     }
     for (i = 0; i < plan.dropCellCount; ++i) {
+        int soundId = -1;
         droppedAny |= orch_drop_creature_fixed_possessions_compat(
             world, creatureType, plan.dropCells[i], mapIndex, mapX, mapY,
-            NULL);
+            &soundId);
+        if (!orch_request_drop_sound_next_tick_compat(
+                world, soundId, mapIndex, mapX, mapY)) return droppedAny;
     }
     return droppedAny || plan.dropCellCount == 0;
 }
@@ -18138,6 +18235,66 @@ static int orch_drop_group_f0267_rejection_possessions_compat(
         world, group, mapIndex, mapX, mapY, NULL, NULL);
 }
 
+/* GROUP.C F0188 as MOVESENS.C F0267 calls it, with the landing map current:
+ * the fixed possessions of every creature that is left, then the Slot chain.
+ * F0187 above only drops what creatures left behind that died on the way.
+ *
+ * F0145 looks at the party map to tell whether the Cells byte of the GROUP is
+ * the number of an ACTIVE_GROUP. The group still belongs to the source map, so
+ * when only one of the two is the party's map the byte is taken for the wrong
+ * thing, as in the original. */
+static int orch_drop_moved_group_possessions_f0188_compat(
+    struct GameWorld_Compat* world,
+    struct DungeonGroup_Compat* group,
+    int sourceMapIndex,
+    int sourceMapX,
+    int mapIndex,
+    int mapX,
+    int mapY,
+    struct TickResult_Compat* result)
+{
+    const struct CreatureBehaviorProfile_Compat* profile =
+        F0890e_ORCH_GetCreatureProfileForWorld_Compat(world, group->creatureType);
+    int soundId = -1;
+    int creature;
+
+    if (profile && (profile->attributes & CREATURE_ATTR_MASK_DROP_FIXED)) {
+        int groupIndex = (int)(group - world->things->groups);
+        int active = sourceMapIndex == world->partyMapIndex && sourceMapX >= 0
+            ? orch_find_active_group_state_index_compat(world, groupIndex) : -1;
+        unsigned cells = group->cells;
+        int i;
+        if (active >= 0) {
+            cells = mapIndex == world->partyMapIndex
+                ? world->creatureAI[active].groupCells
+                : (unsigned)orch_active_group_source_slot_compat(world, active);
+        } else if (mapIndex == world->partyMapIndex) {
+            /* Past the ACTIVE_GROUP table the original reads other data;
+             * the group's own cells stand in for it. */
+            for (i = 0; i < world->creatureAICount; ++i) {
+                if (orch_active_group_source_slot_compat(world, i) !=
+                    (int)group->cells) continue;
+                cells = world->creatureAI[i].groupCells;
+                break;
+            }
+        }
+        cells &= 0xffu;
+        for (creature = group->count; creature >= 0; --creature) {
+            (void)orch_drop_creature_fixed_possessions_compat(
+                world, group->creatureType,
+                cells == 0xffu ? 0xff : (int)((cells >> (creature * 2)) & 3u),
+                mapIndex, mapX, mapY, &soundId);
+            if (!orch_request_drop_sound_next_tick_compat(
+                    world, soundId, mapIndex, mapX, mapY)) return 0;
+        }
+    }
+    soundId = -1;
+    if (!orch_drop_group_slot_possessions_compat(
+            world, group, mapIndex, mapX, mapY, &soundId, result)) return 0;
+    return orch_request_drop_sound_next_tick_compat(
+        world, soundId, mapIndex, mapX, mapY);
+}
+
 static int orch_apply_group_move_removal_plan_f0267_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
@@ -18145,6 +18302,7 @@ static int orch_apply_group_move_removal_plan_f0267_compat(
     int movingFixedDropCellCount,
     int fallKilledGroup,
     int creatureAllowedOnDestinationMap,
+    int sourceMapIndex,
     int sourceMapX,
     int sourceMapY,
     int destinationMapIndex,
@@ -18170,11 +18328,9 @@ static int orch_apply_group_move_removal_plan_f0267_compat(
             plan.dropMapX, plan.dropMapY);
     }
     if (plan.dropGroupPossessions) {
-        /* MOVESENS.C:F0267:656-663 routes fixed drops only through the
-         * recorded F0187 moving-cell receipt above; F0188 owns GROUP.Slot. */
-        return orch_drop_group_slot_possessions_compat(
-            world, group, destinationMapIndex, plan.dropMapX, plan.dropMapY,
-            NULL, result);
+        return orch_drop_moved_group_possessions_f0188_compat(
+            world, group, sourceMapIndex, sourceMapX,
+            destinationMapIndex, plan.dropMapX, plan.dropMapY, result);
     }
     return 1;
 }
@@ -20014,6 +20170,14 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
     staged.partyMapIndex = destinationMapIndex;
     staged.party.mapIndex = destinationMapIndex;
     staged.newPartyMapIndex = -1;
+    /* F0003 on the Atari ST, before F0195. */
+    if (staged.dm1NativeEdition == DM1_NATIVE_EDITION_ATARI_ST &&
+        F0729_TIMELINE_IsNativePC34_Compat(&staged.timeline) &&
+        staged.gameTick - staged.dm1LastC22Tick > 500u) {
+        staged.dm1LastC22Tick = staged.gameTick;
+        (void)orch_schedule_copy_protection_event(
+            &staged, DM1_EVENT_CPSE, destinationMapIndex, 2);
+    }
     if (orch_f0195_add_all_active_groups_with_result_compat(
             &staged, result ? &stagedResult : NULL) < 0) {
         free(stagedProjectiles); free(stagedRawProjectiles);
@@ -20065,6 +20229,7 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
            staged.pc34ActiveGroupSourceSlotValid,
            sizeof(world->pc34ActiveGroupSourceSlotValid));
     world->pc34ActiveGroupSourceCount = staged.pc34ActiveGroupSourceCount;
+    world->dm1LastC22Tick = staged.dm1LastC22Tick;
     world->timeline = staged.timeline;
     world->masterRng = staged.masterRng;
     if (result) {
@@ -20423,7 +20588,7 @@ static int orch_materialize_generated_group_compat(
                     world, group,
                     fallKilledGroup ? movingFixedDropCells : NULL,
                     fallKilledGroup ? movingFixedDropCellCount : 0,
-                    fallKilledGroup, creatureAllowed, -1, 0,
+                    fallKilledGroup, creatureAllowed, -1, -1, 0,
                     destMapIndex, routePlan.mapX, routePlan.mapY,
                     result)) {
                 return 0;
@@ -20550,7 +20715,7 @@ static int orch_handle_deferred_group_move_event_compat(
                 world, group,
                 fallKilledGroup ? movingFixedDropCells : NULL,
                 fallKilledGroup ? movingFixedDropCellCount : 0,
-                fallKilledGroup, creatureAllowed, -1, 0,
+                fallKilledGroup, creatureAllowed, -1, -1, 0,
                 retry.mapIndex, routePlan.mapX, routePlan.mapY, result);
         }
         if (routePlan.route == DM1_V1_GROUP_MOVE_ROUTE_RETRY_PC34) {
@@ -20980,7 +21145,7 @@ static int orch_group_destination_physical_f0267_compat(
                 finalKillCell, mapIndex, mapX, mapY);
         if (!orch_apply_group_move_removal_plan_f0267_compat(
                 world, group, dropCells, dropCount, fallKilled, allowed,
-                move->sourceMapX, move->sourceMapY, mapIndex, mapX, mapY, result))
+                move->sourceMapIndex, move->sourceMapX, move->sourceMapY, mapIndex, mapX, mapY, result))
             return ORCH_REACTION_MOVE_REJECTED;
         if (!detached) {
             if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
@@ -21993,7 +22158,8 @@ static int orch_request_f0207_attack_sound_with_context_compat(
     if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) && context &&
         context->f0230I34EProgramAdmitted == 1) {
         int sound = DM1_CreatureSound_AttackIndexForType(
-            group->creatureType, useSpellFallback);
+            group->creatureType, useSpellFallback &&
+                !orch_edition_before_media720_compat(world));
         return F0064_ORCH_RequestSourceSoundWithContext_Compat(world, sound, 1,
             ev->mapIndex, ev->mapX, ev->mapY, result, context);
     }
@@ -22049,6 +22215,7 @@ static int orch_f0193_steal_i34e_pc34(
     int owner=orch_native_active_directions_owner_pc34_compat(world,ev->aux0,ev->mapIndex);
     int derived,percentage,counter,stolen=0;
     const int theron=world->dm1MeleeEdition==DM1_MELEE_EDITION_THERON;
+    const int early=orch_edition_before_media720_compat(world);
     if(owner<0||!orch_c04_floor_owner_matches_pc34(world,
             orch_make_thing_ref_compat(THING_TYPE_GROUP,ev->aux0),
             ev->mapIndex,ev->mapX,ev->mapY)||
@@ -22062,7 +22229,8 @@ static int orch_f0193_steal_i34e_pc34(
             champion->inventory[CHAMPION_SLOT_FEET],world->party.direction),
         world->pc34F0306FirstOperandFirst);
     dex.resting=world->partyIsResting||world->lifecycle.rest.isResting;
-    if(!F0311_COMBAT_GetDexterityForI34ESource_Compat(&dex,&world->masterRng,&derived))return 0;
+    if(!(early?F0311_COMBAT_GetDexterityForAtariF20Source_Compat:
+         F0311_COMBAT_GetDexterityForI34ESource_Compat)(&dex,&world->masterRng,&derived))return 0;
     percentage=100-derived;
     counter=F0732_COMBAT_RngRandom_Compat(&world->masterRng,8);
     while(percentage>0){
@@ -22076,12 +22244,13 @@ static int orch_f0193_steal_i34e_pc34(
         unsigned minimum=liveLuck[LIFECYCLE_STAT_MINIMUM];
         unsigned maximum=liveLuck[LIFECYCLE_STAT_MAXIMUM];
         memset(&luck,0,sizeof(luck));
-        luck.statisticLuck=current<128u?(int)current:(int)current-256;
-        luck.statisticLuckMin=minimum<128u?(int)minimum:(int)minimum-256;
-        luck.statisticLuckMax=maximum<128u?(int)maximum:(int)maximum-256;
-        luck.useLegacyF0308LuckRange=0;
+        luck.statisticLuck=early||current<128u?(int)current:(int)current-256;
+        luck.statisticLuckMin=early||minimum<128u?(int)minimum:(int)minimum-256;
+        luck.statisticLuckMax=early||maximum<128u?(int)maximum:(int)maximum-256;
+        luck.useLegacyF0308LuckRange=early;
         /* Theron's Quest 0xf4b2-0xf567 asks no luck and looks elsewhere. */
-        if(!theron&&!F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(&luck,&world->masterRng,
+        if(!theron&&!(early?F0308_COMBAT_IsChampionLuckyForSource_Compat:
+               F0308_COMBAT_IsChampionLuckyForI34ESource_Compat)(&luck,&world->masterRng,
                percentage,&lucky))return 0;
         /* F0308 writes the resulting signed-char bit pattern, not the
          * unrelated F0231 planner's negative-to-zero Luck clamp. */
@@ -22089,8 +22258,9 @@ static int orch_f0193_steal_i34e_pc34(
             .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT]=(uint8_t)luck.statisticLuck;
         if(lucky)break;
         /* Original program table {ACTION1,READY0,READY0,READY0,
-         * READY0,READY0,READY0,READY0}; no backpack sample. */
-        int sourceSlot=counter==0?1:0;
+         * READY0,READY0,READY0,READY0}; no backpack sample. Before
+         * MEDIA602 the table is never filled in, so all eight are READY0. */
+        int sourceSlot=counter==0&&!early?1:0;
         if(theron){
             static const unsigned char slots[8]={10,11,13,12,10,13,6,13};
             sourceSlot=slots[counter];
@@ -22313,6 +22483,10 @@ static int orch_apply_f0207_creature_attack_compat(
             receipt.toY = world->party.mapY;
             DM1_RuntimeEventReceiptPublish_Compat(world, &receipt);
         }
+        /* GROUP.C:1768: only Amiga 2.x also plays the spell sound, at once. */
+        if (world->dm1NativeEdition == DM1_NATIVE_EDITION_AMIGA2 &&
+            !F0064_ORCH_RequestSourceSoundWithContext_Compat(world, DM1_SND_SPELL,
+                0, ev->mapIndex, ev->mapX, ev->mapY, result, runtimeContext)) return 0;
         emit(result, EMIT_CREATURE_ATTACK, ev->aux0, creatureIndex, slot, 1);
         if (!orch_request_f0207_attack_sound_with_context_compat(world, group, ev,
                 result, runtimeContext, behavior->projectileUseSpellSoundFallback)) return 0;
@@ -22458,6 +22632,7 @@ static int orch_apply_f0207_creature_attack_compat(
         int sourceI34E=runtimeContext&&runtimeContext->f0230I34EProgramAdmitted==1&&
             /* Runs on the PC timeline, but strikes by its own 0x8D22. */
             world->dm1MeleeEdition!=DM1_MELEE_EDITION_THERON&&
+            !orch_edition_before_media720_compat(world)&&
             group->creatureType!=DM1_CREATURE_TYPE_GIGGLER;
         if (sourceI34E) {
             /* CHAMPION.C F0308:1123-1155/MEDIA722 reads signed char
@@ -23334,7 +23509,9 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
     int movementTicks = info->movementTicks == 255 ? 100 : info->movementTicks;
     int ticksSinceLastMove = ctx->ticksSinceLastMove;
     int visible = 0, found = 0, allowImaginary = 1, approachAfterReaction = 0;
-    int direction = 0, primary = 0, secondary = 0, steps = 1;
+    int direction = 0, primary = 0, steps = 1;
+    /* G0363 still holds what F0209's look at the party left there. */
+    int secondary = ctx->currentGroupSecondaryDirToParty & 3;
     int nextType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
     int nextX = ev->mapX, nextY = ev->mapY;
     int creatureIndex, targetX, targetY, reference;
@@ -23384,6 +23561,8 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
                 allowImaginary = 0;
                 goto single_square_move;
             }
+            /* S12E GROUP.C:1341 assigns F0201's 0 to the primary direction,
+             * as it is here, and the double move after it uses that. */
             if (!F0732_COMBAT_RngRandom_Compat(rng, 2)) goto after_move;
             goto move_in_random_direction;
         }
@@ -23442,7 +23621,8 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
             ((active->directions >> (creatureIndex * 2)) & 3) == primary)) {
         if (visible && visible <= attackRange &&
             (!distanceX || !distanceY ||
-             (!theron && attackRange > 1 && !F0732_COMBAT_RngRandom_Compat(rng, 8))) &&
+             (!theron && !(info->editionRules & DM1_CREATURE_RULES_BEFORE_MEDIA720) &&
+              attackRange > 1 && !F0732_COMBAT_RngRandom_Compat(rng, 8))) &&
             attackRange <= F0732_COMBAT_RngRandom_Compat(rng, 16) + 1) {
             struct DM1BehaviorResult_Compat attack;
             int attacking = 0, cell;
@@ -23650,8 +23830,12 @@ after_move:
     if (!found && ticksSinceLastMove != -1 && ctx->isArchenemy &&
         (eventType == DM1_EVENT_REACTION_DANGER_ON_SQUARE ||
          !F0732_COMBAT_RngRandom_Compat(rng, 4))) {
-        primary = F0732_COMBAT_RngRandom_Compat(rng, 4);
-        secondary = (primary + 1) & 3;
+        /* S12E GROUP.C:2207 has no draw here: BUG0_69, he then tries the
+         * directions left from the party's last known place. */
+        if (!(info->editionRules & DM1_CREATURE_RULES_NO_DOUBLE_DRAW)) {
+            primary = F0732_COMBAT_RngRandom_Compat(rng, 4);
+            secondary = (primary + 1) & 3;
+        }
         goto double_square_move;
     }
     if (!(found || ((!F0732_COMBAT_RngRandom_Compat(rng, 4) ||
@@ -24671,7 +24855,7 @@ static int orch_resolve_cmd_melee_runtime_compat(
         champion, dm1_v1_dungeon_get_object_icon_index_pc34(world->things,
             champion->inventory[CHAMPION_SLOT_FEET], world->party.direction),
         world->pc34F0306FirstOperandFirst);
-    source.edition = nativeMeleePc34 ? 0 : world->dm1MeleeEdition;
+    source.edition = world->dm1MeleeEdition;
     source.resting = world->partyIsResting || world->lifecycle.rest.isResting;
     source.paletteIndex = light.paletteIndex;
     source.firstOperandFirst = world->pc34F0306FirstOperandFirst;
@@ -26006,7 +26190,8 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                 (peek.kind == TIMELINE_EVENT_VI_ALTAR_REBIRTH &&
                  (!context || !context->DM1_PC34_C13ProfileBound ||
                   !context->sourceSoundRuntime || !context->sourceSoundRuntime->request ||
-                  world->dm1RebirthBonesPolicy != DM1_REBIRTH_BONES_RECLAIM ||
+                  (world->dm1RebirthBonesPolicy != DM1_REBIRTH_BONES_RECLAIM &&
+                   world->dm1NativeEdition == DM1_NATIVE_EDITION_PC34) ||
                   (source.c_effect == 0 && (!result || result->emissionCount < 0 ||
                    result->emissionCount >= TICK_EMISSION_CAPACITY))))) {
                 world->pc34NativeTimelineFault = 1;
@@ -26035,7 +26220,8 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             }
             if (peek.kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
                 (!context || !context->projectileSourceProfileBound ||
-                 context->projectileSourceProfile == DM1_F0216_SOURCE_LEGACY)) break;
+                 (context->projectileSourceProfile == DM1_F0216_SOURCE_LEGACY &&
+                  world->dm1NativeEdition == DM1_NATIVE_EDITION_PC34))) break;
             if (!world->gameWon && source.type == DM1_EVENT_REMOVE_FLUXCAGE &&
                 peek.aux0 >= 0 && peek.aux0 < EXPLOSION_LIST_CAPACITY &&
                 world->pc34MovedFluxcages[peek.aux0].active) {
@@ -26402,7 +26588,11 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             /* ReDMCSB TIMELINE.C F0256:1710-1715 re-arms C53 only as part
              * of the copy-protection watchdog.  As with C22, Firestaff
              * ships the NOCOPYPROTECTION behavior: an imported C53 receipt
-             * is consumed without a host re-arm. */
+             * is consumed without a host re-arm. The native list of an
+             * edition that has it keeps it, for the slot it takes. */
+            if (native && world->dm1NativeEdition != DM1_NATIVE_EDITION_PC34)
+                handlerSucceeded = orch_schedule_copy_protection_event(
+                    world, DM1_EVENT_WATCHDOG, 0, 300);
             break;
         case TIMELINE_EVENT_HUNGER_THIRST: {
             /* Advance RNG deterministically + schedule next. */

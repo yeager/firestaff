@@ -470,3 +470,62 @@ int DM1_Sound_CommitPrioritizedPc34(const DM1_Pc34SoundRequest *r,const DM1_Soun
   memcmp(&fresh,plan,sizeof(fresh)))return 0;
  *pending=plan->after;return 1;
 }
+
+int DM1_Sound_AtariStVolume(int soundIndex, int distance)
+{
+    const DM1_SoundData *row;
+    if (soundIndex < 0 || soundIndex >= DM1_SND_COUNT) return -1;
+    row = &kDefaultSoundData[soundIndex];
+    /* S12E SOUND.C:1550-1557: unlike PC 3.4, SoftDistance itself is silent. */
+    if (distance < row->loudDistance) return 1;
+    return distance < row->softDistance ? 0 : -1;
+}
+
+void DM1_Sound_RequestAtariSt(DM1_PendingSound *pending, int soundIndex,
+                              int distance)
+{
+    int volume = DM1_Sound_AtariStVolume(soundIndex, distance);
+    if (!pending || volume < 0) return;
+    if (pending->pendingSoundIndex == DM1_PENDING_NONE ||
+        volume > pending->pendingSoundVolume ||
+        (volume == pending->pendingSoundVolume &&
+         kDefaultSoundData[soundIndex].priority >
+             kDefaultSoundData[pending->pendingSoundIndex].priority)) {
+        pending->pendingSoundIndex = (int16_t)soundIndex;
+        pending->pendingSoundVolume = (int16_t)volume;
+    }
+}
+
+void DM1_Sound_ClearAmigaPending(DM1_AmigaPendingSounds *pending)
+{
+    if (!pending) return;
+    memset(pending, 0, sizeof(*pending));
+    pending->index[0] = pending->index[1] = DM1_PENDING_NONE;
+}
+
+/* SOUND.C F0502: volumes are compared in three classes of their sum. */
+static int dm1_amiga_volume_class(const DM1_SoundVolume *v)
+{
+    int total = v->left + v->right;
+    return total > 25 ? 2 : total < 15 ? 0 : 1;
+}
+
+void DM1_Sound_RequestAmiga(DM1_AmigaPendingSounds *pending, int soundIndex,
+                            DM1_SoundVolume volume)
+{
+    int asked, first, second, slot = -1;
+    if (!pending || soundIndex < 0 || soundIndex >= DM1_SND_COUNT) return;
+    asked = dm1_amiga_volume_class(&volume);
+    first = dm1_amiga_volume_class(&pending->volume[0]);
+    second = dm1_amiga_volume_class(&pending->volume[1]);
+    if (pending->index[0] == DM1_PENDING_NONE) slot = 0;
+    else if (pending->index[1] == DM1_PENDING_NONE) slot = 1;
+    else if (asked > first || asked > second) slot = first > second ? 1 : 0;
+    else if (asked == first && kDefaultSoundData[soundIndex].priority >
+             kDefaultSoundData[pending->index[0]].priority) slot = 0;
+    else if (asked == second && kDefaultSoundData[soundIndex].priority >
+             kDefaultSoundData[pending->index[1]].priority) slot = 1;
+    if (slot < 0) return;
+    pending->index[slot] = (int16_t)soundIndex;
+    pending->volume[slot] = volume;
+}

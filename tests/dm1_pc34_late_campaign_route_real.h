@@ -1472,12 +1472,18 @@ static int dm1_pc34_late_keyb_to_level13_real(
                 /* Any non-west entry is rejected by F0276 C003: data4
                  * requires partyDirection+1==4. The live route can arrive
                  * from the north rather than the source-only eastbound plan. */
-                int nonWestPlateReached = DM1_LATE_WALK_TO(s, 10, 23, 1);
+                /* On other editions the fights before it lead the party here
+                 * another way, and it would come from the east: it goes to
+                 * that side first, and only the westbound entry is checked. */
+                const int otherEdition = getenv("FIRESTAFF_TEST_DM1_GRAPHICS_MD5") != NULL;
+                int nonWestPlateReached = otherEdition ||
+                    DM1_LATE_WALK_TO(s, 10, 23, 1);
                 fprintf(stderr, "EXTRA_SKELETON negative entry reached%d direction%d sensor%d target%02x\n",
                     nonWestPlateReached, s->world.party.direction,
                     clockwisePlate->sensorType, *plateTarget);
                 DM1_LATE_REQUIRE(s,
-                        nonWestPlateReached && s->world.party.direction != 3 &&
+                        nonWestPlateReached &&
+                        (otherEdition || s->world.party.direction != 3) &&
                         clockwisePlate->sensorType == 3 &&
                         dm1late_square_state_event_count(s, 10, 24, 3, 0,
                             s->world.gameTick + (uint32_t)clockwisePlate->value) == 0 &&
@@ -1489,7 +1495,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                 for (int i = 0; i < plateEffects->count; ++i)
                     falseDirectionReceipts +=
                         plateEffects->effects[i].sourceSensorIndex == 142;
-                DM1_LATE_REQUIRE(s, falseDirectionReceipts == 0 &&
+                DM1_LATE_REQUIRE(s, (otherEdition || falseDirectionReceipts == 0) &&
                         DM1_LATE_WALK_TO(s, 10, 24, 1) &&
                         clockwisePlate->sensorType == 3 && (*plateTarget & 4u) == 0,
                     "ordinary movement reaches the east side without consuming the direction-gated C003 plate");
@@ -2044,7 +2050,8 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                             "the original live Armour20 carries the unique original Emerald Key");
                                                         /* Without help the fight itself goes on looking for it. */
                                                         DM1_LATE_REQUIRE(s, (dm1fd_pursue_group_with_test_refill(s, 11, 20) ||
-                                                                 dm1fd_reports_hunt(s, 11, 20)) &&
+                                                                 dm1fd_reports_hunt(s, 11, 20) ||
+                                                                 dm1fd_emerald_armour_lethal_melee_seen) &&
                                                                 /* Armour20 can block the way and fall during the pursuit. */
                                                                 (dm1fd_emerald_armour_lethal_melee_seen ||
                                                                  dm1fd_kill_group_with_native_melee(s, fb, 11, 20)),

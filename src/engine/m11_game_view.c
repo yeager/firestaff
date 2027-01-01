@@ -1374,6 +1374,16 @@ static void m11_dm1_bind_skill_edition(struct GameWorld_Compat *world,
          strcmp(graphicsMd5, "fe08a97c64766614b71164fa06eda545") == 0);
 }
 
+/* The program whose creature, theft and projectile rules the exact event list
+ * was written from: PC 3.4, and every other edition that has its own exact
+ * list. world.dm1MeleeEdition then picks the rules that differ. */
+static int m11_dm1_exact_program_admitted(const M11_GameViewState* state)
+{
+    return state && (dm1_v1_melee_source_program_admitted_pc34(state->bootAssetMd5) ||
+        (state->world.dm1NativeEdition != DM1_NATIVE_EDITION_PC34 &&
+         F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)));
+}
+
 /* The combat rules and creature table of the edition. A loaded save brings a
  * new world, so the runtime context binds them again. */
 static void m11_dm1_bind_melee_edition(M11_GameViewState *state)
@@ -1391,6 +1401,7 @@ static void m11_dm1_bind_melee_edition(M11_GameViewState *state)
         state->world.pc34F0306FirstOperandFirst =
             state->assetLoader.atariStDm1 || state->assetLoader.dm1Fmtowns ? 1 : 0;
     }
+    state->world.dm1AttackClockBias = state->assetLoader.atariStDm1 ? 0x80000000u : 0u;
     DM1_BindMeleeEdition_Compat(&state->world,
         state->assetLoader.dm1Fmtowns ? DM1_MELEE_EDITION_FMTOWNS
         : m11_is_dm1_media009(state) ? DM1_MELEE_EDITION_ATARI_AMIGA2
@@ -29742,13 +29753,108 @@ static void m11_pc34_source_sound_reset(M11_GameViewState* state)
 {
     state->dm1Pc34PendingSound.pendingSoundIndex = -1;
     state->dm1Pc34PendingSound.pendingSoundVolume = 0;
+    DM1_Sound_ClearAmigaPending(&state->dm1AmigaPendingSounds);
     state->dm1Pc34SourceSoundBound = 0;
     memset(&state->dm1Pc34SourceSoundRuntime, 0, sizeof(state->dm1Pc34SourceSoundRuntime));
+}
+/* An Atari ST or Amiga game on its own edition's event list. */
+static int m11_dm1_native_edition(const M11_GameViewState* state)
+{
+    return state && state->world.dm1NativeEdition != DM1_NATIVE_EDITION_PC34 &&
+        F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline);
+}
+/* The rebirth altar: PC 3.4 frees the bones it took (F0255), the older
+ * editions leave them unusable. */
+static int m11_dm1_c13_profile(const M11_GameViewState* state)
+{
+    return m11_dm1_native_edition(state) ||
+        (DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5) &&
+         state->world.dm1RebirthBonesPolicy == DM1_REBIRTH_BONES_RECLAIM);
 }
 static int m11_pc34_source_sound_admitted(const M11_GameViewState* state)
 {
     return state && state->active && m11_is_dm1_source_kind(state->sourceKind) &&
-        m11_pc34_source_sound_graphics_admitted(state);
+        (m11_pc34_source_sound_graphics_admitted(state) ||
+         m11_dm1_native_edition(state));
+}
+static void m11_dm1_amiga_sound_play(M11_GameViewState* state, int soundIndex,
+                                     DM1_SoundVolume volume)
+{
+    if (state->assetLoader.dm1Amiga36)
+        (void)M11_Audio_PlayDm1Amiga36Sound(&state->audioState,
+            state->assetLoader.ownedBuffer, state->assetLoader.ownedBufferSize,
+            soundIndex, volume.left, volume.right);
+    else
+        (void)M11_Audio_EmitDm1AmigaSoundStereo(&state->audioState,
+            state->assetLoader.legacyData,
+            (size_t)state->assetLoader.legacyDataSize, soundIndex,
+            volume.left, volume.right);
+    ++state->audioEventCount;
+}
+/* SOUND.C F0064 as Atari ST and Amiga compile it: loud or soft by distance on
+ * the Atari ST, left and right volume by direction on the Amiga. */
+static int m11_dm1_edition_sound_request(M11_GameViewState* state,
+    const DM1SourceSoundRequest_Compat* request)
+{
+    int dx = request->sourceX - request->partyX;
+    int dy = request->sourceY - request->partyY;
+    int distance = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+    if (request->soundIndex < 0 ||
+        (request->mode && request->sourceMapIndex != request->partyMapIndex))
+        return 1;
+    if (state->world.dm1NativeEdition == DM1_NATIVE_EDITION_ATARI_ST) {
+        /* Movement, horn and war cry samples do not exist there, so nobody
+         * asks for them and they must not push out a real sound. */
+        if (M11_Audio_Dm1AtariSoundIndex(request->soundIndex) < 0) return 1;
+        if (request->mode) {
+            DM1_Sound_RequestAtariSt(&state->dm1Pc34PendingSound,
+                                     request->soundIndex, distance);
+        } else {
+            int volume = DM1_Sound_AtariStVolume(request->soundIndex, distance);
+            if (volume < 0) return 1;
+            m11_audio_emit_source_sound_with_volume(state, request->soundIndex,
+                volume ? 3 : 0, M11_AUDIO_MARKER_NONE);
+            ++state->audioEventCount;
+        }
+        return 1;
+    }
+    {
+        DM1_SoundSystem listener;
+        DM1_SoundVolume volume;
+        DM1_Sound_Init(&listener);
+        DM1_Sound_SetPartyPosition(&listener, (int16_t)request->partyX,
+            (int16_t)request->partyY, (int16_t)state->world.party.direction,
+            (int16_t)request->partyMapIndex);
+        if (!DM1_Sound_GetVolume(&listener, (int16_t)request->sourceX,
+                                 (int16_t)request->sourceY, &volume)) return 1;
+        if (request->mode)
+            DM1_Sound_RequestAmiga(&state->dm1AmigaPendingSounds,
+                                   request->soundIndex, volume);
+        else m11_dm1_amiga_sound_play(state, request->soundIndex, volume);
+    }
+    return 1;
+}
+static void m11_dm1_edition_sound_flush(M11_GameViewState* state)
+{
+    int i;
+    if (state->world.dm1NativeEdition == DM1_NATIVE_EDITION_ATARI_ST) {
+        if (state->dm1Pc34PendingSound.pendingSoundIndex != DM1_PENDING_NONE) {
+            m11_audio_emit_source_sound_with_volume(state,
+                state->dm1Pc34PendingSound.pendingSoundIndex,
+                state->dm1Pc34PendingSound.pendingSoundVolume ? 3 : 0,
+                M11_AUDIO_MARKER_NONE);
+            ++state->audioEventCount;
+            state->dm1Pc34PendingSound.pendingSoundIndex = DM1_PENDING_NONE;
+            state->dm1Pc34PendingSound.pendingSoundVolume = 0;
+        }
+        return;
+    }
+    for (i = 0; i < 2; ++i)
+        if (state->dm1AmigaPendingSounds.index[i] != DM1_PENDING_NONE)
+            m11_dm1_amiga_sound_play(state,
+                state->dm1AmigaPendingSounds.index[i],
+                state->dm1AmigaPendingSounds.volume[i]);
+    DM1_Sound_ClearAmigaPending(&state->dm1AmigaPendingSounds);
 }
 static int m11_pc34_source_sound_request(void* user, struct GameWorld_Compat* world,
     const DM1SourceSoundRequest_Compat* request)
@@ -29761,6 +29867,8 @@ static int m11_pc34_source_sound_request(void* user, struct GameWorld_Compat* wo
     if (!m11_pc34_source_sound_admitted(state) || !state->dm1Pc34SourceSoundBound ||
         world != &state->world || !request || request->gameTick != world->gameTick ||
         request->mode < 0 || request->mode > 1) return 0;
+    if (m11_dm1_native_edition(state))
+        return m11_dm1_edition_sound_request(state, request);
     {
         /* The console program plays the last sound asked for, at full volume,
          * within the reach in its own table; it has no priorities. */
@@ -29805,6 +29913,10 @@ static int m11_pc34_source_sound_flush(void* user, struct GameWorld_Compat* worl
     M11_GameViewState* state = user;
     if (!m11_pc34_source_sound_admitted(state) || !state->dm1Pc34SourceSoundBound ||
         world != &state->world) return 0;
+    if (m11_dm1_native_edition(state)) {
+        m11_dm1_edition_sound_flush(state);
+        return 1;
+    }
     /* SOUND.C F0065: G0583 is cleared only after pending playback. */
     if (state->dm1Pc34PendingSound.pendingSoundIndex != -1) {
         m11_audio_emit_source_sound_with_volume(state,
@@ -33298,7 +33410,7 @@ static int m11_native_f0224_profile_admit(M11_GameViewState* state)
 {
     if(state&&F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&
         (strcmp(state->sourceId,"dm1") || !m11_pc34_source_sound_admitted(state) ||
-         !DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5))) {
+         !m11_dm1_c13_profile(state))) {
         state->world.pc34NativeTimelineFault=1;return 0;
     }
     return 1;
@@ -38585,7 +38697,7 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         DM1SourceMeleeCommandContextPc34 sourceContext = {0};
         if (spell.kind == C2_SPELL_KIND_PROJECTILE_COMPAT)
             sourceContext.pc34ProgramAdmitted =
-                dm1_v1_melee_source_program_admitted_pc34(state->bootAssetMd5);
+                m11_dm1_exact_program_admitted(state);
         DM1RuntimeContext_Compat castRuntimeContext;
         m11_source_runtime_context(state, &castRuntimeContext);
         if (F0884_ORCH_ApplySourceFrameCommandWithSourceMeleeAndRuntimePc34_Compat(
@@ -38807,8 +38919,10 @@ static void m11_apply_champion_time_effects_pass(
         /* CHAMPION.C F0331:2477-2480 is passive facing recovery, not
          * F0406's action orientation. Leader and actor are not excluded. */
         if(DM1_CHAMPION_ResetQuietDirection_Compat(champ,
-            state->world.party.direction, isResting, state->world.gameTick,
-            state->world.lifecycle.lastCreatureAttackTime))
+            state->world.party.direction, isResting,
+            state->world.gameTick + state->world.dm1AttackClockBias,
+            state->world.lifecycle.lastCreatureAttackTime +
+                state->world.dm1AttackClockBias))
             m11_c71_refresh_icon(state,i);
     }
     if (!F0325G_WORLD_StageMovementStaminaDamage_Compat(
@@ -40115,33 +40229,33 @@ static int m11_creature_source_info_i34(int creatureType,
          *   poisonAttack, dexterity, ranges, properties, resistances,
          *   animationTicks, woundProbabilities, attackType }
          * DEFS.H CREATURE_INFO at lines 1574-1594. */
-        {  0,  4, 0x0482, 0x623D,   8,  20,  55, 150, 150, 240,  55, 0x1153, 0x29AB, 0x0876, 0x0254, 0xFD40, 4 }, /* DUNGEON.C:673 C00 Mummy */
-        {  1, 14, 0x0480, 0xA625,  15,  32,  20, 110,  80,  15,  20, 0x3132, 0x33A9, 0x0E42, 0x0384, 0xFC41, 3 }, /* DUNGEON.C:675 C01 Swamp Slime */
-        {  2,  6, 0x4510, 0x6198,   3,   5,  50,  10,  10,   0, 110, 0x1376, 0x710A, 0x0235, 0x0222, 0xFD20, 0 }, /* DUNGEON.C:680 C02 Giggler */
-        {  3,  0, 0x04B4, 0xB225,  10,  21,  30,  40,  58,   0,  80, 0x320A, 0x96AA, 0x0B3C, 0x0113, 0xF910, 5 }, /* DUNGEON.C:682 C03 Wizard Eye */
-        {  4, 18, 0x0701, 0xA3B8,   9,   8,  45, 101,  90,   0,  65, 0x1554, 0x58FF, 0x0A34, 0x0143, 0xFE93, 4 }, /* DUNGEON.C:683 C04 Pain Rat / Hellhound */
-        {  5, 17, 0x0581, 0x539D,  20,  18, 100,  60,  30,   0,  30, 0x1232, 0x4338, 0x0583, 0x0265, 0xFFD6, 3 }, /* DUNGEON.C:684 C05 Ruster */
-        {  6,  3, 0x070C, 0x0020, 120,  10,   5, 165,   5,   0,   5, 0x1111, 0x10F1, 0x0764, 0x02F2, 0xFC84, 6 }, /* DUNGEON.C:685 C06 Screamer */
-        {  7,  7, 0x0300, 0x0220, 185,  15, 170,  50,  40,   5,  10, 0x1463, 0x25C4, 0x06E3, 0x01F4, 0xFD93, 4 }, /* DUNGEON.C:686 C07 Rock / Rockpile */
-        {  8,  2, 0x5864, 0x5225,  11,  16,  15,  30,  55,   0,  80, 0x1423, 0x4684, 0x0FC8, 0x0116, 0xFB30, 6 }, /* DUNGEON.C:691 C08 Ghost */
-        {  9, 10, 0x0282, 0x71B8,  21,  14, 240, 120, 219,   0,  35, 0x1023, 0x3BFF, 0x0FF7, 0x04F3, 0xF920, 3 }, /* DUNGEON.C:693 C09 Stone Golem */
-        { 10, 13, 0x1480, 0x11B8,  17,  12,  25,  33,  20,   0,  40, 0x1224, 0x5497, 0x0F15, 0x0483, 0xFB20, 3 }, /* DUNGEON.C:694 C10 Mummy */
-        { 11,  0, 0x18C6, 0x0225, 255,   8,  45,  80, 105,   0,  60, 0x1312, 0x55A5, 0x0FF9, 0x0114, 0xFD95, 1 }, /* DUNGEON.C:699 C11 Ghost / Rive */
-        { 12, 11, 0x1280, 0x6038,   7,   7,  22,  20,  22,   0,  80, 0x1013, 0x6596, 0x0F63, 0x0132, 0xFA30, 4 }, /* DUNGEON.C:700 C12 Skeleton */
-        { 13,  9, 0x14A2, 0xB23D,   5,  10,  42,  39,  90, 100,  88, 0x1343, 0x5745, 0x0638, 0x0112, 0xFA30, 4 }, /* DUNGEON.C:705 C13 Couatl */
-        { 14, 16, 0x05B8, 0x1638,  10,  20,  47,  44,  75,   0,  90, 0x4335, 0xD952, 0x035B, 0x0664, 0xFD60, 5 }, /* DUNGEON.C:707 C14 Vexirk */
-        { 15,  5, 0x0381, 0x523D,  18,  19,  72,  70,  45,  35,  35, 0x1AA1, 0x15AB, 0x0B93, 0x0253, 0xFFC5, 4 }, /* DUNGEON.C:708 C15 Magenta Worm / Worm */
-        { 16, 10, 0x0680, 0xA038,  13,   8,  28,  20,  25,   0,  41, 0x1343, 0x2148, 0x0321, 0x0332, 0xFC30, 3 }, /* DUNGEON.C:709 C16 Trolin / Antman */
-        { 17, 15, 0x04A0, 0xF23D,   1,  16, 180,   8,  28,  20, 150, 0x1432, 0x19FD, 0x0004, 0x0112, 0xF710, 4 }, /* DUNGEON.C:710 C17 Giant Wasp / Muncher */
-        { 18, 12, 0x0280, 0xA3BD,  14,   6, 140,  60, 105,   0,  70, 0x1005, 0x7AFF, 0x0FFA, 0x0143, 0xFA30, 4 }, /* DUNGEON.C:711 C18 Animated Armour / Deth Knight */
-        { 19,  0, 0x4060, 0xE23D,   5,  18,  15,  33,  61,   0,  65, 0x3258, 0xAC97, 0x0F56, 0x0117, 0xFC40, 5 }, /* DUNGEON.C:716 C19 Materializer / Zytaz */
-        { 20,  8, 0x10DE, 0x0225,  25,  25,  75, 144,  66,   0,  50, 0x1381, 0x7699, 0x0EA7, 0x0345, 0xFD93, 3 }, /* DUNGEON.C:717 C20 Oitu */
-        { 21,  3, 0x0082, 0xA3BD,   7,  15,  33,  77, 130,   0,  60, 0x1592, 0x696A, 0x0859, 0x0224, 0xFC30, 4 }, /* DUNGEON.C:719 C21 Demon */
-        { 22, 16, 0x1480, 0x53BD,  10,  14,  68, 100, 100,   0,  75, 0x4344, 0xBDF9, 0x0A5D, 0x0124, 0xF920, 3 }, /* DUNGEON.C:720 C22 Demon */
-        { 23,  0, 0x78AA, 0x0038,  12,  22, 255, 180, 210,   0, 130, 0x6369, 0xFFA7, 0x0FBF, 0x0564, 0xFB52, 5 }, /* DUNGEON.C:728 C23 Lord Chaos */
-        { 24,  1, 0x068A, 0x97BD,  13,  28, 110, 255, 255,   0,  70, 0x3645, 0xBFBC, 0x06CD, 0x0445, 0xFC30, 4 }, /* DUNGEON.C:729 C24 Red Dragon */
-        { 25,  0, 0x78AA, 0x0000,  12,  22, 255, 180, 210,   0, 130, 0x6369, 0xFFBC, 0x0FBF, 0x0564, 0xFB52, 5 }, /* DUNGEON.C:730 C25 Lord Order */
-        { 26,  0, 0x78AA, 0x0000, 255, 255, 255, 180, 210,   0, 130, 0x6369, 0xFFF0, 0x0FBF, 0x0564, 0xFB52, 5 }  /* DUNGEON.C:731 C26 Grey Lord */
+        {  0,  4, 0x0482, 0x623D,   8,  20,  55, 150, 150, 240,  55, 0x1153, 0x29AB, 0x0876, 0x0254, 0xFD40, 4, 0 }, /* DUNGEON.C:673 C00 Mummy */
+        {  1, 14, 0x0480, 0xA625,  15,  32,  20, 110,  80,  15,  20, 0x3132, 0x33A9, 0x0E42, 0x0384, 0xFC41, 3, 0 }, /* DUNGEON.C:675 C01 Swamp Slime */
+        {  2,  6, 0x4510, 0x6198,   3,   5,  50,  10,  10,   0, 110, 0x1376, 0x710A, 0x0235, 0x0222, 0xFD20, 0, 0 }, /* DUNGEON.C:680 C02 Giggler */
+        {  3,  0, 0x04B4, 0xB225,  10,  21,  30,  40,  58,   0,  80, 0x320A, 0x96AA, 0x0B3C, 0x0113, 0xF910, 5, 0 }, /* DUNGEON.C:682 C03 Wizard Eye */
+        {  4, 18, 0x0701, 0xA3B8,   9,   8,  45, 101,  90,   0,  65, 0x1554, 0x58FF, 0x0A34, 0x0143, 0xFE93, 4, 0 }, /* DUNGEON.C:683 C04 Pain Rat / Hellhound */
+        {  5, 17, 0x0581, 0x539D,  20,  18, 100,  60,  30,   0,  30, 0x1232, 0x4338, 0x0583, 0x0265, 0xFFD6, 3, 0 }, /* DUNGEON.C:684 C05 Ruster */
+        {  6,  3, 0x070C, 0x0020, 120,  10,   5, 165,   5,   0,   5, 0x1111, 0x10F1, 0x0764, 0x02F2, 0xFC84, 6, 0 }, /* DUNGEON.C:685 C06 Screamer */
+        {  7,  7, 0x0300, 0x0220, 185,  15, 170,  50,  40,   5,  10, 0x1463, 0x25C4, 0x06E3, 0x01F4, 0xFD93, 4, 0 }, /* DUNGEON.C:686 C07 Rock / Rockpile */
+        {  8,  2, 0x5864, 0x5225,  11,  16,  15,  30,  55,   0,  80, 0x1423, 0x4684, 0x0FC8, 0x0116, 0xFB30, 6, 0 }, /* DUNGEON.C:691 C08 Ghost */
+        {  9, 10, 0x0282, 0x71B8,  21,  14, 240, 120, 219,   0,  35, 0x1023, 0x3BFF, 0x0FF7, 0x04F3, 0xF920, 3, 0 }, /* DUNGEON.C:693 C09 Stone Golem */
+        { 10, 13, 0x1480, 0x11B8,  17,  12,  25,  33,  20,   0,  40, 0x1224, 0x5497, 0x0F15, 0x0483, 0xFB20, 3, 0 }, /* DUNGEON.C:694 C10 Mummy */
+        { 11,  0, 0x18C6, 0x0225, 255,   8,  45,  80, 105,   0,  60, 0x1312, 0x55A5, 0x0FF9, 0x0114, 0xFD95, 1, 0 }, /* DUNGEON.C:699 C11 Ghost / Rive */
+        { 12, 11, 0x1280, 0x6038,   7,   7,  22,  20,  22,   0,  80, 0x1013, 0x6596, 0x0F63, 0x0132, 0xFA30, 4, 0 }, /* DUNGEON.C:700 C12 Skeleton */
+        { 13,  9, 0x14A2, 0xB23D,   5,  10,  42,  39,  90, 100,  88, 0x1343, 0x5745, 0x0638, 0x0112, 0xFA30, 4, 0 }, /* DUNGEON.C:705 C13 Couatl */
+        { 14, 16, 0x05B8, 0x1638,  10,  20,  47,  44,  75,   0,  90, 0x4335, 0xD952, 0x035B, 0x0664, 0xFD60, 5, 0 }, /* DUNGEON.C:707 C14 Vexirk */
+        { 15,  5, 0x0381, 0x523D,  18,  19,  72,  70,  45,  35,  35, 0x1AA1, 0x15AB, 0x0B93, 0x0253, 0xFFC5, 4, 0 }, /* DUNGEON.C:708 C15 Magenta Worm / Worm */
+        { 16, 10, 0x0680, 0xA038,  13,   8,  28,  20,  25,   0,  41, 0x1343, 0x2148, 0x0321, 0x0332, 0xFC30, 3, 0 }, /* DUNGEON.C:709 C16 Trolin / Antman */
+        { 17, 15, 0x04A0, 0xF23D,   1,  16, 180,   8,  28,  20, 150, 0x1432, 0x19FD, 0x0004, 0x0112, 0xF710, 4, 0 }, /* DUNGEON.C:710 C17 Giant Wasp / Muncher */
+        { 18, 12, 0x0280, 0xA3BD,  14,   6, 140,  60, 105,   0,  70, 0x1005, 0x7AFF, 0x0FFA, 0x0143, 0xFA30, 4, 0 }, /* DUNGEON.C:711 C18 Animated Armour / Deth Knight */
+        { 19,  0, 0x4060, 0xE23D,   5,  18,  15,  33,  61,   0,  65, 0x3258, 0xAC97, 0x0F56, 0x0117, 0xFC40, 5, 0 }, /* DUNGEON.C:716 C19 Materializer / Zytaz */
+        { 20,  8, 0x10DE, 0x0225,  25,  25,  75, 144,  66,   0,  50, 0x1381, 0x7699, 0x0EA7, 0x0345, 0xFD93, 3, 0 }, /* DUNGEON.C:717 C20 Oitu */
+        { 21,  3, 0x0082, 0xA3BD,   7,  15,  33,  77, 130,   0,  60, 0x1592, 0x696A, 0x0859, 0x0224, 0xFC30, 4, 0 }, /* DUNGEON.C:719 C21 Demon */
+        { 22, 16, 0x1480, 0x53BD,  10,  14,  68, 100, 100,   0,  75, 0x4344, 0xBDF9, 0x0A5D, 0x0124, 0xF920, 3, 0 }, /* DUNGEON.C:720 C22 Demon */
+        { 23,  0, 0x78AA, 0x0038,  12,  22, 255, 180, 210,   0, 130, 0x6369, 0xFFA7, 0x0FBF, 0x0564, 0xFB52, 5, 0 }, /* DUNGEON.C:728 C23 Lord Chaos */
+        { 24,  1, 0x068A, 0x97BD,  13,  28, 110, 255, 255,   0,  70, 0x3645, 0xBFBC, 0x06CD, 0x0445, 0xFC30, 4, 0 }, /* DUNGEON.C:729 C24 Red Dragon */
+        { 25,  0, 0x78AA, 0x0000,  12,  22, 255, 180, 210,   0, 130, 0x6369, 0xFFBC, 0x0FBF, 0x0564, 0xFB52, 5, 0 }, /* DUNGEON.C:730 C25 Lord Order */
+        { 26,  0, 0x78AA, 0x0000, 255, 255, 255, 180, 210,   0, 130, 0x6369, 0xFFF0, 0x0FBF, 0x0564, 0xFB52, 5, 0 }  /* DUNGEON.C:731 C26 Grey Lord */
     };
     if (!out || creatureType < 0 || creatureType >= 27) return 0;
     *out = info[creatureType];
@@ -43315,6 +43429,7 @@ static int m11_start_with_menu_newgame_policy(
     uint8_t *dm1VirtualDungeonBytes = NULL;
     size_t dm1VirtualDungeonSize = 0U;
     int dm1AtariDungeonFormat = 0;
+    int nativeEditionNewGame = 0;
     int dm1EndianDungeonFormat = 0;
     int dm1VirtualGraphicsRequired = 0;
     int dm1Pc34Graphics = 0;
@@ -44381,6 +44496,29 @@ static int m11_start_with_menu_newgame_policy(
         state->assetLoader.dm1Amiga36 ||
         state->assetLoader.dm1Fmtowns ||
         (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian);
+    /* TIMELINE.C F0233: an original Atari ST or Amiga game runs on its own
+     * edition's event list. A dungeon that list cannot hold keeps the
+     * ordinary loader below. */
+    if (dm1VirtualDungeonBytes && spec->gameId &&
+        strcmp(spec->gameId, "dm1") == 0) {
+        const enum DM1_NativeEdition_Compat edition =
+            state->assetLoader.atariStDm1 ? DM1_NATIVE_EDITION_ATARI_ST
+            : state->assetLoader.dm1Amiga36 ? DM1_NATIVE_EDITION_AMIGA36
+            : state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian
+                ? DM1_NATIVE_EDITION_AMIGA2
+            : DM1_NATIVE_EDITION_PC34;
+        if (edition != DM1_NATIVE_EDITION_PC34 &&
+            F0882E_WORLD_InitEditionNativeNewGameBufferWithResult_Compat(
+                dm1VirtualDungeonBytes, (int)dm1VirtualDungeonSize,
+                edition, 0xF1A5U, &state->world,
+                dm1InitialSoundSourceBound ? &state->lastTickResult : NULL) == 1) {
+            nativeEditionNewGame = 1;
+            dm1FmtownsBufferLoaded = 1;
+        }
+    }
+    if (nativeEditionNewGame) {
+        /* The world is ready. */
+    } else
     if (nativePc34NewGame) {
         /* The French and German files of I34M have no checksum at the end. */
         dm1FmtownsBufferLoaded = F0882N_WORLD_InitPc34NativeNewGameBufferWithResult_Compat(
@@ -44505,7 +44643,7 @@ static int m11_start_with_menu_newgame_policy(
                 additions[pool];
             eventMaximumCount += count > limits[pool] ? limits[pool] : count;
         }
-        if (nativePc34NewGame
+        if (nativePc34NewGame || nativeEditionNewGame
                 ? (!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) ||
                    !F0729a_TIMELINE_ValidateNativePC34_Compat(&state->world.timeline) ||
                    F0720c_TIMELINE_GetCapacity_Compat(&state->world.timeline) != eventMaximumCount)
@@ -53045,13 +53183,13 @@ static void m11_source_runtime_context(M11_GameViewState* state,
      * not the broader projectile policy or merely a native backend. */
     context->f0230I34EProgramAdmitted =
         strcmp(state->sourceId, "dm1") == 0 &&
-        dm1_v1_melee_source_program_admitted_pc34(state->bootAssetMd5);
+        m11_dm1_exact_program_admitted(state);
     context->DM1_PC34_C13ProfileBound =
         strcmp(state->sourceId, "dm1") == 0 &&
         context->projectileSourceProfileBound &&
-        context->projectileSourceProfile != DM1_F0216_SOURCE_LEGACY &&
-        DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5) &&
-        state->world.dm1RebirthBonesPolicy == DM1_REBIRTH_BONES_RECLAIM;
+        (context->projectileSourceProfile != DM1_F0216_SOURCE_LEGACY ||
+         m11_dm1_native_edition(state)) &&
+        m11_dm1_c13_profile(state);
     context->user = state;
     context->partyMoveCommitted = m11_source_party_move_committed;
     m11_pc34_source_sound_bind(state, context);
@@ -53283,7 +53421,7 @@ static int m11_apply_tick_with_attack_action_source(M11_GameViewState* state,
         m11_source_runtime_context(state,&commandRuntime);
         commandSoundRuntimeBound=commandRuntime.sourceSoundRuntime!=NULL;
         sourceContext.pc34ProgramAdmitted =
-            dm1_v1_melee_source_program_admitted_pc34(state->bootAssetMd5);
+            m11_dm1_exact_program_admitted(state);
         int orchResult = F0884_ORCH_ApplySourceFrameCommandWithSourceMeleeAndRuntimePc34_Compat(
             &state->world, &input, &state->lastTickResult, &sourceContext,&commandRuntime);
         if (command == CMD_ATTACK) {
@@ -55691,7 +55829,8 @@ static int m11_pc34_giggler_inventory_admitted(const M11_GameViewState* state)
         strcmp(state->sourceId, "dm1") == 0 &&
         F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
         (strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
-         strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0);
+         strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0 ||
+         state->world.dm1NativeEdition != DM1_NATIVE_EDITION_PC34);
 }
 
 static int m11_pc34_giggler_item_bound(const M11_GameViewState* state,
@@ -55834,7 +55973,7 @@ static int m11_source_projectile_i34e_admitted(const M11_GameViewState* state)
     return state && state->active && m11_is_dm1_source_kind(state->sourceKind) &&
         strcmp(state->sourceId, "dm1") == 0 &&
         F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
-        dm1_v1_melee_source_program_admitted_pc34(state->bootAssetMd5);
+        m11_dm1_exact_program_admitted(state);
 }
 
 static int m11_source_remove_leader_f0298_pc34(M11_GameViewState* state,
@@ -64209,6 +64348,12 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         (void)space;
         if (command >= 7 && command <= 10 &&
             zoneId >= 187 && zoneId <= 190) {
+            /* COMMAND.C:92-95: Dungeon Master on the Atari ST has no such
+             * row. There only the right button opens the inventory. */
+            if (m11_dm1_damage_ages_with_game(state) &&
+                state->assetLoader.atariStDm1 &&
+                state->presentationMode == M12_PRESENTATION_V1_ORIGINAL)
+                return M11_GAME_INPUT_IGNORED;
             return m11_toggle_champion_inventory(state, command - 7);
         }
         if (command >= 20 && command <= 27 &&
@@ -66073,8 +66218,33 @@ static M11_GameInputResult m11_process_source_command_queue(M11_GameViewState *s
     return dispatched;
 }
 
+/* Atari ST, Amiga and FM Towns keep a step in the same queue while G0310 or
+ * G0311 holds it back. COMMAND.C F0380 takes it out in the first input wait
+ * after the hold is over, before the next game tick begins. */
+int M11_GameView_Dm1EditionQueueReady(const M11_GameViewState *state)
+{
+    struct Dm1V1QueuedCommandPc34Compat head;
+    const struct Dm1V1MovementPipelinePc34Compat *p;
+    if (!state || !state->active || strcmp(state->sourceId, "dm1") != 0 ||
+        M11_GameView_UsesDm1SourceCommandQueue(state) || state->theronCampaign ||
+        m11_native_input_blocked(state) || M11_GameView_IsPaused(state) ||
+        state->v1FoodCommandPending || state->dialogOverlayActive ||
+        state->resting || state->inventoryPanelActive)
+        return 0;
+    p = &state->dm1V1MovementPipeline;
+    if (!DM1_V1_InputCommandQueue_PeekPc34Compat(&p->commandQueue, &head) ||
+        head.command < 1 || head.command > 6) return 0;
+    return head.command < 3 || (!p->disabledMovementTicks &&
+        !(p->projectileDisabledMovementTicks &&
+          ((state->world.party.direction + head.command - 3) & 3) ==
+              p->lastProjectileDisabledMovementDirection));
+}
+
 M11_GameInputResult M11_GameView_PollDm1SourceCommands(M11_GameViewState *state)
 {
+    if (M11_GameView_Dm1EditionQueueReady(state))
+        return m11_process_dm1_v1_pipeline_tick(state, "MOVE QUEUE", 0)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     if(!M11_GameView_UsesDm1SourceCommandQueue(state)||m11_source_queue_boundary_unavailable(state)||
        (state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS)||state->v1FoodCommandPending)
         return M11_GAME_INPUT_IGNORED;
@@ -71496,8 +71666,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                          * admitted PC34 graphics/program owner. */
                         if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
                             (strcmp(state->sourceId, "dm1") != 0 ||
-                             !DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5) ||
-                             state->world.dm1RebirthBonesPolicy != DM1_REBIRTH_BONES_RECLAIM ||
+                             !m11_dm1_c13_profile(state) ||
                              !m11_pc34_source_sound_admitted(state))) {
                             state->world.pc34NativeTimelineFault = 1;
                             return M11_GAME_INPUT_IGNORED;
@@ -88860,7 +89029,7 @@ static void m11_cleanup_f0190_creature_events(
         cleanupIn.targetMapX = mapX;
         cleanupIn.targetMapY = mapY;
         cleanupIn.killedCreatureIndex = killedCreatureIndex;
-        if ((dm1_v1_melee_source_program_admitted_pc34(state->bootAssetMd5)
+        if ((m11_dm1_exact_program_admitted(state)
                 ? dm1_v1_melee_timeline_cleanup_plan_f0190_source_i34e(&cleanupIn, &cleanupPlan)
                 : dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(&cleanupIn, &cleanupPlan)) &&
             cleanupPlan.valid) {
@@ -89106,7 +89275,7 @@ static int m11_spawn_fluxcage_f0224(M11_GameViewState* state,
     if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
         int created=0;
         if(strcmp(state->sourceId,"dm1") || !m11_pc34_source_sound_admitted(state) ||
-            !DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5) ||
+            !m11_dm1_c13_profile(state) ||
             !DM1_PC34_C24CreateFluxcage(&state->world,mapIndex,mapX,mapY,&created)) {
             state->world.pc34NativeTimelineFault=1;
             return 0;
@@ -105673,6 +105842,24 @@ typedef struct M11_Media720DamageGeometry {
 static int m11_media720_damage_geometry(const M11_GameViewState *state,
     int slot, int big, int amount, M11_Media720DamageGeometry *out);
 
+/* CHAMDRAW.C F0287 rounds a bar's height up on Atari ST and Amiga 2.x
+ * (S12E and A20E :25-58) and down from Amiga 3.6 and PC 3.4 on. */
+static int m11_dm1_bars_round_up(const M11_GameViewState *state)
+{
+    return state->assetLoader.atariStDm1 ||
+        (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian &&
+         !state->assetLoader.dm1Amiga36);
+}
+
+/* The drawing that follows rounds down: a bar of 25 steps passes unchanged. */
+static void m11_dm1_round_bar_up(struct ChampionStat_Compat *stat, int mana)
+{
+    if (stat->current <= 0 || stat->maximum <= 0) return;
+    stat->current = (int16_t)DM1_ChampionPanel_BarGraphHeight(
+        stat->current, stat->maximum, mana);
+    stat->maximum = DM1_BAR_GRAPH_MAX_HEIGHT;
+}
+
 static int m11_draw_dm1_v1_top_row_receipt(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -105751,6 +105938,16 @@ static int m11_draw_dm1_v1_top_row_receipt(
                 displayParty = &pendingParty;
             }
             pendingParty.champions[i].stamina.current = bar->displayed;
+        }
+    }
+    if (m11_dm1_bars_round_up(state)) {
+        if (displayParty != &pendingParty) pendingParty = state->world.party;
+        displayParty = &pendingParty;
+        for (int i = 0; i < pendingParty.championCount && i < CHAMPION_MAX_PARTY; ++i) {
+            struct ChampionState_Compat *champion = &pendingParty.champions[i];
+            m11_dm1_round_bar_up(&champion->hp, 0);
+            m11_dm1_round_bar_up(&champion->stamina, 0);
+            m11_dm1_round_bar_up(&champion->mana, 1);
         }
     }
     if (!dm1_v1_champion_top_row_frame_from_party_pc34(

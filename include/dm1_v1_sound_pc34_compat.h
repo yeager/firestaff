@@ -193,6 +193,23 @@ int DM1_Sound_PlanPrioritizedPc34(const DM1_Pc34SoundRequest *r,const DM1_SoundD
 int DM1_Sound_CommitPrioritizedPc34(const DM1_Pc34SoundRequest *r,const DM1_SoundData *rows,
  int row_count,DM1_PendingSound *pending,const DM1_Pc34SoundPlan *plan);
 
+/* Atari ST SOUND.C F0064 (MEDIA019): two volumes only. Returns -1 when the
+ * sound is not heard, 0 for the soft and 1 for the loud sample table. */
+int DM1_Sound_AtariStVolume(int soundIndex, int distance);
+/* The same request put up against the pending sound of this tick. */
+void DM1_Sound_RequestAtariSt(DM1_PendingSound *pending, int soundIndex,
+                              int distance);
+
+/* Amiga SOUND.C F0064/F0065 (MEDIA167): two sounds can wait, each with a
+ * volume for the left and the right loudspeaker from G1025. */
+typedef struct {
+    int16_t index[2];
+    DM1_SoundVolume volume[2];
+} DM1_AmigaPendingSounds;
+void DM1_Sound_ClearAmigaPending(DM1_AmigaPendingSounds *pending);
+void DM1_Sound_RequestAmiga(DM1_AmigaPendingSounds *pending, int soundIndex,
+                            DM1_SoundVolume volume);
+
 #ifdef __cplusplus
 }
 #endif

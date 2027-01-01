@@ -199,7 +199,9 @@ int F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithSoundSink_Compat(
 {
     return f0179_update_with_mode(active_group, group, creature_info,
         creature_index, is_attacking, game_time, rng, out_receipt, sink,
-        sound_owner, DM1_F0179_IDLE_COUATL_TOGGLE);
+        sound_owner, creature_info &&
+            (creature_info->editionRules & DM1_CREATURE_RULES_PLAIN_IDLE_FLIP)
+            ? DM1_F0179_IDLE_GENERIC : DM1_F0179_IDLE_COUATL_TOGGLE);
 }
 
 int F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithIdleFlipMode_Compat(

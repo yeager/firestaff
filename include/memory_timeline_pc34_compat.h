@@ -152,6 +152,12 @@ int F0730_TIMELINE_InitNativePC34_Compat(
     struct TimelineQueue_Compat* queue,
     uint32_t nowTick,
     int sourceCapacity);
+/* The same list with another edition's slot rule. */
+int F0730E_TIMELINE_InitNativeWithPolicy_Compat(
+    struct TimelineQueue_Compat* queue,
+    uint32_t nowTick,
+    int sourceCapacity,
+    enum DM1_EventOrderPolicy_V1 policy);
 int F0731_TIMELINE_NativeSlotLookup_Compat(
     const struct TimelineQueue_Compat* queue,
     int physicalSlot,

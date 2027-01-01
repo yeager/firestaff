@@ -31,9 +31,10 @@ static void literal_fall(struct SourceOracle *o)
         }else o->hp[i]=(unsigned short)(o->hp[i]-damage);
     }
 }
+static int literalCell=1;
 static void literal_slice(struct SourceOracle *o)
 {
-    int cell=1;
+    int cell=literalCell;
     if(literal_random(o,4)==0)cell=(int)literal_random(o,4);
     o->cells[o->drops++]=cell;
 }
@@ -140,8 +141,48 @@ static int actual_per_landing_drop(void)
     RT_CHECK(wandering==1&&F0729a_TIMELINE_ValidateNativePC34_Compat(&f.world.timeline));
     return 1;
 }
+/* MOVESENS.C F0267:657-662: a lone creature that dies in the fall drops its
+ * fixed possessions on the landing map through F0188, not through F0187.
+ * The open pit there takes them one level further down.
+ * F0145 takes the Cells byte there for cells, although it still holds the
+ * ACTIVE_GROUP number 0: the creature stood in cell 2, its things lie in 0. */
+static int actual_lone_death_drop(void)
+{
+    struct SourceOracle expected={0};
+    struct TimelineEvent_Compat event={0};
+    struct TickResult_Compat result={0};DM1RuntimeContext_Compat context={0};
+    int found=0;
+    RT_CHECK(setup());
+    f.groups[0].count=0;f.groups[0].cells=2;f.groups[0].health[0]=1;
+    f.world.creatureAI[0].groupCells=2;rt_group_raw(&f,0);
+    f.rawGroups[5]=(unsigned char)f.world.pc34ActiveGroupSourceSlot[0];
+    RT_CHECK(f.rawGroups[5]==0);
+    expected.seed=f.world.masterRng.seed;
+    (void)literal_random(&expected,6); /* F0191 */
+    literalCell=0;literal_f0187(&expected);literalCell=1;
+    event.kind=TIMELINE_EVENT_SQUARE_STATE;event.fireAtTick=100;
+    event.mapX=event.mapY=1;event.aux0=DM1_EVENT_PIT;event.aux1=DM1_EFFECT_SET;event.aux4=1;
+    RT_CHECK(F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&f.world,&event));
+    context.leaderHandThing=THING_NONE;
+    RT_CHECK(F0887_ORCH_DispatchTimelineEventsWithContext_Compat(&f.world,&result,&context)>=1);
+    fprintf(stderr,"LONE_DEATH fault%d owners%d RNG%08x/source%08x drops%d\n",
+        f.world.pc34NativeTimelineFault,rt_ai_owners(&f),f.world.masterRng.seed,expected.seed,expected.drops);
+    RT_CHECK(!f.world.pc34NativeTimelineFault&&rt_ai_owners(&f)==0);
+    for(int map=0;map<3;map++)RT_CHECK(rt_group_owners(&f,map,1,1)==0);
+    RT_CHECK(f.world.masterRng.seed==expected.seed);
+    for(unsigned short cursor=F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,2,1,1);
+        cursor!=THING_NONE&&cursor!=THING_ENDOFLIST;cursor=F0512_DUNGEON_GetThingNext_Compat(&f.things,cursor)){
+        if(THING_GET_TYPE(cursor)!=THING_TYPE_JUNK)continue;
+        RT_CHECK((int)THING_GET_INDEX(cursor)==found&&found<expected.drops);
+        RT_CHECK(THING_GET_CELL(cursor)==(unsigned)expected.cells[found]&&junk[found].type==33);
+        ++found;
+    }
+    RT_CHECK(found==expected.drops&&found>=1);
+    return 1;
+}
 int main(void)
 {
+    if(!actual_lone_death_drop())return 1;
     if(!actual_per_landing_drop())return 1;
     puts("PASS actual native C09 per-landing F0187 interleaving");return 0;
 }

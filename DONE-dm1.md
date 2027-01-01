@@ -50,6 +50,38 @@ GPU variant and `dm1_atari_names_real` (bitmap size on original media) pass.
 `dm1_amiga_names_real` rejected the Amiga 2.0 archive at hand before its checks.
 Known limit: three squares ahead the middle view shows black beside that wall,
 while the band shows the wall behind it.
+## Atari ST and Amiga play on the original's event list
+
+Random clicks were played in Dungeon Master 1.2 for Atari ST in Hatari, held
+between game ticks, and given to Firestaff in the same ticks. In 30 rounds of
+150 to 740 ticks, at least one on every level, all random numbers, creatures, timers and
+champions are equal after every tick. Two short rounds were recorded without
+the numbers that the picture takes, and are only equal up to that.
+
+- A new game on Atari ST, Amiga 2.x and Amiga 3.6 now starts on the original's
+  own event list, as PC 3.4 did. Slots decide which of two simultaneous events
+  comes first. Atari ST and Amiga 2.x take the lowest free slot, and the copy
+  protection check has its slot from the start. Saves keep the edition.
+- Creatures on Atari ST, Amiga 2.x and FM Towns follow the rules from before
+  Amiga 3.x and PC 3.4: when they attack, turn, flip and make sounds.
+- Before Amiga 3.x and PC 3.4 neither darkness nor Invisibility changes how
+  often a creature hits (F0230). Firestaff used the later rule everywhere.
+- The Atari ST program compares the game clock with the last creature attack as
+  signed numbers. So before the first attack of a game, fighting gives half
+  the experience and not double, and champions turn back to the party's
+  direction (F0304, F0331).
+- Lord Chaos' double move starts from his second direction to the party (F0209).
+- The last creature of a generated group gets the first random health (F0185),
+  in every edition.
+- Creatures that fall and die leave their things where they land, and the sound
+  follows one tick later (F0187, F0188). This is for every edition.
+- The champions' bars round up on Atari ST and Amiga 2.x, and down on later
+  editions (F0287). Only the right mouse button opens the inventory from them.
+
+`m11_dm1_atari12_round_*_real` replays five of these rounds, once straight and
+once with a save and a load before every long wait, and compares every tick.
+The scripted game with help, on this event list, reaches the end with Lord
+Chaos fused on Atari ST. Nobody has played the whole game by hand.
 
 ## Piles of things, shadows in alcoves, empty flasks and green gems
 
