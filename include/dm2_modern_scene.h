@@ -69,8 +69,9 @@ typedef struct DM2_ModernQuad {
                              pale shine, 8 the rim of a gate, 9 a whirlwind,
                              10 living fire and 11 the same from behind,
                              12 a puff of smoke, 13 smoke, 14 fire or 15
-                             lightning all around the party */
-    float tone[4];        /* 12 to 15: its color and how dense it is */
+                             lightning all around the party, 16 lightning
+                             between two hands */
+    float tone[4];        /* 12 to 16: its color and how dense it is */
 } DM2_ModernQuad;
 
 /* An alcove in the wall of an open square. Side 0 is the far wall, 1 the

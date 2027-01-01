@@ -859,10 +859,10 @@ typedef struct CreatureTwin {
 static const CreatureTwin *creature_twin(int type)
 {
     static const CreatureTwin twins[] = {
-        { 0, 100, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },   /* Thorn Demon */
+        { 0, 100, 0, 1.0f, 0.0f, {1.35f, 1.05f, 0.80f} },   /* Thorn Demon */
         { 9, 109, 0, 1.0f, 0.0f, {1.9f, 1.4f, 2.0f} },   /* slime */
         { 14, 114, 0, 1.0f, 0.0f, {1.6f, 1.45f, 1.4f} },  /* barbarian */
-        { 15, 115, 0, 1.0f, 0.0f, {1.15f, 1.55f, 0.75f} },  /* cave crawler */
+        { 15, 115, 0, 1.0f, 0.0f, {0.80f, 1.02f, 0.50f} },  /* cave crawler */
         { 18, 118, 0, 1.0f, 0.0f, {0.42f, 0.38f, 0.36f} },  /* Tree Gorgon */
         { 34, 134, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.6f} },  /* merchants */
         { 67, 167, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
@@ -873,12 +873,12 @@ static const CreatureTwin *creature_twin(int type)
         { 28, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} }, /* bats */
         { 35, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
         { 29, 129, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* archer larva */
-        { 31, 131, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* mage with tridents */
+        { 31, 131, 0, 1.0f, 0.0f, {1.7f, 1.45f, 1.35f} },  /* mage with tridents */
         { 66, 166, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* axe warriors */
         { 72, 166, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },
-        { 82, 182, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* lion man */
+        { 82, 182, 0, 1.0f, 0.0f, {0.85f, 1.15f, 0.80f} },  /* lion man */
         { 73, 173, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* hovering skeleton */
-        { 56, 156, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* tusk plant */
+        { 56, 156, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.5f} },  /* tusk plant */
         { 12, 9, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} },    /* stone giant, Golem */
         { 16, 8, 0, 0.92f, 0.0f, {0.45f, 1.0f, 0.50f} }, /* green spectre, Ghost */
         { 32, 14, 2, 1.12f, 0.04f, {1.0f, 1.15f, 1.35f} }, /* hooded mage, Vexirk */
@@ -890,35 +890,62 @@ static const CreatureTwin *creature_twin(int type)
     return NULL;
 }
 
-/* Ease a blow in over 250 ms and out over 350 ms, as in CSB. */
-static float strike(uint16_t object, int attacking)
+#include "dm2_modern_acts.inc"
+
+/* Ease from one picture of a blow or a fall to the next. A picture lasts one
+ * or two game ticks of 166 ms. */
+static void ease_act(uint16_t object, CreatureAct *act)
 {
-    static struct { uint64_t seen; float value; uint16_t object; } strikes[32];
-    const float target = attacking ? 1.0f : 0.0f;
-    float elapsed;
+    static struct { uint64_t seen; CreatureAct now; uint16_t object; } acts[32];
+    float share;
     int at = 0;
-    if (!s_milliseconds) return target;
+    if (!s_milliseconds) return;
     for (int i = 0; i < 32; ++i) {
-        if (strikes[i].seen && strikes[i].object == object) { at = i; break; }
-        if (strikes[i].seen < strikes[at].seen) at = i;
+        if (acts[i].seen && acts[i].object == object) { at = i; break; }
+        if (acts[i].seen < acts[at].seen) at = i;
     }
-    if (strikes[at].object != object || s_milliseconds < strikes[at].seen ||
-        s_milliseconds - strikes[at].seen > 1000u) {
-        strikes[at].object = object;
-        strikes[at].value = 0;
-        strikes[at].seen = s_milliseconds;
+    if (acts[at].object != object || s_milliseconds < acts[at].seen ||
+        s_milliseconds - acts[at].seen > 1000u) {
+        acts[at].object = object;
+        acts[at].now = *act;
     }
-    elapsed = (float)(s_milliseconds - strikes[at].seen);
-    strikes[at].value = strikes[at].value < target
-        ? fminf(target, strikes[at].value + elapsed / 250.0f)
-        : fmaxf(target, strikes[at].value - elapsed / 350.0f);
-    strikes[at].seen = s_milliseconds;
-    return strikes[at].value;
+    share = 1.0f - expf((float)(s_milliseconds - acts[at].seen) / -70.0f);
+    acts[at].now.strike += share * (act->strike - acts[at].now.strike);
+    acts[at].now.fall += share * (act->fall - acts[at].now.fall);
+    acts[at].now.tall += share * (act->tall - acts[at].now.tall);
+    acts[at].now.gone += share * (act->gone - acts[at].now.gone);
+    acts[at].now.sparks = act->sparks;
+    acts[at].seen = s_milliseconds;
+    *act = acts[at].now;
+}
+
+/* Lightning crackles between the hands of those who cast: the lion man, the
+ * green spectre and the hooded mage. */
+static void add_sparks(DM2_ModernScene *scene, int type, const DM2_ModernBody *body)
+{
+    static const struct { int type; float low, high, wide, tone[3]; } sparks[] = {
+        { 82, 0.58f, 0.84f, 0.42f, {0.20f, 0.85f, 0.45f} },
+        { 16, 0.34f, 0.74f, 0.80f, {0.60f, 0.95f, 0.35f} },
+        { 32, 0.42f, 0.78f, 0.50f, {0.45f, 0.65f, 1.00f} } };
+    for (size_t i = 0; i < sizeof(sparks) / sizeof(sparks[0]); ++i) {
+        const int before = scene->quad_count;
+        DM2_ModernQuad *quad;
+        if (sparks[i].type != type) continue;
+        add_lamp(scene, body->x, sparks[i].high - DM2_SCENE_GROUND, body->z - 0.15f, 0.22f,
+                 sparks[i].tone);
+        add_effect(scene, 16, body->x, body->z - 0.06f, sparks[i].low, sparks[i].high,
+                   sparks[i].wide, 1.0f);
+        if (scene->quad_count == before) return;
+        quad = &scene->quads[before];
+        memcpy(quad->tone, sparks[i].tone, sizeof(sparks[i].tone));
+        quad->tone[3] = 1.0f;
+    }
 }
 
 static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
 {
     DM2_ModernBody body = {0};
+    CreatureAct act;
     const CreatureTwin *twin = p->category == 15 ? creature_twin(p->type) : NULL;
     const double seconds = s_milliseconds ? (double)(s_milliseconds % 4833000u) * 0.001
                                           : (double)scene->generation * 0.166;
@@ -927,9 +954,10 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         p->command == 0x0f || p->command == 0x27 || p->command == 0x28;
     if (!twin || !s_known ||
         square_solidity(scene, p) || scene->body_count >= DM2_SCENE_BODY_MAX) return 0;
-    /* The tusk plant waits as a heap (picture 0x23) and then comes out of the
-     * ground (0x24 to 0x26). Its pieces (0x33 on) have no model. */
-    if (p->type == 56 && (p->field == 0x23 || (p->field >= 0x33 && p->field < 0x60))) return 0;
+    /* The tusk plant waits with its mouths just out of the ground (picture
+     * 0x23) and then comes up (0x24 to 0x26). Its heaps of earth (0x33 on)
+     * have no model. */
+    if (p->type == 56 && p->field >= 0x33 && p->field < 0x3f) return 0;
     if (p->type == 73) {
         /* The skeleton waits unseen (picture 0x0C). It fades in with 0x06 to
          * 0x0B, or 0x16 to 0x1B from the side. */
@@ -940,9 +968,12 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     creature_place(p, &body.x, &body.z);
     body.model = twin->file;
     body.y = twin->lift - DM2_SCENE_GROUND;
-    if (p->type == 56 && p->field >= 0x24 && p->field <= 0x26)
+    if (p->type == 56 && p->field >= 0x23 && p->field <= 0x26)
         body.y -= 0.68f * (1.0f - fminf(1.0f, (float)p->source_h / 94.0f));
     body.turn = 1.5707963f * (float)p->heading;
+    /* The tusk plant has one set of pictures for all sides: its mouths follow
+     * the party. */
+    if (p->type == 56) body.turn = atan2f(-body.x, -body.z);
     body.size = twin->size;
     /* The slime stands up before the party, and from the side it lies as a
      * puddle: pictures 0x0D to 0x10 against 0x2C and 0x2D. */
@@ -950,10 +981,27 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         body.size *= p->heading & 1 ? 1.12f : 1.0f;
         body.tall = p->heading & 1 ? 0.55f : 0.85f;
     }
+    /* The stone giant is stockier than the Golem. */
+    if (p->type == 12) {
+        body.size *= 1.22f;
+        body.tall = 0.84f;
+    }
     memcpy(body.tint, twin->tint, sizeof(body.tint));
     /* The walk repeats after 4.8 seconds. */
     body.phase = (float)(6.283185307 * fmod(seconds / 4.833 + 0.23 * (double)(p->object & 63u), 1.0));
-    body.attack = strike(p->object, hits);
+    if (!creature_act(p, &act)) act.strike = hits ? 1.0f : 0.0f;
+    ease_act(p->object, &act);
+    body.attack = act.strike;
+    body.tall = act.tall * (body.tall > 0 ? body.tall : 1.0f);
+    if (act.gone > 0.01f) body.gone = act.gone;
+    if (act.fall > 0.01f) {
+        /* It pivots on its heels and lies where it stood, on its back. */
+        const float down = sinf(act.fall);
+        body.lean = act.fall;
+        body.x += 0.30f * down * sinf(body.turn);
+        body.z += 0.30f * down * cosf(body.turn);
+        body.y += 0.07f * down;
+    }
     if (p->type == 73) {
         /* Its order is a blow all the time, so its picture leads the blow. */
         static const float blow[6] = { 0.0f, 0.15f, 0.40f, 0.62f, 0.85f, 1.0f };
@@ -964,9 +1012,11 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     scene->bodies[scene->body_count++] = body;
     add_blob(scene, body.x, body.z, 0.22f, 0.75f);
     /* The Mummy's feet burn in front and the mage rides on a flame. */
-    if (twin->flames)
+    if (twin->flames && act.tall > 0.5f)
+        /* A Mummy that dies burns up. */
         add_effect(scene, 1, body.x, body.z + (twin->flames == 1 ? -0.09f : 0.05f), -0.01f,
-                   twin->flames == 1 ? 0.17f : 0.22f, 0.36f, 1.0f);
+                   twin->flames == 1 ? 0.17f + 0.60f * act.gone : 0.22f, 0.36f, 1.0f);
+    if (act.sparks) add_sparks(scene, p->type, &body);
     return 1;
 }
 

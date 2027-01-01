@@ -84930,6 +84930,10 @@ if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl AND
     target_link_libraries(dm2_modern_dungeon_capture PRIVATE
         firestaff_dm1_modern_gl firestaff_m11 firestaff_m12 firestaff_m10 SDL3::SDL3)
     if(BUILD_TESTING)
+        add_executable(test_dm2_modern_acts tests/test_dm2_modern_acts.c)
+        target_include_directories(test_dm2_modern_acts PRIVATE include)
+        add_test(NAME dm2_modern_acts COMMAND test_dm2_modern_acts)
+        set_tests_properties(dm2_modern_acts PROPERTIES LABELS "dm2;modern")
         # The same frames in Original with the picture recorder off and on,
         # and a 3D view of one square.
         add_test(NAME dm2_modern_original_unchanged_real_media

@@ -87,13 +87,19 @@ its square is, and depth only decides what hides what.
 - Creatures that DM1 or CSB has as well use those models, with a tint where
   DM2 paints them in another color: types 12 (Golem), 16 (Ghost), 32
   (Vexirk), 38 (Mummy), 65 (Skeleton) and 74 (Hellhound). The table is
-  `creature_twin`. They stand on their 5x5 cell, turn with the map heading and
-  strike while their CCM command is a blow, a throw or a spell.
+  `creature_twin`. They stand on their 5x5 cell and turn with the map heading.
+- DM2 draws every step of a blow, a spell and a death as a picture of its own.
+  `dm2_modern_acts.inc` has one letter for each picture: how far the blow has
+  come, or how far the creature has fallen, sunk together or come apart.
+  `ease_act` glides between them. A type without an entry strikes while its CCM
+  command is a blow, a throw or a spell. `add_sparks` draws the lightning
+  between the hands of those who cast.
 - DM2's other creatures have bodies of their own in the same format, see
   [Jointed creature bodies](../dm1/modern-creature-skins.md#dungeon-master-ii).
   File 100 plus the GDAT type: 0, 9, 13, 14, 15, 18, 23, 28 (also 35), 29, 31,
   34 (also 67 and 68 in other colors), 44, 56, 66 (also 72) and 82. The tusk
-  plant 56 keeps its flat heap (picture 0x23) until it comes out of the ground.
+  plant 56 waits with its mouths just out of the ground (picture 0x23), turns
+  them to the party and keeps the flat heaps of earth of pictures 0x33 to 0x3e.
 - Items that DM1 has as well use those models, as wide as DM2's own picture.
   Files 201 to 206 are the kite shield, the closed and the horned helmet, the
   spiked club, the ring mail and the dragon staff. The shields share one model

@@ -218,16 +218,16 @@ def tree_limits():
     return keep
 
 
-def tree_pose(t, lean=(0, 0, 0), left=(0, 0), right=(0, 0), fore=0.0, wind=1.0):
-    """left and right swing the arms forward and outward, in degrees. fore bends the elbows."""
+def tree_pose(t, lean=(0, 0, 0), left=(0, 0), right=(0, 0), fore=0.0, wind=1.0, raised=0.0):
+    """left and right swing the arms forward and outward, in degrees. fore bends the elbows forward, raised up."""
     third = attitude(*(0.34 * np.asarray(lean, float)))
     pose = {"shift": {"Root": (0, 0, 0)}, "Trunk": third, "Face": third, "Crown": attitude(2 * wind * wave(t), 0, 3 * wind * wave(t + 0.2)) @ third}
     for side, s, (forward, out) in ((".L", 1, left), (".R", -1, right)):
         pose["Bough" + side] = turn((0, 0, 1), s * wind * (2 + 3 * wave(2 * t + 0.15 * s))) @ turn((0, 1, 0), 4 * wind * wave(t + 0.2 * s))
         pose["Twig" + side] = turn((0, 0, 1), 5 * wind * wave(2 * t - 0.12 + 0.15 * s)) @ turn((0, 1, 0), 6 * wind * wave(t - 0.1))
         pose["Arm" + side] = turn((0, 1, 0), -s * float(forward)) @ turn((0, 0, 1), s * float(out))
-        pose["Fore" + side] = pitch(-float(fore) - 5 * wave(t + 0.2 * s)) @ turn((0, 1, 0), -0.5 * s * float(fore))
-        pose["Claw" + side] = pitch(-0.5 * float(fore) - 10 * wave(2 * t - 0.1 + 0.2 * s))
+        pose["Fore" + side] = pitch(-float(fore) - 5 * wave(t + 0.2 * s)) @ turn((0, 1, 0), -0.5 * s * float(fore)) @ turn((0, 0, 1), s * float(raised))
+        pose["Claw" + side] = pitch(-0.5 * float(fore) - 10 * wave(2 * t - 0.1 + 0.2 * s)) @ turn((0, 0, 1), 1.25 * s * float(raised))
     return pose
 
 
@@ -248,8 +248,8 @@ RIGS[118] = dict(
     strike=lambda u: tree_pose(
         0.1,
         **between_two(
-            dict(lean=(-10, 0, 0), left=(-10, 50), right=(-10, 50), fore=20, wind=1),
-            dict(lean=(22, 0, 0), left=(62, 58), right=(62, 58), fore=6, wind=2.5),
+            dict(lean=(-6, 0, 0), left=(22, 20), right=(22, 20), fore=10, wind=1, raised=25),
+            dict(lean=(5, 0, 0), left=(40, 30), right=(40, 30), fore=-10, wind=1.6, raised=62),
         )(u),
     ),
     grade=bright(1.55, 1.18),
@@ -264,16 +264,50 @@ TUSK_STALKS = {
 }
 
 
+# Four thick tusks close over each mouth like petals. edit_dm1_creature.py builds them.
+TUSK_MOUTHS = {"L": (0.49, 1.42, 0.46), "R": (-0.45, 1.52, 0.42)}
+TUSK_ARC = np.array([(0.20, -0.06), (0.275, 0.03), (0.295, 0.13), (0.265, 0.23), (0.19, 0.31), (0.095, 0.35), (0.01, 0.345)])
+TUSK_GIRTH = np.array([0.095, 0.120, 0.128, 0.116, 0.090, 0.054, 0.006])
+
+
+def tusk_out(k):
+    """The direction from the middle of a mouth to its tusk k."""
+    a = np.radians(45 + 90 * k)
+    return np.array((np.cos(a), np.sin(a), 0.0))
+
+
+def tusk_line(side, k, count=25):
+    """Points along tusk k and its radius there."""
+    t, at = np.linspace(0, len(TUSK_ARC) - 1, count), np.arange(len(TUSK_ARC))
+    out, ahead, girth = (np.interp(t, at, v) for v in (*TUSK_ARC.T, TUSK_GIRTH))
+    for v in (out, ahead, girth):
+        v[1:-1] = 0.25 * v[:-2] + 0.5 * v[1:-1] + 0.25 * v[2:]
+    return np.asarray(TUSK_MOUTHS[side]) + out[:, None] * tusk_out(k) + ahead[:, None] * (0, 0, 1), girth
+
+
+def tusk_at(side, k):
+    """Whether points lie in tusk k and not in its neighbours, which may touch it."""
+
+    def gap(p, n):
+        line, girth = tusk_line(side, n, 61)
+        return (np.linalg.norm(p[:, None] - line, axis=2) / (girth + 0.008)).min(1)
+
+    return lambda p: (gap(p, k) < 1.4) & (np.argmin([gap(p, n) for n in range(4)], 0) == k)
+
+
 def tusk_limits():
+    tusks = {f"Tusk{side}{k}": tusk_at(side, k) for side in TUSK_MOUTHS for k in range(4)}
+    held = lambda p: np.any([(p[:, 2] > 0.30) & f(p) for f in tusks.values()], 0)
     keep = {"Heap": lambda p: p[:, 1] < 0.42}
     for side, s in (("L", 1), ("R", -1)):
-        own = lambda p, s=s: (s * (p[:, 0] - 0.02) > 0) & (p[:, 1] > 0.28)
+        own = lambda p, s=s: (s * (p[:, 0] - 0.02) > 0) & (p[:, 1] > 0.28) & ~held(p)
         keep.update({f"Stalk{side}{i}": own for i in range(5)})
+    keep.update({n: lambda p, f=f: (p[:, 2] > 0.30) & f(p) for n, f in tusks.items()})
     return keep
 
 
-def tusk_pose(t, left=(0, 0), right=(0, 0), wild=1.0):
-    """left and right give how far each stalk bows forward and turns inward, in degrees."""
+def tusk_pose(t, left=(0, 0), right=(0, 0), wild=1.0, gape=None):
+    """left and right give how far each stalk bows forward and turns inward, and gape how far the tusks open, in degrees."""
     pose = {"shift": {"Heap": (0, 0, 0)}}
     share = (0.16, 0.24, 0.24, 0.20, 0.16)
     for side, s, (bow, inward) in (("L", 1, left), ("R", -1, right)):
@@ -282,19 +316,33 @@ def tusk_pose(t, left=(0, 0), right=(0, 0), wild=1.0):
             pose[f"Stalk{side}{i}"] = attitude(
                 share[i] * float(bow) + 4 * wild * wave(2 * lag), -s * share[i] * float(inward) + 5 * wild * wave(lag), 3 * wild * wave(lag + 0.25)
             )
+        for k in range(4):
+            x, y, _ = tusk_out(k)
+            wide = 7 + 9 * wave(t + (0.0 if s > 0 else 0.45) + 0.03 * k) if gape is None else float(gape)
+            pose[f"Tusk{side}{k}"] = turn((-y, x, 0), wide)
     return pose
+
+
+def tusk_joints():
+    joints = [("Heap", None, (0, 0, -0.1), (0, 0.22, -0.1), 0.60, 1, 1)] + chain("StalkL", "Heap", TUSK_STALKS["L"], 0.27) + chain("StalkR", "Heap", TUSK_STALKS["R"], 0.27)
+    for side in TUSK_MOUTHS:
+        for k in range(4):
+            line, _ = tusk_line(side, k)
+            joints.append((f"Tusk{side}{k}", f"Stalk{side}4", tuple(line[0]), tuple(line[16]), 0.20, 1, 1))
+    return joints
 
 
 RIGS[156] = dict(
     name="Tusk plant",
     sha256="80ab9b72c1bcdddbe024a1ddecad9f5f585cc9d1fed7aeec066375ce2db47d25",
-    joints=[("Heap", None, (0, 0, -0.1), (0, 0.22, -0.1), 0.60, 1, 1)] + chain("StalkL", "Heap", TUSK_STALKS["L"], 0.27) + chain("StalkR", "Heap", TUSK_STALKS["R"], 0.27),
+    joints=tusk_joints(),
     limits=tusk_limits(),
     relax=8,
     walk=tusk_pose,
     strike=lambda u: tusk_pose(
-        0.1, **between_two(dict(left=(-34, 0), right=(-34, 0), wild=0.5), dict(left=(48, 26), right=(48, 26), wild=0.5))(u)
+        0.1, **between_two(dict(left=(-26, 0), right=(-26, 0), wild=0.5, gape=4), dict(left=(20, 14), right=(20, 14), wild=0.5, gape=52))(u)
     ),
+    stretch=(1.15, 0.72, 1.15),
     **tall(92),
 )
 
@@ -541,16 +589,16 @@ def barbarian_walk(t):
 
 
 BARBARIAN_READY = stance(
-    drop=0.05, hips=(-4, -12, 0), chest=(-8, -20, -4), head=(6, 28, 0), curl=(0, 0), splay=(0, 0),
-    left_arm=((0.75, -0.45, 0.45), (0.1, 0.0, 1), (0.0, 0.0, 1)),
+    drop=0.13, hips=(-4, -12, 0), chest=(-4, -20, -10), head=(4, 28, 4), curl=(0, 0), splay=(0, 0),
+    left_arm=((0.95, -0.20, 0.25), (0.75, 0.0, 0.65), (0.7, 0.1, 0.7)),
     right_arm=((-0.85, 0.35, 0.10), (-0.10, 0.95, 0.20), (0.05, 0.90, 0.40)),
-    left_foot=(0, 0, 0.12), right_foot=(0, 0, -0.10), toes=(0, 10),
+    left_foot=(0.16, 0, 0.12), right_foot=(-0.14, 0, -0.06), toes=(0, 10),
 )
 BARBARIAN_BLOW = stance(
     drop=0.12, shift=(0, 0.13), hips=(10, 10, 0), chest=(22, 20, 4), head=(-20, -14, 0), curl=(0, 0), splay=(0, 0),
     left_arm=((0.75, -0.62, -0.25), (0.40, -0.65, 0.60), (0.1, -0.7, 0.7)),
     right_arm=((-0.20, -0.25, 1.0), (0.10, -0.45, 1.0), (0.12, -0.95, 0.35)),
-    left_foot=(0, 0, 0.24), right_foot=(0, 0, -0.14), toes=(0, 22),
+    left_foot=(0.12, 0, 0.24), right_foot=(-0.10, 0, -0.14), toes=(0, 22),
 )
 
 RIGS[114] = dict(
@@ -743,15 +791,15 @@ def lion_limits():
 
 LION_LOW = ((0.50, -0.85, 0.10), (0.35, -0.65, 0.65), (0.10, -0.65, 0.75))
 LION_READY = stance(
-    drop=0.08, shift=(0, -0.10), hips=(-2, -8, 0), chest=(-10, -14, 0), head=(-4, 20, 0), curl=(0, 0), splay=(0, 0),
-    left_arm=((0.75, -0.10, 0.40), (0.30, 0.50, 0.80), (0.0, 0.6, 0.8)),
-    right_arm=((-0.85, 0.35, -0.15), (-0.30, 0.95, 0.30), (0, 0.8, 0.6)),
+    drop=0.04, shift=(0, -0.06), hips=(-2, 0, 0), chest=(-10, 0, 0), head=(-4, 0, 0), curl=(0, 0), splay=(0, 0),
+    left_arm=((0.80, 0.50, 0.05), (0.0, 1.0, 0.15), (-0.45, 0.85, 0.3)),
+    right_arm=((-0.80, 0.50, 0.05), (0.0, 1.0, 0.15), (0.45, 0.85, 0.3)),
     left_foot=LION_FEET[0], right_foot=LION_FEET[1], toes=(0, 0),
 )
 LION_BLOW = stance(
-    drop=0.12, shift=(0, 0.16), hips=(8, 10, 0), chest=(20, 18, 0), head=(-20, -18, 0), curl=(0, 0), splay=(0, 0),
-    left_arm=((0.55, -0.55, 0.60), (0.10, -0.35, 0.95), (0.0, -0.6, 0.8)),
-    right_arm=((-0.25, -0.15, 1.0), (0.15, -0.45, 0.95), (0.1, -0.7, 0.7)),
+    drop=0.13, shift=(0, 0.16), hips=(8, 0, 0), chest=(18, 0, 0), head=(-20, 0, 0), curl=(0, 0), splay=(0, 0),
+    left_arm=((0.85, 0.05, 0.50), (0.45, 0.25, 0.85), (0.35, 0.5, 0.8)),
+    right_arm=((-0.85, 0.05, 0.50), (-0.45, 0.25, 0.85), (-0.35, 0.5, 0.8)),
     left_foot=(0, 0, 0.10), right_foot=(-0.10, -0.08, 0.10), toes=(0, 12),
 )
 RIGS[182] = dict(
@@ -821,11 +869,12 @@ RIGS[131] = dict(
     walk=trident_walk,
     strike=lambda u: robed_pose(
         **between_two(
-            dict(chest=(-10, 0, 0), left=(-20, 20), right=(-20, 20), left_fore=(10, 0), right_fore=(10, 0), head=(-6, 0, 0), shift=(0, 0.10, -0.12), skirt=(-10, -10)),
-            dict(chest=(18, 0, 0), left=(66, 4), right=(66, 4), left_fore=(10, -6), right_fore=(10, -6), head=(-10, 0, 0), shift=(0, 0.02, 0.18), skirt=(-22, -22)),
+            dict(chest=(0, 0, 0), left=(6, 20), right=(6, 20), left_fore=(8, 6), right_fore=(8, 6), head=(-4, 0, 0), shift=(0, 0.04, 0), skirt=(-4, -4)),
+            dict(chest=(-6, 0, 0), left=(10, 62), right=(10, 62), left_fore=(6, 30), right_fore=(6, 30), head=(-12, 0, 0), shift=(0, 0.12, 0), skirt=(-10, -10)),
         )(u)
     ),
-    glow=lambda c: np.clip((c[..., 0] - 3.2 * np.maximum(c[..., 1], c[..., 2]) - 0.25) * 6, 0, 1),
+    # red eyes, and a hem and tridents that shine faintly in the dark
+    glow=lambda c: np.clip((c[..., 0] - 3.2 * np.maximum(c[..., 1], c[..., 2]) - 0.25) * 6, 0, 1) + 0.45 * np.clip((c[..., 1] - 2 * c[..., 2] - 0.10) * 6, 0, 1),
     grade=bright(1.25),
     **tall(62),
 )

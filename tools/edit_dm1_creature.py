@@ -15,6 +15,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
+from dm1_creature_rigs_dm2 import TUSK_MOUTHS, tusk_line, tusk_out
 from dm1_joints import normals, turn, unit
 
 MAPS = ("colour", "surface", "normal", "ao")
@@ -523,6 +524,14 @@ def horse_head(model):
     def head(p):
         return ramp((0.55 * (p[:, 1] - 1.55) + 0.83 * (p[:, 2] - 0.08) + 0.03) / 0.06) * (np.abs(p[:, 0]) < 0.13)
 
+    # DM2 draws the horns on the shoulders and the knot of hair twice as large.
+    for side in (-1, 1):
+        horn = (np.hypot(side * model.p[:, 0] - 0.305, 0.6 * (model.p[:, 1] - 1.50)) < 0.05) & (model.p[:, 1] > 1.462)
+        root = np.array((side * 0.300, 1.455, model.p[horn, 2].mean()))
+        model.p[horn] = root + (model.p[horn] - root) * (2.0, 2.3, 2.0)
+    knot = ramp((model.p[:, 1] - 1.735) / 0.03)[:, None]
+    root = np.array((0, 1.735, model.p[model.p[:, 1] > 1.76, 2].mean()))
+    model.p += knot * ((model.p - root) * (0.7, 0.6, 0.7))
     w = head(model.p)[:, None]
     hinge = np.array((0, 1.52, 0.06))
     q, _, at = model.texels()
@@ -613,7 +622,7 @@ def beaked_plant(model):
 
 
 def trident_mage(model):
-    """DM2: worn weave, a redder lining and bright metal, so that the figure is not one dark mass."""
+    """DM2: worn weave, a redder lining, yellow metal and a hem that shines yellow, so that the figure is not one dark mass."""
     p, _, at = model.texels()
     colour = model.maps["colour"][at]
     red = np.clip(6 * (colour[:, 0] - 1.35 * colour[:, 1]), 0, 1)[:, None]
@@ -621,8 +630,10 @@ def trident_mage(model):
     wear = 1 + 0.16 * stains(p, 0.05, 0.02)[:, None]
     cloth = np.clip(colour, 0, 1) ** 0.74 * wear
     lining = np.clip(colour * (2.1, 0.9, 0.9), 0, 1)
-    metal = np.clip(colour, 0, 1) ** 0.6 * (1.15, 0.95, 0.60)
+    metal = np.clip(colour.mean(1)[:, None], 0, 1) ** 0.6 * (1.25, 1.12, 0.20)
     model.maps["colour"][at] = (cloth * (1 - red) + lining * red) * (1 - brass) + metal * brass
+    hem = np.clip((0.26 - p[:, 1] + 0.07 * stains(p, 0.03, 0.015)) / 0.08, 0, 1)[:, None]
+    model.maps["colour"][at] = model.maps["colour"][at] * (1 - hem) + np.array((0.80, 0.70, 0.10)) * hem
     rough = model.maps["surface"][at]
     rough[:, 1] = rough[:, 1] * (1 - brass[:, 0]) + 0.28 * brass[:, 0]
     model.maps["surface"][at] = rough
@@ -692,7 +703,12 @@ def dragoth(model):
 
 
 def lion_man(model):
-    """DM2: short fur on the smooth limbs and belly, longer in the mane."""
+    """DM2: yellow skin under a red-brown mane and kilt, with short fur on the smooth limbs and belly."""
+    p, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    hair = np.clip((0.44 - colour @ (0.3, 0.5, 0.2)) / 0.14, 0, 1) * ((np.abs(p[:, 0]) < 0.5) & (p[:, 1] > 0.3))
+    hair = (hair * (1 - ((np.abs(p[:, 0]) < 0.10) & (p[:, 2] > 0.33))))[:, None]
+    model.maps["colour"][at] = np.clip(colour * ((1.10, 0.96, 0.50) * (1 - hair) + np.array((1.25, 0.66, 0.50)) * hair), 0, 1)
     away = lambda p: np.clip(np.linalg.norm(p - (0.0, 1.45, 0.45), axis=1) / 0.10 - 0.6, 0, 1)
     fur(model, lambda p, tint: away(p), lambda p: np.stack([0.25 * np.sign(p[:, 0]), 0 * p[:, 0] - 1, 0 * p[:, 0] - 0.2], 1), length=0.055, shade=0.12, relief=0.7)
 
@@ -706,6 +722,47 @@ def barbarian(model):
     p, _, at = model.texels()
     dirt = np.clip(0.14 + 0.09 * stains(p, 0.10, 0.035) + 0.4 * ramp((0.35 - p[:, 1]) / 0.35), 0, 0.7)
     model.maps["colour"][at] *= 1 + dirt[:, None] * (np.array((0.55, 0.44, 0.36)) - 1)
+
+
+def tusk_plant(model):
+    """DM2: thick white tusks that close over the mouths like petals, in place of the thin curved ones."""
+    middle = model.middle()
+    tint = model.sample("colour", model.uv.mean(1))
+    thin = (tint.min(1) > 0.33) & (middle[:, 1] > 1.0) & (middle[:, 2] > 0.25)
+    model.drop(thin)
+    left, top, right, bottom = model.free_patch(1.0)
+    size = model.maps["colour"].shape[0]
+    v, u = np.mgrid[0 : bottom - top, 0 : right - left]
+    u, v = u / (right - left), v / (bottom - top)
+    rng = np.random.default_rng(56)
+    grain = gaussian_filter(rng.normal(size=u.shape), (18, 1.2), mode="wrap")
+    grain /= np.abs(grain).max()
+    worn = gaussian_filter(rng.normal(size=u.shape), 9, mode="wrap")
+    worn /= np.abs(worn).max()
+    shade = (0.90 + 0.10 * grain + 0.10 * worn - 0.45 * np.clip(1 - v / 0.10, 0, 1) - 0.10 * np.clip((v - 0.85) / 0.15, 0, 1))[..., None]
+    at = (slice(top, bottom), slice(left, right))
+    model.maps["colour"][at] = np.clip(shade * (0.72, 0.87, 1.0), 0, 1)
+    model.maps["ao"][at] = np.clip(0.55 + 4 * v, 0, 1)[..., None]
+    surface = np.zeros((*u.shape, 3), np.float32)
+    surface[..., 1] = 0.52 + 0.12 * worn
+    model.maps["surface"][at] = surface
+    model.maps["normal"][at] = np.stack([0.5 + 0.10 * grain, 0.5 + 0 * u, 0.98 + 0 * u], -1)
+    around, count = 14, 22
+    for side in TUSK_MOUTHS:
+        for k in range(4):
+            line, girth = tusk_line(side, k, count)
+            ahead = rows(np.gradient(line, axis=0))
+            aside = np.cross((0.0, 0.0, 1.0), tusk_out(k))
+            up = rows(np.cross(aside, ahead))
+            a = np.linspace(0, 2 * np.pi, around + 1)
+            ring = line[:, None] + girth[:, None, None] * (np.cos(a)[None, :, None] * aside * 1.3 + np.sin(a)[None, :, None] * up[:, None])
+            spot = np.stack(np.meshgrid(left + 4 + np.linspace(0, 1, around + 1) * (right - left - 8), top + 4 + np.linspace(0, 1, count) * (bottom - top - 8)), -1) / size
+            n = around + 1
+            i, j = [v.ravel() for v in np.mgrid[0 : count - 1, 0:around]]
+            f = np.concatenate([np.stack([i * n + j, i * n + j + 1, i * n + n + j], 1), np.stack([i * n + j + 1, i * n + n + j + 1, i * n + n + j], 1)])
+            p, uv = ring.reshape(-1, 3), spot.reshape(-1, 2)
+            out = np.einsum("ij,ij->i", np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]), p[f].mean(1) - line[np.concatenate([i, i])]).sum()
+            model.add(p, f if out > 0 else f[:, ::-1], uv[f if out > 0 else f[:, ::-1]])
 
 
 def skull(model):
@@ -739,7 +796,16 @@ def gargoyle(model):
 
 
 def tree_gorgon(model):
-    """DM2: the crown was flat, so it is spread to the front and the back."""
+    """DM2: the crown was flat, so it is spread to the front and the back. Green light shines from the eyes and the mouth."""
+    p, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    out = np.abs(p[:, 0])
+    # The eyes are slits under the brows that rise outwards.
+    along, off = out - 0.088, p[:, 1] - 0.637 - 0.55 * (out - 0.088)
+    eyes = np.clip(1.6 - (along / 0.042) ** 2 - (off / 0.014) ** 2, 0, 1)
+    gaps = np.clip(1.5 - (p[:, 0] / 0.085) ** 2 - ((p[:, 1] - 0.505 - 1.2 * out**2) / 0.030) ** 2, 0, 1) * np.clip((0.30 - colour.max(1)) / 0.10, 0, 1)
+    light = (np.maximum(eyes, 0.8 * gaps) * (p[:, 2] > 0.05))[:, None]
+    model.maps["colour"][at] = colour * (1 - light) + np.array((0.45, 0.95, 0.16)) * light
     model.p[:, 2] *= 1 + 0.8 * ramp((model.p[:, 1] - 0.80) / 0.35)
 
 
@@ -772,7 +838,7 @@ EYE = (0.055, 0.82, 0.40)
 EDITS = {
     0: scorpion, 1: swamp_slime, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 14: vexirk,
     17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man, 57: muncher,
-    109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 213: hollow_oak, 219: twisted_tree, 220: gate_leg, 118: tree_gorgon,
+    109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 156: tusk_plant, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 213: hollow_oak, 219: twisted_tree, 220: gate_leg, 118: tree_gorgon,
 }
 
 if __name__ == "__main__":
