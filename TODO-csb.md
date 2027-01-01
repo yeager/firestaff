@@ -50,10 +50,11 @@ See [docs/csb/MODERN_3D_PLATFORMS.md](docs/csb/MODERN_3D_PLATFORMS.md).
   run it on a Mac.
 - Windows: run it on a real Windows computer with a graphics card. So far a
   cross build has run under Wine with software OpenGL.
-- Amiga 3.5: start it with its own disks. Only its pictures' numbering is
-  shared with 3.1 and 3.3, which were run.
-- Atari ST and Amiga campaign: walk through it in the 3D view from a save. The
-  views were compared with the FM Towns campaign and each edition's pictures.
+- Nobody has played the Atari ST or Amiga campaign by hand in the 3D view. A
+  script drew it at every step of a scripted game, see `DONE-csb.md`.
+- Thieves' Eye while the party stands in a door frame (DUNVIEW.C F0127,
+  C736) has no hole in the 3D view, nor does a door that is moving. Things and
+  clouds on the party's own square are drawn under the hole.
 - FM Towns Japanese on Windows and macOS uses the same code, not run there.
 
 ## CSB native action review

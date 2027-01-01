@@ -25906,3 +25906,26 @@ dark blobs. It now hangs the sharp front graphic there in true perspective, at
 the place it has on the wall ahead (`turn_front_ornament`). Alcoves and texts
 have their own code, and Original is unchanged. Looked at on FM Towns (18 kinds
 of ornament from the side), and a few kinds on Atari ST 2.1 and Amiga 3.1.
+
+## Weak light, Thieves' Eye and a full sweep in CSB's 3D view (2027-01-01)
+
+- One light level before full darkness the 3D view was almost black (4 of 255)
+  where the original shows the room (35). `viewport_source_light` now gives
+  that level, light amounts 1 to 24 in DATA.C G0040, its share of the
+  original's brightness.
+- Thieves' Eye and the WINDOW action open their hole in the 3D view, in walls
+  and in closed doors. As DUNVIEW.C F0124 does, the view behind is drawn first
+  and shown inside C041; doors use the mask in item 440. The leftovers are in
+  `TODO-csb.md`.
+- Five tests that had failed for a long time are repaired: wide scene E and J,
+  wall decals E, shared materials E and J.
+- Every square that is not a wall, in all four directions, was drawn with the
+  files of Atari ST 2.1 and Amiga 3.1, 3.3 and 3.5 English: 71,360 views, none
+  refused. Amiga 3.5, both language editions, gives the same 16 campaign
+  pictures as 3.1, pixel for pixel, from its own disks.
+- A script played the campaign and drew the 3D view at each of its steps:
+  Atari ST from "make new adventure" to section g4 (6,119 views), Amiga 3.1 to
+  g3 (4,188 views), none refused or black. There the script failed to drive a
+  creature (Amiga) or to find a route (Atari ST); drawing was not at fault. These runs
+  were made before the Thieves' Eye change. Nobody has played these editions
+  by hand in the 3D view.
