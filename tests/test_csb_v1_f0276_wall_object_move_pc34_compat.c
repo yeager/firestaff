@@ -182,7 +182,7 @@ int main(void)
         const CsbV1Pc34SoundSpec *spec =
             csb_v1_audio_runtime_pc34_sound_spec(CSB_V1_SOUND_SWITCH);
         CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
-              profile.audio_runtime.totalRequests == 1u &&
+              profile.audio_runtime.totalRequests == 2u &&
               profile.audio_runtime.totalCompletedPlays == 1u &&
               csb_v1_audio_runtime_completed_play_details_at(
                   &profile.audio_runtime, 1u, &sound, &volume) &&

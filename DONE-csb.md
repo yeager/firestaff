@@ -25631,3 +25631,25 @@ tick of the random play described in `docs/parity/ORIGINAL_EMULATOR_COMPARISON.m
 
 Checks: `csb_v1_program_messages`,
 `m11_csb_leader_hand_no_dm1_fallback`.
+
+## CSB's sounds against the Atari ST original
+
+Every call of F0064 in the Atari ST 2.1 program (sound, square, time) is now
+compared with Firestaff's requests during the same random play.
+
+- Atari ST: an attacking creature makes its own sound. The Atari version has 22
+  sounds with its own numbers (G0243 AttackSoundOrdinal and G0244, read from the
+  running program). Firestaff used the numbers of the later versions, so the
+  attack was silent or had the sound of something else.
+- Every edition: an object that hits a wall, a door, a creature or a champion
+  lands with a thud, metallic for weapons and wooden for the rest (PROJEXPL.C
+  F0217:585-600). Firestaff played it only when the target moved into the
+  projectile. A poison bolt on Atari ST makes the spell sound instead.
+- Every edition: creatures that a hidden floor generator brings in on the party's
+  level are only announced by a buzz when the generator is marked as audible.
+  GROUP.C F0185 has a buzz of its own, but it leaves before it, because F0267
+  returns TRUE for a group that arrives on the party map.
+- Atari ST picture: the strip of wall behind an inscription is taken from the
+  mirrored wall on every other step, as the wall itself (F0107, G0700).
+
+Checks: `csb_v1_runtime_tick_accumulator`, `csb_v1_f0245_f0248_route_guard_pc34_compat`.

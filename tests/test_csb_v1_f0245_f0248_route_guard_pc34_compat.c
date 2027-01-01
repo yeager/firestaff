@@ -89,7 +89,7 @@ static void test_f0245_generator_source_order(void)
     if ((get_le16(raw, 70) & 0x007fu) != 0u ||
         get_le16(raw, 68) != (unsigned short)(4u << 10) ||
         profile.audio_runtime.lastPlayedSoundIndex != CSB_V1_SOUND_BUZZ ||
-        profile.audio_runtime.totalRequests != 2u ||
+        profile.audio_runtime.totalRequests != 1u ||
         profile.timeline_queue.eventCount != 2)
         printf("  DIAG: type=%u head=%04x groupNext=%04x sound=%d requests=%u events=%d tick=%u\n",
             get_le16(raw,70)&0x7fu,get_le16(raw,66),get_le16(raw,76),
@@ -102,8 +102,9 @@ static void test_f0245_generator_source_order(void)
               get_le16(raw, 68) == (unsigned short)(4u << 10) &&
               profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
               profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_BUZZ &&
-              /* F0185's own buzz, then the sensor's Audible flag. */
-              profile.audio_runtime.totalRequests == 2u &&
+              /* Only the sensor's Audible flag: F0185 returns before its own
+               * buzz when the group arrives on the party map. */
+              profile.audio_runtime.totalRequests == 1u &&
               profile.timeline_queue.eventCount == 2,
           "F0245 orders F0185 materialization, audible buzz, then C006/C65 lifecycle");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&

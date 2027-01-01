@@ -10589,12 +10589,16 @@ static int m11_csb_atari_st_draw_wall_ornament(
         const int center[4] = {112,112,112,112};
         const int bottom[4] = {48,59,75,86};
         const M11_AssetSlot *font;
+        /* F0128 points G0700 at the flipped copy on every other step. */
+        const int flipped = state->csbAtariStLargeHeapMemory &&
+            ((runtime->party_x + runtime->party_y + runtime->party_dir) & 1);
         if (!wall || !wall->pixels || wall->width < 98u || wall->height < 54u ||
             frame_width < 114 || frame_height < 63) return 0;
         for (unsigned py = 0; py < 26u; ++py)
             for (unsigned px = 0; px < 4u; ++px)
                 frame[(37u + py) * (unsigned)frame_width + 110u + px] =
-                    wall->pixels[(28u + py) * wall->width + 94u + px];
+                    wall->pixels[(28u + py) * wall->width +
+                        (flipped ? wall->width - 95u - px : 94u + px)];
         if (!csb_v1_visible_front_inscription_receipt(runtime, &receipt) ||
             !csb_v1_m648_decode_glyphs(runtime, receipt.selected_text_thing,
                                       glyphs, sizeof(glyphs), &size)) return 1;

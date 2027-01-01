@@ -5059,8 +5059,9 @@ static void make_real_format_corridor_text_generator_dungeon(
 
 /* TIMELINE.C F0245 resolves count and direction before GROUP.C F0185
  * checks active capacity and allocates a group. M045=0 uses map difficulty. */
-/* GROUP.C F0185 requests BUZZ after successful placement, and
- * TIMELINE.C F0245 requests another when the sensor is Audible. */
+/* GROUP.C F0185 has a BUZZ after its F0267, but F0267 returns TRUE for a
+ * group that arrives on the party map, so only F0245's Audible flag is heard
+ * (compared with the Atari ST 2.1 program). */
 static void test_csb_f0185_generator_buzz(void)
 {
     for (int audible = 0; audible <= 1; ++audible) {
@@ -5078,9 +5079,9 @@ static void test_csb_f0185_generator_buzz(void)
         test_put_le16(raw, 78, (uint16_t)((1u << 7) | (audible << 6)));
         queue_square_event(&p, DM1_EVENT_CORRIDOR, DM1_EFFECT_SET, 1, 0);
         CHECK(csb_v1_runtime_tick_v1(&p) == 1, "F0185 generator dispatches");
-        CHECK(p.audio_runtime.totalRequests == (unsigned)(1 + audible) &&
-              p.audio_runtime.lastPlayedSoundIndex == 17,
-              "F0185 buzz is independent of the F0245 audible buzz");
+        CHECK(p.audio_runtime.totalRequests == (unsigned)audible &&
+              (!audible || p.audio_runtime.lastPlayedSoundIndex == 17),
+              "a generator buzzes only when it is audible");
         p.dungeon_handle = NULL;
         csb_v1_runtime_cleanup(&p);
     }
@@ -13470,6 +13471,36 @@ static void test_csb_f0207_projectile_sound_fallback(void)
     }
 }
 
+/* Atari ST 2.0/2.1 have 22 sounds with their own numbers: G0243 attack
+ * ordinal and G0244, read from the running program. */
+static void test_csb_st_attack_sound_numbers(void)
+{
+    static const struct { uint8_t type; int16_t st; } cases[] = {
+        {0u, 15}, {2u, 21}, {9u, 4}, {12u, 16}, {15u, 19}, {10u, 7}, {21u, 14}
+    };
+    for (unsigned c = 0; c < sizeof(cases) / sizeof(cases[0]); ++c) {
+        for (int st20 = 0; st20 < 2; ++st20) {
+            int heard = 0;
+            for (uint32_t seed = 1; seed <= 128u && !heard; ++seed) {
+                CSB_V1_RuntimeProfile p;
+                CSB_V1_DungeonData dungeon;
+                uint8_t raw[160];
+                make_c38_giggler_steal_fixture(&p, &dungeon, raw, sizeof(raw), 41u);
+                raw[86] = cases[c].type;
+                p.variant_id = st20 ? CSB_V1_VARIANT_ST20_EN
+                                    : CSB_V1_VARIANT_ST21_EN;
+                p.csbwin_random_seed = seed;
+                p.csbwin_random_seed_valid = 1;
+                (void)csb_v1_runtime_tick_v1(&p);
+                if (p.audio_runtime.totalRequests != 1u) continue;
+                heard = p.audio_runtime.lastPlayedSoundIndex == cases[c].st;
+                if (!heard) break;
+            }
+            CHECK(heard, "Atari ST creature attacks with its own sound number");
+        }
+    }
+}
+
 /* F0205 opposite turns consume M006 from G0349 after F0228's
  * cardinal-direction draw. A second creature keeps the party visible while
  * creature zero faces away, without the lone-creature shuffle draw. */
@@ -18259,6 +18290,8 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
+    profile.party_x = 1; /* within earshot of the wall */
+    profile.party_y = 0;
     {
         struct ProjectileCreateInput_Compat projectile_input;
         struct TimelineEvent_Compat first_move;
@@ -18298,6 +18331,12 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     CHECK(test_get_le16(raw, 66) == (uint16_t)(5u << 10) &&
               test_get_le16(raw, 82) == 0xfffeu,
           "C49 kinetic wall impact materializes the associated object on the source square");
+    CHECK(profile.audio_runtime.totalRequests == 1u &&
+              (profile.audio_runtime.pendingSoundIndex ==
+                   CSB_V1_SOUND_METALLIC_THUD ||
+               profile.audio_runtime.lastPlayedSoundIndex ==
+                   CSB_V1_SOUND_METALLIC_THUD),
+          "F0217 plays C00 when a thrown weapon hits a wall");
 
     make_real_format_sensor_dungeon(
         &dungeon,
@@ -35084,6 +35123,7 @@ int main(int argc, char **argv)
     test_native_champion_panel_is_not_death();
     test_f0314_wake_queue();
     test_csb_f0205_opposite_turn_shared_rng();
+    test_csb_st_attack_sound_numbers();
     test_csb_f0207_projectile_sound_fallback();
     test_csb_f0207_attack_any_champion();
     test_csb_c72_signed_shield_expiry();

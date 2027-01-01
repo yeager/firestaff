@@ -121,13 +121,13 @@ int main(void)
         const CsbV1Pc34SoundSpec *spec =
             csb_v1_audio_runtime_pc34_sound_spec(CSB_V1_SOUND_SWITCH);
         CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
-              profile.audio_runtime.totalRequests == 1u &&
+              profile.audio_runtime.totalRequests == 2u &&
               profile.audio_runtime.totalCompletedPlays == 1u &&
               csb_v1_audio_runtime_completed_play_details_at(
                   &profile.audio_runtime, 1u, &sound, &volume) &&
-              sound == CSB_V1_SOUND_SWITCH && volume == 2 &&
+              sound == CSB_V1_SOUND_METALLIC_THUD && volume == 3 &&
               spec && spec->priority == 15u,
-              "Audible C004 plays the source switch volume and priority");
+              "F0064: the weapon's loud thud wins over the soft C004 switch");
     }
     CHECK((raw[square_offset(0, 0)] & 0x04u) != 0 &&
               profile.last_timeline_dispatch.count >= 2 &&

@@ -7345,12 +7345,25 @@ static int csb_v1_runtime_creature_attack_sound_index(const CSB_V1_RuntimeProfil
         10, 13, 0, 11, 9, 16, 5, 10, 15,
         12, 0, 8, 3, 16, 0, 1, 0, 0
     };
+    /* Atari ST 2.0/2.1: AttackSoundOrdinal of G0243 and the sounds of G0244,
+     * read from GRAPHICS.DAT item 559 in the running program. The ST has 22
+     * sounds with numbers of its own and no movement sounds. */
+    static const signed char st_ordinal[27] = {
+        4, 0, 6, 0, 1, 0, 3, 0, 2, 7, 2, 0, 8, 0,
+        0, 5, 7, 0, 8, 0, 0, 3, 0, 0, 1, 0, 0
+    };
+    static const signed char st_sounds[8] = { 3, 7, 14, 15, 19, 21, 4, 16 };
     const signed char *sound_ordinal =
         csb_v1_runtime_uses_media720_creature_table(profile)
             ? media720_ordinal : legacy_ordinal;
     int ordinal;
 
     if (creature_type < 0 || creature_type >= 27) return CSB_V1_SOUND_NONE;
+    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+        ordinal = (int)st_ordinal[creature_type];
+        return ordinal ? (int)st_sounds[ordinal - 1] : CSB_V1_SOUND_NONE;
+    }
     ordinal = (int)sound_ordinal[creature_type];
     if (ordinal <= 0 || ordinal > 18) return CSB_V1_SOUND_NONE;
     return (int)creature_sounds_attack[ordinal - 1];
@@ -17726,7 +17739,7 @@ static int csb_v1_runtime_find_c14_move_event(
 }
 
 /* PROJEXPL.C F0217:560-583: only the MEDIA720 editions let a poison bolt
- * explode. */
+ * explode. The others play the spell sound instead (F0217:589-594). */
 static void csb_v1_runtime_drop_atari_poison_bolt_explosion(
     const CSB_V1_RuntimeProfile *profile,
     const struct ProjectileInstance_Compat *projectile,
@@ -17736,8 +17749,11 @@ static void csb_v1_runtime_drop_atari_poison_bolt_explosion(
         (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
          profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
          profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
-         profile->variant_id == CSB_V1_VARIANT_ST_F20J))
+         profile->variant_id == CSB_V1_VARIANT_ST_F20J)) {
         impact->emittedExplosion = 0;
+        impact->emittedSoundRequest = 1;
+        impact->emittedSoundCode = 13;
+    }
 }
 
 /* F0217 requests C01 impact sounds. F0064 rejects these when the
@@ -17758,6 +17774,11 @@ static void csb_v1_runtime_request_f0217_impact_sound(
         sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
         (void)csb_v1_runtime_request_source_sound(profile, &sound);
     } else if (!impact->emittedExplosion &&
+               /* F0217:572-580 skips the sound with a spent bolt. */
+               projectile->projectileSubtype !=
+                   PROJECTILE_SUBTYPE_LIGHTNING_BOLT &&
+               projectile->projectileSubtype !=
+                   PROJECTILE_SUBTYPE_POISON_BOLT &&
                !(projectile->projectileSubtype ==
                      PROJECTILE_SUBTYPE_FIREBALL &&
                  creature_type == 11)) {
@@ -31786,6 +31807,27 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
             }
         }
     }
+    /* F0219 calls F0217 for a blocker, a door, a creature or a champion.
+     * Anything that does not explode there makes a thud (F0217:585-600). */
+    if (tick_result.despawn &&
+        (tick_result.resultKind == PROJECTILE_RESULT_HIT_WALL ||
+         tick_result.resultKind == PROJECTILE_RESULT_HIT_DOOR ||
+         tick_result.resultKind == PROJECTILE_RESULT_HIT_CREATURE ||
+         tick_result.resultKind == PROJECTILE_RESULT_HIT_CHAMPION)) {
+        struct ProjectileInstance_Compat at = *projectile;
+        if (tick_result.resultKind == PROJECTILE_RESULT_HIT_DOOR) {
+            /* The projectile has entered the doorway (F0219:743). */
+            at.mapX = digest.destMapX;
+            at.mapY = digest.destMapY;
+        } else if (tick_result.emittedCombatAction) {
+            at.mapX = tick_result.outAction.targetMapX;
+            at.mapY = tick_result.outAction.targetMapY;
+        }
+        csb_v1_runtime_request_f0217_impact_sound(
+            profile, &at, &tick_result,
+            tick_result.resultKind == PROJECTILE_RESULT_HIT_CREATURE
+                ? digest.destCreatureType : -1);
+    }
     if (uses_shared_rng) {
         profile->csbwin_random_seed = rng.seed;
         profile->csbwin_random_seed_valid = 1;
@@ -33628,18 +33670,9 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
         record->mapY,
         result.spawnedCreatureType,
         1u);
-    /* GROUP.C F0185 calls F0064 after a successful F0267, independently
-     * of the corridor sensor's Audible flag. Off-party-map prioritized
-     * sounds are rejected by F0064. */
-    if (record->mapIndex == profile->current_level) {
-        CsbV1AudioRequest sound;
-        memset(&sound, 0, sizeof(sound));
-        sound.soundIndex = csb_v1_runtime_environment_sound_index(profile, CSB_V1_SOUND_BUZZ);
-        sound.mapX = (int16_t)record->mapX;
-        sound.mapY = (int16_t)record->mapY;
-        sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
-        (void)csb_v1_runtime_request_source_sound(profile, &sound);
-    }
+    /* GROUP.C F0185 would play BUZZ here, but F0267 returns TRUE for a group
+     * that arrives on the party map, so F0185 leaves first, and F0064 drops
+     * the sound on any other map. Only the sensor's Audible flag is heard. */
 }
 
 static void csb_v1_runtime_apply_corridor_timeline_record(
