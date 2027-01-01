@@ -71,12 +71,6 @@ coverage is in `csb_v1_f0407_native_action_owner`. On 2026-12-30 a one-off
 probe also ran them on the original Atari ST 2.1, Amiga 3.1 and F31E
 `MINI.DAT` dungeons; see `DONE-csb.md`.
 
-## CSB endings and party death
-
-- Modern mode builds the same death and victory pages as Original on Atari ST,
-  Amiga and FM Towns. Look at them once in a real window.
-- Amiga 3.3/3.5 has the restart box from `F1011` untested on original media.
-
 ## CSB real-media tests that need missing media
 
 `csb_v1_fmtowns_archive_launch_real` and its Japanese variant need the 429 MB

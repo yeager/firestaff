@@ -9,6 +9,7 @@
 #include "main_loop_m11.h"
 #include "m11_csb_v22_present.h"
 #include "m11_csb_v22_wide.h"
+#include "../src/engine/m11_csb_loss.h"
 #include "m11_game_view.h"
 #include "csb_v1_boot.h"
 #include "csb_v22_scene_source.h"
@@ -16,6 +17,7 @@
 #include "render_sdl_m11.h"
 
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -180,6 +182,68 @@ static int dialogs(void)
     return ok && !view.dialogOverlayActive && !view.csbDiskMenuActive;
 }
 
+/* ENDGAME.C F0444 in Modern: the last champion of a saved game dies, THE END
+ * and the restart box follow as in Original, and a click on the box where the
+ * window shows it loads the game again. */
+static int party_death(void)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+    __typeof__(profile->runtime.party_state) *party = &profile->runtime.party_state;
+    int end = 0, x = 0, y = 0, w, h, pw, ph;
+    memset(&party->Champions[0], 0, sizeof(party->Champions[0]));
+    memcpy(party->Champions[0].Name, "TEST", 5);
+    party->Champions[0].CurrentHealth = party->Champions[0].MaximumHealth = 80;
+    party->Champions[0].CurrentStamina = party->Champions[0].MaximumStamina = 600;
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) party->Champions[0].Slots[i] = THING_NONE;
+    party->ChampionCount = 1;
+    party->LeaderIndex = 0;
+    profile->runtime.party_state_valid = 1;
+    for (int i = 0; i < 8; ++i) (void)M11_GameView_AdvanceIdleTick(&view);
+    if (!M11_GameView_QuickSave(&view)) return 0;
+    profile->runtime.champion_pending_damage[0] = 900;
+    for (int i = 0; i < 2000 && view.csbLossPhase != M11_CSB_LOSS_BUTTONS; ++i) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        if (view.csbLossPhase == M11_CSB_LOSS_END && !end++) {
+            M11_GameView_Draw(&view, M11_Render_GetFramebuffer(), 320, 200);
+            (void)M11_MainLoop_TestPresentDm1ModernGameFrame(&view, 270, 150);
+        }
+    }
+    if (!end || view.csbLossPhase != M11_CSB_LOSS_BUTTONS) return 0;
+    M11_GameView_Draw(&view, M11_Render_GetFramebuffer(), 320, 200);
+    (void)M11_MainLoop_TestPresentDm1ModernGameFrame(&view, 270, 150);
+    const uint8_t *rgba = M11_Render_GetPresentedRGBA(&w, &h);
+    if (!rgba) return 0;
+    capture("restart", rgba, w, h);
+    /* The page lies in the middle of the window, and the 3D view is gone. */
+    const int ww = M11_Render_GetWindowWidth(), wh = M11_Render_GetWindowHeight();
+    const float scale = fminf((float)ww / 320.0f, (float)wh / 200.0f);
+    if (M11_CsbV22Wide_MapPointer(1, 1, &x, &y) >= 0 ||
+        !M11_Render_MapWindowToFramebuffer(ww / 2,
+            (int)((float)wh / 2.0f + (152.0f - 100.0f) * scale), &x, &y) ||
+        !M11_Render_GetContentSize(&pw, &ph) || pw * 200 != ph * 320) return 0;
+    if (!left(x * 320 / pw, y * 200 / ph)) return 0;
+    for (int i = 0; i < 100 && view.csbLossPhase; ++i) (void)M11_GameView_AdvanceIdleTick(&view);
+    printf("%s party death: restarted with %d health\n", edition,
+           party->Champions[0].CurrentHealth);
+    return !view.csbLossPhase && !view.partyDead && party->Champions[0].CurrentHealth == 80;
+}
+
+/* The won game ends on whole pages, on Atari ST with the champions. */
+static int victory(void)
+{
+    int w, h, x, y;
+    ((CSB_V1_BootProfile *)view.csbBootProfile)->runtime.victory = 1;
+    for (int i = 0; i < 60; ++i) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        M11_GameView_Draw(&view, M11_Render_GetFramebuffer(), 320, 200);
+    }
+    (void)M11_MainLoop_TestPresentDm1ModernGameFrame(&view, 270, 150);
+    const uint8_t *rgba = M11_Render_GetPresentedRGBA(&w, &h);
+    if (!rgba || !view.gameWon) return 0;
+    capture("victory", rgba, w, h);
+    return M11_CsbV22Wide_MapPointer(1, 1, &x, &y) < 0 && w * 200 == h * 320;
+}
+
 int main(int argc, char **argv)
 {
     M11_GameLaunchSpec spec = {0};
@@ -237,6 +301,9 @@ int main(int argc, char **argv)
     STEP(M11_GameView_HandleInput(&view, M12_MENU_INPUT_TURN_RIGHT) == M11_GAME_INPUT_REDRAW);
     STEP(present("right", 1));
     STEP(carried());
+    STEP(party_death());
+    STEP(present("restarted", 1));
+    STEP(victory());
     result = 0;
 done:
     M11_CsbV22Present_Close();

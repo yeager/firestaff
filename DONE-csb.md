@@ -1,3 +1,18 @@
+## Party death in CSB Modern on every edition
+
+Looked at with the original files of Atari ST 2.1, Amiga 3.1, 3.3 and 3.5
+(English and multilingual) and FM Towns English and Japanese, in Modern at
+1280x720 with software graphics: the last dungeon view, THE END, the restart
+box (F1011) in English, French and German, the credits, and the way back. A
+click on the box where the window shows it loads the saved game. Without a
+saved game the credits end at the launcher.
+
+The victory pages were looked at on Atari ST 2.1, Amiga 3.1 and FM Towns
+English. On Atari ST the 3D view covered most of the page with the champions;
+whole pages are now left alone. While the last dungeon page fades out (F0436),
+the 3D view darkens with it instead of giving way to the original picture.
+`m11_csb_v22_editions_*` now lets the party die, restarts and wins.
+
 ## Creatures and teleporters on levels the party has left
 
 A wary creature (wariness 10 or more) asks whether the level behind a teleporter

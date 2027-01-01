@@ -7,6 +7,7 @@
 #include "csb_v22_gl_frame_bridge.h"
 #include "csb_v1_magic_map_presentation_pc34_compat.h"
 #include "render_sdl_m11.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -229,8 +230,19 @@ static int page_palettes(const M11_GameViewState *view, const CSB_V1_BootProfile
     return 1;
 }
 
-int M11_CsbV22Present_Draw(const M11_GameViewState *view,
-                           const unsigned char *indexed)
+/* ENDGAME.C F0444 darkens the last dungeon page in 8 VBlanks on Atari ST and
+ * 15 on Amiga. Returns how far that is, 0 to 1, or -1 outside that fade. */
+static float page_fade(const M11_GameViewState *view, const CSB_V1_BootProfile *profile)
+{
+    const int atari = csb_v22_scene_variant_atari((int)profile->variant_id);
+    if (view->csbLossPhase == M11_CSB_LOSS_FADE_OUT)
+        return fminf(1.0f, (float)view->csbLossTicks / (atari ? 8.0f : 15.0f));
+    if (atari && view->gameWon && view->csbStVictoryStep < M11_CSB_ST_FADE_VBLANKS)
+        return (float)view->csbStVictoryStep / (float)M11_CSB_ST_FADE_VBLANKS;
+    return -1.0f;
+}
+
+static int present_dungeon(const M11_GameViewState *view, const unsigned char *indexed)
 {
     uint8_t page_palette[256][3], viewport_palette[16][3];
     const CSB_V1_BootProfile *profile;
@@ -253,7 +265,10 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         view->csbState.startup_import_utility_state ||
         view->csbFmtownsStoryActive || view->csbFmtownsSwooshActive ||
         view->csbFmtownsEndingActive || view->csbFmtownsResumeDialogActive ||
-        view->csbLossPhase > M11_CSB_LOSS_SCREAM ||
+        /* The pages after the last dungeon page fill the window, also the
+         * champions of a won game on Atari ST. */
+        ((view->csbLossPhase > M11_CSB_LOSS_SCREAM || view->gameWon) &&
+         page_fade(view, profile) < 0.0f) ||
         view->csbAmigaEndaActive || view->csbAmigaAppbSelectionActive ||
         view->csbEntranceCreditsFadePhase || view->csbAtariStTitleEntranceFadePhase ||
         (csb_v22_scene_variant_atari((int)profile->variant_id) &&
@@ -414,4 +429,20 @@ presented:
     s_csb_v22_dir = runtime->party_dir;
     s_csb_v22_last_pose_valid = 1;
     return 1;
+}
+
+int M11_CsbV22Present_Draw(const M11_GameViewState *view,
+                           const unsigned char *indexed)
+{
+    CSB_V1_BootProfile *profile = view && view->sourceKind == M11_GAME_SOURCE_CSB_BOOT
+        ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    const float fade = profile ? page_fade(view, profile) : -1.0f;
+    if (!(fade > 0.0f)) return present_dungeon(view, indexed);
+    /* The walls follow the light rows, not the palette. */
+    const int row = profile->runtime.dungeon_view_palette_index;
+    const int dark = (int)(fade * 5.0f + 0.5f);
+    if (dark > row) profile->runtime.dungeon_view_palette_index = dark;
+    const int drawn = present_dungeon(view, indexed);
+    profile->runtime.dungeon_view_palette_index = row;
+    return drawn;
 }
