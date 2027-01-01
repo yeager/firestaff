@@ -110,7 +110,7 @@ static struct {
     int unavailable;
     Dm2Gl gl;
     GLuint stone, stoneProgram, spriteProgram, meshProgram, vao, vbo, meshVbo;
-    GLuint craftVbo, rainProgram, rainVao;
+    GLuint craftVbo, rainProgram, rainVao, shadeProgram;
     GLuint skins[DM2_BODY_FILES][2];
     uint32_t skin_used[DM2_BODY_FILES], skin_clock;
     GLuint itemSkins[DM2_ITEM_FILES][2];
@@ -418,6 +418,28 @@ static const char s_rainFragment[] =
     "  ?smoothstep(1.0,0.85,r)*smoothstep(0.55,0.80,r)*0.85\n"
     "  :(1.0-abs(vAt.x))*(1.0-vAt.y*vAt.y)*0.95;\n"
     " color=vec4(tone,a*vFade);if(color.a<0.01)discard;}\n";
+
+/* The shadow under a creature, as the blobs of the stone. The ground of the
+ * caves goes up and down, so it lies a little nearer to the eye. */
+static const char s_shadeVertex[] =
+    "#version 330 core\n"
+    "uniform vec4 lens,frame,shades[32];uniform float eye,ground;\n"
+    DM2_CAMERA_GLSL
+    "out vec2 vAt;flat out float vStrength;\n"
+    "void main(){vec4 s=shades[gl_VertexID/6];int c=gl_VertexID%6;\n"
+    " vAt=1.6*(2.0*vec2(c==1||c==2||c==4?1.0:0.0,c==2||c==4||c==5?1.0:0.0)-1.0);\n"
+    " vStrength=s.w;\n"
+    " vec3 p=seen_from(vec3(s.x+vAt.x*s.z,ground,s.y+vAt.y*s.z/1.5));float z=p.z+eye;\n"
+    " gl_Position=vec4((lens.x*p.x+(lens.y-frame.x)*z)/frame.z,\n"
+    "  (lens.x*p.y-(lens.z-frame.y)*z)/frame.w,z-2.0*lens.w,z);\n"
+    " float closer=max(z-0.06,lens.w);gl_Position.z=(closer-2.0*lens.w)/closer*z;}\n";
+
+static const char s_shadeFragment[] =
+    "#version 330 core\n"
+    "in vec2 vAt;flat in float vStrength;out vec4 color;\n"
+    "void main(){float a=vStrength*exp(-dot(vAt,vAt)*2.2);\n"
+    /* The stone is lit in linear light, and here it is finished. */
+    " color=vec4(0,0,0,1.0-pow(1.0-0.50*a,1.0/2.2));}\n";
 
 static const char s_spriteVertex[] =
     "#version 330 core\n"
@@ -796,10 +818,11 @@ static int open_context(void)
     s_dm2gl.meshProgram = link_program(g, s_meshVertex, s_meshFragment);
     g->GenBuffers(1, &s_dm2gl.meshVbo);
     s_dm2gl.rainProgram = link_program(g, s_rainVertex, s_rainFragment);
+    s_dm2gl.shadeProgram = link_program(g, s_shadeVertex, s_shadeFragment);
     g->GenVertexArrays(1, &s_dm2gl.rainVao);
     g->GenBuffers(1, &s_dm2gl.craftVbo);
     return s_dm2gl.stoneProgram && s_dm2gl.spriteProgram && s_dm2gl.meshProgram &&
-        s_dm2gl.rainProgram;
+        s_dm2gl.rainProgram && s_dm2gl.shadeProgram;
 }
 
 static void free_crafts(void);
@@ -2038,6 +2061,30 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     g->DrawArrays(GL_TRIANGLES, 0, count);
 }
 
+static void draw_shades(const DM2_ModernScene *scene, const float lens[4],
+                        const float frame[4])
+{
+    const Dm2Gl *g = &s_dm2gl.gl;
+    const GLuint program = s_dm2gl.shadeProgram;
+    SDL_COMPILE_TIME_ASSERT(shades, DM2_SCENE_SHADE_MAX == 32);
+    if (!scene->shade_count) return;
+    g->UseProgram(program);
+    g->BindVertexArray(s_dm2gl.rainVao);
+    g->Uniform4fv(uniform(program, "lens"), 1, lens);
+    g->Uniform4fv(uniform(program, "frame"), 1, frame);
+    g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
+    g->Uniform1f(uniform(program, "ground"), -DM2_SCENE_GROUND);
+    set_camera(program, scene);
+    g->Uniform4fv(uniform(program, "shades"), scene->shade_count, scene->shades[0]);
+    g->Enable(GL_BLEND);
+    g->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    g->DepthMask(GL_FALSE);
+    g->DrawArrays(GL_TRIANGLES, 0, 6 * scene->shade_count);
+    g->DepthMask(GL_TRUE);
+    g->Disable(GL_BLEND);
+    g->BindVertexArray(s_dm2gl.vao);
+}
+
 static void draw_rain(const DM2_ModernScene *scene, const float lens[4],
                       const float frame[4])
 {
@@ -2257,6 +2304,7 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
             }
         }
         if (key) s_dm2gl.still.seen = key;
+        draw_shades(scene, lens, frame);
         if (!part) crafted = place_crafts(scene);
         if (crafted) draw_stone(scene, lens, frame, s_dm2gl.craftVbo, s_crafts.moved, crafted, !part);
         draw_bodies(scene, lens, frame, 0);

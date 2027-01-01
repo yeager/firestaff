@@ -255,6 +255,11 @@ spells. `still_key` covers the camera, the geometry, the light and the lamps,
 so any change draws everything again.
 `FIRESTAFF_DM2_MODERN_KEEP_STILL=0` turns this off.
 
+The shadow under a creature moves with it, so `draw_shades` lays it on the kept
+stone. As a blob of the stone shader it would have the whole view drawn again
+for each frame of a walk: 320 to 380 ms instead of 35 to 50 in software OpenGL
+at 960 x 600.
+
 A frame of a glide that comes late sets `hurry` for the next steps. The scene
 is then drawn at two thirds of its size while it moves, and in full as soon as
 it stands still.

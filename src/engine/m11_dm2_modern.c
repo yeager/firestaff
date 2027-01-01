@@ -501,6 +501,14 @@ static void add_blob(DM2_ModernScene *scene, float x, float z, float radius, flo
     blob[0] = x; blob[1] = z; blob[2] = radius; blob[3] = strength;
 }
 
+static void add_shade(DM2_ModernScene *scene, float x, float z, float radius, float strength)
+{
+    float *shade;
+    if (scene->shade_count >= DM2_SCENE_SHADE_MAX) return;
+    shade = scene->shades[scene->shade_count++];
+    shade[0] = x; shade[1] = z; shade[2] = radius; shade[3] = strength;
+}
+
 static void add_lamp(DM2_ModernScene *scene, float x, float y, float z, float strength,
                      const float tone[3])
 {
@@ -732,7 +740,7 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         if (!s_known(&body)) return 0;
         scene->bodies[scene->body_count++] = body;
         /* What floats has a fainter shadow. */
-        add_blob(scene, body.x, body.z, 0.2f, 0.4f);
+        add_shade(scene, body.x, body.z, 0.2f, 0.4f);
         return 1;
     }
     if (scene->fixture_count >= DM2_SCENE_FIXTURE_MAX) return 0;
@@ -1186,7 +1194,7 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     }
     if (!s_known(&body)) return 0;
     scene->bodies[scene->body_count++] = body;
-    add_blob(scene, body.x, body.z, 0.22f, 0.75f);
+    add_shade(scene, body.x, body.z, 0.22f, 0.75f);
     /* The Mummy's feet burn in front and the mage rides on a flame. */
     if (twin->flames && act.tall > 0.5f)
         /* A Mummy that dies burns up. */

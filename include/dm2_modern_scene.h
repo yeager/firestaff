@@ -17,7 +17,8 @@ enum {
     DM2_SCENE_LAMP_MAX = 8,
     DM2_SCENE_NICHE_MAX = 24,
     DM2_SCENE_FIXTURE_MAX = 96,
-    DM2_SCENE_BODY_MAX = 160
+    DM2_SCENE_BODY_MAX = 160,
+    DM2_SCENE_SHADE_MAX = 32
 };
 
 /* The pinhole that fits DM2's own wall pictures. The eye is EYE squares
@@ -168,6 +169,10 @@ typedef struct DM2_ModernScene {
     int quad_count;
     float blobs[DM2_SCENE_BLOB_MAX][4]; /* x, z, radius, strength */
     int blob_count;
+    /* The same for creatures. They move, so these are drawn on the finished
+     * stone, which can then be kept. */
+    float shades[DM2_SCENE_SHADE_MAX][4];
+    int shade_count;
     /* Fires and spells that light the stone near them. */
     float lamps[DM2_SCENE_LAMP_MAX][4];     /* x, y, z, strength */
     float lamp_tones[DM2_SCENE_LAMP_MAX][3];
