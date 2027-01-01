@@ -438,7 +438,7 @@ static const char s_spriteFragment[] =
     "noperspective in vec2 uv;in vec3 vStands;out vec4 color;\n"
     "uniform sampler2D picture;uniform float relight,shade,seconds,eye;uniform vec3 fog;\n"
     DM2_CAMERA_GLSL
-    "uniform int effect;\n"
+    "uniform int effect;uniform vec4 puffTone;\n"
     "float pick(vec2 p){p=fract(p*vec2(0.1031,0.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}\n"
     "float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);\n"
     " return mix(mix(pick(i),pick(i+vec2(1,0)),f.x),mix(pick(i+vec2(0,1)),pick(i+vec2(1,1)),f.x),f.y);}\n"
@@ -508,7 +508,29 @@ static const char s_spriteFragment[] =
     "  mouth*=0.6+0.4*step(0.3,abs(fract(x*11.0)-0.5)*2.0);\n"
     "  c=mix(c,vec3(0.50,0.05,0.0),0.85*smoothstep(0.0,0.5,max(eye_,mouth)+0.5*(lick-0.5)));}\n"
     " return vec4(c,a);}\n"
-    "vec4 special(){if(effect==1)return flames();\n"
+    /* A cloud of gas or dust, lighter at its top. */
+    "vec4 puff(){vec2 p=2.0*uv-1.0;vec2 q=p*1.5+vec2(0.15*seconds,0.10*seconds);\n"
+    " vec2 bend=vec2(smoke(q*1.3+4.0),smoke(q*1.3+19.0))-0.5;float n=smoke(q*1.7+1.6*bend+vec2(0.0,0.2*seconds));\n"
+    " float a=smoothstep(0.0,0.55,0.86-length(p)+1.3*(n-0.5));\n"
+    " vec3 c=puffTone.rgb*mix(0.55,1.55,clamp(0.5+1.5*(n-0.5)-0.35*p.y,0.0,1.0));\n"
+    " return vec4(c,a*puffTone.a*smoothstep(1.0,0.85,max(abs(p.x),abs(p.y))));}\n"
+    /* The same from within: it fills the view and drifts past the party. */
+    "vec4 veil(){vec2 p=uv*vec2(16.0,4.0);float t=seconds;\n"
+    " vec2 bend=vec2(smoke(p*0.9+vec2(0.10*t,5.0)),smoke(p*0.9+vec2(17.0,0.13*t)))-0.5;\n"
+    " if(effect==13){float n=smoke(p*1.3+2.2*bend+vec2(0.16*t,0.05*t)),m=smoke(p*2.9-1.5*bend-vec2(0.22*t,0.04*t));\n"
+    "  float a=clamp(puffTone.a*(0.92+1.9*(0.6*n+0.4*m-0.5)),0.15,0.94);\n"
+    "  return vec4(puffTone.rgb*mix(0.50,1.60,clamp(0.5+2.0*(0.5*n+0.5*m-0.5),0.0,1.0)),a);}\n"
+    " if(effect==14){float n=smoke(p*vec2(1.9,1.2)+1.8*bend+vec2(0.0,1.7*t)),m=smoke(p*vec2(4.3,2.3)+bend+vec2(0.3*t,3.1*t));\n"
+    "  float heat=0.5+2.3*(0.6*n+0.4*m-0.5);vec3 c=mix(puffTone.rgb*vec3(0.75,0.30,0.20),puffTone.rgb*1.35,smoothstep(0.10,0.60,heat));\n"
+    "  c=mix(c,vec3(1.0,0.93,0.62),smoothstep(0.70,1.10,heat));\n"
+    "  return vec4(c,clamp(puffTone.a*(0.25+0.95*heat),0.08,0.93));}\n"
+    /* Thin arcs run along the level lines of a noise that jumps. */
+    " float jump=floor(t*9.0)*3.7,arc=0.0,glow=0.0;for(int i=0;i<3;i++){float k=float(i);vec2 q=p*(1.5+0.7*k)+0.9*bend+vec2(jump+11.0*k,2.0*jump);\n"
+    "  float n=smoke(q),e=0.02;vec2 slope=vec2(smoke(q+vec2(e,0.0))-n,smoke(q+vec2(0.0,e))-n)/e;\n"
+    "  float away=abs(n-0.5)/max(length(slope),0.35),lit=smoothstep(0.38,0.55,cloud(q*0.8+31.0));\n"
+    "  arc=max(arc,lit*smoothstep(0.030,0.008,away));glow=max(glow,lit*exp(-9.0*away));}\n"
+    " return vec4(mix(puffTone.rgb*(0.9+0.5*glow),vec3(0.93,0.97,1.0),0.85*arc),clamp(puffTone.a*(0.26+0.25*bend.x)+0.38*glow+0.8*arc,0.0,0.95));}\n"
+    "vec4 special(){if(effect==1)return flames();if(effect==12)return puff();if(effect>12)return veil();\n"
     " if(effect==4)return ball(vec3(0.62,0.07,0.01),vec3(1.0,0.42,0.05),vec3(1.0,0.95,0.70));\n"
     " if(effect==5)return ball(vec3(0.03,0.12,0.55),vec3(0.10,0.55,1.0),vec3(0.88,1.0,1.0));\n"
     " if(effect==6)return ball(vec3(0.02,0.22,0.03),vec3(0.18,0.72,0.12),vec3(0.80,1.0,0.45));\n"
@@ -522,7 +544,7 @@ static const char s_spriteFragment[] =
     " if(effect==9)return whirl();if(effect>=10)return blaze(effect==10);\n"
     " if(effect==7){float r=length(2.0*uv-1.0);return vec4(0.45,0.80,1.0,0.5*exp(-4.0*r*r)*smoothstep(1.0,0.6,r));}\n"
     " return effect==3?drizzle(vec3(0.95,0.02,0.02),vec3(0.50,0.0,0.01)):drizzle(vec3(0.45,0.85,1.0),vec3(0.05,0.45,0.95));}\n"
-    "void main(){if(vStands.z<50.0&&hidden(vStands,eye))discard;if(effect!=0){color=special();\n"
+    "void main(){if(effect<13&&vStands.z<50.0&&hidden(vStands,eye))discard;if(effect!=0){color=special();\n"
     " color.rgb*=shade;if(color.a<0.004)discard;return;}\n"
     " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
     /* The torch warms the painted colors a little. */
@@ -1977,6 +1999,7 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
         const DM2_ModernQuad *quad = &scene->quads[i];
         if (!quad->effect && !picture_texture(quad)) continue;
         g->Uniform1i(uniform(program, "effect"), quad->effect);
+        g->Uniform4fv(uniform(program, "puffTone"), 1, quad->tone);
         g->Uniform1f(uniform(program, "seconds"), scene->seconds + (float)i * 1.7f);
         g->Uniform1i(uniform(program, "flip"), quad->flip);
         g->Uniform1i(uniform(program, "lies"), quad->lies);

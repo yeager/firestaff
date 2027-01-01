@@ -67,6 +67,11 @@ its square is, and depth only decides what hides what.
 - DM2 draws wall pictures three and four squares ahead closer to the middle
   than their walls are. `center_on_wall` puts them, and what lies in an alcove
   or behind glass there (`shown_in`), at their own wall, where the built parts are.
+- Clouds (SPELL_MISSILES with picture 0x41 before the party) are pictures or
+  glowing balls, and gas and dust (7 and 40) are soft puffs. On the party's own
+  square DM2 strews picture 0x42 to 0x44 over the view. `add_veil` shows smoke,
+  fire or arcs of lightning there instead, in the mean color of that picture.
+  Cloud 14 is drawn like the haze of a teleporter, in yellow.
 - The machines of the shops (WALL_GFX 76, 77, 131 and 132), the talking
   terminal (91) and the works behind glass (42) are built too. `cut_screen`
   cuts their screen out of the picture and puts it in the frame. On a side

@@ -405,7 +405,7 @@ static int place_picture(const DM2_ModernScene *scene, const DM2_ModernPicture *
         quad->order = solid ? f - 0.45f - step : f - step;
         return 1;
     case DM2_MODERN_OTHER:
-        quad->z = -DM2_SCENE_EYE; quad->order = -20.0f - step; return 1;
+        quad->z = 0.1f - DM2_SCENE_EYE; quad->order = -20.0f - step; return 1;
     default:
         return 0; /* stone is built in 3D and markers have no picture */
     }
@@ -417,11 +417,13 @@ static void add_haze(DM2_ModernScene *scene, const DM2_ModernPicture *p,
                      uint32_t moment)
 {
     enum { SIDE = 192, TALL = 144, FRAMES = 4, MOTES = 150 };
-    static uint8_t *frames[FRAMES];
+    static uint8_t *frames[2][FRAMES];
+    /* The sparks of 13/14 are yellow and green. */
+    const int warm = p->category == 13;
     const uint32_t now = moment % FRAMES;
     const float s = (float)p->side;
     if (square_solidity(scene, p)) return;
-    if (!frames[now]) {
+    if (!frames[warm][now]) {
         uint32_t seed = 7919u * (now + 1u);
         uint8_t *image = calloc(SIDE * TALL, 4);
         if (!image) return;
@@ -455,7 +457,11 @@ static void add_haze(DM2_ModernScene *scene, const DM2_ModernPicture *p,
                 uint8_t *to = image + (y * SIDE + x) * 4;
                 to[3] = (uint8_t)((float)to[3] * a * b * 0.7f);
             }
-        frames[now] = image;
+        for (int i = 0; warm && i < SIDE * TALL; ++i) {
+            uint8_t *to = image + i * 4;
+            to[1] = (uint8_t)(to[0] + 60); to[0] = (uint8_t)(to[0] + 50); to[2] = 50;
+        }
+        frames[warm][now] = image;
     }
     for (int layer = 0; layer < 2; ++layer) {
         const float z = (float)p->forward + (layer ? -0.28f : 0.22f);
@@ -471,8 +477,8 @@ static void add_haze(DM2_ModernScene *scene, const DM2_ModernPicture *p,
         quad->z = z;
         quad->order = z;
         quad->flip = layer;
-        quad->key = 0x7e1e907100000000ull + now;
-        quad->rgba = frames[now];
+        quad->key = 0x7e1e907100000000ull + now + (uint32_t)(warm * FRAMES);
+        quad->rgba = frames[warm][now];
         quad->texture_w = SIDE;
         quad->texture_h = TALL;
     }
@@ -1288,6 +1294,52 @@ static void spread_out(DM2_ModernScene *scene, const DM2_ModernQuad *quad)
         }
 }
 
+/* The mean color of a cloud's picture, and the share of it that is covered. */
+static void cloud_tone(const DM2_ModernPicture *p, const uint8_t palette[256][3], float tone[4])
+{
+    const int size = p->source_w * p->source_h;
+    int sum[3] = {0}, count = 0;
+    for (int i = 0; i < size; ++i) {
+        const uint8_t *color;
+        if (p->key >= 0 && p->pixels[i] == (uint8_t)p->key) continue;
+        color = palette[p->map[p->pixels[i]]];
+        for (int k = 0; k < 3; ++k) sum[k] += color[k];
+        ++count;
+    }
+    for (int k = 0; k < 3; ++k) tone[k] = count ? (float)sum[k] / (63.0f * (float)count) : 0.0f;
+    tone[3] = size > 0 ? (float)count / (float)size : 0.0f;
+}
+
+/* A cloud on the party's own square is all around it. The Original strews
+ * the pixels of a picture with field 0x42 to 0x44 over the whole view. */
+static void add_veil(DM2_ModernScene *scene, const DM2_ModernPicture *p,
+                     const uint8_t palette[256][3])
+{
+    DM2_ModernQuad *quad;
+    if (scene->quad_count >= DM2_SCENE_QUAD_MAX) return;
+    quad = &scene->quads[scene->quad_count++];
+    memset(quad, 0, sizeof(*quad));
+    cloud_tone(p, palette, quad->tone);
+    quad->effect = p->type == 0 ? 14 : p->type == 6 || p->type == 7 || p->type == 40 ? 13 : 15;
+    if (p->type == 48) {
+        /* The sky's own bolt is a picture. Around it is only its glare. */
+        quad->effect = 13;
+        quad->tone[3] = 0.30f;
+        add_lamp(scene, 0, 0.1f, -0.1f, 0.8f, quad->tone);
+    }
+    if (quad->effect == 15)
+        /* Seen from outside they are blue. */
+        for (int k = 0; k < 3; ++k)
+            quad->tone[k] = 0.35f * quad->tone[k] + 0.65f * (const float[3]){ 0.22f, 0.50f, 1.0f }[k];
+    /* Wider than any window. */
+    quad->x = DM2_SCENE_CENTER_X - 800.0f; quad->w = 1600.0f;
+    quad->y = DM2_SCENE_HORIZON - 200.0f; quad->h = 400.0f;
+    quad->z = 0.1f - DM2_SCENE_EYE; /* just before the eye */
+    quad->order = -19.0f;
+    quad->relight = 1.0f;
+    if (quad->effect != 13) add_lamp(scene, 0, 0.1f, -0.1f, 0.8f, quad->tone);
+}
+
 /* Spells in flight shine and light their way. The numbers are those of the
  * GDAT category SPELL_MISSILES: 0 fire, 2 and 4 lightning, 3 cold, 6 poison. */
 static void add_spell(DM2_ModernScene *scene, const DM2_ModernPicture *p, DM2_ModernQuad *quad)
@@ -1432,6 +1484,11 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             p->category == 9 && (p->type == 1 || p->type == 38)) continue;
         if (p->kind == DM2_MODERN_ORNAMENT &&
             add_wall_fixture(scene, p, beside, scene->style ? out : 0.0f)) continue;
+        if (p->kind == DM2_MODERN_MISSILE && p->category == 13 && p->field >= 0x42 &&
+            p->field <= 0x44) {
+            if (!aside) add_veil(scene, p, palette);
+            continue;
+        }
         if (!place_picture(scene, p, i, &quad) ||
             scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
         if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE ||
@@ -1493,6 +1550,17 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             (beside || !cut_whole(&hung, p->side, scene->style ? out : 0.0f, 7.2f, &quad)))
             continue;
         if (p->kind == DM2_MODERN_MISSILE && p->category == 13) add_spell(scene, p, &quad);
+        if (p->kind == DM2_MODERN_MISSILE && p->category == 13 && (p->type == 7 || p->type == 40)) {
+            const float half = 0.72f * fmaxf(quad.w, quad.h);
+            cloud_tone(p, palette, quad.tone);
+            /* Threads of a few pixels look brighter than an even cloud. */
+            for (int k = 0; k < 3; ++k) quad.tone[k] = fminf(1.0f, 1.3f * quad.tone[k]);
+            quad.tone[3] = 0.9f;
+            quad.x += 0.5f * quad.w - half; quad.y += 0.5f * quad.h - half;
+            quad.w = quad.h = 2.0f * half;
+            quad.effect = 12;
+            quad.relight = 1.0f;
+        }
         if (p->kind == DM2_MODERN_CREATURE && p->category == 15) add_spirit(scene, p, &quad);
         if (scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
         scene->quads[scene->quad_count++] = quad;

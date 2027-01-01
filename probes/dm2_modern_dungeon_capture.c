@@ -10,6 +10,7 @@
  * is right and 2 left,
  * "fly=THING:MAP:X:Y:DIR" lets the object THING (hexadecimal; ff80 is a
  * fireball) hang in flight on a square,
+ * "cloud=TYPE:STRENGTH:MAP:X:Y" lays a cloud on a square for good,
  * "glide=MS" shows each later case MS milliseconds after the step or turn
  * from the case before it, or 0 for the finished view,
  * "speed=N" times N finished frames of each later case, standing still and
@@ -106,6 +107,40 @@ static void print_maps(const DM2_V1_DungeonData *dungeon)
                 }
             }
     }
+}
+
+/* Lays a cloud of a type (0 fire, 7 poison) in the middle of a square. */
+static int lay_cloud(int type, int strength, int map, int x, int y)
+{
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    DM2_V1_SkprojectAppendRecordReceipt added = {0};
+    uint8_t *record, *raw;
+    int16_t handle;
+    if (!dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader)) return 0;
+    handle = dm2_v1_record_pool_alloc_new_record((DM2_V1_RecordPoolSet *)pools, 15u);
+    if (handle == DM2_V1_RECORD_HANDLE_NULL || handle == DM2_V1_RECORD_HANDLE_END) return 0;
+    record = dm2_v1_record_pool_address_mut((DM2_V1_RecordPoolSet *)pools, handle);
+    raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        dungeon, (uint16_t)handle, NULL, NULL, NULL);
+    if (!record || !raw) return 0;
+    raw[0] = 0xfe; raw[1] = 0xff;
+    raw[2] = (uint8_t)(type | 0x80); raw[3] = (uint8_t)strength;
+    if (!dm2_v1_skproject_append_record_to((DM2_V1_DungeonData *)dungeon, (uint16_t)handle,
+                                           NULL, map, x, y, &added) || !added.valid) return 0;
+    memcpy(record, raw, 4);
+    /* The thing before it has its link in the dungeon only. */
+    for (int at = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y), guard = 0;
+         guard < 256 && at != 0xfffe && at != 0xffff; ++guard) {
+        uint8_t *link = dm2_v1_record_pool_address_mut((DM2_V1_RecordPoolSet *)pools, (int16_t)at);
+        raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)at, NULL, NULL, NULL);
+        if (!link || !raw) break;
+        memcpy(link, raw, 2);
+        at = raw[0] | raw[1] << 8;
+    }
+    return 1;
 }
 
 static void find_pictures(M11_GameViewState *view,
@@ -299,6 +334,15 @@ int main(int argc, char **argv)
             if (sscanf(argv[i] + 4, "%x:%d:%d:%d:%d", &thing, &map, &x, &y, &dir) != 5 ||
                 !let_fly(thing, map, x, y, dir & 3)) {
                 fprintf(stderr, "Nothing flies: %s\n", argv[i]);
+                failed = 1;
+            }
+            continue;
+        }
+        if (!strncmp(argv[i], "cloud=", 6)) {
+            int type = 0, strength = 0;
+            if (sscanf(argv[i] + 6, "%d:%d:%d:%d:%d", &type, &strength, &map, &x, &y) != 5 ||
+                !lay_cloud(type & 0x7f, strength & 0xff, map, x, y)) {
+                fprintf(stderr, "No cloud: %s\n", argv[i]);
                 failed = 1;
             }
             continue;

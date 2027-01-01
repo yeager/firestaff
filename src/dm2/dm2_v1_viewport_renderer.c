@@ -12144,6 +12144,14 @@ static int dm2_v1_draw_cloud_grain(DM2_V1_ViewportState *s, int type,
     dm2_v1_blit_init(&blitter, NULL, callbacks);
     dm2_v1_blit_specialeffects(&blitter, packed, s->framebuffer, NULL,
         &rect, (int16_t)end, (int16_t)start, (int16_t)s->fb_stride, 0, palette);
+    {
+        uint8_t shown[256] = {0};
+        memcpy(shown, palette, sizeof(palette));
+        dm2_modern_tap_at(DM2_MODERN_MISSILE, 0, 0);
+        dm2_modern_tap_image(DM2_GDAT_CATEGORY_SPELL_MISSILES, type, field);
+        dm2_modern_tap_picture(s, s->framebuffer, x, y, w, h, image, 0, 0,
+            width, height, width, 0, 0, shown);
+    }
     drawn = 1;
 done:
     free(packed);
@@ -12164,6 +12172,9 @@ static int dm2_v1_render_clouds_at_pass(DM2_V1_ViewportState *s, int pass,
         if (cloud->source_pass != pass) continue;
         if (cloud->field) {
             DM2_V1_ViewportTeleporterTilePlan plan;
+            dm2_modern_tap_cell(DM2_MODERN_TELEPORTER, cloud->source_cell);
+            dm2_modern_tap_image(DM2_GDAT_CATEGORY_SPELL_MISSILES, cloud->type, 0);
+            dm2_modern_tap_mark();
             drawn |= dm2_v1_viewport_plan_teleporter_tile(s,
                     cloud->source_cell, DM2_GDAT_CATEGORY_SPELL_MISSILES,
                     cloud->type, &plan) &&
