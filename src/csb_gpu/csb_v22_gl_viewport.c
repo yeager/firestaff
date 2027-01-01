@@ -7431,6 +7431,15 @@ static int eye_scene(CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *p
     *state->eye_profile = *profile;
     if (runtime != &profile->runtime) state->eye_profile->runtime = *runtime;
     state->eye_profile->runtime.dungeon_handle = &state->eye_dungeon;
+    /* In a doorway F0127 cuts the same hole in the door post, which stands
+     * before the wall. Leave the post out of the view behind. */
+    if (runtime->party_x >= 0 && runtime->party_x < d->level_widths[level] &&
+        runtime->party_y >= 0 && runtime->party_y < d->level_heights[level]) {
+        uint8_t *own = state->eye_dungeon.raw_data + d->level_offsets[level] +
+            runtime->party_x * d->level_heights[level] + runtime->party_y;
+        if (own < state->eye_dungeon.raw_data + d->raw_size && (*own >> 5) == 4)
+            *own = (uint8_t)(0x20 | (*own & 0x10));
+    }
     if (door) {
         state->eye_dungeon.raw_data[square] = (uint8_t)(raw & ~7);
         return 2;

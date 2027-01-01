@@ -58,9 +58,8 @@ See [docs/csb/MODERN_3D_PLATFORMS.md](docs/csb/MODERN_3D_PLATFORMS.md).
   cross build has run under Wine with software OpenGL.
 - Nobody has played the Atari ST or Amiga campaign by hand in the 3D view. A
   script drew it at every step of a scripted game, see `DONE-csb.md`.
-- Thieves' Eye while the party stands in a door frame (DUNVIEW.C F0127,
-  C736) has no hole in the 3D view, nor does a door that is moving. Things and
-  clouds on the party's own square are drawn under the hole.
+- Thieves' Eye shows no hole in a door while it is moving, and clouds around
+  the party are drawn under the hole.
 - FM Towns Japanese on Windows and macOS uses the same code, not run there.
 
 ## CSB native action review
