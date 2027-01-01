@@ -1084,6 +1084,10 @@ typedef struct {
      * CSBWin Viewport.cpp:6926-7045 without changing DM1 default behavior. */
     DM1_ViewportPreSquareDrawCallback pre_square_draw_callback;
     void *pre_square_draw_user_data;
+    /* Called before each part of a door frame and before the door of D3L2 and
+     * D3R2. F0116-F0124 draw the back row of the square's things first. */
+    void (*door_draw_callback)(void *user_data);
+    void *door_draw_user_data;
 
 
     /* Optional expanded GRAPHICS.DAT pixel provider.  The callback returns

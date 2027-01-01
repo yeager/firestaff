@@ -1556,6 +1556,7 @@ static int dm1_viewport_3d_draw_source_door_frame(
                                           graphic_index, &pixels,
                                           &width, &height) ||
         !pixels) return 0;
+    if (state->door_draw_callback) state->door_draw_callback(state->door_draw_user_data);
     origin_x = frame[0];
     origin_y = frame[2];
     draw_width = frame[1] - frame[0] + 1;
@@ -4645,6 +4646,7 @@ static int dm1_viewport_3d_draw_d3_door_front_plan(
 
     if (!state || !state->viewport_pixels) return 0;
     if (door_front_index <= 0) return 0;
+    if (state->door_draw_callback) state->door_draw_callback(state->door_draw_user_data);
 
     if (square == DM1_VIEW_SQUARE_D3L2) {
         side = DM1_V1_D3L2_D3R2_F0111_SIDE_D3L2_PC34;

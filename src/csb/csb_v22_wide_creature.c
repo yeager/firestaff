@@ -52,6 +52,19 @@ int csb_v22_wide_creature_placement(
     direction = (group->active_directions >> (creature_index * 2)) & 3;
     next.heading_delta = (party_direction - direction + 4) & 3;
     next.aspect = group->active_aspects[creature_index];
+    /* DUNVIEW.C F0115 draws a creature in the middle of the square, and a
+     * half-square one (G0243: types 4, 5 and 15) seen from the front
+     * or the back, after the door of a front door square. Its body would stand
+     * in the panel here, so let it stand on the near side. */
+    {
+        const int type = group->creature_type;
+        const int state = cell->raw_square & 7;
+        const int before = group->active_cells == 0xffu ||
+            ((type == 4 || type == 5 || type == 15) && !(next.heading_delta & 1));
+        if (before && (cell->raw_square >> 5) == 4 && state >= 1 && state <= 4 &&
+            cell->depth > 0 && ((cell->raw_square >> 3) & 1) != (party_direction & 1))
+            next.z = fmaxf(next.z, 0.30f - (float)cell->depth);
+    }
     *output = next;
     return 1;
 }

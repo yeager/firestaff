@@ -39,6 +39,7 @@
 #include "dm1_v1_side_door_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_v1_field_teleporter_effect_pc34_compat.h"
+#include "dm1_v1_f0115_creature_order_pc34_compat.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -2267,10 +2268,6 @@ int csb_v1_viewport_runtime_square_allows_thing_overlay(
            square_type == 5;
 }
 
-/* F0172: door orientation equal to the viewing direction's low bit
- * denotes a side door. F0121/F0124 call F0115 on both sides of a
- * front door, even when closed. Only the front row can be drawn after
- * an entirely closed door by the current overlay pass. */
 /* F0172 classifies a door viewed along its edge as C16 regardless of
  * its opening state. F0122/F0123 (and the corresponding D2/D3 drawers)
  * send C16 directly to F0115 for the visible lane's things. */
@@ -2284,14 +2281,16 @@ static int csb_v1_viewport_side_door(
            ((raw >> 3) & 1) == (dir & 1);
 }
 
-static int csb_v1_viewport_occluding_front_door(
+/* F0172: a door that runs across the view. F0676, F0677 and F0116-F0124 call
+ * F0115 for its back row, draw the frame and the panel, and call F0115 again
+ * for its front row, whatever the state of the door. */
+static int csb_v1_viewport_front_door(
     const CSB_V1_DungeonData *dungeon, int level, int x, int y, int dir)
 {
     int raw;
     if (!dungeon || dungeon->square_bytes != 1) return 0;
     raw = csb_v1_dungeon_get_raw_square(dungeon, level, x, y);
     return raw >= 0 && ((raw >> 5) & 7) == 4 &&
-           (raw & 7) >= 2 && (raw & 7) <= 4 &&
            ((raw >> 3) & 1) != (dir & 1);
 }
 
@@ -2334,7 +2333,7 @@ size_t csb_v1_viewport_runtime_collect_overlay_cells(
                                                       &map_y);
             if (!csb_v1_viewport_runtime_square_allows_thing_overlay(
                     dungeon, level, map_x, map_y) &&
-                !csb_v1_viewport_occluding_front_door(
+                !csb_v1_viewport_front_door(
                     dungeon, level, map_x, map_y, party_dir) &&
                 ((forward < 1 || forward > 3 || (side != -1 && side != 1)) ||
                  !csb_v1_viewport_side_door(
@@ -2444,79 +2443,60 @@ static int csb_v1_viewport_runtime_group_overlay_info(
     return 1;
 }
 
-typedef struct {
-    int member;
-    int view_cell; /* C3200 point: 0..3 or 4 for the centre. */
-} CSB_V1_F0115CreatureDraw;
-
-/* ReDMCSB DUNGEON.C F0176. Returns the member index in one absolute cell. */
-static int csb_v1_viewport_f0176_member(
-    const CSB_V1_RuntimeGroupOverlayInfo *info, int size, int cell)
-{
-    if (info->centered) return 0;
-    if (size == 1 && ((info->directions[0] & 1) == (cell & 1))) cell = (cell + 3) & 3;
-    for (int i = info->visible_count - 1; i >= 0; --i)
-        if (info->cells[i] == cell ||
-            (size == 1 && info->cells[i] == ((cell + 1) & 3))) return i;
-    return -1;
-}
-
 /* ReDMCSB DUNVIEW.C F0115:5170-5300 walks the packed cell order and draws the
- * member of each view cell. Half square creatures appear only on the last
- * cell of a row, full square ones after the last cell. */
-static int csb_v1_viewport_f0115_group_plan(
-    const CSB_V1_RuntimeGroupOverlayInfo *info, int party_dir,
-    unsigned order, CSB_V1_F0115CreatureDraw out[4])
+ * member of each view cell. */
+static int csb_v1_viewport_f0115_group_steps(
+    const CSB_V1_RuntimeGroupOverlayInfo *info, int party_dir, int forward, int side,
+    unsigned order, DM1_F0115CreatureStepPc34 steps[DM1_F0115_CREATURE_MAX_STEPS])
 {
     /* G0243 attributes, size bits (M051). */
     static const unsigned char k_size[27] = {
         2, 0, 0, 0, 1, 1, 0, 0, 0, 2, 0, 2, 0, 2, 0, 1, 0, 0, 0, 0, 2, 2,
         0, 2, 2, 2, 2
     };
-    const int size = info->creature_type >= 0 && info->creature_type < 27
+    DM1_F0115CreatureGroupPc34 group = {0};
+    group.size = info->creature_type >= 0 && info->creature_type < 27
         ? k_size[info->creature_type] : 0;
-    int count = 0, counter = 0;
-
-    for (; order; order >>= 4) {
-        const int view_cell = (int)(order & 15u) - 1;
-        const unsigned rest = order >> 4;
-        const int last_back = (view_cell <= 1 || counter == 0) &&
-            (!rest || (rest & 15u) >= 3u);
-        int member = csb_v1_viewport_f0176_member(
-            info, size, (view_cell + party_dir) & 3);
-        int delta;
-        ++counter;
-        if (info->centered) {
-            if (rest) continue;
-            delta = (party_dir - info->directions[0]) & 1;
-            out[count++] = (CSB_V1_F0115CreatureDraw){0, size == 1 && delta ? 3 : 4};
-            break;
-        }
-        if (size == 0) {
-            if (member >= 0 && count < 4)
-                out[count++] = (CSB_V1_F0115CreatureDraw){member, view_cell};
-            continue;
-        }
-        if (size != 1) continue;
-        delta = (party_dir - info->directions[member < 0 ? 0 : member]) & 1;
-        if (last_back) {
-            if (member >= 0 && delta)
-                out[count++] = (CSB_V1_F0115CreatureDraw){member, 2};
-        } else if (!rest) {
-            if (delta) {
-                if (member >= 0)
-                    out[count++] = (CSB_V1_F0115CreatureDraw){member, 4};
-            } else {
-                if (member < 0) member = 0;
-                const int cell = info->cells[member];
-                const int left = cell == party_dir || cell == ((party_dir + 3) & 3);
-                out[count++] = (CSB_V1_F0115CreatureDraw){member, left ? 0 : 1};
-                if (info->visible_count > 1)
-                    out[count++] = (CSB_V1_F0115CreatureDraw){!member, left ? 1 : 0};
-            }
-        }
+    group.lastMember = info->visible_count - 1;
+    for (int i = 0; i < info->visible_count && i < 4; ++i) {
+        group.cells |= (unsigned)(info->cells[i] & 3) << (2 * i);
+        group.directions |= (unsigned)(info->directions[i] & 3) << (2 * i);
     }
-    return count;
+    if (info->centered) group.cells = DM1_F0115_CELLS_CENTERED;
+    return dm1_v1_f0115_creature_steps_pc34(&group, party_dir, forward, side, order, steps);
+}
+
+/* The cell orders with which F0676, F0677 and F0116-F0127 call F0115 for one
+ * square. A front door takes two calls, before and after F0111. */
+static int csb_v1_viewport_f0115_orders(
+    const CSB_V1_DungeonData *dungeon, int level, int party_dir,
+    const CSB_V1_ViewportRuntimeOverlayCell *cell, unsigned out[2])
+{
+    const int raw = csb_v1_dungeon_get_raw_square(dungeon, level, cell->map_x, cell->map_y);
+    const int type = dungeon->square_bytes == 1 && raw >= 0 ? (raw >> 5) & 7 : -1;
+    /* F0172:2694 classifies stairs by their axis relative to the view. Side
+     * stairs share the order of a side door, front stairs that of a corridor. */
+    const int edge = (type == 3 && ((raw >> 3) & 1) == (party_dir & 1)) ||
+        csb_v1_viewport_side_door(dungeon, level, cell->map_x, cell->map_y, party_dir);
+    const int right = cell->side > 0;
+    out[1] = 0;
+    if (cell->forward == 0) { out[0] = 0x0021u; return 1; }
+    if (csb_v1_viewport_front_door(dungeon, level, cell->map_x, cell->map_y, party_dir)) {
+        if (cell->forward == 1 && cell->side) {
+            out[0] = right ? 0x0018u : 0x0028u;
+            out[1] = right ? 0x0049u : 0x0039u;
+        } else {
+            out[0] = right ? 0x0128u : 0x0218u;
+            out[1] = right ? 0x0439u : 0x0349u;
+        }
+        return 2;
+    }
+    if (!cell->side) out[0] = 0x3421u;
+    else if (cell->forward == 1) out[0] = right ? 0x0041u : 0x0032u;
+    else if (edge && cell->forward == 2) out[0] = right ? 0x0431u : 0x0342u;
+    else if (edge) out[0] = right ? 0x0412u : 0x0321u;
+    else out[0] = right ? 0x4312u : 0x3421u;
+    return 1;
 }
 
 static int csb_v1_viewport_object_shift_value(int shift_set, int shift_index);
@@ -2605,225 +2585,107 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
         }
         cells[j] = current;
     }
-    /* Draw the floor objects and then the group for each square before
-     * moving to the next square. Otherwise a distant group can overwrite
-     * a nearer floor object. Projectiles and explosions have separate passes. */
+    /* F0115 draws one view cell after another: the objects that lie there and
+     * then the creature that stands there. Projectiles and explosions have
+     * passes of their own. G2028[14..15] and G2033[14..15] are 3 and 4, so
+     * every MEDIA720 edition, FM Towns too, draws the objects and creatures
+     * of D3L2 and D3R2 (F0676, F0677). */
     for (cell_index = 0; cell_index < object_cell_count; ++cell_index) {
         const CSB_V1_ViewportRuntimeOverlayCell *cell = &cells[cell_index];
-        /* G2028[14..15] and G2033[14..15] are 3 and 4, so every MEDIA720
-         * edition, FM Towns too, draws the objects and creatures of D3L2
-         * and D3R2 (F0676, F0677). */
+        CSB_V1_RuntimeGroupOverlayInfo group_info;
         unsigned short thing = (unsigned short)cell->first_thing;
-        /* F0115 restarts G0217's pile ordinal for each view cell.
-         * Things in another cell on this square cannot shift this pile. */
-        int object_pile_indices[4] = {0, 0, 0, 0};
+        unsigned short group_thing = THING_NONE;
+        unsigned orders[2];
         int safety = 0;
+        const int order_count = csb_v1_viewport_f0115_orders(
+            dungeon, runtime->current_level, runtime->party_dir & 3, cell, orders);
 
-        const int raw_square = csb_v1_dungeon_get_raw_square(
-            dungeon, runtime->current_level, cell->map_x, cell->map_y);
-        const int type = dungeon->square_bytes == 1 && raw_square >= 0
-            ? (raw_square >> 5) & 7 : -1;
-        /* F0172:2694 classifies stairs by their axis relative to the view.
-         * Side stairs share the side-door F0115 order, front stairs the
-         * corridor order. Open fakewalls and hidden fields are corridors. */
-        const int side_stairs = type == 3 &&
-            ((raw_square >> 3) & 1) == (runtime->party_dir & 1);
-        const int open_element = type == 1 || type == 2 ||
-            (type == 3 && !side_stairs) || type == 5 ||
-            (type == 6 && (raw_square & 4));
-        /* F0116/F0117 C16_DOOR_SIDE and C18_STAIRS_SIDE use
-         * 0x0321/0x0412. F0115 clips the front row at depth 3. */
-        const int d3_side_door = cell->forward == 3 &&
-            (cell->side == -1 || cell->side == 1) &&
-            (side_stairs || csb_v1_viewport_side_door(dungeon,
-                runtime->current_level, cell->map_x, cell->map_y, runtime->party_dir));
-        /* F0116/F0117 and F0119/F0120 use 0x3421/0x4312 for
-         * corridor, pit, teleporter and front stairs. */
-        const int d3_open_side = cell->forward == 3 &&
-            (cell->side == -1 || cell->side == 1) && open_element;
-        const int d2_open_side = cell->forward == 2 &&
-            (cell->side == -1 || cell->side == 1) && open_element;
-        /* F0122/F0123 use 0x0032/0x0041 for D1L/D1R
-         * corridors, pits, teleporters and stairs (DUNVIEW.C:7523,7691).
-         * F0172 resolves an open fakewall to a corridor. */
-        const int d1_open_side = cell->forward == 1 &&
-            (cell->side == -1 || cell->side == 1) &&
-            dungeon->square_bytes == 1 && raw_square >= 0 &&
-            (csb_v1_viewport_side_door(
-                 dungeon, runtime->current_level, cell->map_x, cell->map_y,
-                 runtime->party_dir) ||
-             ((raw_square >> 5) & 7) == 1 ||
-             ((raw_square >> 5) & 7) == 2 ||
-             ((raw_square >> 5) & 7) == 3 ||
-             ((raw_square >> 5) & 7) == 5 ||
-             (((raw_square >> 5) & 7) == 6 && (raw_square & 4)));
-        /* F0119/F0120 C16_DOOR_SIDE uses three cells, independently
-         * of door state (DUNVIEW.C:6984,7177). */
-        const int d2_side_door = cell->forward == 2 &&
-            (cell->side == -1 || cell->side == 1) &&
-            (side_stairs || csb_v1_viewport_side_door(dungeon,
-                runtime->current_level, cell->map_x, cell->map_y, runtime->party_dir));
-        static const int d2_door_left_order[3] = {1, 3, 2};
-        static const int d2_door_right_order[3] = {0, 2, 3};
-        /* F0116-0124 draw the near row after F0111. The source
-         * 0x0349/0x0439 orders differ on the right lane. */
-        const int front_door = csb_v1_viewport_occluding_front_door(
-            dungeon, runtime->current_level, cell->map_x, cell->map_y,
-            runtime->party_dir);
-        static const int front_left_order[2] = {3, 2};
-        static const int front_right_order[2] = {2, 3};
-        static const int d1_left_order[2] = {1, 2};
-        static const int d1_right_order[2] = {0, 3};
-        static const int right_order[4] = {1, 0, 2, 3};
-        /* F0121/F0124/F0118 use 0x3421 for center squares.
-         * F0115 consumes its nibbles least significant first, so list
-         * order only determines order within each cell. D0C uses 0x0021
-         * and the placement gate excludes cells 2 and 3. */
-        static const int center_order[4] = {0, 1, 3, 2};
-        const int order_count = front_door
-            ? (cell->forward == 1 && cell->side != 0 ? 1 : 2)
-            : d1_open_side ? 2 : d2_side_door ? 3
-            : cell->side == 0 || d3_open_side || d2_open_side ? 4 : 1;
-        int order_index;
-        for (order_index = 0; order_index < order_count; ++order_index) {
-            const int ordered_cell = front_door
-                ? (cell->forward == 1 && cell->side != 0
-                    ? (cell->side < 0 ? 2 : 3)
-                    : (cell->side > 0 ? front_right_order[order_index]
-                                      : front_left_order[order_index]))
-                : d2_side_door
-                ? (cell->side == 1 ? d2_door_right_order[order_index]
-                                   : d2_door_left_order[order_index])
-                : d3_side_door
-                ? (cell->side < 0 ? 2 : 3)
-                : d1_open_side
-                ? (cell->side == 1 ? d1_right_order[order_index] : d1_left_order[order_index])
-                : (d3_open_side || d2_open_side) && cell->side == 1
-                    ? right_order[order_index] : center_order[order_index];
-            thing = (unsigned short)cell->first_thing;
-            safety = 0;
-            while (thing != THING_ENDOFLIST && thing != THING_NONE &&
-                   safety++ < 64) {
-                CSB_V1_RuntimeObjectOverlayInfo object_info;
-                if (csb_v1_runtime_object_overlay_info(runtime,
-                                                       thing,
-                                                       &object_info) &&
-                    (!d3_open_side || object_info.relative_cell >= 2) &&
-                    (!d3_side_door ||
-                     object_info.relative_cell == (cell->side < 0 ? 2 : 3)) &&
-                    ((cell->side != 0 && !front_door && !d3_open_side && !d2_open_side && !d1_open_side &&
-                      !d3_side_door && !d2_side_door) ||
-                     object_info.relative_cell == ordered_cell)) {
-                    CSB_V1_ViewportRuntimeThingOverlay overlay;
-                    const int relative_cell = object_info.relative_cell;
-                    const int object_pile_index = object_pile_indices[relative_cell];
-                    const int shift_index = csb_v1_viewport_f0115_object_shift_index(
-                        runtime->party_dir, relative_cell, object_pile_index);
-                    csb_v1_viewport_runtime_init_thing_overlay(&overlay);
-                    if (shift_index >= 0 && (!front_door || relative_cell >= 2) &&
-                        csb_v1_viewport_runtime_object_overlay_pile_placement(
-                            cell->forward,
-                            cell->side,
-                            object_info.relative_cell,
-                            shift_index,
-                            &overlay.object_placement)) {
-                        overlay.kind = CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT;
-                        overlay.thing = thing;
-                        overlay.forward = cell->forward;
-                        overlay.side = cell->side;
-                        overlay.map_x = cell->map_x;
-                        overlay.map_y = cell->map_y;
-                        overlay.object_pile_index = object_pile_index;
-                        overlay.object_info = object_info;
-                        overlay.object_placement.sprite_thing_type =
-                            object_info.thing_type;
-                        overlay.object_placement.sprite_subtype_index =
-                            object_info.subtype_index;
-                        overlay.object_placement.sprite_relative_cell =
-                            object_info.relative_cell;
-                        overlay.object_placement.sprite_pile_index =
-                            shift_index;
-                        overlay.object_placement.icon_index =
-                            object_info.icon_index;
-                        if (out_overlays && count < out_capacity) {
-                            out_overlays[count] = overlay;
-                        }
-                        ++count;
-                    }
-                    ++object_pile_indices[relative_cell];
-                }
-                thing = csb_v1_runtime_next_thing(dungeon, thing);
-            }
-        }
-        /* F31 F0115:5211-5215 rejects G2033[D0C] == -1.
-         * The party square still has its independent object pass. */
-        if (cell->forward == 0 && cell->side == 0 &&
-            (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-             runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)) continue;
-        if (cell->forward < 1 || cell->forward > 3) continue;
-        /* A closed door hides the group pass until its clipping path is bound. */
-        if (csb_v1_viewport_occluding_front_door(
-                dungeon, runtime->current_level, cell->map_x, cell->map_y,
-                runtime->party_dir)) continue;
-        thing = (unsigned short)cell->first_thing;
-        safety = 0;
-        while (thing != THING_ENDOFLIST && thing != THING_NONE &&
-               safety++ < 64) {
-            CSB_V1_RuntimeGroupOverlayInfo group_info;
+        /* F0115:5211-5215 rejects G2033[D0C] == -1: the party square has
+         * objects, but no creatures. */
+        while (cell->forward >= 1 && cell->forward <= 3 &&
+               thing != THING_ENDOFLIST && thing != THING_NONE && safety++ < 64) {
             if (csb_v1_viewport_runtime_group_overlay_info(
-                    runtime,
-                    thing,
-                    cell->map_x,
-                    cell->map_y,
-                    &group_info)) {
-                /* F0116-F0124 pack the view cells of each square kind. An
-                 * open front door takes the corridor order in one pass. */
-                static const unsigned short k_orders[3][3] = {
-                    {0x0032, 0x3421, 0x0041}, {0x3421, 0x3421, 0x4312},
-                    {0x3421, 0x3421, 0x4312}
-                };
-                CSB_V1_F0115CreatureDraw draws[4];
-                const int lane = (cell->side > 0) - (cell->side < 0) + 1;
-                const unsigned order = d3_side_door
-                    ? (cell->side < 0 ? 0x0321u : 0x0412u)
-                    : d2_side_door ? (cell->side < 0 ? 0x0342u : 0x0431u)
-                    : k_orders[cell->forward - 1][lane];
-                const int draw_count = csb_v1_viewport_f0115_group_plan(
-                    &group_info, runtime->party_dir & 3, order, draws);
-                int draw;
-                for (draw = 0; draw < draw_count; ++draw) {
-                    const int slot = draws[draw].member;
-                    CSB_V1_ViewportRuntimeThingOverlay overlay;
-                    int group_cell = draws[draw].view_cell;
-                    csb_v1_viewport_runtime_init_thing_overlay(&overlay);
-                    if (!csb_v1_viewport_runtime_group_overlay_creature_placement(
-                            cell->forward,
-                            cell->side,
-                            group_info.creature_type,
-                            0,
-                            group_cell,
-                            &overlay.group_placement)) {
-                        continue;
-                    }
-                    overlay.kind = CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP;
-                    overlay.thing = thing;
-                    overlay.forward = cell->forward;
-                    overlay.side = cell->side;
-                    overlay.map_x = cell->map_x;
-                    overlay.map_y = cell->map_y;
-                    overlay.group_slot_index = slot;
-                    overlay.group_cell = group_cell;
-                    overlay.group_info = group_info;
-                    csb_v1_viewport_runtime_group_apply_slot(
-                        &group_info, slot, &overlay.group_placement);
-                    if (out_overlays && count < out_capacity) {
-                        out_overlays[count] = overlay;
-                    }
-                    ++count;
-                }
+                    runtime, thing, cell->map_x, cell->map_y, &group_info)) {
+                group_thing = thing;
                 break;
             }
             thing = csb_v1_runtime_next_thing(dungeon, thing);
+        }
+        for (int order_index = 0; order_index < order_count; ++order_index) {
+            const unsigned order = orders[order_index];
+            DM1_F0115CreatureStepPc34 steps[DM1_F0115_CREATURE_MAX_STEPS];
+            const int step_count = group_thing == THING_NONE ? 0 :
+                csb_v1_viewport_f0115_group_steps(&group_info, runtime->party_dir & 3,
+                    cell->forward, cell->side, order, steps);
+            for (int position = 0; position < 4; ++position) {
+                const int view_cell = dm1_v1_f0115_ordered_cell_pc34(order, position);
+                /* F0115 restarts G0217's pile ordinal for each view cell.
+                 * Things in another cell on this square cannot shift this pile. */
+                int object_pile_index = 0;
+                if (view_cell < 0) break;
+                /* F0115 (L2475_i_ViewDepth != 3 || view cell > 1): no objects
+                 * in the back row three squares away. */
+                thing = cell->forward == 3 && view_cell <= 1 ? THING_ENDOFLIST
+                    : (unsigned short)cell->first_thing;
+                safety = 0;
+                while (thing != THING_ENDOFLIST && thing != THING_NONE && safety++ < 64) {
+                    CSB_V1_RuntimeObjectOverlayInfo object_info;
+                    if (csb_v1_runtime_object_overlay_info(runtime, thing, &object_info) &&
+                        object_info.relative_cell == view_cell) {
+                        CSB_V1_ViewportRuntimeThingOverlay overlay;
+                        const int shift_index = csb_v1_viewport_f0115_object_shift_index(
+                            runtime->party_dir, view_cell, object_pile_index);
+                        csb_v1_viewport_runtime_init_thing_overlay(&overlay);
+                        if (shift_index >= 0 &&
+                            csb_v1_viewport_runtime_object_overlay_pile_placement(
+                                cell->forward, cell->side, view_cell, shift_index,
+                                &overlay.object_placement)) {
+                            overlay.kind = CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT;
+                            overlay.thing = thing;
+                            overlay.forward = cell->forward;
+                            overlay.side = cell->side;
+                            overlay.behind_door = order_count == 2 && !order_index;
+                            overlay.map_x = cell->map_x;
+                            overlay.map_y = cell->map_y;
+                            overlay.object_pile_index = object_pile_index;
+                            overlay.object_info = object_info;
+                            overlay.object_placement.sprite_thing_type = object_info.thing_type;
+                            overlay.object_placement.sprite_subtype_index =
+                                object_info.subtype_index;
+                            overlay.object_placement.sprite_relative_cell = view_cell;
+                            overlay.object_placement.sprite_pile_index = shift_index;
+                            overlay.object_placement.icon_index = object_info.icon_index;
+                            if (out_overlays && count < out_capacity)
+                                out_overlays[count] = overlay;
+                            ++count;
+                        }
+                        ++object_pile_index;
+                    }
+                    thing = csb_v1_runtime_next_thing(dungeon, thing);
+                }
+                for (int step = 0; step < step_count; ++step) {
+                    CSB_V1_ViewportRuntimeThingOverlay overlay;
+                    if (steps[step].position != position) continue;
+                    csb_v1_viewport_runtime_init_thing_overlay(&overlay);
+                    if (!csb_v1_viewport_runtime_group_overlay_creature_placement(
+                            cell->forward, cell->side, group_info.creature_type, 0,
+                            steps[step].viewCell, &overlay.group_placement)) continue;
+                    overlay.kind = CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP;
+                    overlay.thing = group_thing;
+                    overlay.forward = cell->forward;
+                    overlay.side = cell->side;
+                    overlay.behind_door = order_count == 2 && !order_index;
+                    overlay.map_x = cell->map_x;
+                    overlay.map_y = cell->map_y;
+                    overlay.group_slot_index = steps[step].member;
+                    overlay.group_cell = steps[step].viewCell;
+                    overlay.group_info = group_info;
+                    csb_v1_viewport_runtime_group_apply_slot(
+                        &group_info, steps[step].member, &overlay.group_placement);
+                    if (out_overlays && count < out_capacity) out_overlays[count] = overlay;
+                    ++count;
+                }
+            }
         }
     }
 
@@ -4042,7 +3904,7 @@ enum { CSB_V1_OCC_W = 224, CSB_V1_OCC_H = 136, CSB_V1_OCC_EMPTY = 0xed };
 /* DUNVIEW.C F0124 C00: the hole that Thieves' Eye opens in the wall ahead.
  * M710 has the same place and size as G0106 {64,159,19,113}. */
 enum { CSB_V1_EYE_X = 64, CSB_V1_EYE_Y = 19, CSB_V1_EYE_W = 96, CSB_V1_EYE_H = 95,
-       CSB_V1_EYE_RANK = 15 }; /* csb_v1_viewport_square_rank(1, 0) */
+       CSB_V1_EYE_RANK = 30 }; /* csb_v1_viewport_square_rank(1, 0) */
 struct CSB_V1_ViewportOcclusion {
     int has_hole; /* the wall ahead is drawn with C041 over it */
     uint8_t hole[CSB_V1_EYE_W * CSB_V1_EYE_H];
@@ -4053,12 +3915,14 @@ struct CSB_V1_ViewportOcclusion {
     int open;
 };
 
-/* F0128:8435-8542 order: left, right, then centre at each depth. */
+/* F0128:8435-8542 order: left, right, then centre at each depth. The odd
+ * number after each belongs to the door of the square, which covers the back
+ * row of its things and not the front row. */
 static int csb_v1_viewport_square_rank(int forward, int side)
 {
     static const uint8_t k_lane[5] = {1, 3, 5, 4, 2};
     if (forward < 0 || forward > 3 || side < -2 || side > 2) return 0;
-    return (3 - forward) * 5 + k_lane[side + 2];
+    return 2 * ((3 - forward) * 5 + k_lane[side + 2]);
 }
 
 /* F0124 C00 saves the view behind the wall, lays C041 over it with flesh (10)
@@ -4108,11 +3972,20 @@ static void csb_v1_viewport_occlusion_square(CSB_V1_ViewportConfig *cfg, int ran
     occ->open = rank != 0;
 }
 
+/* F0111 and the frame before it: what the square painted until now lies behind
+ * the door. */
+static void csb_v1_viewport_occlusion_door(void *user_data)
+{
+    CSB_V1_ViewportConfig *cfg = (CSB_V1_ViewportConfig *)user_data;
+    if (cfg->occlusion && cfg->occlusion->open && !(cfg->occlusion->current & 1))
+        csb_v1_viewport_occlusion_square(cfg, cfg->occlusion->current | 1);
+}
+
 /* Returns the order of a thing's square, or 0 when it needs no clipping:
  * inside F0128 its own square is still being painted, and nothing stands
  * before the party square. */
 static int csb_v1_viewport_occlusion_begin(
-    CSB_V1_ViewportConfig *cfg, int forward, int side)
+    CSB_V1_ViewportConfig *cfg, int forward, int side, int behind_door)
 {
     struct CSB_V1_ViewportOcclusion *occ = cfg->occlusion;
     const int rank = forward > 0 ? csb_v1_viewport_square_rank(forward, side) : 0;
@@ -4120,7 +3993,7 @@ static int csb_v1_viewport_occlusion_begin(
     for (int y = 0; y < CSB_V1_OCC_H; ++y)
         memcpy(occ->saved + y * CSB_V1_OCC_W,
                cfg->viewport_pixels + (size_t)y * cfg->viewport_stride, CSB_V1_OCC_W);
-    return rank;
+    return rank + !behind_door;
 }
 
 static void csb_v1_viewport_occlusion_end(CSB_V1_ViewportConfig *cfg, int rank)
@@ -4133,16 +4006,16 @@ static void csb_v1_viewport_occlusion_end(CSB_V1_ViewportConfig *cfg, int rank)
             if (occ->rank[y * CSB_V1_OCC_W + x] > rank)
                 row[x] = occ->saved[y * CSB_V1_OCC_W + x];
     }
-    if (!occ->has_hole || rank > CSB_V1_EYE_RANK) return;
+    if (!occ->has_hole || rank > CSB_V1_EYE_RANK + 1) return;
     for (int y = 0; y < CSB_V1_EYE_H; ++y)
         for (int x = 0; x < CSB_V1_EYE_W; ++x) {
             const int at = (CSB_V1_EYE_Y + y) * CSB_V1_OCC_W + CSB_V1_EYE_X + x;
             const uint8_t hole = occ->hole[y * CSB_V1_EYE_W + x] & 15u;
             uint8_t *pixel = cfg->viewport_pixels +
                 (size_t)(CSB_V1_EYE_Y + y) * cfg->viewport_stride + CSB_V1_EYE_X + x;
-            if (hole == 9u || occ->rank[at] > CSB_V1_EYE_RANK) continue;
+            if (hole == 9u || occ->rank[at] > CSB_V1_EYE_RANK + 1) continue;
             /* The alcove of this wall is under the hole. */
-            if (rank == CSB_V1_EYE_RANK) *pixel = occ->saved[at];
+            if (rank >= CSB_V1_EYE_RANK) *pixel = occ->saved[at];
             /* Gold behind the wall leaves the wall in sight. */
             else if (hole == 10u && occ->rank[at] <= rank && *pixel == 9u)
                 *pixel = occ->wall[y * CSB_V1_EYE_W + x];
@@ -4244,13 +4117,17 @@ static void csb_v1_viewport_draw_runtime_projectile_overlays(
         int forward = 0, side = 0;
         csb_v1_viewport_runtime_relative_position(party_dir, party_x, party_y,
             projectile->mapX, projectile->mapY, &forward, &side);
+        /* F0115 draws it with its view cell, in one of the two door passes. */
+        const int behind = ((projectile->cell - party_dir) & 3) < 2 && cfg->runtime_profile &&
+            csb_v1_viewport_front_door(cfg->runtime_profile->dungeon_handle,
+                cfg->runtime_profile->current_level, projectile->mapX, projectile->mapY, party_dir);
         if (placement.material_object_aspect_index >= 0 &&
             cfg->projectile_object_sprite_drawer) {
             CSB_V1_ViewportRuntimeProjectileObjectSpriteBlit object_blit;
             int drawn = 0;
             if (csb_v1_viewport_runtime_projectile_object_sprite_blit(
                     &placement, &object_blit)) {
-                const int rank = csb_v1_viewport_occlusion_begin(cfg, forward, side);
+                const int rank = csb_v1_viewport_occlusion_begin(cfg, forward, side, behind);
                 drawn = cfg->projectile_object_sprite_drawer(
                     cfg->projectile_object_sprite_user, &object_blit,
                     cfg->viewport_pixels, cfg->viewport_stride);
@@ -4267,7 +4144,7 @@ static void csb_v1_viewport_draw_runtime_projectile_overlays(
             int drawn = 0;
             if (csb_v1_viewport_runtime_projectile_sprite_blit(
                     &placement, &blit)) {
-                const int rank = csb_v1_viewport_occlusion_begin(cfg, forward, side);
+                const int rank = csb_v1_viewport_occlusion_begin(cfg, forward, side, behind);
                 drawn = cfg->projectile_sprite_drawer(
                     cfg->projectile_sprite_user,
                     &blit,
@@ -4749,7 +4626,7 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
                            (pass == 1))) continue;
 
         const int rank = csb_v1_viewport_occlusion_begin(
-            cfg, overlay->forward, overlay->side);
+            cfg, overlay->forward, overlay->side, overlay->behind_door);
         if (overlay->kind == CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT) {
             const CSB_V1_ViewportRuntimeObjectOverlayPlacement *placement =
                 &overlay->object_placement;
@@ -5934,7 +5811,7 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
                 if (blit.graphic_index < 0) continue;
             }
             const int rank = csb_v1_viewport_occlusion_begin(
-                cfg, placement.forward, placement.side);
+                cfg, placement.forward, placement.side, 0);
             const int drawn = cfg->explosion_sprite_drawer(
                 cfg->explosion_sprite_user, &blit,
                 cfg->viewport_pixels, cfg->viewport_stride);
@@ -7958,6 +7835,8 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     vp.pre_square_draw_callback =
         csb_v1_viewport_apply_custom_backgrounds_before_square;
     vp.pre_square_draw_user_data = &custom_bg_ctx;
+    vp.door_draw_callback = csb_v1_viewport_occlusion_door;
+    vp.door_draw_user_data = cfg;
 
     /* Wall set index — CSB may use a different wall set than DM1.
      * ReDMCSB DUNVIEW.C F0096 loads wall set based on current map index.

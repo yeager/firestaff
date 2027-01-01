@@ -235,6 +235,51 @@ static int check_worm_placement(void)
     return 1;
 }
 
+/* DUNVIEW.C F0115: a centered creature, and a half-square one seen from the
+ * front or the back, is drawn after a front door. It stands on the near side
+ * of the panel; side doors, open doors and quarter-square groups keep the
+ * plain position. */
+static int check_front_door_placement(void)
+{
+    CSB_V22_WideThings things = {0};
+    CSB_V22_WideCells cells = {0};
+    CSB_V22_SceneThing *g = &things.items[0];
+    CSB_V22_WideCreaturePlacement p;
+    things.count = cells.count = 1;
+    g->type = 4;
+    g->active_group_resolved = 1;
+    g->view_square = CSB_V22_NO_SOURCE_VIEW_SQUARE;
+    cells.cells[0].depth = g->depth = 2;
+    cells.cells[0].lateral = g->lateral = -4;
+    for (int dir = 0; dir < 4; ++dir)
+        for (int vertical = 0; vertical < 2; ++vertical)
+            for (int state = 0; state < 6; ++state) {
+                const int shut = vertical != (dir & 1) && state >= 1 && state <= 4;
+                cells.cells[0].raw_square = 4 << 5 | vertical << 3 | state;
+                g->active_directions = dir | dir << 2;
+                g->creature_type = 2;
+                g->creature_count = 1;
+                g->active_cells = 0xff;
+                if (!csb_v22_wide_creature_placement(&things, 0, &cells, dir, 0, &p) ||
+                    p.x != -4 || fabsf(p.z - (shut ? -1.7f : -2.0f)) > 1e-5f) return 0;
+                g->creature_type = 15;
+                g->creature_count = 2;
+                g->active_cells = 0 | 2 << 2;
+                if (!csb_v22_wide_creature_placement(&things, 0, &cells, dir, 0, &p) ||
+                    fabsf(p.z - (shut ? -1.7f : -2.0f)) > 1e-5f) return 0;
+                g->creature_type = 10;
+                for (int cell = 0; cell < 4; ++cell) {
+                    float x, z;
+                    g->creature_count = 1;
+                    g->active_cells = (uint8_t)cell;
+                    if (!csb_v22_scene_creature_position_pc34(g, dir, 0, &x, &z) ||
+                        !csb_v22_wide_creature_placement(&things, 0, &cells, dir, 0, &p) ||
+                        p.x != x || p.z != z) return 0;
+                }
+            }
+    return 1;
+}
+
 static int check_local(void)
 {
     CSB_V22_WideThings things = {0};
@@ -368,6 +413,7 @@ int main(int argc, char **argv)
     if (!check_demon_group()) { fputs("C22 footprint failed\n", stderr); return 1; }
     if (!check_rockpile_pair()) { fputs("C07 footprint failed\n", stderr); return 1; }
     if (!check_worm_placement()) { fputs("C15 footprint failed\n", stderr); return 1; }
+    if (!check_front_door_placement()) { fputs("Front door placement failed\n", stderr); return 1; }
     if (!check_local()) { fputs("Wide creature local check failed\n", stderr); return 1; }
     if (argc == 2 && !strcmp(argv[1], "--local")) return 0;
     return check_original(getenv("FIRESTAFF_CSB_DUNGEON_DAT"),

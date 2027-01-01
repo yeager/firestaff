@@ -1394,6 +1394,7 @@ typedef struct {
     uint16_t thing;
     int forward;
     int side;
+    int behind_door; /* in F0115's first pass, before the door is drawn */
     int map_x;
     int map_y;
     int object_pile_index;

@@ -3511,10 +3511,10 @@ static void test_native_d3c_object_behind_d1_ceiling(void)
     dungeon.square_first_thing_count = 1;
     dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
     dungeon.thing_data_bases[THING_TYPE_POTION] = 200;
-    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_POTION << 10));
+    write_fixture_u16(raw, 120, (uint16_t)((3u << 14) | (THING_TYPE_POTION << 10)));
     write_fixture_u16(raw, 200, THING_ENDOFLIST);
     write_fixture_u16(raw, 202, 8);
-    raw[240 + 3 * 7] = 0x30; /* D3C holds the potion. */
+    raw[240 + 3 * 7] = 0x30; /* D3C holds the potion, in the near row. */
     raw[289 + 3 * 7 + 2] = 0x48;
     runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
     runtime.dungeon_handle = &dungeon;
@@ -6993,13 +6993,13 @@ static void test_csb_f0115_d3_side_door_objects(void)
 static void test_csb_f0115_front_door_object_passes(void)
 {
     /* DUNVIEW.C F0116-0124: front doors split 0x0218 and 0x0349
-     * around F0111. The near row is drawn after the door, even while
-     * it is moving (states 2/3). D1 side doors expose one near cell. */
+     * around F0111, whatever the state of the door. Objects three squares
+     * away show in the near row only, D1 side doors one cell of each row. */
     const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA35_EN};
     for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v)
         for (int depth = 1; depth <= 3; ++depth)
             for (int side = -1; side <= 1; ++side)
-                for (int state = 2; state <= 4; ++state) {
+                for (int state = 0; state <= 5; ++state) {
                     CSB_V1_RuntimeProfile runtime;
                     CSB_V1_DungeonData dungeon;
                     CSB_V1_ViewportRuntimeThingOverlay overlays[8];
@@ -7036,17 +7036,20 @@ static void test_csb_f0115_front_door_object_passes(void)
                     runtime.party_x = 3;
                     runtime.party_y = 4;
                     size_t count = csb_v1_viewport_runtime_collect_thing_overlays(&runtime, overlays, 8);
-                    int expected = depth == 1 && side != 0 ? 1 : 2;
-                    check_int("csb.f0115.front_door.near_count", (int)count, expected);
+                    const int one = depth == 1 && side != 0;
+                    const int back = depth == 3 ? 0 : one ? 1 : 2;
+                    static const int cells[2][2][4] = {
+                        {{0, 1, 3, 2}, {1, 0, 2, 3}}, {{1, 2}, {0, 3}}
+                    };
+                    const int *order = cells[one][side > 0] + (depth == 3 ? 2 : 0);
+                    const int expected = back + (one ? 1 : 2);
+                    check_int("csb.f0115.front_door.count", (int)count, expected);
                     if ((int)count != expected) continue;
-                    if (expected == 1)
-                        check_int("csb.f0115.front_door.near_cell",
-                            overlays[0].object_info.relative_cell, side < 0 ? 2 : 3);
-                    else {
-                        check_int("csb.f0115.front_door.first",
-                            overlays[0].object_info.relative_cell, side > 0 ? 2 : 3);
-                        check_int("csb.f0115.front_door.last",
-                            overlays[1].object_info.relative_cell, side > 0 ? 3 : 2);
+                    for (int j = 0; j < expected; ++j) {
+                        check_int("csb.f0115.front_door.cell",
+                            overlays[j].object_info.relative_cell, order[j]);
+                        check_int("csb.f0115.front_door.behind",
+                            overlays[j].behind_door, j < back);
                     }
                 }
 }
@@ -9103,50 +9106,51 @@ static void test_csb_runtime_overlay_placement_contracts(void)
         check_int("csb.runtime_thing_overlay_plan.count",
                   (int)overlay_count, 4);
         check_int("csb.runtime_thing_overlay_plan.first_object",
-                  overlays[0].kind, CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT);
+                  overlays[1].kind, CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT);
         check_int("csb.runtime_thing_overlay_plan.first_thing",
-                  overlays[0].thing, dagger);
+                  overlays[1].thing, dagger);
         check_int("csb.runtime_thing_overlay_plan.first_pile",
-                  overlays[0].object_pile_index, 0);
+                  overlays[1].object_pile_index, 0);
         check_int("csb.runtime_thing_overlay_plan.first_object_type",
-                  overlays[0].object_placement.sprite_thing_type,
+                  overlays[1].object_placement.sprite_thing_type,
                   THING_TYPE_WEAPON);
         check_int("csb.runtime_thing_overlay_plan.first_object_subtype",
-                  overlays[0].object_placement.sprite_subtype_index, 8);
+                  overlays[1].object_placement.sprite_subtype_index, 8);
         check_int("csb.runtime_thing_overlay_plan.first_object_cell",
-                  overlays[0].object_placement.sprite_relative_cell, 3);
+                  overlays[1].object_placement.sprite_relative_cell, 3);
         check_int("csb.runtime_thing_overlay_plan.first_object_draw_pile",
-                  overlays[0].object_placement.sprite_pile_index, 0);
+                  overlays[1].object_placement.sprite_pile_index, 0);
         check_int("csb.runtime_thing_overlay_plan.absolute_cell_shift_row",
-                  overlays[0].object_placement.sprite_pile_index,
+                  overlays[1].object_placement.sprite_pile_index,
                   csb_v1_viewport_f0115_object_shift_index(
                       runtime.party_dir,
-                      overlays[0].object_placement.sprite_relative_cell,
-                      overlays[0].object_pile_index));
+                      overlays[1].object_placement.sprite_relative_cell,
+                      overlays[1].object_pile_index));
         check_int("csb.runtime_thing_overlay_plan.first_object_icon",
-                  overlays[0].object_placement.icon_index, 32);
+                  overlays[1].object_placement.icon_index, 32);
         check_int("csb.runtime_thing_overlay_plan.first_marker_x",
-                  overlays[0].object_placement.marker_screen_x, 78);
+                  overlays[1].object_placement.marker_screen_x, 78);
         check_int("csb.runtime_thing_overlay_plan.second_object",
-                  overlays[1].kind, CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT);
+                  overlays[2].kind, CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT);
         check_int("csb.runtime_thing_overlay_plan.second_thing",
-                  overlays[1].thing, bow);
+                  overlays[2].thing, bow);
         check_int("csb.runtime_thing_overlay_plan.second_pile",
-                  overlays[1].object_pile_index, 1);
+                  overlays[2].object_pile_index, 1);
         /* F0115 walks view cells 0, 1, 3, 2 and finds each member by its
-         * absolute cell, view cell + party direction (F0176). */
+         * absolute cell, view cell + party direction (F0176). The one in
+         * the back row comes before the objects of view cell 3. */
         check_int("csb.runtime_thing_overlay_plan.first_group",
-                  overlays[2].kind, CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP);
+                  overlays[0].kind, CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP);
         check_int("csb.runtime_thing_overlay_plan.first_group_slot",
-                  overlays[2].group_slot_index, 1);
+                  overlays[0].group_slot_index, 1);
         check_int("csb.runtime_thing_overlay_plan.first_group_cell",
-                  overlays[2].group_cell, 1);
+                  overlays[0].group_cell, 1);
         check_int("csb.runtime_thing_overlay_plan.first_group_type",
-                  overlays[2].group_placement.sprite_creature_type, 6);
+                  overlays[0].group_placement.sprite_creature_type, 6);
         check_int("csb.runtime_thing_overlay_plan.first_group_direction",
-                  overlays[2].group_placement.sprite_direction, 3);
+                  overlays[0].group_placement.sprite_direction, 3);
         check_int("csb.runtime_thing_overlay_plan.first_group_side",
-                  overlays[2].group_placement.sprite_relative_side, 0);
+                  overlays[0].group_placement.sprite_relative_side, 0);
         check_int("csb.runtime_thing_overlay_plan.second_group",
                   overlays[3].kind, CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP);
         check_int("csb.runtime_thing_overlay_plan.second_group_slot",
@@ -9317,11 +9321,36 @@ static void test_csb_runtime_overlay_placement_contracts(void)
         write_fixture_u16(raw, 4, THING_ENDOFLIST);
         overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
             &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
-        check_int("csb.f0115.closed_door.front_only_count", (int)overlay_count, 1);
+        check_int("csb.f0115.closed_door.count", (int)overlay_count, 2);
+        check_int("csb.f0115.closed_door.back_cell",
+                  overlays[0].object_placement.sprite_relative_cell, 0);
+        check_int("csb.f0115.closed_door.back_behind", overlays[0].behind_door, 1);
         check_int("csb.f0115.closed_door.front_cell",
-                  overlays[0].object_placement.sprite_relative_cell, 2);
-        check_int("csb.f0115.closed_door.front_thing", overlays[0].thing,
+                  overlays[1].object_placement.sprite_relative_cell, 2);
+        check_int("csb.f0115.closed_door.front_behind", overlays[1].behind_door, 0);
+        check_int("csb.f0115.closed_door.front_thing", overlays[1].thing,
                   dagger | (3u << 14));
+        /* A group in the doorway: the member in the back row before the
+         * door, the one in the front row after it. */
+        write_fixture_u16(raw, 80, group);
+        write_fixture_u16(raw, 96, THING_ENDOFLIST);
+        runtime.active_group_state[0].map_x = 1;
+        runtime.active_group_state[0].map_y = 0;
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0115.closed_door.group_count", (int)overlay_count, 2);
+        check_int("csb.f0115.closed_door.group_back", overlays[0].behind_door, 1);
+        check_int("csb.f0115.closed_door.group_back_cell", overlays[0].group_cell, 1);
+        check_int("csb.f0115.closed_door.group_front", overlays[1].behind_door, 0);
+        check_int("csb.f0115.closed_door.group_front_cell", overlays[1].group_cell, 3);
+        /* One creature in the middle stands before the door. */
+        runtime.active_group_state[0].cells = 0xffu;
+        overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+            &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+        check_int("csb.f0115.closed_door.centered_count", (int)overlay_count, 1);
+        check_int("csb.f0115.closed_door.centered_front", overlays[0].behind_door, 0);
+        runtime.active_group_state[0].cells = 0x08u;
+        write_fixture_u16(raw, 80, (uint16_t)(dagger | (3u << 14)));
         raw[69] |= 8u; /* Side door for east-facing party. */
         overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
             &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
