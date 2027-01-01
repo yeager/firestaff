@@ -1,3 +1,11 @@
+## Bombs that hit a creature
+
+A Ven or Ful Bomb thrown at a creature went off, but the flask also fell to the
+floor and could be thrown again. F0217 takes such a flask away after the
+explosion. Firestaff did that at walls, doors and the party, not at creatures.
+Found in a random round against the Atari ST original.
+Test: `csb_v1_f0249_open_square_group_receipt_pc34_compat`.
+
 ## Things over a pit that opens, and sensors under a creature that is removed
 
 - When a pit or teleporter opens under a creature that stays, for example one

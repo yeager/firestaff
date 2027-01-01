@@ -17931,6 +17931,8 @@ enum {
     CSB_IMPACT_F0216_IF_OWNED = 2
 };
 
+static int csb_v1_runtime_consume_projectile_bomb(
+    CSB_V1_DungeonData *d, const struct ProjectileInstance_Compat *p);
 static int csb_v1_runtime_f0218_group_cell_impacts_selected(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -18156,13 +18158,12 @@ static int csb_v1_runtime_f0218_group_cell_impacts_selected(
             projectile_record = csb_v1_runtime_mutable_thing_record(
                 dungeon, projectile_thing, NULL, &projectile_record_size);
             if (!projectile_record || projectile_record_size < 2) return -1;
-            (void)csb_v1_runtime_materialize_projectile_associated_object(
-                profile, projectile, &impact);
             csb_v1_runtime_write_u16(projectile_record, 0xFFFFu);
-        } else {
+        }
+        /* F0217:602-606: a bomb that went off is gone, other things drop. */
+        if (!csb_v1_runtime_consume_projectile_bomb(dungeon, projectile))
             (void)csb_v1_runtime_materialize_projectile_associated_object(
                 profile, projectile, &impact);
-        }
         /* F0218 deletes the exact C48/C49 after F0217 has unlinked and
          * retired the C14 owner. */
         if (!dm1v1_event_delete(&profile->timeline_queue, event_index)) {

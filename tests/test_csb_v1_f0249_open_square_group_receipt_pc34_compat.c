@@ -465,6 +465,97 @@ static void test_pit_opens_under_group_with_company(int way)
           "the first thing falls");
 }
 
+/* F0217 removes a Ven or Ful Bomb that goes off at a creature (way 0). A flask
+ * of something else drops (way 1). */
+static void test_bomb_at_creature_is_used_up(int way)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct DM1_Event_V1 event;
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    unsigned char raw[176];
+    const unsigned short group = (unsigned short)(THING_TYPE_GROUP << 10);
+    const unsigned short flask = (unsigned short)(THING_TYPE_POTION << 10);
+    int i, slot = -1;
+
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = (int)sizeof(raw);
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 9;
+    dungeon.level_heights[0] = 1;
+    dungeon.map_creature_type_count[0] = 1;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 100;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[THING_TYPE_GROUP] = 120;
+    dungeon.thing_type_counts[THING_TYPE_GROUP] = 1;
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 140;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+    for (i = 0; i < 9; ++i) raw[i] = 0x20u;
+    raw[1] = 0x30u;
+    raw[9] = 15u;
+    for (i = 0; i < 9; ++i) put_le16(raw, 76 + 2 * i, i > 1);
+    put_le16(raw, 100, group);
+    put_le16(raw, 102, THING_NONE);
+    put_le16(raw, 120, THING_ENDOFLIST);
+    put_le16(raw, 122, THING_ENDOFLIST);
+    raw[124] = 15u;
+    raw[125] = 0xffu;
+    put_le16(raw, 126, 500u);
+    put_le16(raw, 140, THING_ENDOFLIST);
+    put_le16(raw, 142, way ? 0x0647u : 0x0347u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = 7;
+    profile.party_y = 0;
+    profile.game_time = 100u;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 1u;
+    memset(&input, 0, sizeof(input));
+    memset(&first, 0, sizeof(first));
+    input.category = PROJECTILE_CATEGORY_KINETIC;
+    input.subtype = way ? PROJECTILE_SUBTYPE_KINETIC_ARROW
+                        : PROJECTILE_SUBTYPE_POISON_CLOUD;
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION;
+    input.mapX = 2;
+    input.cell = 3;
+    input.direction = 3;
+    input.kineticEnergy = 100;
+    input.attack = 20;
+    input.stepEnergy = 1;
+    input.potionPower = way ? 0 : 0x47;
+    input.currentTick = (int)profile.game_time;
+    input.associatedThing = flask;
+    CHECK(F0810_PROJECTILE_Create_Compat(&input, &profile.projectiles, &slot,
+                                         &first) == 1,
+          "a flask flies at a creature");
+    memset(&event, 0, sizeof(event));
+    event.map_time = DM1_MAP_TIME_MAKE(0, first.fireAtTick);
+    event.type = DM1_EVENT_MOVE_PROJECTILE;
+    event.priority = (uint8_t)first.aux0;
+    event.b_mapX = (uint8_t)first.mapX;
+    event.b_mapY = (uint8_t)first.mapY;
+    event.c_cell = (uint8_t)first.cell;
+    event.c_effect = (uint8_t)first.aux3;
+    (void)csb_v1_runtime_add_timeline_event(&profile, &event);
+    for (i = 0; i < 6 && profile.projectiles.count; ++i)
+        (void)csb_v1_runtime_tick_v1(&profile);
+    CHECK(profile.projectiles.count == 0 &&
+              profile.explosions.count == (way ? 0 : 1),
+          "the flask hits the creature, and a bomb goes off");
+    if (way)
+        CHECK((read_le16(raw + 120) & 0x3fffu) == flask,
+              "a flask that is no bomb drops");
+    else
+        CHECK(read_le16(raw + 120) == THING_ENDOFLIST &&
+                  read_le16(raw + 140) == THING_NONE,
+              "F0217 uses the bomb up");
+}
+
 /* A native C15/C25 pair follows a single open C05. A stale owner
  * fingerprint must leave the square and event unchanged. */
 static void test_open_square_explosion(int stale)
@@ -806,6 +897,8 @@ int main(void)
     test_refused_active_group_drops_by_its_number(4);
     test_pit_opens_under_group_with_company(0);
     test_pit_opens_under_group_with_company(1);
+    test_bomb_at_creature_is_used_up(0);
+    test_bomb_at_creature_is_used_up(1);
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
     CSB_V1_F0175GroupThingReceiptPc34 group_receipt;
