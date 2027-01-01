@@ -1,3 +1,15 @@
+## Whole monsters in front of doors in DM1 Modern
+
+The Oitu lost most of its body in front of the door on level 12, 0 12, the
+giant wasps a part of a wing, and the stone giant a piece of its club. Pixels of
+an old sprite stood beside things that lay behind an Oitu. The strict binder for
+reviewed poses was still asked first in carved views, and it does not let a model
+cover a door or an ornament behind it. Now only the Dragon uses it there, since
+it stands nearer in that fit and so clear of the walls.
+`m11_dm1_modern_side_fill_real` covers the Oitu with active groups as in play:
+6831 changed pixels, 3348 before the fix. In 263 views of every kind of monster
+on PC 3.4, asleep and awake, with software OpenGL, only these changed.
+
 ## Things beside the view at 32:9, and their size on Atari ST and Amiga 2.0
 
 In the side bands of DM1 Modern, things in a pile now stand in front of each

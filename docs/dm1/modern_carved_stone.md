@@ -360,9 +360,10 @@ same path in every window size.
 
 ## Creatures
 
-The strict binder accepts creatures only in reviewed poses. When it finds
-none in a carved view, a general binder places every creature sprite of
-the view: the floor contact comes from the foot of the sprite, the
+The strict binder accepts creatures only in reviewed poses, and keeps them
+inside their old sprite in front of doors and wall ornaments. Carved views
+use it for the Dragon only. A general binder places every other creature
+sprite of the view: the floor contact comes from the foot of the sprite, the
 distance from its square, and the direction from the group. Pixels of a
 door, frame or stair behind a creature do not cut the model. Floor items
 beside creatures use their models as well.

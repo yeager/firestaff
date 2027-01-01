@@ -40,6 +40,7 @@
 - On wide screens in DM1 Modern, doors in the side views are sharper, and their yellow fittings are gold as in the middle view.
 - On wide screens in DM1 Modern, doors and things no longer show through the wall beside you when you stand at the edge of a map.
 - In DM1 Modern, the small dark square at the corner of a door frame is gone.
+- In DM1 Modern, giant spiders, giant wasps and stone giants are whole in front of doors. A door behind a spider showed through most of its body.
 - On wide screens in DM1 Modern, things at the edge of the middle view are whole, and a thin post of wall beside it is gone. On Atari ST and Amiga 2.0, things in the side views have the right shape and coins are no longer missing.
 - On wide screens in DM1 Modern, things in alcoves in the side views are 3D models. They were blurred original pixels before.
 - On wide screens in DM1 Modern, locks, mirrors, hooks and texts on the walls in the side views are as sharp and as lit as in the middle view. They were enlarged original pixels before, and one that crossed the edge was cut in two.

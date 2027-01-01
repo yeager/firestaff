@@ -4162,6 +4162,17 @@ fail:
     return 0;
 }
 
+static int progressive_dragon_drawn(const M11_GameViewState *view)
+{
+    static uint8_t pixels[SOURCE_W*SOURCE_H*4*2];
+    M11_Dm1CreatureHostPresentationReceipt draw;
+    unsigned width=0,height=0;
+    return M11_GameView_GetDm1CreatureDrawCount() &&
+        M11_GameView_CopyDm1CreatureDrawProjectedRgba((M11_GameViewState *)view,0,&draw,
+            pixels,sizeof(pixels),&width,&height) &&
+        draw.valid && draw.creatureType==DM1_CREATURE_RED_DRAGON;
+}
+
 /* Draw every creature that has a mesh in a carved view. The checks above
  * prove that the original floor and walls can be rebuilt behind a sprite.
  * Carved stone does not need those pixels, because it computes the surface
@@ -6420,7 +6431,11 @@ static int progressive_compose(const M11_GameViewState *view,
     static uint8_t sourceKind[SOURCE_W*SOURCE_H];
     uint8_t *ornaments=sourceKind;
     int general=0;
-    int creatures=progressive_bind_creatures(view,dungeon,map,tiles,&camera,&scene,
+    /* The reviewed poses keep a body inside its old sprite where a door or a
+     * wall ornament stands behind it. Carved stone needs them for the Dragon
+     * only, which stands nearer there and so clear of the side walls. */
+    int creatures=scene.carvedStone && !progressive_dragon_drawn(view)?0:
+        progressive_bind_creatures(view,dungeon,map,tiles,&camera,&scene,
         indexed,palette,creatureWriters,creatureBound,ornaments,&floorSensor,poseKeys);
     if(!creatures && scene.carvedStone){
         floorSensor=(ProgressiveFloorSensor){0};

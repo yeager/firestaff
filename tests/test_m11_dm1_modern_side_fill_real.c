@@ -247,6 +247,32 @@ static int band_lock(void)
     return gold>=300 && !raw;
 }
 
+/* The Oitu of map 11, 0 12 stands in front of a door. Its body covers the
+ * door also where the original sprite left it visible. */
+static int body_before_door(int canvasX,int canvasW)
+{
+    struct DungeonThings_Compat *things=view.world.things;
+    const int groups=things->groupCount,light=view.world.magic.magicalLightAmount;
+    int covers=0;
+    place(11,0,13,0);
+    /* F0003 activates the groups when the party arrives. */
+    const int active=F0195_DM1_GROUP_AddAllActiveGroups_Compat(&view.world);
+    view.world.magic.magicalLightAmount=99;
+    SDL_Surface *with=frame();
+    things->groupCount=0;
+    SDL_Surface *without=frame();
+    things->groupCount=groups;
+    view.world.magic.magicalLightAmount=light;
+    for(int y=with?with->h/3:0;with && without && y<with->h*3/5;y++){
+        const uint8_t *a=(const uint8_t *)with->pixels+(size_t)y*(size_t)with->pitch;
+        const uint8_t *b=(const uint8_t *)without->pixels+(size_t)y*(size_t)without->pitch;
+        for(int x=canvasX;x<canvasX+canvasW*7/10;x++)covers+=abs(a[x*4]-b[x*4])>24;
+    }
+    printf("body before a door: %d groups, %d pixels\n",active,covers);
+    SDL_DestroySurface(with);SDL_DestroySurface(without);
+    return covers>=5000;
+}
+
 /* A model replaces the torch on the wall ahead at map 0, 4 14. It looks
  * neither like the original graphic, which stays without the carved stone,
  * nor like the bare wall on both sides of it. */
@@ -465,8 +491,9 @@ int main(void)
     }
     printf("side fill: %d of %d poses, strict walk %d of %d compared, canvas changed %d, failed %d\n",
            filled,poses,strict,compared,changed,failed);
+    const int body=body_before_door(canvasX,canvasW);
     backend(0);
     M11_Render_Shutdown();
     M11_GameView_Shutdown(&view);
-    return doors && edges && beside && torch && thing && lock && poses && filled==poses && !changed && !failed ? 0 : 1;
+    return doors && edges && beside && torch && thing && lock && body && poses && filled==poses && !changed && !failed ? 0 : 1;
 }

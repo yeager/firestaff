@@ -103,9 +103,16 @@ int main(int argc,char **argv)
            map<0 || map>=view.world.dungeon->header.mapCount){
             fprintf(stderr,"Bad case %s\n",argv[i]);failed=1;continue;
         }
+        /* "live" activates the groups of the map, as F0003 does on arrival. */
+        if(strstr(name,"live")){
+            (void)F0196_DM1_GROUP_InitializeActiveGroups_Compat(&view.world);
+            view.world.partyMapIndex=map;
+        }
         view.world.party.mapIndex=view.world.newPartyMapIndex=map;
         view.world.party.mapX=x;view.world.party.mapY=y;view.world.party.direction=dir&3;
         view.world.magic.magicalLightAmount=light;
+        if(strstr(name,"live") && F0195_DM1_GROUP_AddAllActiveGroups_Compat(&view.world)<0)
+            fprintf(stderr,"%s: groups not active\n",name);
         if(!strncmp(name,"half",4)){
             /* A door in motion straight ahead, one or two squares away. */
             static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
