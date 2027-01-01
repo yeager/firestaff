@@ -1587,6 +1587,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
             scene->wall[i] = 0.4f * scene->wall[i] + 0.6f * usual[0][i];
             scene->floor[i] = 0.4f * scene->floor[i] + 0.6f * usual[1][i];
         }
+    scene->wait = !s_milliseconds;
     scene->seconds = s_milliseconds
         ? (float)(s_milliseconds % 3600000u) * 0.001f
         : (float)(scene->generation % 36000u) * 0.1f;

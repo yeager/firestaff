@@ -29,12 +29,15 @@ typedef struct Body {
 
 static Body s_bodies[DM2_BODY_FILES];
 
-/* The body that another thread reads. Only that thread touches the body until
- * it is finished. */
+/* The fine surface of a scanned item. */
+static struct { int tried; uint16_t *uv; uint8_t *pages; } s_items[DM2_ITEM_FILES];
+
+/* The body, or the maps of an item, that another thread reads. Only that
+ * thread touches them until it is finished. */
 static struct {
     SDL_Thread *thread;
     SDL_AtomicInt finished;
-    int file;
+    int file, item; /* one of them is 0 */
 } s_reader;
 
 static Body *read_body(int file);
@@ -44,6 +47,11 @@ static int SDLCALL reader(void *unused)
     Body *body;
     (void)unused;
     SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_LOW);
+    if (s_reader.item) {
+        s_items[s_reader.item].pages = dm1_modern_item_skin_load((unsigned)s_reader.item);
+        SDL_SetAtomicInt(&s_reader.finished, 1);
+        return 0;
+    }
     body = read_body(s_reader.file);
     if (body && !body->skin) body->skin = dm1_modern_creature_skin_load(s_reader.file);
     SDL_SetAtomicInt(&s_reader.finished, 1);
@@ -58,7 +66,7 @@ static void wait_for_reader(void)
 
 static Body *load_body(int file)
 {
-    if (s_reader.thread && s_reader.file == file) wait_for_reader();
+    if (s_reader.thread && !s_reader.item && s_reader.file == file) wait_for_reader();
     return read_body(file);
 }
 
@@ -72,6 +80,7 @@ int dm2_modern_body_expect(int file)
     if (body->tried && !body->pose) return -1;
     if (body->tried && body->skin) return 1;
     s_reader.file = file;
+    s_reader.item = 0;
     SDL_SetAtomicInt(&s_reader.finished, 0);
     s_reader.thread = SDL_CreateThread(reader, "DM2 creature", NULL);
     return s_reader.thread ? 0 : -1;
@@ -187,11 +196,65 @@ static void paint_glass(DM2_ModernMeshVertex *v, float height, const float color
     if (drink && height <= 0.46f) v->surface[2] = 0.10f * (1.0f - height / 0.46f);
 }
 
+int dm2_modern_item_maps(const DM2_ModernBody *body)
+{
+    float scale[3];
+    const DM1ModernItemImport *model;
+    int graphic;
+    /* Flasks are glass. */
+    if (body->kind != 1 || body->item == THING_TYPE_POTION) return 0;
+    model = load_item(body, scale);
+    graphic = model ? (int)dm1_modern_scan_graphic(model) : 0;
+    if (graphic < 1 || graphic >= DM2_ITEM_FILES) return 0;
+    if (!s_items[graphic].tried) {
+        s_items[graphic].tried = 1;
+        /* Neither does anything that glows take the maps. */
+        for (unsigned i = 0; i < model->rest->vertexCount; ++i)
+            if (model->rest->vertices[i].material) return 0;
+        s_items[graphic].uv = dm1_modern_item_skin_corners((unsigned)graphic, model->rest->indexCount);
+    }
+    return s_items[graphic].uv ? graphic : 0;
+}
+
+const uint8_t *dm2_modern_item_skin(int graphic, int wait)
+{
+    if (graphic < 1 || graphic >= DM2_ITEM_FILES || !s_items[graphic].uv) return NULL;
+    if (s_reader.thread && (wait || SDL_GetAtomicInt(&s_reader.finished))) wait_for_reader();
+    if (s_reader.thread) return NULL;
+    if (!s_items[graphic].pages && !wait) {
+        /* A thread that left nothing found no file to read. */
+        if (s_reader.item == graphic) {
+            free(s_items[graphic].uv);
+            s_items[graphic].uv = NULL;
+            s_reader.item = 0;
+            return NULL;
+        }
+        s_reader.file = 0;
+        s_reader.item = graphic;
+        SDL_SetAtomicInt(&s_reader.finished, 0);
+        s_reader.thread = SDL_CreateThread(reader, "DM2 item", NULL);
+        return NULL;
+    }
+    if (!s_items[graphic].pages) s_items[graphic].pages = dm1_modern_item_skin_load((unsigned)graphic);
+    return s_items[graphic].pages;
+}
+
+void dm2_modern_item_drop_skin(int graphic)
+{
+    if (graphic < 1 || graphic >= DM2_ITEM_FILES) return;
+    if (s_reader.thread && s_reader.item == graphic) wait_for_reader();
+    free(s_items[graphic].pages);
+    s_items[graphic].pages = NULL;
+    if (s_reader.item == graphic) s_reader.item = 0;
+}
+
 static int build_item(const DM2_ModernBody *body, const float turn[4],
                       DM2_ModernMeshVertex *out, int capacity)
 {
     float scale[3];
     const DM1ModernItemImport *model = load_item(body, scale);
+    const int graphic = dm2_modern_item_maps(body);
+    const uint16_t *uv = graphic ? s_items[graphic].uv : NULL;
     float size = body->size, low = 1e9f, high = -1e9f;
     if (!model || model->rest->indexCount > (unsigned)capacity) return 0;
     if (body->width != 0) {
@@ -219,6 +282,7 @@ static int build_item(const DM2_ModernBody *body, const float turn[4],
         for (int k = 0; k < 3; ++k) n[k] /= length > 0 ? length : 1;
         memset(&out[i], 0, sizeof(out[i]));
         place(body, turn, p, n, &out[i]);
+        for (int k = 0; uv && k < 2; ++k) out[i].uv[k] = (float)uv[2 * i + (unsigned)k] / 65535.0f;
         memcpy(out[i].color, s->baseColor, sizeof(out[i].color));
         out[i].surface[0] = s->roughness;
         out[i].surface[1] = s->metallic;
@@ -267,7 +331,7 @@ const uint8_t *dm2_modern_body_skin(int file)
 void dm2_modern_body_drop_skin(int file)
 {
     if (file < 0 || file >= DM2_BODY_FILES) return;
-    if (s_reader.thread && s_reader.file == file) wait_for_reader();
+    if (s_reader.thread && !s_reader.item && s_reader.file == file) wait_for_reader();
     free(s_bodies[file].skin);
     s_bodies[file].skin = NULL;
 }
@@ -281,4 +345,10 @@ void dm2_modern_bodies_free(void)
         free(s_bodies[i].skin);
     }
     memset(s_bodies, 0, sizeof(s_bodies));
+    for (int i = 0; i < DM2_ITEM_FILES; ++i) {
+        free(s_items[i].uv);
+        free(s_items[i].pages);
+    }
+    memset(s_items, 0, sizeof(s_items));
+    s_reader.item = 0;
 }

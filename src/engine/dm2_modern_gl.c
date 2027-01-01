@@ -94,7 +94,7 @@ typedef struct Dm2Vertex {
     uint8_t paint[4]; /* half its own color, then 0 for none or 255 for metal */
 } Dm2Vertex;
 
-enum { DM2_SKINS_KEPT = 10, DM2_MASKS = 96 };
+enum { DM2_SKINS_KEPT = 10, DM2_ITEM_SKINS_KEPT = 16, DM2_MASKS = 96 };
 enum { DM2_STONE_SIDE = 1024, DM2_STONE_KINDS = 4, DM2_STONE_BANDS = 16,
        DM2_TEXTURES = 384, DM2_VERTEX_LIMIT = 500000 };
 
@@ -113,6 +113,8 @@ static struct {
     GLuint craftVbo, rainProgram, rainVao;
     GLuint skins[DM2_BODY_FILES][2];
     uint32_t skin_used[DM2_BODY_FILES], skin_clock;
+    GLuint itemSkins[DM2_ITEM_FILES][2];
+    uint32_t item_used[DM2_ITEM_FILES];
     DM2_ModernMeshVertex *mesh;
     GLuint sampleFbo, sampleColor, sampleDepth, fbo, color;
     int width, height;
@@ -333,19 +335,23 @@ static const char s_meshFragment[] =
     "uniform vec2 stand;uniform sampler2D skin,form;uniform vec3 tint,bounce;\n"
     DM2_LIGHT_GLSL
     DM2_CAMERA_GLSL
+    /* Turns a normal by the slopes of a relief map. */
+    "vec3 carve(vec3 n,vec2 slopes){vec3 px=dFdx(vAt),py=dFdy(vAt);vec2 ux=dFdx(vUv),uy=dFdy(vUv);\n"
+    " float det=ux.x*uy.y-ux.y*uy.x;if(abs(det)<1e-14)return n;\n"
+    " vec3 t=(px*uy.y-py*ux.y)/det,b=(py*ux.x-px*uy.x)/det;t-=n*dot(n,t);if(dot(t,t)<1e-12)return n;\n"
+    " t=normalize(t);vec3 e=cross(n,t);if(dot(e,b)<0.0)e=-e;\n"
+    " vec2 s=slopes*2.0-254.0/255.0;return normalize(t*s.x+e*s.y+n*sqrt(max(0.04,1.0-dot(s,s))));}\n"
     "void main(){if(hidden(vAt,eye))discard;vec3 toward=normalize(carried(vec3(0,0,-eye))-vAt),n=normalize(vNormal);\n"
     " vec3 albedo=vColor;float rough=clamp(vSurface.x,0.08,1.0),metal=vSurface.y,glow=vSurface.z,ao=1.0;\n"
     /* A creature that appears out of nothing comes in specks. */
     " if(gone>0.0){vec2 speck=floor(vUv*300.0);\n"
     "  if(fract(sin(dot(speck,vec2(12.9898,78.233)))*43758.5453)<gone)discard;}\n"
-    " if(skinned!=0){vec4 c=texture(skin,vUv),d=texture(form,vUv);if(c.a<0.02)discard;\n"
-    "  albedo=pow(c.rgb,vec3(2.2));rough=max(c.a,0.12);metal=0.0;ao=d.b;glow=d.a*1.6;\n"
-    "  vec3 px=dFdx(vAt),py=dFdy(vAt);vec2 ux=dFdx(vUv),uy=dFdy(vUv);\n"
-    "  float det=ux.x*uy.y-ux.y*uy.x;\n"
-    "  if(abs(det)>1e-14){vec3 t=(px*uy.y-py*ux.y)/det,b=(py*ux.x-px*uy.x)/det;t-=n*dot(n,t);\n"
-    "   if(dot(t,t)>1e-12){t=normalize(t);vec3 e=cross(n,t);if(dot(e,b)<0.0)e=-e;\n"
-    "    vec2 s=d.rg*2.0-254.0/255.0;n=normalize(t*s.x+e*s.y+n*sqrt(max(0.04,1.0-dot(s,s))));}}}\n"
-    " if(dot(n,toward)<0.0&&skinned==0)n=-n;\n"
+    " if(skinned==1){vec4 c=texture(skin,vUv),d=texture(form,vUv);if(c.a<0.02)discard;\n"
+    "  albedo=pow(c.rgb,vec3(2.2));rough=max(c.a,0.12);metal=0.0;ao=d.b;glow=d.a*1.6;n=carve(n,d.rg);}\n"
+    /* The maps of an item correct the colors of its corners. */
+    " if(skinned==2){if(dot(n,toward)<0.0)n=-n;vec4 c=texture(skin,vUv);\n"
+    "  albedo*=4.0*c.rgb*c.rgb;rough=clamp(rough+c.a-127.0/255.0,0.2,1.0);n=carve(n,texture(form,vUv).rg);}\n"
+    " if(dot(n,toward)<0.0&&skinned!=1)n=-n;\n"
     /* A negative tint makes a statue of the creature. */
     " if(tint.x<0.0){albedo=-tint*(0.22+0.95*sqrt(dot(albedo,vec3(0.3,0.5,0.2))));rough=1.0;glow=0.0;}else albedo*=tint;\n"
     " vec3 lamp=carried(vec3(0.16,0.02,0.10)),to=lamp-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
@@ -1652,6 +1658,53 @@ static void spare_skin(void)
     memset(s_dm2gl.skins[oldest], 0, sizeof(s_dm2gl.skins[oldest]));
 }
 
+/* Sends two pages to two textures and binds them, or only binds. */
+static void bind_pages(const GLuint names[2], const uint8_t *pages, int side)
+{
+    const Dm2Gl *g = &s_dm2gl.gl;
+    for (int i = 0; i < 2; ++i) {
+        g->ActiveTexture((GLenum)(GL_TEXTURE0 + i));
+        g->BindTexture(GL_TEXTURE_2D, names[i]);
+        if (!pages) continue;
+        g->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        g->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, side, side, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+            pages + (size_t)i * (size_t)side * (size_t)side * 4u);
+        g->GenerateMipmap(GL_TEXTURE_2D);
+        g->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        g->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    }
+    g->ActiveTexture(GL_TEXTURE0);
+}
+
+/* Binds the maps of an item. They take 11 MB on the card. Returns 0 while
+ * there are none, or when all that are kept belong to this picture. */
+static int bind_item_skin(int graphic, int wait, uint32_t since)
+{
+    const Dm2Gl *g = &s_dm2gl.gl;
+    GLuint *names = s_dm2gl.itemSkins[graphic];
+    const uint8_t *pages = NULL;
+    if (!names[0]) {
+        int kept = 0, oldest = 0;
+        for (int i = 1; i < DM2_ITEM_FILES; ++i) {
+            if (!s_dm2gl.itemSkins[i][0]) continue;
+            ++kept;
+            if (!oldest || s_dm2gl.item_used[i] < s_dm2gl.item_used[oldest]) oldest = i;
+        }
+        if (kept >= DM2_ITEM_SKINS_KEPT && s_dm2gl.item_used[oldest] > since) return 0;
+        pages = dm2_modern_item_skin(graphic, wait);
+        if (!pages) return 0;
+        if (kept >= DM2_ITEM_SKINS_KEPT) {
+            g->DeleteTextures(2, s_dm2gl.itemSkins[oldest]);
+            memset(s_dm2gl.itemSkins[oldest], 0, sizeof(s_dm2gl.itemSkins[oldest]));
+        }
+        g->GenTextures(2, names);
+    }
+    s_dm2gl.item_used[graphic] = ++s_dm2gl.skin_clock;
+    bind_pages(names, pages, DM1_MODERN_ITEM_SKIN_SIZE);
+    if (pages) dm2_modern_item_drop_skin(graphic);
+    return 1;
+}
+
 static int bind_skin(int file)
 {
     const Dm2Gl *g = &s_dm2gl.gl;
@@ -1663,19 +1716,7 @@ static int bind_skin(int file)
         g->GenTextures(2, names);
     }
     s_dm2gl.skin_used[file] = ++s_dm2gl.skin_clock;
-    for (int i = 0; i < 2; ++i) {
-        g->ActiveTexture((GLenum)(GL_TEXTURE0 + i));
-        g->BindTexture(GL_TEXTURE_2D, names[i]);
-        if (!pages) continue;
-        g->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        g->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, DM1_MODERN_SKIN_SIZE,
-            DM1_MODERN_SKIN_SIZE, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-            pages + (size_t)i * DM1_MODERN_SKIN_BYTES);
-        g->GenerateMipmap(GL_TEXTURE_2D);
-        g->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        g->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    }
-    g->ActiveTexture(GL_TEXTURE0);
+    bind_pages(names, pages, DM1_MODERN_SKIN_SIZE);
     if (pages) dm2_modern_body_drop_skin(file);
     return 1;
 }
@@ -1728,6 +1769,7 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
     const GLuint program = s_dm2gl.meshProgram;
     GLint grid[DM2_SCENE_ROWS];
     static const float plain[3] = { 1, 1, 1 }; /* items carry theirs */
+    const uint32_t since = s_dm2gl.skin_clock;
     float bounce[3];
     int any = 0;
     for (int i = 0; i < scene->body_count; ++i)
@@ -1764,7 +1806,7 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
     for (int i = 0; i < scene->body_count + (still ? s_dm2gl.mask_count : 0); ++i) {
         const DM2_ModernBody *body = i < scene->body_count ? &scene->bodies[i]
             : &s_dm2gl.masks[i - scene->body_count];
-        int count;
+        int count, maps;
         if (body->kind == 2 || still_body(body) != still) continue;
         if (!body->kind && (body->model < 0 || body->model >= DM2_BODY_FILES ||
                             !bind_skin(body->model))) continue;
@@ -1772,7 +1814,9 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
         if (!count) continue;
         g->BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof(*s_dm2gl.mesh)),
                       s_dm2gl.mesh, GL_STREAM_DRAW);
-        g->Uniform1i(uniform(program, "skinned"), !body->kind);
+        maps = dm2_modern_item_maps(body);
+        maps = maps && bind_item_skin(maps, scene->wait, since);
+        g->Uniform1i(uniform(program, "skinned"), !body->kind ? 1 : maps ? 2 : 0);
         g->Uniform1f(uniform(program, "gone"), body->gone);
         g->Uniform3fv(uniform(program, "tint"), 1, body->kind ? plain : body->tint);
         g->Uniform2f(uniform(program, "stand"), body->x,

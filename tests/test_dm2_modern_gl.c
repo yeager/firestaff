@@ -291,6 +291,25 @@ int main(int argc, char **argv)
         scene.bodies[0] = sword;
         check(dm2_modern_gl_render(&scene, other, W * 4) &&
               memcmp(image, other, sizeof(image)) != 0, "an item is drawn");
+        if (dm2_modern_item_maps(&sword)) {
+            /* Its fine surface is read on another thread, or at once. */
+            const int graphic = dm2_modern_item_maps(&sword);
+            const uint8_t *pages = NULL;
+            static uint8_t fine[W * H * 4];
+            check(graphic == 511, "the maps belong to the sword");
+            for (int i = 0; i < 1000 && !pages; ++i) {
+                pages = dm2_modern_item_skin(graphic, 0);
+                if (!pages) SDL_Delay(5);
+            }
+            check(pages != NULL, "another thread reads the maps");
+            dm2_modern_item_drop_skin(graphic);
+            check(dm2_modern_item_skin(graphic, 1) != NULL, "they can be read at once");
+            dm2_modern_item_drop_skin(graphic);
+            scene.wait = 1;
+            check(dm2_modern_gl_render(&scene, fine, W * 4) &&
+                  memcmp(fine, other, sizeof(fine)) != 0, "the maps are drawn");
+            scene.wait = 0;
+        }
         check(dm2_modern_body_known(&creature), "the Mummy has a model");
         scene.bodies[0] = creature;
         check(dm2_modern_gl_render(&scene, other, W * 4) &&

@@ -14,6 +14,8 @@ typedef struct DM2_ModernMeshVertex {
 /* 1 to 99 are shared with DM1 and CSB. DM2's own are 100 and the GDAT type.
  * 201 to 206 are its items, one pixel wide at size 1. */
 enum { DM2_BODY_FILES = 220 };
+/* DM1's graphics of floor items have numbers below this. */
+enum { DM2_ITEM_FILES = 600 };
 
 /* 1 when the model can be drawn. It is loaded on the first call. */
 int dm2_modern_body_known(const DM2_ModernBody *body);
@@ -31,6 +33,13 @@ const uint8_t *dm2_modern_body_skin(int file);
 int dm2_modern_body_expect(int file);
 /* Frees the pages once they are on the graphics card. */
 void dm2_modern_body_drop_skin(int file);
+/* The number of the scan whose fine maps this item can use, or 0 when it keeps
+ * the colors of its corners. */
+int dm2_modern_item_maps(const DM2_ModernBody *body);
+/* The two pages of dm1_modern_item_skin_load for that scan. Without `wait`
+ * they are read on another thread, and it returns NULL until they are here. */
+const uint8_t *dm2_modern_item_skin(int graphic, int wait);
+void dm2_modern_item_drop_skin(int graphic);
 void dm2_modern_bodies_free(void);
 
 #endif

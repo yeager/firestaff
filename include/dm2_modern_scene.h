@@ -153,6 +153,8 @@ typedef struct DM2_ModernScene {
     /* Files of creatures near the party, seen or not, nearest first, then 0. */
     int expected[DM2_SCENE_EXPECTED_MAX];
     int hurry;            /* 1 draws two thirds of the pixels, on a slow card */
+    int wait;             /* 1 reads the maps of items before it draws them,
+                           * for captures. Else they come when they are read */
     int rain;             /* strength from 1 to 4, or 0 */
     float slant;          /* the wind pushes it right, or left below zero */
     float seconds;        /* clock of flames, water and creatures */
