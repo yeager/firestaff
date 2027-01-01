@@ -19694,6 +19694,24 @@ static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
 /* Materializes an original PC 3.4 save from a file (bytes == NULL) or from
  * memory together with its host state. */
 static int m11_dm1_pc34_program_identity(const M11_GameViewState *state);
+static int m11_is_dm1_source_kind(M11_GameSourceKind kind);
+/* CHAMDRAW.C F0292:844-852: only the PC editions print the leader's name in
+ * yellow and the others in gold. Every other one has gold and light gray. */
+static int m11_dm1_status_name_color(const M11_GameViewState *state,
+                                     const struct ChampionState_Compat *champion,
+                                     int leader)
+{
+    if (champion->hp.current > 0 && m11_is_dm1_source_kind(state->sourceKind) &&
+        !m11_dm1_pc34_program_identity(state)) return leader ? 9 : 13;
+    return dm1_v1_champion_status_name_color_pc34(
+        (int)champion->present, (int)champion->hp.current, leader);
+}
+/* MEDIA467 in REVIVE.C F0280: PC 3.4 and Amiga 3.6 draw the spell area and its
+ * tabs again when a mirror opens. Older editions wait until F0282. */
+static int m11_dm1_mirror_redraws_spell_area(const M11_GameViewState *state)
+{
+    return state->assetLoader.dm1Amiga36 || m11_dm1_pc34_program_identity(state);
+}
 static int m11_dm1_source_inventory(const M11_GameViewState *state);
 static int m11_dm1_classic_edition(const M11_GameViewState *state);
 static int m11_read_dm1_original_pc34_save(
@@ -55417,8 +55435,10 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
              * candidate as leader and calls F0394 for that magic caster
              * before F0355 opens the candidate inventory at line 353. */
             state->world.party.activeChampionIndex = 0;
-            (void)m11_dm1_spell_select_caster(state, 0);
-            state->spellPanelOpen = 1;
+            if (m11_dm1_mirror_redraws_spell_area(state)) {
+                (void)m11_dm1_spell_select_caster(state, 0);
+                state->spellPanelOpen = 1;
+            }
         }
     }
     state->candidateMirrorRenameActive = 0;
@@ -97639,8 +97659,7 @@ int M11_GameView_GetV1StatusNameColor(const M11_GameViewState* state,
         return -1;
     }
     champ = &state->world.party.champions[championSlot];
-    return dm1_v1_champion_status_name_color_pc34(
-        (int)champ->present, (int)champ->hp.current,
+    return m11_dm1_status_name_color(state, champ,
         championSlot == state->world.party.activeChampionIndex);
 }
 
@@ -100446,7 +100465,12 @@ static int m11_draw_v1_spell_area_overlay_with_mirror(
      * slot indices, so a count of living champions is not an iteration
      * bound when an earlier slot is dead. Invert each admitted living tab. */
     for (i = 0; i < DM1_V1_CPSAO_CHAMPION_COUNT_PC34; ++i) {
-        if (plan.line1[i].highlighted) {
+        /* Older DM1 editions leave the tab of a mirror candidate out. */
+        if (plan.line1[i].highlighted &&
+            !(sourceState->candidateMirrorPanelActive &&
+              i == sourceState->candidateMirrorPartyIndex &&
+              m11_is_dm1_source_kind(sourceState->sourceKind) &&
+              !m11_dm1_mirror_redraws_spell_area(sourceState))) {
             (void)m11_invert_dm1_pc34_indexed_box(
                 framebuffer, framebufferWidth, framebufferHeight,
                 plan.line1[i].tab_x0, plan.line1[i].tab_y0 + spellYOffset,
@@ -105558,6 +105582,8 @@ static int m11_draw_dm1_v1_top_row_receipt(
         int invisible=m11_c71_icon_invisible(state,hero);
         frame.slots[hero].iconFillColor=invisible?DM1_COLOR_DARK_GRAY:DM1_ChampionColor[hero];
         if(frame.slots[hero].present&&frame.slots[hero].alive&&invisible)frame.invisibilityCount=1;
+        frame.slots[hero].nameColor=m11_dm1_status_name_color(state,
+            &displayParty->champions[hero],hero==displayParty->activeChampionIndex);
     }
     if (!dm1_v1_champion_top_row_presentation_from_frame_pc34(
             &frame, &assets, &presentation) || !presentation.valid) {
@@ -106320,10 +106346,9 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                     nameColor = (unsigned char)CSB_ChampionPanel_NameColor(
                         slot, m11_csb_hud_leader_index(state));
                 } else {
-                    nameColor = (unsigned char)
-                        dm1_v1_champion_status_name_color_pc34(
-                            (int)champ->present, (int)champ->hp.current,
-                            slot == state->world.party.activeChampionIndex);
+                    nameColor = (unsigned char)m11_dm1_status_name_color(
+                        state, champ,
+                        slot == state->world.party.activeChampionIndex);
                 }
                 {
                     DM1_V1_ChampionStatusRectPc34 nameRect;
@@ -108188,13 +108213,11 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
 
     m11_format_champion_name(champ->name, name, sizeof(name));
     m11_format_champion_title(champ->title, title, sizeof(title));
-    /* ReDMCSB CHAMDRAW.C F0292:847-850 (I34E/I34M) selects C11
-     * for the leader's inventory name/title and C09 for other champions. */
-    nameColor = state->world.party.activeChampionIndex >= 0 &&
+    nameColor = m11_dm1_status_name_color(state, champ,
+        state->world.party.activeChampionIndex >= 0 &&
         state->world.party.activeChampionIndex < CHAMPION_MAX_PARTY &&
         champ == &state->world.party.champions[
-            state->world.party.activeChampionIndex] ?
-        M11_COLOR_YELLOW : M11_COLOR_ORANGE;
+            state->world.party.activeChampionIndex]);
     /* CHAMDRAW.C F0292:841-875 uses the C553 name zone for PC34. Its
      * glyphs start at viewport row 3 in the original DOS C040 capture. */
     m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,

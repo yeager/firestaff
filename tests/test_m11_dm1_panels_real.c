@@ -533,6 +533,33 @@ static int check_front_wall(void)
     return 1;
 }
 
+/* F0292: PC 3.4 has the leader's name in yellow and the others in gold, every
+ * other edition in gold and light gray. */
+static int check_name_colors(const char *md5)
+{
+    const int pc = !strcmp(md5, "fa6b1aa29e191418713bf2cda93d962e") ||
+        !strcmp(md5, "f934d97e43e1ba6e5159839acbcd0611");
+    int slot;
+    M11_GameView_Draw(&game, frame, 320, 200);
+    for (slot = 0; slot < 4; ++slot) {
+        const int leader = slot == game.world.party.activeChampionIndex;
+        const int color = pc ? (leader ? 11 : 9) : (leader ? 9 : 13);
+        int x, y, ink = 0;
+        for (y = 0; y < 7; ++y)
+            for (x = slot * 69; x < slot * 69 + 43; ++x) {
+                const int pixel = frame[y * 320 + x] & 15;
+                if (pixel == color) ++ink;
+                else if (pixel != 1) {
+                    fprintf(stderr, "FAIL: name %d has color %d, not %d\n",
+                            slot, pixel, color);
+                    return 0;
+                }
+            }
+        if (!ink) return 0;
+    }
+    return 1;
+}
+
 /* F0368 writes the names of the old and the new leader again, over their
  * damage marks. The marks of the others stay. */
 static int check_leader_marks(void)
@@ -957,7 +984,7 @@ int main(int argc, char **argv)
         snprintf(save, sizeof(save), "%s::%s", archive, argv[2]);
         ok = check_save(save);
     } else if (ok) {
-        ok = check_panels() && check_fireball() && check_inventory() && check_food_labels() &&
+        ok = check_panels() && check_name_colors(argv[1]) && check_fireball() && check_inventory() && check_food_labels() &&
             check_bones(argv[1]) &&
             check_potion() && check_meal() && check_damage() && check_leader_marks() && check_no_damage_text(argv[1]) &&
             check_alcove() && check_front_wall() && check_thieves_eye_modern() &&
