@@ -42,8 +42,8 @@ Work order:
 6. Done: the films. The middle film and the ending are reached by solving levels
    14 and 15.
 7. Assisted playthrough done, and an automatic party of four has played all levels
-   to the ending with the normal rules and some help, see
-   [DONE-nexus.md](DONE-nexus.md). Open: play by a person with normal health and
+   to the ending with the normal rules and no help in fights, though food and
+   water were topped up, see [DONE-nexus.md](DONE-nexus.md). Open: play by a person with normal health and
    normal creatures, to judge the balance of the game.
 
 8. Done: saving and loading, and continuing from a whole backup memory image.
