@@ -256,6 +256,16 @@ static int check_edition(const char *path)
         resolved.items[0].active_directions != 0x0123u ||
         resolved.items[0].active_aspects[0] != 0x40u)
         goto cleanup;
+    /* A group that left freed the places before this one. */
+    runtime->active_group_state[5] = runtime->active_group_state[0];
+    runtime->active_group_state[0].valid = 0;
+    if (!csb_v22_scene_things_resolve_active_groups_pc34(
+            runtime, &things, &resolved) ||
+        !resolved.items[0].active_group_resolved ||
+        resolved.items[0].active_cells != 0x2cu)
+        goto cleanup;
+    runtime->active_group_state[0] = runtime->active_group_state[5];
+    runtime->active_group_state[5].valid = 0;
     if (!csb_v22_scene_creature_position_pc34(
             &resolved.items[0], 1, 0, &actor_x, &actor_z) ||
         actor_x != 0.75f || actor_z != -0.75f ||

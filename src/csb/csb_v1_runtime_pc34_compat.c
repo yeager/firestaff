@@ -18026,8 +18026,10 @@ static int csb_v1_runtime_f0218_group_cell_impacts_selected(
         impact.newMapX = projectile->mapX;
         impact.newMapY = projectile->mapY;
         impact.newCell = projectile->cell & 3;
+        /* The creature may have kept the weapon, so ask for the sound of
+         * the projectile as it was. */
         csb_v1_runtime_request_f0217_impact_sound(
-            profile, projectile, &impact, creature_type);
+            profile, &impact_projectile, &impact, creature_type);
         profile->csbwin_random_seed = rng.seed;
         profile->csbwin_random_seed_valid = 1;
         if (projectile_order < linked_count) {
@@ -31542,6 +31544,7 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
     struct CellContentDigest_Compat digest;
     struct RngState_Compat rng;
     CSB_V1_F0216ProjectileImpactContext impact_context;
+    int impact_thing;
     int uses_shared_rng;
     int slot;
 
@@ -31704,6 +31707,7 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
     }
     csb_v1_runtime_drop_atari_poison_bolt_explosion(
         profile, projectile, &tick_result);
+    impact_thing = projectile->reserved1;
     /* F0217 calls F0232 before creating any impact explosion. */
     if (tick_result.emittedDoorDestructionEvent)
         csb_v1_runtime_apply_door_attack(profile, &tick_result.outNextTick, 0);
@@ -31815,6 +31819,8 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
          tick_result.resultKind == PROJECTILE_RESULT_HIT_CREATURE ||
          tick_result.resultKind == PROJECTILE_RESULT_HIT_CHAMPION)) {
         struct ProjectileInstance_Compat at = *projectile;
+        /* The creature may have kept the weapon by now. */
+        at.reserved1 = impact_thing;
         if (tick_result.resultKind == PROJECTILE_RESULT_HIT_DOOR) {
             /* The projectile has entered the doorway (F0219:743). */
             at.mapX = digest.destMapX;

@@ -396,7 +396,8 @@ int csb_v22_scene_things_resolve_active_groups_pc34(
         CSB_V22_SceneThing *item = &candidate.items[item_index];
         int slot, found = -1;
         if (item->type != 4) continue;
-        for (slot = 0; slot < runtime->active_group_state_count; ++slot) {
+        /* Places can be free in between, so the count is not the end. */
+        for (slot = 0; slot < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP; ++slot) {
             const CSB_V1_RuntimeActiveGroupState *group =
                 &runtime->active_group_state[slot];
             if (!group->valid ||

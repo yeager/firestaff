@@ -12773,8 +12773,8 @@ static void test_csb_f31j_held_bones_name_without_media(void)
                     view, name, 2), "CSB F31J held name rejects a truncated glyph sequence");
     profile->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
     expect_true(DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(
-                    view, name, sizeof(name)) && strcmp(name, "BONES") == 0,
-                "CSB F31E held-name route is unchanged by the F31J override");
+                    view, name, sizeof(name)) && strcmp(name, "ALPHABONES") == 0,
+                "CSB F31E F0034 puts the champion's name before the bones, no space (BUG7_00)");
     profile->variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
     record[2] = 0; /* Compass rather than bones. */
     strcpy(view->leaderHandObjectName, "COMPASS");

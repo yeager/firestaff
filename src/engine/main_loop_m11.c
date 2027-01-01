@@ -7598,11 +7598,9 @@ static void m11_debug_native_game_state(const M11_GameViewState* state,
         const CSB_V1_RuntimeProfile* runtime = &boot->runtime;
         unsigned int active_group_count = 0u;
         unsigned int pending_group_behavior_events = 0u;
-        uint16_t active_group_limit = runtime->active_group_state_count;
+        uint16_t active_group_limit = CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;
         int group_index;
         int event_index;
-        if (active_group_limit > CSB_V1_RUNTIME_ACTIVE_GROUP_CAP)
-            active_group_limit = CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;
         for (group_index = 0; group_index < (int)active_group_limit;
              ++group_index) {
             if (runtime->active_group_state[group_index].valid)

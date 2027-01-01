@@ -9133,8 +9133,9 @@ static int m11_csb_atari_st_draw_creature_groups(
                                                     &group)) return -1;
             creature = CREATURE_GetProfile_Compat(group.creature_type);
             if (creature) {
+                /* The count is not an end: a group that leaves frees its
+                 * place, and the places after it stay in use. */
                 for (active_index = 0u;
-                     active_index < runtime->active_group_state_count &&
                      active_index < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;
                      ++active_index) {
                     const CSB_V1_RuntimeActiveGroupState *candidate =
@@ -94026,17 +94027,40 @@ int DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(const M11_GameViewState*
          * name resolved from CSB dungeon records. */
         if (state->leaderHandObjectName[0] == '\0') return 0;
         {
-            size_t length = strlen(state->leaderHandObjectName);
+            char bones_name[sizeof(state->leaderHandObjectName) + CHAMPION_NAME_LENGTH + 1u];
+            const char *name = state->leaderHandObjectName;
+            size_t length;
+            /* OBJECT.C F0034: the bones of a dead champion carry its name,
+             * without a space in CSB (BUG7_00). French puts the object first. */
+            if (profile &&
+                csb_v1_runtime_object_icon_index(&profile->runtime, thing) == 147) {
+                int size = 0;
+                const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                    profile->runtime.dungeon_handle, thing, NULL, NULL, &size);
+                if (record && size >= 4 && profile->runtime.party_state_valid &&
+                    (record[3] >> 6) < CSB_V1_MAX_CHAMPIONS) {
+                    const char *champion =
+                        profile->runtime.party_state.Champions[record[3] >> 6].Name;
+                    if (m11_csb_is_amiga_profile(profile) && profile->amiga_language_index == 1u)
+                        (void)snprintf(bones_name, sizeof(bones_name), "%s%.*s", name,
+                                       CHAMPION_NAME_LENGTH, champion);
+                    else
+                        (void)snprintf(bones_name, sizeof(bones_name), "%.*s%s",
+                                       CHAMPION_NAME_LENGTH, champion, name);
+                    name = bones_name;
+                }
+            }
+            length = strlen(name);
             if (length >= (size_t)outSize) {
                 length = (size_t)outSize - 1u;
                 /* The cached presentation label has already crossed the
                  * catalog boundary. Do not split its UTF-8 on this second
                  * copy into the caller's potentially smaller buffer. */
                 while (length &&
-                       ((unsigned char)state->leaderHandObjectName[length] & 0xc0u) == 0x80u)
+                       ((unsigned char)name[length] & 0xc0u) == 0x80u)
                     --length;
             }
-            memcpy(out, state->leaderHandObjectName, length);
+            memcpy(out, name, length);
             out[length] = '\0';
         }
         return out[0] != '\0';

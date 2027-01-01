@@ -25653,3 +25653,23 @@ compared with Firestaff's requests during the same random play.
   mirrored wall on every other step, as the wall itself (F0107, G0700).
 
 Checks: `csb_v1_runtime_tick_accumulator`, `csb_v1_f0245_f0248_route_guard_pc34_compat`.
+
+## Creatures missing from the picture, and an old message
+
+Found by comparing the screen and the sounds of Atari ST 2.1 and Firestaff
+during the same random play.
+
+- Atari ST picture and CSB's Modern scene: creatures in the last places of the
+  active group table were not drawn when another creature had left the table.
+  In Modern the whole scene fell back.
+- A weapon that stays in the creature it hits makes the metallic thud, not the
+  wooden one.
+- Atari ST: when a new message pushes the rows up on the tick that an old row
+  expires, the row is cleared after the scroll (TEXT.C F0044, MEDIA173).
+- Atari ST and FM Towns English: while the leader holds a dead champion's bones,
+  the champion's name stands before BONES, without a space (OBJECT.C F0034,
+  BUG7_00). Amiga and FM Towns Japanese already did this.
+
+Checks: `csb_v1_runtime_tick_accumulator`, `csb_v1_atari_message_area`,
+`csb_v1_m11_launcher_handoff_boundary`
+and `tests/test_csb_v22_scene_things_original.c`, run by hand with two dungeon files.

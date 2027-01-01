@@ -18692,6 +18692,8 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
+    profile.party_x = 0; /* within earshot of the hit */
+    profile.party_y = 1;
     profile.active_group_state_count = 1;
     profile.active_group_state[0].valid = 1;
     profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
@@ -18742,6 +18744,10 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
           "C49 kept sharp arrow does not replace the square group chain");
     CHECK(test_get_le16(raw, 88) < 500u,
           "C49 creature hit writes projectile damage into GROUP.Health");
+    CHECK(profile.audio_runtime.totalRequests == 1u &&
+              profile.audio_runtime.lastPlayedSoundIndex ==
+                  CSB_V1_SOUND_METALLIC_THUD,
+          "F0217 plays C00 also for a weapon that the creature keeps");
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;

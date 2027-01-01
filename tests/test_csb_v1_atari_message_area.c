@@ -80,18 +80,20 @@ int main(void)
     assert(!memcmp(&a, &before, sizeof(a)));
     assert(!csb_atari_message_print(&a, font, sizeof(font), "\x7f", 0, 0));
     assert(!memcmp(&a, &before, sizeof(a)));
-    /* S20/S21 F0044 clears immediately while F0017 continues
-     * scrolling. Only A20ED has F0044's synchronous wait. */
+    /* S20/S21 F0044 waits for the scroll, then clears the row where it
+     * ends up. The host still shows the remaining source rasters. */
     csb_atari_message_init(&a);
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
+    assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 7, 60));
+    while (a.prepaid_vblanks) csb_atari_message_vblank(&a);
     csb_atari_message_vblank(&a);
     csb_atari_message_vblank(&a);
-    assert(a.scrolling_lines == 2 && a.screen[27][0] == 9);
+    assert(a.scrolling_lines == 2 && a.expiry_valid[2] && a.expires[2] == 90);
     csb_atari_message_expire(&a, 90);
-    assert(a.scrolling_lines == 2 && !a.scroll_pending && !a.prepaid_vblanks);
-    assert(!a.expiry_valid[3] && a.screen[27][0] == 0);
-    csb_atari_message_vblank(&a);
-    assert(a.scrolling_lines == 3 && a.screen[26][0] == 9);
+    assert(a.scrolling_lines == -1 && !a.scroll_pending &&
+           a.prepaid_vblanks == 5);
+    assert(!a.expiry_valid[2] && a.expiry_valid[3]);
+    assert(a.screen[15][0] == 0 && a.screen[22][0] == 7);
     csb_atari_message_init(&a);
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
     before = a;
