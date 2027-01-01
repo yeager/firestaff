@@ -158,7 +158,7 @@ typedef struct Dm1ModernPrimitive {
 } Dm1ModernPrimitive;
 
 /* Source metadata only. Door renderers remain gated pending art validation. */
-enum { DM1_MODERN_ROOMS=48, DM1_MODERN_FITTINGS=32 };
+enum { DM1_MODERN_ROOMS=48, DM1_MODERN_FITTINGS=32, DM1_MODERN_FIRES=6 };
 /* The texts that a view can show, and the size of the wall ahead (G0163 D1C). */
 enum { DM1_MODERN_TEXTS=16, DM1_MODERN_TEXT_W=160, DM1_MODERN_TEXT_H=111,
        DM1_MODERN_TEXT_FLOOR=4 }; /* In place of a face: a mark in the floor. */
@@ -241,6 +241,10 @@ typedef struct Dm1ModernScene {
      * the rectangle of the graphic in the picture of a wall one square ahead. */
     int fittingCount;
     struct { uint8_t x,z,face,kind; float left,top,width,height; } fitting[DM1_MODERN_FITTINGS];
+    /* Burning creatures whose own picture is another view, so that the side
+     * bands take their light: place on the stone with strength, and color. */
+    int fireCount;
+    float fireAt[DM1_MODERN_FIRES][4],fireColor[DM1_MODERN_FIRES][4];
     Dm1ModernSourceDoor sourceDoor[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
     float srgbToLinear[256];

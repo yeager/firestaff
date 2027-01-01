@@ -27,6 +27,7 @@
 - The Vi altar in DM1 and CSB Modern has its two contacts on the side walls again, and the lightning that brings a champion back jumps between them.
 - On wide screens in DM1 Modern, things in alcoves in the side views are 3D models. They were blurred original pixels before.
 - On wide screens in DM1 Modern, locks, mirrors, hooks and texts on the walls in the side views are as sharp and as lit as in the middle view. They were enlarged original pixels before, and one that crossed the edge was cut in two.
+- In DM1 Modern, the Black Flame and the Materializer light the walls, floor and ceiling around them, as in CSB Modern.
 - In DM1 and CSB Modern, moss on walls and floors has tufts and uneven edges. It looked like green paper.
 - On wide screens in DM1 Modern, moss, puddles and plates in the floor of the side views look like those in the middle view. They were bright green, blue and white there.
 - In CSB Modern, slime on a wall no longer glows in the dark.

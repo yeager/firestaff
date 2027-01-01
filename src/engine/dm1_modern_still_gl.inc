@@ -146,6 +146,8 @@ static uint64_t still_base_key(const GlState *s,const Dm1ModernScene *scene,
  hash=still_hash(hash,targets,sizeof(targets));
  hash=still_hash(hash,&s->program,sizeof(s->program));
  hash=still_hash(hash,&s->panelPreviewHash,sizeof(s->panelPreviewHash));
+ const FireLights fires=fire_lights(scene,camera,stone_side_view(s,scene));
+ hash=still_hash(hash,&fires,sizeof(fires));
  /* The dungeon comes first and has one vertex for each index. */
  return still_hash(hash,list->data,(size_t)list->primitiveStart*sizeof(*list->data));
 }

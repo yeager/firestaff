@@ -2,6 +2,7 @@
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_stage.h"
 #include "dm1_modern_gl.h"
+#include "dm1_modern_body_place.h"
 #include "dm1_modern_door_bitmap.h"
 #include "csb_v22_mummy_mesh.h"
 #include "dm1_modern_mummy_mesh.h"
@@ -1348,6 +1349,7 @@ static const char fragment_shader[]=
  "  vec3 warm=vec3(1.0,0.60,0.29)*level,cool=vec3(0.060,0.068,0.085);\n"
  "  shaded=base*warm*seen*(facing*mix(0.55,1.0,stoneOpen)+0.10*stoneOpen)+warm*seen*facing*gloss;\n"
  "  shaded+=base*(cool+warm*0.05)*stoneOpen*(0.75+0.25*n.y);\n"
+ "  shaded+=base*fireLight(place.at,n,stoneOpen);\n"
  "  float haze=1.0-exp(-max(place.far-1.8,0.0)*0.16);\n"
  "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-smoothstep(4.6,9.0,place.far));\n"
  "  if(fixtureKind==5.0)shaded+=base*(1.0-fixtureStone)*0.045*(1.0+1.5*clamp(place.far-1.9,0.0,2.0));\n"
@@ -1379,6 +1381,7 @@ static const char fragment_shader[]=
  "  vec3 warm=vec3(1.0,0.60,0.29)*level,cool=vec3(0.060,0.068,0.085),shine=mix(vec3(0.04),max(base,vec3(0.16)),min(1.6*metal,1.0));\n"
  "  shaded=base*warm*seen*(facing+0.10)+warm*seen*facing*gloss*shine;\n"
  "  shaded+=base*(cool+warm*0.05)*(0.75+0.25*n.y);\n"
+ "  shaded+=base*fireLight(at,n,1.0);\n"
  "  float haze=1.0-exp(-max(away-1.8,0.0)*0.16);\n"
  "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-smoothstep(4.6,9.0,away))*roomScale;}\n"
  "else\n"
@@ -1424,6 +1427,9 @@ static const char fragment_shader[]=
  "    reflected=mix(reflected,airIncoming,airOpacity);\n"
  "    float fresnel=0.02+0.98*pow(1.0-max(dot(v,n),0.0),5.0);\n"
  "    shaded=mix(shaded,reflected,clamp(fresnel,0.02,0.98));}}\n"
+ "#ifdef CARVED_STONE\n"
+ " if(!torchOnly&&!fitted&&!waterSurface)shaded+=base*fireLight(vec3(vWorldPosition.x,vWorldPosition.y*0.7145-0.1608,vWorldPosition.z),n,1.0);\n"
+ "#endif\n"
  " hdrColor=vec4(shaded*(vTint< -1.5||(vTint>1.5&&vSpriteLayer>=0.0)?1.0:abs(vTint)),rough);\n"
  /* The floor reflection pass first removes environment light that the
   * carved stone never receives. Full roughness keeps it out. */
@@ -2437,6 +2443,10 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
  g->Uniform4fv(g->GetUniformLocation(s->program,"stonePits"),DM1_MODERN_GRID_SIZE,&pits[0][0]);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneCells"),DM1_MODERN_GRID_SIZE,&cells[0][0]);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneLamp"),1,lamp);
+ const FireLights fires=fire_lights(scene,camera,stone_side_view(s,scene));
+ uniform_integer(g,s->program,"fireCount",fires.count);
+ g->Uniform4fv(g->GetUniformLocation(s->program,"fireAt"),FIRES,&fires.at[0][0]);
+ g->Uniform4fv(g->GetUniformLocation(s->program,"fireColor"),FIRES,&fires.color[0][0]);
  stone_view(s,camera,1);
 }
 
@@ -3014,38 +3024,6 @@ static void place_sculpt(float x,float y,float z,float height,float scale,unsign
  normal[0]=fz*in[3]+fx*in[5];normal[1]=in[4];normal[2]=fz*in[5]-fx*in[3];
 }
 
-/* PC34 draws both rows of a square in one size and only lifts the back row
- * up the picture. The feet mark a spot on the floor of the stone camera: 290
- * pixels focal length, 1.3125 cells back, floor 0.518 below an eye that is
- * 30.9 pixels above the centre. Keep the feet where they are in the picture,
- * but give the body the size and depth of that spot. The front row of the
- * nearest square stands 1.834 away and keeps the size of its graphic. */
-static void stand_on_stone(const Dm1ModernCamera *camera,float frame,Dm1ModernPrimitive *p){
- const float focal=112.0f/tanf(camera->fieldOfViewRadians*0.5f);
- const float depth=(p->x-camera->x)*cosf(camera->yawRadians)+
-                   (p->z-camera->z)*sinf(camera->yawRadians);
- float foot=p->y-0.5f*p->height,drop,distance,size,along;
- if(!(frame>0.0f)||!(depth>0.05f)||!(p->width>0.0f))return;
- drop=30.9f-focal*foot/depth;
- /* DUNGEON.C G0243 lets these four fly, so their lowest point says nothing
-  * about the distance. Their row does: the nearest front row has depth 0.75. */
- const int type=p->sourceCreatureType;
- if(type==3||type==8||type==13||type==17)drop=0.518f*290.0f/(depth+1.084f);
- if(!(drop>10.0f))return;
- distance=0.518f*290.0f/drop;
- size=1.834f*depth*frame/(distance*focal*p->width);
- along=(distance-1.3125f+0.4f)/depth;
- if(!(size>0.4f&&size<2.5f&&along>0.6f&&along<1.8f))return;
- size*=along;
- p->width*=size;p->height*=size;
- p->x=camera->x+along*(p->x-camera->x);p->z=camera->z+along*(p->z-camera->z);
- p->y=along*foot+0.5f*p->height;
- foot=p->previousY-0.5f*p->previousCreatureHeight;
- p->previousCreatureWidth*=size;p->previousCreatureHeight*=size;
- p->previousX=camera->x+along*(p->previousX-camera->x);
- p->previousZ=camera->z+along*(p->previousZ-camera->z);
- p->previousY=along*foot+0.5f*p->previousCreatureHeight;
-}
 
 /* Width of a square at this depth in the stone camera, in units of this one. */
 static float stone_square(const Dm1ModernCamera *camera,float depth){
@@ -3079,15 +3057,6 @@ static void keep_off_walls(const Dm1ModernCamera *camera,const DM1ModernCreature
  fit[1]=(back<low?low-back:front>high?high-front:0.0f)/scale;
 }
 
-/* Undo the fits that the shared meshes need. The body has one size for every
- * view and strikes with the live group. */
-static void take_body(float frame,Dm1ModernPrimitive *p){
- if(!(p->bodyPixel>0.0f)||!(frame>0.0f))return;
- const float width=p->bodyPixel*frame,move=p->bodyFloor+0.5f*p->height-p->y;
- p->previousCreatureWidth*=width/p->width;p->width=width;
- p->y+=move;p->previousY+=move;
- p->creatureAttack=p->bodyStrike;p->previousCreatureAttack=p->previousBodyStrike;
-}
 
 /* The sculpt keeps one size in every pose and stands on the sprite's floor. */
 static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,

@@ -18,11 +18,6 @@ static const char volume_vertex_shader[]=
  "  y=mix(z*stoneWarp.z-0.518,z*stoneWarp.w+0.1965,y+0.5);}\n"
  " gl_Position=vec4(right/tanHalf+jitterClip.x*f,y*aspect/tanHalf+jitterClip.y*f,f*1.001564-0.100078,f);}\n";
 
-static int creature_volume(const Dm1ModernPrimitive *p){
- return p->kind!=DM1_MODERN_CREATURE||!p->sourceCreatureMesh||p->sourceItemMesh?-1:
-        p->sourceCreatureType==11?0:p->sourceCreatureType==19?1:-1;
-}
-
 /* Runs after the opaque scene, from far to near. The volumes only add to the
  * linear colour, so the wall behind keeps its depth, normal and motion. */
 static int draw_volumes(GlState *s,const Dm1ModernScene *scene,const Dm1ModernCamera *camera){

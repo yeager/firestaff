@@ -15295,3 +15295,10 @@ and the shader draws the floor marks of the side views as in the middle view.
 Looked at on DM1 PC 3.4 (map 1, 29 19, 29 20 and 28 20; map 7, 26 13) and CSB FM
 Towns (levels 6 and 8), in software OpenGL only. The moss of wall ornament 33
 was not found in a CSB view. Test: `dm1_modern_carved_stone_gl`.
+
+## Light from burning creatures
+
+The Black Flame (type 11) and the Materializer (19) light the carved stone in
+DM1 Modern. Looked at on PC 3.4 in six views (map 12 at 12 12, 15 10, 14 5 and
+12 11; map 11 at 16 24 and 27 29), 2560 x 720, in software OpenGL only. There
+the time for a frame did not change measurably. Test: `dm1_modern_carved_stone_gl`.

@@ -24,6 +24,7 @@
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
 #include "dm1_modern_fittings.h"
+#include "dm1_modern_body_place.h"
 #include "dm1_modern_marks.h"
 #include "dm1_modern_effects.h"
 #include "dm1_modern_side_marks.h"
@@ -2246,6 +2247,9 @@ static int lateral_queue_at(const M11_GameViewState *view,
             hash=lateral_hash(hash,mark,sizeof(mark));
         }
     }
+    float fireAt[DM1_MODERN_FIRES][4]={{0}},fireColor[DM1_MODERN_FIRES][4]={{0}};
+    const int fires=marks?dm1_modern_resting_fires(scene,camera,fireAt,fireColor):0;
+    hash=lateral_hash(hash,fireAt,sizeof(fireAt));
     /* Skip the columns that the original canvas or the display edge hides.
      * The margin serves bloom, contact shadows and linear filtering. */
     int outer=0;
@@ -2323,6 +2327,9 @@ static int lateral_queue_at(const M11_GameViewState *view,
             /* Things on the floor darken the stone as in the centre. */
             if(filled)workspace.primitiveContactShadowStrength=scene->primitiveContactShadowStrength;
         }
+        workspace.fireCount=fires;
+        memcpy(workspace.fireAt,fireAt,sizeof(fireAt));
+        memcpy(workspace.fireColor,fireColor,sizeof(fireColor));
         workspace.textCount=workspace.sourceFramePaint=0;
         uint8_t pigment[256][3];
         if(marks && dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,

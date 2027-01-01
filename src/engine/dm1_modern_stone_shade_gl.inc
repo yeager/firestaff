@@ -151,6 +151,13 @@
  /* Texts cut into wall faces: cell, side and page. The pages follow the source
   * page of 136 rows and show the wall face ahead (ReDMCSB DUNVIEW.C F0107).
   * Returns the depth of the cut and the light on its lower edge. */
+ /* The light of burning creatures at a place in the room of the stone. */
+ "uniform int fireCount;uniform vec4 fireAt[6];uniform vec4 fireColor[6];\n"
+ "vec3 fireLight(vec3 at,vec3 n,float open){vec3 sum=vec3(0);\n"
+ " for(int i=0;i<fireCount;i++){vec3 d=fireAt[i].xyz-at;float d2=dot(d,d);\n"
+ "  if(d2<2.25&&d2>1e-6)sum+=fireColor[i].rgb*(fireAt[i].w*(1.0-smoothstep(0.81,2.25,d2))/max(d2,0.04)*\n"
+ "   (max(dot(n,d)*inversesqrt(d2),0.0)*mix(0.55,1.0,open)+0.10*open)*0.3183);}\n"
+ " return sum;}\n"
  "uniform int stoneTextCount;uniform vec4 stoneTexts[16];\n"
  /* A code above 0 in w marks the colors of a wall fitting. */
  /* A quadratic spline over 3 x 3 pixels rounds the steps of the letters. */

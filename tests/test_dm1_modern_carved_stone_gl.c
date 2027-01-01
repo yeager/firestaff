@@ -1,5 +1,6 @@
 /* Carved stone on a synthetic PC34 D1C wall. Uses no original media. */
 #include "dm1_modern_fittings.h"
+#include "dm1_modern_body_place.h"
 #include "dm1_modern_gl_adapter.h"
 
 #include <SDL3/SDL.h>
@@ -576,6 +577,41 @@ static int check_fountain(float *still,float *later)
     return moved>60*S*S&&left>=70*S&&right<154*S&&top>=60*S&&bottom<90*S?0:74;
 }
 
+/* A burning creature one square ahead lights the stone around it. */
+static int check_fire(float *plain,float *lit)
+{
+    Dm1ModernCamera camera={0};
+    float at[DM1_MODERN_FIRES][4],color[DM1_MODERN_FIRES][4];
+    Dm1ModernPrimitive *flame=&scene.primitives[0];
+    double red=0,blue=0;
+    int darker=0;
+    if(!draw(plain))return 80;
+    scene.fireCount=1;
+    scene.fireAt[0][0]=5.9f;scene.fireAt[0][1]=-0.2f;scene.fireAt[0][2]=5.5f;scene.fireAt[0][3]=0.6f;
+    scene.fireColor[0][0]=1.0f;scene.fireColor[0][1]=0.26f;scene.fireColor[0][2]=0.045f;
+    if(!draw(lit))return 81;
+    scene.fireCount=0;
+    for(int i=0;i<N;i++){
+        red+=lit[i*3]-plain[i*3];blue+=lit[i*3+2]-plain[i*3+2];
+        darker+=lit[i*3]<plain[i*3]-0.001f;
+    }
+    printf("fire: %.1f red and %.1f blue added, %d pixels darker\n",red,blue,darker);
+    if(red<0.002*N||red<5*blue||darker)return 82;
+    camera.x=5.5f;camera.z=5.5f;camera.fieldOfViewRadians=1.1f;
+    const int count=scene.primitiveCount;
+    const Dm1ModernPrimitive kept=*flame;
+    memset(flame,0,sizeof(*flame));
+    flame->kind=DM1_MODERN_CREATURE;flame->sourceCreatureMesh=1;flame->sourceCreatureType=11;
+    flame->x=7.0f;flame->z=5.5f;flame->y=-0.1f;flame->width=0.7f;flame->height=0.8f;
+    scene.primitiveCount=1;
+    int fires=dm1_modern_resting_fires(&scene,&camera,at,color);
+    printf("fire: %d, %.2f ahead and %.2f beside\n",fires,at[0][0]-5.5f,at[0][2]-5.5f);
+    flame->sourceCreatureType=10;
+    if(fires!=1||dm1_modern_resting_fires(&scene,&camera,at,color))fires=0;
+    *flame=kept;scene.primitiveCount=count;
+    return fires==1?0:83;
+}
+
 int main(void)
 {
     float *base=calloc(N*3,sizeof(float)),*carved=calloc(N*3,sizeof(float));
@@ -674,6 +710,8 @@ int main(void)
     scene.carvedStone=1;
     int fountain=check_fountain(carved,again);
     if(fountain){fprintf(stderr,"fountain failed: %d\n",fountain);return fountain;}
+    int fire=check_fire(carved,again);
+    if(fire){fprintf(stderr,"fire light failed: %d\n",fire);return fire;}
     int side=check_bands();
     if(side){fprintf(stderr,"side bands failed: %d\n",side);return side;}
     dm1_modern_gl_adapter_destroy(&adapter);

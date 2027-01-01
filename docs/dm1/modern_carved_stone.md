@@ -212,6 +212,18 @@ the course instead, with the length of the side bitmap. F0115's bitmaps and
 flips still decide which way it points and which end is up. From behind and
 from ahead the model is drawn at an angle, as the original bitmaps are.
 
+## Light from burning creatures
+
+The Black Flame and the Materializer light the stone, fittings, creatures and
+items within one and a half squares, and more so when they strike. The colors
+and strengths are those of `viewport_creature_light` in CSB. The light does not
+flicker as in CSB, because every change would draw the kept picture of a quiet
+view again. `dm1_modern_body_place.h` finds their places on the stone.
+
+The side bands take the light of the creatures in the middle view, without the
+extra light of a blow. A creature that stands only in a side band does not
+light the middle view.
+
 ## Things on the floor
 
 Things on the stone floor darken it around the place where they touch it. The
