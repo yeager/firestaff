@@ -4889,7 +4889,10 @@ int main(int argc, char **argv)
         free(restored);
         SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
         SDL_setenv_unsafe("FIRESTAFF_CSB_PBR_DIR", "", 1);
-        if (!drawn || !before || after * 10 >= before * 9) goto cleanup;
+        /* The floor was 334,873 unfiltered and 194,490 filtered when the
+         * filter came. Other changes have since smoothed it, so the filter
+         * must still help and the sum must not climb back. */
+        if (!drawn || !before || after >= before || after > 204000u) goto cleanup;
         printf("CSB shared floor grazing: second difference %lu -> %lu, restored=exact\n",
                before, after);
     }

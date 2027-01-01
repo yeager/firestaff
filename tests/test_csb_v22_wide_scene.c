@@ -67,6 +67,9 @@ int main(int argc, char **argv)
         rects[i].u0 = rects[i].v0 = 0.1f;
         rects[i].u1 = rects[i].v1 = 0.9f;
     }
+    /* Stair rails take their wood from G251 and need its real size. */
+    rects[CSB_V22_F31_DOOR_D1C_SET1].width = 96;
+    rects[CSB_V22_F31_DOOR_D1C_SET1].height = 88;
     for (int aspect = 0; aspect < 2; ++aspect) {
         for (dir = 0; dir < 4; ++dir) {
             runtime->party_dir = dir;

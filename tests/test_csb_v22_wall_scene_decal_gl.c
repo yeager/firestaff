@@ -228,8 +228,12 @@ static int original(CSB_V22_GLRenderer *r,const char *path,const char *executabl
         if (image[4*((int)v*width+(int)u)+3]) {
             ++opaque; opaque_changed+=different;
         } else {
+            /* Rounding may move a shaded pixel by one step beside the decal. */
+            int shown=0;
+            for (int c=0;c<3;++c)
+                shown|=abs(before[4*(y*W+x)+c]-after[4*(y*W+x)+c])>1;
             ++transparent;
-            if (different) {
+            if (shown) {
                 fprintf(stderr,"Unexpected source transparency at %d,%d u=%f v=%f\n",x,y,u,v);
                 goto done;
             }

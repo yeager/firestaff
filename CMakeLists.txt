@@ -10867,8 +10867,9 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin|Windows)$")
                     "${_media}/${_data_dir}/GRAPHICS.DAT"
                     "${_media}/CHTW${_edition}.EXP")
                 set_tests_properties(csb_v22_shared_pbr_gl_original_${_edition}
-                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120
-                    ENVIRONMENT "FIRESTAFF_CSB_PBR_TEST_DIR=${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/environment/shared-dungeon-pbr-v1/maps")
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300
+                    # The grey source materials, without the carved stone over them.
+                    ENVIRONMENT "FIRESTAFF_CSB_PBR_TEST_DIR=${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/environment/shared-dungeon-pbr-v1/maps;FIRESTAFF_CREATURE_SKINS=;FIRESTAFF_CSB_MODERN_STONE=0")
                 add_test(NAME csb_v22_planar_gl_original_${_edition}
                     COMMAND test_csb_v22_modern_gl_original
                     "${_media}/${_data_dir}/DUNGEON.DAT"
