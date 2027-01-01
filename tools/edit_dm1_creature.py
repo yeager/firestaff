@@ -190,10 +190,18 @@ def fur(model, where, flow, length=0.05, shade=0.16, relief=0.5):
 
 
 def hound(model):
-    """Short fur on the smooth flanks, legs and face."""
+    """Short coal-black fur, burning eyes, and a plain rear below the tail."""
+    p, f = model.p, model.f
+    edge = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    edge = np.concatenate([edge, edge[:, ::-1]])
+    loose = np.linalg.norm((p - (-0.04, 1.12, -0.74)) / (0.11, 0.24, 0.18), axis=1) < 1
+    count = np.maximum(np.bincount(edge[:, 0], minlength=len(p)), 1)[:, None]
+    for _ in range(300):
+        mean = np.stack([np.bincount(edge[:, 0], p[edge[:, 1], k], len(p)) for k in range(3)], 1) / count
+        p[loose] = mean[loose]
 
     def where(p, tint):
-        nose = np.linalg.norm(p - (0.0, 1.27, 1.52), axis=1)
+        nose = np.linalg.norm(p - (-0.13, 1.44, 1.85), axis=1)
         grey = np.clip(1 - 5 * (tint.max(1) - tint.min(1) - 0.05), 0, 1)
         return grey * np.clip(nose / 0.12 - 0.6, 0, 1) * np.clip(p[:, 1] / 0.10 - 0.3, 0.1, 1)
 
@@ -201,7 +209,13 @@ def hound(model):
         legs = np.clip((0.95 - p[:, 1]) / 0.3, 0, 1)
         return np.stack([0 * legs, -0.35 - 0.8 * legs, -1 + 0.85 * legs], 1)
 
-    fur(model, where, flow, shade=0.24, relief=0.8)
+    fur(model, where, flow, shade=0.30, relief=0.6)
+    p, _, at = model.texels()
+    tint = model.maps["colour"][at]
+    red = np.clip((tint[:, 0] - 1.35 * tint[:, 1:].max(1)) * 8, 0, 1)
+    eye = red * (np.abs(p[:, 1] - 1.535) < 0.05) * (p[:, 2] > 1.45)
+    tint = tint * np.where(red > 0.3, 1, 0.62)[:, None]
+    model.maps["colour"][at] = tint * (1 - eye[:, None]) + eye[:, None] * np.array((1.0, 0.42, 0.06))
 
 
 def stains(p, wide, fine):
@@ -356,7 +370,7 @@ def oitu(model):
     fur(model, lambda p, tint: np.clip(4 * tint.max(1) - 1, 0, 1), lambda p: np.ones_like(p), length=0.004, shade=0.12, relief=0.55)
     p, _, at = model.texels()
     pale = np.clip(4 * model.maps["colour"][at].max(1) - 1, 0, 1)
-    dirt = pale * np.clip(0.22 + 0.30 * stains(p, 0.08, 0.025) + 0.25 * np.clip(1 - p[:, 1], 0, 1), 0, 0.85)
+    dirt = pale * np.clip(0.05 + 0.25 * stains(p, 0.08, 0.025) + 0.25 * np.clip(1 - p[:, 1], 0, 1), 0, 0.85)
     model.maps["colour"][at] *= 1 + dirt[:, None] * (np.array((0.60, 0.46, 0.30)) - 1)
 
 
@@ -449,13 +463,19 @@ def ramp(x):
 
 
 def screamer(model):
-    """A stout trunk under the cap, as thick as the original's. The source had a thin, twisted one."""
+    """Moss green, not lime, with a stouter trunk under the cap."""
     p = model.p
-    x, z, y = p[:, 0], p[:, 2] + 0.07, p[:, 1]
+    x, z, y = p[:, 0], p[:, 2], p[:, 1]
     r = np.hypot(x, z)
-    wide = np.interp(r, [0, 0.27, 0.70, 9], [0, 0.45, 0.72, 9]) / np.maximum(r, 1e-6)
-    wide = 1 + (np.where(r < 0.70, wide, 1) - 1) * ramp((y - 0.10) / 0.35) * ramp((1.30 - y) / 0.2)
-    p[:, 0], p[:, 2] = x * wide, z * wide - 0.07
+    wide = np.where(r < 0.42, np.interp(r, [0, 0.24, 0.42], [0, 0.31, 0.42]) / np.maximum(r, 1e-6), 1)
+    wide = 1 + (wide - 1) * ramp((y - 0.22) / 0.3) * ramp((1.10 - y) / 0.15)
+    p[:, 0], p[:, 2] = x * wide, z * wide
+    c = model.maps["colour"]
+    p, _, at = model.texels()
+    c[at] = c[at] * (1 - np.clip(0.18 + 0.28 * stains(p, 0.10, 0.03), 0, 0.5))[:, None]
+    lime = np.clip((c[..., 1:2] - 1.08 * c[..., :1]) * 12, 0, 1)
+    moss = c.mean(-1, keepdims=True) * np.array((0.72, 1.02, 0.46))
+    model.maps["colour"] = (c * (1 - lime) + lime * (0.35 * c * (0.85, 0.9, 1.0) + 0.65 * moss)).astype(c.dtype)
 
 
 def horse_head(model):

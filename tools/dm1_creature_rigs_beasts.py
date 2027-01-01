@@ -479,24 +479,27 @@ RIGS[5] = add_jaw(
 )
 
 
-# Oitu: Tripo text-to-model. Four stilt legs around a hanging body.
+# Oitu: Tripo text-to-model, the second one. Four stilt legs, their knees above a hanging body.
 OITU_LEGS = {
-    "FL": ((0.27, 1.00, 0.10), (0.67, 1.48, 0.02), (0.70, 0.25, 0.46), (0.74, 0.06, 0.56)),
-    "FR": ((-0.22, 1.10, 0.22), (-0.58, 1.72, 0.18), (-0.67, 0.25, 0.52), (-0.72, 0.06, 0.62)),
-    "HL": ((0.25, 1.10, -0.05), (0.45, 1.78, -0.33), (0.60, 0.25, -0.55), (0.60, 0.08, -0.55)),
-    "HR": ((-0.30, 1.10, -0.02), (-0.50, 1.52, -0.27), (-0.40, 0.25, -0.60), (-0.40, 0.08, -0.60)),
+    "FL": ((0.50, 1.10, 0.00), (0.72, 1.34, 0.13), (0.66, 0.32, 0.45), (0.58, 0.05, 0.57)),
+    "FR": ((-0.50, 1.10, 0.00), (-0.72, 1.34, 0.13), (-0.66, 0.32, 0.45), (-0.58, 0.05, 0.57)),
+    "HL": ((0.43, 1.20, -0.44), (0.60, 1.70, -0.27), (0.90, 0.50, -0.20), (0.93, 0.22, -0.19)),
+    "HR": ((-0.43, 1.20, -0.44), (-0.60, 1.70, -0.27), (-0.90, 0.50, -0.20), (-0.93, 0.22, -0.19)),
 }
 
 
-def oitu_pose(feet, body=(0, 0, 0), head=(0, 0, 0), beak=0.0, claws=(0, 0), shift=(0, 0, 0)):
+def oitu_pose(feet, body=(0, 0, 0), hooks=(0, 0), arms=(0, 0), shift=(0, 0, 0)):
+    """hooks and arms swing forward and outward, in degrees."""
     pose = {"shift": {"Body": tuple(shift)}, "Body": attitude(*body), "legs": {}}
-    pose["Head"], pose["Beak"] = attitude(*head), pitch(float(beak))
-    pose["Claw.L"], pose["Claw.R"] = attitude(claws[0], claws[1]), attitude(claws[0], -claws[1])
+    for n, angles in (("Hook", hooks), ("Arm", arms)):
+        pose[n + ".L"], pose[n + ".R"] = attitude(-angles[0], angles[1]), attitude(-angles[0], -angles[1])
     for n, (_, knee, foot, _) in OITU_LEGS.items():
-        # The hind claws hang 0.045 above the front ones in the model.
-        move = np.asarray(feet.get(n, (0, 0, 0)), float) - (0, 0.045 * (n[0] == "H"), 0)
-        pole = (np.sign(knee[0]) * 0.45, 1, 0)
-        pose["legs"]["Hip." + n] = (tuple(np.add(foot, move)), pole, pitch(60 * float(move[1])))
+        # The hind claws hang 0.2 above the front ones in the model. They come down and back.
+        move = np.asarray(feet.get(n, (0, 0, 0)), float)
+        tip = 60 * float(move[1])
+        if n[0] == "H":
+            move = move + (-0.10 * np.sign(knee[0]), -0.20, -0.22)
+        pose["legs"]["Hip." + n] = (tuple(np.add(foot, move)), (np.sign(knee[0]) * 0.6, 1, 0), pitch(tip))
     return pose
 
 
@@ -505,16 +508,15 @@ def oitu_walk(t):
     beat = dict(HL=0.0, FL=0.25, HR=0.5, FR=0.75)
     return oitu_pose(
         {n: step(t * 2 - b, 0.24, 0.24) for n, b in beat.items()},
-        body=(2 * wave(4 * t), 4 * wave(2 * t), 3 * wave(2 * t + 0.25)),
-        head=(5 * wave(2 * t + 0.1), 9 * wave(t), 0),
-        beak=8 * wave(2 * t),
-        claws=(8 * wave(3 * t), 6 * wave(3 * t + 0.3)),
-        shift=(0.02 * wave(2 * t), -0.04 + 0.02 * wave(4 * t), 0),
+        body=(-6 + 3 * wave(4 * t), 5 * wave(2 * t), 3 * wave(2 * t + 0.25)),
+        hooks=(8 * wave(4 * t), 5 * wave(3 * t)),
+        arms=(12 + 12 * wave(3 * t), 8 * wave(3 * t + 0.3)),
+        shift=(0.02 * wave(2 * t), -0.06 + 0.02 * wave(4 * t), 0),
     )
 
 
-OITU_READY = dict(body=(-14, 0, 0), head=(-18, 0, 0), beak=-30, claws=(-40, 14), shift=(0, -0.05, -0.14), left=(0, 0.35, 0.15), right=(0, 0, 0))
-OITU_BLOW = dict(body=(-12, 0, 0), head=(-6, 0, 0), beak=14, claws=(-62, 34), shift=(0, 0.10, 0.20), left=(0.06, 0, 0.24), right=(-0.06, 0, 0.18))
+OITU_READY = dict(body=(-14, 0, 0), hooks=(20, 10), arms=(50, 10), shift=(0, -0.05, -0.14), left=(0, 0.35, 0.15), right=(0, 0, 0))
+OITU_BLOW = dict(body=(6, 0, 0), hooks=(-10, -6), arms=(75, 16), shift=(0, -0.05, 0.20), left=(0.10, 0.42, 0.34), right=(-0.06, 0.05, 0.20))
 
 
 def oitu_strike(u):
@@ -523,33 +525,40 @@ def oitu_strike(u):
 
 
 def oitu_limits():
-    middle = lambda p: np.abs(p[:, 0] + 0.03)
-    trunk = lambda p: (p[:, 1] > 0.90) & (middle(p) < np.interp(p[:, 1], [0.9, 1.1, 1.3, 1.45, 1.6], [0.40, 0.40, 0.36, 0.25, 0.15]))
-    beak = lambda p: (p[:, 1] < np.interp(p[:, 2], [0.45, 0.60], [0.92, 1.02])) & (np.abs(p[:, 0] - 0.11) < 0.055) & (p[:, 2] > 0.44)
-    claw = lambda p: (p[:, 1] < 1.0) & (middle(p) < 0.36) & (p[:, 2] > 0.22) & (p[:, 1] > 0.6) & ~beak(p)
-    keep = dict(Body=trunk, Head=lambda p: trunk(p) & ~beak(p), Beak=beak)
-    keep["Claw.L"] = lambda p: claw(p) & (p[:, 0] > 0.10)
-    keep["Claw.R"] = lambda p: claw(p) & (p[:, 0] < 0.10)
+    side = lambda p: np.abs(p[:, 0])
+    hook = lambda p: (side(p) < 0.105) & (p[:, 1] < 0.99) & (p[:, 2] > 0.44)
+    arm = lambda p: (side(p) > 0.10) & (side(p) < 0.33) & (p[:, 1] < 0.93) & (p[:, 2] > 0.30)
+    shell = lambda p: (np.hypot(p[:, 0], p[:, 2] + 0.06) < np.interp(p[:, 1], [1.20, 1.30, 1.50], [0.53, 0.42, 0.20])) & (p[:, 1] > 0.80)
+    trunk = lambda p: (p[:, 1] > 0.80) & (np.hypot(p[:, 0], p[:, 2] + 0.06) < np.interp(p[:, 1], [1.20, 1.40, 1.55], [0.68, 0.56, 0.30])) & ~hook(p)
+    keep = dict(Body=trunk)
+    for end, s in ((".L", 1), (".R", -1)):
+        keep["Hook" + end] = lambda p, s=s: hook(p) & (s * p[:, 0] > 0)
+        keep["Arm" + end] = lambda p, s=s: arm(p) & (s * p[:, 0] > 0)
     for n in OITU_LEGS:
-        side, near = (1 if n[1] == "L" else -1), n[0] == "F"
-        out = lambda p, s=side: s * (p[:, 0] + 0.03) > 0.18
-        keep["Hip." + n] = lambda p, o=out: o(p) & (p[:, 1] > 0.95)
-        keep["Knee." + n] = lambda p, o=out: o(p) & ~claw(p)
-        keep["Foot." + n] = lambda p, o=out: o(p) & (p[:, 1] < 0.4)
+        s, fore = (1 if n[1] == "L" else -1), n[0] == "F"
+        # A front thigh leaves the shell beside its middle, and passes in front of the hind shin.
+        front = lambda p: (p[:, 1] < 1.42) & (p[:, 2] > np.interp(side(p), [0.60, 0.68], [-0.24, -0.02]))
+        mine = lambda p, s=s, fore=fore: (s * p[:, 0] > 0.36) & (front(p) == fore)
+        keep["Hip." + n] = lambda p, m=mine: m(p) & (p[:, 1] > 0.95) & ~shell(p)
+        keep["Knee." + n] = lambda p, m=mine: m(p) & ~shell(p)
+        keep["Foot." + n] = lambda p, m=mine: m(p) & (p[:, 1] < 0.65)
     return keep
 
 
 RIGS[21] = dict(
     name="Oitu",
-    sha256="440c640987b04d88b5552466785b91e29e6a8cb696afcf98121391418f14372e",
-    joints=[
-        ("Body", None, (-0.10, 1.20, -0.45), (0.0, 1.18, 0.20), 0.34, 1, 1),
-        ("Head", "Body", (0.03, 1.15, 0.28), (0.08, 1.02, 0.55), 0.19, 1, 1),
-        ("Beak", "Head", (0.09, 0.95, 0.54), (0.12, 0.50, 0.68), 0.06, 1, 1),
-        ("Claw.L", "Head", (0.18, 0.98, 0.34), (0.23, 0.70, 0.46), 0.08, 1, 1),
-        ("Claw.R", "Head", (-0.08, 0.98, 0.36), (-0.08, 0.70, 0.46), 0.08, 1, 1),
+    sha256="030fb0c9ee4cc06b701944e8bd6a2bc6e9af8fdcae1f35d459c537c277e5dbdf",
+    grade=lambda c: 0.55 * c + 0.45 * c.mean(-1, keepdims=True) * (1.06, 1.0, 0.90),
+    joints=[("Body", None, (0, 1.20, -0.50), (0, 1.18, 0.40), 0.50, 1, 1)]
+    + [
+        (n + end, "Body", (s * a[0], a[1], a[2]), (s * b[0], b[1], b[2]), reach, 1, 1)
+        for n, a, b, reach in (
+            ("Hook", (0.05, 0.98, 0.48), (0.05, 0.84, 0.54), 0.05),
+            ("Arm", (0.17, 0.92, 0.42), (0.18, 0.60, 0.54), 0.08),
+        )
+        for end, s in ((".L", 1), (".R", -1))
     ]
-    + [j for n, m in OITU_LEGS.items() for j in leg(n, "Body", m, (0.07, 0.13, 0.12))],
+    + [j for n, m in OITU_LEGS.items() for j in leg(n, "Body", m, (0.09, 0.12, 0.12))],
     limits=oitu_limits(),
     grip=8.0,
     relax=3,
@@ -827,23 +836,23 @@ RIGS[7] = dict(
 )
 
 
-# Screamer: Tripo text-to-model. The roots hold still under a swaying, pulsing cap.
+# Screamer: Tripo text-to-model, the second one. The roots hold still under a swaying, pulsing cap.
 def screamer_pose(t, stem=(0, 0, 0), cap=(0, 0, 0), lift=0.0):
     return {"Stem": attitude(*stem), "Cap": attitude(*cap), "shift": {"Cap": (0, lift, 0)}}
 
 
 RIGS[6] = dict(
     name="Screamer",
-    sha256="09c48bd90ac4fe711642285ba62e654f4e22cf602c5992842df332fc321ef3a3",
+    sha256="950880128180296735e4a577d8a5c8d72a04809f6e5c722db1f513bdbcb97af4",
     joints=[
-        ("Root", None, (0, 0.0, -0.07), (0, 0.35, -0.07), 0.45, 1, 1),
-        ("Stem", "Root", (0, 0.35, -0.07), (0, 0.95, -0.07), 0.25, 1, 1),
-        ("Cap", "Stem", (0, 0.98, -0.07), (0, 1.60, -0.05), 0.55, 1, 1),
+        ("Root", None, (0, 0.0, 0), (0, 0.35, 0), 0.45, 1, 1),
+        ("Stem", "Root", (0, 0.35, 0), (0, 0.95, 0), 0.25, 1, 1),
+        ("Cap", "Stem", (0, 0.98, 0), (0, 1.60, 0), 0.55, 1, 1),
     ],
     limits=dict(
-        Root=lambda p: p[:, 1] < 0.62,
-        Stem=lambda p: (np.hypot(p[:, 0], p[:, 2] + 0.07) < 0.50) & (p[:, 1] < 1.12),
-        Cap=lambda p: p[:, 1] > np.interp(np.hypot(p[:, 0], p[:, 2] + 0.07), [0.36, 0.44], [0.98, 0.70]),
+        Root=lambda p: p[:, 1] < 0.55,
+        Stem=lambda p: (np.hypot(p[:, 0], p[:, 2]) < 0.50) & (p[:, 1] < 1.12),
+        Cap=lambda p: p[:, 1] > np.interp(np.hypot(p[:, 0], p[:, 2]), [0.33, 0.40], [1.00, 0.80]),
     ),
     relax=6,
     walk=lambda t: screamer_pose(

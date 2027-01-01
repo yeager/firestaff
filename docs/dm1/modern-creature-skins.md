@@ -40,10 +40,10 @@ source files stay outside Git. Their SHA-256 values are in the rig lists
 proportions, colour grading and motion. Claude wrote the descriptions,
 rigs and motion.
 
-Twelve bodies come from a second Tripo model with a stricter description,
+Fifteen bodies come from a second Tripo model with a stricter description,
 bought on 2026-12-31 and 2027-01-01 at 50 credits each: Giant Scorpion, Swamp Slime,
 Giggler, Pain Rat, Ruster, Trolin, Giant Wasp, Demon,
-Lord Chaos, Mummy, Stone Golem and Red Dragon. A second Magenta Worm was bought too,
+Lord Chaos, Mummy, Stone Golem, Red Dragon, Hellhound, Oitu and Screamer. A second Magenta Worm was bought too,
 but the first one is redder and has finer rings, so it stays.
 
 Three models were edited after Tripo. The scorpion's fourth pair of legs and four
@@ -60,7 +60,7 @@ python3 tools/prepare_dm1_creature.py "$glb" "$prepared" --turn -90 --triangles 
 python3 tools/export_dm1_creature.py 10 "$prepared" assets-v2/creatures/skins
 ```
 
-The Hellhound stood askew in its source file and needs `--turn -104`.
+The Hellhound stood askew in its source file and needs `--turn -82`.
 
 [Prepare](../../tools/prepare_dm1_creature.py) welds and reduces the model.
 [Export](../../tools/export_dm1_creature.py) binds the
@@ -117,7 +117,7 @@ ragged hem over the floor and gives
 the Giant Wasp six matching legs and even wings, copied from its own best ones.
 
 It also combs short fur into the colour and slope maps of the
-Hellhound: noise in space is smeared along the lie of the
+Hellhound, and sets its eyes alight: noise in space is smeared along the lie of the
 coat, so that strands cross the seams of the map. The same step without a
 direction gives the Ant Man's shell pits and stains, and the Stone Golem the
 grain and dull face of hewn stone. Lord Order's cloak has a weave and a dirty
@@ -147,11 +147,15 @@ mesh and the rig:
   one piece with its lower lip.
 - The Demon, the Giggler and the Viper Demon open their mouths in the strike too.
   The Demon curls its tentacles up beside its head, clear of its neighbour.
-- The Screamer's trunk is two thirds thicker, about half as wide as the cap.
+- The Screamer is a high, pitted dome with a yellow fringe on a straight trunk, half as
+  wide as the cap. Its lime green is toned down to moss.
+- The Hellhound is coal black, with burning eyes and a mouth full of teeth.
+- The Oitu is a wide, flat shell slung between four stilt legs, with two hooks and two
+  small arms below its eyes.
 - The Stone Golem walks with its club upright at its shoulder and both forearms before
   the chest.
-- The Mummy strikes with raised arms that leave its face free. The Oitu rears up
-  with open claws, and the Ruster lifts its open beak and spreads its feelers. Its tail
+- The Mummy strikes with raised arms that leave its face free. The Oitu reaches
+  out with a claw, and the Ruster lifts its open beak and spreads its feelers. Its tail
   curls over the shell and ends in a three-pronged fork.
 - The Mummy is wrapped from crown to toe, and the Stone Golem is a smooth, carved statue.
 - The Red Dragon has a large, smooth head without horns and opens its mouth wide in the
@@ -244,7 +248,7 @@ covers the shared meshes and uses another scale.
 | Wizard Eye | 22 | 21 | 17 | 23 | 83 | One loop on the back has no eye |
 | Pain Rat | 21 | 22 | 18 | 21 | 82 | Whiskers are as thick as straw |
 | Ruster | 22 | 22 | 18 | 22 | 84 | The feelers are wider apart than in Original |
-| Screamer | 22 | 20 | 17 | 19 | 78 | The roots never move |
+| Screamer | 22 | 21 | 17 | 20 | 80 | The roots never move |
 | Rock Pile | 20 | 19 | 19 | 23 | 81 | Red roots of the arms show between the resting stones |
 | Ghost | 21 | 21 | 17 | 21 | 80 | Faint in front of dark halls |
 | Stone Golem | 22 | 22 | 18 | 21 | 83 | Club and hand form one stiff piece |
@@ -257,7 +261,7 @@ covers the shared meshes and uses another scale.
 | Giant Wasp | 22 | 21 | 17 | 21 | 81 | Small in the view, as in Original |
 | Animated Armour | 22 | 22 | 18 | 21 | 83 | Plates bend slightly at the joints |
 | Water Elemental | 20 | 22 | 19 | 21 | 82 | The scene behind is not refracted |
-| Oitu | 20 | 20 | 19 | 20 | 79 | Rear legs cross in profile |
+| Oitu | 22 | 21 | 18 | 21 | 82 | Front and hind legs overlap from the front |
 | Demon | 22 | 21 | 20 | 22 | 85 | Tentacles of two demons in one square cross |
 | Lord Chaos | 21 | 21 | 17 | 23 | 82 | The cloak hides every step |
 | Red Dragon | 22 | 21 | 19 | 23 | 85 | Hind feet slide slightly in the walk |
@@ -265,7 +269,7 @@ covers the shared meshes and uses another scale.
 | Grey Lord | 21 | 20 | 16 | 20 | 77 | Not placed in the original dungeon, seen only in tests |
 | Slime Devil (CSB) | 22 | 21 | 17 | 21 | 81 | The foot ripples but does not creep |
 | Flying Eye (CSB) | 21 | 20 | 16 | 21 | 78 | Four claws on each hand |
-| Hellhound (CSB) | 21 | 21 | 18 | 20 | 80 | Only the mane has loose fur |
+| Hellhound (CSB) | 22 | 21 | 18 | 22 | 83 | Dark against dark halls |
 | Ant Man (CSB) | 20 | 21 | 17 | 19 | 77 | Club and hand form one stiff piece |
 | Muncher (CSB) | 21 | 21 | 17 | 20 | 79 | Armpits stretch in the strike |
 | Viper Demon (CSB) | 22 | 21 | 18 | 21 | 82 | The coil does not slither |

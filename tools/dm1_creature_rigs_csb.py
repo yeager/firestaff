@@ -186,86 +186,93 @@ RIGS[43] = dict(
 )
 
 
-# Hellhound: Tripo text-to-model. Prepared with --turn -104, since it was made standing askew.
+# Hellhound: Tripo text-to-model, the second one. Prepared with --turn -82, since it was made
+# standing askew. The sculpt is in mid-stride, so the poses set the hind feet side by side.
 HOUND = dict(
-    rump=(0.05, 1.18, -0.38),
-    middle=(0.07, 1.20, 0.15),
-    neck=(0.10, 1.38, 0.78),
-    head=(0.06, 1.52, 1.10),
-    nose=(-0.05, 1.28, 1.55),
+    rump=(-0.07, 1.28, -0.60),
+    middle=(-0.17, 1.25, 0.10),
+    neck=(-0.21, 1.42, 0.95),
+    head=(-0.18, 1.52, 1.32),
+    nose=(-0.12, 1.45, 1.85),
     tail=[
-        (0.03, 1.38, -0.58),
-        (-0.09, 1.28, -0.80),
-        (-0.19, 1.10, -1.00),
-        (-0.32, 0.90, -1.20),
-        (-0.46, 0.83, -1.40),
-        (-0.52, 1.08, -1.56),
+        (0.00, 1.42, -0.80),
+        (0.05, 1.38, -1.05),
+        (0.10, 1.22, -1.24),
+        (0.20, 0.97, -1.38),
+        (0.29, 0.74, -1.54),
+        (0.58, 0.57, -1.86),
     ],
-    FL=((0.30, 0.98, 0.68), (0.38, 0.56, 0.86), (0.34, 0.16, 0.98), (0.34, 0.04, 1.20)),
-    FR=((-0.17, 0.98, 0.64), (-0.18, 0.56, 0.77), (-0.23, 0.16, 0.87), (-0.26, 0.04, 1.08)),
-    HL=((0.24, 1.00, -0.22), (0.29, 0.70, -0.26), (0.36, 0.42, -0.64), (0.43, 0.05, -0.38)),
-    HR=((-0.22, 1.00, -0.18), (-0.25, 0.70, -0.18), (-0.30, 0.42, -0.54), (-0.41, 0.05, -0.28)),
+    FL=((0.02, 1.08, 0.82), (0.02, 0.62, 0.84), (0.03, 0.18, 0.97), (0.06, 0.04, 1.22)),
+    FR=((-0.47, 1.08, 0.82), (-0.48, 0.62, 0.84), (-0.48, 0.18, 0.97), (-0.49, 0.04, 1.22)),
+    HL=((0.13, 1.12, -0.55), (0.22, 0.80, -0.45), (0.30, 0.44, -0.72), (0.39, 0.05, -0.42)),
+    HR=((-0.27, 1.12, -0.60), (-0.33, 0.80, -0.74), (-0.34, 0.44, -1.08), (-0.43, 0.05, -0.88)),
 )
+
+
+def hound_stance(feet, **rest):
+    """Bring the hind feet level, the left one back and the right one forward."""
+    stand = dict(FL=0.0, FR=0.0, HL=-0.15, HR=0.17)
+    return rest | dict(feet={n: tuple(np.add(feet[n], (0, 0, z))) for n, z in stand.items()})
 
 
 def hound_walk(t):
     """A stiff-legged stalk with the head swinging low."""
-    return quadruped_pose(
-        HOUND,
+    return quadruped_pose(HOUND, **hound_stance(
         rump=(2 * wave(4 * t), 4 * wave(2 * t), 3 * wave(2 * t + 0.25)),
         chest=(2 * wave(4 * t + 0.2), -6 * wave(2 * t), -4 * wave(2 * t + 0.25)),
         neck=(8 + 4 * wave(2 * t), 6 * wave(t), 0),
-        head=(4 + 4 * wave(2 * t - 0.15), 6 * wave(t - 0.1), 0),
-        shift=(-0.05, -0.05 + 0.02 * wave(4 * t), 0),
+        head=(-4 + 4 * wave(2 * t - 0.15), 6 * wave(t - 0.1), 0),
+        shift=(0, -0.05 + 0.02 * wave(4 * t), 0),
         feet=amble(t, 0.22, 0.15),
         tail=[(4 * wave(t - 0.1 * i), 9 * wave(t - 0.13 * i)) for i in range(5)],
-    )
+    ))
 
 
-HOUND_READY = dict(
+HOUND_READY = hound_stance(
     rump=(-4, 0, 0),
     chest=(8, 0, 0),
     neck=(-6, 0, 0),
     head=(10, 0, 0),
-    shift=(-0.05, -0.16, -0.24),
-    feet=dict(FL=(0, 0, 0.05), FR=(0, 0, 0.05), HL=(0, 0, 0.0), HR=(0, 0, 0.0)),
+    shift=(0, -0.16, -0.24),
+    feet=dict(FL=(0, 0, 0.05), FR=(0, 0, 0.05), HL=(0, 0, 0), HR=(0, 0, 0)),
     tail=[(-6, 4)] * 5,
 )
-HOUND_BLOW = dict(
+HOUND_BLOW = hound_stance(
     rump=(-12, 0, 0),
     chest=(-6, 0, 0),
-    neck=(14, 0, 0),
-    head=(6, 0, 8),
-    shift=(-0.05, 0.02, 0.24),
+    neck=(16, 0, 0),
+    head=(2, 0, 8),
+    shift=(0, 0.02, 0.24),
     feet=dict(FL=(0.04, 0.40, 0.42), FR=(-0.04, 0.26, 0.34), HL=(0, 0.02, 0.02), HR=(0, 0, 0)),
     tail=[(6, -6)] * 5,
 )
 
 RIGS[44] = dict(
     name="Hellhound",
-    sha256="7affc075a13438dd70fe3b64274bcace461670eaf1dd2f68e5a0bba7d6a2dbc3",
-    joints=quadruped(HOUND, dict(rump=0.36, chest=0.38, neck=0.34, head=0.26, tail=0.08, leg=(0.17, 0.10, 0.11))),
+    sha256="4cea159dfeffaedb56c26910cf9a0da81838750eca0957ba1bfb0137d4f4a9b4",
+    joints=quadruped(HOUND, dict(rump=0.38, chest=0.42, neck=0.34, head=0.28, tail=0.08, leg=(0.18, 0.11, 0.12))),
     limits={
-        **{f"Tail{i}": lambda p: (p[:, 2] < -0.60) & (p[:, 1] > 0.70) & (p[:, 0] < 0.12) for i in range(5)},
-        **{n: lambda p: (p[:, 1] > 0.72) for n in ("Rump", "Chest", "Neck", "Head")},
+        **{f"Tail{i}": lambda p: (p[:, 2] < -0.82) & (p[:, 1] > 0.52) & (p[:, 0] > -0.12) for i in range(5)},
+        **{n: lambda p: (p[:, 1] > 0.80) & (p[:, 2] > -0.90) for n in ("Rump", "Chest", "Neck", "Head")},
         **{
-            j + n: lambda p, s=1 if n[1] == "L" else -1: (p[:, 1] < 1.0) & (s * (p[:, 0] - 0.05) > -0.03)
+            j + n: lambda p, s=1 if n[1] == "L" else -1, c=-0.23 if n[0] == "F" else -0.05: (p[:, 1] < 1.12) & (s * (p[:, 0] - c) > 0.03) & ((p[:, 2] > -0.97) | (p[:, 0] < 0))
             for j in ("Hip.", "Knee.", "Foot.")
             for n in ("FL", "FR", "HL", "HR")
         },
     },
+    grade=lambda c: c * np.where(c[..., :1] > 1.3 * c[..., 2:], 1.0, (0.74, 1.0, 1.34)),
     glow=ember,
     walk=hound_walk,
     strike=quadruped_strike(HOUND, HOUND_READY, HOUND_BLOW),
     span=0.60,
     frame=62,
-    offset=(0, 0, -0.30),
+    offset=(0.16, 0, -0.30),
 )
 RIGS[44] = add_jaw(
-    RIGS[44], "Head", (0.02, 1.24, 1.22), (-0.03, 1.13, 1.46),
-    line=[(1.20, 1.25), (1.34, 1.25), (1.40, 1.205), (1.46, 1.165), (1.52, 1.15)],
-    inside=lambda p: p[:, 1] > 1.05,
-    walk=lambda t: -4 + 5 * wave(4 * t), strike=(-8, 26), yaw=-12,
+    RIGS[44], "Head", (-0.16, 1.36, 1.46), (-0.13, 1.22, 1.68),
+    line=[(1.44, 1.38), (1.58, 1.37), (1.68, 1.33), (1.76, 1.32)],
+    inside=lambda p: p[:, 1] > 1.10,
+    walk=lambda t: -6 + 6 * wave(4 * t), strike=(-16, 10),
 )
 
 
