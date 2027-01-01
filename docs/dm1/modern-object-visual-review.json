@@ -1149,16 +1149,16 @@
   },
   "object-10-04-floor": {
     "detail": {
-      "score": 10,
-      "evidence": "Ragged flakes and a low crown. Single grains are absent."
+      "score": 13,
+      "evidence": "Two crests, loose slopes, a ragged foot and charred crumbs."
     },
     "reference": {
-      "score": 9,
-      "evidence": "PC34 G539. The broad low grey heap follows the source. The double crest is missing. The fitted outline overlaps the native graphic by 75% (intersection over union)."
+      "score": 12,
+      "evidence": "PC34 G539. The broad low grey heap with its double crest follows the source."
     },
     "photorealism": {
-      "score": 7,
-      "evidence": "The flaky edge looks like felt or fur from above. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+      "score": 10,
+      "evidence": "Reads as loose ash at game size. Single grains are blurred close up. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
     }
   },
   "object-10-05-floor": {

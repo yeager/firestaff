@@ -673,7 +673,6 @@ each, replace older authored shapes, and the first sword, mirror and ore.
 | G517 | `iron-key` | 49,914 | `7982ec67c1d6f3050fee023de9bf5d4a479bb6756f2360b073e9beaa4419c34b` | 58% |
 | G525 | `cheese` | 48,452 | `b7f8f601c5b60b7392c325dca25f8b11d0cf84398a34fe8a0b5ea90fc616f385` | 94% |
 | G533 | `compass` | 49,484 | `25ca68e30bcde9238eb367d2670c18fafeb98d145d4797192cb04a009081fb00` | 65% |
-| G539 | `ash-heap` | 48,106 | `4f4d221962dd7859f49828dd41300b4aa3c7caddecb3a9f65925675a61cd76f2` | 75% |
 | G557 | `moonstone-necklace` | 48,604 | `27a3fb22a7ad881b049aa8a16902274ba5bc2dd167d1fa8b556eb0ced7ee44c0` | outline |
 | G558 | `cord-pendant` | 49,842 | `394b512102427284d1fa4a1005baaa0b5c5676aca042ac91a5633ae12d9fe57e` | outline |
 | G561 | `gold-key` | 49,596 | `9b5fae82ec38f5bcd5e6809cfbc4d10ef55e2dab20852094f524c2f83e8bed9f` | 69% |
@@ -683,6 +682,11 @@ each, replace older authored shapes, and the first sword, mirror and ore.
 | G574 | `choker` | 49,494 | `79c7fca6005ae4046bac7eef4f0a19738a8b2017afd5cd541b5686666e0f8dde` | 59% |
 | G575 | `boulder` | 49,534 | `523c18e5e11834caf68d8a673623aaad46422aeb9e398f272c3970b98a15e328` | 69% |
 | G577 | `magnifier` | 49,216 | `0a688d273cd835b3dbfc78c938da0ac6b3bac99b3f10aff1eedf00c5c3499f31` | 79% |
+
+G539 has no scan. The bought heap looked like a piece of fur, so
+[make_dm1_ash_heap.py](../../tools/make_dm1_ash_heap.py) shapes a height field
+with two crests and writes it as a GLB for the same two tools. Bake it with
+`--triangles 5000`.
 
 The overlap leaves out cast shadows. The three necklaces are fine chains, whose
 pixels can't be compared, so they only follow the width of the native picture

@@ -177,7 +177,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-01-floor Waterskin, floor | object | 12 | 9 | 8 | 8 | 14 | 12 | 10 | 73 |
 | object-10-02-display Amulet | object | 12 | 9 | 8 | 8 | 12 | 9 | 4 | 62 |
 | object-10-02-floor Gold necklace, floor | object | 12 | 9 | 8 | 8 | 13 | 9 | 10 | 69 |
-| object-10-04-floor Ashes | object | 12 | 9 | 8 | 8 | 10 | 9 | 7 | 63 |
+| object-10-04-floor Ashes | object | 8 | 9 | 8 | 8 | 13 | 12 | 10 | 68 |
 | object-10-05-floor Bones | object | 12 | 9 | 8 | 8 | 15 | 10 | 10 | 72 |
 | object-10-06-display SAR coin | object | 12 | 9 | 8 | 8 | 8 | 8 | 5 | 58 |
 | object-10-06-floor SAR coin, floor | object | 12 | 9 | 8 | 8 | 9 | 10 | 8 | 64 |

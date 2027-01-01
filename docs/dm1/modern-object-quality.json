@@ -3425,8 +3425,8 @@
     "kind": "object",
     "criteria": {
       "geometry": {
-        "score": 12,
-        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "score": 8,
+        "evidence": "4786 indexed triangles span all three axes. 4 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -3441,16 +3441,16 @@
         "evidence": "PC34 G0237/G0209 matches G539 for Thing bindings 10/4 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 10,
-        "evidence": "Ragged flakes and a low crown. Single grains are absent."
+        "score": 13,
+        "evidence": "Two crests, loose slopes, a ragged foot and charred crumbs."
       },
       "reference": {
-        "score": 9,
-        "evidence": "PC34 G539. The broad low grey heap follows the source. The double crest is missing. The fitted outline overlaps the native graphic by 75% (intersection over union)."
+        "score": 12,
+        "evidence": "PC34 G539. The broad low grey heap with its double crest follows the source."
       },
       "photorealism": {
-        "score": 7,
-        "evidence": "The flaky edge looks like felt or fur from above. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+        "score": 10,
+        "evidence": "Reads as loose ash at game size. Single grains are blurred close up. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-10-04-floor"
