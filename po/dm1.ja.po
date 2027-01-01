@@ -2449,12 +2449,12 @@ msgid "WAKE UP"
 msgstr "目を覚ましてください"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:114591
+#: src/engine/m11_game_view.c:114615
 msgid "RESTART THIS GAME"
 msgstr "このゲームを再スタート"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:114592
+#: src/engine/m11_game_view.c:114616
 msgid "QUIT GAME"
 msgstr "ゲームを終了"
 
