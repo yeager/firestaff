@@ -125,6 +125,7 @@
 #include "csb_v22_modern_assets_pc34.h"
 #include "csb_v1_boot.h"
 #include "m11_csb_loss.h"
+#include "m11_csb_modern_cursor.h"
 #include "m11_csb_modern_hud.h"
 #include "m11_dm2_modern.h"
 #include "csb_v22_wide_hud.h"
@@ -5399,6 +5400,14 @@ static int m11_present_csb_modern_page(const M11_GameViewState *view,
     const int dungeon=!view->inventoryPanelActive && !m11_dm1_panel_covers_viewport(view);
     const uint8_t *large=neural && dungeon ? m11_draw_neural_view(indexed,ox,oy) : NULL;
     uint8_t *rgba=M11_Render_AcquireRGBA(320*scale,200*scale);
+    /* Lit object icons belong to V2.2 only. The pointer comes last there, so
+     * that it neither hides an icon nor melts into the page. */
+    static uint8_t restored[320*200],held[18*18];
+    int heldX=0,heldY=0;
+    const int pointer=!neural &&
+        M11_GameView_CsbModernCursor(view,indexed,restored,held,&heldX,&heldY);
+    if (pointer) indexed=restored;
+    if (neural) M11_CsbModernForgetIcons();
     if (!rgba || !M11_CsbModernDrawHud(indexed,(const uint8_t (*)[3])palette,
             ox,oy,dungeon,scale,rgba)) return 0;
     if (large) m11_place_neural_view(large,rgba,scale,ox,oy);
@@ -5418,6 +5427,9 @@ static int m11_present_csb_modern_page(const M11_GameViewState *view,
                 memcpy(first+(size_t)k*stride,first,(size_t)224*scale*4u);
         }
     }
+    if (pointer) M11_CsbModernCursorBlend(
+        M11_CsbModernCursorImage(held,(const uint8_t (*)[3])palette,scale),18*scale,
+        heldX*scale,heldY*scale,rgba,320*scale,200*scale,(size_t)320*scale*4u);
     const int filter=M11_Render_GetScaleFilter();
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(1);

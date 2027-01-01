@@ -1,4 +1,6 @@
 /* Lit Modern object icons. Synthetic artwork, no original media. */
+#include "m11_csb_modern_cursor.h"
+#include "m11_csb_modern_hud.h"
 #include "m11_modern_icon.h"
 
 #include <stdio.h>
@@ -11,6 +13,87 @@ static uint8_t rgba[N * N * 4], again[N * N * 4];
 static const uint8_t *middle(int x, int y)
 {
     return rgba + 4 * ((y * UNIT + UNIT / 2) * N + x * UNIT + UNIT / 2);
+}
+
+/* CSB notes the place of an icon and lights it there while the page shows
+ * it, also when Atari ST 2.1 has moved the HUD to colors 16 to 31. */
+static int csb_page(const uint8_t icon[256])
+{
+    enum { S = 4, X = 40, Y = 80, LINE = 320 * S * 4 };
+    static uint8_t page[320 * 200], flat[200 * S * LINE], lit[200 * S * LINE];
+    static uint8_t palette[256][3];
+    int failed = 0;
+    for (int i = 0; i < 32; i += 16) {
+        palette[i + 1][0] = 55;
+        memset(palette[i + 2], 40, 3);
+        memset(palette[i + 12], 18, 3);
+    }
+    for (int bank = 0; bank <= 16; bank += 16) {
+        const uint8_t (*colors)[3] = (const uint8_t (*)[3])palette;
+        int inside = 0, outside = 0;
+        memset(page, 12, sizeof(page));
+        for (int y = 0; y < 16; ++y) memcpy(page + (Y + y) * 320 + X, icon + y * 16, 16);
+        M11_CsbModernForgetIcons();
+        M11_CsbModernNoteIcon(page, 320, 200, X, Y);
+        for (int i = 0; i < 320 * 200; ++i) page[i] = (uint8_t)(page[i] + bank);
+        if (!M11_CsbModernDrawHud(page, colors, 0, 33, 0, S, lit)) return 1;
+        M11_CsbModernForgetIcons();
+        if (!M11_CsbModernDrawHud(page, colors, 0, 33, 0, S, flat)) return 1;
+        for (int y = 0; y < 200 * S; ++y) for (int x = 0; x < 320 * S; ++x) {
+            if (!memcmp(lit + y * LINE + x * 4, flat + y * LINE + x * 4, 4)) continue;
+            if (x >= X * S && x < (X + 16) * S && y >= Y * S && y < (Y + 16) * S) ++inside;
+            else ++outside;
+        }
+        if (inside < 300 || outside) {
+            fprintf(stderr, "bank %d: %d lit pixels, %d beside\n", bank, inside, outside);
+            failed = 1;
+        }
+        /* Something else now covers a part of the icon: an old note is void. */
+        M11_CsbModernNoteIcon(page, 320, 200, X, Y);
+        page[(Y + 8) * 320 + X + 4] ^= 3;
+        if (!M11_CsbModernDrawHud(page, colors, 0, 33, 0, S, lit)) return 1;
+        M11_CsbModernForgetIcons();
+        if (!M11_CsbModernDrawHud(page, colors, 0, 33, 0, S, flat)) return 1;
+        if (memcmp(lit, flat, sizeof(lit))) {
+            fputs("an outdated icon was drawn\n", stderr);
+            failed = 1;
+        }
+    }
+    return failed;
+}
+
+/* The carried object keeps its outline and its shadow, and only the object
+ * of the last note is lit. */
+static int csb_pointer(const uint8_t icon[256])
+{
+    enum { S = 4, SIDE = 18 * S };
+    static uint8_t palette[256][3], lit[SIDE * SIDE * 4];
+    uint8_t cursor[18 * 18];
+    const uint8_t *image;
+    palette[1][0] = 55;
+    memset(palette[2], 40, 3);
+    memset(cursor, M11_CSB_CURSOR_CLEAR, sizeof(cursor));
+    for (int pass = 2; pass >= 0; pass -= 2)
+        for (int i = 0; i < 256; ++i) if (icon[i] != 12)
+            cursor[(i / 16 + pass) * 18 + i % 16 + pass] = pass ? 0 : icon[i];
+    M11_CsbModernCursorNoteObject(icon);
+    image = M11_CsbModernCursorImage(cursor, (const uint8_t (*)[3])palette, S);
+    if (!image) return 1;
+    memcpy(lit, image, sizeof(lit));
+    for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x) {
+        const int alpha = lit[((y * S + S / 2) * SIDE + x * S + S / 2) * 4 + 3];
+        const int object = x < 16 && y < 16 && icon[y * 16 + x] != 12;
+        const int shadow = x > 1 && y > 1 && icon[(y - 2) * 16 + x - 2] != 12;
+        if (object ? alpha < 250 : shadow ? alpha < 60 || alpha > 200 : alpha > 60) {
+            fprintf(stderr, "pointer at %d,%d: alpha %d\n", x, y, alpha);
+            return 1;
+        }
+    }
+    M11_CsbModernCursorNoteObject(NULL);
+    cursor[17] = 1; /* Another picture, or the kept image comes back. */
+    image = M11_CsbModernCursorImage(cursor, (const uint8_t (*)[3])palette, S);
+    if (!image || !memcmp(image, lit, sizeof(lit))) return 1;
+    return 0;
 }
 
 int main(void)
@@ -51,5 +134,7 @@ int main(void)
         fputs("the same icon differs\n", stderr);
         failed = 1;
     }
+    failed |= csb_page(icon);
+    failed |= csb_pointer(icon);
     return failed;
 }

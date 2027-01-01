@@ -2,6 +2,7 @@
 
 - In DM1 Modern, potions in the inventory show their runes again, a waterskin shows if it holds water, and every shield, helmet and amulet has its own look. Before, several things shared one 3D icon.
 - In DM1 Modern, weapons, rings and clothes in the inventory, in the hands and under the pointer are rounded and lit like the other things. They were flat. Four robes and shirts no longer lie sideways.
+- In CSB Modern, things in the inventory, in the hands and under the pointer are rounded and lit too, on FM Towns, Atari ST and Amiga. They were flat.
 - In DM1 Modern, a large monster close to the party costs less graphics time. Only the parts of it that show are drawn in full.
 - In DM1 Modern, arrows, daggers, swords, axes, clubs and throwing stars are real 3D objects while they fly, and point the way they go. They were flat pictures. On wide screens this also holds for everything thrown beside the original view.
 - DM1 Modern is now in 3D for the Atari ST and Amiga editions too, with the original HUD. Before, the launcher offered it only for the PC version.

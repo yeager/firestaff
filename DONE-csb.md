@@ -1,3 +1,19 @@
+## Lit object icons in CSB Modern
+
+Object icons in the inventory, an open chest, the hands and under the pointer
+use the lit drawing of DM1 Modern, made from the original 16x16 picture. The
+game tells the HUD where it drew an icon (`M11_CsbModernNoteIcon`), and the HUD
+replaces it only while the page still shows exactly those pixels. Atari ST 2.1
+shows its HUD in colors 16 to 31 and is recognised there as well. The carried
+object, built by ReDMCSB IO.C F0702, now lies above the inventory page instead
+of melting into it. Original mode and V2.1 are unchanged, and
+`FIRESTAFF_MODERN_HUD_SMOOTH=0` keeps the earlier icons.
+
+All 200 icons were looked at in the FM Towns English edition, and icons 0 to 179
+on Atari ST 2.1 and Amiga 3.3. On Amiga 3.1 only the first page, the hands and
+the carried object were. An open chest and the eye's object panel were not
+looked at, nor were Atari ST 2.0 and the Japanese edition.
+
 ## Slime, puddles and grates in CSB Modern
 
 Floor marks were flat blue, green and orange. As in DM1 Modern, blue is a dark

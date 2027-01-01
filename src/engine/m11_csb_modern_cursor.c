@@ -1,12 +1,60 @@
 #include "m11_csb_modern_cursor.h"
 #include "csb_v22_half.h"
 #include "dm1_modern_soft_pixels.h"
+#include "m11_modern_hud_scaler.h"
+#include "m11_modern_icon.h"
 
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 enum { SIDE = M11_CSB_CURSOR_SIDE };
+
+static uint8_t carried[16 * 16];
+static int carried_known;
+
+void M11_CsbModernCursorNoteObject(const uint8_t icon[16 * 16])
+{
+    carried_known = icon != NULL;
+    if (icon) memcpy(carried, icon, sizeof(carried));
+}
+
+/* Whether this is the pointer that IO.C F0702 builds from the noted icon:
+ * the object over its own shadow, two pixels down and to the right. */
+static int shows_carried(const uint8_t pixels[SIDE * SIDE])
+{
+    if (!carried_known || !m11_modern_hud_smooth_enabled()) return 0;
+    for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x)
+        if (carried[y * 16 + x] != 12 && pixels[y * SIDE + x] != carried[y * 16 + x]) return 0;
+    return 1;
+}
+
+/* Lay the lit object over its enlarged shadow. */
+static int add_lit_object(uint8_t *image, const uint8_t colors[256][3], int scale)
+{
+    enum { N = M11_MODERN_ICON_SIDE };
+    const int side = 16 * scale;
+    uint8_t *lit = malloc(N * N * 4);
+    if (!lit || !m11_modern_icon_draw(carried, 12, colors, lit)) { free(lit); return 0; }
+    for (int y = 0; y < side; ++y) for (int x = 0; x < side; ++x) {
+        uint8_t *to = image + ((size_t)y * SIDE * scale + x) * 4u;
+        int sum[3] = {0}, alpha = 0;
+        for (int k = 0; k < 4; ++k) {
+            const int sx = (4 * x + 2 * (k & 1) + 1) * N / (4 * side);
+            const int sy = (4 * y + 2 * (k >> 1) + 1) * N / (4 * side);
+            const uint8_t *from = lit + 4 * (sy * N + sx);
+            for (int c = 0; c < 3; ++c) sum[c] += from[c] * from[3];
+            alpha += from[3];
+        }
+        /* The shadow is black, so only its opacity counts. */
+        const int all = alpha * 255 + (4 * 255 - alpha) * to[3];
+        if (!all) continue;
+        for (int c = 0; c < 3; ++c) to[c] = (uint8_t)(sum[c] * 255 / all);
+        to[3] = (uint8_t)(all / (4 * 255));
+    }
+    free(lit);
+    return 1;
+}
 
 const uint8_t *M11_CsbModernCursorImage(const uint8_t pixels[SIDE * SIDE],
     const uint8_t palette[256][3], int scale)
@@ -26,7 +74,21 @@ const uint8_t *M11_CsbModernCursorImage(const uint8_t pixels[SIDE * SIDE],
         for (int k = 0; k < 3; ++k) rgba[i][k] = (uint8_t)(c[k] << 2 | c[k] >> 4);
         rgba[i][3] = pixels[i] == M11_CSB_CURSOR_CLEAR ? 0 : 255;
     }
+    const int lit = shows_carried(pixels);
+    if (lit) {
+        memset(rgba, 0, sizeof(rgba));
+        for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x)
+            if (carried[y * 16 + x] != 12) rgba[(y + 2) * SIDE + x + 2][3] = 255;
+    }
     if (!dm1_modern_soft_bitmap(rgba[0], SIDE, SIDE, scale, image)) return NULL;
+    if (lit) {
+        /* Half the light reaches the ground below, as in DM1 Modern. */
+        for (size_t i = 3; i < (size_t)SIDE * SIDE * scale * scale * 4u; i += 4) image[i] /= 2;
+        uint8_t wide[256][3];
+        for (int i = 0; i < 256; ++i) for (int k = 0; k < 3; ++k)
+            wide[i][k] = (uint8_t)(palette[i][k] << 2 | palette[i][k] >> 4);
+        if (!add_lit_object(image, (const uint8_t (*)[3])wide, scale)) return NULL;
+    }
     last_scale = scale;
     memcpy(last, pixels, sizeof(last));
     memcpy(colors, palette, sizeof(colors));

@@ -15,4 +15,10 @@ const uint8_t *M11_CsbModernHudStrips(const uint8_t *indexed,
     const uint8_t palette[256][3], int viewportY, const M11_HudRect strips[3],
     int scale);
 
+/* Remember a 16x16 object icon that was just drawn on a 320x200 page, with
+ * color 12 around it. The functions above then show it lit, for as long as
+ * the page keeps the same pixels there. */
+void M11_CsbModernNoteIcon(const uint8_t *page, int width, int height, int x, int y);
+void M11_CsbModernForgetIcons(void);
+
 #endif

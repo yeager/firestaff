@@ -1,6 +1,7 @@
 #include "dm1_v1_pc34_program_identity.h"
 #include "dm2_v1_scroll_text_format.h"
 #include "firestaff_amg_decode.h"
+#include "m11_csb_modern_hud.h"
 #include "m11_csb_modern_cursor.h"
 #include "m11_csb_atari_st_title.h"
 #include "csb_native_rest_pointer.h"
@@ -7006,6 +7007,16 @@ static int m11_csb_draw_atari_st_inventory_champion_portrait(
  * the IconDisplay destination and the C042..C048 atlas selection.  This
  * includes CSBWin's authored empty-slot special objects; the PC3.4 object
  * icon zone is never used. */
+/* Tell Modern where an object icon now stands on the page, so that the HUD
+ * can light it. Icons from 200 on are empty hands and slots. */
+static void m11_csb_note_object_icon(const M11_GameViewState *state,
+    const uint8_t *page, int width, int height, int icon, int x, int y)
+{
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && icon >= 0 && icon < 200 &&
+        state->presentationMode == M12_PRESENTATION_V22_MODERN)
+        M11_CsbModernNoteIcon(page, width, height, x, y);
+}
+
 static int m11_csb_compose_csbwin_chest(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_CSBWinLayout0232 *layout, uint8_t *pixels)
@@ -7043,6 +7054,8 @@ static int m11_csb_compose_csbwin_chest(
             memcpy(pixels + (size_t)(33 + material.destination.pixel_y + y) * 320u +
                        (size_t)material.destination.pixel_x,
                    atlas + (size_t)(material.source_y + y) * (size_t)aw + material.source_x, 16u);
+        m11_csb_note_object_icon(state, pixels, 320, 200, icon,
+            material.destination.pixel_x, 33 + material.destination.pixel_y);
     }
     return 1;
 }
@@ -7155,6 +7168,8 @@ static int m11_csb_compose_csbwin_inventory_icons(
                        (size_t)source_width + material.source_x,
                    16u);
         }
+        m11_csb_note_object_icon(state, pixels, 320, 200, object_name_index,
+            material.destination.pixel_x, 33 + material.destination.pixel_y);
     }
     return 1;
 }
@@ -7504,6 +7519,7 @@ static int m11_csb_atari_st_draw_object_description_material(
         memcpy(pixels + (size_t)(92 + y) * 320u + 111u,
                source + (size_t)(material.source_y + y) * (size_t)width + material.source_x,
                16u);
+    m11_csb_note_object_icon(state, pixels, 320, 200, icon, 111, 92);
     return m11_csb_atari_st_object_name(state, profile, thing, icon, pixels);
 }
 
@@ -84944,6 +84960,9 @@ static int m11_draw_dm_object_icon_index(const M11_GameViewState* state,
             framebuffer[fbY * framebufferWidth + fbX] = px;
         }
     }
+    if (!applyActionPalette)
+        m11_csb_note_object_icon(state, framebuffer, framebufferWidth, framebufferHeight,
+                                 iconIndex, dstX, dstY);
     /* F0036/F0038 draw the held-object atlas crop as a complete 16x16
      * opaque icon.  Keep a bounded --debug receipt here so held-hand stripes
      * can be separated into bad atlas pixels, crop selection, or destination
@@ -94020,6 +94039,11 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
             objectBitmap, sizeof(objectBitmap), pointerBitmap,
             sizeof(pointerBitmap))) {
         return;
+    }
+    if (state->sourceKind==M11_GAME_SOURCE_CSB_BOOT) {
+        uint8_t pixels[16*16];
+        for(int i=0;i<16*16;i++)pixels[i]=(i&1)?objectBitmap[i/2]&15u:objectBitmap[i/2]>>4;
+        M11_CsbModernCursorNoteObject(pixels);
     }
     if (state->presentationMode==M12_PRESENTATION_V22_MODERN &&
         M11_GameView_Dm1ModernEdition(state) && state->world.things &&

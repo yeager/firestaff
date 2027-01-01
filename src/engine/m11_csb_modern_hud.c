@@ -1,4 +1,109 @@
 #include "m11_csb_modern_hud.h"
+#include "m11_modern_icon.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+enum { ICON = 16, CLEAR = 12, NOTES = 64, PICTURES = 48 };
+
+/* Where the game last drew object icons. A note counts only while the page
+ * still shows exactly its pixels, so old notes do no harm. */
+typedef struct { int x, y; uint8_t pixels[ICON * ICON]; } IconNote;
+static IconNote notes[NOTES];
+static unsigned note_count, note_cursor;
+
+void M11_CsbModernNoteIcon(const uint8_t *page, int width, int height, int x, int y)
+{
+    unsigned i = 0;
+    if (!page || width != 320 || height != 200 || x < 0 || y < 0 ||
+        x > width - ICON || y > height - ICON) return;
+    while (i < note_count && (notes[i].x != x || notes[i].y != y)) ++i;
+    if (i == note_count) {
+        if (note_count < NOTES) ++note_count;
+        else i = note_cursor++ % NOTES;
+    }
+    notes[i].x = x;
+    notes[i].y = y;
+    for (int row = 0; row < ICON; ++row)
+        memcpy(notes[i].pixels + row * ICON, page + (y + row) * width + x, ICON);
+}
+
+/* The color bank in which the page still shows the noted pixels, or -1. Atari
+ * ST 2.1 moves its HUD to colors 16 to 31, which have a palette of their own. */
+static int note_bank(const IconNote *note, const uint8_t *page)
+{
+    const uint8_t *at = page + note->y * 320 + note->x;
+    const int bank = at[0] - note->pixels[0];
+    if (bank != 0 && bank != 16) return -1;
+    for (int i = 0; i < ICON * ICON; ++i)
+        if (at[i / ICON * 320 + i % ICON] != note->pixels[i] + bank) return -1;
+    return bank;
+}
+
+static const uint8_t *lit_picture(const uint8_t pixels[256], const uint8_t colors[256][3])
+{
+    typedef struct {
+        int ready;
+        uint8_t pixels[256], colors[256][3];
+        uint8_t rgba[M11_MODERN_ICON_SIDE * M11_MODERN_ICON_SIDE * 4];
+    } Picture;
+    static Picture *pictures[PICTURES];
+    static unsigned cursor;
+    for (unsigned i = 0; i < PICTURES; ++i) {
+        const Picture *p = pictures[i];
+        if (p && p->ready && !memcmp(p->pixels, pixels, 256) &&
+            !memcmp(p->colors, colors, sizeof(p->colors))) return p->rgba;
+    }
+    Picture **slot = &pictures[cursor++ % PICTURES];
+    if (!*slot) *slot = malloc(sizeof(**slot));
+    if (!*slot) return NULL;
+    memcpy((*slot)->pixels, pixels, 256);
+    memcpy((*slot)->colors, colors, sizeof((*slot)->colors));
+    (*slot)->ready = m11_modern_icon_draw(pixels, CLEAR, colors, (*slot)->rgba);
+    return (*slot)->ready ? (*slot)->rgba : NULL;
+}
+
+/* Cover the flat icons of an enlarged page with lit ones. Icons inside the
+ * skipped viewport stay out. Marks the source pixels it covered. */
+static void draw_icons(const uint8_t *page, const uint8_t colors[256][3],
+    int viewportX, int viewportY, int skipViewport, int scale, uint8_t *rgba,
+    uint8_t *covered)
+{
+    const int side = ICON * scale;
+    const size_t stride = (size_t)320 * (size_t)scale * 4u;
+    uint8_t upper[256][3] = {{0}};
+    memcpy(upper, colors + 16, 16 * 3);
+    for (unsigned i = 0; i < note_count; ++i) {
+        const IconNote *note = &notes[i];
+        const uint8_t (*shades)[3] = colors;
+        const uint8_t *picture;
+        const int bank = note_bank(note, page);
+        if (bank < 0) continue;
+        if (bank) shades = (const uint8_t (*)[3])upper;
+        if ((skipViewport && note->x + ICON > viewportX && note->x < viewportX + 224 &&
+             note->y + ICON > viewportY && note->y < viewportY + 136) ||
+            !(picture = lit_picture(note->pixels, shades))) continue;
+        for (int y = 0; y < side; ++y) {
+            uint8_t *to = rgba + (size_t)(note->y * scale + y) * stride +
+                (size_t)note->x * (size_t)scale * 4u;
+            for (int x = 0; x < side; ++x, to += 4) {
+                int sum[3] = {0}, alpha = 0;
+                for (int k = 0; k < 4; ++k) {
+                    const int sx = (4 * x + 2 * (k & 1) + 1) * M11_MODERN_ICON_SIDE / (4 * side);
+                    const int sy = (4 * y + 2 * (k >> 1) + 1) * M11_MODERN_ICON_SIDE / (4 * side);
+                    const uint8_t *from = picture + 4 * (sy * M11_MODERN_ICON_SIDE + sx);
+                    for (int c = 0; c < 3; ++c) sum[c] += from[c] * from[3];
+                    alpha += from[3];
+                }
+                for (int c = 0; c < 3; ++c)
+                    to[c] = (uint8_t)((sum[c] + (4 * 255 - alpha) * shades[CLEAR][c]) / (4 * 255));
+                to[3] = 255;
+            }
+        }
+        if (covered)
+            for (int y = 0; y < ICON; ++y) memset(covered + (note->y + y) * 320 + note->x, 1, ICON);
+    }
+}
 
 static int expand_palette(const uint8_t palette[256][3], uint8_t colors[256][3])
 {
@@ -12,6 +117,11 @@ static int expand_palette(const uint8_t palette[256][3], uint8_t colors[256][3])
     return 1;
 }
 
+void M11_CsbModernForgetIcons(void)
+{
+    note_count = note_cursor = 0;
+}
+
 int M11_CsbModernDrawHud(const uint8_t *indexed, const uint8_t palette[256][3],
     int viewportX, int viewportY, int skipViewport, int scale, uint8_t *rgba)
 {
@@ -19,9 +129,12 @@ int M11_CsbModernDrawHud(const uint8_t *indexed, const uint8_t palette[256][3],
      * a cache for each so neither discards the other. */
     static M11_ModernHudScaler scalers[2];
     uint8_t colors[256][3];
-    return rgba && expand_palette(palette, colors) &&
-        m11_modern_hud_draw_page(&scalers[skipViewport != 0], indexed,
-            (const uint8_t (*)[3])colors, viewportX, viewportY, skipViewport, scale, rgba);
+    if (!rgba || !expand_palette(palette, colors) ||
+        !m11_modern_hud_draw_page(&scalers[skipViewport != 0], indexed,
+            (const uint8_t (*)[3])colors, viewportX, viewportY, skipViewport, scale, rgba)) return 0;
+    draw_icons(indexed, (const uint8_t (*)[3])colors, viewportX, viewportY, skipViewport,
+               scale, rgba, NULL);
+    return 1;
 }
 
 const uint8_t *M11_CsbModernHudStrips(const uint8_t *indexed,
@@ -29,9 +142,18 @@ const uint8_t *M11_CsbModernHudStrips(const uint8_t *indexed,
     int scale)
 {
     static M11_ModernHudScaler scaler;
+    static uint8_t covered[320 * 200];
     uint8_t colors[256][3];
     if (!expand_palette(palette, colors)) return NULL;
+    /* The scaler keeps its page, so let it restore what the icons covered. */
+    if (scaler.source)
+        for (int i = 0; i < 320 * 200; ++i)
+            if (covered[i]) scaler.source[i] ^= 0xffu;
+    memset(covered, 0, sizeof(covered));
     m11_modern_hud_scaler_set_strips(&scaler, strips);
-    return m11_modern_hud_draw_page(&scaler, indexed, (const uint8_t (*)[3])colors,
-        0, viewportY, 1, scale, NULL) ? scaler.rgba : NULL;
+    if (!m11_modern_hud_draw_page(&scaler, indexed, (const uint8_t (*)[3])colors,
+            0, viewportY, 1, scale, NULL)) return NULL;
+    draw_icons(indexed, (const uint8_t (*)[3])colors, 0, viewportY, 1, scale,
+               scaler.rgba, covered);
+    return scaler.rgba;
 }

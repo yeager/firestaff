@@ -16509,7 +16509,9 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME m11_modern_hud_scaler COMMAND test_m11_modern_hud_scaler)
     add_executable(test_m11_modern_icon tests/test_m11_modern_icon.c
-        src/engine/m11_modern_icon.c src/engine/m11_modern_hud_scaler.c)
+        src/engine/m11_modern_icon.c src/engine/m11_modern_hud_scaler.c
+        src/engine/m11_csb_modern_hud.c src/engine/m11_csb_modern_cursor.c
+        src/engine/dm1_modern_soft_pixels.c)
     target_include_directories(test_m11_modern_icon PRIVATE include)
     if(UNIX)
         target_link_libraries(test_m11_modern_icon PRIVATE m)
@@ -85525,7 +85527,8 @@ endif()
 if(BUILD_TESTING AND TARGET firestaff_csb_v22_gpu AND NOT WIN32)
     add_executable(test_m11_csb_v22_present_retry
         tests/test_m11_csb_v22_present_retry.c src/engine/m11_csb_v22_present.c
-        src/engine/m11_csb_modern_cursor.c src/engine/dm1_modern_soft_pixels.c)
+        src/engine/m11_csb_modern_cursor.c src/engine/dm1_modern_soft_pixels.c
+        src/engine/m11_modern_hud_scaler.c src/engine/m11_modern_icon.c)
     if(NOT MSVC)
         target_link_libraries(test_m11_csb_v22_present_retry PRIVATE m)
     endif()

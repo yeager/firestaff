@@ -7,6 +7,9 @@
 
 enum { N = M11_MODERN_ICON_SIDE, UNIT = N / 16, PIXELS = N * N };
 
+static inline float larger(float a, float b) { return a > b ? a : b; }
+static inline float smaller(float a, float b) { return a < b ? a : b; }
+
 /* Three box blurs come close to a Gaussian. Lines repeat their last pixel. */
 static void box_line(float *line, float *copy, int step, int radius)
 {
@@ -32,8 +35,8 @@ static void blur(float *plane, int radius)
 /* Distance to the outline in icon pixels, as a rounded edge from 0 to 1. */
 static void round_edge(const float *mask, float *height)
 {
-    enum { REACH = UNIT * 8 / 5 };
-    static const int big = REACH + 1;
+    enum { REACH = UNIT * 8 / 5, BIG = REACH + 1 };
+    static const int big = BIG;
     for (int x = 0; x < N; ++x) {
         int gap = big;
         for (int y = 0; y < N; ++y) {
@@ -43,18 +46,27 @@ static void round_edge(const float *mask, float *height)
         gap = big;
         for (int y = N - 1; y >= 0; --y) {
             gap = mask[y * N + x] > 0.5f ? (gap < big ? gap + 1 : big) : 0;
-            height[y * N + x] = fminf(height[y * N + x], (float)gap);
+            if (height[y * N + x] > (float)gap) height[y * N + x] = (float)gap;
         }
     }
     for (int y = 0; y < N; ++y) {
-        float column[N];
-        memcpy(column, height + y * N, sizeof(column));
+        int squares[N + 2 * BIG];
+        for (int x = 0; x < N + 2 * BIG; ++x) {
+            const int at = x - BIG;
+            const int gap = at < 0 || at >= N ? big : (int)height[y * N + at];
+            squares[x] = gap * gap;
+        }
         for (int x = 0; x < N; ++x) {
-            float least = (float)(big * big), t;
-            for (int k = -big; k <= big; ++k)
-                if (x + k >= 0 && x + k < N)
-                    least = fminf(least, (float)(k * k) + column[x + k] * column[x + k]);
-            t = 1.0f - fminf(1.0f, sqrtf(least) / (float)REACH);
+            const int *squared = squares + x + BIG;
+            int least = *squared;
+            if (!least) continue; /* Outside, where the height is 0. */
+            for (int k = 1; k <= BIG && k * k < least; ++k) {
+                const int a = k * k + squared[-k], b = k * k + squared[k];
+                if (a < least) least = a;
+                if (b < least) least = b;
+            }
+            const float inner = sqrtf((float)least) / (float)REACH;
+            const float t = inner < 1.0f ? 1.0f - inner : 0.0f;
             height[y * N + x] = sqrtf(1.0f - t * t);
         }
     }
@@ -66,6 +78,7 @@ int m11_modern_icon_draw(const uint8_t icon[256], uint8_t background,
     static const uint8_t outline[256][3] = { {0, 0, 0}, {255, 255, 255} };
     M11_ModernHudScaler colors = {0}, edge = {0};
     uint8_t filled[256], solid[256], known[256];
+    static uint8_t display[4096]; /* Linear light to display values. */
     float linear[256];
     float *planes = malloc(7u * PIXELS * sizeof(float));
     int opaque = 0, ok = 0;
@@ -77,6 +90,9 @@ int m11_modern_icon_draw(const uint8_t icon[256], uint8_t background,
         linear[i] = powf((float)i / 255.0f, 2.2f);
     }
     if (!opaque) goto done;
+    if (!display[4095])
+        for (int i = 0; i < 4096; ++i)
+            display[i] = (uint8_t)(powf((float)i / 4095.0f, 1.0f / 2.2f) * 255.0f + 0.5f);
     /* Spread the colors outward, so that the background never mixes in. */
     for (int pass = 2; pass < 5; ++pass)
         for (int i = 0; i < 256; ++i) {
@@ -114,7 +130,7 @@ int m11_modern_icon_draw(const uint8_t icon[256], uint8_t background,
     blur(bright, UNIT / 3);
     blur(soft, UNIT / 3);
     for (int i = 0; i < PIXELS; ++i) {
-        const float weight = 1.0f / fmaxf(soft[i], 0.001f);
+        const float weight = 1.0f / larger(soft[i], 0.001f);
         for (int c = 0; c < 3; ++c) color[c][i] *= weight;
         /* Lighter parts of a drawing usually stand out from darker ones. */
         height[i] = (1.1f * height[i] + 0.5f * bright[i] * weight) * (float)UNIT;
@@ -128,16 +144,18 @@ int m11_modern_icon_draw(const uint8_t icon[256], uint8_t background,
             const float sy = (height[up] - height[down]) * 0.5f;
             const float size = 1.0f / sqrtf(sx * sx + sy * sy + 1.0f);
             /* The lamp, and the half vector between it and the viewer. */
-            const float lamp = fmaxf(0.0f, (-0.50f * sx - 0.60f * sy + 0.62f) * size);
-            const float half = fmaxf(0.0f, (-0.277f * sx - 0.333f * sy + 0.901f) * size);
-            const float most = fmaxf(color[0][i], fmaxf(color[1][i], color[2][i]));
-            const float least = fminf(color[0][i], fminf(color[1][i], color[2][i]));
+            const float lamp = larger(0.0f, (-0.50f * sx - 0.60f * sy + 0.62f) * size);
+            const float half = larger(0.0f, (-0.277f * sx - 0.333f * sy + 0.901f) * size);
+            const float most = larger(color[0][i], larger(color[1][i], color[2][i]));
+            const float least = smaller(color[0][i], smaller(color[1][i], color[2][i]));
             /* Gray things are metal or glass and shine the most. */
             const float gray = most > 0.001f ? least / most : 1.0f;
-            const float shine = powf(half, 24.0f) * (0.05f + 0.45f * gray * most);
+            const float half3 = half * half * half, half6 = half3 * half3;
+            const float half12 = half6 * half6;
+            const float shine = half12 * half12 * (0.05f + 0.45f * gray * most);
             for (int c = 0; c < 3; ++c) {
                 const float lit = color[c][i] * (0.35f + 0.95f * lamp) + shine;
-                rgba[i * 4 + c] = (uint8_t)(powf(fminf(lit, 1.0f), 1.0f / 2.2f) * 255.0f + 0.5f);
+                rgba[i * 4 + c] = display[(int)(smaller(lit, 1.0f) * 4095.0f + 0.5f)];
             }
             rgba[i * 4 + 3] = (uint8_t)(mask[i] * 255.0f + 0.5f);
         }
