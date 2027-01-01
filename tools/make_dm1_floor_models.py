@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Shape the heap of ashes for G539 and write it as a GLB.
+"""Shape two small floor things and write them as GLB files.
 
-A generated scan looked like a piece of fur, so this heap is a height field:
-two low crests like the original graphic, loose slopes, fine grains and a few
-charred crumbs. Import the result with import_dm1_weapon_glb.py and bake its
+ash-heap (G539): a generated scan looked like a piece of fur, so this heap is a
+height field with two low crests like the original graphic, loose slopes, fine
+grains and a few charred crumbs.
+lock-picks (G576): a rolled leather case with a strap, a buckle and the ends of
+four steel picks.
+
+Import the result with import_dm1_weapon_glb.py and bake its
 maps with bake_dm1_item_skin.py. Needs numpy, scipy, Pillow and trimesh.
 """
 
@@ -49,7 +53,7 @@ def height_field(rng):
     return body + lumps * np.minimum(1, 4 * (1 - reach)), edge, reach
 
 
-def build(path):
+def ash_heap():
     rng = np.random.default_rng(539)
     height, edge, reach = height_field(rng)
 
@@ -103,6 +107,104 @@ def build(path):
     bump = np.stack([-dx, dz, np.full_like(dx, 2.2)], -1)
     bump /= np.linalg.norm(bump, axis=-1, keepdims=True)
 
+    return points, normals, uv, faces, color, rough, bump
+
+
+def sweep(loops, uvs):
+    """Join equal closed loops of points, one station after the other."""
+    stations, side = len(loops), len(loops[0])
+    at = np.arange(stations * side).reshape(stations, side)
+    a, b = at[:-1], at[1:]
+    a2, b2 = np.roll(a, -1, 1), np.roll(b, -1, 1)
+    faces = np.vstack([np.stack([a, b, a2], -1).reshape(-1, 3),
+                       np.stack([a2, b, b2], -1).reshape(-1, 3)])
+    return np.vstack(loops), np.vstack(uvs), faces
+
+
+def lock_picks():
+    rng = np.random.default_rng(576)
+    parts = []
+    # The case: a sheet of leather rolled up two and a half turns along x.
+    turns = np.linspace(0, 2.5 * 2 * np.pi, 110)
+    radius = 0.045 + 0.125 * turns / turns[-1]
+    half = 0.017
+    outer, inner = radius + half, radius - half
+    ring = np.concatenate([outer, inner[::-1]])
+    angle = np.concatenate([turns, turns[::-1]]) + 2.6
+    around = np.concatenate([turns, turns[::-1]]) / turns[-1]
+    loops, uvs = [], []
+    for x in np.linspace(-0.43, 0.43, 41):
+        waist = 1 - 0.14 * np.exp(-((x + 0.08) / 0.055) ** 2) + 0.03 * np.sin(9 * x + 1)
+        flat = np.array([1.12, 0.86]) * waist
+        loops.append(np.stack([np.full_like(ring, x) + 0.012 * np.sin(angle),
+                               ring * np.sin(angle) * flat[1], ring * np.cos(angle) * flat[0]], 1))
+        uvs.append(np.stack([0.02 + 0.44 * around, np.full_like(ring, 0.5 + x)], 1))
+    points, uv, faces = sweep(loops, uvs)
+    n = len(turns)
+    first = np.arange(n - 1)
+    cap = np.vstack([np.stack([first, first + 1, 2 * n - 1 - first], 1),
+                     np.stack([first + 1, 2 * n - 2 - first, 2 * n - 1 - first], 1)])
+    faces = np.vstack([faces, cap, cap[:, ::-1] + 40 * 2 * n])
+    parts.append((points, uv, faces))
+
+    # The strap around its waist.
+    loops, uvs = [], []
+    for t in np.linspace(0, 2 * np.pi, 49):
+        out, across = np.array([0, np.sin(t) * 0.86, np.cos(t) * 1.12]), np.array([1.0, 0, 0])
+        profile = [(-0.04, 0.152), (-0.04, 0.178), (0.04, 0.178), (0.04, 0.152)]
+        loops.append(np.array([out * r + across * (w - 0.08) for w, r in profile]))
+        uvs.append(np.array([[0.52 + 0.1 * k, 0.02 + 0.4 * t / (2 * np.pi)] for k in range(4)]))
+    points, uv, faces = sweep(loops, uvs)
+    parts.append((points, uv, faces[:, ::-1]))
+
+    def steel(mesh):
+        v = np.array(mesh.vertices)
+        parts.append((v, 0.75 + 0.2 * (v[:, [0, 2]] % 1), np.array(mesh.faces)))
+
+    # The buckle on top, a frame of four bars, and the ends of the picks.
+    top = 0.160
+    for centre, size in (((-0.135, top, 0.03), (0.018, 0.022, 0.10)),
+                         ((-0.025, top, 0.03), (0.018, 0.022, 0.10)),
+                         ((-0.08, top, -0.02), (0.11, 0.022, 0.018)),
+                         ((-0.08, top, 0.08), (0.11, 0.022, 0.018)),
+                         ((-0.08, top + 0.006, 0.03), (0.11, 0.012, 0.012))):
+        bar = trimesh.creation.box(size)
+        bar.apply_translation(centre)
+        steel(bar)
+    for y, z, length, hook in ((0.05, 0.07, 0.17, 0.045), (-0.02, -0.08, 0.13, -0.04),
+                               (0.075, -0.04, 0.20, 0.035), (-0.05, 0.05, 0.10, 0.05)):
+        start, bend = np.array([0.36, y, z]), np.array([0.43 + length, y + 0.01, z])
+        tip = bend + [0.022, hook * 0.6, hook]
+        for a, b in ((start, bend), (bend, tip)):
+            steel(trimesh.creation.cylinder(radius=0.013, sections=8, segment=[a, b]))
+
+    points, uv, faces, count = [], [], [], 0
+    for v, t, f in parts:
+        points.append(v)
+        uv.append(t)
+        faces.append(f + count)
+        count += len(v)
+    points, uv, faces = np.vstack(points), np.vstack(uv), np.vstack(faces).astype(np.uint32)
+    points[:, 1] -= points[:, 1].min()
+    normals = np.array(trimesh.Trimesh(points, faces, process=False).vertex_normals)
+
+    fine, broad, creases = noise(rng, 1.5), noise(rng, 40), noise(rng, 7)
+    wear = np.clip(0.9 + 0.10 * broad + 0.07 * creases + 0.05 * fine, 0.4, 1.4)
+    color = wear[..., None] * np.array([0.33, 0.20, 0.12])
+    column = np.broadcast_to(np.arange(SIDE) / SIDE, (SIDE, SIDE))
+    row = column.T
+    strap, metal = (column > 0.5) & (row < 0.5), (column > 0.5) & (row >= 0.5)
+    color[strap] *= 0.5
+    color[metal] = (0.62 + 0.03 * broad + 0.02 * fine)[metal][:, None] * np.array([1, 0.98, 0.94])
+    rough = np.stack([np.zeros_like(row), np.where(metal, 0.35, 0.72 - 0.04 * broad),
+                      np.where(metal, 1.0, 0.0)], -1)
+    dz, dx = np.gradient(np.where(metal, 0.1, 1.0) * (0.5 * fine + 1.6 * creases))
+    bump = np.stack([-dx, dz, np.full_like(dx, 2.2)], -1)
+    bump /= np.linalg.norm(bump, axis=-1, keepdims=True)
+    return points, normals, uv, faces, color, rough, bump
+
+
+def write(path, points, normals, uv, faces, color, rough, bump):
     blocks = [points.astype("<f4").tobytes(), normals.astype("<f4").tobytes(),
               uv.astype("<f4").tobytes(), faces.astype("<u4").tobytes(),
               byte_image(color), byte_image(rough), byte_image(bump * 0.5 + 0.5)]
@@ -115,7 +217,7 @@ def build(path):
     accessors[0].update(min=points.min(0).tolist(), max=points.max(0).tolist())
     accessors.append(dict(bufferView=3, componentType=5125, count=faces.size, type="SCALAR"))
     doc = dict(
-        asset=dict(version="2.0", generator="make_dm1_ash_heap.py"), scene=0,
+        asset=dict(version="2.0", generator="make_dm1_floor_models.py"), scene=0,
         scenes=[dict(nodes=[0])], nodes=[dict(mesh=0)],
         meshes=[dict(primitives=[dict(
             attributes=dict(POSITION=0, NORMAL=1, TEXCOORD_0=2), indices=3, material=0)])],
@@ -135,5 +237,8 @@ def build(path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    models = {"ash-heap": ash_heap, "lock-picks": lock_picks}
+    parser.add_argument("model", choices=models)
     parser.add_argument("output", type=Path)
-    build(parser.parse_args().output)
+    args = parser.parse_args()
+    write(args.output, *models[args.model]())
