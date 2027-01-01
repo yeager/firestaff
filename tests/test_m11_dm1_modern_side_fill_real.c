@@ -188,6 +188,41 @@ static int beside_party(void)
     return good;
 }
 
+/* A scroll lies in the altar one lane to the left of map 0, 3 17, as a model
+ * in the scene of the band. */
+static int alcove_thing(void)
+{
+    struct DungeonThings_Compat *things=view.world.things;
+    const int scrolls=things->scrollCount,light=view.world.magic.magicalLightAmount;
+    int left=9999,right=-1,top=9999,bottom=-1,colors=0;
+    static uint8_t seen[4096];
+    memset(seen,0,sizeof(seen));
+    place(0,3,17,2);
+    view.world.magic.magicalLightAmount=99;
+    SDL_Surface *with=frame();
+    things->scrollCount=0;
+    SDL_Surface *without=frame();
+    things->scrollCount=scrolls;
+    view.world.magic.magicalLightAmount=light;
+    for(int y=0;with && without && y<with->h;y++){
+        const uint8_t *a=(const uint8_t *)with->pixels+(size_t)y*(size_t)with->pitch;
+        const uint8_t *b=(const uint8_t *)without->pixels+(size_t)y*(size_t)without->pitch;
+        for(int x=0;x<with->w;x++){
+            if(abs(a[x*4]-b[x*4])<=24)continue;
+            const int color=(a[x*4]>>4)<<8|(a[x*4+1]>>4)<<4|a[x*4+2]>>4;
+            if(!seen[color]){seen[color]=1;colors++;}
+            if(x<left)left=x;
+            if(x>right)right=x;
+            if(y<top)top=y;
+            if(y>bottom)bottom=y;
+        }
+    }
+    printf("thing in an alcove: %d colors at %d,%d to %d,%d\n",colors,left,top,right,bottom);
+    const int good=colors>=40 && right<352 && right-left>=40 && with && top>with->h/2;
+    SDL_DestroySurface(with);SDL_DestroySurface(without);
+    return good;
+}
+
 /* A model replaces the torch on the wall ahead at map 0, 4 14. It looks
  * neither like the original graphic, which stays without the carved stone,
  * nor like the bare wall on both sides of it. */
@@ -345,7 +380,7 @@ int main(void)
     backend(1);
     if(dump)view.world.magic.magicalLightAmount=99; /* Lit pictures for review. */
     const int doors=side_doors(),edges=map_edges(),beside=beside_party(),
-        torch=wall_torch(canvasX,canvasW);
+        torch=wall_torch(canvasX,canvasW),thing=alcove_thing();
     int poses=0,filled=0,failed=0,changed=0,compared=0,strict=0,at=0;
     for(int m=0;m<view.world.dungeon->header.mapCount;m++){
         const struct DungeonMapDesc_Compat *map=&view.world.dungeon->maps[m];
@@ -408,5 +443,5 @@ int main(void)
     backend(0);
     M11_Render_Shutdown();
     M11_GameView_Shutdown(&view);
-    return doors && edges && beside && torch && poses && filled==poses && !changed && !failed ? 0 : 1;
+    return doors && edges && beside && torch && thing && poses && filled==poses && !changed && !failed ? 0 : 1;
 }

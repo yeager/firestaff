@@ -1114,6 +1114,55 @@ static void lateral_fill_item(const M11_GameViewState *view,const Dm1ModernCamer
     lateral_fill_add(fill,&p);
 }
 
+/* Whether every thing in the alcove that a wall turns to the party has a
+ * model. Otherwise the side bands show the original picture of them all. */
+static int lateral_alcove_modelled(const M11_GameViewState *view,int x,int z,float focal)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    const int cell=(view->world.party.direction+2)&3;
+    int found=0;
+    if(!things)return 0;
+    unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(view->world.dungeon,things,
+        view->world.party.mapIndex,x,z);
+    for(int guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+        const int type=THING_GET_TYPE(thing);
+        Dm1ModernPrimitive p;
+        if(type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK && (int)THING_GET_CELL(thing)==cell){
+            if(!lateral_item_model(view,thing,focal,&p))return 0;
+            found=1;
+        }
+        thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+    }
+    return found;
+}
+
+/* DUNVIEW.C F0115 with C2548: a thing in an alcove has 27 of 32 parts of its
+ * size at the face of the wall ahead. That is 0.5 squares nearer than where
+ * lateral_stone_mesh gives it its own size. The shelf is at row 88 of that
+ * wall, and the horizon at line 37.1, where 0.518 squares lie between the eye
+ * and the floor. */
+static void lateral_fill_alcove(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,int x,int z,int pile,float fx,float fz,float focal,LateralFill *fill)
+{
+    /* Each thing of a pile lies in front of the one before. */
+    static const float shift[5]={0.0f,0.035f,-0.03f,0.055f,-0.05f};
+    const float out=0.52f+0.04f*(pile%5);
+    const float from=0.5f+STONE_BACK,share=27.0f/32.0f*from/(1.0f+STONE_BACK);
+    Dm1ModernPrimitive p;
+    if(!lateral_item_model(view,thing,focal,&p))return;
+    p.x=x+0.5f-out*fx-fz*shift[pile%5];
+    p.z=z+0.5f-out*fz+fx*shift[pile%5];
+    const float depth=lateral_depth(camera,fx,fz,p.x,p.z);
+    if(depth<LATERAL_STONE_NEAREST)return;
+    /* Behind the view and the panel it must not move out into a band. */
+    const float column=LATERAL_VIEW_CENTER+STONE_FOCAL*
+        ((p.z-camera->z)*fx-(p.x-camera->x)*fz)/(depth+STONE_BACK);
+    if(column>=LATERAL_CENTER_X && column<=LATERAL_CENTER_X+320)return;
+    p.width*=share;p.height*=share;
+    p.y=-0.5f+0.5f*p.height+(0.518f*STONE_FOCAL-(88.0f-37.1f)*from)/((1.0f+STONE_BACK)*focal);
+    lateral_fill_add(fill,&p);
+}
+
 /* Things in the air. F0115:5635-5900 draws the near half of D1 with the
  * bottom at line 48. Keep the size and height above the floor from there.
  * lateral_stone_mesh gives a picture its own size one square ahead, where
@@ -1266,6 +1315,27 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
                 if(!(central && lateral_fill_covered(scene,camera,0,type,raw,x,z,fx,fz)))
                     lateral_fill_item(view,camera,thing,x,z,pile[THING_GET_CELL(thing)]++,
                                       fx,fz,focal,nearest,fill);
+            }
+            thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+        }
+    }
+    for(int r=0;scene->carvedStone && r<scene->roomCount;r++){
+        const int x=scene->room[r].x,z=scene->room[r].z;
+        const int cell=(view->world.party.direction+2)&3;
+        if(scene->room[r].kind>3 || scene->room[r].face!=cell ||
+           !lateral_alcove_modelled(view,x,z,focal))continue;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
+        for(int guard=0,pile=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+            const int type=THING_GET_TYPE(thing);
+            int central=0;
+            for(unsigned n=0;n<drawnCount && !central;n++)central=drawn[n]==thing;
+            if(type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK &&
+               (int)THING_GET_CELL(thing)==cell){
+                const int raw=dm1_v1_dungeon_get_object_subtype_pc34(things,thing);
+                if(!(central && lateral_fill_covered(scene,camera,0,type,raw,
+                         x-(int)lroundf(fx),z-(int)lroundf(fz),fx,fz)))
+                    lateral_fill_alcove(view,camera,thing,x,z,pile,fx,fz,focal,fill);
+                pile++;
             }
             thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
         }
@@ -1844,13 +1914,16 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
     const int width=LATERAL_W*scale;
     int any=0;
     const int rooms=scene->roomCount>0;
-    for(int i=0;i<faces->count;i++)if(faces->face[i].key &&
-        !(scene->fittingCount && modern_fitting_kind(faces->face[i].key)))
-        any|=rooms && modern_room_kind(faces->face[i].key)?
-            M11_GameView_DrawDm1ModernAlcoveItems(view,faces->face[i].forward,
-                faces->face[i].side,faces->face[i].face,pages[i])!=0:
-            M11_GameView_DrawDm1ModernWallFace(view,faces->face[i].forward,
-            faces->face[i].side,faces->face[i].face,pages[i])!=0;
+    const float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    for(int i=0;i<faces->count;i++){
+        const SideFace *f=&faces->face[i];
+        if(!f->key || (scene->fittingCount && modern_fitting_kind(f->key)))continue;
+        if(!rooms || !modern_room_kind(f->key))
+            any|=M11_GameView_DrawDm1ModernWallFace(view,f->forward,f->side,f->face,pages[i])!=0;
+        else if(scene->carvedStone && f->face==0 && lateral_alcove_modelled(view,f->x,f->z,focal))
+            memset(pages[i],255,sizeof(pages[i]));
+        else any|=M11_GameView_DrawDm1ModernAlcoveItems(view,f->forward,f->side,f->face,pages[i])!=0;
+    }
     static uint8_t floorPages[SIDE_FLOORS][SOURCE_W*SOURCE_H];
     static Dm1ModernSideFloor floor;
     int anyFloor=0;

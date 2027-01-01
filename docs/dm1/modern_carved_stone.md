@@ -74,7 +74,8 @@ party stands on stairs and looks out, `stoneRails` puts a handrail along each
 wall of its own square, in place of G0114, G0121 and G0125. It is level where
 the flight ends and climbs or drops behind the party. Things in an alcove keep the place and size of
 F0115, so they stand in the plane of the wall. The CPU renderer shows the
-original stairs and alcoves.
+original stairs and alcoves. In the side bands, `lateral_fill_alcove` lays the
+same models on the shelf.
 
 ## Stairs, pits, doors and frames
 

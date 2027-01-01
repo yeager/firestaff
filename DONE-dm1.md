@@ -15114,3 +15114,11 @@ lightning jumps from one to the other, as in graphic 464. Looked at one and two
 squares ahead and beside the party at 32:9 on PC 3.4, one square ahead on Atari
 ST 1.2, Amiga 2.0 and 3.6, and one square ahead on FM Towns CSB, also in the dark.
 The two steps of a rebirth show in all of these DM1 editions, not only PC 3.4.
+
+## Things in alcoves beside the view in Modern
+
+At 32:9 the side bands drew things in an alcove as enlarged original pixels,
+while the same things ahead were models. `lateral_fill_alcove` now places the
+models on the shelf of every alcove that faces the party. An alcove with a thing
+that has no model keeps its picture. Looked at in the 55 views one lane to the
+side and one or two squares away of every alcove with things on PC 3.4.
