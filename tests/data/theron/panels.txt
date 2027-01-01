@@ -1,0 +1,31 @@
+# The panels beside and over the view, American edition.  Each "looks" is the
+# sum of the colours in a part of the picture; the pictures were first held
+# against the original pixel by pixel.
+skip
+wait 5
+blow 7
+looks 233 75 87 45 0x53e31a44
+blow 20
+looks 233 75 87 45 0x17ac7625
+blow 60
+looks 233 75 87 45 0x75e93596
+blow -1
+looks 233 75 87 45 0x5fd7603b
+blow -2
+looks 233 75 87 45 0x4bddcbdc
+wait 3
+point 60 15
+point 42 97
+looks 0 33 224 7 0x757eccc5
+press at 20 62
+looks 104 92 116 72 0x5daae340
+let go
+wait 2
+point 42 97
+point 216 47
+nearly 0 0
+point 243 100
+wait 2
+point 243 105
+wait 1
+reads THERON JUST GAINED A FIGHTER LEVEL!

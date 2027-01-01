@@ -13,9 +13,10 @@ and `src/engine/m11_theron_campaign.inc`.
    game's own input calls, but it knows the maps and follows a fixed route.
    The optional rooms have not been played. The same scripted player also
    plays the Japanese edition (`theron_dm1_playthrough_jp_dungeon_*`).
-2. Verify the placement of Japanese object names on the original display.
-   Its letters come from a built-in public domain font and were not compared
-   with the original's.
+2. Verify the Japanese letters. Their places were compared with the original
+   program (see DONE-theron.md), but the letters come from a built-in public
+   domain font, because the original borrows them from the console's System
+   Card. Their shapes were not compared with a console's.
 3. Verify Modern output on physical displays and GPU backends. Modern retains
    its selected output through scene and dungeon transitions. Ultrawide output
    preserves the original viewport proportions.

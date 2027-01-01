@@ -33,6 +33,22 @@ static unsigned last_tick;
 static int last_health; /* of the whole party, before the dungeon ended */
 static M11_Dm1RecoveryStore recovery; /* serviced as main_loop_m11.c does */
 static int stepped;
+/* A mouse and a clock like the main loop's, for a button held down. */
+static uint64_t clock_ms = 1000;
+static int mouse_x, mouse_y, mouse_down;
+static int read_clock(void *user, uint64_t *now) {
+    (void)user;
+    *now = clock_ms;
+    return 1;
+}
+static int read_mouse(void *user, struct M11_Dm1CurrentMouseState *out) {
+    (void)user;
+    memset(out, 0, sizeof *out);
+    out->x = mouse_x;
+    out->y = mouse_y;
+    out->buttons = (unsigned)mouse_down;
+    return 1;
+}
 static void tick(int n) {
     while (n-- > 0 && !ended) {
         M11_GameInputResult r = M11_GameView_AdvanceIdleTick(&st);
@@ -1152,6 +1168,74 @@ static int script(FILE *file) {
             where(l);
             continue;
         }
+        if (sscanf(l, "press at %d %d", &x, &y) == 2) { /* the button stays down */
+            const struct M11_Dm1CurrentMouseProvider mouse = {read_mouse, NULL};
+            const struct M11_Dm1SourceHoldClockProvider clock = {read_clock, NULL};
+            M11_GameView_TheronPointer(&st, &x, &y);
+            M11_GameView_BindDm1CurrentMouse(&st, &mouse);
+            (void)M11_GameView_BindDm1SourceHoldClock(&st, &clock);
+            mouse_x = x;
+            mouse_y = y;
+            mouse_down = 2;
+            M11_GameView_HandlePointer(&st, x, y, 1);
+            tick(1);
+            clock_ms += 500;
+            (void)M11_GameView_PollDm1SourceHoldClock(&st);
+            where(l);
+            continue;
+        }
+        if (!strcmp(l, "let go")) {
+            mouse_down = 0;
+            M11_GameView_HandlePointerButtonRelease(&st, mouse_x, mouse_y, 2);
+            tick(1);
+            continue;
+        }
+        if (sscanf(l, "blow %d", &x) == 1) { /* shows a result; the blow itself is not made */
+            st.dm1ActionResultG0513 = x;
+            st.dm1ActionIconsTick = (uint32_t)st.world.gameTick + 1u;
+            continue;
+        }
+        if (sscanf(l, "nearly %d %d", &x, &y) == 2) { /* gives a hero experience in a skill */
+            st.world.lifecycle.champions[x].skills20[y].experience = 499;
+            continue;
+        }
+        if (sscanf(l, "reads %199[^\n]", q) == 1) { /* among the messages */
+            for (ok = 0, x = 0; x < DM1_V1_MESSAGE_AREA_ROW_COUNT; x++)
+                if (strstr(st.dm1V1TextMessage.rows[x].text, q))
+                    ok = 1;
+            if (!ok) {
+                printf("no message \"%s\"\n", q);
+                return 0;
+            }
+            continue;
+        }
+        if (sscanf(l, "looks %d %d %d %d %i", &x, &y, &z, &n, &v) == 5) {
+            unsigned sum = 2166136261u; /* of the colours in a part of the picture */
+            M11_GameView_Draw(&st, fb, 320, 200);
+            for (d = y; d < y + n; d++)
+                for (int at = x; at < x + z; at++)
+                    sum = (sum ^ (fb[d * 320 + at] & 15u)) * 16777619u;
+            ok = (int)(sum & 0x7fffffffu) == v;
+            if (!ok) {
+                printf("looks %d %d %d %d 0x%x\n", x, y, z, n, sum & 0x7fffffffu);
+                return 0;
+            }
+            continue;
+        }
+        if (sscanf(l, "wall text %d", &x) == 1) { /* hangs a text beside the first room */
+            st.world.dungeon->tiles[0].squareData[3 * st.world.dungeon->maps[0].height + 4] = 0x10;
+            st.world.things->squareFirstThings[12] = (unsigned short)(0x0800 | x);
+            st.world.things->textStrings[x].next = THING_ENDOFLIST;
+            st.world.things->textStrings[x].visible = 1;
+            P.mapX = P.mapY = 3;
+            P.direction = 2;
+            tick(2);
+            continue;
+        }
+        if (sscanf(l, "hold scroll %d", &x) == 1) { /* puts a scroll in the hand */
+            (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&st, (unsigned short)(0x1c00 | x));
+            continue;
+        }
         if (!strcmp(l, "frozen") || !strcmp(l, "running")) {
             z = (int)st.world.gameTick;
             tick(5);
@@ -1159,7 +1243,7 @@ static int script(FILE *file) {
                  (*l == 'f') == M11_GameView_Dm1OriginalFrozen(&st) &&
                  !st.inventoryPanelActive && !st.dialogOverlayActive;
             where(l);
-            if (!ok) break;
+            if (!ok) return 0;
             continue;
         }
         if (sscanf(l, "shot %199s", q) == 1) {

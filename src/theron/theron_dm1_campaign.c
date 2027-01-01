@@ -1552,8 +1552,8 @@ static void build_interface(const Block* b, Graphic* set, const PictureTable* ic
             picture_free(&pic);
         }
     }
-    if (graphic_new(set, 18, 16, 9, 8u)) draw_site(b, &set[18], 0xde7, 0xde8, 0, 0);
-    if (graphic_new(set, 19, 16, 9, 8u)) draw_site(b, &set[19], 0xdef, 0xdf0, 4, 0);
+    if (graphic_new(set, 18, 16, 9, 8u)) draw_site(b, &set[18], 0xde7, 0xde8, 0, -1);
+    if (graphic_new(set, 19, 16, 9, 8u)) draw_site(b, &set[19], 0xdef, 0xdf0, 5, -1);
     panel_base(set, 20, 8u);
     graphic_box(&set[20], 24, 0, 115, 72, 1u);
     panel_base(set, 23, 8u);
@@ -1592,7 +1592,7 @@ static void build_interface(const Block* b, Graphic* set, const PictureTable* ic
         }
         picture_free(&pic);
     }
-    if (graphic_new(set, 29, 26, 26, 12u)) draw_site(b, &set[29], 0xadd, 0xad7, 0, 0);
+    if (graphic_new(set, 29, 26, 26, 12u)) draw_site(b, &set[29], 0xadd, 0xad7, -2, 0);
     {
         /* The Japanese words are taller. */
         const int tall = b->edition == THERON_DM1_EDITION_JP;
@@ -2604,6 +2604,21 @@ int theron_dm1_build_screen(const TheronDm1Disc* disc, int dungeon,
         const uint8_t* sounds = sound_table(&b);
         for (i = 0; sounds && i < SOUND_COUNT; ++i) screen->soundReach[i] = sounds[7 * i + 6];
     }
+    for (i = 0; i < 3; ++i) {
+        static const uint16_t kStars[2][3] = { { 0xd21, 0xd18, 0xd0b }, { 0xd1b, 0xd12, 0xd05 } };
+        if (!load_at(&b, low_site(&b, kStars[b.edition == THERON_DM1_EDITION_JP][i]), &pic)) continue;
+        if (pic.width <= 88 && pic.height <= 48) {
+            screen->stars[i].width = (uint8_t)pic.width;
+            screen->stars[i].height = (uint8_t)pic.height;
+            for (y = 0; y < pic.height; ++y) {
+                for (x = 0; x < pic.width; ++x) {
+                    screen->stars[i].pixels[y * 88 + x] = pic.opaque[y * pic.width + x]
+                        ? kColour[pic.pixels[y * pic.width + x] & 15u] : 0xffu;
+                }
+            }
+        }
+        picture_free(&pic);
+    }
     at = low_site(&b, b.edition == THERON_DM1_EDITION_JP ? 0x90bu : 0x911u);
     if (!load_at(&b, at, &pic)) return 0;
     memset(screen->figure, 0xff, sizeof(screen->figure));
@@ -2842,4 +2857,54 @@ int theron_dm1_jp_text(const TheronDm1JpTextPool* pool, unsigned index,
     *text = pool->bytes + offset;
     *length = n;
     return 1;
+}
+
+/* The word that follows `skip` others. */
+static int jp_words(const Block* b, size_t at, int skip, const uint8_t** text, size_t* length)
+{
+    for (; at < (size_t)kBlockSize; ++at) {
+        size_t n = 0u;
+        while (n < 40u && at + n < (size_t)kBlockSize && b->bytes[at + n]) ++n;
+        if (n >= 40u || at + n >= (size_t)kBlockSize) return 0;
+        if (!skip--) {
+            *text = b->bytes + at;
+            *length = n;
+            return n != 0u;
+        }
+        at += n;
+    }
+    return 0;
+}
+
+/* Offsets in a dungeon's block, the same in all seven.  The program uses them
+ * for spells ($D825), levels ($D1E2), the coin ($C2B7), a dead Theron ($DB90),
+ * blows ($4CD5) and the object panel ($C380, tables at $7C03 and $C5E4). */
+int theron_dm1_jp_word(const TheronDm1Disc* disc, int dungeon, TheronDm1JpWord word,
+                       const uint8_t** text, size_t* length)
+{
+    static const uint16_t at[THERON_DM1_JP_WORDS] = {
+        0x7a44, 0x7a49, 0x7a4e, 0x7a53, 0x7a5c, 0x7a75, 0x7a8a, 0x7aa9, 0x7aac, 0x7ab9,
+        0x7abc, 0x7abf, 0x7ac8, 0x9bc2, 0x4e5e, 0x45f2, 0x45f7, 0x45fe, 0x4609, 0x7c1b,
+        0x7c26, 0x7c33, 0x7c3c, 0x7c41, 0x7c4e, 0x7c51, 0x7c54, 0x7c57, 0x7c5a, 0x7c60,
+        0x7c65
+    };
+    Block b;
+    return disc && disc->edition == THERON_DM1_EDITION_JP && text && length &&
+        (unsigned)word < THERON_DM1_JP_WORDS && block_open(disc, dungeon, &b) &&
+        jp_words(&b, at[word], 0, text, length);
+}
+
+int theron_dm1_jp_action(const TheronDm1Disc* disc, int dungeon, int action,
+                         const uint8_t** text, size_t* length)
+{
+    static const uint32_t at[7] = {
+        0x1cea4, 0x1d1e6, 0x1cea4, 0x1d54c, 0x1d510, 0x1cea4, 0x1cea4
+    };
+    Block b;
+    /* The list lacks Dungeon Master's 0 (none), 35 (FLUXCAGE), 39 (WINDOW)
+     * and 43 (FUSE). */
+    if (!disc || disc->edition != THERON_DM1_EDITION_JP || !text || !length || dungeon < 0 ||
+        dungeon >= 7 || action < 1 || action == 35 || action == 39 || action > 42 ||
+        !block_open(disc, dungeon, &b)) return 0;
+    return jp_words(&b, at[dungeon], action - 1 - (action > 35) - (action > 39), text, length);
 }

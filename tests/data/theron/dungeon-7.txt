@@ -18,7 +18,7 @@ skip
 stepback
 # PAUSE on the character sheet, and the press that ends it.
 point 60 15
-point 158 47
+point 158 51
 frozen
 point 100 100
 running

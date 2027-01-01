@@ -2214,6 +2214,10 @@ msgstr "RIPOSANDO..."
 msgid "R TO WAKE"
 msgstr "R PER SVEGLIARE"
 
+#. ReDMCSB CHAMPION.C F0304. Keep the fields {champion} and {skill}.
+msgid "{champion} JUST GAINED A {skill} LEVEL!"
+msgstr "{champion} HA GUADAGNATO UN LIVELLO DA {skill}!"
+
 #. ReDMCSB SPELFAIL.C F0410. Named fields may be reordered by translators.
 msgid "{champion} NEEDS MORE PRACTICE WITH THIS {skill} SPELL."
 msgstr "{champion} HA BISOGNO DI PIÙ PRATICA CON QUESTO INCANTESIMO {skill}."

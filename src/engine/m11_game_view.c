@@ -224,11 +224,11 @@ static int m11_theron_campaign_draw_jp_scroll(const M11_GameViewState* state,
     const uint8_t* text, size_t length, unsigned char* pixels, int width,
     int height, unsigned char color);
 static int m11_theron_campaign_print_jp_message(M11_GameViewState* state, int index);
-static int m11_theron_campaign_draw_jp_message(const M11_GameViewState* state,
-    unsigned char* pixels, int width, int height, int x, int bottom);
-static int m11_theron_campaign_draw_jp_name(const M11_GameViewState* state,
-    unsigned char* pixels, int width, int height, int x, int y,
-    int clipWidth, int icon, unsigned char color);
+static int m11_theron_jp(const M11_GameViewState* state);
+static void m11_theron_campaign_say_failure(M11_GameViewState* state, int reason);
+static void m11_theron_campaign_say_coin(M11_GameViewState* state, int heads);
+static void m11_theron_campaign_say_level(M11_GameViewState* state, int hero, int skill);
+static void m11_theron_campaign_say_resurrected(M11_GameViewState* state, int hero);
 static int m11_theron_campaign_wants_tick(M11_GameViewState* state);
 static int m11_theron_campaign_sound_reach(const M11_GameViewState* state, int soundIndex);
 static int m11_theron_campaign_game_won(M11_GameViewState* state);
@@ -37215,6 +37215,7 @@ static int m11_apply_dm1_spell_failure_feedback_f0412(
     }
     sourceFeedback = dm1_spell_failureFeedback(failureReason);
     if (!sourceFeedback) return 0;
+    m11_theron_campaign_say_failure(state, failureReason);
     memset(&feedback, 0, sizeof(feedback));
     feedback.failureType = sourceFeedback->failureType;
     feedback.messageColor = sourceFeedback->messageColor;
@@ -40077,6 +40078,51 @@ static int m11_current_xp_map_difficulty(const M11_GameViewState* state) {
 }
 
 
+/* CHAMPION.C F0304: F0051, the hero's name, " JUST GAINED A ", the base skill
+ * and " LEVEL!" through F0047 in G0046's champion color. */
+static void m11_dm1_print_level_message(M11_GameViewState* state, int championIndex,
+                                        int baseSkill)
+{
+    static const unsigned char championColors[4] = {7u, 11u, 8u, 14u};
+    static const char sentence[] = "{champion} JUST GAINED A {skill} LEVEL!";
+    const char* skill;
+    const char* shown;
+    char name[16];
+    char line[DM1_V1_STRING_BUILD_BUFFER_SIZE];
+    if (!state || !m11_is_dm1_source_kind(state->sourceKind) || championIndex < 0 ||
+        championIndex >= CHAMPION_MAX_PARTY || baseSkill < 0 || baseSkill > 3) return;
+    m11_format_champion_name(state->world.party.champions[championIndex].name,
+                             name, sizeof(name));
+    skill = dm1_skill_base_name(baseSkill);
+    shown = fs_po_gettext_in_domain("dm1", sentence);
+    dm1_v1_text_set_game_time(&state->dm1V1TextMessage, (long)state->world.gameTick);
+    if (strcmp(shown, sentence) != 0 &&
+        dm1_v1_text_expand_l10n_template(shown, name, fs_po_gettext_in_domain("dm1", skill),
+                                         line, sizeof(line))) {
+        (void)dm1_v1_text_print_localized_message(&state->dm1V1TextMessage,
+            (long)state->world.gameTick, championColors[championIndex], 1, line);
+    } else {
+        const int color = championColors[championIndex];
+        dm1_v1_text_print_linefeed(&state->dm1V1TextMessage);
+        dm1_v1_text_print_message(&state->dm1V1TextMessage, color, name);
+        dm1_v1_text_print_message(&state->dm1V1TextMessage, color, " JUST GAINED A ");
+        dm1_v1_text_print_message(&state->dm1V1TextMessage, color, skill);
+        dm1_v1_text_print_message(&state->dm1V1TextMessage, color, " LEVEL!");
+    }
+    m11_theron_campaign_say_level(state, championIndex, baseSkill);
+}
+
+/* F0304 for the commands that M11 carries out itself. */
+static void m11_dm1_award_skill_experience(M11_GameViewState* state, int championIndex,
+                                           int skillIndex, int experience, int mapDifficulty)
+{
+    struct LevelUpMarker_Compat marker;
+    memset(&marker, 0, sizeof(marker));
+    if (F0884_WORLD_AwardSkillExperience_Compat(&state->world, championIndex, skillIndex,
+            experience, mapDifficulty, &marker) == 1)
+        m11_dm1_print_level_message(state, championIndex, marker.baseSkillIndex);
+}
+
 static void m11_award_magic_xp(M11_GameViewState* state,
                                int championIndex,
                                int skillIndex,
@@ -40111,6 +40157,7 @@ static void m11_award_magic_xp(M11_GameViewState* state,
             }
         }
         if (levelAfter > levelBefore && levelAfter > 0) {
+            m11_dm1_print_level_message(state, championIndex, baseIdx);
             m11_format_champion_name(
                 state->world.party.champions[championIndex].name,
                 name, sizeof(name));
@@ -40705,6 +40752,7 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                 char name[16];
                 if (champion < 0 || champion >= CHAMPION_MAX_PARTY ||
                     skill < 0 || skill >= 4) break;
+                m11_dm1_print_level_message(state, champion, skill);
                 m11_format_champion_name(state->world.party.champions[champion].name,
                                          name, sizeof(name));
                 m11_log_event(state, M11_COLOR_LIGHT_GREEN,
@@ -55526,6 +55574,7 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
         dm1_v1_text_print_message(&state->dm1V1TextMessage, color,
             fs_po_gettext_in_domain("dm1", reincarnate ?
                 " REINCARNATED." : " RESURRECTED."));
+        m11_theron_campaign_say_resurrected(state, championIndex);
     }
     m11_refresh_hash(state);
     m11_set_status(state, "MIRROR", reincarnate ? "REINCARNATED" : "RESURRECTED");
@@ -85136,6 +85185,28 @@ static int m11_build_v1_object_panel_source_material(
         snprintf(out_name, out_name_size, "%s", formatted_name);
         snprintf(out_body, out_body_size, "%s",
                  state_text[0] ? state_text : attributes);
+    } else if (type == THING_TYPE_POTION &&
+               (m11_allowed_slots_for_state_thing(state, thing) & 1u)) {
+        /* PANEL.C:1276-1294 */
+        snprintf(out_body, out_body_size, "(CONSUMABLE)");
+    }
+    {
+        /* PANEL.C:1250-1254 puts (BURNT OUT) first and 1444-1469 the weight
+         * last; F0335 starts a new line for each. */
+        char notes[128];
+        int weight = 0;
+        const int burnt = type == THING_TYPE_WEAPON && icon >= 4 && icon <= 7 &&
+            things->weapons && index < things->weaponCount &&
+            !things->weapons[index].chargeCount;
+        snprintf(notes, sizeof(notes), "%s%s%s", burnt ? "(BURNT OUT)" : "",
+                 burnt && out_body[0] ? "\n" : "", out_body);
+        if (dm1_v1_dungeon_get_object_weight_f0140_pc34(things, thing, &weight))
+            /* Theron's Quest pads the kilograms to three places. */
+            snprintf(out_body, out_body_size, "%s%sWEIGHS %*d.%d KG.", notes,
+                     notes[0] ? "\n" : "", state->theronCampaign ? 3 : 1,
+                     weight / 10, weight % 10);
+        else
+            snprintf(out_body, out_body_size, "%s", notes);
     }
     (void)raw;
     *out_icon = icon;
@@ -86109,9 +86180,9 @@ static void m11_dm1_award_throw_xp(M11_GameViewState* state,
     if (!state->world.party.champions[championIndex].present) return;
     if (experience <= 0) return;
 
-    (void)F0884_WORLD_AwardSkillExperience_Compat(
-        &state->world, championIndex, LIFECYCLE_SKILL_THROW, experience,
-        m11_current_xp_map_difficulty(state), NULL);
+    m11_dm1_award_skill_experience(
+        state, championIndex, LIFECYCLE_SKILL_THROW, experience,
+        m11_current_xp_map_difficulty(state));
 }
 
 /* F0407 reads G0497 before dispatch. Preserve the native media table
@@ -86185,9 +86256,9 @@ static void m11_award_action_xp_f0407(M11_GameViewState* state,
     /* ReDMCSB MENU.C F0407 lines 1254-1255 and 1623-1624 award the
      * G0497 action XP to the G0496 skill through F0304 after the action
      * switch, with callers adjusting experience before the common tail. */
-    (void)F0884_WORLD_AwardSkillExperience_Compat(
-        &state->world, championIndex, plan.skillIndex, plan.experienceGain,
-        mapDifficulty, NULL);
+    m11_dm1_award_skill_experience(
+        state, championIndex, plan.skillIndex, plan.experienceGain,
+        mapDifficulty);
 }
 
 static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* state,
@@ -88650,9 +88721,9 @@ static int m11_add_influence_experience(M11_GameViewState* state,
      * C14_SKILL_INFLUENCE.  Use the lifecycle F0304 wrapper so the award
      * also updates temporary XP, the Priest base skill and level-up state. */
     state->world.levelUpAntimagicModulus = state->dm1FmtownsStartupReceiptValid ? 3 : 4;
-    (void)F0884_WORLD_AwardSkillExperience_Compat(
-        &state->world, championIndex, LIFECYCLE_SKILL_INFLUENCE,
-        experience, mapDifficulty, NULL);
+    m11_dm1_award_skill_experience(
+        state, championIndex, LIFECYCLE_SKILL_INFLUENCE,
+        experience, mapDifficulty);
     return 1;
 }
 
@@ -90996,6 +91067,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                     champName)) {
                 return 0;
             }
+            m11_theron_campaign_say_coin(state, flipPlan.comesUpHeads);
             m11_log_event(state, M11_COLOR_LIGHT_CYAN,
                           "T%u: IT COMES UP %s.",
                           (unsigned int)state->world.gameTick,
@@ -94627,7 +94699,9 @@ static int m11_draw_v1_eye_panel_body(M11_GameViewState* state) {
             snprintf(state->v1ObjectDescriptionName,
                      sizeof(state->v1ObjectDescriptionName), "%s", itemName);
             snprintf(state->v1ObjectDescriptionBody,
-                     sizeof(state->v1ObjectDescriptionBody), "%s", state->inspectDetail);
+                     sizeof(state->v1ObjectDescriptionBody), "%s",
+                     state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
+                         ? state->inspectDetail : source_body);
         } else {
             state->v1ObjectDescriptionPanelActive = 0;
             state->v1ObjectDescriptionThing = THING_NONE;
@@ -94640,10 +94714,11 @@ static int m11_draw_v1_eye_panel_body(M11_GameViewState* state) {
 
         /* CSB C071 owns the native inventory surface through F0352/F0353.
          * A host dialog would intercept the next pointer command even after
-         * the eye release restored C017 on ST, Amiga or F31. */
-        if (!(state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-              (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
-               m11_csb_native_eye_vblank_profile((const CSB_V1_BootProfile *)state->csbBootProfile))))
+         * the eye release restored C017 on ST, Amiga or F31.  Dungeon Master
+         * has the whole description in its panel. */
+        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            !(m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) ||
+              m11_csb_native_eye_vblank_profile((const CSB_V1_BootProfile *)state->csbBootProfile)))
             M11_GameView_ShowDialogOverlay(state, state->inspectTitle);
         m11_set_status(state, "INSPECT", itemName);
         return 1;
@@ -96115,17 +96190,8 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
         }
         return;
     }
-    /* Japanese Theron names use letters 16 pixels wide. */
-    if (state->theronJpObjectNamesValid) {
-        unsigned short thing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
-        if (thing != THING_NONE && thing != THING_ENDOFLIST) {
-            int icon = dm1_v1_dungeon_get_object_icon_index_pc34(
-                state->world.things, thing, state->world.party.direction);
-            if (m11_theron_campaign_draw_jp_name(state, framebuffer,
-                    framebufferWidth, framebufferHeight, nameX, nameY,
-                    nameRect.w, icon, M11_COLOR_CYAN)) return;
-        }
-    }
+    /* Theron's Quest has the name above the view. */
+    if (state->theronCampaign) return;
     /* OBJECT.C F0034 owns C017's cleared source field and its M653 text
      * geometry.  A generic host font changes the name's advance and makes
      * this narrow HUD lane overlap the action surface, so absent PC34 font
@@ -105475,6 +105541,22 @@ static int m11_dm1_v1_f0342_receipt_from_loader(
         &glyph, 1, outReceipt);
 }
 
+/* TEXT2.C G2087_C6_TextCharacterWidth: six pixels a letter. */
+static void m11_draw_dm1_panel_text(unsigned char* framebuffer, int framebufferWidth,
+                                    int framebufferHeight, int x, int y, const char* text,
+                                    unsigned char color)
+{
+    while (*text) {
+        char one[5] = {0};
+        int n = 0;
+        do one[n++] = *text++;
+        while (((unsigned char)*text & 0xc0) == 0x80 && n < 4);
+        (void)m11_draw_original_font_utf8_presentation(g_activeOriginalFont, framebuffer,
+            framebufferWidth, framebufferHeight, x, y, one, color);
+        x += 6;
+    }
+}
+
 static int m11_draw_v1_inventory_object_description_panel(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -105566,7 +105648,7 @@ static int m11_draw_v1_inventory_object_description_panel(
         panelOperation->graphicIndex != (int)panel->graphicIndex ||
         panelOperation->sourceW != (int)panel->width ||
         panelOperation->sourceH != (int)panel->height ||
-        panelOperation->transparentColor != -1 ||
+        panelOperation->transparentColor != 8 /* C08_COLOR_RED */ ||
         circleOperation->graphicIndex != (int)circle->graphicIndex ||
         circleOperation->sourceW != (int)circle->width ||
         circleOperation->sourceH != (int)circle->height ||
@@ -105589,7 +105671,8 @@ static int m11_draw_v1_inventory_object_description_panel(
                                circleOperation->sourceX, circleOperation->sourceY,
                                circleOperation->sourceW, circleOperation->sourceH,
                                framebuffer, framebufferWidth, framebufferHeight,
-                               M11_VIEWPORT_X + circleX, M11_VIEWPORT_Y + circleY,
+                               M11_VIEWPORT_X + circleX + (state->theronCampaign ? 3 : 0),
+                               M11_VIEWPORT_Y + circleY + (state->theronCampaign ? 1 : 0),
                                circleOperation->transparentColor);
 
     if (state->v1ObjectDescriptionIconIndex >= 0) {
@@ -105600,6 +105683,9 @@ static int m11_draw_v1_inventory_object_description_panel(
                                             M11_VIEWPORT_Y + iconY, 0);
     }
 
+    /* The Japanese Theron's Quest writes its own notes over this. */
+    if (m11_theron_jp(state)) return 1;
+
     {
         DM1_V1_LayoutZoneRectPc34 nameRect;
         if (dm1_v1_object_description_name_rect_for_text_pc34(
@@ -105607,6 +105693,11 @@ static int m11_draw_v1_inventory_object_description_panel(
                 7, &nameRect)) {
             nameX = nameRect.x;
             nameY = nameRect.y;
+            /* PANEL.C F0342:1244-1248 sets the notes to 87, which is a baseline
+             * four lines below the letters' top.  Theron's Quest takes both
+             * its numbers for the top ($C49A). */
+            bodyY = state->theronCampaign ? 87 : 83;
+            if (state->theronCampaign) nameY += 4;
             nameW = nameRect.w;
             nameH = nameRect.h;
         } else {
@@ -105617,29 +105708,31 @@ static int m11_draw_v1_inventory_object_description_panel(
     if (nameW > 0 && nameH > 0) {
         (void)nameW;
         (void)nameH;
-        if (!m11_theron_campaign_draw_jp_name(state, framebuffer,
-                framebufferWidth, framebufferHeight, M11_VIEWPORT_X + nameX,
-                M11_VIEWPORT_Y + nameY, nameW, state->v1ObjectDescriptionIconIndex,
-                (unsigned char)nameOperation->paletteForeground))
-            M11_Font_DrawString(g_activeOriginalFont, framebuffer,
-                            framebufferWidth, framebufferHeight,
-                            M11_VIEWPORT_X + nameX, M11_VIEWPORT_Y + nameY,
-                            state->v1ObjectDescriptionName,
-                            (unsigned char)nameOperation->paletteForeground,
-                            nameOperation->paletteBackground, 1);
+        m11_draw_dm1_panel_text(framebuffer, framebufferWidth, framebufferHeight,
+                                M11_VIEWPORT_X + nameX, M11_VIEWPORT_Y + nameY,
+                                state->v1ObjectDescriptionName,
+                                (unsigned char)nameOperation->paletteForeground);
     }
 
-    memset(wrapped, 0, sizeof(wrapped));
-    lineCount = INVENTORY_Compat_WrapObjectDescriptionText(
-        state->v1ObjectDescriptionBody, &wrapped[0][0], 6u, sizeof(wrapped[0]), NULL);
-    for (i = 0; i < lineCount && i < 6u; ++i) {
-        M11_Font_DrawString(g_activeOriginalFont, framebuffer,
-                            framebufferWidth, framebufferHeight,
-                            M11_VIEWPORT_X + bodyX,
-                            M11_VIEWPORT_Y + bodyY + (int)i * 7,
-                            wrapped[i],
-                            (unsigned char)bodyOperation->paletteForeground,
-                            bodyOperation->paletteBackground, 1);
+    {
+        /* F0335 wraps every string on its own. */
+        const char* note = state->v1ObjectDescriptionBody;
+        int line = 0;
+        while (*note) {
+            char one[sizeof(state->v1ObjectDescriptionBody)];
+            const size_t length = strcspn(note, "\n");
+            memcpy(one, note, length);
+            one[length] = '\0';
+            memset(wrapped, 0, sizeof(wrapped));
+            lineCount = INVENTORY_Compat_WrapObjectDescriptionText(
+                one, &wrapped[0][0], 6u, sizeof(wrapped[0]), NULL);
+            for (i = 0; i < lineCount && i < 6u; ++i, ++line)
+                m11_draw_dm1_panel_text(framebuffer, framebufferWidth, framebufferHeight,
+                                        M11_VIEWPORT_X + bodyX,
+                                        M11_VIEWPORT_Y + bodyY + line * 7, wrapped[i],
+                                        (unsigned char)bodyOperation->paletteForeground);
+            note += length + (note[length] != '\0');
+        }
     }
     return 1;
 }
@@ -105890,7 +105983,7 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
                              panelY + 13 - (((int)food->height + 1) / 2) + theronDown),
                          M11_COLOR_DARK_GRAY);
     M11_AssetLoader_Blit(water, framebuffer, framebufferWidth, framebufferHeight,
-                         M11_VIEWPORT_X + panelX + 32,
+                         M11_VIEWPORT_X + panelX + (theronTall ? 40 : 32),
                          M11_VIEWPORT_Y + (theronTall ? 80 :
                              panelY + 36 - (((int)water->height + 1) / 2) + (theronDown ? 5 : 0)),
                          M11_COLOR_DARK_GRAY);
@@ -106785,8 +106878,13 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                 state, framebuffer, framebufferWidth, framebufferHeight)) {
             return;
         }
-        (void)m11_draw_v1_inventory_action_hand_scroll_panel(
-            state, framebuffer, framebufferWidth, framebufferHeight);
+        /* PANEL.C F0342:1472 finishes with F0339 for a scroll as well. */
+        if (m11_draw_v1_inventory_action_hand_scroll_panel(
+                state, framebuffer, framebufferWidth, framebufferHeight)) {
+            (void)m11_draw_v1_inventory_panel_arrow_or_eye(
+                state, framebuffer, framebufferWidth, framebufferHeight,
+                state->v1ScrollPanelActive);
+        }
         (void)m11_draw_v1_mouth_visual_frame(
             state, framebuffer, framebufferWidth, framebufferHeight);
         /* C017/F0355 and the source slot-box namespace above own the normal
@@ -107444,10 +107542,6 @@ static void m11_draw_v1_message_area(const M11_GameViewState* state,
      * player-facing messages are drawn. */
     m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                   messageX, messageY, messageW, messageH, M11_COLOR_BLACK);
-
-    if (m11_theron_campaign_draw_jp_message(state, framebuffer,
-            framebufferWidth, framebufferHeight, messageX, messageY + messageH))
-        return;
 
     /* M11's DM1 messageLog is host telemetry and inspect/status scaffolding,
      * not the TEXT.C state that owns C015.  Showing a filtered subset still

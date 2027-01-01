@@ -54,23 +54,30 @@ static void draw(const uint8_t rows[32], uint8_t* pixels, int width, int height,
     }
 }
 
-int theron_jp_font_draw_name(const uint8_t* name, size_t nameSize, uint8_t* pixels,
-                             int width, int height, int x, int y, int clipWidth,
-                             uint8_t color)
+int theron_jp_font_draw_text(const uint8_t* text, size_t length, uint8_t* pixels,
+                             int width, int height, int x, int y, uint8_t color)
 {
-    size_t length = 0, at;
+    size_t at;
     uint8_t rows[32];
     int left = x;
-    if (!name || !pixels || width <= 0 || height <= 0 || clipWidth <= 0) return 0;
-    while (length < nameSize && name[length]) ++length;
-    if (length == nameSize) return 0;
+    if (!text || (pixels && (width <= 0 || height <= 0))) return -1;
     for (at = 0; at < length;)
-        if (!next_glyph(name, length, &at, rows)) return 0;
-    for (at = 0; at < length && left < x + clipWidth; left += 16) {
-        (void)next_glyph(name, length, &at, rows);
-        draw(rows, pixels, width, height, left, y, 16, x + clipWidth, color);
+        if (!next_glyph(text, length, &at, rows)) return -1;
+    for (at = 0; at < length;) {
+        unsigned used = 0u;
+        int first = 0, last = 15;
+        (void)next_glyph(text, length, &at, rows);
+        for (int i = 0; i < 16; ++i) used |= (unsigned)rows[2 * i] << 8 | rows[2 * i + 1];
+        if (!used) {
+            left += 4;
+            continue;
+        }
+        while (!(used & (0x8000u >> first))) ++first;
+        while (!(used & (0x8000u >> last))) --last;
+        if (pixels) draw(rows, pixels, width, height, left - first, y, 16, width, color);
+        left += last - first + 2 > 16 ? 16 : last - first + 2;
     }
-    return 1;
+    return left - x;
 }
 
 int theron_jp_font_draw_line(const uint8_t* text, size_t length, int* cells,

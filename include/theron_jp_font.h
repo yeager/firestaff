@@ -14,10 +14,12 @@
  * leaves `rows` alone for a code that is not a character. */
 int theron_jp_font_glyph(uint8_t first, uint8_t second, uint8_t rows[32]);
 
-/* Draw a name that ends with a zero, cut off at `clipWidth`. */
-int theron_jp_font_draw_name(const uint8_t* name, size_t nameSize, uint8_t* pixels,
-                             int width, int height, int x, int y, int clipWidth,
-                             uint8_t color);
+/* Draw one line as the original does: each letter moves to the left edge of its
+ * cell and takes only its own width and one column more ($71:A1AE-$71:A207).
+ * Returns the width of the line, or -1 with nothing drawn when it is not text.
+ * `pixels` may be NULL. */
+int theron_jp_font_draw_text(const uint8_t* text, size_t length, uint8_t* pixels,
+                             int width, int height, int x, int y, uint8_t color);
 
 /* Count the characters of one line and, unless `pixels` is NULL, draw them
  * `cellSize` pixels wide and high.  Nothing is drawn when the line is not text. */

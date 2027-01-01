@@ -14855,3 +14855,15 @@ Fixed in DM1 Modern:
 
 Checks: `dm1_modern_marks` and `dm1_modern_carved_stone_gl`. The views were
 captured in software OpenGL at 1280 x 800, and six of them at 1920 x 540.
+
+## The eye's notes and new levels
+
+- The panel under the eye showed host text such as "ARMOUR  ICON 72" behind a
+  host dialog. It now tells what PANEL.C F0342:1226-1472 tells: (BURNT OUT),
+  (CONSUMABLE), the attributes and the weight, each from its own line (F0335),
+  in letters six pixels apart, with the panel's red left out. A scroll gets the
+  arrow or the eye beside it as well (F0339).
+- CHAMPION.C F0304 announces a new level, "HALK JUST GAINED A FIGHTER LEVEL!",
+  in the champion's color. Nothing was shown before. All editions of Dungeon
+  Master use the same call. It was looked at only in Theron's Quest, which
+  shares the code; Atari ST and Amiga were not looked at.

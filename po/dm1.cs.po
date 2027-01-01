@@ -2214,6 +2214,10 @@ msgstr "ODPOČÍVÁ SE..."
 msgid "R TO WAKE"
 msgstr "R PRO PROBUZENÍ"
 
+#. ReDMCSB CHAMPION.C F0304. Keep the fields {champion} and {skill}.
+msgid "{champion} JUST GAINED A {skill} LEVEL!"
+msgstr "{champion} DOSÁHL DALŠÍ ÚROVNĚ: {skill}!"
+
 #. ReDMCSB SPELFAIL.C F0410. Named fields may be reordered by translators.
 msgid "{champion} NEEDS MORE PRACTICE WITH THIS {skill} SPELL."
 msgstr "{champion} POTŘEBUJE VÍCE PRAXE S TÍMTO KÁZEM {skill}."

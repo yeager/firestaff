@@ -113,7 +113,7 @@ int dm1_v1_f0342_object_description_material_receipt_pc34(
     /* PANEL.C F0342:1140-1145 resolves C101/C504, then TEXT.C F0648
      * writes C506 and continuation C556 through M653. */
     add_operation(&receipt, DM1_V1_F0342_PANEL_BACKGROUND_PC34,
-                  20, 101, 0, 0, 144, 73, 4, 0, -1, 1140);
+                  20, 101, 0, 0, 144, 73, 4, 0, 8 /* C08_COLOR_RED */, 1140);
     add_operation(&receipt, DM1_V1_F0342_OBJECT_CIRCLE_PC34,
                   29, 504, 0, 0, 26, 26, 13, -1, 12, 1141);
     add_operation(&receipt, DM1_V1_F0342_OBJECT_NAME_PC34,

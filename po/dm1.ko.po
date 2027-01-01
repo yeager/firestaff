@@ -2214,6 +2214,10 @@ msgstr "휴식 중..."
 msgid "R TO WAKE"
 msgstr "R 로 깨우기"
 
+#. ReDMCSB CHAMPION.C F0304. Keep the fields {champion} and {skill}.
+msgid "{champion} JUST GAINED A {skill} LEVEL!"
+msgstr "{champion}의 {skill} 레벨이 올랐습니다!"
+
 #. ReDMCSB SPELFAIL.C F0410. Named fields may be reordered by translators.
 msgid "{champion} NEEDS MORE PRACTICE WITH THIS {skill} SPELL."
 msgstr "{champion}는 이 {skill} 주문에 대해 더 많은 연습이 필요합니다."

@@ -2214,6 +2214,10 @@ msgstr "DİNLENİYOR..."
 msgid "R TO WAKE"
 msgstr "UYANMAK İÇİN R"
 
+#. ReDMCSB CHAMPION.C F0304. Keep the fields {champion} and {skill}.
+msgid "{champion} JUST GAINED A {skill} LEVEL!"
+msgstr "{champion} YENİ BİR SEVİYE KAZANDI: {skill}!"
+
 #. ReDMCSB SPELFAIL.C F0410. Named fields may be reordered by translators.
 msgid "{champion} NEEDS MORE PRACTICE WITH THIS {skill} SPELL."
 msgstr "{champion}'NİN BU {skill} BÜYÜSÜYLE DAHA FAZLA PRATİK GEREKTİRMESİ GEREKİR."

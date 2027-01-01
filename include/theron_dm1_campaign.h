@@ -60,6 +60,25 @@ int theron_dm1_jp_text_pool(const TheronDm1Disc* disc, int dungeon,
 int theron_dm1_jp_text(const TheronDm1JpTextPool* pool, unsigned index,
                        const uint8_t** text, size_t* length);
 
+/* The Japanese program's own words (CP932), borrowed from the disc.  The
+ * action names follow Dungeon Master's action numbers. */
+typedef enum {
+    THERON_DM1_JP_FIGHTER, THERON_DM1_JP_NINJA, THERON_DM1_JP_PRIEST, THERON_DM1_JP_WIZARD,
+    THERON_DM1_JP_NEEDS_PRACTICE, THERON_DM1_JP_MEANINGLESS, THERON_DM1_JP_NEEDS_FLASK,
+    THERON_DM1_JP_OF, THERON_DM1_JP_LEVEL_GAINED, THERON_DM1_JP_HEADS, THERON_DM1_JP_TAILS,
+    THERON_DM1_JP_CANNOT_REACH, THERON_DM1_JP_NO_AMMUNITION,
+    THERON_DM1_JP_THERON_IS_DEAD, THERON_DM1_JP_RESURRECTED,
+    THERON_DM1_JP_EDIBLE, THERON_DM1_JP_POISONED, THERON_DM1_JP_BROKEN, THERON_DM1_JP_CURSED,
+    THERON_DM1_JP_EMPTY, THERON_DM1_JP_ALMOST_EMPTY, THERON_DM1_JP_ALMOST_FULL,
+    THERON_DM1_JP_FULL, THERON_DM1_JP_FACING, THERON_DM1_JP_NORTH, THERON_DM1_JP_EAST,
+    THERON_DM1_JP_SOUTH, THERON_DM1_JP_WEST, THERON_DM1_JP_WEIGHT, THERON_DM1_JP_KILOGRAMS,
+    THERON_DM1_JP_BURNT_OUT, THERON_DM1_JP_WORDS
+} TheronDm1JpWord;
+int theron_dm1_jp_word(const TheronDm1Disc* disc, int dungeon, TheronDm1JpWord word,
+                       const uint8_t** text, size_t* length);
+int theron_dm1_jp_action(const TheronDm1Disc* disc, int dungeon, int action,
+                         const uint8_t** text, size_t* length);
+
 /* What the original's screen has and Dungeon Master's does not: its palette
  * for the six light levels and for switched-off panels, in the engine's
  * colour numbers, and the party figure seen from above, facing up.  Figure
@@ -107,6 +126,9 @@ typedef struct {
     /* How many squares away, counted along both axes, each of the program's
      * sounds is no longer heard; 0 when unknown. */
     uint8_t soundReach[THERON_DM1_SOUNDS];
+    /* The star behind a blow's damage: up to 15, up to 40 and more.  0xff is
+     * transparent. */
+    struct { uint8_t width, height, pixels[88 * 48]; } stars[3];
 } TheronDm1Screen;
 
 /* Where and how a spell in flight or an explosion is drawn. */

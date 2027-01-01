@@ -291,7 +291,8 @@ int main(void)
         !state.v1ObjectDescriptionPanelActive ||
         state.v1ObjectDescriptionThing != thing ||
         !state.v1ObjectDescriptionSourceMaterialValid ||
-        !M11_GameView_IsDialogOverlayActive(&state)) {
+        /* The panel holds the whole description; no host dialog covers it. */
+        M11_GameView_IsDialogOverlayActive(&state)) {
         fprintf(stderr, "real C546 eye route did not admit original object panel\n");
         M11_GameView_Shutdown(&state);
         return 1;
@@ -303,13 +304,8 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return 1;
     }
-    if (!M11_GameView_DismissDialogOverlay(&state)) {
-        fprintf(stderr, "real C546 object-description overlay did not dismiss\n");
-        M11_GameView_Shutdown(&state);
-        return 1;
-    }
-    /* PANEL.C F0353 is owned by current LEFT-up/C254, not dismissal of
-     * Firestaff's description overlay. Release before testing F0702 pixels. */
+    /* PANEL.C F0353 is owned by current LEFT-up/C254, not by
+     * any host dialog. Release before testing F0702 pixels. */
     dm1_test_current_mouse(&state,20,54,0);
     if(dm1_test_release_pointer(&state,20,54,DM1_V1_MOUSE_MASK_LEFT_PC34,0)==M11_GAME_INPUT_IGNORED ||
        state.v1EyePressActive || state.dm1SourcePointerHidden || state.dm1IgnoreMouseMovements) {

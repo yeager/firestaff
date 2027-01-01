@@ -73,19 +73,26 @@ int main(void)
             {
                 uint8_t pixels[32*16], rows[32];
                 memset(pixels,0,sizeof pixels);
-                assert(theron_jp_font_draw_name(art+namesAt+at,end-at+1u,pixels,32,16,0,0,32,7));
+                assert(theron_jp_font_draw_text(art+namesAt+at,end-at,pixels,32,16,0,0,7)>=0);
                 if(end>at) {
                     uint8_t first=art[namesAt+at];
                     uint8_t second=(first&0x80u)?art[namesAt+at+1u]:0u;
                     assert(theron_jp_font_glyph(first,second,rows));
+                    /* A letter starts at its first used column. */
+                    int left=16,right=-1;
                     for(int y=0;y<16;y++) for(int x=0;x<16;x++)
-                        assert(pixels[y*32+x]==((rows[y*2+x/8]&(0x80u>>(x&7)))?7:0));
+                        if(rows[y*2+x/8]&(0x80u>>(x&7))) {
+                            if(x<left) left=x;
+                            if(x>right) right=x;
+                        }
+                    for(int y=0;y<16;y++) for(int x=left;x<=right;x++)
+                        assert(pixels[y*32+x-left]==((rows[y*2+x/8]&(0x80u>>(x&7)))?7:0));
                 }
                 /* Invalid trailing lead must leave the entire image unchanged. */
                 uint8_t bad[]={0x82,0};
                 memset(pixels,0x55,sizeof pixels);
-                assert(!theron_jp_font_draw_name(bad,sizeof bad,
-                    pixels,32,16,0,0,32,7));
+                assert(theron_jp_font_draw_text(bad,sizeof bad,
+                    pixels,32,16,0,0,7)==-1);
                 for(size_t k=0;k<sizeof pixels;k++) assert(pixels[k]==0x55);
             }
             at=end+1u;

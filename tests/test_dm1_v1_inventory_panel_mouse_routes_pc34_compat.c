@@ -941,18 +941,18 @@ static void test_inventory_mouth_eye_routes_runtime(void) {
               "object-description state records the source weapon name");
     ASSERT_CONTAINS(state.inspectTitle, "WEAPON: STAFF OF CLAWS",
                     "eye object-description title records weapon family and name");
-    ASSERT_CONTAINS(state.v1ObjectDescriptionBody, "WEAPON",
-                    "object-description body records weapon type detail");
+    ASSERT_CONTAINS(state.v1ObjectDescriptionBody, "WEIGHS ",
+                    "object-description body ends with the weight (PANEL.C F0342:1444)");
     ASSERT_CONTAINS(state.v1ObjectDescriptionBody, "CURSED",
                     "object-description body records source cursed flag");
     ASSERT_CONTAINS(state.v1ObjectDescriptionBody, "POISONED",
                     "object-description body records source poisoned flag");
     ASSERT_CONTAINS(state.v1ObjectDescriptionBody, "BROKEN",
                     "object-description body records source broken flag");
-    ASSERT_CONTAINS(state.v1ObjectDescriptionBody, "CHARGE 7",
-                    "object-description body records source weapon charge count");
-    ASSERT_EQ(M11_GameView_DismissDialogOverlay(&state), 1,
-              "dismiss weapon eye overlay before the scroll eye route");
+    ASSERT_EQ(strstr(state.v1ObjectDescriptionBody, "CHARGE") == NULL, 1,
+              "the original tells no charges");
+    ASSERT_EQ(M11_GameView_IsDialogOverlayActive(&state), 0,
+              "no host dialog over the weapon eye overlay");
 
     /* ReDMCSB PANEL.C F0352 lines 1182-1191 uses the inventory
      * champion's F0303 Priest level when deciding whether to prefix a
@@ -985,8 +985,8 @@ static void test_inventory_mouth_eye_routes_runtime(void) {
                     "low-Priest potion eye detail records potion panel");
     ASSERT_CONTAINS(state.inspectDetail, "PANEL ROS POTION",
                     "low-Priest potion eye detail uses plain panel text");
-    ASSERT_EQ(M11_GameView_DismissDialogOverlay(&state), 1,
-              "dismiss low-Priest potion eye overlay");
+    ASSERT_EQ(M11_GameView_IsDialogOverlayActive(&state), 0,
+              "no host dialog over the low-Priest potion eye overlay");
 
     state.v1ObjectDescriptionPanelActive = 0;
     state.v1ObjectDescriptionThing = THING_NONE;
@@ -1006,8 +1006,8 @@ static void test_inventory_mouth_eye_routes_runtime(void) {
                     "high-Priest potion eye title records F0352 power prefix");
     ASSERT_CONTAINS(state.inspectDetail, "PANEL a ROS POTION",
                     "high-Priest potion eye detail records prefixed panel text");
-    ASSERT_EQ(M11_GameView_DismissDialogOverlay(&state), 1,
-              "dismiss high-Priest potion eye overlay before the scroll eye route");
+    ASSERT_EQ(M11_GameView_IsDialogOverlayActive(&state), 0,
+              "no host dialog over the high-Priest potion eye overlay");
 
     /* Eye-clicking a scroll follows the PANEL.C F0352 -> F0342 scroll-text
      * route instead of the generic object-description route.  Keep stale

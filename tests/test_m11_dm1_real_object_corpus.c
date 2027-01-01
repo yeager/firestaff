@@ -395,7 +395,7 @@ static int check_type(M11_GameViewState *state, int thingType,
                                              * F0341 and TEXT2.C F0644 give raster top
                                              * 86-((7*n-2)/2)+6-4. Do not reuse the
                                              * renderer's legacy baseline as the oracle. */
-                                            int dx = 163 - length * 3 + character * 6 + x;
+                                            int dx = 163 - (length * 6 - 1) / 2 + character * 6 + x; /* F0645 */
                                             int dy = 33 + 86 - ((7 * layout.lineCount - 2) / 2) + 6 - 4 + line * 7 + y;
                                             if (dx >= 0 && dx < 320 && dy >= 0 && dy < 200)
                                                 expected[dy * 320 + dx] = 15;
@@ -409,7 +409,9 @@ static int check_type(M11_GameViewState *state, int thingType,
                                 }
                             }
                             for (int py = 0; py < 73; ++py) for (int px = 0; px < 144; ++px)
-                                if (expected[(85 + py) * 320 + 80 + px] != framebuffer[(85 + py) * 320 + 80 + px])
+                                /* F0339's eye lies at (83,57), 16 by 9. */
+                                if (!(px >= 3 && px < 19 && py >= 5 && py < 14) &&
+                                    expected[(85 + py) * 320 + 80 + px] != framebuffer[(85 + py) * 320 + 80 + px])
                                     scrollOk = 0;
                             if (inkPixels == 0) scrollOk = 0;
                         }

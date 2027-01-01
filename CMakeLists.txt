@@ -82541,6 +82541,16 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_dm1_theme_plate PROPERTIES
         LABELS "theron;runtime;real_data" SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "SAVE=${CMAKE_CURRENT_BINARY_DIR}/theron_theme_plate.bram")
+    add_test(NAME theron_dm1_panels COMMAND test_theron_dm1_playthrough --new
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/panels.txt")
+    add_test(NAME theron_dm1_panels_jp COMMAND test_theron_dm1_playthrough --jp --new
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/panels-jp.txt")
+    set_tests_properties(theron_dm1_panels theron_dm1_panels_jp PROPERTIES
+        LABELS "theron;input;runtime;real_data" SKIP_RETURN_CODE 77 TIMEOUT 120)
+    set_property(TEST theron_dm1_panels PROPERTY ENVIRONMENT
+        "SAVE=${CMAKE_CURRENT_BINARY_DIR}/theron_panels.bram")
+    set_property(TEST theron_dm1_panels_jp PROPERTY ENVIRONMENT
+        "SAVE=${CMAKE_CURRENT_BINARY_DIR}/theron_panels_jp.bram")
     # One campaign per edition: each dungeon starts from the save the one before
     # it wrote.
     foreach(FIRESTAFF_THERON_EDITION "" jp_)

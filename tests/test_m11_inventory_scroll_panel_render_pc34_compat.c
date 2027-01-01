@@ -95,6 +95,7 @@ static int framebuffer_matches_open_scroll_panel_pixels(
     const M11_AssetSlot* panel;
     int viewportX = 0, viewportY = 0, viewportW = 0, viewportH = 0;
     int panelX = 0, panelY = 0, panelW = 0, panelH = 0;
+    int ax = 0, ay = 0, aw = 0, ah = 0;
     int matched = 0;
     int x, y;
 
@@ -113,11 +114,15 @@ static int framebuffer_matches_open_scroll_panel_pixels(
         return 0;
     }
 
+    /* F0342 ends with F0339's arrow or eye over this panel too. */
+    (void)M11_GameView_GetV1ArrowOrEyeZone(&ax, &ay, &aw, &ah);
     for (y = 0; y < panelH; ++y) {
         for (x = 0; x < panelW; ++x) {
             unsigned char want = panel->pixels[y * (int)panel->width + x];
             unsigned char got;
             if (want == 8 || point_is_in_scroll_text_band(y)) continue;
+            if (panelX + x >= ax && panelX + x < ax + aw &&
+                panelY + y >= ay && panelY + y < ay + ah) continue;
             got = framebuffer[(viewportY + panelY + y) * 320 + (viewportX + panelX + x)];
             if (got != want) return 0;
             matched++;

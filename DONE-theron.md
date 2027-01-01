@@ -1,5 +1,33 @@
 ## 2026-12-30 — Native input and scene ownership
 
+## 2027-01-01 — the Japanese edition in Japanese, and the panels
+
+Each page below was held against the original program in the development-only
+reference player, which has no display and no System Card letters of its own.
+
+- The Japanese edition shows its own words, read from the disc, for actions,
+  results of a blow, messages, object names, notes under the eye, scrolls and
+  wall texts. Before, most of these were English or drawn with letters that had
+  been squeezed. Letters take their own width as at $71:A1AE-$71:A207; scrolls
+  and wall texts have cells of 16 pixels. Messages wider than the screen are
+  shown in parts; the original only leaves their end to be read.
+- Wall texts are dark with a light edge and lie in the panel. They were white.
+- Pause and sleep, scrolls, wall texts, food and water, the action list and
+  the results of a blow have no differing pixel, apart from the value of bars
+  and the load, and a few pixels at a lower corner of a scroll.
+- Both editions: the star behind a blow has the original's three sizes (up to
+  15, up to 40 and more) and its place, and the name of the object in hand
+  stands above the view.
+- The panel under the eye tells the real notes and the weight. It said
+  "ARMOUR  ICON 72" and the like. The American page is identical.
+- A new level is announced ("THERON JUST GAINED A FIGHTER LEVEL!").
+- `theron_dm1_panels` and `theron_dm1_panels_jp` keep the sums of these
+  pictures. They put results, experience and a scroll in place directly, so
+  they check what is drawn, not that a player gets there.
+- A failing `frozen` or `running` line in a playthrough script ended the script
+  without failing the test. It fails now. It showed that the Japanese script had
+  pressed beside PAUSE; it now presses the button in both editions.
+
 ## 2026-12-31 — PAUSE and sleep as in the original
 
 - PAUSE on the character sheet opened Dungeon Master's save box, which was not

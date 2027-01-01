@@ -42,12 +42,20 @@ int main(void) {
           ink(0xa0, 0x40) < 0 && ink(0x99, 0x40) < 0 && ink(0xff, 0x40) < 0, "not a character");
     /* Drawing stays inside its box, and broken text draws nothing. */
     memset(pixels, 0, sizeof pixels);
-    check(theron_jp_font_draw_name(name, sizeof name, pixels, 64, 20, 2, 2, 40, 7), "name");
+    check(theron_jp_font_draw_text(name, 6, pixels, 64, 20, 2, 2, 7) > 20, "name");
     for (int i = 0; i < 64 * 20; ++i)
-        if (pixels[i] && (i % 64 < 2 || i % 64 >= 42 || i / 64 < 2 || i / 64 >= 18)) outside++;
-    check(!outside && memchr(pixels, 7, sizeof pixels), "clipped name");
+        if (pixels[i] && (i % 64 < 2 || i / 64 < 2 || i / 64 >= 18)) outside++;
+    check(!outside && memchr(pixels, 7, sizeof pixels), "place of the name");
+    check(theron_jp_font_draw_text(name, 6, NULL, 0, 0, 0, 0, 7) ==
+              theron_jp_font_draw_text(name, 6, pixels, 64, 20, 50, 10, 7), "width of a cut name");
+    /* Letters take their own width and one column, a blank takes four. */
+    check(theron_jp_font_draw_text((const uint8_t*)"A", 1, NULL, 0, 0, 0, 0, 7) <= 16 &&
+          theron_jp_font_draw_text((const uint8_t*)"I", 1, NULL, 0, 0, 0, 0, 7) <
+              theron_jp_font_draw_text((const uint8_t*)"W", 1, NULL, 0, 0, 0, 0, 7) &&
+          theron_jp_font_draw_text((const uint8_t*)" ", 1, NULL, 0, 0, 0, 0, 7) == 4,
+          "letter widths");
     memset(pixels, 0, sizeof pixels);
-    check(!theron_jp_font_draw_name(name, 6, pixels, 64, 20, 2, 2, 40, 7) &&
+    check(theron_jp_font_draw_text(name, 5, pixels, 64, 20, 2, 2, 7) == -1 &&
           !theron_jp_font_draw_line(name, 5, &cells, pixels, 64, 20, 0, 0, 16, 7) &&
           !memchr(pixels, 7, sizeof pixels), "broken text");
     check(theron_jp_font_draw_line(name, 6, &cells, NULL, 0, 0, 0, 0, 16, 7) && cells == 3 &&

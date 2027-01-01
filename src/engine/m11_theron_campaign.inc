@@ -36,8 +36,10 @@ typedef struct {
     TheronDm1Disc disc;
     TheronDm1JpTextPool jpTextPool;
     int jpTextDungeon;
-    uint8_t jpMessageRows[2][29];
-    unsigned jpMessageCount;
+    /* The last message of the Japanese edition; it has one line for them. */
+    uint8_t jpMessage[128];
+    size_t jpMessageLength;
+    unsigned char jpMessageColour;
     uint32_t jpMessageTick;
     int jpMessageDungeon;
     TheronDm1Shell* shell;
@@ -76,6 +78,8 @@ static M11_TheronCampaign* m11_theron_campaign(const M11_GameViewState* state)
     return state ? (M11_TheronCampaign*)state->theronCampaign : NULL;
 }
 
+static void m11_theron_jp_say(M11_GameViewState* state, unsigned char colour, int hero,
+                              int first, int second, int third);
 static void m11_theron_campaign_play(M11_GameViewState* state,
                                      M11_TheronCampaign* c, int track, int loop);
 
@@ -720,6 +724,7 @@ static int m11_theron_campaign_game_won(M11_GameViewState* state)
     dm1_v1_text_print_linefeed(&state->dm1V1TextMessage);
     dm1_v1_text_print_message(&state->dm1V1TextMessage, 15,
                               "GO AWAY AND RESURRECT THERON");
+    m11_theron_jp_say(state, M11_COLOR_CYAN, -1, THERON_DM1_JP_THERON_IS_DEAD, -1, -1);
     return 1;
 }
 
@@ -837,20 +842,10 @@ int M11_GameView_TheronCampaignActive(const M11_GameViewState* state)
     return m11_theron_campaign(state) != NULL;
 }
 
-static int m11_theron_campaign_draw_jp_name(const M11_GameViewState* state,
-    unsigned char* pixels, int width, int height, int x, int y,
-    int clipWidth, int icon, unsigned char color)
+static int m11_theron_jp(const M11_GameViewState* state)
 {
     const M11_TheronCampaign* c = m11_theron_campaign(state);
-    if (!c || !state->theronJpObjectNamesValid || icon < 0 || icon >= 199)
-        return 0;
-    const uint8_t* name = state->theronJpObjectNames[icon];
-    /* ASCII-only names retain the existing font path. */
-    size_t i = 0u;
-    while (i < 64u && name[i] && !(name[i] & 0x80u)) ++i;
-    if (i == 64u || !name[i]) return 0;
-    return theron_jp_font_draw_name(name, 64u,
-        pixels, width, height, x, y - 10, clipWidth, color);
+    return c && c->phase == M11_THERON_PHASE_DUNGEON && c->disc.edition == THERON_DM1_EDITION_JP;
 }
 
 /* The native JP text pool is borrowed from the original disc. */
@@ -909,25 +904,23 @@ static int m11_theron_campaign_draw_jp_wall_text(const M11_GameViewState* state,
     M11_TheronCampaign* c = m11_theron_campaign(state);
     const uint8_t* text;
     size_t length, starts[4], ends[4];
-    int cells[4], lines, maxCells, cellSize;
+    int cells[4], lines, maxCells;
     if (!pixels || !m11_theron_campaign_jp_text(state, index, &text, &length) ||
         !m11_theron_campaign_jp_lines(c, text, length, starts, ends, cells,
                                       &lines, &maxCells)) return 0;
-    cellSize = 224 / maxCells;
-    if (cellSize > 16) cellSize = 16;
-    if (cellSize < 8 ||
+    if (maxCells > 14 ||
         !m11_restore_dm1_f0107_inscription_wall_patch(state, pixels, width, height))
         return 0;
-    /* The PC M648 slot is transparent in JP conversions. The
-     * letters have no color, so use the host's white text palette index. */
-    for (int line = 0; line < lines; ++line) {
-        int n = 0;
-        int x = M11_VIEWPORT_X + 112 - cells[line] * cellSize / 2;
-        int y = M11_VIEWPORT_Y + 64 - lines * 8 + line * 16;
-        (void)m11_theron_campaign_jp_line(c, text + starts[line],
-            ends[line] - starts[line], &n, pixels, width, height,
-            x, y, cellSize, M11_COLOR_WHITE);
-    }
+    /* Dark letters with a light edge below and to the right, lines 17 apart. */
+    for (int pass = 1; pass >= 0; --pass)
+        for (int line = 0; line < lines; ++line) {
+            int n = 0;
+            (void)m11_theron_campaign_jp_line(c, text + starts[line],
+                ends[line] - starts[line], &n, pixels, width, height,
+                M11_VIEWPORT_X + 111 - 8 * cells[line] + pass,
+                M11_VIEWPORT_Y + 64 - 17 * lines / 2 + 17 * line + pass, 16,
+                pass ? M11_COLOR_WHITE : 12u);
+        }
     return 1;
 }
 
@@ -962,79 +955,102 @@ static int m11_theron_campaign_draw_jp_scroll(const M11_GameViewState* state,
     size_t starts[4], ends[4];
     int cells[4], lines, maxCells;
     if (!m11_theron_campaign_jp_lines(c, text, length, starts, ends, cells,
-                                     &lines, &maxCells) || maxCells > 10) return 0;
-    int size = 87 / maxCells;
-    if (size > 16) size = 16;
+                                     &lines, &maxCells) || maxCells > 7) return 0;
+    /* Lines 18 apart about (160,127) on the screen; the page is drawn 15
+     * lines higher.  The original's longest scrolls are three lines of seven. */
     for (int line = 0; line < lines; ++line) {
         int n = 0;
-        int x = M11_VIEWPORT_X + 163 - cells[line] * size / 2;
-        int y = M11_VIEWPORT_Y + 86 - lines * size / 2 + line * size;
         (void)m11_theron_campaign_jp_line(c, text + starts[line],
             ends[line] - starts[line], &n, pixels, width, height,
-            x, y, size, color);
+            160 - 8 * cells[line], 112 - 9 * (lines - 1) + 18 * line, 16, color);
     }
     return 1;
 }
 
-/* Preserve the most recent two rows of native source text. The PC text
- * manager cannot represent the JP glyphs or their 16-pixel advance. */
+/* --- Messages of the Japanese edition ($5DEF) ------------------------- */
+
+static void m11_theron_jp_begin(M11_TheronCampaign* c, const M11_GameViewState* state,
+                                unsigned char colour)
+{
+    c->jpMessageLength = 0u;
+    c->jpMessageColour = colour;
+    c->jpMessageTick = (uint32_t)state->world.gameTick;
+    c->jpMessageDungeon = c->dungeon;
+}
+
+static void m11_theron_jp_add(M11_TheronCampaign* c, const uint8_t* text, size_t length)
+{
+    if (length > sizeof(c->jpMessage) - c->jpMessageLength) return;
+    memcpy(c->jpMessage + c->jpMessageLength, text, length);
+    c->jpMessageLength += length;
+}
+
+/* A hero's name (unless -1) and up to three of the program's words. */
+static void m11_theron_jp_say(M11_GameViewState* state, unsigned char colour, int hero,
+                              int first, int second, int third)
+{
+    M11_TheronCampaign* c = m11_theron_campaign(state);
+    const int words[3] = { first, second, third };
+    const uint8_t* text;
+    size_t length;
+    int i;
+    if (!m11_theron_jp(state)) return;
+    m11_theron_jp_begin(c, state, colour);
+    if (hero >= 0 && hero < CHAMPION_MAX_PARTY) {
+        char name[16];
+        m11_format_champion_name(state->world.party.champions[hero].name, name, sizeof(name));
+        m11_theron_jp_add(c, (const uint8_t*)name, strlen(name));
+    }
+    for (i = 0; i < 3; ++i)
+        if (words[i] >= 0 && theron_dm1_jp_word(&c->disc, c->dungeon, (TheronDm1JpWord)words[i],
+                                               &text, &length))
+            m11_theron_jp_add(c, text, length);
+}
+
+/* $D825: only the reason, without the hero's name. */
+static void m11_theron_campaign_say_failure(M11_GameViewState* state, int reason)
+{
+    m11_theron_jp_say(state, M11_COLOR_CYAN, -1,
+        reason == SPELL_FAILURE_NEEDS_MORE_PRACTICE ? THERON_DM1_JP_NEEDS_PRACTICE
+        : reason == SPELL_FAILURE_NEEDS_FLASK_IN_HAND ? THERON_DM1_JP_NEEDS_FLASK
+        : THERON_DM1_JP_MEANINGLESS, -1, -1);
+}
+
+/* $C2B7: one letter, for heads or tails. */
+static void m11_theron_campaign_say_coin(M11_GameViewState* state, int heads)
+{
+    m11_theron_jp_say(state, M11_COLOR_CYAN, -1,
+                      heads ? THERON_DM1_JP_HEADS : THERON_DM1_JP_TAILS, -1, -1);
+}
+
+/* $D1E2 */
+static void m11_theron_campaign_say_level(M11_GameViewState* state, int hero, int skill)
+{
+    m11_theron_jp_say(state, (unsigned char)DM1_ChampionColor[hero], hero, THERON_DM1_JP_OF,
+                      THERON_DM1_JP_FIGHTER + skill, THERON_DM1_JP_LEVEL_GAINED);
+}
+
+/* $CE2E */
+static void m11_theron_campaign_say_resurrected(M11_GameViewState* state, int hero)
+{
+    m11_theron_jp_say(state, (unsigned char)DM1_ChampionColor[hero], hero,
+                      THERON_DM1_JP_RESURRECTED, -1, -1);
+}
+
+/* A text of the dungeon ($C4DD). */
 static int m11_theron_campaign_print_jp_message(M11_GameViewState* state, int index)
 {
     M11_TheronCampaign* c = m11_theron_campaign(state);
     const uint8_t* text;
     size_t length;
-    uint8_t rows[2][29] = {{0}};
-    unsigned count = 0, cells = 0, bytes = 0;
     if (!state || !state->world.things || !state->world.things->textStrings ||
         index < 0 || index >= state->world.things->textStringCount ||
         !state->world.things->textStrings[index].visible ||
         !m11_theron_campaign_jp_text(state, index, &text, &length)) return 0;
-    for (size_t p = 0u; p < length;) {
-        uint8_t first = text[p++], second = 0, glyph[2], n = 1, bitmap[32];
-        if (first == '\n') {
-            if (cells) ++count;
-            cells = bytes = 0;
-            continue;
-        }
-        glyph[0] = first;
-        if (first & 0x80u) {
-            if (p >= length) return 0;
-            second = text[p++]; glyph[1] = second; n = 2;
-        }
-        if (!theron_jp_font_glyph(first, second, bitmap))
-            return 0;
-        if (!cells) {
-            if (count == 2) { memcpy(rows[0], rows[1], 29); count = 1; }
-            memset(rows[count], 0, 29);
-        }
-        memcpy(rows[count] + bytes, glyph, n);
-        bytes += n;
-        if (++cells == 14) { ++count; cells = bytes = 0; }
-    }
-    if (cells) ++count;
-    if (!count) return 0;
-    memcpy(c->jpMessageRows, rows, sizeof rows);
-    c->jpMessageCount = count;
-    c->jpMessageTick = (uint32_t)state->world.gameTick;
-    c->jpMessageDungeon = c->dungeon;
-    return 1;
-}
-
-static int m11_theron_campaign_draw_jp_message(const M11_GameViewState* state,
-    unsigned char* pixels, int width, int height, int x, int bottom)
-{
-    M11_TheronCampaign* c = m11_theron_campaign(state);
-    if (!c || c->phase != M11_THERON_PHASE_DUNGEON ||
-        !c->jpMessageCount || c->jpMessageDungeon != c->dungeon ||
-        (uint32_t)((uint32_t)state->world.gameTick - c->jpMessageTick) >=
-            DM1_V1_MESSAGE_ROW_EXPIRATION_TICKS) return 0;
-    m11_fill_rect(pixels, width, height, x, bottom - 32, 224, 32, M11_COLOR_BLACK);
-    for (unsigned row = 0; row < c->jpMessageCount && row < 2; ++row) {
-        int n = 0;
-        (void)m11_theron_campaign_jp_line(c, c->jpMessageRows[row],
-            strlen((const char*)c->jpMessageRows[row]), &n, pixels, width, height,
-            x, bottom - (int)(c->jpMessageCount - row) * 16, 16, M11_COLOR_WHITE);
-    }
+    while (length && text[length - 1] == '\n') --length;
+    if (!length || theron_jp_font_draw_text(text, length, NULL, 0, 0, 0, 0, 0) < 0) return 0;
+    m11_theron_jp_begin(c, state, M11_COLOR_WHITE);
+    m11_theron_jp_add(c, text, length);
     return 1;
 }
 
@@ -1044,7 +1060,14 @@ static int m11_theron_campaign_draw_jp_message(const M11_GameViewState* state,
  * lines lower, the status boxes are wider, and the spells and actions sit
  * higher.  The engine draws its own page; this moves the parts and gives them
  * the original's palette.  M11_GameView_TheronPointer does the reverse. */
-enum { M11_THERON_BOX = 72, M11_THERON_VIEW_DOWN = 7, M11_THERON_FIGURES = 288 };
+enum { M11_THERON_BOX = 72, M11_THERON_FIGURES = 288, M11_THERON_JP_LINE = 16 };
+
+/* The Japanese edition has a line of tall letters above the view and another
+ * below it, so that the view and the arrows sit eight lines lower still. */
+static int m11_theron_view_down(const M11_GameViewState* state)
+{
+    return m11_theron_jp(state) ? 15 : 7;
+}
 
 static void m11_theron_move(unsigned char* to, const unsigned char* from,
                             int x, int y, int w, int h, int toX, int toY)
@@ -1125,14 +1148,83 @@ static void m11_theron_figures(const M11_GameViewState* state,
     }
 }
 
-static void m11_theron_actions(const M11_GameViewState* state, unsigned char* to,
-                               const unsigned char* from)
+/* $4CB6: a blow's result, one or two lines higher than Dungeon Master's and
+ * with yellow letters.  The Japanese edition has its own words and digits. */
+static void m11_theron_blow(const M11_GameViewState* state, const M11_TheronCampaign* c,
+                            unsigned char* to, const unsigned char* from)
 {
+    enum { TEXT = 97, UP = 2 };
+    const int result = state->dm1ActionResultG0513;
+    const int jp = m11_theron_jp(state);
+    int x, y;
+    const int size = result <= 15 ? 0 : result <= 40 ? 1 : 2;
+    /* $4CFE: each size has its own picture and place. */
+    static const int kLeft[3] = { 248, 240, 232 }, kTop[3] = { 76, 75, 75 };
+    m11_fill_rect(to, 320, 200, 233, 75, 87, 45, 0u);
+    for (y = 0; result > 0 && y < c->screen.stars[size].height; ++y) {
+        for (x = 0; x < c->screen.stars[size].width && kLeft[size] + x < 320; ++x) {
+            const unsigned char dot = c->screen.stars[size].pixels[y * 88 + x];
+            if (dot != 0xffu) to[(kTop[size] + y) * 320 + kLeft[size] + x] = dot;
+        }
+    }
+    for (y = TEXT - UP; y < TEXT - UP + 6; ++y) {
+        unsigned char* row = &to[y * 320];
+        if (result <= 0) {
+            for (x = 233; x < 318 && !jp; ++x) {
+                const unsigned char dot = from[(y + UP) * 320 + x + 2];
+                row[x] = dot && dot != 10u ? M11_COLOR_YELLOW : 0u;
+            }
+        } else {
+            const int digits = result < 10 ? 1 : result < 100 ? 2 : 3;
+            const int left = 277 - 3 * digits;
+            for (x = left; x < left + 6 * digits; ++x) {
+                const unsigned char dot = from[(y + UP) * 320 + x];
+                row[x - 3] = dot && dot != 10u && !jp ? M11_COLOR_YELLOW : 0u;
+            }
+            memset(row + left + 6 * digits - 3, 0, 3u);
+        }
+    }
+    if (jp && result <= 0) {
+        const uint8_t* text;
+        size_t length;
+        if (theron_dm1_jp_word(&c->disc, c->dungeon, result == -1 ? THERON_DM1_JP_CANNOT_REACH
+                                   : THERON_DM1_JP_NO_AMMUNITION, &text, &length))
+            (void)theron_jp_font_draw_text(text, length, to, 320, 200, result == -1 ? 243 : 251,
+                                           90, M11_COLOR_YELLOW);
+    } else if (jp) {
+        char digits[8];
+        const int count = snprintf(digits, sizeof(digits), "%d", result);
+        (void)theron_jp_font_draw_text((const uint8_t*)digits, (size_t)count, to, 320, 200,
+                                       274 - 5 * count, 90, M11_COLOR_YELLOW);
+    }
+}
+
+/* The Japanese action list has taller rows ($4C60). */
+static void m11_theron_jp_actions(const M11_GameViewState* state, const M11_TheronCampaign* c,
+                                  unsigned char* to)
+{
+    unsigned char actions[3] = { 255u, 255u, 255u };
+    const uint8_t* text;
+    size_t length;
+    int row;
+    m11_fill_rect(to, 320, 200, 233, 74, 87, 58, 0u);
+    (void)M11_GameView_GetActingActionIndices(state, actions);
+    for (row = 0; row < 3; ++row) {
+        m11_draw_rect(to, 320, 200, 233, 74 + 19 * row, 87, 20, M11_COLOR_CYAN);
+        if (theron_dm1_jp_action(&c->disc, c->dungeon, actions[row], &text, &length))
+            (void)theron_jp_font_draw_text(text, length, to, 320, 200, 236, 76 + 19 * row,
+                                           M11_COLOR_CYAN);
+    }
+}
+
+static void m11_theron_actions(const M11_GameViewState* state, const M11_TheronCampaign* c,
+                               unsigned char* to, const unsigned char* from)
+{
+    const int jp = m11_theron_jp(state);
     int i, y;
-    if (from[86 * 320 + 233] == 0u && from[86 * 320 + 255] == 0u &&
-        from[86 * 320 + 277] == 0u && from[86 * 320 + 299] == 0u) {
-        /* The result of a blow. */
-        m11_theron_move(to, from, 233, 77, 87, 45, 233, 77);
+    if (state->actingChampionOrdinal == 0u && !state->candidateMirrorPanelActive &&
+        m11_dm1_action_result_visible(state)) {
+        m11_theron_blow(state, c, to, from);
         return;
     }
     if (state->actingChampionOrdinal != 0u) {
@@ -1140,6 +1232,10 @@ static void m11_theron_actions(const M11_GameViewState* state, unsigned char* to
         /* Names one column further in, choices five columns further out. */
         for (y = 67; y < 73; ++y) {
             memmove(&to[y * 320 + 235], &to[y * 320 + 234], 50);
+        }
+        if (jp) {
+            m11_theron_jp_actions(state, c, to);
+            return;
         }
         for (y = 75; y < 111; ++y) {
             unsigned char* row = &to[y * 320];
@@ -1153,9 +1249,144 @@ static void m11_theron_actions(const M11_GameViewState* state, unsigned char* to
         const int x = 233 + 22 * i;
         const unsigned char colour = from[86 * 320 + x];
         if (!colour) continue;
-        m11_fill_rect(to, 320, 200, x, 72, 20, 56, colour);
-        m11_theron_move(to, from, x + 2, 95, 16, 16, x + 3, 93);
+        m11_fill_rect(to, 320, 200, x, 72 + jp, 20, 56, colour);
+        m11_theron_move(to, from, x + 2, 95, 16, 16, x + 3, 93 + jp);
     }
+}
+
+/* The object in hand, above the view. */
+static void m11_theron_held_name(const M11_GameViewState* state, unsigned char* to)
+{
+    const unsigned short thing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+    if (thing == THING_NONE || thing == THING_ENDOFLIST) return;
+    /* No name over a scroll or chest that the eye looks at. */
+    if (state->v1ScrollPanelActive ||
+        (state->v1OpenChestOpenedByEye && state->v1OpenChestThing == thing)) return;
+    if (m11_theron_jp(state)) {
+        const int icon = dm1_v1_dungeon_get_object_icon_index_pc34(
+            state->world.things, thing, state->world.party.direction);
+        if (icon >= 0 && icon < 199 && state->theronJpObjectNamesValid) {
+            const uint8_t* name = state->theronJpObjectNames[icon];
+            size_t length = 0u;
+            while (length < 64u && name[length]) ++length;
+            (void)theron_jp_font_draw_text(name, length, to, 320, 200, 0, 32,
+                state->v1ObjectDescriptionPanelActive ? M11_COLOR_SILVER : M11_COLOR_CYAN);
+        }
+    } else if (!state->v1ObjectDescriptionPanelActive && state->originalFontAvailable) {
+        char name[64];
+        if (DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(state, name, sizeof(name)))
+            (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, to, 320, 200, 0, 33,
+                                                   name, M11_COLOR_CYAN, 0u);
+    }
+}
+
+/* What the eye tells about the object in hand ($C463-$C638). */
+static void m11_theron_jp_object_notes(const M11_GameViewState* state,
+                                       const M11_TheronCampaign* c, unsigned char* to)
+{
+    const struct DungeonThings_Compat* things = state->world.things;
+    const unsigned short thing = state->v1ObjectDescriptionThing;
+    const int type = THING_GET_TYPE(thing), index = THING_GET_INDEX(thing);
+    const int icon = state->v1ObjectDescriptionIconIndex;
+    int notes[4] = { -1, -1, -1, -1 };
+    int alone[2] = { -1, -1 };
+    uint8_t line[96];
+    size_t used, length;
+    const uint8_t* text;
+    char weight[16];
+    int y = 132, i, tenths = 0, written;
+    if (!state->v1ObjectDescriptionPanelActive || !things || thing == THING_NONE ||
+        thing == THING_ENDOFLIST) return;
+    if (type == THING_TYPE_WEAPON && things->weapons && index < things->weaponCount) {
+        const struct DungeonWeapon_Compat* weapon = &things->weapons[index];
+        if (icon >= 4 && icon <= 7 && !weapon->chargeCount) alone[0] = THERON_DM1_JP_BURNT_OUT;
+        if (weapon->poisoned) notes[1] = THERON_DM1_JP_POISONED;
+        if (weapon->broken) notes[2] = THERON_DM1_JP_BROKEN;
+        if (weapon->cursed) notes[3] = THERON_DM1_JP_CURSED;
+    } else if (type == THING_TYPE_ARMOUR && things->armours && index < things->armourCount) {
+        if (things->armours[index].broken) notes[2] = THERON_DM1_JP_BROKEN;
+        if (things->armours[index].cursed) notes[3] = THERON_DM1_JP_CURSED;
+    } else if (type == THING_TYPE_JUNK && icon >= 0 && icon <= 3) {
+        /* The program puts the direction after the verb. */
+        alone[0] = THERON_DM1_JP_FACING;
+        alone[1] = THERON_DM1_JP_NORTH + icon;
+    } else if (type == THING_TYPE_JUNK && (icon == 8 || icon == 9) && things->junks &&
+               index < things->junkCount) {
+        const int charge = things->junks[index].chargeCount;
+        alone[0] = THERON_DM1_JP_EMPTY + (charge > 3 ? 3 : charge);
+    } else if (m11_allowed_slots_for_state_thing(state, thing) & 1u) {
+        notes[0] = THERON_DM1_JP_EDIBLE;
+    }
+    for (used = 0u, i = 0; i < 2; ++i) {
+        if (alone[i] >= 0 && theron_dm1_jp_word(&c->disc, c->dungeon, (TheronDm1JpWord)alone[i],
+                                                &text, &length) && used + length <= sizeof(line)) {
+            memcpy(line + used, text, length);
+            used += length;
+        }
+    }
+    if (used) {
+        (void)theron_jp_font_draw_text(line, used, to, 320, 200, 105, y, M11_COLOR_SILVER);
+        y += 17;
+    }
+    line[0] = '(';
+    for (used = 1u, i = 0; i < 4; ++i) {
+        if (notes[i] >= 0 && theron_dm1_jp_word(&c->disc, c->dungeon, (TheronDm1JpWord)notes[i],
+                                                &text, &length) && used + length < sizeof(line)) {
+            memcpy(line + used, text, length);
+            used += length;
+        }
+    }
+    if (used > 1u) {
+        line[used++] = ')';
+        (void)theron_jp_font_draw_text(line, used, to, 320, 200, 105, y, M11_COLOR_SILVER);
+        y += 17;
+    }
+    if (!dm1_v1_dungeon_get_object_weight_f0140_pc34(things, thing, &tenths)) return;
+    written = snprintf(weight, sizeof(weight), "%d.%d", tenths / 10, tenths % 10);
+    if (tenths < 0 || written < 0 || !theron_dm1_jp_word(&c->disc, c->dungeon,
+            THERON_DM1_JP_WEIGHT, &text, &length) ||
+        length + (size_t)written + 8u > sizeof(line)) return;
+    memcpy(line, text, length);
+    used = length;
+    memcpy(line + used, weight, (size_t)written);
+    used += (size_t)written;
+    if (theron_dm1_jp_word(&c->disc, c->dungeon, THERON_DM1_JP_KILOGRAMS, &text, &length) &&
+        used + length <= sizeof(line)) {
+        memcpy(line + used, text, length);
+        used += length;
+    }
+    (void)theron_jp_font_draw_text(line, used, to, 320, 200, 105, y, M11_COLOR_SILVER);
+}
+
+/* One line below the view.  The original shows only the end of a text that is
+ * too wide for it; here the parts follow each other. */
+static void m11_theron_jp_message(const M11_GameViewState* state, const M11_TheronCampaign* c,
+                                  unsigned char* to, const unsigned char* from)
+{
+    const uint32_t age = (uint32_t)state->world.gameTick - c->jpMessageTick;
+    size_t start = 0u, end = 0u, at = 0u, starts[4] = { 0u, 0u, 0u, 0u };
+    int parts = 1, part;
+    if (!c->jpMessageLength || c->jpMessageDungeon != c->dungeon ||
+        age >= DM1_V1_MESSAGE_ROW_EXPIRATION_TICKS) {
+        /* Firestaff's own messages, in the small letters. */
+        m11_theron_move(to, from, 0, 200 - M11_THERON_JP_LINE, 320, M11_THERON_JP_LINE,
+                        0, 200 - M11_THERON_JP_LINE);
+        return;
+    }
+    while (at < c->jpMessageLength && parts < 4) {
+        const size_t next = at + ((c->jpMessage[at] & 0x80u) ? 2u : 1u);
+        if (theron_jp_font_draw_text(c->jpMessage + start, next - start, NULL, 0, 0, 0, 0, 0) >
+            320) {
+            start = at;
+            starts[parts++] = at;
+        }
+        at = next;
+    }
+    part = (int)(age * (uint32_t)parts / DM1_V1_MESSAGE_ROW_EXPIRATION_TICKS);
+    start = starts[part];
+    end = part + 1 < parts ? starts[part + 1] : c->jpMessageLength;
+    (void)theron_jp_font_draw_text(c->jpMessage + start, end - start, to, 320, 200, 0,
+                                   200 - M11_THERON_JP_LINE, c->jpMessageColour);
 }
 
 /* Sleep and PAUSE: a black view with one line, and every panel darkened but
@@ -1163,18 +1394,19 @@ static void m11_theron_actions(const M11_GameViewState* state, unsigned char* to
 static void m11_theron_asleep(const M11_GameViewState* state, const M11_TheronCampaign* c,
                               unsigned char* to)
 {
-    enum { LEFT = 93, TOP = 33 + M11_THERON_VIEW_DOWN + 69, CYAN = 4 };
-    int x, y, cells;
-    m11_fill_rect(to, 320, 200, 0, 33 + M11_THERON_VIEW_DOWN, 224, 136, 0u);
-    for (y = 32; y < 169 + M11_THERON_VIEW_DOWN; ++y)
+    enum { LEFT = 93, CYAN = 4 };
+    const int down = m11_theron_view_down(state), top = 33 + down + 69;
+    int x, y;
+    m11_fill_rect(to, 320, 200, 0, 33 + down, 224, 136, 0u);
+    for (y = 32; y < 169 + down; ++y)
         for (x = 233; x < 320; ++x)
             to[y * 320 + x] = (unsigned char)((to[y * 320 + x] & 15u) |
                                               THERON_DM1_DIM_LEVEL << 4);
     if (c->disc.edition == THERON_DM1_EDITION_JP) {
         static const uint8_t pause[] = { 0x83, 0x7c, 0x81, 0x5b, 0x83, 0x59 };
         static const uint8_t sleep[] = { 'Z', 'Z', 'Z', '.', '.', '.' };
-        (void)theron_jp_font_draw_line(state->resting ? sleep : pause, 6, &cells, to,
-                                       320, 200, LEFT, TOP, 16, CYAN);
+        (void)theron_jp_font_draw_text(state->resting ? sleep : pause, 6, to, 320, 200,
+                                       LEFT, top, CYAN);
     } else {
         const char* source = state->resting ? M11_DM1_PRESENTED("WAKE UP")
                                             : M11_DM1_PRESENTED("GAME FROZEN");
@@ -1188,7 +1420,7 @@ static void m11_theron_asleep(const M11_GameViewState* state, const M11_TheronCa
             }
         if (state->originalFontAvailable)
             (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, to, 320, 200,
-                                                   LEFT, TOP + 4, text, CYAN, 0u);
+                                                   LEFT, top + 4, text, CYAN, 0u);
     }
 }
 
@@ -1197,20 +1429,25 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
 {
     static uint8_t rgb[256][3];
     const unsigned char* from = c->page;
+    const int down = m11_theron_view_down(state), jp = m11_theron_jp(state);
+    /* Lines that were measured in the American sheet. */
+    unsigned char* const sheet = to + (jp ? 8 * 320 : 0);
     int i, x, y;
     for (i = 0; i <= THERON_DM1_LIGHT_LEVELS; ++i) {
         memcpy(rgb[16 * i], c->screen.rgb[i], sizeof(c->screen.rgb[i]));
     }
     (void)M11_Render_SetIndexedPaletteRgb8(rgb);
     memset(to, 0, 320u * 200u);
-    m11_theron_move(to, from, 0, 176, 320, 24, 0, 176);
-    m11_theron_move(to, from, 0, 33, 224, 136, 0, 33 + M11_THERON_VIEW_DOWN);
+    if (jp) m11_theron_jp_message(state, c, to, from);
+    else m11_theron_move(to, from, 0, 176, 320, 24, 0, 176);
+    m11_theron_held_name(state, to);
+    m11_theron_move(to, from, 0, 33, 224, 136, 0, 33 + down);
     {
         /* The engine marks view pixels for one changing palette bank.  Here
          * every light level has its own bank. */
         const int bright = state->inventoryPanelActive || state->candidateMirrorPanelActive;
         const int level = bright ? 0 : m11_compute_dungeon_palette_index(state);
-        for (y = 33 + M11_THERON_VIEW_DOWN; y < 169 + M11_THERON_VIEW_DOWN; ++y) {
+        for (y = 33 + down; y < 169 + down; ++y) {
             for (x = 0; x < 224; ++x) {
                 unsigned char* at = &to[y * 320 + x];
                 *at = (unsigned char)((*at & 15u) | (unsigned)level << 4);
@@ -1218,20 +1455,20 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
         }
     }
     if (state->inventoryPanelActive) {
-        m11_theron_name_colours(to, 0, 40, 150, 12);
+        m11_theron_name_colours(sheet, 0, 40, 150, 12);
         /* The name one line down, the statistics two. */
-        for (y = 49; y > 42; --y) memcpy(&to[y * 320], &to[(y - 1) * 320], 150);
-        for (y = 174; y > 151; --y) memcpy(&to[y * 320], &to[(y - 2) * 320], 103);
+        for (y = 49; y > 42; --y) memcpy(&sheet[y * 320], &sheet[(y - 1) * 320], 150);
+        for (y = 174; y > 151; --y) memcpy(&sheet[y * 320], &sheet[(y - 2) * 320], 103);
         /* The grid of the pack has its fourth line one column to the left. */
         for (y = 56; y < 89; ++y) {
-            unsigned char* at = &to[y * 320 + 132];
+            unsigned char* at = &sheet[y * 320 + 132];
             if (at[0] == 12u && at[1] == 1u) {
                 at[0] = 1u;
                 at[1] = 12u;
             }
         }
         for (y = 174; y > 167; --y) {
-            unsigned char* row = &to[y * 320];
+            unsigned char* row = &sheet[y * 320];
             memcpy(row + 104, row - 2 * 320 + 104, 120);
             /* The load has narrower columns before its fraction and unit. */
             memmove(row + 138, row + 148, 36);
@@ -1239,6 +1476,7 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
             memmove(row + 180, row + 184, 39);
             memset(row + 219, 12, 4);
         }
+        if (jp) m11_theron_jp_object_notes(state, c, to);
     }
     for (i = 0; i < 4; ++i) m11_theron_status_box(to, from, i);
     m11_theron_figures(state, &c->screen, to);
@@ -1255,11 +1493,11 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
         m11_fill_rect(to, 320, 200, 279 + 14 * (state->world.party.championCount - 2),
                       32, 14, 7, 0u);
     }
-    m11_theron_actions(state, to, from);
-    m11_theron_move(to, from, 233, 124, 87, 45, 233, 124 + M11_THERON_VIEW_DOWN);
+    m11_theron_actions(state, c, to, from);
+    m11_theron_move(to, from, 233, 124, 87, 45, 233, 124 + down);
     if (state->inventoryPanelActive) {
         /* The arrows do nothing while a character sheet is open. */
-        for (y = 124 + M11_THERON_VIEW_DOWN; y < 169 + M11_THERON_VIEW_DOWN; ++y)
+        for (y = 124 + down; y < 169 + down; ++y)
             for (x = 233; x < 320; ++x)
                 to[y * 320 + x] = (unsigned char)((to[y * 320 + x] & 15u) |
                                                   THERON_DM1_DIM_LEVEL << 4);
@@ -1606,6 +1844,7 @@ void M11_GameView_Draw(M11_GameViewState* state, unsigned char* framebuffer,
 void M11_GameView_TheronPointer(const M11_GameViewState* state, int* x, int* y)
 {
     const M11_TheronCampaign* c = m11_theron_campaign(state);
+    const int down = m11_theron_view_down(state), jp = m11_theron_jp(state);
     int px, py;
     if (!c || !c->screenReady || c->phase != M11_THERON_PHASE_DUNGEON || !x || !y) return;
     px = *x;
@@ -1623,25 +1862,27 @@ void M11_GameView_TheronPointer(const M11_GameViewState* state, int* x, int* y)
         const int slot = px / M11_THERON_BOX, at = px % M11_THERON_BOX;
         *x = 69 * slot + (at < 43 ? (at < 2 ? at : at + 1)
                           : at < 52 ? 45 : at < 70 ? 46 + (at - 52) * 20 / 18 : 68);
-    } else if (state->inventoryPanelActive && py >= 42 && py < 53 && px >= 153 && px < 222) {
+    } else if (state->inventoryPanelActive && py >= 35 + down && py < 46 + down && px >= 153 && px < 222) {
         /* PAUSE, sleep and close, as they are drawn; Dungeon Master
          * has the music and the disk where PAUSE is. */
         *x = px < 189 ? 184 : px < 210 ? 199 : 214;
         *y = 40;
     } else if (px < 224) {
         /* Nothing answers in the gap between the boxes and the view. */
-        if (py >= 33 + M11_THERON_VIEW_DOWN && py < 169 + M11_THERON_VIEW_DOWN)
-            *y = py - M11_THERON_VIEW_DOWN;
-        else if (py < 33 + M11_THERON_VIEW_DOWN)
+        if (py >= 33 + down && py < 169 + down)
+            *y = py - down;
+        else if (py < 33 + down)
             *y = 31;
     } else if (px >= 233) {
         if (py < 65) {
             *y = py < 32 ? 31 : py + 10;
-        } else if (py < 131) {
-            if (state->actingChampionOrdinal != 0u) *y = py < 66 ? 76 : py + 11;
-            else *y = py < 72 || py > 127 ? 122 : 86 + (py - 72) * 35 / 56;
-        } else if (py < 176) {
-            *y = py - M11_THERON_VIEW_DOWN;
+        } else if (py < 124 + down) {
+            if (state->actingChampionOrdinal != 0u)
+                *y = py < 66 ? 76 : !jp || py < 74 ? py + 11
+                    : py < 132 ? 86 + (py - 74 < 57 ? (py - 74) / 19 : 2) * 12 + 5 : 122;
+            else *y = py < 72 + jp || py > 127 + jp ? 122 : 86 + (py - 72 - jp) * 35 / 56;
+        } else if (py < 169 + down) {
+            *y = py - down;
         }
     }
 }

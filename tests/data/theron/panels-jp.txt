@@ -1,0 +1,35 @@
+# The panels beside and over the view, Japanese edition; see panels.txt.
+skip
+wait 5
+blow 7
+looks 233 75 87 45 0x7d263483
+blow 60
+looks 233 75 87 45 0x1a975df2
+blow -1
+looks 233 75 87 45 0x344b5926
+blow -2
+looks 233 75 87 45 0xc0ecd81
+wait 3
+point 60 15
+point 42 105
+looks 0 32 224 16 0x4191afd1
+press at 20 70
+looks 104 100 116 72 0x4fc3c023
+let go
+wait 2
+hold scroll 5
+wait 1
+press at 20 70
+looks 104 100 112 68 0x2917c7eb
+let go
+wait 2
+point 216 55
+nearly 0 0
+point 243 100
+wait 2
+looks 233 74 87 58 0x1e6336e5
+point 243 121
+wait 1
+looks 0 184 320 16 0x365553bd
+wall text 16
+looks 46 84 136 56 0x654dc7e1
