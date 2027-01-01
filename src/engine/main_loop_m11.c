@@ -2766,6 +2766,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     fx.gaussianBloom = view && dm1_modern_source_feature_requested(
         view->presentationMode, gaussianBloomEnabled, enabled);
     s_dm1_previous_eligible = 0;
+    /* PANEL.C F0355 draws the champion page over the whole viewport. Within
+     * the same tick the dungeon's receipts are still current beneath it. */
+    if (view && view->inventoryPanelActive) return 0;
     /* V2.2 selects the established CPU Modern scene by default. An explicit
      * setting still controls it, including V2.1's opt-in preview. Scene
      * admission and source ownership checks below remain unchanged. */
