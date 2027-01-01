@@ -220,6 +220,17 @@ mouse, as the originals were, and with the keyboard:
 | F11 | Full screen |
 | F12 | Save a screenshot |
 
+A gamepad works too, in Dungeon Master, Chaos Strikes Back and Theron's Quest:
+
+| Gamepad | What it does |
+|---|---|
+| D-pad | Walk and turn |
+| Left stick, shoulder buttons | Walk and step sideways |
+| Right stick | Turn |
+| Left trigger held, with the right stick | Steer the pointer. On a champion's page the right stick always does |
+| Right trigger | Click with the pointer |
+| A | Choose in menus, and enter the dungeon |
+
 Nexus was made for a gamepad and has its own keys:
 
 | Key | What it does |

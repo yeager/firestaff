@@ -680,6 +680,34 @@ int M11_InputHeldMotionRepeats(uint64_t pressedMs, uint64_t nowMs)
     return nowMs - pressedMs >= 250u;
 }
 
+int M11_GamepadAxisEdge(int8_t *held, int processedValue)
+{
+    /* A stick reports every step of its way out. Only leaving the middle is a
+     * new command; the held-motion sampler repeats it. The lower limit for
+     * letting go keeps a stick that trembles at 16000 from counting twice. */
+    const int8_t side = processedValue >= 16000 ? 1 : processedValue <= -16000 ? -1 : 0;
+    if (!held) return side != 0;
+    if (side && side != *held) {
+        *held = side;
+        return 1;
+    }
+    if (!side && processedValue > -12000 && processedValue < 12000) *held = 0;
+    return 0;
+}
+
+int M11_GamepadTriggerHeld(int held, int rawValue)
+{
+    return rawValue >= (held ? 8000 : 16000);
+}
+
+float M11_GamepadPointerStep(int processedValue, uint32_t elapsedMs, int windowHeight)
+{
+    /* Fine near the middle, one window height a second at the edge. */
+    const float v = (float)processedValue / 32767.0f;
+    if (elapsedMs > 50u) elapsedMs = 50u;
+    return v * (v < 0.0f ? -v : v) * (float)windowHeight * (float)elapsedMs / 1000.0f;
+}
+
 int M11_InputHeldMotionCandidateIndex(int last, int offset, int count)
 {
     if (count <= 0 || last < -1 || last >= count || offset < 0 || offset >= count)

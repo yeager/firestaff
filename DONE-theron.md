@@ -113,6 +113,15 @@ and fixed these:
   at all. A click now takes the line or the sign it points at, and does nothing
   beside them (`theron_dm1_shell_point`). The original has no pointer, so this is
   Firestaff's own; buttons and keys work as before.
+- A gamepad could walk, but not point, and these games take, throw, press and
+  cast by pointing. Now the right stick steers the pointer while the left trigger
+  is held, or while a hero's page is open, and the right trigger clicks
+  (`m11_gamepad_pointer_update`). Every small movement of a stick counted as a new
+  command, so one push turned the party several times; now it is one
+  (`M11_GamepadAxisEdge`). The confirm button also enters at Dungeon Master's
+  entrance, which no button did. Tried with a virtual controller in Theron's
+  Quest, in Dungeon Master for the PC and in Chaos Strikes Back for the Amiga, not
+  with a real one.
 - Outside Original mode, a hero lifted from the four icons in the top right
   corner could not be put down, and neither keys nor clicks did anything until
   the pointer left the icons. Dungeon Master's PC version shares the code and the

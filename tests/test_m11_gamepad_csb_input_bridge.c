@@ -49,6 +49,27 @@ static void check_csb_keyboard_cadence(void) {
     CHECK(!M11_InputHeldMotionSampleReady(0, 0, 200, 200));
     CHECK(!M11_InputHeldMotionRepeats(1000, 1249));
     CHECK(M11_InputHeldMotionRepeats(1000, 1250));
+    {
+        /* A stick pushed out in many steps is one command, also when it
+         * trembles at the limit, and the other side is the next one. */
+        const int way[] = { 4000, 15000, 16000, 22000, 32767, 15900, 16100, 12500, 16000 };
+        int8_t held = 0;
+        int edges = 0;
+        for (size_t i = 0; i < sizeof(way) / sizeof(way[0]); ++i)
+            edges += M11_GamepadAxisEdge(&held, way[i]);
+        CHECK(edges == 1 && held == 1);
+        CHECK(M11_GamepadAxisEdge(&held, -16000) && held == -1);
+        CHECK(!M11_GamepadAxisEdge(&held, 0) && held == 0);
+        CHECK(M11_GamepadAxisEdge(&held, 20000));
+        CHECK(!M11_GamepadTriggerHeld(0, 12000) && M11_GamepadTriggerHeld(1, 12000));
+        CHECK(M11_GamepadTriggerHeld(0, 16000) && !M11_GamepadTriggerHeld(1, 7999));
+        CHECK(M11_GamepadPointerStep(0, 16, 800) == 0.0f);
+        CHECK(M11_GamepadPointerStep(32767, 16, 800) > 12.0f &&
+              M11_GamepadPointerStep(32767, 16, 800) < 13.0f);
+        CHECK(M11_GamepadPointerStep(-16384, 16, 800) < 0.0f &&
+              M11_GamepadPointerStep(-16384, 16, 800) > -4.0f);
+        CHECK(M11_GamepadPointerStep(32767, 5000, 800) <= 40.0f);
+    }
     CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_W) == M11_ACTION_MOVE_FORWARD);
     CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_S) == M11_ACTION_MOVE_BACKWARD);
     CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_A) == M11_ACTION_STRAFE_LEFT);

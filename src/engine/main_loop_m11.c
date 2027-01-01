@@ -2162,6 +2162,110 @@ static int m11_map_normalized_touch_to_game_source(
                                                 outX, outY);
 }
 
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+/* The gamepad's pointer: with the left trigger held, or on a hero's page, the
+ * right stick steers the mouse pointer, and the right trigger is its left
+ * button. The original games take, throw, cast and press by pointing. */
+static struct {
+    int steering, pressed, moving;
+    int stickWasPointer; /* let go of the trigger first: no turn until the middle */
+    float x, y;
+    Uint64 lastMs;
+    int8_t axisHeld[SDL_GAMEPAD_AXIS_COUNT];
+} g_m11_pad_pointer;
+static SDL_MouseButtonFlags m11_mouse_state(float *x, float *y)
+{
+    return SDL_GetMouseState(x, y) | (g_m11_pad_pointer.pressed ? SDL_BUTTON_LMASK : 0);
+}
+/* The main loop's controller, for the title and entrance loops below. */
+static M12_GamepadStatus *g_m11_pad_status;
+static const M12_GamepadMap *g_m11_pad_map;
+static int m11_gamepad_confirms(const SDL_Event *event)
+{
+    return event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && g_m11_pad_map &&
+        g_m11_pad_map->enabled &&
+        M12_GamepadMap_ActionForButton(g_m11_pad_map,
+            (SDL_GamepadButton)event->gbutton.button) == M12_ACTION_ACCEPT;
+}
+static int m11_gamepad_right_stick_points(const M11_GameViewState *view,
+    const M12_GamepadStatus *status, const M12_GamepadMap *map)
+{
+    int x, y;
+    if (!status || !status->handle || !map || !map->enabled) return 0;
+    x = M12_GamepadAxis_Process(&map->axes[SDL_GAMEPAD_AXIS_RIGHTX],
+        SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_RIGHTX));
+    y = M12_GamepadAxis_Process(&map->axes[SDL_GAMEPAD_AXIS_RIGHTY],
+        SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_RIGHTY));
+    if ((view && view->active && view->inventoryPanelActive) ||
+        (map->axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER].role == M12_AXIS_ROLE_NONE &&
+         SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) >= 8000)) {
+        g_m11_pad_pointer.stickWasPointer = x || y;
+        return 1;
+    }
+    if (x > -12000 && x < 12000 && y > -12000 && y < 12000)
+        g_m11_pad_pointer.stickWasPointer = 0;
+    return 0;
+}
+static void m11_gamepad_pointer_update(const M11_GameViewState *view,
+    const M12_GamepadStatus *status, const M12_GamepadMap *map)
+{
+    SDL_Window *window = M11_Render_GetWindow();
+    const Uint64 now = SDL_GetTicks();
+    const uint32_t elapsed = (uint32_t)(now - g_m11_pad_pointer.lastMs);
+    int w = 0, h = 0, pressed = 0;
+    g_m11_pad_pointer.lastMs = now;
+    g_m11_pad_pointer.steering = 0;
+    if (status && status->handle && map && map->enabled && window &&
+        SDL_GetKeyboardFocus() == window && SDL_GetWindowSize(window, &w, &h) &&
+        w > 0 && h > 0 && !(view && M11_GameView_TheronNative(view))) {
+        float x, y, dx = 0.0f, dy = 0.0f;
+        g_m11_pad_pointer.steering = m11_gamepad_right_stick_points(view, status, map);
+        if (map->axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER].role == M12_AXIS_ROLE_NONE)
+            pressed = M11_GamepadTriggerHeld(g_m11_pad_pointer.pressed,
+                SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+        /* Start from where the mouse left the pointer. While the stick moves it,
+         * SDL's own position lags one warp behind. */
+        (void)SDL_GetMouseState(&x, &y);
+        if (!g_m11_pad_pointer.moving) {
+            const bool inside = SDL_GetMouseFocus() == window;
+            g_m11_pad_pointer.x = inside ? x : (float)w / 2.0f;
+            g_m11_pad_pointer.y = inside ? y : (float)h / 2.0f;
+        }
+        if (g_m11_pad_pointer.steering) {
+            dx = M11_GamepadPointerStep(M12_GamepadAxis_Process(
+                &map->axes[SDL_GAMEPAD_AXIS_RIGHTX],
+                SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_RIGHTX)), elapsed, h);
+            dy = M11_GamepadPointerStep(M12_GamepadAxis_Process(
+                &map->axes[SDL_GAMEPAD_AXIS_RIGHTY],
+                SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_RIGHTY)), elapsed, h);
+        }
+        g_m11_pad_pointer.moving = dx != 0.0f || dy != 0.0f;
+        if (g_m11_pad_pointer.moving) {
+            g_m11_pad_pointer.x = SDL_clamp(g_m11_pad_pointer.x + dx, 0.0f, (float)(w - 1));
+            g_m11_pad_pointer.y = SDL_clamp(g_m11_pad_pointer.y + dy, 0.0f, (float)(h - 1));
+            SDL_WarpMouseInWindow(window, g_m11_pad_pointer.x, g_m11_pad_pointer.y);
+        }
+    }
+    if (pressed != g_m11_pad_pointer.pressed) {
+        SDL_Event ev;
+        g_m11_pad_pointer.pressed = pressed;
+        if (!window) return;
+        SDL_zero(ev);
+        ev.type = pressed ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+        ev.button.timestamp = SDL_GetTicksNS();
+        ev.button.windowID = SDL_GetWindowID(window);
+        ev.button.button = SDL_BUTTON_LEFT;
+        ev.button.down = pressed != 0;
+        ev.button.clicks = 1;
+        ev.button.x = g_m11_pad_pointer.x;
+        ev.button.y = g_m11_pad_pointer.y;
+        (void)SDL_PushEvent(&ev);
+    }
+}
+#else
+#define m11_mouse_state SDL_GetMouseState
+#endif
+
 /* IO.C F0706: actual current SDL driver state, independent of the
  * accepted source queue's DOWN history. No gameplay or cursor mutations. */
 static int m11_read_current_dm1_mouse(void *user,
@@ -2170,7 +2274,7 @@ static int m11_read_current_dm1_mouse(void *user,
     float x=0.0f,y=0.0f;
     const M11_GameViewState *view=(const M11_GameViewState *)user;
     if(!out)return 0;
-    SDL_MouseButtonFlags buttons=SDL_GetMouseState(&x,&y);
+    SDL_MouseButtonFlags buttons=m11_mouse_state(&x,&y);
     out->x=-1;out->y=-1;
     (void)m11_map_window_touch_to_game_source(view,(int)x,(int)y,&out->x,&out->y);
     out->buttons=((buttons&SDL_BUTTON_RMASK)?1:0)|((buttons&SDL_BUTTON_LMASK)?2:0);
@@ -2224,7 +2328,7 @@ static M11_GameInputResult m11_current_mouse_HandlePointerMove(M11_GameViewState
 static int m11_current_csb_startup_credits_keydown(
     const M11_GameViewState *view, int repeat, M12_MenuInput *input)
 {
-    SDL_MouseButtonFlags buttons = SDL_GetMouseState(NULL, NULL);
+    SDL_MouseButtonFlags buttons = m11_mouse_state(NULL, NULL);
     int source_buttons = ((buttons & SDL_BUTTON_RMASK) ? DM1_V1_MOUSE_MASK_RIGHT_PC34 : 0) |
                          ((buttons & SDL_BUTTON_LMASK) ? DM1_V1_MOUSE_MASK_LEFT_PC34 : 0);
     return m11_csb_startup_credits_keydown_with_buttons(view, repeat, source_buttons, input);
@@ -2233,7 +2337,7 @@ static M11_GameInputResult m11_current_mouse_AdvanceIdleTick(M11_GameViewState *
 {
     m11_bind_current_dm1_mouse(view);
     {
-        SDL_MouseButtonFlags buttons = SDL_GetMouseState(NULL, NULL);
+        SDL_MouseButtonFlags buttons = m11_mouse_state(NULL, NULL);
         int source_buttons = ((buttons & SDL_BUTTON_RMASK) ? DM1_V1_MOUSE_MASK_RIGHT_PC34 : 0) |
                              ((buttons & SDL_BUTTON_LMASK) ? DM1_V1_MOUSE_MASK_LEFT_PC34 : 0);
         if (m11_csb_amiga_credits_initial_mouse_held(view, source_buttons))
@@ -2244,7 +2348,7 @@ static M11_GameInputResult m11_current_mouse_AdvanceIdleTick(M11_GameViewState *
         M11_GameInputResult result = M11_GameView_AdvanceIdleTick(view);
         /* F0442 waits a VBlank before sampling the button level. */
         if (m11_csb_atari_st_credits_waiting_for_mouse(view)) {
-            SDL_MouseButtonFlags buttons = SDL_GetMouseState(NULL, NULL);
+            SDL_MouseButtonFlags buttons = m11_mouse_state(NULL, NULL);
             int source_buttons = ((buttons & SDL_BUTTON_RMASK) ? DM1_V1_MOUSE_MASK_RIGHT_PC34 : 0) |
                                  ((buttons & SDL_BUTTON_LMASK) ? DM1_V1_MOUSE_MASK_LEFT_PC34 : 0);
             if (m11_csb_atari_st_credits_sample_mouse(view, source_buttons) ==
@@ -2253,7 +2357,7 @@ static M11_GameInputResult m11_current_mouse_AdvanceIdleTick(M11_GameViewState *
         return result;
     }
     if (m11_csb_atari_st_credits_waiting_for_mouse(view)) {
-        SDL_MouseButtonFlags buttons = SDL_GetMouseState(NULL, NULL);
+        SDL_MouseButtonFlags buttons = m11_mouse_state(NULL, NULL);
         int source_buttons = ((buttons & SDL_BUTTON_RMASK) ? DM1_V1_MOUSE_MASK_RIGHT_PC34 : 0) |
                              ((buttons & SDL_BUTTON_LMASK) ? DM1_V1_MOUSE_MASK_LEFT_PC34 : 0);
         (void)m11_csb_atari_st_credits_sample_mouse(view, source_buttons);
@@ -8608,6 +8712,17 @@ static int m11_intro_wait_for_focus(void) {
     M11_SelectorMusicOwner* owner = g_m11_selector_music;
     Uint64 elapsedMs = 0U;
     int quit = m11_intro_wait_for_focus_impl();
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (!quit && g_m11_pad_status) {
+        static Uint64 lookedMs;
+        /* These loops drop the event of a controller that is plugged in. */
+        if (!g_m11_pad_status->handle && SDL_GetTicks() - lookedMs >= 500u) {
+            lookedMs = SDL_GetTicks();
+            M12_GamepadStatus_Update(g_m11_pad_status);
+        }
+        m11_gamepad_pointer_update(NULL, g_m11_pad_status, g_m11_pad_map);
+    }
+#endif
     if (quit || !owner || !owner->phase) return quit;
     if (!owner->waitStarted) {
         owner->waitStarted = 1;
@@ -9942,6 +10057,12 @@ static M11_EntranceCommand m11_wait_for_redmcsb_entrance_command(
                     return keyCommand;
                 }
             }
+            /* The original has no controller. Its confirm button enters, as
+             * Return does; the pointer reaches the other two choices. */
+            if (m11_gamepad_confirms(&ev) &&
+                m11_entrance_input_event_is_fresh(
+                    &ev, waitStartedCounter, "gamepad"))
+                return M11_ENTRANCE_COMMAND_ENTER;
             if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                 if (!m11_entrance_input_event_is_fresh(
                         &ev, waitStartedCounter, "mouse")) continue;
@@ -13139,6 +13260,10 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
                     goto done;
                 }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
+                if (m11_gamepad_confirms(&event)) {
+                    accepted = 1;
+                    break;
+                }
                 if (event.type == SDL_EVENT_KEY_DOWN) {
 #else
                 if (event.type == SDL_KEYDOWN) {
@@ -17884,6 +18009,11 @@ static M12_MenuInput m11_held_motion_input_from_gamepad(
     }
     for (i = 0; i < sizeof(preferredAxes) / sizeof(preferredAxes[0]); ++i) {
         SDL_GamepadAxis axis = preferredAxes[i];
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        if (axis == SDL_GAMEPAD_AXIS_RIGHTX &&
+            (m11_gamepad_right_stick_points(gameView, gamepadStatus, gamepadMap) ||
+             g_m11_pad_pointer.stickWasPointer)) continue;
+#endif
         M12_MenuInput input =
             m11_gamepad_axis_input(gamepadMap,
                                    axis,
@@ -19433,6 +19563,16 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             continue;
         }
         if (ev.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
+            const int axis = ev.gaxis.axis;
+            const M12_GamepadAxisConfig *axisConfig = gamepadMap
+                ? M12_GamepadMap_GetAxisConfig(gamepadMap, (SDL_GamepadAxis)axis) : NULL;
+            if (!axisConfig || axis >= SDL_GAMEPAD_AXIS_COUNT ||
+                !M11_GamepadAxisEdge(&g_m11_pad_pointer.axisHeld[axis],
+                    M12_GamepadAxis_Process(axisConfig, ev.gaxis.value)) ||
+                ((axis == SDL_GAMEPAD_AXIS_RIGHTX || axis == SDL_GAMEPAD_AXIS_RIGHTY) &&
+                 (m11_gamepad_right_stick_points(gameView, gamepadStatus, gamepadMap) ||
+                  g_m11_pad_pointer.stickWasPointer)))
+                continue;
             M12_MenuInput gpadInput =
                 m11_gamepad_axis_input(gamepadMap,
                                        (SDL_GamepadAxis)ev.gaxis.axis,
@@ -21604,6 +21744,10 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
     gamepadConfiguredEnabled = gamepadMap.enabled ? 1 : 0;
     memset(&gamepadStatus, 0, sizeof(gamepadStatus));
     M12_GamepadStatus_Update(&gamepadStatus);
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    g_m11_pad_status = &gamepadStatus;
+    g_m11_pad_map = &gamepadMap;
+#endif
     int launchedEver = 0;
     int inputRedrawDrawCount = 0;
     int inputRedrawAfterViewportDirtyCount = 0;
@@ -22734,6 +22878,9 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 &menuState, o->debug);
         }
         if (input == M12_MENU_INPUT_NONE) {
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+            m11_gamepad_pointer_update(&gameView, &gamepadStatus, &gamepadMap);
+#endif
             input = m11_poll_menu_input(&gameView,
                                         &rawKeyboard,
                                         &menuState,
@@ -23644,6 +23791,10 @@ cleanup:
                                      inputRedrawAfterViewportDirtyCount,
                                      lastInputRedrawAfterViewportDirty);
     m11_sync_and_save_window_size(&menuState);
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    g_m11_pad_status = NULL;
+    g_m11_pad_map = NULL;
+#endif
     M12_GamepadStatus_Close(&gamepadStatus);
     M11_GameView_Shutdown(&gameView);
     free(launcherFramebuffer);

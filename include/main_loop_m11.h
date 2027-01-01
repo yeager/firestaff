@@ -298,6 +298,11 @@ int M11_InputHeldMotionSampleReady(int useElapsedClock, int sourceReady,
                                    uint32_t elapsedMs, uint32_t intervalMs);
 /* Whether a movement key pressed at PRESSEDMS and still down repeats at NOWMS. */
 int M11_InputHeldMotionRepeats(uint64_t pressedMs, uint64_t nowMs);
+/* 1 when a stick leaves the middle to a side it was not held on. */
+int M11_GamepadAxisEdge(int8_t *held, int processedValue);
+int M11_GamepadTriggerHeld(int held, int rawValue);
+/* How far the right stick moves the pointer, in window points. */
+float M11_GamepadPointerStep(int processedValue, uint32_t elapsedMs, int windowHeight);
 int M11_InputHeldMotionCandidateIndex(int last, int offset, int count);
 /* Resolve CSB gameplay movement through the configured host bindings. Returns
    1 for a movement key (including a deliberately unbound default key). */
