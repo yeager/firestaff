@@ -1340,6 +1340,15 @@ static int check_legacy_scroll_raster(M11_GameViewState *state)
             for (int y = 0; y < 73; ++y) for (int x = 0; x < 144; ++x)
                 if (panel->pixels[y * 144 + x] != 8)
                     expected[(85 + y) * 320 + 80 + x] = panel->pixels[y * 144 + x];
+            {
+                /* INVNTORY.C F342:668 ends with F339 for a scroll too. */
+                const M11_AssetSlot *eye = M11_AssetLoader_Load(&state->assetLoader, 19);
+                const DM1_V1_LayoutZoneRectPc34 at = dm1_v1_arrow_or_eye_rect_pc34();
+                if (!eye || !eye->loaded || !eye->pixels) return 0;
+                for (int y = 0; y < at.h; ++y) for (int x = 0; x < at.w; ++x)
+                    if (eye->pixels[y * eye->width + x] != 8)
+                        expected[(33 + at.y + y) * 320 + at.x + x] = eye->pixels[y * eye->width + x];
+            }
             dm1_v1_text_scroll_measure_layout(text, &layout);
             for (int line = 0; line < layout.storedLineCount; ++line) {
                 int length = (int)strlen(layout.lines[line]);

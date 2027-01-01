@@ -135,6 +135,12 @@ the party, creatures, random numbers and pictures compared. Found and fixed:
   2.x too.
 - Opening or closing an action menu draws an overdue stamina bar (F0388,
   F0389).
+- A late stamina bar could show its old value again when a thing was picked up
+  and put back. Any other redraw now settles it.
+
+The save menu names the drive as each program does: DF0: on Amiga, "PUT GAME
+SAVE DISK IN DRIVE A:" on Atari ST (DIALOG.C). Clicks no longer reach the game
+behind the session timer's pause dialog.
 
 ## Wall slabs and empty corners at 32:9 in DM1 Modern
 

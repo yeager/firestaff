@@ -1241,12 +1241,10 @@ static void test_inventory_open_chest_same_eye_reopen_keeps_open_icon(void) {
               "same-eye reopen keeps C145 because F0333 returned before P0694");
 }
 
-/* Detail 6c: same-chest normal reopen does not retroactively draw C145 after
- * the action-hand chest was first opened by the eye path.  ReDMCSB CHEST.C
- * F0333 lines 30-32 return before both the P0694_B_PressingEye test and the
- * lines 43-46 action-hand C09/C145 draw, so the original C144 icon remains
- * until another draw path explicitly remaps it. */
-static void test_inventory_eye_open_same_normal_reopen_keeps_closed_icon(void) {
+/* Detail 6c: CHAMDRAW.C F0291 draws C145 for a closed chest in the action hand
+ * of the champion whose inventory is open, whether or not G0426 holds it. The
+ * eye and a normal reopen therefore leave the same icon. */
+static void test_inventory_eye_open_same_normal_reopen_keeps_open_icon(void) {
     M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[2];
@@ -1261,8 +1259,8 @@ static void test_inventory_eye_open_same_normal_reopen_keeps_closed_icon(void) {
         chestThing;
 
     ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(
-                  &state, CHAMPION_SLOT_ACTION_HAND), 144,
-              "action-hand chest starts as C144 before eye-open");
+                  &state, CHAMPION_SLOT_ACTION_HAND), 145,
+              "action-hand chest is drawn as C145 before eye-open");
     ASSERT_EQ(M11_GameView_SetV1LeaderHandObject(&state, chestThing), 1,
               "leader hand can hold the action-hand chest for the eye route");
     ASSERT_EQ(M11_GameView_HandlePointer(&state, eyeX, eyeY, 1),
@@ -1271,16 +1269,16 @@ static void test_inventory_eye_open_same_normal_reopen_keeps_closed_icon(void) {
     ASSERT_EQ(M11_GameView_GetV1OpenChestThing(&state), chestThing,
               "eye route keeps G0426 on the action-hand chest");
     ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(
-                  &state, CHAMPION_SLOT_ACTION_HAND), 144,
-              "eye-opened action-hand chest keeps C144");
+                  &state, CHAMPION_SLOT_ACTION_HAND), 145,
+              "eye-opened action-hand chest keeps C145");
 
     ASSERT_EQ(M11_GameView_OpenV1ActionHandChest(&state), 1,
               "normal same-chest open returns through F0333 same-open guard");
     ASSERT_EQ(M11_GameView_GetV1OpenChestThing(&state), chestThing,
               "normal same-chest open keeps G0426 on the same chest");
     ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(
-                  &state, CHAMPION_SLOT_ACTION_HAND), 144,
-              "normal same-chest reopen after eye-open still keeps C144");
+                  &state, CHAMPION_SLOT_ACTION_HAND), 145,
+              "normal same-chest reopen after eye-open still keeps C145");
 }
 
 /* Detail 7: replacing an open action-hand chest with a different container
@@ -1562,7 +1560,7 @@ int main(void) {
     test_inventory_open_chest_action_hand_icon_swap();
     test_inventory_replace_open_action_hand_chest_from_slot_click();
     test_inventory_open_chest_same_eye_reopen_keeps_open_icon();
-    test_inventory_eye_open_same_normal_reopen_keeps_closed_icon();
+    test_inventory_eye_open_same_normal_reopen_keeps_open_icon();
     test_inventory_backpack_slot_accepts_non_container_swap();
     test_inventory_drag_drop_backpack_raw_thing_transaction();
     test_inventory_keyhole_click_wrong_item_keeps_state();

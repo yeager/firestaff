@@ -1293,7 +1293,7 @@ static int test_pc34_writeback_path(void) {
                         importedParty.mapY, before.party.mapY);
     ok &= expect_bytes_eq("pc34 writeback champion0 name",
                           importedParty.champions[0].name,
-                          before.party.champions[0].name,
+                          "HALK\0\0\0", /* the original ends names with zero */
                           CHAMPION_NAME_LENGTH);
     ok &= expect_u16_eq("pc34 writeback champion0 hp",
                         importedParty.champions[0].hp.current,

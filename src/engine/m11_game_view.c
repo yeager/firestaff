@@ -51953,8 +51953,10 @@ static M11_GameInputResult m11_dm2_dos_fatal_choice(
 
 /* A nested source callback can reject after public ingress. Preserve its
  * terminal native failure instead of translating a child FALSE to REDRAW. */
+static void m11_pc34_settle_movement_bars(M11_GameViewState *state);
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
+    m11_pc34_settle_movement_bars(state);
     if (m11_theron_campaign_wants_tick(state))
         return m11_theron_campaign_advance(state,
             M11_THERON_CAMPAIGN_SHELL_INTERVAL_MS);
@@ -52324,6 +52326,17 @@ static int m11_pc34_movement_bar_matches(const M11_Pc34MovementBar *bar,
         champ->portraitIndex == bar->portrait && champ->hp.current == bar->health &&
         champ->mana.current == bar->mana && champ->load == bar->load &&
         champ->stamina.current == bar->current && champ->stamina.maximum == bar->maximum;
+}
+
+/* Any other redraw has shown the live bar, so the old one must not return
+ * when, say, a thing is picked up and put back. */
+static void m11_pc34_settle_movement_bars(M11_GameViewState *state)
+{
+    for (int i = 0; state && i < CHAMPION_MAX_PARTY; ++i)
+        if (!m11_pc34_movement_bar_matches(&state->dm1Pc34MovementBar[i],
+                &state->world.party.champions[i],
+                state->world.party.activeChampionIndex == i))
+            state->dm1Pc34MovementBar[i].pending = 0;
 }
 
 static void m11_pc34_defer_movement_bar(M11_GameViewState *state,
@@ -57703,10 +57716,14 @@ enum {
 /* F0414 replaces the tilde by the drive that holds the save. */
 static void m11_dialog_name_drive(M11_GameViewState *state)
 {
+    /* DM1's Amiga programs hold DF0: for the same place in the text. */
+    const char *drive = m11_is_dm1_source_kind(state->sourceKind) &&
+        (state->assetLoader.dm1Amiga36 ||
+         (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian &&
+          !state->assetLoader.atariStDm1)) ? "DF0:" : "A:";
+    size_t length;
     char *tilde = strchr(state->dialogOverlayText, '~');
     size_t rest = tilde ? strlen(tilde + 1) + 1u : 0u;
-    const char *drive = "A:";
-    size_t length;
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile) {
         const CSB_V1_BootProfile *profile =
             (const CSB_V1_BootProfile *)state->csbBootProfile;
@@ -57728,7 +57745,9 @@ static void m11_dm1_show_save_disk_menu(M11_GameViewState* state) {
      * Firestaff writes only its configured save path. */
     M11_GameView_ShowDialogOverlayChoices(
         state,
-        _("PUT THE GAME SAVE DISK IN ~"),
+        state->assetLoader.atariStDm1 && !state->theronCampaign
+            ? _("PUT GAME SAVE DISK IN DRIVE A:") /* DIALOG.C G548, DM 1.0-1.3 */
+            : _("PUT THE GAME SAVE DISK IN ~"),
         _("SAVE GAME"),
         _("QUIT GAME"),
         _("CANCEL"),
@@ -65031,6 +65050,7 @@ static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, i
 
 M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, int x, int y, int buttonMask)
 {
+    m11_pc34_settle_movement_bars(state);
     if (state && state->dm1ClassicFrozen && m11_dm1_classic_edition(state) &&
         !state->graphicsPopupActive && !state->dialogOverlayActive &&
         (buttonMask & (DM1_V1_BUTTON_LEFT | DM1_V1_BUTTON_RIGHT)))
@@ -65065,6 +65085,9 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, i
 static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
+    /* The session timer's pause dialog covers the game and takes keys only. */
+    if (state && state->sessionTimerForcedPauseDialogActive)
+        return M11_GAME_INPUT_IGNORED;
     if (m11_theron_campaign_in_shell(state))
         return (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)
             ? m11_theron_campaign_click(state, x, y)

@@ -348,6 +348,7 @@ static int actual_m11_pointer_altar(int bound)
     f.things.rawThingData[3]=f.rawAltar;
     f.sft[0]=(unsigned short)((3u<<14)|(THING_TYPE_SENSOR<<10));
     f.map.wallOrnamentCount=1;f.dungeon.rawMapDataFileOffset=1;f.dungeon.fileSize=4;
+    f.dungeon.rawMapData=(unsigned char *)metadata+1;f.dungeon.rawMapDataByteCount=3;
     for(int hero=0;hero<2;hero++){
         for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++)f.world.party.champions[hero].inventory[slot]=THING_NONE;
         f.world.party.champions[hero].stamina.maximum=200;
