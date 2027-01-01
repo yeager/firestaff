@@ -1370,6 +1370,34 @@ static int m11_draw_dm1_media009_wall_ornament(
     const M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
     int globalIndex, int viewWallIndex, int unreadableLineCount);
 static int m11_is_dm1_media009(const M11_GameViewState* state);
+static void m11_dm1_bind_skill_edition(struct GameWorld_Compat *world,
+                                       const char *graphicsMd5)
+{
+    /* CHAMPION.C F0303:729-738 / DEFS.H:611-616: signed early versus
+     * unsigned MEDIA720 accumulators are edition properties. Bind after
+     * F0882 initializes the world and after a save replaces it, using the
+     * admitted graphics identity (asset_status_m12.c g_dm1Versions), never merely its container format.
+     * DM1 FM Towns is F20 (signed), unlike CSB F31. Unknown identities keep
+     * the legacy signed default pending an explicit edition registry entry. */
+    world->skillAccumulatorPolicy =
+        (strcmp(graphicsMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+         strcmp(graphicsMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0 ||
+         strcmp(graphicsMd5, "7f9458e4a3972d06e649a6fa85a7f34b") == 0)
+        ? DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE
+        : DM1_SKILL_ACCUMULATOR_SIGNED_EARLY;
+    /* CHAMPION.C F0304:980-981 and PANEL.C F0351:2059: G2016 is an
+     * edition UI capability, independent of signed/unsigned XP storage.
+     * A31E shares the PC34 graphics digest (asset_status_m12.c:7437).
+     * Unknown identities remain disabled until their package is admitted. */
+    world->skillUpgradeFlagEnabled =
+        (strcmp(graphicsMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+         strcmp(graphicsMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0 ||
+         strcmp(graphicsMd5, "7f9458e4a3972d06e649a6fa85a7f34b") == 0 ||
+         strcmp(graphicsMd5, "eaec2131541573658da99c13865c2e67") == 0 ||
+         strcmp(graphicsMd5, "3e3b9b1800c67b4ce850e087813c325d") == 0 ||
+         strcmp(graphicsMd5, "fe08a97c64766614b71164fa06eda545") == 0);
+}
+
 /* The combat rules and creature table of the edition. A loaded save brings a
  * new world, so the runtime context binds them again. */
 static void m11_dm1_bind_melee_edition(M11_GameViewState *state)
@@ -1381,6 +1409,12 @@ static void m11_dm1_bind_melee_edition(M11_GameViewState *state)
         : m11_is_dm1_media009(state) ? DM1_V1_TEXT_FEED_RENEWS_NOTHING
         : DM1_V1_TEXT_FEED_RENEWS_NEW_ROW;
     if (m11_theron_campaign_bind_rules(state)) return;
+    if (state->bootAssetMd5[0] && state->assetLoader.initialized) {
+        m11_dm1_bind_skill_edition(&state->world, state->bootAssetMd5);
+        state->world.pc34PreserveMegamaxF0307Bug = state->assetLoader.atariStDm1 ? 1 : 0;
+        state->world.pc34F0306FirstOperandFirst =
+            state->assetLoader.atariStDm1 || state->assetLoader.dm1Fmtowns ? 1 : 0;
+    }
     DM1_BindMeleeEdition_Compat(&state->world,
         state->assetLoader.dm1Fmtowns ? DM1_MELEE_EDITION_FMTOWNS
         : m11_is_dm1_media009(state) ? DM1_MELEE_EDITION_ATARI_AMIGA2
@@ -19781,29 +19815,7 @@ static int m11_apply_dm1_startup_runtime_start_receipt(
     state->active = receipt->active;
     state->startedFromLauncher = receipt->started_from_launcher;
     state->sourceKind = (M11_GameSourceKind)receipt->source_kind;
-    /* CHAMPION.C F0303:729-738 / DEFS.H:611-616: signed early versus
-     * unsigned MEDIA720 accumulators are edition properties. Bind after
-     * F0882 initializes the world, using the admitted graphics identity
-     * (asset_status_m12.c g_dm1Versions), never merely its container format.
-     * DM1 FM Towns is F20 (signed), unlike CSB F31. Unknown identities keep
-     * the legacy signed default pending an explicit edition registry entry. */
-    state->world.skillAccumulatorPolicy =
-        (strcmp(skillEditionMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
-         strcmp(skillEditionMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0 ||
-         strcmp(skillEditionMd5, "7f9458e4a3972d06e649a6fa85a7f34b") == 0)
-        ? DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE
-        : DM1_SKILL_ACCUMULATOR_SIGNED_EARLY;
-    /* CHAMPION.C F0304:980-981 and PANEL.C F0351:2059: G2016 is an
-     * edition UI capability, independent of signed/unsigned XP storage.
-     * A31E shares the PC34 graphics digest (asset_status_m12.c:7437).
-     * Unknown identities remain disabled until their package is admitted. */
-    state->world.skillUpgradeFlagEnabled =
-        (strcmp(skillEditionMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
-         strcmp(skillEditionMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0 ||
-         strcmp(skillEditionMd5, "7f9458e4a3972d06e649a6fa85a7f34b") == 0 ||
-         strcmp(skillEditionMd5, "eaec2131541573658da99c13865c2e67") == 0 ||
-         strcmp(skillEditionMd5, "3e3b9b1800c67b4ce850e087813c325d") == 0 ||
-         strcmp(skillEditionMd5, "fe08a97c64766614b71164fa06eda545") == 0);
+    m11_dm1_bind_skill_edition(&state->world, skillEditionMd5);
     snprintf(state->bootAssetMd5,
              sizeof(state->bootAssetMd5),
              "%s",
@@ -21473,7 +21485,12 @@ static void m11_hatch_rect(unsigned char* framebuffer,
     for (yy = y; yy < y + h; ++yy) {
         int xx;
         for (xx = x; xx < x + w; ++xx) {
-            if (sourceColorPattern == 2) {
+            if (sourceColorPattern == 3) {
+                /* The PC checkers below in another color than black. */
+                if (((xx ^ yy) & 1) == 0)
+                    m11_put_pixel(framebuffer, framebufferWidth,
+                                  framebufferHeight, xx, yy, sourceColor);
+            } else if (sourceColorPattern == 2) {
                 /* VIDEO.C F135 on Atari ST keeps 0xAAAA of an even row and
                  * 0x5555 of an odd one: the other half of the checkers. */
                 if (((xx ^ yy) & 1) != 0)
@@ -30491,6 +30508,14 @@ static void m11_discard_transient_dm1_action_effects_after_resume(
         /* All five original/native resume paths pass here after adoption.
          * Unknown media retains an authenticated adapter binding or UNBOUND. */
         m11_bind_dm1_rebirth_bones_policy(state, graphicsMd5);
+        /* An original save brings its own dungeon, which knows nothing of
+         * the edition's floor sensors, creatures off the party's map and
+         * clouds at levitating creatures. A quicksave keeps the old one. */
+        if (graphicsMd5[0] && !state->theronCampaign &&
+            strcmp(state->sourceId, "dm1") == 0 && state->world.dungeon &&
+            !state->world.dungeon->dm1SensorEditionPolicyBound)
+            m11_bind_dm1_sensor_edition_policy(state, graphicsMd5);
+        m11_dm1_bind_melee_edition(state);
     }
     /* ReDMCSB TIMELINE.C F0253 owns removal of the F0407 defense delta.
      * Drop pre-resume host projections. Preserve an imported C11's source
@@ -41497,6 +41522,11 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                 if (champIdx >= 0 && champIdx < CHAMPION_MAX_PARTY) {
                     state->championDamageTimer[champIdx] = 0;
                     state->championDamageAmount[champIdx] = 0;
+                    /* F0292 draws an overdue bar too. With the inventory
+                     * open F0254 redraws only the portrait. */
+                    if (!state->inventoryPanelActive ||
+                        m11_inventory_champion_index(state) != champIdx)
+                        state->dm1Pc34MovementBar[champIdx].pending = 0;
                 }
                 break;
             }
@@ -41616,6 +41646,9 @@ static void m11_process_emissions_only(M11_GameViewState* state,
             case EMIT_ACTION_ENABLED:
                 m11_enable_champion_action_from_timeline(
                     state, (int)e->payload[0], (int)e->payload[1]);
+                /* TIMELINE.C F0253 ends in F0292, which draws an overdue bar. */
+                if (e->payload[0] >= 0 && e->payload[0] < CHAMPION_MAX_PARTY)
+                    state->dm1Pc34MovementBar[e->payload[0]].pending = 0;
                 break;
             case EMIT_GAME_WON:
                 if (m11_theron_campaign_game_won(state)) break;
@@ -105674,10 +105707,20 @@ static int m11_draw_dm1_v1_top_row_receipt(
              * are already composed by the top-row receipt above. */
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                           selected * 69, 0, 43, 29, M11_COLOR_DARK_GRAY);
+            /* F0292:793-809 draws the shield borders over that fill. */
+            if (shieldMaterialReady)
+                m11_draw_dm1_v1_f0659_shield_borders(
+                    state, &shieldMaterial, framebuffer, framebufferWidth,
+                    framebufferHeight, selected);
             (void)m11_draw_saved_champion_portrait_pc34(
                 &state->world.party.champions[selected], framebuffer,
                 framebufferWidth, framebufferHeight,
                 DM1_ChampionPanel_PortraitScreenX(selected), 0);
+            /* PANEL.C F0354:2238 hatches the portrait of an invisible party. */
+            if (state->world.magic.event71CountInvisibility > 0)
+                m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
+                               DM1_ChampionPanel_PortraitScreenX(selected), 0,
+                               32, 29, M11_COLOR_DARK_GRAY, 3);
         }
     }
 

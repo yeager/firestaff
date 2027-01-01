@@ -126,8 +126,8 @@ static void test_food_water_bar_render_command(void) {
 
     ASSERT_EQ(DM1_V1_Needs_BarWidthPc34Compat(-1024, 96), 0,
               "minimum need has zero width");
-    ASSERT_EQ(DM1_V1_Needs_BarWidthPc34Compat(2048, 96), 95,
-              "maximum need keeps source 3071/3072 cap");
+    ASSERT_EQ(DM1_V1_Needs_BarWidthPc34Compat(2048, 96), 96,
+              "a full need fills the whole bar (F0344)");
     ASSERT_EQ(DM1_V1_Needs_BarWidthPc34Compat(512, 96), 48,
               "middle need scales linearly");
     ASSERT_EQ(DM1_V1_Needs_BarWidthPc34Compat(1660, 95), 82,

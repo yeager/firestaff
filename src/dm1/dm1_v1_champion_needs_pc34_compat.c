@@ -258,7 +258,7 @@ int DM1_V1_Needs_BarWidthPc34Compat(int amount, int fullWidth) {
     if (fullWidth <= 0) return 0;
     scaled = amount + 1024;
     if (scaled <= 0) return 0;
-    if (scaled >= 3072) scaled = 3071;
+    if (scaled > 3072) scaled = 3072; /* a full 2048 fills the whole bar */
     /* PANEL.C F0344:1546-1558 truncates the 0..10000 proportion first;
      * COORD.C F0637:2451-2484 then scales layout-696 C102's width.
      * A direct multiply rounds one pixel higher at source thresholds. */

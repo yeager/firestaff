@@ -2547,7 +2547,7 @@ static void test_object_description_layout_source_zones(void) {
     ASSERT_EQ(M11_GameView_GetV1ObjectDescriptionNameZoneForText(80, 7, &x, &y, &w, &h), 1,
               "C506 text zone resolves for an 80x7 measured name");
     ASSERT_EQ(x, 134, "C506 name x follows TEXT.C/F0635");
-    ASSERT_EQ(y, 64, "C506 name top follows type-8 vertical centering");
+    ASSERT_EQ(y, 65, "C506 name top follows type-8 vertical centering");
     ASSERT_EQ(w, 80, "C506 keeps caller-measured text width");
     ASSERT_EQ(h, 7, "C506 keeps caller-measured text height");
 

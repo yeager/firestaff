@@ -558,8 +558,8 @@ static void test_eye_click_chest_opens_panel_without_action_hand_icon_swap(void)
     ASSERT_EQ(M11_GameView_SetV1LeaderHandObject(&state, leaderHandChest), 1,
               "leader hand accepts source container thing");
     ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(
-                  &state, CHAMPION_SLOT_ACTION_HAND), 144,
-              "action hand starts with a closed chest before pressing-eye chest open");
+                  &state, CHAMPION_SLOT_ACTION_HAND), 145,
+              "the open inventory draws the action-hand chest as open");
 
     ASSERT_EQ(M11_GameView_HandlePointer(&state, 12 + 8, 33 + 13 + 8, 1),
               M11_GAME_INPUT_REDRAW,
@@ -570,12 +570,11 @@ static void test_eye_click_chest_opens_panel_without_action_hand_icon_swap(void)
               "chest eye route does not mark object-description panel active");
     ASSERT_EQ(M11_GameView_GetV1OpenChestThing(&state), leaderHandChest,
               "pressing-eye chest route opens the leader-hand container panel");
-    /* ReDMCSB CHEST.C F0333 lines 43-46 writes C145 to C09 only when
-     * P0694_B_PressingEye is false.  With the eye held, a closed action-hand
-     * chest remains C144 even though the leader-hand chest panel is open. */
+    /* CHAMDRAW.C F0291:624 draws C145 in the action hand of the champion
+     * whose inventory is open, whichever chest the panel shows. */
     ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(
-                  &state, CHAMPION_SLOT_ACTION_HAND), 144,
-              "pressing-eye chest open does not remap the action-hand chest to C145");
+                  &state, CHAMPION_SLOT_ACTION_HAND), 145,
+              "the eye leaves the action-hand chest icon alone");
     ASSERT_TRUE(strstr(state.inspectDetail, "CONTAINER CHEST PANEL") != NULL,
                 "chest eye route records source chest-panel detail");
 

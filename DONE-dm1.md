@@ -138,6 +138,20 @@ the party, creatures, random numbers and pictures compared. Found and fixed:
 - A late stamina bar could show its old value again when a thing was picked up
   and put back. Any other redraw now settles it.
 
+A third round used whole actions: walking, fighting, spells, throwing, eating,
+swapping things and sleeping, on Levels 3 to 12. Found and fixed:
+
+- After loading a game Firestaff forgot rules of the edition: the green skill
+  rows after a new level (F0351), and on Atari ST also the order of
+  calculation in F0306 and the throwing fault of F0307. An original save also
+  lost the edition's floor sensors and creature timing off the party's map.
+- The shield's frame was wiped out around the portrait of the champion whose
+  inventory is open (F0292). That portrait is hatched while the party is
+  invisible (F0354).
+- A full water or food bar was one pixel short (F0344).
+- An overdue stamina bar is drawn when the damage star goes away or the hand
+  is ready again (F0254, F0253).
+
 The save menu names the drive as each program does: DF0: on Amiga, "PUT GAME
 SAVE DISK IN DRIVE A:" on Atari ST (DIALOG.C). Clicks no longer reach the game
 behind the session timer's pause dialog.
