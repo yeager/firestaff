@@ -2007,9 +2007,38 @@ static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
         int gx = -1, gy = -1, x, y, w, h, row = -1, left = 0;
         if (locate_group(s, gi, &gx, &gy, NULL) != map) break;
         for (int i = 0; i <= group->count && i < 4; ++i) left += group->health[i];
-        if (left + 40 <= saved) {
+        int weak = 0, caster = -1, type = group->creatureType;
+        for (int c = 0; c < s->world.party.championCount; ++c) {
+            const struct ChampionState_Compat *hero = &s->world.party.champions[c];
+            if (hero->present && hero->hp.current * 3 < hero->hp.maximum) weak = 1;
+        }
+        /* A save with somebody almost dead leads nowhere. */
+        if (left + 40 <= saved && !weak) {
             saved = left;
             (void)dm1retry_checkpoint(s, "in a fight", 6, 1);
+        }
+        /* A fireball hurts the whole group; use the mana first. Rusters and
+         * other fire-proof creatures are left to the weapon. */
+        struct DM1CreatureInfo_Compat info;
+        if (F0890d_ORCH_GetCreatureInfoForWorld_Compat(&s->world, type, &info) &&
+            ((info.resistances >> 4) & 15u) < 9u &&
+            abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) == 1)
+            for (int c = 0; c < s->world.party.championCount && caster < 0; ++c)
+                if (s->world.party.champions[c].hp.current &&
+                    s->world.party.champions[c].mana.current >= 13 &&
+                    !s->actionDisabledTicks[c] &&
+                    M11_GameView_GetSkillLevel(s, c, DM1_SKILL_FIRE) >= 4) caster = c;
+        if (caster >= 0) {
+            (void)dm1fd_face_with_test_refill(s, gx > s->world.party.mapX ? 1 :
+                gx < s->world.party.mapX ? 3 : gy > s->world.party.mapY ? 2 : 0);
+            if (!dm1stairs_fireball(s, fb, caster)) return 0;
+            for (int t = 0; t < 3; ++t)
+                if (!dm1wt_poison(s)) return 0;
+            int after = 0;
+            for (int i = 0; i <= group->count && i < 4; ++i) after += group->health[i];
+            fprintf(stderr, "Fireball by hero%d at group%d health %d->%d\n",
+                    caster, gi, left, after);
+            continue;
         }
         if (s->actionDisabledTicks[1]) {
             if (!dm1fd_wait_out_of_reach(s, map, gi)) return 0;
@@ -2179,7 +2208,8 @@ static int dm1fd_food_on_square(const M11_GameViewState *s, int map, int x, int 
         s->world.dungeon, s->world.things, map, x, y);
     for (int n = 0; t != THING_ENDOFLIST && t != THING_NONE && n < 32;
          ++n, t = F0512_DUNGEON_GetThingNext_Compat(s->world.things, t))
-        if (THING_GET_TYPE(t) == THING_TYPE_JUNK &&
+        /* Item 123 is kept: it holds down a pressure plate later. */
+        if (THING_GET_TYPE(t) == THING_TYPE_JUNK && THING_GET_INDEX(t) != 123 &&
             s->world.things->junks[THING_GET_INDEX(t)].type >= 29 &&
             s->world.things->junks[THING_GET_INDEX(t)].type <= 36) return 1;
     return 0;
