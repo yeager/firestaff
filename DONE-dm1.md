@@ -15068,3 +15068,12 @@ torchlight and cast a soft shadow on the stone. Looked at ahead, from the side
 and at 32:9 in 70 captures of PC 3.4, in three each of Atari ST 1.2, Amiga 2.0
 and 3.6, and behind Mummies and Screamers that were placed there.
 See [modelled wall fittings](docs/dm1/modern_carved_stone.md#modelled-wall-fittings).
+
+## Sharp keyholes, plates and hooks on side walls in Modern
+
+On side walls Modern drew the small side graphics of F0107, with coarse shapes
+and gray smudges from the painted joints. It now hangs the front graphic there
+in perspective. Looked at in 51 captures of 28 kinds of ornament on PC 3.4, in
+eight each of Atari ST 1.2 and Amiga 2.0, and in eight at 32:9. Original and
+the CPU renderer are unchanged.
+See [fittings on side walls](docs/dm1/modern_carved_stone.md#fittings-on-side-walls).

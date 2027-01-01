@@ -123,6 +123,16 @@ original graphics remain. CSB Modern hangs the same models
 keeps a broad one on its own square of wall. `test_dm1_modern_fittings` checks the models and
 `test_m11_dm1_modern_side_fill_real` a torch in the game.
 
+## Fittings on side walls
+
+F0107 has a second, narrow graphic of each ornament for side walls, with only
+a few pixels. The carved stone hangs the front graphic there instead, turned
+with the wall. `modern_collect_texts` gives each such face a page with the
+colors of the graphic, and the shader votes on its pixels in perspective
+(`stoneFace`). `dm1_modern_fitting_turns` leaves out alcoves, the amalgam and
+fittings with a model. The side bands at 32:9 and the CPU renderer do not use
+these pages.
+
 ## Door buttons
 
 Colored parts of door buttons keep the original pixels, so they
@@ -253,7 +263,7 @@ floor. Every Modern renderer uses this step, also translated text.
 
 F0107 shows any other text, further away or on a side wall, as a scribble.
 The carved stone shows the text itself. `modern_collect_texts` lists up to
-eight wall faces with a text in view and draws each as F0107 does on view wall
+sixteen wall faces with a text in view and draws each as F0107 does on view wall
 D1C. The stone shader cuts these pages into their faces, so creatures and
 items stay in front. Without a GPU the scribble stays.
 

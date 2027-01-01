@@ -47,6 +47,16 @@ static inline unsigned dm1_modern_fitting_kind(int globalOrnament)
     default: return DM1_FITTING_NONE;
     }
 }
+
+/* F0107 has a narrow graphic of each ornament for side walls, with only a few
+ * pixels. Modern turns the front graphic instead. This leaves out texts (0),
+ * alcoves (1 to 3), the amalgam (56 to 58) and those with a model. */
+static inline int dm1_modern_fitting_turns(int globalOrnament)
+{
+    return globalOrnament>3 && globalOrnament<56 &&
+        !dm1_modern_fitting_kind(globalOrnament);
+}
+
 /* The mesh of a kind from dm1_modern_fitting_kind, or NULL. */
 const Dm1ModernFittingMesh *dm1_modern_fitting_mesh(unsigned kind);
 

@@ -1705,8 +1705,25 @@ static void modern_collect_fittings(const M11_GameViewState *view,Dm1ModernScene
     }
 }
 
+/* Material codes in the bevel page. dm1_modern_gl.c reads them. The low two
+ * bits hold the PC34 depth of the graphic, 0 to 3. */
+enum { FIXTURE_STONE=200, FIXTURE_WOOD=204, FIXTURE_METAL=208, FIXTURE_PIT=212, FIXTURE_ROOF_PIT=214,
+       FIXTURE_WALL=220, FIXTURE_FLOOR=221,
+       FIXTURE_MIRROR=222, /* A wall fitting in the Hall of Champions. */
+       FIXTURE_AMALGAM=223, /* The veins of metal around the Power Gem. */
+       FIXTURE_ROOM=224 }; /* Stairs and alcoves with real depth. */
+
+/* Slime on a wall shares its green with the gems. Paint it olive. */
+static void progressive_olive(uint8_t *c)
+{
+    const unsigned green=c[1];
+    if(green<=c[0]*2u || green<=c[2]*2u)return;
+    c[0]=(uint8_t)(green*55u/100u);c[1]=(uint8_t)(green*70u/100u);c[2]=(uint8_t)(green*18u/100u);
+}
+
 /* List the texts that the stone camera can see in the view, except the one on
- * the wall ahead, which F0107 writes itself (dm1_modern_marks.h). */
+ * the wall ahead, which F0107 writes itself (dm1_modern_marks.h). Fittings on
+ * side walls get a page too, with the front graphic in its colors. */
 static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const uint8_t (*palette)[3])
 {
@@ -1738,11 +1755,29 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
         if(at<scene->textCount)continue;
         if(at==DM1_MODERN_TEXTS)break;
         const unsigned key=M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,NULL);
-        if(key<DM1_MODERN_FACE_TEXT || key>=DM1_MODERN_FACE_STAIRS ||
+        const int fitting=hit.face && key && key<DM1_MODERN_FACE_TEXT &&
+            dm1_modern_fitting_turns((int)(key&0xfffu)-1);
+        if((!fitting && key<DM1_MODERN_FACE_TEXT) || key>=DM1_MODERN_FACE_STAIRS ||
            !M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,page))continue;
         uint8_t *out=pages+(size_t)at*PAGE;
         memset(out,0,PAGE);
-        for(int y=0;y<DM1_MODERN_TEXT_H;y++)for(int x=0;x<DM1_MODERN_TEXT_W;x++){
+        if(fitting){
+            static uint8_t art[SOURCE_W*SOURCE_H*4],cover[SOURCE_W*SOURCE_H],closed[SOURCE_W*SOURCE_H];
+            const int global=(int)(key&0xfffu)-1;
+            memset(art,0,sizeof(art));
+            for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(page[i]!=255u){
+                for(int c=0;c<3;c++)
+                    art[i*4+c]=(uint8_t)((palette[16u|(page[i]&15u)][c]*255u+31u)/63u);
+                art[i*4+3]=255u;
+                if(global==12 || global==33)progressive_olive(art+i*4);
+            }
+            dm1_modern_close_joint(art,closed);
+            dm1_modern_joint_covers(art,cover);
+            for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(cover[i])memset(art+i*4,0,4u);
+            for(int y=0;y<DM1_MODERN_TEXT_H;y++)
+                memcpy(out+(size_t)y*SOURCE_W*4,art+((size_t)(TOP+y)*SOURCE_W+LEFT)*4,DM1_MODERN_TEXT_W*4);
+            scene->text[at].code=(uint8_t)(view->world.party.mapIndex?FIXTURE_WALL:FIXTURE_MIRROR);
+        }else for(int y=0;y<DM1_MODERN_TEXT_H;y++)for(int x=0;x<DM1_MODERN_TEXT_W;x++){
             const unsigned mark=page[(TOP+y)*SOURCE_W+LEFT+x];
             if(mark==255u || !(mark&128u))continue;
             const uint8_t *c=palette[16u|(mark&15u)];
@@ -5582,14 +5617,6 @@ static void progressive_torch_tone(uint8_t color[4])
     }
 }
 
-/* Material codes in the bevel page. dm1_modern_gl.c reads them. The low two
- * bits hold the PC34 depth of the graphic, 0 to 3. */
-enum { FIXTURE_STONE=200, FIXTURE_WOOD=204, FIXTURE_METAL=208, FIXTURE_PIT=212, FIXTURE_ROOF_PIT=214,
-       FIXTURE_WALL=220, FIXTURE_FLOOR=221,
-       FIXTURE_MIRROR=222, /* A wall fitting in the Hall of Champions. */
-       FIXTURE_AMALGAM=223, /* The veins of metal around the Power Gem. */
-       FIXTURE_ROOM=224 }; /* Stairs and alcoves with real depth. */
-
 static unsigned fixture_depth(unsigned graphic)
 {
     /* Graphic order in dm1_v1_floor_pit_pc34_compat.h, the ceiling pit
@@ -5645,15 +5672,7 @@ static void progressive_amalgam(const M11_GameViewState *view,uint8_t *paint,uin
     for(int i=0;i<SOURCE_W*SOURCE_H;i++){
         const uint8_t *c=paint+i*4;
         if(!c[3] || bevel[i]<FIXTURE_WALL || bevel[i]>=FIXTURE_ROOM)mask[i]=0;
-        /* Slime on a wall shares its green with the gems. Paint it olive. */
-        if(mask[i]==2u){
-            const unsigned green=c[1];
-            if(green>c[0]*2u && green>c[2]*2u){
-                paint[i*4]=(uint8_t)(green*55u/100u);paint[i*4+1]=(uint8_t)(green*70u/100u);
-                paint[i*4+2]=(uint8_t)(green*18u/100u);
-            }
-            mask[i]=0;
-        }
+        if(mask[i]==2u){progressive_olive(paint+i*4);mask[i]=0;}
         /* The gray rim is the broken wall around the hole. */
         if(mask[i] && c[0]>=24u && c[0]<c[2]*2u)mask[i]=2u;
         high[i]=mask[i]==1u && c[0]>=24u?99.0f:0.0f;
@@ -5706,7 +5725,7 @@ static void progressive_amalgam(const M11_GameViewState *view,uint8_t *paint,uin
 
 static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t *indexed,
     const uint8_t (*pigment)[3],const uint8_t *owner,const uint8_t *frame,int doorRow,
-    const uint8_t *rooms,uint8_t *paint,uint8_t *bevel,uint8_t *glow)
+    const uint8_t *rooms,const uint8_t *gone,uint8_t *paint,uint8_t *bevel,uint8_t *glow)
 {
     static uint8_t graphic[SOURCE_W*SOURCE_H],door[SOURCE_W*SOURCE_H];
     static uint8_t kind[SOURCE_W*SOURCE_H],light[SOURCE_W*SOURCE_H];
@@ -5870,6 +5889,8 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
     unsigned opaque=0;
     if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(view,art,sizeof(art),&opaque) || !opaque)
         memset(art,0,sizeof(art));
+    /* The joints of fittings that are drawn elsewhere are not painted here. */
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(gone[i])memset(art+i*4,0,4u);
     if(!M11_GameView_CopyDm1ModernPlanes(view,planes,marks,sizeof(marks)))memset(marks,0,sizeof(marks));
     static uint8_t cover[SOURCE_W*SOURCE_H],closed[SOURCE_W*SOURCE_H];
     dm1_modern_close_joint(art,closed);
@@ -6382,7 +6403,7 @@ static int progressive_compose(const M11_GameViewState *view,
     /* Cut texts further away into the stone. F0107 shows a scribble there. */
     static uint8_t farText[SOURCE_W*SOURCE_H];
     static uint8_t modelled[SOURCE_W*SOURCE_H];
-    int texts=0;
+    int texts=0,turned=0;
     scene.textCount=scene.fittingCount=0;
     memset(modelled,0,sizeof(modelled));
     if(scene.carvedStone && havePigment){
@@ -6394,6 +6415,10 @@ static int progressive_compose(const M11_GameViewState *view,
                 if(modelled[i])owner[i]=1u;
             }
         modern_collect_texts(view,&scene,&camera,(const uint8_t (*)[3])pigment);
+        for(int i=0;i<scene.textCount;i++)turned|=scene.text[i].code!=0u;
+        static uint8_t side[SOURCE_W*SOURCE_H];
+        if(turned && M11_GameView_CopyDm1ModernSideFittings(view,side,sizeof(side)))
+            for(unsigned i=0;i<sizeof(side);i++)if(side[i] && !owner[i])modelled[i]=owner[i]=1u;
         if(M11_GameView_CopyDm1ModernFarText(view,farText,sizeof(farText)))
             for(unsigned i=0;i<sizeof(farText);i++){
                 farText[i]=farText[i] && !owner[i];
@@ -6416,7 +6441,9 @@ static int progressive_compose(const M11_GameViewState *view,
         modern_collect_rooms(view,&scene,&camera,roomColumns);
         fixtures=progressive_fixture_paint(view,indexed,pigment,owner,frameOwners,
                                            progressive_door_row(view,map,tiles),
-                                           roomColumns,framePaint,frameBevel,energyPixels);
+                                           roomColumns,modelled,framePaint,frameBevel,energyPixels);
+        /* The shader treats the turned fittings as painted ones. */
+        if(turned)fixtures=1;
         if(fixtures){
             scene.sourceFramePaint=1;
             scene.sourceWallOrnamentsRgba=framePaint;

@@ -676,18 +676,28 @@ static const char fragment_shader[]=
  "#ifdef CARVED_STONE\n"
  " bool portrait=false;float fixtureHeight=0.0,fixtureHalo=0.0;vec2 fixtureRise=vec2(0);\n"
  " vec2 voteAt=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
+ /* A fitting on a side wall has its front graphic in a page of its own, which
+  * lies on the wall in perspective. Neighbours are further apart where one
+  * output pixel covers several of the page. */
+ " bool turned=false;ivec2 origin=ivec2(0),limit=ivec2(223,135),stride=ivec2(1);float turnedCode=0.0;\n"
+ " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&sourceMaterial==0.0&&ornamentSample.a<=0.5&&stoneTextCount>0){\n"
+ "  vec2 screen=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),face,wide;StonePlace wall=stonePlace(screen,0);int page=stoneFace(wall,screen,face,wide);\n"
+ "  if(page>=0&&stoneTexts[page].w>0.5){ivec2 from=ivec2(0,136+111*page);ivec2 apart=ivec2(clamp(ceil(wide*0.75),vec2(1),vec2(4)));face-=0.5;\n"
+ "   for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ivec2 p=ivec2(floor(face))+ivec2(i,j)*apart;\n"
+ "    if(all(greaterThanEqual(p,ivec2(0)))&&p.x<160&&p.y<111&&texelFetch(sourceOrnamentMap,from+p,0).a>0.5)turned=true;}\n"
+ "   if(turned){voteAt=face;origin=from;limit=ivec2(159,110);stride=apart;turnedCode=stoneTexts[page].w;}}}\n"
  /* Only pixels near a painted fitting can change. */
  " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&!(ornamentSample.a>0.5&&bevel<200.0)&&\n"
- "    sourcePainted(ivec2(clamp(voteAt/8.0,vec2(0),vec2(27.0,16.0))))){\n"
+ "    (turned||sourcePainted(ivec2(clamp(voteAt/8.0,vec2(0),vec2(27.0,16.0)))))){\n"
  /* Smooth outlines. Neighbours vote on the material of each output pixel,
   * so a diagonal edge does not follow the squares of the source page. */
  "  vec2 at=voteAt;\n"
  "  ivec2 base=ivec2(floor(at));vec4 votes=vec4(0),tone[4],best=vec4(0),code=vec4(0);float open=0.0,most=0.0;int beside=0;vec4 rise=vec4(0);vec3 mid=vec3(0);float height=0.0,halo=0.0;\n"
  "  vec4 slope=vec4(0),lean=vec4(0),spread=vec4(0.0001),hue[7];for(int k=0;k<4;k++)tone[k]=vec4(0);for(int h=0;h<7;h++)hue[h]=vec4(0);\n"
- "  for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ivec2 p=base+ivec2(i,j);\n"
- "   if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,ivec2(223,135))))continue;\n"
- "   vec2 d=vec2(p)-at;float w=exp(-1.1*dot(d,d));vec4 surface=texelFetch(sourceSurfaceMap,p,0),paint=texelFetch(sourceOrnamentMap,p,0);\n"
- "   float c=round(surface.a*255.0);int owner=sourceOwner(surface);\n"
+ "  for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ivec2 p=base+ivec2(i,j)*stride;\n"
+ "   if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,limit)))continue;\n"
+ "   vec2 d=(vec2(p)-at)/vec2(stride);float w=exp(-1.1*dot(d,d));vec4 surface=turned?vec4(0):texelFetch(sourceSurfaceMap,p,0),paint=texelFetch(sourceOrnamentMap,origin+p,0);\n"
+ "   float c=turned?turnedCode:round(surface.a*255.0);int owner=turned?1:sourceOwner(surface);\n"
  "   if(paint.a>0.5&&c>=200.0&&c<224.0){int k=c>=220.0?2:int(c-200.0)/4;votes[k]+=w;float s=k==2?exp(-3.0*dot(d,d)):w;tone[k]+=vec4(s*paint.rgb,s);\n"
  "    if(c==223.0){halo+=w*paint.b;paint.b=0.0;}\n"
  "    if(k==2)for(int h=0;h<7;h++)if(hue[h].a==0.0||distance(hue[h].rgb,paint.rgb)<0.02){hue[h]=vec4(paint.rgb,hue[h].a+w);break;}\n"
@@ -701,7 +711,7 @@ static const char fragment_shader[]=
   * curves too, instead of the squares of the source page. */
   /* DUNVIEW.C F0107 puts the champion in a box of 32 by 29 pixels on the
   * mirror ahead. Faces need softer shades than locks do. */
- "   portrait=bevel==222.0&&votes[2]>0.0&&all(greaterThan(voteAt,vec2(95.0,34.0)))&&all(lessThan(voteAt,vec2(128.0,64.0)));\n"
+ "   portrait=!turned&&bevel==222.0&&votes[2]>0.0&&all(greaterThan(voteAt,vec2(95.0,34.0)))&&all(lessThan(voteAt,vec2(128.0,64.0)));\n"
  "   if(k==2){vec4 sum=vec4(0);for(int h=0;h<7;h++){float share=pow(hue[h].a/votes[2],portrait?2.6:5.0);sum+=share*vec4(hue[h].rgb,1.0);}ornamentSample.rgb=sum.rgb/sum.a;}\n"
  "   if(k==2){fixtureHeight=height/rise.w;fixtureHalo=halo/rise.w;}\n"
  "   if(k==2)fixtureRise=(rise.xy-mid.xy*mid.z/rise.w)/max(rise.z,0.05);}\n"
@@ -826,7 +836,7 @@ static const char fragment_shader[]=
  /* Red shades a brown or yellow plate and its keyhole: use dark bronze there.
   * Other red stays red, as in the portraits of the Hall of Champions. */
  "    if(bevel!=222.0&&share<0.15&&dull>0.9&&top>0.25){float plates=0.0;for(int k=0;k<8;k++){vec2 way=vec2(cos(float(k)*0.7854),sin(float(k)*0.7854))*(k%2==0?2.0:3.5);\n"
- "      vec4 by=texelFetch(sourceOrnamentMap,clamp(ivec2(floor(at+vec2(112.0,0.0)+way)),ivec2(0),ivec2(223,135)),0);\n"
+ "      vec4 by=texelFetch(sourceOrnamentMap,origin+clamp(ivec2(floor((turned?voteAt+0.5:at+vec2(112.0,0.0))+way)),ivec2(0),limit),0);\n"
  "      if(by.a>0.5&&by.r>0.35&&by.g>0.22*by.r&&by.b<0.5*by.r)plates+=1.0;}\n"
  "     ornamentSample.rgb=mix(ornamentSample.rgb,vec3(0.30,0.17,0.08),clamp(plates*0.5,0.0,1.0));}\n"
  /* The pure greens and blues are emerald, turquoise, and the glass of mirrors. */
@@ -2379,7 +2389,7 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
  if(texts>0){
   float faces[DM1_MODERN_TEXTS][4]={{0}};
   for(int i=0;i<texts;i++){
-   faces[i][0]=scene->text[i].x;faces[i][1]=scene->text[i].z;faces[i][2]=scene->text[i].face;
+   faces[i][0]=scene->text[i].x;faces[i][1]=scene->text[i].z;faces[i][2]=scene->text[i].face;faces[i][3]=scene->text[i].code;
   }
   g->Uniform4fv(g->GetUniformLocation(s->program,"stoneTexts"),DM1_MODERN_TEXTS,&faces[0][0]);
  }

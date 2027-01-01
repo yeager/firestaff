@@ -15,8 +15,14 @@ int main(void)
     /* DUNVIEW.C F0107: the ornament numbers of PC 3.4. */
     static const int ornaments[] = {-1, 10, 25, 35, 36, 37, 38, 44, 45, 46};
     unsigned kind = 0, known = 0;
-    for (int ornament = -1; ornament < 256; ++ornament)
+    for (int ornament = -1; ornament < 256; ++ornament) {
         known += dm1_modern_fitting_kind(ornament) != DM1_FITTING_NONE;
+        /* Alcoves, the amalgam and fittings with a model keep their own code. */
+        if (dm1_modern_fitting_turns(ornament))
+            CHECK(ornament > 3 && ornament < 56 &&
+                  dm1_modern_fitting_kind(ornament) == DM1_FITTING_NONE);
+    }
+    CHECK(dm1_modern_fitting_turns(24) && dm1_modern_fitting_turns(43));
     CHECK(known == DM1_FITTING_TORCH);
     CHECK(!dm1_modern_fitting_mesh(0) && !dm1_modern_fitting_mesh(DM1_FITTING_TORCH + 1));
     for (kind = 1; kind <= DM1_FITTING_TORCH; ++kind) {
