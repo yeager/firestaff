@@ -9183,8 +9183,8 @@ static void test_csb_runtime_overlay_placement_contracts(void)
         check_int("csb.f0120.open_d2r.first", overlays[0].object_info.relative_cell, 0);
         check_int("csb.f0120.open_d2r.last", overlays[1].object_info.relative_cell, 3);
         raw[74] = 0;
-        /* G2028/G2033 are -1 at F0676/F0677's D3L2/R2.
-         * An object list there must not produce F0115 object overlays. */
+        /* G2028[14..15] and G2033[14..15] are 3 and 4: F0676/F0677 draw the
+         * objects and creatures of D3L2/D3R2. */
         runtime.party_y = 2;
         raw[75] = (uint8_t)((1u << 5) | 0x10u);
         write_fixture_u16(raw, 64, 0u);
@@ -9192,13 +9192,13 @@ static void test_csb_runtime_overlay_placement_contracts(void)
         write_fixture_u16(raw, 0, THING_ENDOFLIST);
         overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
             &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
-        check_int("csb.f0676.d3l2.no_objects", (int)overlay_count, 0);
+        check_int("csb.f0676.d3l2.objects", (int)overlay_count, 1);
         raw[75] = 0;
         runtime.party_y = 0;
         raw[77] = (uint8_t)((1u << 5) | 0x10u);
         overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
             &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
-        check_int("csb.f0677.d3r2.no_objects", (int)overlay_count, 0);
+        check_int("csb.f0677.d3r2.objects", (int)overlay_count, 1);
         raw[77] = 0;
         /* F0115 G2033[D0C] is -1. A group on the party square
          * does not produce a creature pass, while objects still draw. */

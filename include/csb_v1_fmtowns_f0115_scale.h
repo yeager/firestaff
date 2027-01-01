@@ -18,6 +18,34 @@ static inline int csb_v1_fmtowns_f0115_sample(int source_size,
     return ((ratio >> 1) + destination_index * ratio) >> 6;
 }
 
+/* BLTSHRNK.C F0129:1266-1555, MEDIA752_A31E_A31M_A35E_A35M. The Amiga 3.x
+ * 68000 code divides at 10 fractional bits, shifts to 16 and starts at half
+ * a step plus 0x7FFF, like the Atari ST: about half a pixel further in than
+ * F31, so a scaled bitmap keeps other rows and columns. */
+static inline int csb_v1_amiga_f0129_sample(int source_size,
+                                            int destination_size,
+                                            int destination_index)
+{
+    const unsigned long long step =
+        (((unsigned long long)source_size << 10) /
+         (unsigned int)destination_size) << 6;
+    const int at = (int)((step / 2u + 0x7fffu +
+                          (unsigned int)destination_index * step) >> 16);
+    return at < source_size ? at : source_size - 1;
+}
+
+/* The F0129 of the MEDIA720 edition that runs. */
+static inline int csb_v1_media720_f0129_sample(int amiga, int source_size,
+                                               int destination_size,
+                                               int destination_index)
+{
+    return amiga
+        ? csb_v1_amiga_f0129_sample(source_size, destination_size,
+                                    destination_index)
+        : csb_v1_fmtowns_f0115_sample(source_size, destination_size,
+                                      destination_index);
+}
+
 /* F0115:5018-5035, MEDIA671_F31. A negative index selects the
  * native bitmap without an object palette change. */
 static inline int csb_v1_fmtowns_f0115_object_scale_index(int depth, int cell)

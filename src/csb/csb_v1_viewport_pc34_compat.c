@@ -32,6 +32,7 @@
 #include "csb_v22_inplace_draw_pc34.h"
 #include "csb_v2_presentation_mode_pc34.h"
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
+#include "csb_v1_fmtowns_f0115_scale.h"
 #include "dm1_v1_combat_pc34_compat.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
@@ -159,7 +160,7 @@ const DM1_WallFrame *csb_v1_fmtowns_wall_frame_pc34(DM1_ViewSquareIndex square)
  * F0675 scales native IMG2 pixels before F0791 places them. */
 static int csb_v1_viewport_f31_ornament_layer_pc34(
     uint8_t *panel, int pw, int ph, const uint8_t *src, int sw, int sh,
-    int coord_set, int depth)
+    int coord_set, int depth, int amiga)
 {
     static const uint8_t widths[3] = {96, 64, 44};
     static const uint8_t heights[3] = {88, 61, 38};
@@ -171,7 +172,6 @@ static int csb_v1_viewport_f31_ornament_layer_pc34(
      * color 9 is tested for transparency after scaling and mapping. */
     static const uint8_t pal2[16] = {0,1,2,3,4,3,6,7,5,9,10,11,12,13,14,15};
     int dw, dh, x0, y0, x, y, scale;
-    uint32_t rx, ry, ax, ay;
     if (!panel || !src || coord_set < 0 || coord_set > 2 ||
         depth < 0 || depth > 2 || sw <= 0 || sh <= 0 ||
         sw > 96 || sh > 88 || pw != widths[depth] || ph != heights[depth])
@@ -187,17 +187,13 @@ static int csb_v1_viewport_f31_ornament_layer_pc34(
         y0 = ((ph + 1) >> 1) + dy[1][depth] - ((dh + 1) >> 1);
     else
         y0 = ph - 1 + dy[2][depth] - (dh - 1); /* type 17, bottom aligned */
-    /* F0129 MEDIA551 (F31E/J) uses 6-bit fixed-point increments,
-     * starting at half the truncated increment. */
-    rx = ((unsigned)sw << 6) / (unsigned)dw;
-    ry = ((unsigned)sh << 6) / (unsigned)dh;
-    ax = rx >> 1;
-    ay = ry >> 1;
     for (y = 0; y < dh; ++y) {
-        unsigned sy = depth ? (ay + (unsigned)y * ry) >> 6 : (unsigned)y;
+        unsigned sy = depth ? (unsigned)csb_v1_media720_f0129_sample(
+            amiga, sh, dh, y) : (unsigned)y;
         if (sy >= (unsigned)sh) return 0;
         for (x = 0; x < dw; ++x) {
-            unsigned sx = depth ? (ax + (unsigned)x * rx) >> 6 : (unsigned)x;
+            unsigned sx = depth ? (unsigned)csb_v1_media720_f0129_sample(
+                amiga, sw, dw, x) : (unsigned)x;
             uint8_t color;
             int px = x0 + x, py = y0 + y;
             if (sx >= (unsigned)sw) return 0;
@@ -278,7 +274,9 @@ static int csb_v1_viewport_f31_door_ornaments_pc34(
         if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
                 graphic, &pixels, &w, &h) ||
             !csb_v1_viewport_f31_ornament_layer_pc34(
-                out_panel, pw, ph, pixels, w, h, coord, depth)) return 0;
+                out_panel, pw, ph, pixels, w, h, coord, depth,
+                runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+                runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) return 0;
     }
     return 1;
 }
@@ -563,13 +561,12 @@ int csb_v1_viewport_f31_side_door_blits_pc34(
  * centers it at the anchor. F0109 and F0110 share G0198/G0199. */
 static int csb_v1_viewport_f31_door_button_raster_pc34(
     const uint8_t *source, int width, int height, int view,
-    uint8_t *destination, int stride)
+    uint8_t *destination, int stride, int amiga)
 {
     static const int anchor_x[4] = {199, 139, 153, 171};
     static const int anchor_y[4] = {41, 43, 45, 48};
     uint8_t palette[16];
     int scale, dw, dh, ox, oy;
-    unsigned rx, ry;
     if (!source || width != 8 || height != 9 || !destination ||
         stride < DM1_VIEWPORT_WIDTH || view < DM1_VIEW_DOOR_BUTTON_D3R ||
         view > DM1_VIEW_DOOR_BUTTON_D1C) return 0;
@@ -581,12 +578,12 @@ static int csb_v1_viewport_f31_door_button_raster_pc34(
     oy = anchor_y[view] - ((dh + 1) >> 1);
     if (!csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
             scale == 32 ? 12 : scale == 21 ? 7 : 0, palette)) return 0;
-    rx = ((unsigned)width << 6) / (unsigned)dw;
-    ry = ((unsigned)height << 6) / (unsigned)dh;
     for (int y = 0; y < dh; ++y) {
-        unsigned sy = scale == 32 ? (unsigned)y : ((ry >> 1) + y * ry) >> 6;
+        unsigned sy = scale == 32 ? (unsigned)y : (unsigned)
+            csb_v1_media720_f0129_sample(amiga, height, dh, y);
         for (int x = 0; x < dw; ++x) {
-            unsigned sx = scale == 32 ? (unsigned)x : ((rx >> 1) + x * rx) >> 6;
+            unsigned sx = scale == 32 ? (unsigned)x : (unsigned)
+                csb_v1_media720_f0129_sample(amiga, width, dw, x);
             uint8_t color;
             if (sx >= (unsigned)width || sy >= (unsigned)height) return 0;
             color = source[sy * width + sx];
@@ -644,7 +641,7 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
                 453, &button_pixels, &button_width, &button_height)) {
             (void)csb_v1_viewport_f31_door_button_raster_pc34(
                 button_pixels, button_width, button_height, view_index,
-                cfg->viewport_pixels, cfg->viewport_stride);
+                cfg->viewport_pixels, cfg->viewport_stride, amiga_profile);
         }
     }
     /* MEDIA720 uses the same C696 door zones on Amiga and FM Towns,
@@ -2613,13 +2610,9 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
      * a nearer floor object. Projectiles and explosions have separate passes. */
     for (cell_index = 0; cell_index < object_cell_count; ++cell_index) {
         const CSB_V1_ViewportRuntimeOverlayCell *cell = &cells[cell_index];
-        /* F31 F0115:4806-4811,4923,5211-5215 uses G2028/G2033.
-         * Both are -1 for C14/C15 (D3L2/R2), so objects and
-         * creatures are skipped. Explosions have their own G2034 route. */
-        if ((runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-             runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
-            cell->forward == 3 && (cell->side == -2 || cell->side == 2))
-            continue;
+        /* G2028[14..15] and G2033[14..15] are 3 and 4, so every MEDIA720
+         * edition, FM Towns too, draws the objects and creatures of D3L2
+         * and D3R2 (F0676, F0677). */
         unsigned short thing = (unsigned short)cell->first_thing;
         /* F0115 restarts G0217's pile ordinal for each view cell.
          * Things in another cell on this square cannot shift this pile. */
@@ -7788,8 +7781,12 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * CSB GRAPHICS.DAT session must fail closed while that bitmap family has
      * no bound source span. */
     vp.source_graphics_required = cfg->real_graphics_session ? true : false;
-    /* BLTSHRNK.C's C implementation is compiled for F31/I34.
-     * Other CSB platforms use separate video implementations. */
+    /* BLTSHRNK.C F0129: C for F31/I34, 68000 code for Amiga 3.x. */
+    vp.wall_ornament_amiga_sampling = cfg->runtime_profile &&
+        (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI);
     vp.wall_ornament_redmcsb_sampling = cfg->runtime_profile &&
         (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA);

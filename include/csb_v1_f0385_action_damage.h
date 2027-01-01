@@ -20,8 +20,9 @@ enum {
 
 typedef enum {
     CSB_V1_F0385_ATARI_ST = 0, /* MEDIA009 */
-    CSB_V1_F0385_MEDIA720 = 1, /* Amiga 3.x and FM Towns English */
-    CSB_V1_F0385_F31J = 2      /* FM Towns Japanese */
+    CSB_V1_F0385_MEDIA720 = 1, /* FM Towns English */
+    CSB_V1_F0385_F31J = 2,     /* FM Towns Japanese */
+    CSB_V1_F0385_AMIGA = 3     /* Amiga 3.x: MEDIA720, own F0129 */
 } CSB_V1_F0385Edition;
 
 typedef struct {

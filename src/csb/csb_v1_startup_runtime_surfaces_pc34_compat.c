@@ -1,3 +1,4 @@
+#include "csb_v1_fmtowns_f0115_scale.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_startup_session_contract_pc34_compat.h"
 #include "csb_v1_f0347_inventory_draw_panel_pc34_compat.h"
@@ -847,13 +848,17 @@ static int csb_v1_startup_raster_blit_pc34(
         destination_blit_height <= 0 || source_x < 0 || source_y < 0 ||
         source_x + source_width > source->width ||
         source_y + source_height > source->height) return 0;
+    /* Only the zoom of CHAOS scales: TITLE.C F0437 (MEDIA645) shrinks it with
+     * the F0129 of Amiga 3.x. Equal sizes sample one to one. */
     for (y = 0; y < destination_blit_height; ++y) {
         const int dy = destination_y + y;
-        const int sy = source_y + (y * source_height) / destination_blit_height;
+        const int sy = source_y + csb_v1_amiga_f0129_sample(
+            source_height, destination_blit_height, y);
         if (dy < 0 || dy >= destination_height) continue;
         for (x = 0; x < destination_blit_width; ++x) {
             const int dx = destination_x + x;
-            const int sx = source_x + (x * source_width) / destination_blit_width;
+            const int sx = source_x + csb_v1_amiga_f0129_sample(
+                source_width, destination_blit_width, x);
             const unsigned char pixel = source->pixels[(size_t)sy * source->width + sx];
             if (dx < 0 || dx >= destination_width || pixel == transparent_color) continue;
             destination[(size_t)dy * destination_width + dx] = pixel;

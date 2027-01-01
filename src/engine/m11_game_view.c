@@ -1087,6 +1087,9 @@ static const M11_AssetSlot *m11_dm1_creature_derived_source(
     int scale32;
     int party_direction;
     int y;
+    const int amiga = state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbBootProfile && m11_csb_is_amiga_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile);
 
     if (!state || !state->assetsAvailable || depthIndex <= 0 ||
         depthIndex > 2 || creatureType < 0 || derivedIndex >= M11_ASSET_CACHE_SLOTS) {
@@ -1119,8 +1122,7 @@ static const M11_AssetSlot *m11_dm1_creature_derived_source(
     }
     scale32 = depthIndex == 1 ? 21 : 14;
     if (selectedNative && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        state->csbBootProfile && m11_csb_is_fmtowns_profile(
-            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        state->csbBootProfile) {
         width = (unsigned short)csb_v1_fmtowns_f0115_scaled_dimension(
             native->width, scale32);
         height = (unsigned short)csb_v1_fmtowns_f0115_scaled_dimension(
@@ -1134,12 +1136,12 @@ static const M11_AssetSlot *m11_dm1_creature_derived_source(
     if (!pixels) return NULL;
     for (y = 0; y < (int)height; ++y) {
         int sourceY = selectedNative ?
-            csb_v1_fmtowns_f0115_sample(native->height, height, y) :
+            csb_v1_media720_f0129_sample(amiga, native->height, height, y) :
             y * (int)native->height / (int)height;
         int x;
         for (x = 0; x < (int)width; ++x) {
             int sourceX = selectedNative ?
-                csb_v1_fmtowns_f0115_sample(native->width, width, x) :
+                csb_v1_media720_f0129_sample(amiga, native->width, width, x) :
                 x * (int)native->width / (int)width;
             pixels[y * (int)width + x] =
                 native->pixels[sourceY * (int)native->width + sourceX];
@@ -1412,7 +1414,7 @@ static int m11_draw_item_sprite(const M11_GameViewState* state,
  * already been installed from the verified CSB GRAPHICS.DAT session and is
  * not caller-provided pixel data. */
 static int m11_csb_blit_verified_native_object_slot(
-    const M11_AssetSlot *slot, int native_graphic,
+    int amiga, const M11_AssetSlot *slot, int native_graphic,
     unsigned char *framebuffer, int framebuffer_width, int framebuffer_height,
     int draw_x, int draw_y, int draw_w, int draw_h, int mirror,
     int transparent_color, const uint8_t *palette_map)
@@ -1437,6 +1439,11 @@ static int m11_csb_blit_verified_native_object_slot(
     /* F0791:3394-3420 and COORD.C F0635:2388-2410 clip to
      * the viewport, not the screen stride. Keep the uncut origin for
      * sampling and preserve pixels outside C004. */
+    if (amiga)
+        return csb_v1_media720_f0115_blit_scaled(1,
+            framebuffer, framebuffer_width, slot->pixels,
+            (int)slot->width, (int)slot->height, draw_x, draw_y,
+            draw_w, draw_h, transparent_color, palette_map, flip);
     return dm1_v1_f0129_blit_indexed_clipped_pc34(
         slot->pixels, (int)slot->width, (int)slot->height,
         framebuffer, framebuffer_width, DM1_VIEWPORT_WIDTH, DM1_VIEWPORT_HEIGHT,
@@ -5932,7 +5939,9 @@ static int m11_csb_draw_projectile_native(
     w = ((int)slot->width * scale + (scale >> 1)) >> 5;
     h = ((int)slot->height * scale + (scale >> 1)) >> 5;
     if (w < 1 || h < 1) return 0;
-    return csb_v1_fmtowns_f0115_blit_scaled(
+    return csb_v1_media720_f0115_blit_scaled(
+        m11_csb_is_amiga_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile),
         pixels, stride, slot->pixels, (int)slot->width, (int)slot->height,
         x - ((w + 1) >> 1), y - h + 1, w, h, 10, palette, flip);
 }
@@ -8049,6 +8058,7 @@ static int m11_csb_draw_action_damage(
             profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
     edition = st ? CSB_V1_F0385_ATARI_ST :
         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? CSB_V1_F0385_F31J :
+        m11_csb_is_amiga_profile(profile) ? CSB_V1_F0385_AMIGA :
         CSB_V1_F0385_MEDIA720;
     if (edition != CSB_V1_F0385_F31J) {
         font = &state->originalFont;
@@ -16113,7 +16123,7 @@ static void m11_csb_amiga_alcove_objects(
                                 &s_m11_csb_amiga_alcove_click, x, y, width, height);
                         }
                         (void)m11_csb_blit_verified_native_object_slot(
-                            slot, plan.graphic, pixels, stride, DM1_VIEWPORT_HEIGHT,
+                            1, slot, plan.graphic, pixels, stride, DM1_VIEWPORT_HEIGHT,
                             x, y, width, height, plan.mirror, 10,
                             csb_v1_viewport_f0115_amiga_object_palette_pc34(
                                 plan.scale_index));
@@ -16184,7 +16194,7 @@ static void m11_csb_fmtowns_alcove_objects(
                             (void)csb_v1_viewport_f0115_alcove_click_add_pc34(
                                 &context->alcove_click, x, y, width, height);
                         (void)m11_csb_blit_verified_native_object_slot(
-                            slot, plan.graphic, pixels, stride, DM1_VIEWPORT_HEIGHT,
+                            0, slot, plan.graphic, pixels, stride, DM1_VIEWPORT_HEIGHT,
                             x, y, width, height, plan.mirror, 10,
                             plan.scale_index == 0 ? NULL :
                                 csb_v1_fmtowns_game_object_palette_map(
@@ -67503,7 +67513,9 @@ static int m11_draw_explosion_sprite_bound_ex(const M11_GameViewState* state,
         if (nativeScale > 0) {
             /* F0114 shares M614+2 for smoke and poison, using G0212. */
             if (gfxIndex != 488) return 0;
-            return csb_v1_fmtowns_f0115_blit_scaled(
+            return csb_v1_media720_f0115_blit_scaled(
+                m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)
+                                         state->csbBootProfile),
                 framebuffer, framebufferWidth, slot->pixels, slot->width, slot->height,
                 plan.draw_x, plan.draw_y, plan.draw_w, plan.draw_h,
                 effectiveTransparentColor, dm1_v1_f0663_smoke_palette_changes_pc34(), nativeFlip);
@@ -67523,7 +67535,9 @@ static int m11_draw_explosion_sprite_bound_ex(const M11_GameViewState* state,
             smokeMaterial.replacementDestinationB);
     } else {
         if (nativeScale > 0) {
-            return csb_v1_fmtowns_f0115_blit_scaled(
+            return csb_v1_media720_f0115_blit_scaled(
+                m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)
+                                         state->csbBootProfile),
                 framebuffer, framebufferWidth, slot->pixels, slot->width, slot->height,
                 plan.draw_x, plan.draw_y, plan.draw_w, plan.draw_h,
                 effectiveTransparentColor, NULL, nativeFlip);
@@ -80775,7 +80789,8 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
                 csb_native_graphic, sourceZone, effectiveSourceZoneRow,
                 relativeCell);
         const int drawn = m11_csb_blit_verified_native_object_slot(
-            slot, csb_native_graphic, framebuffer, fbW, fbH,
+            m11_csb_is_amiga_profile(
+                (const CSB_V1_BootProfile *)state->csbBootProfile), slot, csb_native_graphic, framebuffer, fbW, fbH,
             plan.draw_x, plan.draw_y, plan.draw_w, plan.draw_h,
             native_floor_mirror >= 0 ? native_floor_mirror : plan.use_mirror,
             effectiveTransparentColor, csb_object_palette_map) > 0;

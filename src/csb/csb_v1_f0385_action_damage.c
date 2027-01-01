@@ -1,6 +1,6 @@
 /* ReDMCSB ACTIDRAW.C F0385_MENUS_DrawActionDamage. */
 #include "csb_v1_f0385_action_damage.h"
-#include "csb_v1_atari_f0115_creature_plan.h"
+#include "csb_v1_fmtowns_f0115_scale.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -10,7 +10,7 @@ int csb_v1_f0385_action_damage_plan(CSB_V1_F0385Edition edition, int damage,
     CSB_V1_F0385Plan *out)
 {
     int center_x, center_y;
-    if (!out || edition < CSB_V1_F0385_ATARI_ST || edition > CSB_V1_F0385_F31J ||
+    if (!out || edition < CSB_V1_F0385_ATARI_ST || edition > CSB_V1_F0385_AMIGA ||
         damage == 0 || damage > 99999) return 0;
     memset(out, 0, sizeof(*out));
     /* G0001_ai_Graphic562_Box_ActionArea, or C011 in C696. */
@@ -54,11 +54,12 @@ int csb_v1_f0385_action_damage_plan(CSB_V1_F0385Edition edition, int damage,
     return 1;
 }
 
-/* BLTSHRNK.C F0129: 6-bit steps that start half a step in (MEDIA551). */
-static int sample_720(int source, int target, int at)
+/* BLTSHRNK.C F0129. Atari ST and Amiga share the arithmetic; FM Towns takes
+ * 6-bit steps that start half a step in (MEDIA551). */
+static int sample(CSB_V1_F0385Edition edition, int source, int target, int at)
 {
-    unsigned step = ((unsigned)source << 6) / (unsigned)target;
-    return (int)(((step >> 1) + (unsigned)at * step) >> 6);
+    return csb_v1_media720_f0129_sample(edition == CSB_V1_F0385_ATARI_ST ||
+        edition == CSB_V1_F0385_AMIGA, source, target, at);
 }
 
 int csb_v1_f0385_action_damage_paint(CSB_V1_F0385Edition edition,
@@ -78,18 +79,12 @@ int csb_v1_f0385_action_damage_paint(CSB_V1_F0385Edition edition,
         int x, sy = y, py = plan->y + y;
         if (py < plan->area_y || py >= bottom) continue;
         if (plan->height != source_height)
-            sy = edition == CSB_V1_F0385_ATARI_ST
-                ? csb_v1_atari_f0115_scaled_pixel((unsigned)source_height,
-                      (unsigned)plan->height, (unsigned)y)
-                : sample_720(source_height, plan->height, y);
+            sy = sample(edition, source_height, plan->height, y);
         for (x = 0; x < plan->width; ++x) {
             int sx = x, px = plan->x + x;
             if (px < plan->area_x || px >= right) continue;
             if (plan->width != source_width)
-                sx = edition == CSB_V1_F0385_ATARI_ST
-                    ? csb_v1_atari_f0115_scaled_pixel((unsigned)source_width,
-                          (unsigned)plan->width, (unsigned)x)
-                    : sample_720(source_width, plan->width, x);
+                sx = sample(edition, source_width, plan->width, x);
             if (sx < 0 || sy < 0 || sx >= source_width || sy >= source_height)
                 return 0;
             screen[(size_t)py * (size_t)width + (size_t)px] =

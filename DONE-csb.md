@@ -25793,6 +25793,13 @@ Found against the running Atari ST 2.1 program:
   equal to the original in all 140 ticks.
 - A party woken by a hit or a poison cloud sees the dungeon, and uses its
   random numbers, in the same tick.
+- FM Towns draws the creatures and objects of the squares two to the side and
+  three ahead (DUNVIEW.C F0676, F0677): G2028 and G2033 are 3 and 4 there, not
+  -1. The Amiga editions already did.
+- The Amiga editions shrink creatures, objects, wall and door ornaments, door
+  buttons, projectiles, explosions and the damage picture with their own F0129
+  (BLTSHRNK.C, MEDIA752; the same code is in GRF1.FTL of version 3.3), not with
+  the FM Towns steps. Test: `csb_fmtowns_f0115_scale`.
 
 All of this is scripted play. Nobody has played these editions by hand.
 

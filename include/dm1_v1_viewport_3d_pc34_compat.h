@@ -1136,6 +1136,8 @@ typedef struct {
     void *wall_ornament_palette_user_data;
     /* CSB MEDIA720 F0129 uses 6.6 half-step source sampling. */
     bool wall_ornament_redmcsb_sampling;
+    /* The F0129 of Amiga 3.x: 10.6 steps, half a step and 0x7FFF in. */
+    bool wall_ornament_amiga_sampling;
 
     /* F0096 native stair base; zero leaves source stairs unbound. */
     int media720_stairs_base;

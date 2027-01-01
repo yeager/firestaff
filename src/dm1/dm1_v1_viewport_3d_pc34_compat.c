@@ -11,6 +11,7 @@
  *   DRAWVIEW.C  — F0097 (platform-specific viewport blit)
  */
 
+#include "csb_v1_fmtowns_f0115_scale.h"
 #include "dm1_v1_f0115_creature_order_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "vga_palette_pc34_compat.h"
@@ -272,14 +273,20 @@ static int dm1_v1_viewport_3d_blit_wall_ornament_impl(
         int x_step = (int)(((int64_t)(source_width - source_x) << 6) /
                            scaled_width);
         int source_y_scaled = source_y + (centered
-            ? (int)(((int64_t)(y_step >> 1) + (int64_t)y * y_step) >> 6)
+            ? centered == 2
+                ? csb_v1_amiga_f0129_sample(source_height - source_y,
+                                            scaled_height, y)
+                : (int)(((int64_t)(y_step >> 1) + (int64_t)y * y_step) >> 6)
             : (int)(((int64_t)y * (source_height - source_y)) / scaled_height));
         int destination_row = (destination_y + y) * destination_stride;
         for (x = clipped_x0; x < clipped_x1; ++x) {
             int sample_x = flip_horizontal ? scaled_width - 1 - x : x;
             int source_x_scaled = source_x + (centered
-                ? (int)(((int64_t)(x_step >> 1) +
-                         (int64_t)sample_x * x_step) >> 6)
+                ? centered == 2
+                    ? csb_v1_amiga_f0129_sample(source_width - source_x,
+                                                scaled_width, sample_x)
+                    : (int)(((int64_t)(x_step >> 1) +
+                             (int64_t)sample_x * x_step) >> 6)
                 : (int)(((int64_t)sample_x * (source_width - source_x)) /
                         scaled_width));
             uint8_t pixel = source[source_y_scaled * source_stride +
@@ -323,6 +330,22 @@ int dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
         destination_x, destination_y, zone_width, zone_height, source,
         source_width, source_height, source_stride, source_x, source_y,
         scale_x32, scale_y32, transparent_color, flip_horizontal, palette_map, 1);
+}
+
+static int dm1_v1_viewport_3d_blit_wall_ornament_amiga(
+    uint8_t *destination, int destination_width, int destination_height,
+    int destination_stride, int destination_x, int destination_y,
+    int zone_width, int zone_height,
+    const uint8_t *source, int source_width, int source_height,
+    int source_stride, int source_x, int source_y,
+    int scale_x32, int scale_y32, int transparent_color,
+    int flip_horizontal, const uint8_t *palette_map)
+{
+    return dm1_v1_viewport_3d_blit_wall_ornament_impl(
+        destination, destination_width, destination_height, destination_stride,
+        destination_x, destination_y, zone_width, zone_height, source,
+        source_width, source_height, source_stride, source_x, source_y,
+        scale_x32, scale_y32, transparent_color, flip_horizontal, palette_map, 2);
 }
 
 
@@ -5553,7 +5576,9 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
             if (plan.width <= 0 || plan.height <= 0 || plan.srcX < 0 ||
                 plan.srcY < 0 || plan.srcX >= gfx_w || plan.srcY >= gfx_h ||
                 state->viewport_stride < DM1_VIEWPORT_WIDTH) return;
-            (void)(state->wall_ornament_redmcsb_sampling
+            (void)(state->wall_ornament_amiga_sampling
+                ? dm1_v1_viewport_3d_blit_wall_ornament_amiga
+                : state->wall_ornament_redmcsb_sampling
                 ? dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34
                 : dm1_v1_viewport_3d_blit_wall_ornament_pc34)(
                 state->viewport_pixels, DM1_VIEWPORT_WIDTH,

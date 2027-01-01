@@ -30,5 +30,23 @@ int main(void)
     }
     if (csb_v1_fmtowns_f0115_scaled_dimension(112, 14) != 49)
         return 3;
+#ifndef BASELINE
+    /* BLTSHRNK.C F0129 MEDIA752, as in the Amiga 3.3 program GRF1.FTL: an
+     * alcove of 96 pixels at two thirds, 63 wide, starts one source pixel
+     * further in than on FM Towns. */
+    if (csb_v1_amiga_f0129_sample(96, 63, 0) != 1 ||
+        csb_v1_amiga_f0129_sample(96, 63, 62) != 95 ||
+        csb_v1_fmtowns_f0115_sample(96, 63, 0) != 0 ||
+        csb_v1_fmtowns_f0115_sample(96, 63, 62) != 94)
+        return 4;
+    for (x = 0; x < 42; ++x) {
+        if (csb_v1_media720_f0129_sample(1, 96, 42, x) !=
+                csb_v1_amiga_f0129_sample(96, 42, x) ||
+            csb_v1_media720_f0129_sample(0, 96, 42, x) !=
+                csb_v1_fmtowns_f0115_sample(96, 42, x) ||
+            csb_v1_amiga_f0129_sample(64, 64, x) != x)
+            return 5;
+    }
+#endif
     return 0;
 }
