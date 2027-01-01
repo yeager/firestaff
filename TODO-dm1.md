@@ -79,8 +79,7 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    the older queue of waiting steps, so fast keys do not speed up the game.
    The original's screens when the party dies are missing on FM Towns and
    Apple IIgs. Resume at the IIgs entrance does nothing.
-7. Show the Thieves Eye's hole through walls in Modern mode, and compare the
-   darker light levels with the original.
+7. Compare the darker light levels in Modern mode with the original.
 8. Show each level for a moment while the party falls through several pits
    in a row, as MOVESENS.C F0267 does. Firestaff shows only the last one.
 

@@ -103,6 +103,9 @@ int main(int argc,char **argv)
                 *square=(uint8_t)((*square&0x10)|0x20);
             }
         }
+        /* "eye" looks through the wall ahead with the Thieves Eye. */
+        view.world.lifecycle.status.thievesEyeCount=
+            view.world.magic.event73CountThievesEye=strstr(name,"eye")?1:0;
         /* "prints" lets the party have walked over the open squares ahead,
          * as the magic footprints show them (DUNGEON.C F0172:2716). */
         view.championScents.count=0;

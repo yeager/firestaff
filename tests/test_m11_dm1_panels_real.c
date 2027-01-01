@@ -572,6 +572,41 @@ static int check_no_damage_text(const char *md5)
     return 1;
 }
 
+/* DUNVIEW.C F0124: the Thieves Eye looks through the wall ahead. Modern draws
+ * its own wall, so the hole must be taken out of that wall. Ownership 1 is
+ * wall and 0 is a picture that Modern keeps. */
+static int check_thieves_eye_modern(void)
+{
+    static uint8_t owner[2][224 * 136];
+    const struct PartyState_Compat party = game.world.party;
+    const int mode = game.presentationMode, map = game.world.newPartyMapIndex;
+    int eye, closed = 1, open = 0, outside, copied = 1;
+    if (game.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&game);
+    game.presentationMode = M12_PRESENTATION_V22_MODERN;
+    game.world.party.mapIndex = game.world.newPartyMapIndex = 1;
+    game.world.party.mapX = 9;
+    game.world.party.mapY = 10;
+    game.world.party.direction = 1;
+    for (eye = 0; eye < 2 && copied; ++eye) {
+        game.world.lifecycle.status.thievesEyeCount = (uint16_t)eye;
+        M11_GameView_Draw(&game, frame, 320, 200);
+        copied = M11_GameView_CopyDm1ModernStaticOwnership(
+            &game, owner[eye], sizeof(owner[eye]));
+    }
+    game.world.lifecycle.status.thievesEyeCount = 0;
+    game.world.party = party;
+    game.world.newPartyMapIndex = map;
+    game.presentationMode = mode;
+    if (!copied) return 1; /* This edition has no Modern view here. */
+    closed = owner[0][66 * 224 + 112];
+    open = owner[1][66 * 224 + 112];
+    outside = owner[1][30 * 224 + 50];
+    if (closed == 1 && open == 0 && outside == 1) return 1;
+    fprintf(stderr, "FAIL: Thieves Eye in Modern, wall %d hole %d outside %d\n",
+            closed, open, outside);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PANELS_ARCHIVE");
@@ -591,7 +626,7 @@ int main(int argc, char **argv)
         ok = check_panels() && check_fireball() && check_inventory() && check_food_labels() &&
             check_bones(argv[1]) &&
             check_potion() && check_meal() && check_damage() && check_no_damage_text(argv[1]) &&
-            check_alcove() && check_front_wall();
+            check_alcove() && check_front_wall() && check_thieves_eye_modern();
     }
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS: DM1 panels");

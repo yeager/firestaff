@@ -74087,9 +74087,13 @@ static void m11_draw_dm1_thieves_eye_d1c_wall_material(
             const unsigned char pixel = hole == route.transparentColor
                 ? s_m11_dm1_thieves_eye.pixels[at]
                 : (unsigned char)hole;
-            if ((pixel & 15) != 9)
+            if ((pixel & 15) != 9) {
                 framebuffer[(M11_VIEWPORT_Y + M11_DM1_EYE_Y + y) * fbW +
                             M11_VIEWPORT_X + M11_DM1_EYE_X + x] = pixel;
+                /* Modern paints its own wall here unless the hole owns it. */
+                m11_dm1_modern_static_object_pixel(
+                    state, M11_DM1_EYE_X + x, M11_DM1_EYE_Y + y);
+            }
         }
     }
 }

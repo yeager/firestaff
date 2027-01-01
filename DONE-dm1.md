@@ -14868,5 +14868,12 @@ captured in software OpenGL at 1280 x 800, and six of them at 1920 x 540.
   arrow or the eye beside it as well (F0339).
 - CHAMPION.C F0304 announces a new level, "HALK JUST GAINED A FIGHTER LEVEL!",
   in the champion's color. Nothing was shown before. All editions of Dungeon
-  Master use the same call. It was looked at only in Theron's Quest, which
-  shares the code; Atari ST and Amiga were not looked at.
+  Master use the same call. Seen in Theron's Quest and in Dungeon Master on
+  PC 3.4, Atari ST 1.2, Amiga 2.0 and Amiga 3.6.
+
+## Thieves Eye in Modern mode
+
+Modern drew a solid wall over the hole that DUNVIEW.C F0124 cuts in the wall
+ahead, so the spell showed nothing there. The hole and its edge now stay, in
+carved stone, in the plain OpenGL view and in the CPU view, also at 32:9.
+Doors already showed theirs. `test_m11_dm1_panels_real` checks it on PC 3.4.

@@ -32,8 +32,10 @@ static int dm1wt_formation_with_protected_fighter(M11_GameViewState *s,unsigned 
   WT_REQUIRE(s->world.party.championCount==3&&s->world.party.champions[0].hp.current&&
    s->world.party.champions[1].hp.current&&s->world.party.champions[2].hp.current,
    "normal formation requires the actual three living recruited champions");
-  back=0;
-  front=s->world.party.champions[1].hp.current>=s->world.party.champions[2].hp.current?1:2;
+  /* On the last levels WUUF brews the healing draughts behind HALK. */
+  back=s->world.party.mapIndex>=9&&
+   s->world.party.champions[0].hp.current>s->world.party.champions[2].hp.current?2:0;
+  front=s->world.party.champions[1].hp.current>=s->world.party.champions[2-back].hp.current?1:2-back;
  }
  if(protectFighter) {
   WT_REQUIRE(s->world.party.mapIndex==3&&s->world.party.champions[1].hp.current,

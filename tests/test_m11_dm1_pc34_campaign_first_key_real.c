@@ -1994,6 +1994,37 @@ static int dm1fd_map3_rockpile_kite(M11_GameViewState *s,
         s->world.party.champions[2].mana.current);
     return 0;
 }
+/* Play without help: WUUF brews Vi in the one empty flask and the worst hurt
+ * drinks it, as long as WUUF's mana lasts. Every step is an ordinary click. */
+static void dm1fd_heal_hurt(M11_GameViewState *s, unsigned char *fb)
+{
+    for (int dose = 0; dose < 8; ++dose) {
+        int hurt = -1, flask = 0;
+        const int type = s->world.things->potions[21].type;
+        unsigned before;
+        for (int c = 0; c < 3; ++c) {
+            const struct ChampionState_Compat *hero = &s->world.party.champions[c];
+            if (!hero->hp.current) return;
+            if (hero->hp.current * 5 < hero->hp.maximum * 3 &&
+                (hurt < 0 || hero->hp.current * s->world.party.champions[hurt].hp.maximum <
+                 s->world.party.champions[hurt].hp.current * hero->hp.maximum)) hurt = c;
+        }
+        for (int i = 0; i < CHAMPION_SLOT_COUNT; ++i) {
+            const unsigned short t = s->world.party.champions[2].inventory[i];
+            flask |= t != THING_NONE && (t & 0x3fffu) == 0x2015u;
+        }
+        if (hurt < 0 || !flask || s->leaderHandObjectPresent ||
+            s->actionDisabledTicks[2]) return;
+        if (type == 20 && s->world.party.champions[2].mana.current >= 4 &&
+            !dm1prisoner_prepare_potion(s, fb, 1)) return;
+        if (s->world.things->potions[21].type != 14) return;
+        before = s->world.party.champions[hurt].hp.current;
+        if (!dm1cavern_drink_ready_vi(s, fb, hurt)) return;
+        fprintf(stderr, "Vi for hero%d HP%u->%u mana%u T%u\n", hurt, before,
+                s->world.party.champions[hurt].hp.current,
+                s->world.party.champions[2].mana.current, s->world.gameTick);
+    }
+}
 /* Play without help: a blow with IAIDO's weapon, then out of reach until the
  * next one. The party saves each time the enemy has lost a good part. */
 static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
@@ -2005,6 +2036,7 @@ static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
     for (int turn = 0; turn < 3000 && group->health[0]; ++turn) {
         unsigned char actions[3] = {255, 255, 255};
         int gx = -1, gy = -1, x, y, w, h, row = -1, left = 0;
+        dm1fd_heal_hurt(s, fb);
         if (locate_group(s, gi, &gx, &gy, NULL) != map) break;
         for (int i = 0; i <= group->count && i < 4; ++i) left += group->health[i];
         int weak = 0, caster = -1, type = group->creatureType;
@@ -2269,6 +2301,7 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
     int previousHunt = dm1fd_tomb_return_hunt;
     if (!previousActive && map >= 8 && getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
         if (!dm1iron_party_alive(s) || !dm1fd_fetch_food(s, fb, map, x, y)) return 0;
+        dm1fd_heal_hurt(s, fb);
         (void)dm1rest_checkpoint(s, "on the way", 3, 7);
     }
     dm1fd_route_combat_active = 1;
