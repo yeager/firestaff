@@ -41,11 +41,10 @@ Work order:
    the echo, and the length of the original's music fade-out.
 6. Done: the films. The middle film and the ending are reached by solving levels
    14 and 15.
-7. Assisted playthrough done, and an automatic party of four has reached level 15
-   with the normal rules and some help, see [DONE-nexus.md](DONE-nexus.md).
-   Open: the ending with the normal rules, and play by a
-   person with normal health and normal creatures, so that fights, food, water,
-   levels gained and the balance of the game are tried as well.
+7. Assisted playthrough done, and an automatic party of four has played all levels
+   to the ending with the normal rules and some help, see
+   [DONE-nexus.md](DONE-nexus.md). Open: play by a person with normal health and
+   normal creatures, to judge the balance of the game.
 
 8. Done: saving and loading, and continuing from a whole backup memory image.
    Open: saving has not been tried on Windows or macOS.
