@@ -855,7 +855,8 @@ scroll) were ordered for these pictures. The floor still uses the earlier ones.
 - An empty `FIRESTAFF_ITEM_PICTURES` turns them off, and another value names a
   directory to try new files.
 - `m11_modern_icon` checks that every icon has its own picture and that the CSB
-  page and pointer show it. `m11_dm1_modern_hud_real` and
-  `m11_csb_modern_hud_real` draw the real pages and need the original games.
+  page and pointer show it. `m11_csb_modern_hud_real` draws a filled page and
+  needs the original game. `m11_dm1_modern_hud_real` compares the page's
+  arrangement with Original and runs without the pictures.
 - The poses were judged by eye, original icon beside picture. They have no
   silhouette score.

@@ -16562,9 +16562,10 @@ if(BUILD_TESTING)
     target_link_libraries(test_m11_dm1_modern_hud_real PRIVATE firestaff_m11)
     add_test(NAME m11_dm1_modern_hud_real COMMAND test_m11_dm1_modern_hud_real)
     add_test(NAME m11_dm1_modern_hud_4k_real COMMAND test_m11_dm1_modern_hud_real 3840 2160)
+    # The arrangement is compared with the lit icons; the pictures have shapes of their own.
     set_tests_properties(m11_dm1_modern_hud_real m11_dm1_modern_hud_4k_real PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 120
-        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen"
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_ITEM_PICTURES=;SDL_VIDEODRIVER=offscreen"
         LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
     add_executable(test_m11_dm1_modern_progressive_real
         tests/test_m11_dm1_modern_progressive_real.c)
