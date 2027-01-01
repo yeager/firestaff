@@ -49,20 +49,20 @@ msgstr "던전을 불러오지 못했습니다"
 msgid "CHECK DUNGEON.DAT"
 msgstr "DUNGEON.DAT를 확인하세요"
 
-#: src/engine/main_loop_m11.c:760 src/engine/main_loop_m11.c:15680
-#: src/engine/main_loop_m11.c:15703 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:760 src/engine/main_loop_m11.c:15746
+#: src/engine/main_loop_m11.c:15769 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
-#: src/engine/main_loop_m11.c:15676 src/engine/main_loop_m11.c:15699
+#: src/engine/main_loop_m11.c:15742 src/engine/main_loop_m11.c:15765
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB 유틸리티 디스크를 사용할 수 없습니다"
 
-#: src/engine/main_loop_m11.c:15678
+#: src/engine/main_loop_m11.c:15744
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "검증된 FM TOWNS용 CSB 파일이 필요합니다"
 
-#: src/engine/main_loop_m11.c:15701
+#: src/engine/main_loop_m11.c:15767
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1의 HCSB.HTC, HCSB.DAT, MINI.DAT가 필요합니다"
 
