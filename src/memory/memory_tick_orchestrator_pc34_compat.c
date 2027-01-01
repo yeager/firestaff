@@ -5511,8 +5511,9 @@ static int orch_f0199_square_blocks_view_compat(
                world, mapIndex, mapX, mapY, squareByte);
 }
 
-/* GROUP.C F0198 differs from F0197 only at its blockers: doors and imaginary
- * fake walls do not stop smell.  This reads the loaded raw square on every
+/* GROUP.C F0198 differs from F0197 only at its blockers: doors do not stop
+ * smell, and from MEDIA720 on imaginary fake walls do not either. Atari ST,
+ * Amiga 2.x and FM Towns still stop at those.  This reads the loaded raw square on every
  * F0199 step; absent/unsupported data remains blocking. */
 static int orch_f0198_square_blocks_smell_compat(
     const struct GameWorld_Compat* world,
@@ -5531,7 +5532,10 @@ static int orch_f0198_square_blocks_smell_compat(
     squareType = (squareByte & DUNGEON_SQUARE_MASK_TYPE) >> 5;
     return squareType == DUNGEON_ELEMENT_WALL ||
            (squareType == DUNGEON_ELEMENT_FAKEWALL &&
-            !(squareByte & 0x04u) && !(squareByte & 0x01u));
+            !(squareByte & 0x04u) &&
+            (!(squareByte & 0x01u) ||
+             world->dm1MeleeEdition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
+             world->dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS));
 }
 
 static int orch_f0198_square_blocks_smell_callback_compat(

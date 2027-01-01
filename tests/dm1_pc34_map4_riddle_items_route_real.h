@@ -20,12 +20,16 @@ static int dm1m4_nearest_group(const M11_GameViewState *s,int map,int x,int y)
 }
 static int dm1_rested(const M11_GameViewState *s)
 {
- for(int i=0;i<3;i++)
+ for(int i=0;i<3;i++){
   if(s->world.party.champions[i].hp.current*5<s->world.party.champions[i].hp.maximum*4||
      /* Deep down the fireballs decide a fight: sleep until nearly full. */
      (s->world.party.mapIndex>=8?
       s->world.party.champions[i].mana.current*10<s->world.party.champions[i].mana.maximum*9:
       s->world.party.champions[i].mana.current*2<s->world.party.champions[i].mana.maximum))return 0;
+  /* A tired fighter strikes at little more than half strength (F0306). */
+  if(s->world.party.mapIndex>=8&&
+      s->world.party.champions[i].stamina.current*3<s->world.party.champions[i].stamina.maximum*2)return 0;
+  }
  return 1;
 }
 static int dm1_rest_while_safe(M11_GameViewState *s,int map)

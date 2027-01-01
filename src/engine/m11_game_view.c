@@ -34883,7 +34883,10 @@ static int m11_group_sight_route_square_blocked(int mapX, int mapY,
     square.elementType = type;
     square.doorState = rawSquare & 0x07;
     square.fakeWallOpen = (rawSquare & 0x04) != 0;
-    square.fakeWallImaginary = (rawSquare & 0x01) != 0;
+    /* F0198 lets smell through these from MEDIA720 on only. */
+    square.fakeWallImaginary = (rawSquare & 0x01) != 0 &&
+        source->world->dm1MeleeEdition != DM1_MELEE_EDITION_ATARI_AMIGA2 &&
+        source->world->dm1MeleeEdition != DM1_MELEE_EDITION_FMTOWNS;
 
     square.creaturesCanSeeThrough =
         type == DUNGEON_ELEMENT_DOOR &&

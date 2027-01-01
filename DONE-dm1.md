@@ -16,6 +16,9 @@ Amiga 2.0 and Amiga 3.6. Fixed:
   pictures have empty columns at the sides, which would stretch the models;
   Modern leaves them out.
 
+- Creatures smelled the party through imaginary fake walls on Atari ST, Amiga
+  2.x and FM Towns. Only the later editions allow that (F0198).
+
 `m11_dm1_*_panels_real` cover the texts, a teleporter, the Modern surfaces and
 an item. Random play in Modern mode on levels 2 to 14 presented all 406
 pictures on each edition, with no failure. Differences left as in the

@@ -525,6 +525,22 @@ static void test_m10_f0201_stored_scent_receipt(void) {
     ctx.partyMapX = 0;
     ctx.partyMapY = 0;
     ctx.creatureInfo.ranges = 0x3645; /* C24 Red Dragon: smell 6. */
+    /* GROUP.C F0198: from MEDIA720 on smell passes an imaginary fake wall;
+     * Atari ST, Amiga 2.x and FM Towns stop it. */
+    map1Tiles[1] = (unsigned char)((DUNGEON_ELEMENT_FAKEWALL << 5) | 1u);
+    for (int edition = DM1_MELEE_EDITION_UNKNOWN;
+         edition <= DM1_MELEE_EDITION_AMIGA36; ++edition) {
+        const int passes = edition == DM1_MELEE_EDITION_UNKNOWN ||
+            edition == DM1_MELEE_EDITION_AMIGA36;
+        state.world.dm1MeleeEdition = edition;
+        memset(&plan, 0, sizeof(plan));
+        (void)F0890e_ORCH_BuildGroupSmellDirectionPlan_Compat(
+            &state.world, &ctx, &plan);
+        ASSERT_EQ(plan.usedDirectPartyRoute, passes,
+                  "smell through an imaginary fake wall follows the edition");
+    }
+    state.world.dm1MeleeEdition = DM1_MELEE_EDITION_UNKNOWN;
+    memset(&plan, 0, sizeof(plan));
     map1Tiles[1] = (unsigned char)(DUNGEON_ELEMENT_WALL << 5);
 
     scents.count = 2;
