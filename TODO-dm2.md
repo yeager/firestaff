@@ -26,12 +26,11 @@ The DOS viewport has been compared with the original program in an emulator
 (`DONE-dm2.md`, "Viewport compared with the original program"); the known
 differences are item 11. Most important first:
 
-1. Play the game in one sitting without endless health. The castle has been
-   walked by an ordinary party in 57 separate stretches (`DONE-dm2.md`, "The
-   castle with an ordinary party"), but the way from New Game to the castle
-   beyond the village has only been played with health and stamina refilled.
-   Since new champions no longer have ten times their health, its difficulty is
-   untried.
+1. Play the castle in one sitting without endless health. New Game to the castle
+   gate has been played so (`DONE-dm2.md`, "From New Game to the castle gate
+   with fresh champions"), and an ordinary party has walked the castle in 57
+   separate stretches ("The castle with an ordinary party"), with its puzzles
+   already solved by a party with endless health.
 2. Play Macintosh, Amiga and FM Towns past the village. All three share the
    PC rules, interface and mouse table now (`DONE-dm2.md`, "The Macintosh,
    Amiga and FM Towns editions"), but only the first maps have been played

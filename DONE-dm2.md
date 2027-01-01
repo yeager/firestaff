@@ -1,3 +1,23 @@
+## From New Game to the castle gate with fresh champions (2027-01)
+
+PC DOS English, one unbroken game with saves in between, no health, food or
+position changed by a tool. The walking and fighting were chosen by a search
+that tries several sequences of real clicks and steps and keeps the best, so a
+person will have a harder time. Nobody died.
+
+Torham (83 health) took three champions out of their cells (95, 91 and 35). The
+cells show 28 to 100 health. Then, with clicks on the original interface: the
+key in the village tavern and the sun gate, the lightning key and the moon key,
+three clan key pieces from the stone tables, the last gate of the wood, the cave
+behind it, the hidden button and the two keys of map 23 among pits that open and
+close, the coin that turns the table with the fourth piece, the plate that opens
+the way west, and the four pieces in the ring, which open the castle gate after
+about 60 ticks. The party was then at 163, 173, 91 and 41 health after 12,700
+ticks. Thieves stole a shield and a magic sword. No fault in the game was found.
+
+Things on the far half of a stone table cannot be reached; one walks round it,
+as in the original (`c_events.cpp:734-945`).
+
 ## The French and German editions (2027-01)
 
 - The French and the German Jewel Case editions carry the same DUNGEON.DAT as
