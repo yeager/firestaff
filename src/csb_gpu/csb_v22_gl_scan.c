@@ -242,6 +242,11 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
     }
     if (cloth) gain = 1.6f;
     if (!model) return 0;
+    float shape[2];
+    if (dm1_modern_scan_solid((unsigned)native_graphic, shape)) {
+        squash = shape[0];
+        deepen = shape[1];
+    }
     if (scan->source) return scan->source == model && scan->vertices;
     scan->source = model;
     if (model->rest->indexCount / 3u > (unsigned)CAPACITY) return 0;

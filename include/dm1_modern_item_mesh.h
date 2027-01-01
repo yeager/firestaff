@@ -196,6 +196,10 @@ int dm1_modern_fit_floor_scan(struct Dm1ModernPrimitive *p,unsigned graphic,
  * z are pixels of the graphic. Multiply y by *yScale for pixels. */
 const DM1ModernItemImport *dm1_modern_floor_graphic_import(unsigned type,
     unsigned subtype,unsigned graphic,float *yScale);
+/* Floor scans are flattened to fit their picture from 55 degrees above. For
+ * chest, cheese, ore and boulder this gives the factors for rise and depth that
+ * restore the solid shape, for cameras closer to the floor. */
+int dm1_modern_scan_solid(unsigned graphic,float shape[2]);
 /* The other reviewed models of floor graphics, with DM1's wear. Multiply x
  * and z by scale[0] and y by scale[1] for pixels of the graphic. */
 const DM1ModernItemImport *dm1_modern_floor_authored_import(unsigned type,

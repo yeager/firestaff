@@ -126,6 +126,6 @@ int main(void)
     csb_v22_scan_free(&flask);
     graphic = -1;
     printf("%d shared models\n", models);
-    CHECK(models == 74);
+    CHECK(models == 83);
     return 0;
 }

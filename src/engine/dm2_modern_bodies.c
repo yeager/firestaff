@@ -126,6 +126,10 @@ static const DM1ModernItemImport *load_item(const DM2_ModernBody *body,
     scale[0] = BODY_PIXEL;
     scale[1] = BODY_PIXEL * rise * ITEM_RISE;
     scale[2] = BODY_PIXEL * ITEM_DEPTH;
+    if (model && dm1_modern_scan_solid((unsigned)body->graphic, both)) {
+        scale[1] = BODY_PIXEL * rise * both[0];
+        scale[2] = BODY_PIXEL * both[1];
+    }
     if (model) return model;
     model = dm1_modern_floor_authored_import((unsigned)body->item,
         (unsigned)body->subtype, (unsigned)body->graphic, both);

@@ -401,6 +401,19 @@ const DM1ModernItemImport *dm1_modern_floor_graphic_import(unsigned type,
     return &model->asset;
 }
 
+int dm1_modern_scan_solid(unsigned graphic,float shape[2])
+{
+    static const struct { unsigned graphic; float rise,depth; } solids[]={
+        {498,1.10f,1.20f},{525,1.27f,1.50f},{573,0.75f,1.00f},{575,1.25f,1.50f}};
+    for(unsigned i=0;i<sizeof(solids)/sizeof(solids[0]);i++)
+        if(solids[i].graphic==graphic){
+            shape[0]=solids[i].rise;
+            shape[1]=solids[i].depth;
+            return 1;
+        }
+    return 0;
+}
+
 const DM1ModernItemImport *dm1_modern_floor_authored_import(unsigned type,
     unsigned subtype,unsigned graphic,float scale[2])
 {
