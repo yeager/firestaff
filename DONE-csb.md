@@ -1,3 +1,10 @@
+## Projectiles leave stairs through a teleporter
+
+A fireball cast on stairs in front of a teleporter that leads to other stairs
+burst on the party itself. PROJEXPL.C F0219 tests the neighbour square, the
+teleporter, and not where it leads. In the main dungeon: 7(12,21) through
+7(12,20) to 7(10,18). Test: `csb_v1_f0247_projectile_teleporter_impact_pc34_compat`.
+
 ## The FM Towns portrait editor answers
 
 The portrait editor (Utility Disk) of CSB for FM Towns did its work without a

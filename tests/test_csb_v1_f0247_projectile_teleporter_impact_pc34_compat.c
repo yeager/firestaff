@@ -73,7 +73,7 @@ static void make_cross_map_teleporter_fixture(CSB_V1_RuntimeProfile *profile,
     profile->dungeon_seed = 0xF0247001u;
 }
 
-static void test_cross_map_teleporter_uses_destination_group(void)
+static void test_cross_map_teleporter(int stairs)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -84,6 +84,10 @@ static void test_cross_map_teleporter_uses_destination_group(void)
     int slot = -1;
 
     make_cross_map_teleporter_fixture(&profile, &dungeon, raw);
+    if (stairs) {
+        raw[4] = (unsigned char)(3u << 5); /* launched from stairs */
+        raw[9] = (unsigned char)(3u << 5); /* to stairs, without the group */
+    }
     memset(&input, 0, sizeof(input));
     input.category = PROJECTILE_CATEGORY_KINETIC;
     input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
@@ -119,13 +123,23 @@ static void test_cross_map_teleporter_uses_destination_group(void)
           "C49 cross-map fixture queues the source-shaped projectile event");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C49 follows the loaded C05 target map before impact lookup");
+    if (stairs) {
+        /* F0219 tests the neighbour square, a teleporter, not its target. */
+        CHECK(profile.projectiles.count == 1 &&
+                  profile.projectiles.entries[slot].mapIndex == 1 &&
+                  profile.projectiles.entries[slot].mapX == 0 &&
+                  profile.projectiles.entries[slot].mapY == 0,
+              "C49 flies from stairs through the teleporter onto stairs");
+        return;
+    }
     CHECK(profile.projectiles.count == 0 && read_le16(raw, 166) < 500u,
           "C49 impacts the C04 on the teleporter destination map, not map zero");
 }
 
 int main(void)
 {
-    test_cross_map_teleporter_uses_destination_group();
+    test_cross_map_teleporter(0);
+    test_cross_map_teleporter(1);
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);
     return failed ? 1 : 0;
 }

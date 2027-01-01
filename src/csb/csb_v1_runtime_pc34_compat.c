@@ -30748,10 +30748,18 @@ static int csb_v1_runtime_build_projectile_digest(
                 dest_x,
                 dest_y);
             if (dest_raw_square >= 0) {
-                out->destSquareType =
+                const int target_type =
                     csb_v1_runtime_square_type_from_raw(
                         dungeon,
                         dest_raw_square);
+                /* F0219 tests walls and stairs on the neighbour square, here
+                 * the teleporter, before F0267 follows it. A fireball cast
+                 * on stairs through a teleporter that leads to stairs, as
+                 * from 7(12,21) to 7(10,18), does not burst on the caster. */
+                if (target_type != PROJECTILE_ELEMENT_WALL &&
+                    target_type != PROJECTILE_ELEMENT_FAKEWALL &&
+                    target_type != PROJECTILE_ELEMENT_STAIRS)
+                    out->destSquareType = target_type;
             }
         }
     }
