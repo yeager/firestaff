@@ -681,15 +681,19 @@ static const char fragment_shader[]=
   * lies on the wall in perspective. Neighbours are further apart where one
   * output pixel covers several of the page. */
  " bool turned=false;ivec2 origin=ivec2(0),limit=ivec2(223,135),stride=ivec2(1);float turnedCode=0.0;\n"
- " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&sourceMaterial==0.0&&ornamentSample.a<=0.5&&stoneTextCount>0){\n"
- "  vec2 screen=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),face,wide;StonePlace wall=stonePlace(screen,0);int page=stoneFace(wall,screen,face,wide);\n"
+ /* The side bands have no source page. The grid gives their walls. */
+ " bool band=stoneMapsReady==2&&vSpriteLayer== -1.0&&(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0);\n"
+ " if(sourceFramePaint==1&&(band||(stoneMapsReady==1&&vSpriteLayer<0.0&&sourceMaterial==0.0))&&ornamentSample.a<=0.5&&stoneTextCount>0){\n"
+ "  vec2 screen=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),face,wide;StonePlace wall=stonePlace(screen,band?-1:0);int page=stoneFace(wall,screen,face,wide);\n"
+ /* A door frame stands in front of the wall. */
+ "  if(band&&abs(n.y)<0.5&&abs(fract(dot(vWorldPosition,abs(n)))-0.5)<0.25&&vDepth*tan(0.55)*stoneFocal/112.0<wall.far-0.2)page=-1;\n"
  "  if(page>=0&&stoneTexts[page].w>0.5){ivec2 from=ivec2(0,136+111*page);ivec2 apart=ivec2(clamp(ceil(wide*0.75),vec2(1),vec2(4)));face-=0.5;\n"
  "   for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ivec2 p=ivec2(floor(face))+ivec2(i,j)*apart;\n"
  "    if(all(greaterThanEqual(p,ivec2(0)))&&p.x<160&&p.y<111&&texelFetch(sourceOrnamentMap,from+p,0).a>0.5)turned=true;}\n"
  "   if(turned){voteAt=face;origin=from;limit=ivec2(159,110);stride=apart;turnedCode=stoneTexts[page].w;}}}\n"
  /* Only pixels near a painted fitting can change. */
- " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&!(ornamentSample.a>0.5&&bevel<200.0)&&\n"
- "    (turned||sourcePainted(ivec2(clamp(voteAt/8.0,vec2(0),vec2(27.0,16.0)))))){\n"
+ " if(sourceFramePaint==1&&vSpriteLayer<0.0&&!(ornamentSample.a>0.5&&bevel<200.0)&&\n"
+ "    (turned||(stoneMapsReady==1&&sourcePainted(ivec2(clamp(voteAt/8.0,vec2(0),vec2(27.0,16.0))))))){\n"
  /* Smooth outlines. Neighbours vote on the material of each output pixel,
   * so a diagonal edge does not follow the squares of the source page. */
  "  vec2 at=voteAt;\n"
@@ -817,9 +821,11 @@ static const char fragment_shader[]=
  "   float tone=clamp(0.25+0.55*(1.0-ring)+0.9*(fibre.a-0.5),0.0,1.0);\n"
  "   ornamentSample.rgb=mix(vec3(0.36,0.25,0.16),vec3(0.66,0.49,0.33),tone)*(0.85+0.15*mod(bevel,4.0))*mix(bevel>=206.0?0.70:0.42,1.05,smoothstep(0.02,0.50,paint));\n"
  "   stoneForm=vec4(-0.22*cos(phase)*sharp*ring+0.5*(fibre.a-0.5),0.0,0.58+0.2*ring,clamp(paint/0.3,0.2,1.0));}\n"
- "  else if(fixtureKind==2.0||fixtureKind==5.0){vec2 p=vec2(at.x,-at.y)*z/stoneFocal*2.6,gx=vec2(z/(stoneFocal*stoneView.z)*2.6,0);\n"
+ "  else if(fixtureKind==2.0||fixtureKind==5.0){vec2 p=vec2(at.x,-at.y)*z/stoneFocal*2.6,gx=vec2(z/(stoneFocal*stoneView.z)*2.6,0),gy=gx.yx;\n"
+ /* The pits of a turned fitting follow its own wall. */
+ "   if(turned){p=place.uv*stoneTile*2.6;gx=place.gx*stoneTile*2.6;gy=place.gy*stoneTile*2.6;}\n"
  /* Metal and painted fittings: relief from the drawing, fine pits. */
- "   vec4 skin=textureGrad(stoneMaps,vec3(p,6.0),gx,gx.yx),form=textureGrad(stoneMaps,vec3(p,7.0),gx,gx.yx);\n"
+ "   vec4 skin=textureGrad(stoneMaps,vec3(p,6.0),gx,gy),form=textureGrad(stoneMaps,vec3(p,7.0),gx,gy);\n"
  "   if(portrait){skin.r=0.80;form=vec4(0.5,0.5,0.5,1.0);fixtureRise*=0.35;}\n"
  "   vec2 lift=clamp(-1.5*vec2(fixtureRise.x,-fixtureRise.y),-0.62,0.62);\n"
  "   stoneForm=vec4(lift+(form.xy*2.0-1.0)*0.30,0.40+0.12*form.w,clamp(0.35+1.6*paint,0.35,1.0));\n"
@@ -1411,7 +1417,7 @@ static const char fragment_shader[]=
  " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
  " if(sourceWallTemporal!=0&&sourceMaterial==12.0&&ornamentSample.a>0.5)\n"
  "  detailMeta=floor(dot(ornamentSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
- " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,detailMeta);\n"
+ " materialId=fixture&&stoneMapsReady==2?0u:uint(sourceMaterial+0.5); worldNormal=vec4(n,detailMeta);\n"
  /* The HD pass stores the small, exact material ID in half-float alpha.
   * The base raster remains authoritative even along thin geometry or a
   * projected source mask. Empty HD samples carry -1, distinct from walls. */
@@ -2389,7 +2395,7 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
   g->Uniform4fv(g->GetUniformLocation(s->program,"stoneRooms"),DM1_MODERN_ROOMS,&rooms[0][0]);
  }
  uniform_integer(g,s->program,"stoneRoomCount",scene->roomCount);
- const int texts=scene->textPages&&scene->sourceSurfaceOwner?
+ const int texts=scene->textPages?
      scene->textCount<DM1_MODERN_TEXTS?scene->textCount:DM1_MODERN_TEXTS:0;
  if(texts>0){
   float faces[DM1_MODERN_TEXTS][4]={{0}};
@@ -4449,7 +4455,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   * one row of 28 blocks in two halves of 14, which a float keeps exactly. */
  GLfloat paint[36];
  for(int i=0;i<36;i++)paint[i]=16383.0f;
- const int textPages=scene->textCount>0&&scene->textPages&&scene->sourceSurfaceOwner;
+ const int textPages=scene->textCount>0&&scene->textPages;
  if(scene->sourceWallOrnamentsRgba||textPages){
   if(scene->sourceFramePaint&&scene->sourceWallOrnamentsRgba){
    unsigned blocks[17]={0};

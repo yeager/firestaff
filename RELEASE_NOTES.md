@@ -20,6 +20,7 @@
 - In CSB Modern on 16:10 and wider screens, the dungeon has the same size and position in the HUD's opening as in Original. It was too large and off centre.
 - The Vi altar in DM1 and CSB Modern has its two contacts on the side walls again, and the lightning that brings a champion back jumps between them.
 - On wide screens in DM1 Modern, things in alcoves in the side views are 3D models. They were blurred original pixels before.
+- On wide screens in DM1 Modern, locks, mirrors, hooks and texts on the walls in the side views are as sharp and as lit as in the middle view. They were enlarged original pixels before, and one that crossed the edge was cut in two.
 - On wide screens in DM1 Modern, creatures in the side views have their full size and stand on the floor. They were too small and sank into it. Creatures and things right beside the party show as well.
 - On 32:9 screens in DM1 and CSB Modern, the walls beside the party go on to the edge of the picture. Dark slabs of stone could cover the sides before. In DM1, the corners are no longer empty at the edge of a map.
 - In DM1 Modern, a large monster close to the party costs less graphics time. Only the parts of it that show are drawn in full.

@@ -15122,3 +15122,13 @@ while the same things ahead were models. `lateral_fill_alcove` now places the
 models on the shelf of every alcove that faces the party. An alcove with a thing
 that has no model keeps its picture. Looked at in the 55 views one lane to the
 side and one or two squares away of every alcove with things on PC 3.4.
+
+## Sharp wall ornaments beside the view in Modern
+
+At 32:9 the side bands drew locks, mirrors, hooks, holes and texts as enlarged
+original pixels, and one that crossed the edge of the view changed there. The
+shader now draws them in the bands from the mended pages of the view. The fine
+pits of a fitting on a side wall follow that wall instead of smearing along it.
+Looked at in 55 views with 35 ornament numbers on PC 3.4, and in
+two of them on Atari ST 1.2, Amiga 2.0 and 3.6. Software OpenGL only. The mean
+brightness on both sides of the edge differs by less than 1 percent (median).

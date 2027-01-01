@@ -1795,13 +1795,15 @@ static void progressive_olive(uint8_t *c)
 
 /* List the texts that the stone camera can see in the view, except the one on
  * the wall ahead, which F0107 writes itself (dm1_modern_marks.h). Fittings get
- * a page too, with the front graphic in its colors. */
+ * a page too, with the front graphic in its colors. With bands set, list those
+ * of the side bands instead, where no source page shows the wall ahead. */
 static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *scene,
-    const Dm1ModernCamera *camera,const uint8_t (*palette)[3])
+    const Dm1ModernCamera *camera,const uint8_t (*palette)[3],const LateralFill *bands,int outer)
 {
     enum { PAGE=SOURCE_W*DM1_MODERN_TEXT_H*4, LEFT=32, TOP=9 };
     static LateralFill none;
-    static uint8_t pages[DM1_MODERN_TEXTS*PAGE],page[SOURCE_W*SOURCE_H];
+    static uint8_t store[2][DM1_MODERN_TEXTS*PAGE],page[SOURCE_W*SOURCE_H];
+    uint8_t *pages=store[bands!=NULL];
     const int direction=view->world.party.direction&3;
     int lastX=-1,lastZ=-1,lastFace=-1;
     unsigned most=1;
@@ -1812,12 +1814,16 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
         const unsigned light=54u*palette[i][0]+183u*palette[i][1]+19u*palette[i][2];
         if(light>most)most=light;
     }
-    for(int px=-2*LATERAL_MARGIN;px<2*(SOURCE_W+LATERAL_MARGIN);px++){
+    const int inner=2*(LATERAL_CENTER_X+LATERAL_MARGIN);
+    int px=bands?2*outer:2*(LATERAL_CENTER_X-LATERAL_MARGIN);
+    const int end=bands?2*(LATERAL_W-outer):2*(LATERAL_CENTER_X+SOURCE_W+LATERAL_MARGIN);
+    for(;px<end;px++){
         float depth,along;
         SideFace hit;
-        if(!lateral_stone_ray(view,scene,camera,&none,2,LATERAL_CENTER_X+0.5f*px+0.25f,
+        if(bands && px==inner)px=2*LATERAL_W-inner;
+        if(!lateral_stone_ray(view,scene,camera,bands?bands:&none,bands?1:2,0.5f*px+0.25f,
                &depth,&along,&hit))continue;
-        const int ahead=hit.forward==1 && !hit.side && !hit.face;
+        const int ahead=!bands && hit.forward==1 && !hit.side && !hit.face;
         const int face=(direction+hit.face+2)&3;
         /* Neighbouring columns mostly show the same face. */
         if(hit.x==lastX && hit.z==lastZ && face==lastFace)continue;
@@ -1903,10 +1909,22 @@ static const uint8_t *lateral_note_things(const Dm1ModernCamera *camera,
     return note;
 }
 
+/* Whether the shader has already drawn the text or fitting of a wall face. */
+static int lateral_face_painted(const M11_GameViewState *view,const Dm1ModernScene *painted,
+    const SideFace *f)
+{
+    const int face=((view->world.party.direction&3)+f->face+2)&3;
+    for(int i=0;painted && i<painted->textCount;i++)
+        if(painted->text[i].x==f->x && painted->text[i].z==f->z && painted->text[i].face==face)
+            return 1;
+    return 0;
+}
+
 /* Add the fittings to a finished band and make its pixels opaque. */
 static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const LateralFill *fill,const SideFaces *faces,
-    int scale,int outer,uint8_t *rgba,Dm1ModernHdrPlane *linear,const uint8_t *things)
+    int scale,int outer,uint8_t *rgba,Dm1ModernHdrPlane *linear,const uint8_t *things,
+    const Dm1ModernScene *painted)
 {
     static uint8_t pages[SIDE_FACES][SOURCE_W*SOURCE_H];
     static Dm1ModernSideColumn columns[LATERAL_W*DM1_LATERAL_GPU_MAX_SCALE];
@@ -1914,10 +1932,12 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
     const int width=LATERAL_W*scale;
     int any=0;
     const int rooms=scene->roomCount>0;
+    uint8_t drawn[SIDE_FACES]={0};
     const float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
     for(int i=0;i<faces->count;i++){
         const SideFace *f=&faces->face[i];
-        if(!f->key || (scene->fittingCount && modern_fitting_kind(f->key)))continue;
+        drawn[i]=(uint8_t)lateral_face_painted(view,painted,f);
+        if(!f->key || drawn[i] || (scene->fittingCount && modern_fitting_kind(f->key)))continue;
         if(!rooms || !modern_room_kind(f->key))
             any|=M11_GameView_DrawDm1ModernWallFace(view,f->forward,f->side,f->face,pages[i])!=0;
         else if(scene->carvedStone && f->face==0 && lateral_alcove_modelled(view,f->x,f->z,focal))
@@ -1981,7 +2001,7 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
             }
             if(!wall)continue;
             const int face=lateral_face_index(faces,&hit);
-            if(face>=0 && faces->face[face].key &&
+            if(face>=0 && faces->face[face].key && !drawn[face] &&
                !(scene->fittingCount && modern_fitting_kind(faces->face[face].key)))
                 columns[x].page=face;
         }
@@ -2247,6 +2267,13 @@ static int lateral_queue_at(const M11_GameViewState *view,
             /* Things on the floor darken the stone as in the centre. */
             if(filled)workspace.primitiveContactShadowStrength=scene->primitiveContactShadowStrength;
         }
+        workspace.textCount=workspace.sourceFramePaint=0;
+        uint8_t pigment[256][3];
+        if(marks && dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,
+               &view->world.dungeon->maps[view->world.party.mapIndex],pigment)){
+            modern_collect_texts(view,&workspace,camera,(const uint8_t (*)[3])pigment,&fill,outer);
+            for(int i=0;i<workspace.textCount;i++)workspace.sourceFramePaint|=workspace.text[i].code!=0u;
+        }
         int placedCount=0;
         for(int i=0;i<meshCount;i++){
             Dm1ModernPrimitive placed=meshes[i];
@@ -2308,7 +2335,8 @@ static int lateral_queue_at(const M11_GameViewState *view,
         }
         things=marks?lateral_note_things(&side,&workspace,scale,outer,rgba):NULL;
         if(marks)lateral_draw_faces(view,scene,camera,&fill,&faces,scale,outer,rgba,
-                                    linear && linear->valid?linear:NULL,things);
+                                    linear && linear->valid?linear:NULL,things,
+                                    gpu?&workspace:NULL);
         cached=hash;valid=1;
     }
     const uint8_t *shown=marks?lateral_draw_effects(view,scene,camera,&fill,scale,rgba,things):NULL;
@@ -6495,7 +6523,7 @@ static int progressive_compose(const M11_GameViewState *view,
         /* The puddle has its own clock with the same turn. */
         if(fountain && !scene.sourcePuddle)
             scene.waterTimeSeconds=(float)fmod((double)s_motion_ms*0.001,62.83185307179586);
-        modern_collect_texts(view,&scene,&camera,(const uint8_t (*)[3])pigment);
+        modern_collect_texts(view,&scene,&camera,(const uint8_t (*)[3])pigment,NULL,0);
         for(int i=0;i<scene.textCount;i++)turned|=scene.text[i].code!=0u;
         static uint8_t side[SOURCE_W*SOURCE_H];
         if(turned && M11_GameView_CopyDm1ModernSideFittings(view,side,sizeof(side)))

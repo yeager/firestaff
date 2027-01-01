@@ -225,7 +225,9 @@ a flask, a shirt and a dagger on the square to the left.
 
 The wide side views have no source pixels. `dm1_modern_side_marks.c` puts the
 bitmap of view wall D1C (F0107) on every wall face there, in perspective and
-in the light of the stone around it. `M11_GameView_CopyDm1ModernSideEffects`
+in the light of the stone around it. Texts and the fittings of
+`dm1_modern_fitting_turns` skip that step: the shader draws them from the same
+mended pages as in the view, for up to 16 faces (`modern_collect_texts`). `M11_GameView_CopyDm1ModernSideEffects`
 places spells, explosions and thrown things in the same camera, with the size
 and height that F0115 gives them at D1. A creature or item that is nearer hides
 them. Thrown things with a model become primitives of the side scene instead

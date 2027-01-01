@@ -223,6 +223,30 @@ static int alcove_thing(void)
     return good;
 }
 
+/* The gold lock on the wall of map 3, 28 8 stands in the left band from 29,6.
+ * The shader paints it there as it does in the view, without the raw yellow
+ * of the palette. */
+static int band_lock(void)
+{
+    const int light=view.world.magic.magicalLightAmount;
+    int gold=0,raw=0;
+    place(3,29,6,3);
+    view.world.magic.magicalLightAmount=99;
+    SDL_Surface *wide=frame();
+    view.world.magic.magicalLightAmount=light;
+    for(int y=wide?wide->h/4:0;wide && y<wide->h/2;y++){
+        const uint8_t *p=(const uint8_t *)wide->pixels+(size_t)y*(size_t)wide->pitch;
+        for(int x=0;x<wide->w/5;x++){
+            const int r=p[x*4],g=p[x*4+1],b=p[x*4+2];
+            raw+=r>150 && g>130 && b<r/4;
+            gold+=r>90 && g*10>r*6 && g*10<r*9 && b*2<r;
+        }
+    }
+    printf("lock in a band: %d gold and %d raw yellow pixels\n",gold,raw);
+    SDL_DestroySurface(wide);
+    return gold>=300 && !raw;
+}
+
 /* A model replaces the torch on the wall ahead at map 0, 4 14. It looks
  * neither like the original graphic, which stays without the carved stone,
  * nor like the bare wall on both sides of it. */
@@ -380,7 +404,8 @@ int main(void)
     backend(1);
     if(dump)view.world.magic.magicalLightAmount=99; /* Lit pictures for review. */
     const int doors=side_doors(),edges=map_edges(),beside=beside_party(),
-        torch=wall_torch(canvasX,canvasW),thing=alcove_thing();
+        torch=wall_torch(canvasX,canvasW),thing=alcove_thing(),
+        lock=band_lock();
     int poses=0,filled=0,failed=0,changed=0,compared=0,strict=0,at=0;
     for(int m=0;m<view.world.dungeon->header.mapCount;m++){
         const struct DungeonMapDesc_Compat *map=&view.world.dungeon->maps[m];
@@ -443,5 +468,5 @@ int main(void)
     backend(0);
     M11_Render_Shutdown();
     M11_GameView_Shutdown(&view);
-    return doors && edges && beside && torch && thing && poses && filled==poses && !changed && !failed ? 0 : 1;
+    return doors && edges && beside && torch && thing && lock && poses && filled==poses && !changed && !failed ? 0 : 1;
 }
