@@ -904,9 +904,9 @@ static void wall_plant(const DM2_ModernFixture *place)
     sunk.out -= 0.07f;
     if (f->figure) {
         for (int i = 0; f->type == 119 && i < 26; ++i) {
-            const float x = 74.0f + 3.4f * (float)i, o = 12 + 8 * sinf(2.6f * (float)i);
+            const float x = 74.0f + 3.4f * (float)i, o = 26 + 11 * sinf(2.6f * (float)i);
             wall_petal(f, (const float[3][3]){ {x, 121, o}, {x + 1, 116, o + 3},
-                       {x + 5 * sinf(1.7f * (float)i), 113 + 2 * cosf((float)i), o + 6} }, 1.6f,
+                       {x + 5 * sinf(1.7f * (float)i), 113 + 2 * cosf((float)i), o + 6} }, 2.2f,
                        i % 3 ? &s_paintLeaf : &sky);
         }
     } else if (f->type == 69 || f->type == 70) {

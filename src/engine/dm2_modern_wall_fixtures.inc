@@ -358,21 +358,6 @@ static void wall_iron_pole(const DM2_ModernFixture *f)
     }
 }
 
-/* The pole and the straps of a signpost. The board keeps its picture. */
-static void wall_signpost(const DM2_ModernFixture *f)
-{
-    static const float bend[][2] = { {144, 121}, {144, 38}, {142, 31}, {137, 27.5f},
-                                     {130, 26.5f}, {76, 26.5f} };
-    for (int i = 0; i + 1 < (int)SDL_arraysize(bend); ++i)
-        wall_bar(f, bend[i][0], bend[i][1], 3, bend[i + 1][0], bend[i + 1][1], 3, 2.2f, 2.2f, 4,
-                 &s_paintOak);
-    for (int i = 0; i < 2; ++i) {
-        const float x = i ? 121.0f : 89.0f;
-        wall_bar(f, x, 24, 3, x, 36, 3, 1.5f, 1.5f, 3, &s_paintSteel);
-        wall_bar(f, x - 2, 26.5f, 3, x + 2, 26.5f, 3, 3.1f, 3.1f, 3, &s_paintSteel);
-    }
-}
-
 /* A dressed stone mantel around burning logs. */
 static void wall_fireplace(const DM2_ModernFixture *f)
 {
@@ -458,6 +443,7 @@ static void wall_diamond(const DM2_ModernFixture *f, float x, float y)
 }
 
 #include "dm2_modern_wall_things.inc"
+#include "dm2_modern_wall_signs.inc"
 
 static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
@@ -525,6 +511,18 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         break;
     case 51: case 89: case 90: case 127:
         wall_signpost(f);
+        break;
+    case 23:
+        wall_ram(f);
+        break;
+    case 92:
+        wall_chamber(f);
+        break;
+    case 29:
+        wall_red_plate(f);
+        break;
+    case 43:
+        wall_blue_plate(f);
         break;
     case 56:
         wall_fireplace(f);

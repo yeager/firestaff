@@ -317,12 +317,13 @@ static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p, int asi
         { 46, { 0, 0, 0, 1, 0.060f, -0.140f, 0.005f, -0.056f } },
         { 48, { 0, 0, 0, 1, 0.075f, -0.065f, 0.030f, 0.000f } },
         { 54, { 0, 0, 0, 0, 0.310f, -0.515f, 0.060f, -0.003f } },
+        { 92, { 0, 0, 0, 1, 0.220f, -0.518f, 0.170f, -0.004f } },
         { 96, { 0, 0, 0, 0, 0.078f, -0.435f, -0.370f, 0.206f } },
         { 104, { 0, 0, 0, 1, 0.040f, -0.445f, -0.320f, 0.206f } } };
     const DM2_ModernNiche *shape = p->index == 1 ? &shapes[0]
                                  : p->index == 38 ? &shapes[1] : NULL;
     DM2_ModernNiche niche;
-    if (p->kind == DM2_MODERN_ORNAMENT) {
+    if (p->kind == DM2_MODERN_ORNAMENT || (p->category == 9 && p->type == 92)) {
         shape = NULL;
         for (size_t i = 0; p->category == 9 && i < sizeof(holes) / sizeof(holes[0]); ++i)
             if (holes[i].type == p->type) shape = &holes[i].niche;
@@ -559,7 +560,7 @@ static const Figure s_figures[] = {
     { 1, 9, 212, 112.0f, 124.0f, 4.0f, 38.0f, {1.0f, 1.0f, 1.0f} },   /* knight on a slab */
     { 1, 113, 214, 112.0f, 72.5f, 4.0f, 17.0f, {1.0f, 1.0f, 1.0f} },  /* skull */
     { 1, 120, 216, 115.0f, 122.0f, 1.0f, 52.0f, {1.5f, 1.5f, 1.5f} }, /* globe plant */
-    { 1, 119, 217, 124.0f, 123.0f, 4.0f, -56.0f, {1.4f, 1.3f, 1.3f} }, /* star flower */
+    { 1, 119, 217, 124.0f, 123.0f, 4.0f, -56.0f, {1.55f, 1.35f, 0.72f} }, /* star flower */
     { 1, 69, 218, 115.0f, 124.0f, 1.0f, 31.0f, {1.0f, 1.0f, 1.0f} },  /* toadstools */
     { 1, 70, 218, 115.0f, 124.0f, 1.0f, 31.0f, {0.50f, 0.72f, 0.66f} },
     { 0, 4, 219, 0, 0, 0, 112.0f, {1.0f, 1.0f, 1.0f} },   /* entwined tree */
@@ -931,15 +932,14 @@ static int cut_whole(const DM2_ModernPicture *p, int side, float out, float fron
 /* Whether a wall picture is built (1), or gets built parts around it (2). */
 int dm2_modern_wall_fixture_known(int type)
 {
-    static const uint8_t built[] = { 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 25, 26, 28, 30, 31, 33, 35, 36, 37,
-        39, 41, 44, 45, 46, 48, 54, 56, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69, 70, 71, 73, 74, 75, 78, 81, 82, 84, 85, 86, 87, 94, 95, 96, 97,
+    static const uint8_t built[] = { 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 23, 25, 26, 28, 29, 30, 31, 33, 35, 36, 37,
+        39, 41, 43, 44, 45, 46, 48, 51, 54, 56, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69, 70, 71, 73, 74, 75, 78, 81, 82, 84, 85, 86, 87, 89, 90, 92, 94, 95, 96, 97,
         99, 100, 104,
         111, 112, 113, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125,
-        126, 128, 129 };
+        126, 127, 128, 129 };
     for (size_t i = 0; i < sizeof(built); ++i) if (built[i] == type) return 1;
     if (wall_screen(type)) return 2;
-    return type == 27 || type == 51 || type == 53 || type == 55 || type == 80 || type == 89 ||
-        type == 90 || type == 127 ? 2 : 0;
+    return type == 27 || type == 53 || type == 55 || type == 80 ? 2 : 0;
 }
 
 /* Ladders, fences, pipes and the like stand out from their wall. */
@@ -951,8 +951,6 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     if (!known || scene->fixture_count >= DM2_SCENE_FIXTURE_MAX) return 0;
     /* What is seen through a window is a picture with a high number. */
     if (p->field >= 0xc8) return 0;
-    /* Along a side wall the picture of a signpost has the pole at its place. */
-    if (beside && (p->type == 51 || p->type == 89 || p->type == 90 || p->type == 127)) return 0;
     f = &scene->fixtures[scene->fixture_count++];
     memset(f, 0, sizeof(*f));
     f->type = p->type;
@@ -984,6 +982,14 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
         add_effect(scene, 8, x, z, 0.02f, 0.70f, beside ? 0.28f : 0.72f, dim);
         add_lamp(scene, x, 0.36f - DM2_SCENE_GROUND, z - 0.1f, 0.5f, blue);
     }
+    if (p->type == 92) {
+        static const float cyan[3] = { 0.02f, 0.10f, 0.30f };
+        for (int i = -1; i < 2; i += 2) {
+            const float along = 0.25f * (float)i, away = out + 0.13f;
+            add_lamp(scene, f->x + (f->wall == 1 ? along : f->wall == 2 ? -away : away), 0.02f,
+                     f->z + (f->wall == 1 ? -away : along), 0.30f, cyan);
+        }
+    }
     if (p->type == 129) {
         /* The torch of the gargoyle. */
         const float along = f->heading ? 0.15f : -0.15f, away = out + 0.12f;
@@ -1013,7 +1019,7 @@ static const CreatureTwin *creature_twin(int type)
         { 34, 134, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.6f} },  /* merchants */
         { 67, 167, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
         { 68, 168, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
-        { 44, 144, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horse-headed fighter */
+        { 44, 144, 0, 1.0f, 0.0f, {1.8f, 1.7f, 1.8f} },  /* horse-headed fighter */
         { 13, 113, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* beaked plant */
         { 23, 123, 0, 1.15f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horned warrior */
         { 28, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} }, /* bats */
@@ -2037,12 +2043,14 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         const EnlargedPicture *image;
         const int distant = p->kind == DM2_MODERN_PLANE || p->kind == DM2_MODERN_OTHER ||
             p->kind == DM2_MODERN_ENVIRONMENT;
+        /* DM2 counts the sleeping chamber as an alcove. */
+        const int chamber = p->kind == DM2_MODERN_ALCOVE && p->category == 9 && p->type == 92;
         if (distant && aside) continue;
         if (!beside && p->side && p->pixels &&
             (p->kind == DM2_MODERN_ALCOVE || (p->kind == DM2_MODERN_ORNAMENT &&
                                               (p->category == 9 || p->category == 22))))
             holder = &list->pictures[i];
-        if (p->kind == DM2_MODERN_ALCOVE && p->pixels && add_niche(scene, p, aside)) continue;
+        if (p->kind == DM2_MODERN_ALCOVE && !chamber && p->pixels && add_niche(scene, p, aside)) continue;
         if (!beside && p->side && (holder == &list->pictures[i] || shown_in(p, holder))) {
             center_on_wall(&hung);
             moved.x = hung.x;
@@ -2064,9 +2072,9 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         if (!p->pixels) continue;
         if (p->kind == DM2_MODERN_CREATURE &&
             (add_creature(scene, p) || add_fixture(scene, p))) continue;
-        if (p->kind == DM2_MODERN_ORNAMENT && add_niche(scene, p, aside) &&
+        if ((chamber || p->kind == DM2_MODERN_ORNAMENT) && add_niche(scene, p, aside) &&
             p->category == 9 && (p->type == 1 || p->type == 38)) continue;
-        if (p->kind == DM2_MODERN_ORNAMENT &&
+        if ((chamber || p->kind == DM2_MODERN_ORNAMENT) &&
             add_wall_fixture(scene, p, beside, scene->style ? out : 0.0f)) continue;
         if (p->kind == DM2_MODERN_MISSILE && p->category == 13 && p->field >= 0x42 &&
             p->field <= 0x44) {
