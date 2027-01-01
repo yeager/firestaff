@@ -2434,6 +2434,9 @@ typedef struct {
     DM2_V1_ViewportRect blit_stretch;
     int blit_stretch_source_w;
     int blit_stretch_source_h;
+    /* While set, every pixel drawn into the framebuffer gets this mark. */
+    uint8_t *blit_marks;
+    uint8_t blit_mark;
     int last_creature_render_valid;
     int last_creature_draw_order;
     int last_creature_asset_src_w;

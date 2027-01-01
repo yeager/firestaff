@@ -80,6 +80,31 @@ static int dm2_runtime_place_source_picture(
         field, rect_id, alignment, stretch, stretch, x, y, 0, 0, flip, distance, render);
 }
 
+/* v1d324a while something straight ahead is held for pushing or pulling
+ * (v1e12ce, c_gui_vp.cpp:7376-7394): the arrow under the pointer, 6 for none,
+ * and -1 when nothing is held. */
+static int dm2_runtime_held_arrow(const DM2_V1_RuntimeState *rt)
+{
+    const DM2_V1_PushPullPending *drag = &rt->source_push_pull_pending;
+    if (drag->active)
+        return drag->command != 3 ? drag->command - 2
+            : drag->turn_mode == 2 ? 1 : drag->turn_mode == 1 ? 5 : 0;
+    if (!rt->source_push_pull_active) return -1;
+    return rt->source_push_pull_selected_arrow >= 0 &&
+        rt->source_push_pull_selected_arrow < 6
+        ? rt->source_push_pull_selected_arrow : 6;
+}
+
+/* table1d6d3c: the arrow button (rectangle 40 on) that lights up for it. */
+static const int8_t s_dm2_held_button[6] = { 2, 1, 3, 4, 5, 0 };
+
+/* table1d6b76 + 0x42 and + 0x49: where it is drawn then, and how large
+ * (c_gui_vp.cpp:2138-2146, c_querydb.cpp:4145-4163). */
+static const uint8_t s_dm2_held_position[7] = { 2, 14, 22, 22, 22, 10, 12 };
+static const uint8_t s_dm2_held_stretch[7] = {
+    0x34, 0x40, 0x4e, 0x4e, 0x4e, 0x40, 0x40
+};
+
 /* DM2_QUERY_CREATURE_PICST. Returns 1 when the animation data of the type was
  * found; the picture itself may still be outside the view (valid 0). */
 static int dm2_runtime_creature_picture(
@@ -186,6 +211,14 @@ static int dm2_runtime_creature_picture(
         distance_stretch[distance]);
     pos = dm2_v1_viewport_rotate_5x5_pos(place[4], facing);
     if (pos < 0 || pos > 24) return 0;
+    if (cell == 3) {
+        const int held = dm2_runtime_held_arrow(rt);
+        if (held >= 0) {
+            pos = s_dm2_held_position[held];
+            stretch = s_dm2_held_stretch[held];
+            facing = 0;
+        }
+    }
     *out_pos = (uint8_t)pos;
     if (place[6] != 0u) {
         const int amount = (int8_t)place[6];

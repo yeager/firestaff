@@ -35,7 +35,7 @@ static void dm2_runtime_hint_text(DM2_V1_RuntimeState *rt, int color,
                                   const char *text)
 {
     char plain[512];
-    size_t length, used, n = 0u;
+    size_t length, n = 0u;
     if (!text) return;
     /* skcore.cpp:8109 FORMAT_SKSTR: byte 1 starts a code; code 7 is the
      * champion the sentence is about. */
@@ -55,14 +55,12 @@ static void dm2_runtime_hint_text(DM2_V1_RuntimeState *rt, int color,
     }
     plain[n] = '\0';
     text = plain;
-    used = strlen(rt->hint_text);
-    length = strlen(text);
-    if (used + length + 1u > sizeof(rt->hint_text)) used = 0u;
-    if (length + 1u > sizeof(rt->hint_text))
-        length = sizeof(rt->hint_text) - 1u;
-    memcpy(rt->hint_text + used, text, length);
-    rt->hint_text[used + length] = '\0';
-    rt->hint_color = color;
+    length = strlen(text) + 1u;
+    if (rt->hint_used + length + 1u > sizeof(rt->hint_text))
+        rt->hint_used = 0u;
+    rt->hint_text[rt->hint_used] = (char)color;
+    memcpy(rt->hint_text + rt->hint_used + 1u, text, length);
+    rt->hint_used += length + 1u;
     rt->hint_serial++;
 }
 
@@ -110,10 +108,13 @@ int dm2_v1_runtime_take_hint_text(char *out_text, size_t capacity,
                                   int *out_color)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
-    if (!out_text || capacity == 0u || rt->hint_text[0] == '\0') return 0;
-    snprintf(out_text, capacity, "%s", rt->hint_text);
-    if (out_color) *out_color = rt->hint_color;
-    rt->hint_text[0] = '\0';
+    size_t length;
+    if (!out_text || capacity == 0u || rt->hint_used == 0u) return 0;
+    snprintf(out_text, capacity, "%s", rt->hint_text + 1);
+    if (out_color) *out_color = rt->hint_text[0];
+    length = strlen(rt->hint_text + 1) + 2u;
+    rt->hint_used -= length;
+    memmove(rt->hint_text, rt->hint_text + length, rt->hint_used);
     return 1;
 }
 

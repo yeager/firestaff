@@ -1659,7 +1659,9 @@ static int dm2_test_damage_icon_matches(
             int dx = icon_rect.x + x, dy = icon_rect.y + y;
             uint8_t source = pixels[(source_y + y) * width + source_x + x];
             if (source == 10u || source >= 16u ||
-                (dx >= text_rect.x && dx < text_rect.x + text_rect.w &&
+                /* DRAW_STRING fills a 6x6 box behind the digit
+                 * (SKULLWIN/c_gui_draw.cpp:289-307). */
+                (dx >= text_rect.x && dx < text_rect.x + 6 &&
                  dy >= text_rect.y && dy < text_rect.y + 6)) continue;
             ++total;
             matched += frame[dy * 320 + dx] == palette[source];

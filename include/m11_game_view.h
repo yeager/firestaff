@@ -36,6 +36,7 @@
 #include "font_m11.h"
 #include "dm1_v1_iigs_installation.h"
 #include "dm1_v1_iigs_audio.h"
+#include "dm2_v1_message_line.h"
 #include "nexus_v1_dungeon.h"
 #include "nexus_v1_retail_title_menu.h"
 #include "nexus_v1_hud_hit_rects.h"
@@ -2306,7 +2307,8 @@ typedef struct M11_GameViewState {
         uint32_t leader_hand_object;
         uint32_t champion_inventory_objects[4][30];
     } dm2State;
-    /* DM2 message line (sktext.cpp DISPLAY_HINT_TEXT). */
+    /* DM2 message lines; the single text below is for Japanese. */
+    DM2_V1_MessageLog dm2MessageLog;
     char dm2HintText[512];
     int dm2HintColor;
     int dm2HintUntilTick;

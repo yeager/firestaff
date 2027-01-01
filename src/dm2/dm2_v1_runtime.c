@@ -266,9 +266,10 @@ struct DM2_V1_RuntimeState {
     int dungeon_level;
     int view_dir;
     uint32_t leader_hand_object;
-    /* DISPLAY_HINT_TEXT output waiting for the message line. */
-    char hint_text[512];
-    int hint_color;
+    /* DISPLAY_HINT_TEXT output waiting for the message lines: a color byte
+     * and a text with its closing zero, one after the other. */
+    char hint_text[1024];
+    size_t hint_used;
     uint32_t hint_serial;
     int hint_champion; /* whose name FORMAT_SKSTR .Z007 prints, or -1 */
     uint16_t open_chest_object;
@@ -542,7 +543,10 @@ struct DM2_V1_RuntimeState {
     int source_creature_push;
     int source_creature_push_force; /* 0xfe and more always moves it */
     /* v1e0256 and v1e025c: a step or a shove that waits its ticks */
-    int pushed_step_dir, pushed_step_wait;
+    /* v1e0256 - 3, the waiting step as the party faces when it is taken, and
+     * the place it is seen from until then (v1e026a, v1e0268, v1e0278). */
+    int pushed_step_side, pushed_step_wait;
+    int pushed_step_x, pushed_step_y, pushed_step_facing;
     /* Steps and turns that came too early, in order (c_input.cpp:908):
      * 0-3 a step relative to the party's facing, 4 left turn, 5 right. */
     uint8_t early_input[3];
@@ -687,6 +691,9 @@ static void dm2_runtime_cancel_pending_on_party_map_change(
     if (rt && rt->boot && rt->boot->dm2_state && destination_map >= 0) {
         const DM2_V1_GameState *party =
             (const DM2_V1_GameState *)rt->boot->dm2_state;
+        /* A gate inside the map leaves a waiting step to be taken on its
+         * other side (startend.cpp:783-789). */
+        if (party->current_level == destination_map) return;
         if (party->current_level != destination_map) {
             rt->sound_env.current_map = (int16_t)destination_map;
             rt->sound_env.gate_map_a = (int16_t)destination_map;
@@ -8955,14 +8962,25 @@ static int dm2_runtime_place_table_item(
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(rt->boot);
     const int single = (ai->w30 & 15u) <= 1u;
     const int direction = ((handle >> 14) - viewport->party_dir) & 3;
-    const int pos = position[single][direction];
-    const int row = 4 - pos / 5;
-    const int stretch = stretch_table[1 + 4 * distance + row];
+    const int held = cell == 3 ? dm2_runtime_held_arrow(rt) : -1;
+    int pos = position[single][direction], row, stretch;
     DM2_V1_QueryGdatSummaryImageReceipt image;
     uint16_t height_word = 0u, offset = 0u;
     uint8_t category, item, field;
     int open, chest, flip = 0, x, y;
 
+    if (held >= 0) {
+        /* DM2_guivp_32cb_35c1 (c_gui_vp.cpp:1408): things near the edge of a
+         * table that is pulled close lie on the party's own square. */
+        pos += s_dm2_held_position[held] - 12;
+        if (pos > 24) {
+            pos -= 20;
+            cell = distance = 0;
+        }
+    }
+    row = 4 - pos / 5;
+    if (cell == 0 && row < 2) return 0;
+    stretch = stretch_table[1 + 4 * distance + row];
     if (!loader ||
         !dm2_runtime_item_record_class(
             (const DM2_V1_DungeonData *)rt->boot->dungeon_data, handle,
@@ -14585,7 +14603,11 @@ static void dm2_runtime_creature_tile_opened(
                                              &map, &x, &y, &direction,
                                              &sound))
         return;
-    if (map == from_map && x == from_x && y == from_y) {
+    /* The two sides of a gate between levels share one list of things, so a
+     * creature sent to its other side is there already and only turns. */
+    if ((map == from_map && x == from_x && y == from_y) ||
+        dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y) ==
+            creature) {
         dm2_runtime_turn_creature(rt, dungeon, creature, direction);
         return;
     }
@@ -17713,6 +17735,49 @@ static void dm2_runtime_missile_warn_ahead(
 static void dm2_runtime_bump_party(DM2_V1_RuntimeState *rt, int dir,
                                    int quadrant, int x, int y, int heroes[2]);
 
+static int32_t dm2_runtime_push_pull_creature_at(
+    int16_t map, int16_t x, int16_t y, void *user);
+
+/* DM2_IS_CREATURE_MOVABLE_THERE (c_querydb.cpp:3173-3299). A gate there, or
+ * the gate it stands on when it is moved out through it, must lead to a level
+ * that knows its kind, and the square in front of that gate must be free. */
+static int dm2_runtime_creature_movable_there(
+    DM2_V1_RuntimeState *rt, const DM2_V1_DungeonData *dungeon, int map,
+    int x, int y, int dir, int16_t creature, const DM2_AIDefinition *ai)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    DM2_V1_SkprojectIsCreatureMovableThereReceipt receipt;
+    DM2_V1_SkprojectTeleporterDetail gate;
+    const uint8_t *record = DM2_V1_RECORD_HANDLE_IS_NONE(creature)
+        ? NULL : dm2_v1_record_pool_address(&rt->record_pools, creature);
+    int16_t width = 0, height = 0;
+    const uint8_t *tiles;
+    uint16_t found = 0xffffu;
+    if (!record || !ai) return 0;
+    tiles = dm2_runtime_level_tiles(dungeon, map, 0, &width, &height);
+    dir &= 3;
+    if (!tiles || width <= 0 || height <= 0) return 0;
+    if (dm2_runtime_gate_at(rt, map, x, y, &gate) &&
+        dir == ((gate.b_00 + 2) & 3)) {
+        const int raw = dm2_v1_dungeon_get_tile_raw(dungeon, gate.b_04,
+                                                    gate.b_02, gate.b_03);
+        if (!dm2_runtime_kind_allowed_on(dungeon, ai, record[4], gate.b_04) ||
+            raw < 0 || dm2_v1_skproject_is_tile_blocked((uint8_t)raw, NULL) ||
+            !DM2_V1_RECORD_HANDLE_IS_NONE(dm2_runtime_push_pull_creature_at(
+                gate.b_04, (int16_t)(gate.b_02 + dx[gate.b_01 & 3]),
+                (int16_t)(gate.b_03 + dy[gate.b_01 & 3]), rt)))
+            return 0;
+    }
+    if (!dm2_v1_skproject_is_creature_movable_there_variant(
+            (int16_t)x, (int16_t)y, (uint8_t)dir, (uint16_t)creature,
+            ai->Weight, tiles, width, height, &rt->record_pools, (uint8_t)map,
+            NULL, 0, 0, DM2_V1_MOVABLE_THERE_DOS,
+            dm2_runtime_push_pull_creature_at, NULL, rt, &found, &receipt))
+        return 0;
+    return !dm2_runtime_gate_at(rt, map, x + dx[dir], y + dy[dir], &gate) ||
+        dm2_runtime_kind_allowed_on(dungeon, ai, record[4], gate.b_04);
+}
+
 /* _12b4_0d75 (skcrture.cpp:1493-1555) for the end of a push or pull spell:
  * what can be moved there goes one tile, and a party on the tile is shoved. */
 static void dm2_runtime_missile_shove(
@@ -17720,7 +17785,6 @@ static void dm2_runtime_missile_shove(
     int y, int dir, int force)
 {
     static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
-    DM2_V1_SkprojectIsCreatureMovableThereReceipt movable;
     const int to_x = x + dx[dir & 3], to_y = y + dy[dir & 3];
     const int16_t creature = dm2_v1_get_creature_at(
         &rt->record_pools, dungeon, map, x, y);
@@ -17728,16 +17792,9 @@ static void dm2_runtime_missile_shove(
         ? NULL : dm2_v1_record_pool_address(&rt->record_pools, creature);
     const DM2_AIDefinition *ai = record
         ? dm2_v1_creature_ai_spec(record[4]) : NULL;
-    int16_t width = 0, height = 0;
-    const uint8_t *tiles = dm2_runtime_level_tiles(dungeon, map, 0, &width,
-                                                   &height);
-    uint16_t lying = 0xffffu;
-    if (ai && tiles && width > 0 && height > 0 &&
-        dm2_v1_skproject_is_creature_movable_there_variant(
-            (int16_t)x, (int16_t)y, (uint8_t)(dir & 3), (uint16_t)creature,
-            ai->Weight, tiles, width, height, &rt->record_pools, (uint8_t)map,
-            tiles, width, height, DM2_V1_MOVABLE_THERE_DOS,
-            dm2_runtime_push_pull_creature_at, NULL, rt, &lying, &movable) &&
+    uint16_t lying;
+    if (ai && dm2_runtime_creature_movable_there(rt, dungeon, map, x, y, dir,
+                                                 creature, ai) &&
         (force >= 0xfe || force >= (int)ai->Weight ||
          dm2_v1_drops_rand16(&rt->session_rng,
              (uint16_t)((((int)ai->Weight - force) >> 2) + 1)) == 0u)) {
@@ -17873,6 +17930,124 @@ static int dm2_runtime_missile_hit_wall(
         }
     }
     return kept;
+}
+
+/* 075f_0af9 (SKULLWIN/c_move.cpp:1635-1838): a missile strikes the creature
+ * that stands in its quarter of (x, y). What hits something solid falls at
+ * (land_x, land_y), and a creature that catches it becomes the owner. Returns
+ * 1 when it struck, 0 when nobody is there and -1 when it could not be done. */
+static int dm2_runtime_missile_strikes_creature(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map, int x,
+    int y, int quarter, int move_dir, const uint8_t *record, int16_t missile,
+    int base_x, int base_y, int *land_x, int *land_y, int *land_cell,
+    int16_t *owner)
+{
+    const uint16_t object =
+        dm2_runtime_missile_rd16(&rt->record_pools, record + 2);
+    int struck = 0;
+    int hit_x = x, hit_y = y;
+    const int16_t creature = dm2_runtime_missile_creature_at(
+        rt, dungeon, map, x, y, quarter, &hit_x, &hit_y);
+    const uint8_t *creature_record =
+        DM2_V1_RECORD_HANDLE_IS_NONE(creature) ? NULL
+        : dm2_v1_record_pool_address(&rt->record_pools, creature);
+    const DM2_AIDefinition *ai = creature_record
+        ? dm2_v1_creature_ai_spec(creature_record[4]) : NULL;
+    const uint16_t flags = ai ? ai->w0AIFlags : 0u;
+    const int fixed = (flags & DM2_AIFLAG_STATIC) != 0u;
+    const int kind = (object >> 10) & 0xf;
+    /* Objects fly over low furniture, and nothing stops at a static
+     * creature without a collision class (skcore.cpp:12494-12511). */
+    if (ai && !dm2_runtime_creature_untouchable(rt, creature_record, ai) &&
+        ((flags & DM2_AIFLAG_NONMATERIAL) == 0u || object == 0xff83u) &&
+        !(fixed && (((flags >> 6) & 3u) > 1u ||
+                    ((ai->w30 & 0x0100u) != 0u && object < 0xff80u)))) {
+        const int creature_type = creature_record[4];
+        DM2_V1_ImpactAttackReceipt impact;
+        DM2_V1_CaiiAttackReceipt attack, reaction;
+        int completed = 1, reacted = 1, amount, blow;
+        int bomb = 0;
+        struck = 1;
+        if (fixed ? (ai->w30 & 0x0800u) == 0u : ai->Weight == 255u) {
+            /* What hits something solid falls in front of it. */
+            static const int back_x[4] = {0, -1, 0, 1};
+            static const int back_y[4] = {1, 0, -1, 0};
+            const int bx = base_x + back_x[move_dir];
+            const int by = base_y + back_y[move_dir];
+            if (bx >= 0 && by >= 0 && bx < dungeon->level_widths[map] &&
+                by < dungeon->level_heights[map]) {
+                *land_x = bx;
+                *land_y = by;
+            }
+            *land_cell = ((move_dir & 1) != (quarter & 1))
+                ? (quarter + 1) & 3 : (quarter + 3) & 3;
+        }
+        if (!dm2_runtime_missile_impact(rt, record, &impact))
+            return -1;
+        memset(&attack, 0, sizeof(attack));
+        blow = ai->ArmorClass != 0
+            ? (impact.impactAttack << 6) / ai->ArmorClass : 0;
+        amount = blow;
+        if (blow != 0) {
+            amount += dm2_runtime_cloud_poison_resistance(
+                rt, (uint16_t)creature_type,
+                (uint16_t)impact.poisonAttackDamage);
+            if ((ai->w24 & 0x1000u) != 0u && impact.attackType != 1)
+                amount >>= 2;
+            if (!dm2_runtime_missile_attack_creature(
+                    rt, dungeon, map, creature, hit_x, hit_y, amount,
+                    &attack, &completed))
+                return -1;
+            if ((flags & DM2_AIFLAG_ABSORBS_MISSILE) != 0u &&
+                object < 0xff80u &&
+                (dm2_runtime_projectile_query_word(object, 0, rt) &
+                 0x40) != 0)
+                *owner = creature;
+        }
+        if (kind == 8) {
+            const uint8_t *potion = dm2_v1_record_pool_address(
+                &rt->record_pools, (int16_t)object);
+            const int type = potion ? potion[3] & 0x7f : 0;
+            bomb = type == 0x03 || type == 0x13;
+        }
+        if (bomb || kind == 5 ||
+            (kind == 15 && object != 0xff84u &&
+             !(object >= 0xff89u && object <= 0xff8eu))) {
+            memset(&reaction, 0, sizeof(reaction));
+            reacted = dm2_v1_caii_attack_creature(
+                &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
+                &rt->session_rng, map, (unsigned long)rt->tick_count,
+                creature, hit_x, hit_y,
+                dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
+                2u,
+                blow < 5 && object != 0xff87u ? 30 : 95, 0, &reaction);
+            if (!reacted && reaction.ai_flags_unknown)
+                return -1;
+        }
+        dm2_runtime_missile_reschedule_creature(rt, dungeon, map,
+                                                creature, &attack);
+        memset(&g_dm2_last_missile_impact, 0,
+               sizeof(g_dm2_last_missile_impact));
+        g_dm2_last_missile_impact.valid = 1;
+        g_dm2_last_missile_impact.destination_hit =
+            hit_x != x || hit_y != y;
+        g_dm2_last_missile_impact.attack_completed = reacted;
+        g_dm2_last_missile_impact.hp_applied = attack.hp_applied;
+        g_dm2_last_missile_impact.hp_after = attack.hp_word_after;
+        g_dm2_last_missile_impact.damage_amount = amount;
+        g_dm2_last_missile_impact.damage_attack_completed = completed;
+        g_dm2_last_missile_impact.damage_hp_word_after =
+            attack.hp_word_after;
+        g_dm2_last_missile_impact.damage_rescheduled = attack.rescheduled;
+        g_dm2_last_missile_impact.missile_record =
+            (int16_t)((uint16_t)missile & 0x3fffu);
+        g_dm2_last_missile_impact.creature_record = creature;
+        g_dm2_last_missile_impact.creature_type = creature_type;
+        g_dm2_last_missile_impact.missile_consumed = 1;
+        g_dm2_last_missile_impact.sequence =
+            ++g_dm2_missile_impact_sequence;
+    }
+    return struck;
 }
 
 static int dm2_runtime_step_missile_timer(
@@ -18048,107 +18223,11 @@ static int dm2_runtime_step_missile_timer(
     /* The party's square is asked for both, so a minion that shares it is struck
      * by the missile that has just hit a champion (c_move.cpp:1455-1520). */
     if (!reflected && timer->type != 0x1du) {
-        int hit_x = x, hit_y = y;
-        const int16_t creature = dm2_runtime_missile_creature_at(
-            rt, dungeon, map, x, y, record_direction, &hit_x, &hit_y);
-        const uint8_t *creature_record =
-            DM2_V1_RECORD_HANDLE_IS_NONE(creature) ? NULL
-            : dm2_v1_record_pool_address(&rt->record_pools, creature);
-        const DM2_AIDefinition *ai = creature_record
-            ? dm2_v1_creature_ai_spec(creature_record[4]) : NULL;
-        const uint16_t flags = ai ? ai->w0AIFlags : 0u;
-        const int fixed = (flags & DM2_AIFLAG_STATIC) != 0u;
-        const int kind = (object >> 10) & 0xf;
-        /* Objects fly over low furniture, and nothing stops at a static
-         * creature without a collision class (skcore.cpp:12494-12511). */
-        if (ai && !dm2_runtime_creature_untouchable(rt, creature_record, ai) &&
-            ((flags & DM2_AIFLAG_NONMATERIAL) == 0u || object == 0xff83u) &&
-            !(fixed && (((flags >> 6) & 3u) > 1u ||
-                        ((ai->w30 & 0x0100u) != 0u && object < 0xff80u)))) {
-            const int creature_type = creature_record[4];
-            DM2_V1_ImpactAttackReceipt impact;
-            DM2_V1_CaiiAttackReceipt attack, reaction;
-            int completed = 1, reacted = 1, amount, blow;
-            int bomb = 0;
-            struck = 1;
-            if (fixed ? (ai->w30 & 0x0800u) == 0u : ai->Weight == 255u) {
-                /* What hits something solid falls in front of it. */
-                static const int back_x[4] = {0, -1, 0, 1};
-                static const int back_y[4] = {1, 0, -1, 0};
-                const int bx = x + back_x[move_dir], by = y + back_y[move_dir];
-                if (bx >= 0 && by >= 0 && bx < dungeon->level_widths[map] &&
-                    by < dungeon->level_heights[map]) {
-                    land_x = bx;
-                    land_y = by;
-                }
-                land_cell = ((move_dir & 1) != (record_direction & 1))
-                    ? (record_direction + 1) & 3 : (record_direction + 3) & 3;
-            }
-            if (!dm2_runtime_missile_impact(rt, record, &impact))
-                goto missile_rollback;
-            memset(&attack, 0, sizeof(attack));
-            blow = ai->ArmorClass != 0
-                ? (impact.impactAttack << 6) / ai->ArmorClass : 0;
-            amount = blow;
-            if (blow != 0) {
-                amount += dm2_runtime_cloud_poison_resistance(
-                    rt, (uint16_t)creature_type,
-                    (uint16_t)impact.poisonAttackDamage);
-                if ((ai->w24 & 0x1000u) != 0u && impact.attackType != 1)
-                    amount >>= 2;
-                if (!dm2_runtime_missile_attack_creature(
-                        rt, dungeon, map, creature, hit_x, hit_y, amount,
-                        &attack, &completed))
-                    goto missile_rollback;
-                if ((flags & DM2_AIFLAG_ABSORBS_MISSILE) != 0u &&
-                    object < 0xff80u &&
-                    (dm2_runtime_projectile_query_word(object, 0, rt) &
-                     0x40) != 0)
-                    owner = creature;
-            }
-            if (kind == 8) {
-                const uint8_t *potion = dm2_v1_record_pool_address(
-                    &rt->record_pools, (int16_t)object);
-                const int type = potion ? potion[3] & 0x7f : 0;
-                bomb = type == 0x03 || type == 0x13;
-            }
-            if (bomb || kind == 5 ||
-                (kind == 15 && object != 0xff84u &&
-                 !(object >= 0xff89u && object <= 0xff8eu))) {
-                memset(&reaction, 0, sizeof(reaction));
-                reacted = dm2_v1_caii_attack_creature(
-                    &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
-                    &rt->session_rng, map, (unsigned long)rt->tick_count,
-                    creature, hit_x, hit_y,
-                    dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
-                    2u,
-                    blow < 5 && object != 0xff87u ? 30 : 95, 0, &reaction);
-                if (!reacted && reaction.ai_flags_unknown)
-                    goto missile_rollback;
-            }
-            dm2_runtime_missile_reschedule_creature(rt, dungeon, map,
-                                                    creature, &attack);
-            memset(&g_dm2_last_missile_impact, 0,
-                   sizeof(g_dm2_last_missile_impact));
-            g_dm2_last_missile_impact.valid = 1;
-            g_dm2_last_missile_impact.destination_hit =
-                hit_x != x || hit_y != y;
-            g_dm2_last_missile_impact.attack_completed = reacted;
-            g_dm2_last_missile_impact.hp_applied = attack.hp_applied;
-            g_dm2_last_missile_impact.hp_after = attack.hp_word_after;
-            g_dm2_last_missile_impact.damage_amount = amount;
-            g_dm2_last_missile_impact.damage_attack_completed = completed;
-            g_dm2_last_missile_impact.damage_hp_word_after =
-                attack.hp_word_after;
-            g_dm2_last_missile_impact.damage_rescheduled = attack.rescheduled;
-            g_dm2_last_missile_impact.missile_record =
-                (int16_t)((uint16_t)missile & 0x3fffu);
-            g_dm2_last_missile_impact.creature_record = creature;
-            g_dm2_last_missile_impact.creature_type = creature_type;
-            g_dm2_last_missile_impact.missile_consumed = 1;
-            g_dm2_last_missile_impact.sequence =
-                ++g_dm2_missile_impact_sequence;
-        }
+        const int met = dm2_runtime_missile_strikes_creature(
+            rt, dungeon, map, x, y, record_direction, move_dir, record,
+            missile, x, y, &land_x, &land_y, &land_cell, &owner);
+        if (met < 0) goto missile_rollback;
+        if (met) struck = 1;
     }
     /* The step costs its energy before the door and the wall ahead are met,
      * and a missile without any left just drops (c_tim_proc.cpp:552-585).  A
@@ -22441,11 +22520,13 @@ static void dm2_runtime_bind_source_hand_action(
 /* ── Viewport rendering ────────────────────────────────────────────── */
 
 /* PERFORM_MOVE has started a step that has not been taken yet
- * (SKULLWIN/c_move.cpp:264-300, startend.cpp:808-838). Modern mode glides
+ * (SKULLWIN/c_move.cpp:264-300, startend.cpp:808-838), with or without a
+ * table or the like that is pushed or pulled along. Modern mode glides
  * from square to square by itself and wants the whole view. */
 static int dm2_runtime_view_is_half_step(const DM2_V1_RuntimeState *rt)
 {
-    return rt->pushed_step_wait > 0 && !dm2_modern_tap_armed();
+    return (rt->pushed_step_wait > 0 || rt->source_push_pull_pending.active) &&
+        !dm2_modern_tap_armed();
 }
 
 static int dm2_runtime_present_rect7_backbuffer(
@@ -23557,11 +23638,27 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         g_dm2_last_render_failure_stage = 1;
         return -1;
     }
-    /* A step back is seen from the square behind (c_move.cpp:301). */
-    if (dm2_runtime_view_is_half_step(rt) &&
-        ((rt->pushed_step_dir - party_dir) & 3) == 2) {
-        party_x -= forward_dx[party_dir & 3];
-        party_y -= forward_dy[party_dir & 3];
+    /* A waiting step is seen from where it began, also after a gate has moved
+     * the party (startend.cpp:813-829), and a step back from the square behind
+     * (c_move.cpp:301). */
+    if (dm2_runtime_view_is_half_step(rt)) {
+        const DM2_V1_PushPullPending *drag = &rt->source_push_pull_pending;
+        int back;
+        if (rt->pushed_step_wait > 0) {
+            party_x = rt->pushed_step_x;
+            party_y = rt->pushed_step_y;
+            party_dir = rt->pushed_step_facing;
+            back = rt->pushed_step_side == 2;
+        } else {
+            party_x = drag->party_x;
+            party_y = drag->party_y;
+            party_dir = drag->party_dir;
+            back = drag->command != 3;
+        }
+        if (back) {
+            party_x -= forward_dx[party_dir & 3];
+            party_y -= forward_dy[party_dir & 3];
+        }
     }
     dm2_runtime_record_modern_sides(rt, party_dir, party_x, party_y);
 
@@ -23704,6 +23801,12 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
     dm2_runtime_populate_table_items(
         rt, &viewport, party_dir, party_x, party_y);
     dm2_runtime_populate_carried_item(rt, &viewport);
+    /* The panels show the heroes as they are now. Hand cooldowns count down
+     * in the party and not in the snapshot. */
+    for (int i = 0; rt->source_party_valid && rt->session_snapshot_valid &&
+         i < rt->source_party.heros_in_party && i < DM2_MAX_HEROES; ++i)
+        dm2_runtime_copy_source_hero_to_snapshot(
+            &rt->session_snapshot, i, &rt->source_party.hero[i]);
     dm2_runtime_populate_hud_party(rt, &viewport, party_dir);
     dm2_v1_viewport_set_asset_provider(&viewport,
                                        rt->viewport_asset_fetch,
@@ -24041,7 +24144,9 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         (!hud_material_plan.valid ||
          !dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
              dm2_v1_boot_asset_loader(rt->boot), &hud_material_plan, 1,
-             rt->source_push_pull_selected_arrow))) {
+             rt->source_push_pull_selected_arrow >= 0
+                 ? s_dm2_held_button[rt->source_push_pull_selected_arrow]
+                 : -1))) {
         dm2_v1_gdat_hud_m11_command_plan_free(&hud_material_plan);
     }
     if (rt->boot && rt->boot->platform == DM2_PLATFORM_AMIGA_EN &&
@@ -25782,12 +25887,7 @@ static int dm2_runtime_push_pull_arrow_movable(
     const DM2_V1_DungeonData *dungeon;
     const DM2_V1_GameState *game;
     const DM2_AIDefinition *ai;
-    const uint8_t *tiles;
-    DM2_V1_SkprojectIsCreatureMovableThereReceipt move;
-    uint16_t moved_creature = 0xffffu;
     int16_t current_creature = DM2_V1_RECORD_HANDLE_NULL;
-    int16_t tile_width = 0;
-    int16_t tile_height = 0;
     int map, party_dir, front_x, front_y, push_dir;
 
     if (!rt || arrow < 0 || arrow >= 6 || !rt->source_push_pull_active ||
@@ -25816,10 +25916,6 @@ static int dm2_runtime_push_pull_arrow_movable(
             !(ai->w0AIFlags & 1u) || ai->Weight == 0xffu)
             return 0;
     }
-    tiles = dm2_runtime_level_tiles(
-        dungeon, map, 0, &tile_width, &tile_height);
-    if (!tiles || tile_width <= 0 || tile_height <= 0)
-        return 0;
     {
         /* skcore.cpp:10759-10764: the party needs room as well. */
         static const uint8_t party_offset[6] = {0, 0, 1, 2, 3, 0};
@@ -25830,14 +25926,9 @@ static int dm2_runtime_push_pull_arrow_movable(
             return 0;
     }
     push_dir = (party_dir + push_direction_offset[arrow] + 4) & 3;
-    memset(&move, 0, sizeof(move));
-    return dm2_v1_skproject_is_creature_movable_there_variant(
-        (int16_t)front_x, (int16_t)front_y, (uint8_t)push_dir,
-        rt->source_push_pull_creature, ai->Weight, tiles,
-        tile_width, tile_height, &rt->record_pools, (uint8_t)map,
-        tiles, tile_width, tile_height, DM2_V1_MOVABLE_THERE_DOS,
-        dm2_runtime_push_pull_creature_at, NULL, rt, &moved_creature,
-        &move);
+    return dm2_runtime_creature_movable_there(rt, dungeon, map, front_x,
+                                              front_y, push_dir,
+                                              current_creature, ai);
 }
 
 /* skcore.cpp:15497-15498: the view inside the 320x200 screen. */
@@ -28990,6 +29081,17 @@ static int dm2_runtime_stair_direction(DM2_V1_DungeonData *dungeon, int map,
     return dir;
 }
 
+/* c_move.cpp:290-298 */
+static void dm2_runtime_begin_step_wait(DM2_V1_RuntimeState *rt, int dir,
+                                        int delay)
+{
+    rt->pushed_step_x = dm2_v1_runtime_get_party_x();
+    rt->pushed_step_y = dm2_v1_runtime_get_party_y();
+    rt->pushed_step_facing = dm2_v1_runtime_get_party_dir() & 3;
+    rt->pushed_step_side = (dir - rt->pushed_step_facing) & 3;
+    rt->pushed_step_wait = delay / 2;
+}
+
 /* The party half of _12b4_0d75 (skcrture.cpp:1531-1554): each living champion
  * notices the shove one time in four, and the party moves if anyone does. */
 static void dm2_runtime_take_creature_push(DM2_V1_RuntimeState *rt)
@@ -29030,8 +29132,7 @@ static void dm2_runtime_take_creature_push(DM2_V1_RuntimeState *rt)
         ((dir - dm2_v1_runtime_get_party_dir()) & 1) == 0 &&
         rt->source_movement_valid &&
         dm2_runtime_source_party_walk_delay(rt, &delay, weight) && delay > 1) {
-        rt->pushed_step_dir = dir;
-        rt->pushed_step_wait = delay / 2;
+        dm2_runtime_begin_step_wait(rt, dir, delay);
         rt->source_movement.move_clock = (int16_t)(uint16_t)(
             (uint16_t)rt->source_movement.move_clock + (uint16_t)(delay / 2));
         rt->source_movement.move_event = 0; /* L_fin1, c_move.cpp:598-605 */
@@ -29058,7 +29159,11 @@ static int dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt)
     rt->last_step_used_gate = 0;
     /* The count is still one inside PERFORM_MOVE (startend.cpp:833-837), so a
      * shove on the way goes at once. */
-    (void)dm2_runtime_move_internal(rt->pushed_step_dir, 0, 1, 0, NULL);
+    /* A gate may have turned the party while the step waited; the step is
+     * taken as it faces now (startend.cpp:835). */
+    (void)dm2_runtime_move_internal(
+        (rt->pushed_step_side + dm2_v1_runtime_get_party_dir()) & 3, 0, 1, 0,
+        NULL);
     rt->pushed_step_wait = 0;
     /* A gate loads its level inside PERFORM_MOVE instead. */
     return rt->dungeon_level != left && !rt->last_step_used_gate;
@@ -29169,11 +29274,19 @@ static int dm2_runtime_missile_strikes_party(DM2_V1_RuntimeState *rt, int map,
             if (i < rt->timer_queue.count &&
                 rt->timer_queue.timers[i].type != 0x1du &&
                 dm2_runtime_missile_hit_champion(
-                    rt, record, who[cell] - 1,
-                    ((uint16_t)rt->timer_queue.timers[i].value_b >> 10) & 3) &&
-                dm2_runtime_missile_finish(
-                    rt, dungeon, map, x, y, at, who[cell] - 1, x, y, cell,
-                    DM2_V1_RECORD_HANDLE_NULL, 1, flight)) {
+                    rt, record, who[cell] - 1, flight)) {
+                int land_x = x, land_y = y, land_cell = cell;
+                int16_t owner = DM2_V1_RECORD_HANDLE_NULL;
+                /* c_move.cpp:1455-1520, 1635: a minion beside the champion is
+                 * struck too, looked for from the square the party leaves. */
+                if (dm2_runtime_missile_strikes_creature(
+                        rt, dungeon, map, from_x, from_y, who[cell] - 1,
+                        flight, record, at, x, y, &land_x, &land_y,
+                        &land_cell, &owner) < 0 ||
+                    !dm2_runtime_missile_finish(
+                        rt, dungeon, map, x, y, at, who[cell] - 1, land_x,
+                        land_y, land_cell, owner, 1, flight))
+                    return 0;
                 (void)dm2_v1_source_timer_cancel_source_index(
                     &rt->timer_queue, slot);
                 /* c_move.cpp:1955-1968: a push or pull spell shoves the party
@@ -29696,8 +29809,7 @@ static int dm2_runtime_step_waits(DM2_V1_RuntimeState *rt, int dir)
     }
     if (!dm2_runtime_source_party_walk_delay(rt, &delay, weight)) return -1;
     if (delay <= 1) return 0;
-    rt->pushed_step_dir = dir & 3;
-    rt->pushed_step_wait = delay / 2;
+    dm2_runtime_begin_step_wait(rt, dir, delay);
     rt->source_movement.move_clock = (int16_t)(uint16_t)(
         (uint16_t)rt->source_movement.move_clock + (uint16_t)(delay / 2));
     rt->source_movement.move_event = 0;
@@ -30005,6 +30117,8 @@ static void dm2_runtime_push_pull_failed_lift_followup(
     }
 }
 
+/* SKProject v5 skmove.cpp::DM2_PERFORM_MOVE (308-344) checks the saved pose
+ * and creature on delayed reentry before moving command 3's body. */
 /* DM2_move_12b4_0d75, c_move.cpp:614-722: the timer of a table that thinks
  * goes with it to its new square. */
 static int dm2_runtime_push_pull_shove(DM2_V1_RuntimeState *rt,
@@ -30022,8 +30136,6 @@ static int dm2_runtime_push_pull_shove(DM2_V1_RuntimeState *rt,
         (int16_t)pending->creature, ai, pending->from_x, pending->from_y, dir);
 }
 
-/* SKProject v5 skmove.cpp::DM2_PERFORM_MOVE (308-344) checks the saved pose
- * and creature on delayed reentry before moving command 3's body. */
 static int dm2_runtime_execute_push_pull(
     DM2_V1_RuntimeState *rt, const DM2_V1_PushPullPending *pending,
     int source_reentry, int precomputed_walk_delay,
@@ -30171,8 +30283,6 @@ int dm2_v1_runtime_commit_push_pull(void)
     DM2_V1_DungeonData *dungeon;
     const uint8_t *record;
     const DM2_AIDefinition *ai;
-    DM2_V1_SkprojectIsCreatureMovableThereReceipt movable;
-    uint16_t creature_at_destination = 0xffffu;
     int16_t current;
     int map, arrow, party_dir, push_dir, move_dir;
     int from_x, from_y, to_x, to_y;
@@ -30212,21 +30322,10 @@ int dm2_v1_runtime_commit_push_pull(void)
     push_dir = (party_dir + push_offset[arrow] + 4) & 3;
     to_x = from_x + dx[push_dir];
     to_y = from_y + dy[push_dir];
-    {
-        int16_t width = 0, height = 0;
-        const uint8_t *tiles = dm2_runtime_level_tiles(
-            dungeon, map, 0, &width, &height);
-        if (!tiles || width <= 0 || height <= 0 ||
-            !dm2_v1_skproject_is_creature_movable_there_variant(
-                (int16_t)from_x, (int16_t)from_y, (uint8_t)push_dir,
-                rt->source_push_pull_creature, ai->Weight, tiles,
-                width, height, &rt->record_pools, (uint8_t)map,
-                tiles, width, height, DM2_V1_MOVABLE_THERE_DOS,
-                dm2_runtime_push_pull_creature_at, NULL, rt,
-                &creature_at_destination, &movable)) {
-            dm2_v1_runtime_cancel_push_pull();
-            return 0;
-        }
+    if (!dm2_runtime_creature_movable_there(rt, dungeon, map, from_x, from_y,
+                                            push_dir, current, ai)) {
+        dm2_v1_runtime_cancel_push_pull();
+        return 0;
     }
 
     /* DM2_move_12b4_099e charges stamina even when an ordinary lift fails. */

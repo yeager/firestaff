@@ -116,6 +116,19 @@ as in the original (`c_events.cpp:734-945`).
   mostly by the pointer and by the random grain in clouds.
   Of the 3,071 still poses, 2,343 are identical (2,289 before), among them all
   80 of map 10, where the gate at 12,11 had looked different.
+- List 27 (findings 202-214). Seen on whole screens of the DOS game: messages are
+  three lines of 7 pixels that last 90 ticks (`c_gfx_str.cpp:775`,
+  `c_gfx_main.cpp:79, 101`, `startend.cpp:720`; Japanese keeps its single line),
+  the digits of a hit have red boxes (`c_gui_draw.cpp:289-307`) and its star does
+  not depend on hero flag 0x800, the panels behind icons and arrows are opaque
+  (`:58`), the hand icons gray at once, the right push or pull arrow is lit
+  (`dm2data.cpp:898`), a held table is drawn nearer (`c_gui_vp.cpp:1408,
+  2138-2157`), and nothing behind a door button covers it. In the rules: a step
+  that waits survives a gate (`startend.cpp:813-835`), no creature is shoved to a
+  level that does not know its kind (`c_querydb.cpp:3173-3299`), and a missile
+  that hits a champion during a step also hits a creature there
+  (`c_move.cpp:1455-1520`). 578 of 597 recordings agree in every tick; the other
+  19 are faults in the recordings.
 - Things on a table at the far edge of the third square ahead had a size read
   from beyond the end of a table (`table1d6b76`, entry 17).
 - A shop's glass case could write to freed memory when it restocked goods: the

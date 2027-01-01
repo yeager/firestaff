@@ -1225,6 +1225,7 @@ static uint8_t *dm2_decode_img9_c8(const uint8_t *raw,
 static void dm2_gdat_v4_build_creature_animation(DM2_V1_AssetLoader *loader);
 
 #include "dm2_v1_kana_text.inc"
+#include "dm2_v1_message_line.inc"
 
 int dm2_v1_asset_loader_init(DM2_V1_AssetLoader *loader,
                               const uint8_t *data, size_t size) {

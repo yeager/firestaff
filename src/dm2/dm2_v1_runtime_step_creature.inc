@@ -89,11 +89,6 @@ static int dm2_runtime_step_meets_creature(DM2_V1_RuntimeState *rt,
         const int is_static = (ai->w0AIFlags & 1u) != 0u;
         const int solid = is_static || ai->Weight == 0xffu;
         const int turn = ((record[0x0f] & 3) + gs->party_dir) & 3;
-        int16_t width = 0, height = 0;
-        const uint8_t *tiles = dm2_runtime_level_tiles(
-            dungeon, map, 0, &width, &height);
-        DM2_V1_SkprojectIsCreatureMovableThereReceipt movable;
-        uint16_t found = 0xffffu;
         /* DM2_12b4_0953: it is halfway into or out of the square. */
         if ((turn & 1) != 0 &&
             dm2_runtime_near_creature_query(rt, &query) &&
@@ -106,13 +101,8 @@ static int dm2_runtime_step_meets_creature(DM2_V1_RuntimeState *rt,
             int heroes[2];
             dm2_runtime_bump_party(rt, dir, dir + 2, x, y, heroes);
         }
-        if (tiles && width > 0 && height > 0 && ai->Weight != 0xffu &&
-            dm2_v1_skproject_is_creature_movable_there_variant(
-                (int16_t)x, (int16_t)y, (uint8_t)dir, (uint16_t)creature,
-                ai->Weight, tiles, width, height, &rt->record_pools,
-                (uint8_t)map, tiles, width, height, DM2_V1_MOVABLE_THERE_DOS,
-                dm2_runtime_push_pull_creature_at, NULL, rt, &found,
-                &movable) &&
+        if (dm2_runtime_creature_movable_there(rt, dungeon, map, x, y, dir,
+                                               creature, ai) &&
             dm2_runtime_push_pull_lift(rt, ai->Weight)) {
             return dm2_runtime_shove_creature(rt, dungeon, map, creature, ai,
                                               x, y, dir)

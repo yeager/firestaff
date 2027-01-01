@@ -114491,6 +114491,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         if (rendered != -1) {
             m11_dm2_draw_status_hands(state, framebuffer, framebufferWidth,
                                       framebufferHeight);
+            m11_dm2_draw_message_lines(state, framebuffer, framebufferWidth,
+                                       framebufferHeight);
             m11_dm2_draw_hint_text(state, framebuffer, framebufferWidth,
                                    framebufferHeight);
         }

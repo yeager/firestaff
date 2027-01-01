@@ -1534,6 +1534,9 @@ int dm2_v1_viewport_build_hud_chrome_plan_for_party(
 
 /* ── Transparency color (ReDMCSB DEFS.H C10_COLOR_FLESH = 10)
  * Used as skip color in wall blits. ── */
+/* DM2_DRAW_ICON_PICT_ENTRY without an alpha mask (c_gui_draw.cpp:58) draws
+ * every color of the wooden panels and arrows, 10 too. */
+#define DM2_V1_ICON_OPAQUE (-1)
 #define DM2_COLOR_TRANSPARENT  10
 
 /* ── Viewport geometry ────────────────────────────────────────────── */
@@ -6414,6 +6417,8 @@ static void dm2_v1_blit_scaled_material_bitmap_region_mapped(
             if (transparent_color >= 0 && pixel == (uint8_t)transparent_color) {
                 continue;
             }
+            if (s->blit_marks && dst == s->framebuffer)
+                s->blit_marks[fy * dst_stride + fx] = s->blit_mark;
             if (map) {
                 /* The lit 256-entry map replaces the local palette. */
                 dst[fy * dst_stride + fx] = map[pixel];
@@ -8281,6 +8286,8 @@ typedef struct {
     DM2_V1_WallPanelRenderPlan plan;
     DM2_V1_WallMaterial materials[DM2_V1_WALL_PANEL_RENDER_MAX];
     int valid[DM2_V1_WALL_PANEL_RENDER_MAX];
+    /* Pass + 1 of the wall ornament seen in each pixel, or NULL. */
+    uint8_t *ornament_passes;
 } DM2_V1_WallReplayPlan;
 
 static void dm2_v1_render_walls_with_replay(DM2_V1_ViewportState *s,
@@ -8649,6 +8656,20 @@ static void dm2_v1_replay_nearer_walls_with_doors(
             }
         }
     }
+    /* A door button or other ornament on a side wall reaches out past the
+     * edge of its wall and hides what stands behind it too. */
+    if (!replay->ornament_passes) return;
+    for (int y = 0; y < dm2_v1_viewport_draw_height(s); ++y)
+        for (int x = 0; x < dm2_v1_viewport_draw_width(s); ++x) {
+            const size_t pos = (size_t)y * (size_t)s->fb_stride + (size_t)x;
+            const int mark = replay->ornament_passes[pos];
+            if (mark <= object_pass ||
+                (!include_same_pass && mark == object_pass + 1)) continue;
+            if (doors && doors->passes && doors->stride == s->fb_stride &&
+                y < doors->height && doors->passes[pos] > mark &&
+                doors->passes[pos] > (uint8_t)(object_pass + 1)) continue;
+            s->framebuffer[pos] = pre_objects[pos];
+        }
 }
 
 /* DRAW_DUNGEON_TILES paints from far to near, so a wall hides every door
@@ -8692,6 +8713,15 @@ static void dm2_v1_hide_doors_behind_walls(
             }
         }
     }
+    if (!replay->ornament_passes) return;
+    for (int y = 0; y < doors->height; ++y)
+        for (int x = 0; x < dm2_v1_viewport_draw_width(s); ++x) {
+            const size_t pos = (size_t)y * (size_t)doors->stride + (size_t)x;
+            if (doors->passes[pos] == 0u ||
+                doors->passes[pos] >= replay->ornament_passes[pos]) continue;
+            s->framebuffer[pos] = pre_doors[pos];
+            doors->passes[pos] = 0u;
+        }
 }
 
 static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
@@ -9482,6 +9512,8 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         int ornament_palette256_ready = 0;
         const DM2_V1_WallOrnamentRender *ornament = NULL;
 
+        s->blit_marks = replay ? replay->ornament_passes : NULL;
+        s->blit_mark = (uint8_t)(dm2_v1_wall_ornament_source_pass(i) + 1);
         if (sq->square_type == DM2_SQUARE_WALL && s->wall_signs[i].panel.valid) {
             dm2_modern_tap_cell(DM2_MODERN_ORNAMENT,
                                 dm2_v1_wall_ornament_cell(i));
@@ -9816,6 +9848,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         dm2_v1_restore_nearer_walls_after_ornament(
             s, replay, pre_ornaments, i);
     }
+    s->blit_marks = NULL;
 
     if (s->source_materials_required &&
         s->last_wall_ornament_material_required_mask !=
@@ -13258,7 +13291,8 @@ static int dm2_v1_render_dos_command_slot_buttons(DM2_V1_ViewportState *s)
 /* SKWINSPX/skguidr5.cpp:290-312 and SKULLWIN/c_gfx_str.cpp:166-185.
  * DRAW_PLAYER_DAMAGE paints the local-palette icon at B1+hero with ALPHA_A,
  * then DRAW_BUTTON_STR paints one unshadowed RAW7 number on the same button.
- * The button string has a transparent background (no 0x4000 flag). */
+ * Without the 0x4000 flag DRAW_STRING fills the 6x6 box of every letter
+ * with the background color. */
 static int dm2_v1_render_hud_player_damage(DM2_V1_ViewportState *s, int slot)
 {
     DM2_V1_SkprojectDrawPlayerDamageReceipt draw;
@@ -13276,8 +13310,10 @@ static int dm2_v1_render_hud_player_damage(DM2_V1_ViewportState *s, int slot)
         return 0;
     hero = &s->hud_party.champions[slot];
     if (!hero->damage_source_bound) return 0;
-    if (hero->current_hp <= 0 || !(hero->damage_heroflag & 0x0800u) ||
-        hero->damage_timeridx < 0) return 1;
+    /* REFRESH_PLAYER_STAT_DISP draws the bars and the star when flag 0x800 is
+     * set, and then both stay on the screen. The flag is not a reason to
+     * leave the star out of a whole new picture. */
+    if (hero->current_hp <= 0 || hero->damage_timeridx < 0) return 1;
     if (hero->damage_suffered < 0 ||
         !dm2_v1_skproject_draw_player_damage((uint16_t)slot,
             (uint16_t)hero->damage_suffered, &draw) || !draw.valid ||
@@ -13340,19 +13376,18 @@ static int dm2_v1_render_hud_player_damage(DM2_V1_ViewportState *s, int slot)
         uint8_t ch = (uint8_t)draw.damage_text[glyph];
         for (int row = 0; row < 6; ++row) {
             uint8_t bits = s->gdat_interface_font_rows[row * 128 + ch];
-            for (int col = 0; col < 5; ++col)
-                if (bits & (0x10u >> col)) {
-                    DM2_V1_ViewportRect pixel = {
-                        text_rect.x + glyph * 6 + col - text_source_x,
-                        text_rect.y + row - text_source_y, 1, 1 };
-                    if (pixel.x < text_rect.x ||
-                        pixel.x >= text_rect.x + text_rect.w ||
-                        pixel.y < text_rect.y ||
-                        pixel.y >= text_rect.y + text_rect.h + 1)
-                        continue;
-                    dm2_v1_fill_rect(s, &pixel,
-                        dm2_v1_hud_text_palette_color(s, 15u));
-                }
+            for (int col = 0; col < 6; ++col) {
+                DM2_V1_ViewportRect pixel = {
+                    text_rect.x + glyph * 6 + col - text_source_x,
+                    text_rect.y + row - text_source_y, 1, 1 };
+                if (pixel.x < text_rect.x ||
+                    pixel.x >= text_rect.x + text_rect.w + 1 ||
+                    pixel.y < text_rect.y ||
+                    pixel.y >= text_rect.y + text_rect.h + 1)
+                    continue;
+                dm2_v1_fill_rect(s, &pixel, dm2_v1_hud_text_palette_color(s,
+                    col < 5 && (bits & (0x10u >> col)) ? 15u : 8u));
+            }
         }
     }
     s->gdat_interface_font_consumed_count += text_length;
@@ -13460,7 +13495,7 @@ static int dm2_v1_render_hud_plan_command(DM2_V1_ViewportState *s,
     dm2_v1_blit_scaled_material_bitmap(s, s->framebuffer, s->fb_stride,
         rect->x, rect->y, rect->w, rect->h, command->pixels,
         command->width, command->height, command->width,
-        DM2_COLOR_TRANSPARENT, &s->gdat_interface_palette_consumed_count);
+        DM2_V1_ICON_OPAQUE, &s->gdat_interface_palette_consumed_count);
     ++s->gdat_hud_material_plan_consumed_count;
     return 1;
 }
@@ -13533,7 +13568,7 @@ static int dm2_v1_render_hud_core_asset(DM2_V1_ViewportState *s,
                               w,
                               h,
                               stride > 0 ? stride : w,
-                              DM2_COLOR_TRANSPARENT,
+                              DM2_V1_ICON_OPAQUE,
                               /* skproject LOAD_GDAT_INTERFACE_00_02
                                * initializes the INTERFACE_GENERAL palette
                                * used by these chrome images.  Keep its
@@ -13783,7 +13818,7 @@ static int dm2_v1_render_hud_hand_action_asset(
             source->destination_rect.h,
             pixels + source->source_rect.y * stride + source->source_rect.x,
             source->source_rect.w, source->source_rect.h, stride,
-            DM2_COLOR_TRANSPARENT, &s->gdat_interface_palette_consumed_count);
+            DM2_V1_ICON_OPAQUE, &s->gdat_interface_palette_consumed_count);
     }
     if (!source->black_fill_required && source->item_present &&
         source->item_gdat_index != 0) {
@@ -13823,9 +13858,8 @@ static int dm2_v1_render_hud_hand_action_asset(
     request.width = width;
     request.height = height;
     request.stride = stride;
-    request.transparent_color = DM2_COLOR_TRANSPARENT;
-    request.colorkey_palette_index =
-        request.palette16[request.transparent_color];
+    request.transparent_color = DM2_V1_ICON_OPAQUE;
+    request.colorkey_palette_index = UINT8_MAX;
     request.source_rect = source->source_rect;
     request.destination_rect = source->destination_rect;
     memset(&command, 0, sizeof(command));
@@ -16802,6 +16836,8 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
             dm2_v1_block_source_material(
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL);
 
+        if (pre_layers) wall_replay.ornament_passes = calloc(frame_bytes, 1u);
+
         /* 3b. Wall ornaments (alcoves, wall features). */
         dm2_v1_render_wall_ornaments_with_replay(
             s, &wall_replay, pre_layers);
@@ -16875,6 +16911,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
             s, &wall_replay, pre_layers, &stair_doors);
         free(stair_door_storage);
         free(pre_layers);
+        free(wall_replay.ornament_passes);
         if (s->source_materials_required &&
             s->last_item_presentation_command.valid) {
             s->last_frame_composition.item_presentation_stage = 7;

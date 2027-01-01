@@ -226,14 +226,20 @@ static void m11_dm2_draw_sheet_text(const DM2_V1_BootProfile *profile,
                                fields[i], (uint16_t)(0x221 + i), 1);
 }
 
-/* Collect the sentences the runtime has queued. A line feed starts a new
- * line and removes the old one; other text continues the current line. */
+/* Collect the sentences the runtime has queued. In Japanese a line feed
+ * starts a new line and removes the old one. */
 static void m11_dm2_pull_hint_text(M11_GameViewState *state)
 {
     char text[sizeof(state->dm2HintText)];
     int color = 15;
     while (dm2_v1_runtime_take_hint_text(text, sizeof(text), &color)) {
         const char *start = text;
+        if (!dm2_v1_text_is_kana(text)) {
+            dm2_v1_message_log_add(&state->dm2MessageLog, text, color,
+                                   state->dm2State.tick_count);
+            state->dm2HintText[0] = '\0';
+            continue;
+        }
         size_t end = strlen(text), used;
         while (end > 0u && text[end - 1u] == '\n') text[--end] = '\0';
         if (strchr(text, '\n')) {
@@ -252,8 +258,38 @@ static void m11_dm2_pull_hint_text(M11_GameViewState *state)
     }
 }
 
-/* The black strip at y 180..199 (RAW4 rectangle 15). The original scrolls a
- * long sentence and leaves its last line; both lines are kept here. */
+/* The three message lines at y 180..199 (RAW4 rectangle 15). */
+static void m11_dm2_draw_message_lines(const M11_GameViewState *state,
+                                       uint8_t *fb, int width, int height)
+{
+    const DM2_V1_BootProfile *profile =
+        (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0u;
+    uint8_t colors[16];
+    if (!dm2_v1_boot_uses_pc_interface(profile) || height < 200 ||
+        !m11_dm2_ui_colors(profile, colors) ||
+        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                          &font, &font_hash) || !font) return;
+    for (int i = 0; i < DM2_V1_MESSAGE_LINES; ++i) {
+        const DM2_V1_MessageLine *line = dm2_v1_message_log_line(
+            &state->dm2MessageLog, i, state->dm2State.tick_count);
+        const int y = 180 + i * DM2_V1_MESSAGE_LINE_HEIGHT;
+        for (int j = 0; line && j < line->piece_count; ++j) {
+            const DM2_V1_MessagePiece *piece = &line->pieces[j];
+            const int length = (int)strlen(piece->text);
+            /* DRAW_STRING fills the 6x6 box of every letter with black. */
+            for (int py = y; py < y + 6 && py < height; ++py)
+                for (int px = piece->x;
+                     px < piece->x + 6 * length && px < width; ++px)
+                    fb[(size_t)py * (size_t)width + (size_t)px] = colors[0];
+            m11_dm2_ui_string(fb, width, height, font, colors, piece->x, y,
+                              piece->text, piece->color & 15);
+        }
+    }
+}
+
+/* Japanese in the same black strip, one row of letters. */
 static void m11_dm2_draw_hint_text(const M11_GameViewState *state,
                                    uint8_t *fb, int width, int height)
 {
@@ -262,44 +298,23 @@ static void m11_dm2_draw_hint_text(const M11_GameViewState *state,
     const uint8_t *font = NULL;
     uint32_t font_hash = 0u;
     uint8_t colors[16];
-    char lines[2][128];
+    char line[128];
     const char *p = state->dm2HintText;
-    const int kana = dm2_v1_text_is_kana(p);
-    int count = 0;
     if (!*p || state->dm2State.tick_count >= state->dm2HintUntilTick ||
         !dm2_v1_boot_uses_pc_interface(profile) || height < 200 ||
         !m11_dm2_ui_colors(profile, colors) ||
         !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
                                           &font, &font_hash) || !font) return;
+    /* The last row that fills the strip. */
+    line[0] = '\0';
     while (*p) {
-        int n = (int)strlen(p);
-        if (kana) {
-            /* One line of Japanese fills the strip. */
-            n = dm2_v1_kana_row(p, 320, lines[0], sizeof(lines[0]));
-            if (n <= 0) break;
-            count = 1;
-            p += n;
-            continue;
-        } else if (n > 53) {
-            n = 53;
-            while (n > 0 && p[n] != ' ') --n;
-            if (n == 0) n = 53;
-        }
-        if (count == 2) {
-            memcpy(lines[0], lines[1], sizeof(lines[0]));
-            count = 1;
-        }
-        memcpy(lines[count], p, (size_t)n);
-        lines[count++][n] = '\0';
+        const int n = dm2_v1_kana_row(p, 320, line, sizeof(line));
+        if (n <= 0) break;
         p += n;
-        while (*p == ' ') ++p;
     }
     for (int y = 180; y < 200; ++y)
         memset(fb + (size_t)y * (size_t)width, colors[0],
                (size_t)(width < 320 ? width : 320));
-    for (int i = 0; i < count; ++i)
-        m11_dm2_ui_string(fb, width, height, font, colors, 0,
-                          kana ? 193 : count == 1 ? 191 : 182 + i * 9,
-                          lines[i],
-                          state->dm2HintColor & 15);
+    m11_dm2_ui_string(fb, width, height, font, colors, 0, 193, line,
+                      state->dm2HintColor & 15);
 }
