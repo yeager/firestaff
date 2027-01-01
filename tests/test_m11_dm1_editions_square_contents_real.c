@@ -378,10 +378,11 @@ static int wall_text(const char *archive, const char *md5)
 static int teleporters(const char *archive, const char *md5)
 {
     int forward, side, top, bottom, shown = 0;
-    for (forward = 1; forward <= 3; ++forward)
+    for (forward = 0; forward <= 3; ++forward)
         for (side = -1; side <= 1; ++side) {
             const struct DungeonMapDesc_Compat *map;
             int count, other = 0, i;
+            if (!forward && !side) continue;
             CHECK(open_field(archive, md5), "start");
             M11_GameView_Draw(&game, empty, WIDTH, HEIGHT);
             map = &game.world.dungeon->maps[MAP];

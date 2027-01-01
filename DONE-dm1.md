@@ -30,6 +30,25 @@ The strip of bare wall above and below the red gem (ornament 47) is five
 pixels wide and is now left out like the narrower ones. Looked at on PC 3.4 in
 28 views of alcoves and 227 views of wall ornaments, and in CSB for FM Towns in
 20 views of alcoves, all with software OpenGL. CSB never cut its things.
+## Three small differences found by random clicks in the PC 3.4 original
+
+The same random mouse clicks were given to PC 3.4 in DOSBox and to Firestaff
+from 13 saves (rounds 563-590), and every picture was compared.
+The rounds also showed the missing teleporter field beside the party.
+
+- The original VGA driver names register 24 twice and register 23 never in the
+  third light row, so one green shade keeps its value from the row shown
+  before. Original presentation on PC 3.4 does the same; Modern does not.
+- A new leader redraws the names of both champions (F0368, F0292), which wipes
+  the damage mark of either one unless the inventory of that champion is open.
+- A "JUST GAINED A LEVEL" line and a wall text from the timeline stay for 70
+  ticks from the tick that wrote them, not from the tick after.
+
+Game state was the same in every round but 577. There the original waits for a
+time that nothing has set before a creature strikes (BUG0_68); the memory held
+0, and Firestaff takes the longer wait. The pictures that still differ hold
+random specks, a randomly mirrored explosion, or something shown one picture
+earlier or later. Nobody has played the whole game by hand.
 
 ## Whole explosions beside the party in the side bands
 

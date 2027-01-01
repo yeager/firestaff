@@ -40742,10 +40742,19 @@ static int m11_current_xp_map_difficulty(const M11_GameViewState* state) {
 }
 
 
+/* GAMELOOP.C F0002 carries out commands and the events of the timeline before
+ * it adds one to G0313, and F0047 counts a row's 70 ticks from there. The
+ * emissions of a tick reach M11 after that addition. */
+static long m11_dm1_emission_time(const M11_GameViewState* state)
+{
+    return (long)state->world.gameTick -
+        (state->lastTickResult.postTick != state->lastTickResult.preTick);
+}
+
 /* CHAMPION.C F0304: F0051, the hero's name, " JUST GAINED A ", the base skill
  * and " LEVEL!" through F0047 in G0046's champion color. */
 static void m11_dm1_print_level_message(M11_GameViewState* state, int championIndex,
-                                        int baseSkill)
+                                        int baseSkill, long now)
 {
     static const unsigned char championColors[4] = {7u, 11u, 8u, 14u};
     static const char sentence[] = "{champion} JUST GAINED A {skill} LEVEL!";
@@ -40759,12 +40768,12 @@ static void m11_dm1_print_level_message(M11_GameViewState* state, int championIn
                              name, sizeof(name));
     skill = dm1_skill_base_name(baseSkill);
     shown = fs_po_gettext_in_domain("dm1", sentence);
-    dm1_v1_text_set_game_time(&state->dm1V1TextMessage, (long)state->world.gameTick);
+    dm1_v1_text_set_game_time(&state->dm1V1TextMessage, now);
     if (strcmp(shown, sentence) != 0 &&
         dm1_v1_text_expand_l10n_template(shown, name, fs_po_gettext_in_domain("dm1", skill),
                                          line, sizeof(line))) {
         (void)dm1_v1_text_print_localized_message(&state->dm1V1TextMessage,
-            (long)state->world.gameTick, championColors[championIndex], 1, line);
+            now, championColors[championIndex], 1, line);
     } else {
         const int color = championColors[championIndex];
         dm1_v1_text_print_linefeed(&state->dm1V1TextMessage);
@@ -40784,7 +40793,8 @@ static void m11_dm1_award_skill_experience(M11_GameViewState* state, int champio
     memset(&marker, 0, sizeof(marker));
     if (F0884_WORLD_AwardSkillExperience_Compat(&state->world, championIndex, skillIndex,
             experience, mapDifficulty, &marker) == 1)
-        m11_dm1_print_level_message(state, championIndex, marker.baseSkillIndex);
+        m11_dm1_print_level_message(state, championIndex, marker.baseSkillIndex,
+                                    (long)state->world.gameTick);
 }
 
 static void m11_award_magic_xp(M11_GameViewState* state,
@@ -40821,7 +40831,8 @@ static void m11_award_magic_xp(M11_GameViewState* state,
             }
         }
         if (levelAfter > levelBefore && levelAfter > 0) {
-            m11_dm1_print_level_message(state, championIndex, baseIdx);
+            m11_dm1_print_level_message(state, championIndex, baseIdx,
+                                        (long)state->world.gameTick);
             m11_format_champion_name(
                 state->world.party.champions[championIndex].name,
                 name, sizeof(name));
@@ -41430,7 +41441,8 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                 char name[16];
                 if (champion < 0 || champion >= CHAMPION_MAX_PARTY ||
                     skill < 0 || skill >= 4) break;
-                m11_dm1_print_level_message(state, champion, skill);
+                m11_dm1_print_level_message(state, champion, skill,
+                                            m11_dm1_emission_time(state));
                 m11_format_champion_name(state->world.party.champions[champion].name,
                                          name, sizeof(name));
                 m11_log_event(state, M11_COLOR_LIGHT_GREEN,
@@ -41560,7 +41572,7 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                      * its source state, not in M11's diagnostic log. */
                     dm1_v1_text_set_game_time(
                         &state->dm1V1TextMessage,
-                        (long)state->world.gameTick);
+                        m11_dm1_emission_time(state));
                     dm1_v1_text_print_message(&state->dm1V1TextMessage,
                                               DM1_V1_COLOR_WHITE,
                                               fs_po_gettext_in_domain(
@@ -85488,6 +85500,21 @@ static int m11_compute_dungeon_palette_index(const M11_GameViewState* state) {
     return 5;
 }
 
+/* The row C03_LIGHT3 of the PC 3.4 VGA driver holds register 24 twice, first
+ * with the green (0,27,0) that belongs to register 23. Green in the dungeon
+ * view therefore keeps the shade of the row shown before, which is LIGHT0
+ * after an inventory or champion panel. Read from the running program. */
+static void m11_dm1_pc34_light3_green(M11_GameViewState *state, int level,
+                                      uint8_t rgb6[256][3])
+{
+    if (state->inventoryPanelActive || state->candidateMirrorPanelActive ||
+        state->candidateMirrorRenameActive) level = 0;
+    if (level != 3) state->dm1Pc34GreenLevel = level;
+    else for (int i = 0; i < 3; ++i)
+        rgb6[23][i] = G9010_auc_VgaPaletteAll_Compat
+            [state->dm1Pc34GreenLevel][7][i] >> 2;
+}
+
 static int m11_compute_light_level(const M11_GameViewState* state) {
     struct DungeonViewLight_Compat light;
     if (m11_dm1_dungeon_view_light(state, &light)) {
@@ -103374,6 +103401,17 @@ static int m11_set_active_champion(M11_GameViewState* state, int championIndex) 
                 !m11_csb_refresh_party_mirror_from_runtime(state)) return 0;
         }
     }
+    /* F0368:55-71 writes both names again (CHAMDRAW.C F0292:893), over the
+     * damage mark C015 if there is one. The name of the champion whose
+     * inventory is open stands in the viewport, so C016 stays. */
+    if (m11_dm1_source_inventory(state)) {
+        const int open = state->inventoryPanelActive
+            ? m11_inventory_champion_index(state) : -1;
+        for (int i = 0; i < CHAMPION_MAX_PARTY; ++i)
+            if (i != open && (i == championIndex ||
+                              i == state->world.party.activeChampionIndex))
+                state->championDamageTimer[i] = state->championDamageAmount[i] = 0;
+    }
     state->world.party.activeChampionIndex = championIndex;
     m11_c71_refresh_icon(state,championIndex);
     /* ReDMCSB CLIKCHAM.C F0368:55-76: publish the held-weight transfer
@@ -113502,6 +113540,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         }
         if (dm1_viewport_3d_build_pc34_indexed_palette_for_map(
                 dungeon_level, current_map, rgb6)) {
+            if (state->presentationMode == M12_PRESENTATION_V1_ORIGINAL)
+                m11_dm1_pc34_light3_green(state, dungeon_level, rgb6);
             (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
         } else {
             M11_Render_ClearIndexedPaletteRgb6();

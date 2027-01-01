@@ -533,6 +533,35 @@ static int check_front_wall(void)
     return 1;
 }
 
+/* F0368 writes the names of the old and the new leader again, over their
+ * damage marks. The marks of the others stay. */
+static int check_leader_marks(void)
+{
+    const int leader = game.world.party.activeChampionIndex;
+    int i;
+    game.world.party.activeChampionIndex = 0;
+    for (i = 0; i < 4; ++i) {
+        game.championDamageTimer[i] = 5;
+        game.championDamageAmount[i] = 7;
+    }
+    (void)M11_GameView_HandlePointerButton(&game, 69 + 20, 3, M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_HandlePointerButtonRelease(&game, 69 + 20, 3, M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_PollDm1SourceCommands(&game);
+    if (game.world.party.activeChampionIndex != 1 ||
+        game.championDamageTimer[0] || game.championDamageTimer[1] ||
+        !game.championDamageTimer[2] || !game.championDamageTimer[3]) {
+        fprintf(stderr, "FAIL: leader %d, damage marks %d %d %d %d\n",
+                game.world.party.activeChampionIndex, game.championDamageTimer[0],
+                game.championDamageTimer[1], game.championDamageTimer[2],
+                game.championDamageTimer[3]);
+        return 0;
+    }
+    memset(game.championDamageTimer, 0, sizeof(game.championDamageTimer));
+    memset(game.championDamageAmount, 0, sizeof(game.championDamageAmount));
+    game.world.party.activeChampionIndex = leader;
+    return 1;
+}
+
 /* The saved portraits are the pictures of graphic 26. */
 static int check_save(const char *path)
 {
@@ -930,7 +959,7 @@ int main(int argc, char **argv)
     } else if (ok) {
         ok = check_panels() && check_fireball() && check_inventory() && check_food_labels() &&
             check_bones(argv[1]) &&
-            check_potion() && check_meal() && check_damage() && check_no_damage_text(argv[1]) &&
+            check_potion() && check_meal() && check_damage() && check_leader_marks() && check_no_damage_text(argv[1]) &&
             check_alcove() && check_front_wall() && check_thieves_eye_modern() &&
             check_wall_text(argv[1]) && check_teleporter_and_food() &&
             check_waiting_click(argv[1]) && check_tired_step() && check_fall_views(archive, argv[1]);

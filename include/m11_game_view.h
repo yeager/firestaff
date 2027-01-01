@@ -1195,6 +1195,9 @@ typedef struct M11_GameViewState {
     int gameWon;
     uint32_t gameWonTick;  /* tick when victory was detected */
     int endgameDoNotDrawFluxcages;
+    /* PC 3.4 VGA: the light row whose green the DAC register 23 still holds.
+     * LIGHT3 does not set that register (m11_dm1_pc34_light3_green). */
+    int dm1Pc34GreenLevel;
     int endgameFinalDelayTicks;
     int endgameRestartAllowed;
     int endgameRestartRequested;
