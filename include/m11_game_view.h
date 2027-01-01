@@ -4153,6 +4153,8 @@ void M11_GameView_ResolveDm1ModernWallFittingEdges(
     const M11_GameViewState *state, const uint8_t *owner,
     const uint16_t *material, uint8_t *rgba, int scale);
 /* Returns true only for a current source page with visible wall fitting relief. */
+/* Whether Modern can rebuild the dungeon view of the running DM1 edition. */
+int M11_GameView_Dm1ModernEdition(const M11_GameViewState *state);
 /* 1 on the pixels of the amalgam that holds the Power Gem, G371 to G376,
  * and 2 on the slime outlet and the slime, G283, G284, G325 and G326. */
 int M11_GameView_CopyDm1ModernAmalgam(

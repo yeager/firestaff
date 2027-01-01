@@ -2570,6 +2570,15 @@ static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
     }
 }
 
+/* The editions whose dungeon view Modern can rebuild: PC 3.4, Amiga 3.6,
+ * which shares its layout, and the older Atari ST and Amiga 2.x views. */
+int M11_GameView_Dm1ModernEdition(const M11_GameViewState *state)
+{
+    return state && strcmp(state->sourceId, "dm1") == 0 &&
+        (dm1_v1_pc34_program(state->bootAssetMd5) ||
+         state->assetLoader.dm1Amiga36 || m11_is_dm1_media009(state));
+}
+
 static int m11_dm1_modern_general_static_capture(const M11_GameViewState *state)
 {
     const char *flag = getenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP");
@@ -33856,7 +33865,7 @@ static int m11_v2_vertical_slice_enabled(const M11_GameViewState* state) {
     if (state && state->presentationMode == M12_PRESENTATION_V22_MODERN &&
         m11_is_dm1_source_kind(state->sourceKind) &&
         !state->dm1ModernRealArtGate.admitted &&
-        dm1_modern_source_admitted_pc34(state->bootAssetMd5))
+        M11_GameView_Dm1ModernEdition(state))
         return 0;
     /* CSB V2.x keeps the source-owned C017/C040 HUD and F0128 page. Its
      * filters, upscale and admitted V2.2 door projections are not the DM1
@@ -72520,8 +72529,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         memset(s_m11_dm1_modern_static_ownership.wallColors,0,
                sizeof(s_m11_dm1_modern_static_ownership.wallColors));
         s_m11_dm1_modern_static_ownership.havePlanes =
-            provider.pc34_pair == 3u && provider.floor_graphic == 78 &&
-            m11_dm1_modern_general_static_capture(state);
+            (provider.pc34_pair == 3u || m11_is_dm1_media009(state)) &&
+            floor_set == 0 && m11_dm1_modern_general_static_capture(state);
         if (s_m11_dm1_modern_static_ownership.havePlanes)
             memcpy(s_m11_dm1_modern_static_ownership.planes,viewport,
                    sizeof(s_m11_dm1_modern_static_ownership.planes));
@@ -75791,7 +75800,7 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
             M11_Dm1FloorItemHostPresentationReceipt *item =
                 &s_m11_dm1_alcove_item_host_presentation_receipt;
             if (m11_is_dm1_source_kind(state->sourceKind) && item->valid &&
-                (m11_dm1_pc34_program_identity(state) || item->graphicsId == 499)) {
+                (M11_GameView_Dm1ModernEdition(state) || item->graphicsId == 499)) {
                 item->sourceThing = cell->floorItemThings[ii];
                 item->sourceMapIndex = state->world.party.mapIndex;
                 item->sourceMapX = cell->mapX;
@@ -75803,7 +75812,7 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
             const int modelled = m11_is_dm1_source_kind(state->sourceKind) &&
                 !m11_is_dm1_media009(state) && item->valid &&
                 (item->graphicsId == 499 ||
-                 m11_dm1_pc34_program_identity(state)) &&
+                 M11_GameView_Dm1ModernEdition(state)) &&
                 (item->graphicsId != 499 ||
                  (cell->floorItemTypes[ii] == THING_TYPE_CONTAINER &&
                   sourceSubtype == 0));
@@ -80128,7 +80137,7 @@ static void m11_dm1_media009_trim_item(
         {3,61}, {1,30}, {7,21}, {0,32}, {0,16}, {0,16}, {1,15}, {6,23}, {1,15}, {8,17},
         {1,15}, {0,16}, {0,48}, {4,73}, {4,9}, {4,55}
     };
-    int first, last, width, rowWidth;
+    int first, width, rowWidth;
     if (bitmap < 0 || bitmap >= 86) return;
     first = (trims[bitmap][0] * drawnWidth + receipt->assetWidth / 2) /
         receipt->assetWidth;
@@ -80138,14 +80147,11 @@ static void m11_dm1_media009_trim_item(
         rowWidth = ((drawnWidth / 2 + 7) & ~7) * 2;
         first = rowWidth - first - width;
     }
-    first += originX + left - sourceX;
-    last = first + width;
-    if (first < receipt->destinationX) first = receipt->destinationX;
-    if (last > receipt->destinationX + receipt->destinationW)
-        last = receipt->destinationX + receipt->destinationW;
-    if (last <= first) return;
-    receipt->destinationX = first;
-    receipt->destinationW = last - first;
+    if (width <= 0) return;
+    /* As on PC 3.4, the box goes on outside the view. A box cut at the edge
+     * would make the model small instead of letting the edge cut it. */
+    receipt->destinationX = first + originX + left - sourceX;
+    receipt->destinationW = width;
     receipt->assetWidth = trims[bitmap][1];
     if (bitmap == 33 && receipt->assetHeight == 5) {
         /* Its first row holds two stray pixels that PC 3.4 left out. */
@@ -80280,7 +80286,7 @@ static int m11_draw_dm1_media009_object(
     }
     if (receipt && s_m11_dm1_modern_static_ownership.owner == state &&
         s_m11_dm1_media009_item_pages.count < M11_DM1_FLOOR_ITEM_DRAW_MAX &&
-        receipt->destinationH <= 136) {
+        height <= 136) {
         page = s_m11_dm1_media009_item_pages.pixels[
             s_m11_dm1_media009_item_pages.count++];
         memset(page, 10, 224u * 136u);
@@ -80291,6 +80297,7 @@ static int m11_draw_dm1_media009_object(
         receipt->sourceMirrored = flip;
         /* Modern finds its models by the PC 3.4 numbers. */
         receipt->graphicsId = (int)dm1_item_sprite_index(thingType, subtype) + alcove;
+        receipt->destinationH = height;
         m11_dm1_media009_trim_item(receipt, graphic - 360, byteWidth * 2,
             sourceX, left, viewportOriginX, flip);
         receipt->destinationBeforeFNV1a = m11_framebuffer_rect_fnv1a(
@@ -80326,14 +80333,6 @@ static int m11_draw_dm1_media009_object(
             }
             if (color != 10) {
                 framebuffer[dy*fbW+dx] = color;
-                /* Modern keeps a record of the floor object and its pixels,
-                 * as for PC 3.4, and may put a model in its place. */
-                if (page && dx >= receipt->destinationX &&
-                    dx < receipt->destinationX + receipt->destinationW &&
-                    dy >= receipt->destinationY &&
-                    dy < receipt->destinationY + receipt->destinationH)
-                    page[(size_t)(dy-receipt->destinationY)*(unsigned)receipt->destinationW+
-                         (unsigned)(dx-receipt->destinationX)] = color;
                 if (!page || alcove) m11_dm1_modern_static_object_pixel(state, x, y);
                 if (receipt && !alcove &&
                     s_m11_dm1_media009_floor_item_projected.owner == state) {
@@ -80345,6 +80344,25 @@ static int m11_draw_dm1_media009_object(
                 }
                 drawn = 1;
             }
+        }
+    }
+    /* Modern keeps a record of the floor object and its pixels, as for PC 3.4,
+     * and may put a model in its place. */
+    for (int y = 0; page && y < receipt->destinationH; ++y) {
+        const int fromTop = receipt->destinationY + y - M11_VIEWPORT_Y - top;
+        const unsigned sy = (ystep/2u+32767u+(unsigned)fromTop*ystep)>>16;
+        if (sy >= slot->height) continue;
+        for (int x = 0; x < receipt->destinationW; ++x) {
+            int nativeX = sourceX + receipt->destinationX + x - viewportOriginX - left;
+            unsigned sx;
+            unsigned char color;
+            if (flip) nativeX = ((byteWidth+7)&~7)*2-1-nativeX;
+            if (nativeX < 0 || nativeX >= byteWidth*2) continue;
+            sx = (xstep/2u+32767u+(unsigned)nativeX*xstep)>>16;
+            if (sx >= slot->width) continue;
+            color = slot->pixels[sy*slot->width+sx];
+            page[(size_t)y*(unsigned)receipt->destinationW+(unsigned)x] =
+                palette ? palette[color & 15] / 10 : color;
         }
     }
     if (receipt) {
@@ -93950,7 +93968,7 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
         return;
     }
     if (state->presentationMode==M12_PRESENTATION_V22_MODERN &&
-        m11_dm1_pc34_program_identity(state) && state->world.things &&
+        M11_GameView_Dm1ModernEdition(state) && state->world.things &&
         framebufferWidth==320 && framebufferHeight==200) {
         unsigned short thing=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
         int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thing);
@@ -94032,7 +94050,7 @@ int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
     int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,s_dm1ModernCursor.thing);
     if(sub<0||sub!=s_dm1ModernCursor.subtype||
        state->presentationMode!=M12_PRESENTATION_V22_MODERN||
-       !m11_dm1_pc34_program_identity(state)||
+       !M11_GameView_Dm1ModernEdition(state)||
        DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(state)!=s_dm1ModernCursor.icon||
        dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,
            s_dm1ModernCursor.thing,state->world.party.direction)!=s_dm1ModernCursor.icon)return 0;
@@ -107274,7 +107292,7 @@ static void m11_draw_slot_icon(const M11_GameViewState *state,uint8_t *framebuff
 {
     if(!m11_draw_dm_object_icon_index(state,framebuffer,width,height,icon,x,y,0)||
        state->presentationMode!=M12_PRESENTATION_V22_MODERN||!state->world.things||
-       !m11_dm1_pc34_program_identity(state)||state->candidateMirrorPanelActive||
+       !M11_GameView_Dm1ModernEdition(state)||state->candidateMirrorPanelActive||
        width!=320||height!=200||x<0||x>304||y<0||y>184||
        box<0||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
        thing==THING_NONE||thing==THING_ENDOFLIST)return;
@@ -107299,7 +107317,7 @@ int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,
        box<0||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
        state->candidateMirrorPanelActive||state->showDebugHUD||
        state->presentationMode!=M12_PRESENTATION_V22_MODERN||
-       !m11_dm1_pc34_program_identity(state)||!state->world.things)return 0;
+       !M11_GameView_Dm1ModernEdition(state)||!state->world.things)return 0;
     const M11Dm1SlotWrite *draw=&s_dm1InventoryIcons[box];
     if(draw->owner!=state||draw->tick!=state->world.gameTick||
        (box>=8&&!state->inventoryPanelActive))return 0;
@@ -112300,8 +112318,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     s_m11_dm1_projectile_draws.owner =
         m11_is_dm1_source_kind(state->sourceKind) &&
         strcmp(state->sourceId, "dm1") == 0 &&
-        !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
-        !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns
+        (M11_GameView_Dm1ModernEdition(state) ||
+         (!state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
+          !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns))
             ? state : NULL;
     s_m11_dm1_modern_effects.owner = s_m11_dm1_projectile_draws.owner;
     s_m11_dm1_modern_effects.count = 0;
@@ -116738,9 +116757,12 @@ int M11_GameView_DrawDm1ModernDoorButton(const M11_GameViewState *state,
     const M11_AssetSlot *slot=M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
         m11_door_button_graphic_index_for_state(state));
     if(!slot || !slot->loaded || !slot->pixels ||
-       slot->width!=DM1_MODERN_BUTTON_W || slot->height!=DM1_MODERN_BUTTON_H)return 0;
+       slot->height!=DM1_MODERN_BUTTON_H)return 0;
+    /* Atari ST and Amiga 2.x pad the rows to 16 pixels on the left. */
+    const int left=(int)slot->width-DM1_MODERN_BUTTON_W;
+    if(left!=0 && !(left==8 && m11_is_dm1_media009(state)))return 0;
     if(page)for(int y=0;y<DM1_MODERN_BUTTON_H;y++)for(int x=0;x<DM1_MODERN_BUTTON_W;x++){
-        const uint8_t pixel=slot->pixels[y*DM1_MODERN_BUTTON_W+x];
+        const uint8_t pixel=slot->pixels[y*(int)slot->width+left+x];
         page[y*M11_VIEWPORT_W+DM1_MODERN_BUTTON_X+x]=
             pixel==10u?255u:(uint8_t)(16u|(pixel&15u));
     }

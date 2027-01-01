@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- DM1 Modern is now in 3D for the Atari ST and Amiga editions too, with the original HUD. Before, the launcher offered it only for the PC version.
+- In Dungeon Master on Atari ST and Amiga 2.x, texts carved in the wall ahead, such as "NONE SHALL PASS", show. They were missing. Teleporters show as blue sparks instead of noise.
 - In Dungeon Master II, arrows, runes, hands, actions and other buttons look pressed for a moment when you click them, as in the original.
 - In Dungeon Master II, a thing you throw onto certain teleporters no longer disappears for good, and the lever of a champion's cell moves and makes its sound.
 - In DM1 and CSB Modern, weapons, clothes, food and other things on the floor show their real surface: grain in wood, folds in leather, clean edges between metal and gold. They were soft and blurred up close.

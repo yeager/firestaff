@@ -6,6 +6,7 @@
  * ahead are opened in memory. With FIRESTAFF_SQUARE_DUMP=<folder> every
  * view is also written as a picture. */
 #include "asset_find_by_hash.h"
+#include "dm1_modern_source_admission.h"
 #include "m11_game_view.h"
 #include "memory_projectile_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
@@ -266,6 +267,73 @@ static int explosions(const char *archive, const char *md5)
     return 1;
 }
 
+/* DUNVIEW.C F0107 writes "NONE SHALL PASS" from the inscription font, which
+ * is graphic 120 or 258, over a patch of the edition's own D1C wall. Modern
+ * asks for the same text by wall face. */
+static int wall_text(const char *archive, const char *md5)
+{
+    static unsigned char visible[1024];
+    static uint8_t page[VIEW_WIDTH * VIEW_HEIGHT];
+    unsigned key;
+    int top, bottom, count, i, drawn = 0;
+    M11_GameView_Shutdown(&game);
+    M11_GameView_Init(&game);
+    CHECK(start(archive, md5), "start");
+    game.world.party.mapIndex = game.world.partyMapIndex = MAP;
+    game.world.party.mapX = 28;
+    game.world.party.mapY = 27;
+    game.world.party.direction = SOUTH;
+    game.world.magic.magicalLightAmount = 300;
+    /* The same wall with every text of the dungeon hidden. */
+    for (i = 0; i < game.world.things->textStringCount; ++i) {
+        CHECK(i < (int)sizeof(visible), "text count");
+        visible[i] = (unsigned char)game.world.things->textStrings[i].visible;
+        game.world.things->textStrings[i].visible = 0;
+    }
+    M11_GameView_Draw(&game, empty, WIDTH, HEIGHT);
+    for (i = 0; i < game.world.things->textStringCount; ++i)
+        game.world.things->textStrings[i].visible = visible[i];
+    draw("text", 0, 1, 0);
+    count = changed(&top, &bottom);
+    CHECK(count > 200 && count < 2500 && top >= 28 && bottom <= 90,
+          "wall text: %d pixels, rows %d to %d", count, top, bottom);
+    memset(page, 255, sizeof(page));
+    key = M11_GameView_DrawDm1ModernWallFace(&game, 1, 0, 0, page);
+    for (i = 0; i < VIEW_WIDTH * VIEW_HEIGHT; ++i) drawn += page[i] != 255;
+    CHECK(M11_GameView_Dm1ModernEdition(&game), "Modern shows this edition");
+    CHECK(dm1_modern_source_admitted_pc34(md5), "the launcher offers Modern in 3D");
+    CHECK(key >= DM1_MODERN_FACE_TEXT && key < DM1_MODERN_FACE_STAIRS && drawn > 200,
+          "Modern wall text: key %u, %d pixels", key, drawn);
+    return 1;
+}
+
+/* DUNVIEW.C F0113. The field is graphic 73 on Atari ST and Amiga 2.x and 76
+ * elsewhere, where the older editions keep a ceiling. Only sparks show. */
+static int teleporters(const char *archive, const char *md5)
+{
+    int forward, side, top, bottom, shown = 0;
+    for (forward = 1; forward <= 3; ++forward)
+        for (side = -1; side <= 1; ++side) {
+            const struct DungeonMapDesc_Compat *map;
+            int count, other = 0, i;
+            CHECK(open_field(archive, md5), "start");
+            M11_GameView_Draw(&game, empty, WIDTH, HEIGHT);
+            map = &game.world.dungeon->maps[MAP];
+            game.world.dungeon->tiles[MAP].squareData[(X - side) * map->height + Y + forward] =
+                (unsigned char)(5 << 5 | 0x0c);
+            draw("teleporter", 0, forward, side);
+            count = changed(&top, &bottom);
+            for (i = VIEW_TOP * WIDTH; i < (VIEW_TOP + VIEW_HEIGHT) * WIDTH; ++i)
+                if (frame[i] != empty[i] && (frame[i] & 15) != 4 && (frame[i] & 15) != 14) ++other;
+            SHOWN(count > 100 && !other && bottom - top > 40,
+                  "teleporter at %d,%d: %d pixels, %d of another color, rows %d to %d",
+                  forward, side, count, other, top, bottom);
+            ++shown;
+        }
+    printf("%d teleporter views\n", shown);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PANELS_ARCHIVE");
@@ -276,7 +344,8 @@ int main(int argc, char **argv)
     if (argc < 2) return 2;
     M11_GameView_Init(&game);
     if (!start(archive, argv[1])) { fprintf(stderr, "FAIL start\n"); return 1; }
-    ok = spells(archive, argv[1]) && explosions(archive, argv[1]) && creatures() && !missing;
+    ok = wall_text(archive, argv[1]) && teleporters(archive, argv[1]) &&
+         spells(archive, argv[1]) && explosions(archive, argv[1]) && creatures() && !missing;
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS");
     return !ok;

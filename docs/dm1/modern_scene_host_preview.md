@@ -9,7 +9,8 @@ retain their per-pose guards and CPU fallback.
 For ordinary V2.2 selection with `FIRESTAFF_DM1_MODERN_3D` unset,
 unset source ownership, source surface, general static ownership,
 wall ornament, floor receipt, creature draw, and projectile draw flags now
-request their guarded PC34 paths. Explicit scene selection preserves the
+request their guarded paths in PC 3.4, Atari ST 1.x, Amiga 2.x and Amiga 3.6
+(`dm1_modern_source_admission.h`). Explicit scene selection preserves the
 previous diagnostic defaults. Explicit feature settings retain control.
 Unsupported editions and unrepresented source draws fall back to Classic.
 
