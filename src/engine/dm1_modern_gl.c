@@ -890,7 +890,18 @@ static const char fragment_shader[]=
  "    stoneForm.xy+=close*clamp(-1.4*vec2(fixtureRise.x,-fixtureRise.y),-0.5,0.5);stoneForm.xy+=(form.xy*2.0-1.0)*0.45*rock;stoneForm.w*=mix(1.0,form.w,0.6*rock);\n"
  "    fixtureStone=plate?1.0:mix(0.7,0.88,rock);\n"
  "    ornamentSample.rgb=mix(ornamentSample.rgb,stone*clamp(plate?0.62+1.18*paint+0.10*clamp(z-1.9,0.0,3.0):1.45*paint-0.03,0.12,1.45),fixtureStone);\n"
- "    ornamentSample.rgb=mix(ornamentSample.rgb,vec3(0.05,0.055,0.065),black);fixtureGloss=1.0-0.75*black;}}\n"
+ "    ornamentSample.rgb=mix(ornamentSample.rgb,vec3(0.05,0.055,0.065),black);fixtureGloss=1.0-0.75*black;\n"
+ /* White beside a green stone with a black rim is its shine, and the black line around
+  * it is the shadow of the hole it sits in. */
+ "    if(!plate&&bevel!=222.0&&close>0.0&&(paint>0.8||paint<0.22)){float gem=0.0,dark=0.0,all=0.0;vec2 mid=voteAt;\n"
+ "     for(int j=-3;j<=4;j++)for(int i=-3;i<=4;i++){ivec2 p=ivec2(floor(mid))+ivec2(i,j);if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,limit)))continue;\n"
+ "      vec2 d=vec2(p)-mid;float w=exp(-0.16*dot(d,d));vec4 by=texelFetch(sourceOrnamentMap,origin+p,0);all+=w;\n"
+ "      if(by.a>0.5&&by.g>0.25&&by.g>1.5*max(by.r,by.b))gem+=w;if(by.a>0.5&&max(by.r,max(by.g,by.b))<0.05)dark+=w;}\n"
+ "     float set=close*smoothstep(0.02,0.14,gem/all)*smoothstep(0.03,0.08,dark/all)*(paint>0.5?smoothstep(0.80,0.92,paint):1.0-smoothstep(0.08,0.22,paint));\n"
+ "     if(set>0.0){\n"
+ "      if(paint>0.5){ornamentSample.rgb=mix(ornamentSample.rgb,vec3(0.20,0.62,0.44),set);stoneForm=mix(stoneForm,vec4(-0.25,0.30,0.20,1.0),set);}\n"
+ "      else{ornamentSample.rgb=max(ornamentSample.rgb,stone*0.34*set);stoneForm=mix(stoneForm,vec4(form.xy*2.0-1.0,0.6,0.9),set);}\n"
+ "      fixtureGloss=mix(fixtureGloss,paint>0.5?1.5:0.3,set);fixtureStone=mix(fixtureStone,1.0,set);}}}}\n"
  "  else if(!fixture&&(bevel<144.0||top-low>0.15)){stoneForm=vec4(0,0,0.5,1);ornamentSample.rgb=pow(ornamentSample.rgb,vec3(0.8));}\n"
  "  else{if(fixture)stoneForm.y+=clamp(1.6*fixtureSlope,-0.6,0.6);ornamentSample.rgb=stoneSkin.rgb*0.80*mix(vec3(1),vec3(clamp(paint/0.45,0.2,1.3)),0.85);}}\n"
  "#endif\n"
@@ -1450,6 +1461,8 @@ static const char fragment_shader[]=
  "  if(count>0.0)hdrColor.rgb=sum/count;if(veilOpacity>0.0){hdrColor.a=count>0.0?1.0:0.5;return;}}\n"
  /* Thin cloth and wings are clearest where they face the camera. */
  " if(veilOpacity>0.0){float edge=1.0-abs(dot(n,normalize(v)));\n"
+ "  if(vTint< -2.40625&&vTint> -2.46875){hdrColor.rgb*=1.25+2.2*edge*edge*edge;\n"
+ "   hdrColor.a=clamp(mix(veilOpacity,0.80,edge*edge)+2.5*max(dot(hdrColor.rgb,vec3(0.3))-0.1,0.0),0.0,1.0);return;}\n"
  "  hdrColor.a=vProperties.x*max(mix(veilOpacity,0.9,edge*edge*edge),skinRelief.a);return;}\n"
  DM1_MODERN_MOTION_VELOCITY
  "}\n";
@@ -1564,7 +1577,10 @@ static const char *present_fragment_shader=
  "  }\n"
  " }\n"
  " if(contactCount>0&&p.y<size.y/2&&\n"
- "    texelFetch(materialMap,p,0).r==uint(contactFloorMaterial)){\n"
+ "    (texelFetch(materialMap,p,0).r==uint(contactFloorMaterial)||\n"
+ "     (contactStoneFloor!=0&&texelFetch(materialMap,p,0).r==0u&&texelFetch(normalMap,p,0).g>0.35))){\n"
+ /* A shelf is part of the wall. Only a thing that lies on it darkens it. */
+ "  bool shelf=texelFetch(materialMap,p,0).r!=uint(contactFloorMaterial);\n"
  "  float ny=texelFetch(normalMap,p,0).g;\n"
  "  float d=texelFetch(depthMap,p,0).r;d=3.2/(64.0-d*63.95);\n"
  "  if(d<=20.0){\n"
@@ -1574,20 +1590,20 @@ static const char *present_fragment_shader=
  "   vec2 world=contactCameraXZ+ray*d;\n"
  "   for(int i=0;i<contactCount;i++){\n"
  "    vec4 object=contactPrimitives[i];\n"
- "    if(object.z==0.0)continue;\n"
+ "    if(object.z==0.0||shelf!=(object.z<-1.5&&object.y>0.5))continue;\n"
  /* A rectangle around the part of an item that lies on carved stone. Each
   * floor pixel is darkened by how much of the item is drawn close to it. */
  "    if(object.z<-1.5){\n"
  "     vec4 lying=texelFetch(contactGround,ivec2(2*i,0),0);float reach=object.x;\n"
  "     if(ny>0.0&&float(p.x)>lying.x-reach&&float(p.x)<lying.z+reach&&\n"
- "        float(p.y)>lying.y-reach&&float(p.y)<lying.w+reach){\n"
+ "        float(p.y)>lying.y-reach*(shelf?0.3:1.0)&&float(p.y)<lying.w+reach){\n"
  "      float turn=6.2831853*fract(52.9829189*fract(dot(vec2(p),vec2(0.06711056,0.00583715)))),near=0.0;\n"
  "      for(int k=0;k<24;k++){\n"
  "       float ring=sqrt((float(k)+0.5)/24.0),angle=turn+2.3999632*float(k);\n"
  "       ivec2 q=p+ivec2(round(reach*ring*vec2(cos(angle),0.55*sin(angle))));\n"
  "       if(float(q.y)<=lying.w&&all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))&&\n"
  "          texelFetch(materialMap,q,0).r==13u)near+=1.4-ring;}\n"
- "      hdr*=1.0-object.w*smoothstep(0.0,0.38,near/17.6);}\n"
+ "      hdr*=1.0-object.w*(shelf?smoothstep(0.35,0.75,ny):1.0)*smoothstep(0.0,shelf?0.27:0.38,near/17.6);}\n"
  "     continue;}\n"
  "    if(object.z<0.0){\n"
  "     if(ny>0.0)for(int j=0;j<2;j++){\n"
@@ -3179,6 +3195,11 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
   if(!dm1_creature_pose_material(p,(int)i,&materials[i]))goto done;
  const DM1ModernCreatureFinish *finish=asset?NULL:
     dm1_modern_creature_finish(p->sourceCreatureType,mesh->vertexCount);
+ /* An empty flask (F0115 graphic of potion 20) shows what is behind it. Its
+  * glass comes after its stopper and is blended over the finished scene. */
+ const int clear=p->sourceItemMesh&&p->sourceItemType==THING_TYPE_POTION&&
+     p->sourceItemSubtype==20&&stone_maps_active(state,scene)&&
+     list->veilCount<DM1_MODERN_PRIMITIVE_CAPACITY;
  vertices=malloc((size_t)mesh->vertexCount*sizeof(*vertices));
  if(!vertices)goto done;
  /* Transform each indexed vertex once before expanding the triangle stream. */
@@ -3233,7 +3254,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
   if(!p->sourceItemMesh&&dm1_modern_vexirk_skin(p->sourceCreatureType,
       mesh->vertexCount,i,point->material))v.tint=point->material==1?-22.5f:-22.0f;
   /* -2.25 keeps plain mesh shading and marks authorized clear glass. */
-  if(p->sourceItemMesh && p->materialId==13 && p->sourceVisibility.rgba8 &&
+  if(!clear && p->sourceItemMesh && p->materialId==13 && p->sourceVisibility.rgba8 &&
      (scene->primitiveCount==1 || stack) && scene->sourceSurfaceLuminance &&
      dm1_modern_item_glass(p->sourceItemType,p->sourceItemSubtype,point->material))
    v.tint=-2.25f;
@@ -3265,7 +3286,14 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
  const ItemSkin *fine=p->sourceItemMesh&&stone_maps_active(state,scene)&&
      p->sourceItemType!=THING_TYPE_POTION?
      item_skin(state,dm1_modern_scan_graphic(asset),mesh->indexCount):NULL;
+ int glassStart=list->count;
+ for(unsigned half=0;half<(clear?2u:1u);half++)
  for(unsigned i=0;i<mesh->indexCount;i+=3){
+  if(clear){
+   if(mesh->indices[i]>=mesh->vertexCount)goto done;
+   if((vertices[mesh->indices[i]].tint==-2.4375f)!=(half==1u))continue;
+  }
+  if(!half)glassStart=list->count+3;
   GlVertex triangle[3];float lo=1.0f,hi=0.0f;
   for(unsigned k=0;k<3;k++){
    unsigned index=mesh->indices[i+k];
@@ -3324,6 +3352,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
    emit(list,triangle[k]);
   }
  }
+ if(clear&&list->count>glassStart)
+  list->veils[list->veilCount++]=(Veil){glassStart,list->count-glassStart,0.22f};
  ok=1;
 done:
  free(vertices);
@@ -3354,6 +3384,9 @@ static void add_caster(const GlState *s,const Dm1ModernScene *scene,
  unsigned faces=0;
  if(!s->meshShadows||s->shadowUnavailable||start>=list->count||
     !(scene->pointLightIntensity>0)||!(scene->pointLightRadius>0))return;
+ /* The mesh of a thing in an alcove stands in front of the flat wall, while
+  * the shader carves the shelf. Its shadow would fall below the alcove. */
+ if(primitive->sourceItemShelf&&stone_maps_active(s,scene))return;
  reach=caster_reach(list,firstVertex,primitive,camera);
  for(int i=firstVertex;i<list->vertexCount;i++){
   const GlVertex *v=&list->data[i];
@@ -5037,7 +5070,7 @@ static float stone_item_footprint(const GlState *s,const Dm1ModernCamera *camera
   * back with a focal length of 290. The side bands use its own distances. */
  const float focal=112.0f/tanf(1.10f*0.5f);
  const float away=side?depth*290.0f/focal:depth+1.3125f;
- if(p->y-0.5f*p->height>depth*(68.0f-37.1f-0.518f*290.0f/away)/focal+0.12f)return 0;
+ if(!p->sourceItemShelf&&p->y-0.5f*p->height>depth*(68.0f-37.1f-0.518f*290.0f/away)/focal+0.12f)return 0;
  posed.sourceCreatureFacing=p->sourceItemFacing;
  rect[0]=rect[1]=1.0e30f;rect[2]=rect[3]=-1.0e30f;
  for(int pass=0;pass<2;pass++)for(unsigned i=0;i<asset->rest->vertexCount;i++){
@@ -5053,7 +5086,8 @@ static float stone_item_footprint(const GlState *s,const Dm1ModernCamera *camera
   rect[0]=fminf(rect[0],x);rect[2]=fmaxf(rect[2],x);
   if(v->y<=low+0.45f){rect[1]=fminf(rect[1],y);rect[3]=fmaxf(rect[3],y);}
  }
- return 0.060f*unit/depth;
+ /* Close to the camera a small thing would spread its shadow too thin. */
+ return fminf(0.060f*unit/depth,0.8f*(rect[2]-rect[0]));
 }
 
 static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
@@ -5073,9 +5107,12 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
   float ground[4];
   if(object->sourceItemMesh&&stone_maps_active(s,scene)){
    memset(s->contactGround+i*8,0,8u*sizeof(float));
-   const float reach=stone_item_footprint(s,camera,object,stone_side_view(s,scene),s->contactGround+i*8);
-   s->contactData[i*4]=reach;s->contactData[i*4+1]=0.0f;
-   s->contactData[i*4+2]=reach>0.0f?-2.0f:0.0f;s->contactData[i*4+3]=fminf(1.0f,1.25f*strength);
+   /* The light comes from above and in front, so a shelf gets more of it. */
+   const float reach=(object->sourceItemShelf?1.3f:1.0f)*
+       stone_item_footprint(s,camera,object,stone_side_view(s,scene),s->contactGround+i*8);
+   s->contactData[i*4]=reach;s->contactData[i*4+1]=object->sourceItemShelf?1.0f:0.0f;
+   s->contactData[i*4+2]=reach>0.0f?-2.0f:0.0f;s->contactData[i*4+3]=fminf(1.0f,1.25f*strength)*
+       (object->sourceItemType==THING_TYPE_POTION&&object->sourceItemSubtype==20?0.45f:1.0f);
    continue;
   }
   if(dm1_contact_mummy_floor(scene,camera,s->width,s->height,s->contactGround+i*8)){

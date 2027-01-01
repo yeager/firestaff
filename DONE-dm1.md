@@ -1,3 +1,18 @@
+## Piles of things, shadows in alcoves, empty flasks and green gems
+
+Things that lie on the same spot grew into each other in DM1 Modern: an apple
+sank into a cheese, and two flasks became one in two colors. Now the thing that
+F0115 draws last covers the others. Black squares of the original drawings no
+longer stay under such a pile. Things in alcoves threw their shadow on the wall
+below the alcove, and now they darken the shelf. Empty flasks are clear glass
+instead of brown. Small things near the party have a shadow that reaches less
+far. The white shine of the green gems in the walls looked like bare stone and
+is now a light facet, and their rims are no longer black blocks. Looked at on PC
+3.4 with software OpenGL: 104 views of every pile in the dungeon without
+monsters, 12 alcoves, and 227 views of wall ornaments. CSB has neither fault in
+20 alcoves. `dm1_modern_carved_stone_gl` checks that the stone shows through an
+empty flask.
+
 ## Pictures of carried items
 
 Hands, backpack, chest and pointer show a rendered picture of each object in

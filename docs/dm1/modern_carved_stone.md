@@ -123,6 +123,23 @@ gold, and red rivets are bronze. When the party stands at the edge of the 32 x
 32 grid, the stone camera stands outside it. `build_vertices` then adds the two
 walls beside the camera, which hide doors, sparks and things behind them.
 
+## Things that lie together
+
+F0115 draws the things of a square over each other. Their models have bodies, so
+`progressive_bind_items` moves a model towards the camera until it stands in
+front of each one that its rectangle covers. Size and place on the screen stay
+the same. `M11_GameView_RestoreDm1ModernCreatureBackground` gives back the floor
+under such a pile when all its things have models.
+
+A thing in an alcove has `sourceItemShelf`. Its model stands in front of the
+flat wall while the shader carves the shelf, so it is left out of the shadow
+cube. The contact pass darkens the shelf under it instead. An empty flask
+(potion 20) emits its stopper first and its glass as a veil, which
+`draw_veils` blends over the finished scene.
+
+A white spot beside a green stone with a black rim (ornament 4 on map 1) is a
+facet of the stone, and the black rim is the shade of its hole.
+
 ## Modelled wall fittings
 
 The Medusa fountain, the demon's face, the torch, its empty holder, the manacles, the skull, the

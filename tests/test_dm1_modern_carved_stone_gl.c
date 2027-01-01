@@ -494,10 +494,11 @@ static int check_roof_and_plate(float *hdr)
 
 /* A flask on the floor. The shadow touches it, fades out a little further
  * away, and vanishes when the flask hangs in the air. */
-static int lying_picture(uint8_t *rgba,float *hdr,float lift,float shadow)
+static uint16_t lyingIds[N];
+static int lying_picture(uint8_t *rgba,float *hdr,unsigned subtype,float lift,float shadow)
 {
     static float depth[N],normal[N*3],velocity[N*2];
-    static uint16_t ids[N];
+    uint16_t *ids=lyingIds;
     Dm1ModernCamera camera={0};
     Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,ids};
     Dm1ModernPostFx post={0};
@@ -505,7 +506,7 @@ static int lying_picture(uint8_t *rgba,float *hdr,float lift,float shadow)
     static uint8_t clear[4]={0,0,0,0};
     p.kind=DM1_MODERN_ITEM;p.materialId=13;p.sourceItemMesh=1;
     p.sprite=(Dm1ModernTexture){clear,1,1,4};
-    p.sourceItemType=8;p.sourceItemSubtype=2;p.sourceItemFacing=2;p.sourceMaskY=33;
+    p.sourceItemType=8;p.sourceItemSubtype=(uint8_t)subtype;p.sourceItemFacing=2;p.sourceMaskY=33;
     p.width=0.12f;p.height=0.16f;
     p.x=p.previousX=6.25f;p.z=p.previousZ=5.5f;
     /* The stone floor lies 42 source pixels below the horizon here. */
@@ -523,8 +524,8 @@ static int check_lying(float *hdr)
     static uint8_t without[N*4],with[N*4];
     for(int air=0;air<2;air++){
         int darker=0,brighter=0,left=W,right=0;
-        if(!lying_picture(without,hdr,air?0.3f:0.0f,0.0f) ||
-           !lying_picture(with,hdr,air?0.3f:0.0f,0.6f))return 60;
+        if(!lying_picture(without,hdr,2,air?0.3f:0.0f,0.0f) ||
+           !lying_picture(with,hdr,2,air?0.3f:0.0f,0.6f))return 60;
         for(int i=0;i<N;i++){
             int change=with[i*4]-without[i*4];
             if(change<-4){darker++;if(i%W<left)left=i%W;if(i%W>right)right=i%W;}
@@ -536,6 +537,27 @@ static int check_lying(float *hdr)
         if(air?darker!=0:(darker<300 || darker>N/20 || left<W/4 || right>3*W/4)){
             fputs("wrong shadow under the flask\n",stderr);return 62;}
     }
+    /* The stone shows through an empty flask (20), not through a full one. */
+    scene.primitiveCount=0;
+    static float plain[N*3],seen[N*3];
+    if(!draw(plain))return 63;
+    double through[2];
+    for(int full=0;full<2;full++){
+        double sum[5]={0};int n=0;
+        if(!lying_picture(with,seen,full?2:20,0.0f,0.0f))return 64;
+        /* Steps between neighbours follow the grain. A rim or a glint is
+         * far stronger than the grain and says nothing about it. */
+        for(int i=0;i+1<N;i++)if(lyingIds[i]==13 && lyingIds[i+1]==13){
+            const double a=plain[i*3+3]-plain[i*3],b=seen[i*3+3]-seen[i*3];
+            if(fabs(b)>2.0*fabs(a)+0.002)continue;
+            sum[0]+=a;sum[1]+=b;sum[2]+=a*a;sum[3]+=b*b;sum[4]+=a*b;n++;
+        }
+        if(n<300)return 65;
+        through[full]=(sum[4]-sum[0]*sum[1]/n)/
+            sqrt((sum[2]-sum[0]*sum[0]/n)*(sum[3]-sum[1]*sum[1]/n)+1e-12);
+    }
+    printf("stone seen through an empty flask %.2f, through a full one %.2f\n",through[0],through[1]);
+    if(!(through[0]>through[1]+0.15)){fputs("an empty flask is not clear\n",stderr);return 66;}
     scene.primitiveCount=0;scene.primitiveContactShadowStrength=0;
     return 0;
 }

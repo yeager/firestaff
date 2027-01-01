@@ -29,6 +29,9 @@
 - In CSB Modern on 16:10 and wider screens, the dungeon has the same size and position in the HUD's opening as in Original. It was too large and off centre.
 - The Vi altar in DM1 and CSB Modern has its two contacts on the side walls again, and the lightning that brings a champion back jumps between them.
 - In DM1 Modern, things in an alcove in front of you are whole. Keys, coins and flasks were cut to pieces, and a whip was almost invisible.
+- In DM1 Modern, things that lie in a pile no longer grow into each other. The top one covers the others, as in Original.
+- In DM1 Modern, things in alcoves rest on the shelf. Their shadow fell on the wall below, as if they floated.
+- In DM1 Modern, empty flasks are clear glass, and the green gems in the walls have a proper shine.
 - Alcoves and altars in DM1 and CSB Modern have proper stone joints around their frames.
 - In DM1 Modern, pale patches above and below the red gems in the walls are gone.
 - On wide screens in DM1 Modern, doors in the side views are sharper, and their yellow fittings are gold as in the middle view.

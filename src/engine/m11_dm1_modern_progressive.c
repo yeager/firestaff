@@ -1161,6 +1161,7 @@ static void lateral_fill_alcove(const M11_GameViewState *view,const Dm1ModernCam
         ((p.z-camera->z)*fx-(p.x-camera->x)*fz)/(depth+STONE_BACK);
     if(column>=LATERAL_CENTER_X && column<=LATERAL_CENTER_X+320)return;
     p.width*=share;p.height*=share;
+    p.sourceItemShelf=1;
     p.y=-0.5f+0.5f*p.height+(0.518f*STONE_FOCAL-(88.0f-37.1f)*from)/((1.0f+STONE_BACK)*focal);
     lateral_fill_add(fill,&p);
 }
@@ -1432,6 +1433,7 @@ static uint64_t lateral_fill_hash(uint64_t hash,const Dm1ModernScene *scene,cons
         MESH_FIELD(sourceItemFacing);MESH_FIELD(sourceItemMirror);
         MESH_FIELD(sourceItemDisplayTilt);MESH_FIELD(sourceItemGreavesFloor);
         MESH_FIELD(sourceItemNeutralLoss);MESH_FIELD(sourceItemFlight);
+        MESH_FIELD(sourceItemShelf);
         MESH_FIELD(bodyPixel);MESH_FIELD(bodyFloor);MESH_FIELD(bodyStrike);
     }
 #undef MESH_FIELD
@@ -4567,6 +4569,20 @@ static int progressive_bind_items(const M11_GameViewState *view,
          * A carved wall ahead stands at 0.5 and would cut a mesh there, so
          * those views use the middle of the two front cells. */
         float depth=d0?(any?0.3f:0.5f):(float)forward-(item.floorItemLane?0.0f:0.55f);
+        /* F0115 draws the things of a square over each other. A model has a
+         * body, so it must stand in front of those it covers. The rectangle
+         * keeps its place and size on the screen at every depth. */
+        const float nearest=0.7f*depth;
+        for(int k=initial;scene->carvedStone && k<scene->primitiveCount;k++){
+            const Dm1ModernPrimitive *under=&scene->primitives[k];
+            const int ux=under->sourceMaskX,uy=under->sourceMaskY;
+            if(ux>=item.destinationX+(int)width || item.destinationX>=ux+under->sprite.width ||
+               uy>=item.destinationY+(int)height || item.destinationY>=uy+under->sprite.height)continue;
+            const float gone=(under->x-camera->x)*cosf(camera->yawRadians)+
+                             (under->z-camera->z)*sinf(camera->yawRadians);
+            const float body=0.75f*fminf(under->width,under->height);
+            if(gone-body<depth)depth=fmaxf(gone-body,nearest);
+        }
         int left=item.destinationX<0?-item.destinationX:0;
         /* F0791 advances the source pointer past the cropped columns
          * without changing the source row stride or projection. */
@@ -4591,6 +4607,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
         }
         primitive.kind=DM1_MODERN_ITEM;
         primitive.materialId=13;
+        primitive.sourceItemShelf=alcove!=0;
         if(alcove && item.graphicsId!=499){
             /* F0115 shows the same graphic in an alcove as on the floor.
              * Only the zone differs, so the floor fits hold there too. */

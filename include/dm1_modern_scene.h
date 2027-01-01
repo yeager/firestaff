@@ -130,6 +130,7 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceItemDisplayTilt; /* 1 for the inventory angle, 2 for the G554 floor pose,
                                    * 3 for scanned armour on the floor. */
     uint8_t sourceItemFlight; /* A weapon in the air: its pose from dm1_modern_fit_flight, or 0. */
+    uint8_t sourceItemShelf; /* It lies in an alcove (C2548), not on the floor. */
     uint8_t sourceItemCompassDirection; /* Party direction for the inventory compass. */
     uint8_t sourceCreatureMesh; /* Source-bounded procedural geometry. */
     uint8_t sourceVexirkPaletteValid;

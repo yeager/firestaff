@@ -117378,11 +117378,13 @@ int M11_GameView_RestoreDm1ModernCreatureBackground(
         unsigned writer=s_m11_dm1_progressive_creature_pixels[i];
         unsigned item=s_m11_dm1_creature_background_item[i];
         if(item && !(admittedItems & (UINT64_C(1)<<(item-1u))))continue;
-        /* F0115:5109 precedes the creature at :5627. Where the final
-         * opaque item is exactly the first captured draw, restore the
-         * exposed static surface too. A stack or intervening overlay
-         * cannot establish that underlay from this one receipt. */
-        if(!writer && item && item==s_m11_dm1_progressive_item_pixels[i] &&
+        /* F0115:5109 precedes the creature at :5627. The receipt holds the
+         * surface under the first captured item. In a stack the final item
+         * must be admitted too. An intervening overlay cannot establish
+         * that underlay. */
+        const unsigned last=s_m11_dm1_progressive_item_pixels[i];
+        if(!writer && item && last && last<=64u &&
+           (last==item || (admittedItems & (UINT64_C(1)<<(last-1u)))) &&
            !s_m11_dm1_progressive_item_invalid &&
            !s_m11_dm1_progressive_overlay_pixels[i] &&
            !s_m11_dm1_progressive_door_pixels[i]){
