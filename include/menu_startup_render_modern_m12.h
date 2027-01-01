@@ -40,6 +40,10 @@ enum {
 int M12_ModernMenu_NativeWidth(void);
 int M12_ModernMenu_NativeHeight(void);
 
+/* Load the packaged pictures of the computers and consoles (a P6 PPM). Does
+ * nothing when they are loaded already. Returns 1 when they are available. */
+int M12_ModernMenu_LoadPlatformArt(const char* path);
+
 /* Render the startup menu into an RGBA32 true-color buffer. Always
  * succeeds when inputs are valid. Safe with any non-null buffer whose
  * dimensions are >= 16x16. */

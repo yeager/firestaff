@@ -156,6 +156,17 @@ static inline int m12_menu_row_settings_classic_visible_rows(int fontScale) {
     return rows;
 }
 
+/* Saved-game list of the 1920x1080 launcher, shared by the picture and the
+ * mouse. */
+enum {
+    M12_MENU_MODERN_SAVES_X = 132,
+    M12_MENU_MODERN_SAVES_Y = 232,
+    M12_MENU_MODERN_SAVES_W = 1656,
+    M12_MENU_MODERN_SAVES_ROW_H = 50,
+    M12_MENU_MODERN_SAVES_PITCH = 58,
+    M12_MENU_MODERN_SAVES_ROWS = 12
+};
+
 /* Scale-aware save-browser pitch (text top pad 4 inside the frame,
  * bottom pad 1). */
 static inline int m12_menu_row_save_browser_pitch(int fontScale) {

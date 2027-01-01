@@ -17,54 +17,54 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/engine/main_loop_m11.c:717
+#: src/engine/main_loop_m11.c:718
 msgid "NEXUS LOAD FAILED"
-msgstr "NEXUS LOAD FAILED"
+msgstr "NEXUSを読み込めません"
 
-#: src/engine/main_loop_m11.c:719
+#: src/engine/main_loop_m11.c:720
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
-msgstr "CHECK ISO/BIN OR EXTRACTED FILES"
+msgstr "ISO/BINか展開したファイルを確認"
 
-#: src/engine/main_loop_m11.c:726
+#: src/engine/main_loop_m11.c:727
 msgid "THERON STARTUP FAILED"
-msgstr "THERON STARTUP FAILED"
+msgstr "THERONを起動できません"
 
-#: src/engine/main_loop_m11.c:728
+#: src/engine/main_loop_m11.c:729
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
-msgstr "VERIFY CUE/BIN AND STARTUP DETAILS"
+msgstr "CUE/BINと起動の詳細を確認"
 
-#: src/engine/main_loop_m11.c:746
+#: src/engine/main_loop_m11.c:747
 msgid "CSB LOAD FAILED"
-msgstr "CSB LOAD FAILED"
+msgstr "CSBを読み込めません"
 
-#: src/engine/main_loop_m11.c:748
+#: src/engine/main_loop_m11.c:749
 msgid "CHECK GRAPHICS/DUNGEON DATA"
-msgstr "CHECK GRAPHICS/DUNGEON DATA"
+msgstr "GRAPHICS.DATとDUNGEON.DATを確認"
 
-#: src/engine/main_loop_m11.c:751
+#: src/engine/main_loop_m11.c:752
 msgid "DUNGEON LOAD FAILED"
-msgstr "DUNGEON LOAD FAILED"
+msgstr "迷宮を読み込めません"
 
-#: src/engine/main_loop_m11.c:753
+#: src/engine/main_loop_m11.c:754
 msgid "CHECK DUNGEON.DAT"
-msgstr "CHECK DUNGEON.DAT"
+msgstr "DUNGEON.DATを確認"
 
-#: src/engine/main_loop_m11.c:756 src/engine/main_loop_m11.c:15381
-#: src/engine/main_loop_m11.c:15404 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:757 src/engine/main_loop_m11.c:15415
+#: src/engine/main_loop_m11.c:15438 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC でメニューに戻る"
 
-#: src/engine/main_loop_m11.c:15377 src/engine/main_loop_m11.c:15400
+#: src/engine/main_loop_m11.c:15411 src/engine/main_loop_m11.c:15434
 msgid "CSB UTILITY DISK NOT READY"
-msgstr "CSB UTILITY DISK NOT READY"
+msgstr "CSBユーティリティを使用できません"
 
-#: src/engine/main_loop_m11.c:15379
+#: src/engine/main_loop_m11.c:15413
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
-msgstr "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
+msgstr "確認済みのFM TOWNS版CSBが必要です"
 
-#: src/engine/main_loop_m11.c:15402
+#: src/engine/main_loop_m11.c:15436
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
-msgstr "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
+msgstr "ATARI R1のHCSB.HTC、HCSB.DAT、MINI.DATが必要です"
 
 #: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6684
 msgid "ACCESSIBILITY"
@@ -269,6 +269,7 @@ msgstr "TR"
 #: src/ui/menu_startup_m12.c:538 src/ui/menu_startup_m12.c:544
 #: src/ui/menu_startup_m12.c:566 src/ui/menu_startup_m12.c:569
 #: src/ui/menu_startup_m12.c:6131 src/ui/menu_startup_m12.c:6275
+#: src/ui/menu_startup_render_modern_m12.c:2576
 msgid "AUTO"
 msgstr "自動"
 
@@ -360,7 +361,7 @@ msgid "OFF"
 msgstr "オフ"
 
 #: src/ui/menu_startup_m12.c:548 src/ui/menu_startup_m12.c:564
-#: src/ui/menu_startup_render_modern_m12.c:2647
+#: src/ui/menu_startup_render_modern_m12.c:2620
 msgid "ON"
 msgstr "オン"
 
@@ -413,7 +414,7 @@ msgid "AVAILABLE"
 msgstr "利用可能"
 
 #: src/ui/menu_startup_m12.c:567 src/ui/menu_startup_m12.c:12076
-#: src/ui/menu_startup_m12.c:14260 src/ui/menu_startup_render_modern_m12.c:2240
+#: src/ui/menu_startup_m12.c:14260 src/ui/menu_startup_render_modern_m12.c:2239
 msgid "UNAVAILABLE"
 msgstr "利用不可"
 
@@ -527,20 +528,17 @@ msgstr "リマスター版"
 
 #: src/ui/menu_startup_m12.c:932 src/ui/menu_startup_m12.c:953
 #: src/ui/menu_startup_m12.c:11491 src/ui/menu_startup_m12.c:11934
-#: src/ui/menu_startup_render_modern_m12.c:1622
-#: src/ui/menu_startup_render_modern_m12.c:2911
+#: src/ui/menu_startup_render_modern_m12.c:2932
 msgid "DUNGEON MASTER"
 msgstr "Dungeon Master"
 
 #: src/ui/menu_startup_m12.c:933 src/ui/menu_startup_m12.c:963
 #: src/ui/menu_startup_m12.c:11493 src/ui/menu_startup_m12.c:11948
-#: src/ui/menu_startup_render_modern_m12.c:1624
-#: src/ui/menu_startup_render_modern_m12.c:2914
+#: src/ui/menu_startup_render_modern_m12.c:2935
 msgid "CHAOS STRIKES BACK"
 msgstr "Chaos Strikes Back"
 
 #: src/ui/menu_startup_m12.c:934 src/ui/menu_startup_m12.c:973
-#: src/ui/menu_startup_render_modern_m12.c:1626
 msgid "DUNGEON MASTER II"
 msgstr "Dungeon Master II"
 
@@ -558,17 +556,19 @@ msgstr "CSB ユーティリティディスク (FM TOWNS)"
 
 #: src/ui/menu_startup_m12.c:939
 msgid "CSB UTILITY DISK — HINT ORACLE"
-msgstr "CSB ユーティリティ ディスク — ヒント オラクル"
+msgstr "CSBユーティリティ — ヒントの神託"
 
 #: src/ui/menu_startup_m12.c:940 src/ui/menu_startup_m12.c:13032
-#: src/ui/menu_startup_m12.c:13035 src/ui/menu_startup_render_modern_m12.c:1996
-#: src/ui/menu_startup_render_modern_m12.c:2297
+#: src/ui/menu_startup_m12.c:13035 src/ui/menu_startup_render_modern_m12.c:2018
+#: src/ui/menu_startup_render_modern_m12.c:2286
 msgid "MUSEUM OF LORE"
 msgstr "伝承の博物館"
 
 #: src/ui/menu_startup_m12.c:941 src/ui/menu_startup_m12.c:9782
 #: src/ui/menu_startup_m12.c:11687 src/ui/menu_startup_m12.c:13067
 #: src/ui/menu_startup_m12.c:13070 src/ui/menu_startup_m12.c:13217
+#: src/ui/menu_startup_render_modern_m12.c:1668
+#: src/ui/menu_startup_render_modern_m12.c:2132
 msgid "SETTINGS"
 msgstr "設定"
 
@@ -921,7 +921,7 @@ msgstr "ステータス"
 msgid "LAUNCHER DESTINATIONS"
 msgstr "ランチャー目的地"
 
-#: src/ui/menu_startup_m12.c:1208
+#: src/ui/menu_startup_m12.c:1208 src/ui/menu_startup_render_modern_m12.c:1832
 msgid "DATA DIR"
 msgstr "データディレクトリ"
 
@@ -934,7 +934,7 @@ msgid "PERSISTED OPTIONS"
 msgstr "保存されたオプション"
 
 #: src/ui/menu_startup_m12.c:1211 src/ui/menu_startup_m12.c:12049
-#: src/ui/menu_startup_m12.c:14272
+#: src/ui/menu_startup_m12.c:14272 src/ui/menu_startup_render_modern_m12.c:1087
 msgid "LANGUAGE"
 msgstr "言語"
 
@@ -979,7 +979,9 @@ msgstr "バリデーター足場のみ"
 msgid "ADD VERIFIED RETAIL HASHES"
 msgstr "検証済み小売ハッシュを追加"
 
-#: src/ui/menu_startup_m12.c:1223
+#: src/ui/menu_startup_m12.c:1223 src/ui/menu_startup_render_modern_m12.c:1702
+#: src/ui/menu_startup_render_modern_m12.c:1708
+#: src/ui/menu_startup_render_modern_m12.c:2413
 msgid "GAME DATA NOT FOUND"
 msgstr "ゲームデータなし"
 
@@ -1215,6 +1217,7 @@ msgid "CHECK QUICK RESUME SAVE"
 msgstr "クイックレジュームを確認 保存"
 
 #: src/ui/menu_startup_m12.c:3312 src/ui/menu_startup_m12.c:14562
+#: src/ui/menu_startup_render_modern_m12.c:2703
 msgid "NO SAVES FOUND"
 msgstr "ゲームデータが見つかりません"
 
@@ -1252,7 +1255,7 @@ msgstr "ランチャーは選択後に再スキャンします"
 
 #: src/ui/menu_startup_m12.c:3661 src/ui/menu_startup_m12.c:6556
 msgid "CUSTOM MUSIC"
-msgstr "カスタム"
+msgstr "自分の音楽"
 
 #: src/ui/menu_startup_m12.c:3666 src/ui/menu_startup_m12.c:3675
 #: src/ui/menu_startup_m12.c:14797 src/ui/menu_startup_m12.c:14802
@@ -1308,7 +1311,7 @@ msgstr "準備完了"
 msgid "BACKEND PENDING"
 msgstr "バックエンド保留中"
 
-#: src/ui/menu_startup_m12.c:6388
+#: src/ui/menu_startup_m12.c:6388 src/ui/menu_startup_render_modern_m12.c:2628
 msgid "SET"
 msgstr "ストレッチ"
 
@@ -1430,7 +1433,7 @@ msgstr "背景"
 
 #: src/ui/menu_startup_m12.c:6539
 msgid "QUICK RESUME"
-msgstr "クイックレジューム"
+msgstr "クイック再開"
 
 #: src/ui/menu_startup_m12.c:6540
 msgid "V2.2 ARTPACK"
@@ -1457,6 +1460,7 @@ msgid "RETROACHIEVEMENTS SERVER"
 msgstr "レトロアチーブメントサーバー"
 
 #: src/ui/menu_startup_m12.c:6546 src/ui/menu_startup_m12.c:14517
+#: src/ui/menu_startup_render_modern_m12.c:2669
 msgid "SAVE BROWSER"
 msgstr "ブラウザを保存"
 
@@ -1466,11 +1470,11 @@ msgstr "セッションタイマー"
 
 #: src/ui/menu_startup_m12.c:6548
 msgid "MINIMAP"
-msgstr "最小限"
+msgstr "ミニマップ"
 
 #: src/ui/menu_startup_m12.c:6549
 msgid "AUTOMAP"
-msgstr "自動"
+msgstr "自動マップ"
 
 #: src/ui/menu_startup_m12.c:6550
 msgid "COMBAT LOG"
@@ -1490,7 +1494,7 @@ msgstr "アンビエントの音量"
 
 #: src/ui/menu_startup_m12.c:6554
 msgid "UI SCALE"
-msgstr "スケール"
+msgstr "画面の倍率"
 
 #: src/ui/menu_startup_m12.c:6555
 msgid "UI FONT"
@@ -1554,7 +1558,7 @@ msgstr "入力"
 
 #: src/ui/menu_startup_m12.c:6675
 msgid "DATA"
-msgstr "データフォルダ"
+msgstr "ゲームデータ"
 
 #: src/ui/menu_startup_m12.c:6678
 msgid "DEBUG"
@@ -1775,13 +1779,13 @@ msgstr "Escape 戻る  |  上下 移動  |  Enter 開く"
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr "< > タブ切替   上下 移動   Enter 変更"
 
-#: src/ui/menu_startup_m12.c:12337 src/ui/menu_startup_render_modern_m12.c:2450
+#: src/ui/menu_startup_m12.c:12337 src/ui/menu_startup_render_modern_m12.c:2421
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr "サポートされているネイティブ プラットフォームはありません"
 
 #: src/ui/menu_startup_m12.c:12338
 msgid "ESC BACK"
-msgstr "ESC BACK"
+msgstr "ESC 戻る"
 
 #: src/ui/menu_startup_m12.c:12361 src/ui/menu_startup_m12.c:14197
 msgid "V2.1 UPSCALED"
@@ -1793,7 +1797,7 @@ msgstr "ゲームオプション"
 
 #: src/ui/menu_startup_m12.c:14225
 msgid "ARCHITECTURE"
-msgstr "アーカイブ状況"
+msgstr "機種"
 
 #: src/ui/menu_startup_m12.c:14238
 msgid "VERSION"
@@ -1875,112 +1879,277 @@ msgstr "V2.2 アートパックが選択されました"
 msgid "V2.2 ARTPACK REJECTED"
 msgstr "V2.2 アートパックが拒否されました"
 
-#: src/ui/menu_startup_render_modern_m12.c:1456
-msgid "COMING SOON"
-msgstr "近日公開"
+#: src/ui/menu_startup_render_modern_m12.c:1165
+msgid "Four champions, one dungeon, and Lord Chaos at the bottom."
+msgstr "四人の勇者、一つの迷宮、そして最下層のロード・カオス。"
 
-#: src/ui/menu_startup_render_modern_m12.c:1566
-#: src/ui/menu_startup_render_modern_m12.c:2755
-msgid "FIRESTAFF"
-msgstr "Firestaff プロジェクト"
+#: src/ui/menu_startup_render_modern_m12.c:1168
+msgid "Lord Chaos returns with a harder dungeon for seasoned champions."
+msgstr "ロード・カオスが帰ってきた。熟練者向けの難しい迷宮。"
 
-#: src/ui/menu_startup_render_modern_m12.c:1586
+#: src/ui/menu_startup_render_modern_m12.c:1171
+msgid "Skullkeep adds open country, shops and changing weather."
+msgstr "スカルキープには屋外、店、移り変わる天気がある。"
+
+#: src/ui/menu_startup_render_modern_m12.c:1174
+msgid "Dungeon Master in full 3D, made for the Sega Saturn."
+msgstr "セガサターンのために作られた、フル3Dのダンジョン・マスター。"
+
+#: src/ui/menu_startup_render_modern_m12.c:1177
+msgid "Theron's quest through seven dungeons, made for the PC Engine CD."
+msgstr "PCエンジンCDのために作られた、七つの迷宮を巡るセロンの冒険。"
+
+#: src/ui/menu_startup_render_modern_m12.c:1523
+msgid "CAPTURE LOCKED"
+msgstr "画像なし"
+
+#: src/ui/menu_startup_render_modern_m12.c:1671
 msgid "DISPLAY  CONTROLS  AUDIO"
-msgstr "ディスプレイコントロールオーディオ"
+msgstr "表示  操作  音声"
 
-#: src/ui/menu_startup_render_modern_m12.c:1592
+#: src/ui/menu_startup_render_modern_m12.c:1678
 msgid "THANKS TO CHRISTOPHE FONTANEL"
 msgstr "クリストフ・フォンタネルに感謝"
 
-#: src/ui/menu_startup_render_modern_m12.c:1595
+#: src/ui/menu_startup_render_modern_m12.c:1681
 msgid "AND THE PRESERVATION PROJECTS"
-msgstr "保存に関する注記"
+msgstr "と保存プロジェクトの皆さん"
 
-#: src/ui/menu_startup_render_modern_m12.c:1598
+#: src/ui/menu_startup_render_modern_m12.c:1683
 msgid "DANIEL NYLANDER"
 msgstr "ダニエル・ナイランダー"
 
-#: src/ui/menu_startup_render_modern_m12.c:1613
-msgid "OPEN FIRESTAFF SETTINGS AND CREDITS"
-msgstr "Firestaff の設定とクレジットを開く"
-
-#: src/ui/menu_startup_render_modern_m12.c:1628
-msgid "CREDITS AND ARCHIVE"
-msgstr "カードアート有効"
-
-#: src/ui/menu_startup_render_modern_m12.c:1630
-msgid "5 SECTIONS"
-msgstr "5つのセクション"
-
-#: src/ui/menu_startup_render_modern_m12.c:1633
-msgid "PRESS ENTER TO OPEN THE LORE MUSEUM"
-msgstr "Enter を押して伝承博物館を開きます"
-
-#: src/ui/menu_startup_render_modern_m12.c:1644
+#: src/ui/menu_startup_render_modern_m12.c:1734
 msgid "Browse the CSB hint oracle"
-msgstr "Browse the CSB hint oracle"
+msgstr "CSBのヒント神託を見る"
 
-#: src/ui/menu_startup_render_modern_m12.c:1648
+#: src/ui/menu_startup_render_modern_m12.c:1735
+msgid "Open the FM Towns utility disk"
+msgstr "FM TOWNS版ユーティリティを開く"
+
+#: src/ui/menu_startup_render_modern_m12.c:1736
 msgid "Search hints and puzzle clues"
-msgstr "Search hints and puzzle clues"
+msgstr "ヒントと謎の手がかりを探す"
 
-#: src/ui/menu_startup_render_modern_m12.c:1652
-msgid "CSB REFERENCE"
-msgstr "CSB REFERENCE"
+#: src/ui/menu_startup_render_modern_m12.c:1737
+msgid "Manage CSB utility disk data"
+msgstr "CSBユーティリティのデータを管理"
 
-#: src/ui/menu_startup_render_modern_m12.c:1758
+#: src/ui/menu_startup_render_modern_m12.c:1766
 msgid "< BACK"
 msgstr "< 戻る"
 
-#: src/ui/menu_startup_render_modern_m12.c:2013
+#: src/ui/menu_startup_render_modern_m12.c:1833
+#: src/ui/menu_startup_render_modern_m12.c:2628
+msgid "NONE"
+msgstr "なし"
+
+#: src/ui/menu_startup_render_modern_m12.c:2023
 msgid "CONTINUE"
-msgstr "CONTINUE"
+msgstr "続ける"
 
-#: src/ui/menu_startup_render_modern_m12.c:2137
+#: src/ui/menu_startup_render_modern_m12.c:2134
 msgid "CHANGES ARE PERSISTED IMMEDIATELY"
-msgstr "CHANGES ARE PERSISTED IMMEDIATELY"
+msgstr "変更はすぐに保存されます"
 
-#: src/ui/menu_startup_render_modern_m12.c:2216
+#: src/ui/menu_startup_render_modern_m12.c:2215
 msgid "EXTRAS"
 msgstr "エクストラ"
 
-#: src/ui/menu_startup_render_modern_m12.c:2218
+#: src/ui/menu_startup_render_modern_m12.c:2217
 msgid "EXPLORE FIRESTAFF"
-msgstr "EXPLORE FIRESTAFF"
+msgstr "FIRESTAFFを探索"
 
-#: src/ui/menu_startup_render_modern_m12.c:2304
+#: src/ui/menu_startup_render_modern_m12.c:2288
 msgid "PRESERVATION NOTES, SERIES LORE, AND PROJECT CREDITS"
 msgstr "保存メモ、シリーズの伝承、およびプロジェクトのクレジット"
 
-#: src/ui/menu_startup_render_modern_m12.c:2317
+#: src/ui/menu_startup_render_modern_m12.c:2300
 msgid "ARCHIVE SECTIONS"
 msgstr "アーカイブ状況"
 
-#: src/ui/menu_startup_render_modern_m12.c:2340
+#: src/ui/menu_startup_render_modern_m12.c:2324
 #, c-format
 msgid "PAGE %d/%d"
 msgstr "ページ %d/%d"
 
-#: src/ui/menu_startup_render_modern_m12.c:2434
+#: src/ui/menu_startup_render_modern_m12.c:2404
 msgid "CHOOSE PLATFORM"
-msgstr "ゲームデータが見つかりません"
+msgstr "機種を選択"
 
-#: src/ui/menu_startup_render_modern_m12.c:2459
+#: src/ui/menu_startup_render_modern_m12.c:2413
+msgid "GAME DATA VERIFIED"
+msgstr "ゲームデータ確認済み"
+
+#: src/ui/menu_startup_render_modern_m12.c:2414
+msgid "CANNOT START"
+msgstr "起動できません"
+
+#: src/ui/menu_startup_render_modern_m12.c:2414
+msgid "SELECT TO CONTINUE"
+msgstr "選択して続行"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "FINE-TUNE SETTINGS"
+msgstr "設定を細かく調整"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "V1 PRESERVATION"
+msgstr "原作を再現"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "V2.X IMPROVEMENTS"
+msgstr "モダンな改良"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "OPEN DETAILED OPTIONS"
+msgstr "詳細オプションを開く"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "START WITH MODERN PRESET"
+msgstr "モダン設定で開始"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "START WITH ORIGINAL RULES"
+msgstr "原作ルールで開始"
+
+#: src/ui/menu_startup_render_modern_m12.c:2430
 msgid "CHOOSE PRESENTATION"
-msgstr "ランチャーの行き先"
+msgstr "表示方法を選択"
 
-#: src/ui/menu_startup_render_modern_m12.c:2703
+#: src/ui/menu_startup_render_modern_m12.c:2555
+msgid "SOURCE-FAITHFUL RULES"
+msgstr "原作どおりのルール"
+
+#: src/ui/menu_startup_render_modern_m12.c:2556
+msgid "LOCKED DISPLAY PARITY"
+msgstr "表示も原作どおり"
+
+#: src/ui/menu_startup_render_modern_m12.c:2560
+msgid "ENHANCED GRAPHICS"
+msgstr "強化グラフィック"
+
+#: src/ui/menu_startup_render_modern_m12.c:2561
+msgid "ADJUSTABLE DISPLAY"
+msgstr "表示を調整可能"
+
+#: src/ui/menu_startup_render_modern_m12.c:2589
+msgid "SPEED HOTKEYS"
+msgstr "速度変更キー"
+
+#: src/ui/menu_startup_render_modern_m12.c:2595
+msgid "ASPECT"
+msgstr "画面比率"
+
+#: src/ui/menu_startup_render_modern_m12.c:2601
+msgid "WINDOW"
+msgstr "ウィンドウ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2623
+msgid "AMBIENT"
+msgstr "環境音"
+
+#: src/ui/menu_startup_render_modern_m12.c:2625
+msgid "STREAMER"
+msgstr "配信モード"
+
+#: src/ui/menu_startup_render_modern_m12.c:2633
+msgid "MISSING"
+msgstr "見つかりません"
+
+#: src/ui/menu_startup_render_modern_m12.c:2633
+msgid "VERIFIED"
+msgstr "確認済み"
+
+#: src/ui/menu_startup_render_modern_m12.c:2636
+msgid "DEFAULT"
+msgstr "標準"
+
+#: src/ui/menu_startup_render_modern_m12.c:2638
+msgid "MUTED"
+msgstr "ミュート"
+
+#: src/ui/menu_startup_render_modern_m12.c:2657
 msgid "LAUNCH >"
-msgstr "起動"
+msgstr "起動 >"
 
-#: src/ui/menu_startup_render_modern_m12.c:2772
-#: src/ui/menu_startup_render_modern_m12.c:2897
+#: src/ui/menu_startup_render_modern_m12.c:2718
+msgid "CHANGELOG"
+msgstr "更新履歴"
+
+#: src/ui/menu_startup_render_modern_m12.c:2776
+msgid "FIRESTAFF"
+msgstr "Firestaff プロジェクト"
+
+#: src/ui/menu_startup_render_modern_m12.c:2793
+#: src/ui/menu_startup_render_modern_m12.c:2918
+#: src/ui/menu_startup_render_modern_m12.c:3054
 msgid "OK"
 msgstr "OK"
 
-#: src/ui/menu_startup_render_modern_m12.c:2837
+#: src/ui/menu_startup_render_modern_m12.c:2858
+#: src/ui/menu_startup_render_modern_m12.c:3055
 msgid "CANCEL"
 msgstr "キャンセル"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3043
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3049
+#: src/ui/menu_startup_render_modern_m12.c:3052
+msgid "MOVE"
+msgstr "移動"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+msgid "QUIT"
+msgstr "終了"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3050
+msgid "SELECT"
+msgstr "決定"
+
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3044
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3050
+#: src/ui/menu_startup_render_modern_m12.c:3053
+msgid "BACK"
+msgstr "戻る"
+
+#: src/ui/menu_startup_render_modern_m12.c:3043
+msgid "SWITCH TAB"
+msgstr "タブ切替"
+
+#: src/ui/menu_startup_render_modern_m12.c:3044
+#: src/ui/menu_startup_render_modern_m12.c:3049
+msgid "CHANGE"
+msgstr "変更"
+
+#: src/ui/menu_startup_render_modern_m12.c:3052
+msgid "TURN PAGE"
+msgstr "ページ送り"
+
+#~ msgid "COMING SOON"
+#~ msgstr "近日公開"
+
+#~ msgid "OPEN FIRESTAFF SETTINGS AND CREDITS"
+#~ msgstr "Firestaff の設定とクレジットを開く"
+
+#~ msgid "CREDITS AND ARCHIVE"
+#~ msgstr "カードアート有効"
+
+#~ msgid "5 SECTIONS"
+#~ msgstr "5つのセクション"
+
+#~ msgid "PRESS ENTER TO OPEN THE LORE MUSEUM"
+#~ msgstr "Enter を押して伝承博物館を開きます"
+
+#~ msgid "CSB REFERENCE"
+#~ msgstr "CSB REFERENCE"
 
 #~ msgid "NO DM1 SAVES FOUND"
 #~ msgstr "ゲームデータが見つかりません"
@@ -1993,9 +2162,6 @@ msgstr "キャンセル"
 
 #~ msgid "PLAY"
 #~ msgstr "プレイ"
-
-#~ msgid "QUIT"
-#~ msgstr "終了"
 
 #~ msgid "MATERIALIZING LAUNCH CACHE"
 #~ msgstr "起動キャッシュの具体化"

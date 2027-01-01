@@ -64,111 +64,217 @@ static int present_dm1_modern_gl(void *user,const Dm1ModernScene *scene,
 }
 #endif
 
-static void usage(FILE* out, const char* prog, int developer) {
-    if (!developer) {
-        fprintf(out,
-                "Usage: %s [options]\n\n"
-                "Launch\n"
-                "  --menu                         Open the game launcher\n"
-                "  --game <dm1|csb|dm2|nexus|theron>  Start a game directly\n"
-                "  --platform <name>              Select an edition\n"
-                "  --data-dir <path>              Find game data here\n"
-                "  --save <path>                  Load a save for direct launch\n"
-                "  --fm-towns | --amiga           Select a matching edition\n"
-                "  --dm1-fmtowns-ja | --csb-fmtowns-ja\n"
-                "  --csb-utility-disk | --csb-hint-oracle\n"
-                "  --csb-new-adventure <save>     Take a CSB prison party to the main game\n\n"
-                "Display and sound\n"
-                "  --width <px> --height <px>     Set window size\n"
-                "  --scale-mode <1x|2x|3x|4x|fit|stretch>\n"
-                "  --fullscreen | --windowed      Choose window mode\n"
-                "  --presentation-mode <v1|v20|v21|v22>\n"
-                "  --lang <code>                  Set interface language\n"
-                "  --music | --no-music           Toggle music\n"
-                "  --no-vsync | --fps             Display options\n\n"
-                "Data and information\n"
-                "  --scan-data                    Find game data and exit\n"
-                "  --enable-external-archive-tools  Enable archive scanning\n"
-                "  --version                      Show version\n"
-                "  --help, -h                     Show this help\n"
-                "  --help-dev                     Show test and diagnostic options\n",
-                prog);
+/* The program's name without its folder, for the help text. */
+static const char* program_name(const char* path) {
+    const char* name = path && path[0] ? path : "firestaff";
+    for (const char* p = name; *p != '\0'; ++p) {
+        if ((*p == '/' || *p == '\\') && p[1] != '\0') name = p + 1;
+    }
+    return name;
+}
+
+static void usage(FILE* out, const char* path, int developer) {
+    /* Written for an 80-column terminal. */
+    static const char common[] =
+        "Firestaff plays Dungeon Master, Chaos Strikes Back, Dungeon Master II,\n"
+        "Dungeon Master Nexus and Theron's Quest from your own copies of the games.\n"
+        "\n"
+        "Games: dm1, csb, dm2, nexus, theron\n"
+        "Without a game, the launcher opens.\n"
+        "\n"
+        "Start\n"
+        "  --game <dm1|csb|dm2|nexus|theron>\n"
+        "                                Start a game directly\n"
+        "  --platform <name>             Edition to play: pc, amiga, atari-st, fm-towns,\n"
+        "                                apple-iigs, mac, saturn or pce (default: auto)\n"
+        "  --data-dir <path>             Folder with your game files\n"
+        "  --save <path>                 Load this saved game (with --game)\n"
+        "  --menu                        Open the launcher even if a game is named\n"
+        "\n"
+        "Picture and sound\n"
+        "  --presentation-mode <mode>    v1 Original, v20 filtered, v21 upscaled,\n"
+        "                                v22 Modern\n"
+        "  --fullscreen, --windowed      Choose the window mode\n"
+        "  --width <px>, --height <px>   Window size (also selects --windowed)\n"
+        "  --scale-mode <mode>           1x, 2x, 3x, 4x, fit or stretch\n"
+        "  --lang <code>                 Interface language: en, sv, fr, de, ja, zh, cs,\n"
+        "                                da, es, fi, hu, it, ko, nl, no, pl, pt, ru, tr,\n"
+        "                                id or auto\n"
+        "  --music, --no-music           Music on or off; sound effects stay\n"
+        "  --no-vsync                    Do not wait for the screen's refresh\n"
+        "  --fps                         Show frames per second\n"
+        "\n"
+        "Special editions\n"
+        "  --fm-towns, --amiga           Short for --platform fm-towns and amiga\n"
+        "  --dm1-fmtowns-ja              Dungeon Master, Japanese FM Towns edition\n"
+        "  --csb-fmtowns-ja              Chaos Strikes Back, Japanese FM Towns edition\n"
+        "  --csb-utility-disk            Open the FM Towns CSB Utility Disk\n"
+        "  --csb-hint-oracle             Open the Atari ST CSB hint oracle\n"
+        "  --csb-new-adventure <save>    Take a CSB prison party to the main dungeon\n"
+        "\n"
+        "Game files and help\n"
+        "  --scan-data                   List the game files that were found, then exit\n"
+        "  --enable-external-archive-tools\n"
+        "                                Let 7zz, 7z or bsdtar open archives that\n"
+        "                                Firestaff cannot read itself\n"
+        "  -v, --verbose                 Say more about files and choices\n"
+        "  --version                     Show the version\n"
+        "  -h, --help                    Show this help\n"
+        "  --help-dev                    Show test and diagnostic options\n"
+        "\n"
+        "Examples\n";
+    static const char diagnostic[] =
+        "Running\n"
+        "  --duration <ms>               Stop after this time (0: one frame, -1: never)\n"
+        "  --script <cmds>               Play back scripted input\n"
+        "  --debug                       Trace startup, actions, world events, HP, CPU,\n"
+        "                                memory and timing\n"
+        "  --debug-full-redraw           Draw the whole game every loop, to stress FPS\n"
+        "  --scan-game-data              Same as --scan-data\n"
+        "  --dm2-english-companion <path>\n"
+        "                                PC English GRAPHICS.DAT for DM2 on FM Towns,\n"
+        "                                checked by hash\n"
+        "\n"
+        "RetroAchievements\n"
+        "  --retroachievements           Turn on the RetroAchievements bridge\n"
+        "  --ra-user <name>              User name\n"
+        "  --ra-token <token>            API token\n"
+        "  --ra-hardcore <0|1>           Hardcore mode off or on\n"
+        "\n"
+        "Theron's Quest\n"
+        "  --theron-native <us|jp>       Play a verified Track 02 from the data folder\n"
+        "  --theron-native-mouse         Use the PC Engine mouse in that session\n"
+        "  --theron-authenticated-fallback\n"
+        "                                Allow the authenticated fallback\n"
+        "  --theron-vram-snapshot <path>\n"
+        "                                64 KiB VDC VRAM capture\n"
+        "  --theron-vce-snapshot <path>  1 KiB VCE palette capture\n"
+        "  --theron-vdc-state <path>     HuC6270 register capture\n"
+        "  --theron-vdc-sat <path>       512-byte HuC6270 SAT capture\n"
+        "  --theron-vdc-io <path>        65,536-write VDC trace\n"
+        "  The five captures only work together.\n"
+        "\n"
+        "Boot probe: start --game, check it, print a receipt and exit\n"
+        "  --boot-probe                  Run the probe\n"
+        "  --boot-probe-frames <n>       Run n idle frames first, then --script;\n"
+        "                                waitN or wait:N runs N more\n"
+        "\n"
+        "The probe fails unless the receipt matches\n"
+        "  --boot-probe-expect-phase <name>                      Boot phase\n"
+        "  --boot-probe-expect-runtime                           In a level, not startup\n"
+        "  --boot-probe-expect-party <x,y,dir>                   Party position\n"
+        "  --boot-probe-expect-champions <n>                     Number of champions\n"
+        "  --boot-probe-expect-level-loaded <0|1>                A level is loaded\n"
+        "  --boot-probe-expect-map <n>                           Map index\n"
+        "  --boot-probe-expect-asset-md5 <md5>                   Hash of the game file\n"
+        "  --boot-probe-expect-runtime-tick-min <n>              Lowest game tick\n"
+        "  --boot-probe-expect-runtime-tick-max <n>              Highest game tick\n"
+        "  --boot-probe-expect-startup-active <0|1>              Startup is running\n"
+        "  --boot-probe-expect-startup-frame-min <n>             Lowest startup frame\n"
+        "  --boot-probe-expect-startup-frame-max <n>             Highest startup frame\n"
+        "  --boot-probe-expect-startup-animation <id>            Startup animation\n"
+        "  --boot-probe-expect-startup-animation-active <0|1>    Animation is running\n"
+        "  --boot-probe-expect-title-frame-min <n>               Lowest title frame\n"
+        "  --boot-probe-expect-title-frame-max <n>               Highest title frame\n"
+        "  --boot-probe-expect-title-frame-boundary <n>          Last title frame\n"
+        "  --boot-probe-expect-title-ready <0|1>                 The title is ready\n"
+        "  --boot-probe-expect-dm1-hoc-full-graphics             DM1 hall has graphics\n"
+        "  --boot-probe-expect-dm1-hoc-release-app-capture       DM1 hall is captured\n"
+        "\n";
+    const char* prog = program_name(path);
+    fprintf(out, "Usage: %s [options] [game]\n\n", prog);
+    if (developer) {
+        fputs("Test and diagnostic options. The ordinary ones are in --help.\n\n",
+              out);
+        fputs(diagnostic, out);
+        fputs("  --help, --help-dev            Show the ordinary help or this one\n",
+              out);
         return;
     }
+    fputs(common, out);
     fprintf(out,
-            "Usage: %s [options]\n"
-            "  --duration <ms>    Run for specified milliseconds (developer option)\n"
-            "  --width <px>        Window width (default: 640)\n"
-            "  --height <px>       Window height (default: 400)\n"
-            "  --scale-mode <mode> Window scaling: 0..5 or 1x, 2x, 3x, 4x, fit, stretch\n"
-            "  --presentation-mode <v1|v20|v21|v22> Select game presentation without changing saved settings\n"
-            "  --lang <code>      Set launcher/game UI language (en, sv, fr, de, ja, zh, cs, da, es, fi, hu, it, ko, nl, no, pl, pt, ru, tr, id)\n"
-            "  --script <cmds>     Script input (developer option)\n"
-            "  --data-dir <path>   Asset directory (default: FIRESTAFF_DATA env var)\n"
-            "  --enable-external-archive-tools  Allow installed host tools to read external archives\n"
-            "  --theron-authenticated-fallback  Developer option\n"
-            "  --theron-vram-snapshot <path>  Authenticated 64 KiB Theron VDC VRAM capture (requires --theron-vce-snapshot)\n"
-            "  --theron-vce-snapshot <path>   Authenticated 1 KiB Theron VCE palette capture (requires --theron-vram-snapshot)\n"
-            "  --theron-vdc-state <path>      Authenticated Theron HuC6270 register snapshot (requires VRAM/VCE)\n"
-            "  --theron-vdc-sat <path>        Authenticated 512-byte Theron HuC6270 SAT snapshot (requires VRAM/VCE/state)\n"
-            "  --theron-vdc-io <path>         Atomic 65,536-write Theron VDC trace (requires VRAM/VCE/state/SAT)\n"
-            "  --theron-native <us|jp>   Select a hash-verified native Track 02 edition from the data directory\n"
-            "  --theron-native-mouse       Attach the physical PCE mouse to that native session\n"
-            "  --save <path>       Resume a validated save for --game\n"
-            "  --csb-hint-oracle   Open Atari R1 CSB Utility Disk Hint Oracle (requires --data-dir; optional --save MINI.DAT)\n"
-            "  --csb-utility-disk  Open the verified FM Towns CSB C06 Utility Disk\n"
-            "  --csb-new-adventure <save>  Take an Atari ST or Amiga CSB prison party into the main dungeon (needs MINI.DAT from the Utility Disk below --data-dir)\n"
-            "  --dm2-english-companion <path>  Hash-verified PC-English GRAPHICS.DAT for DM2 FM Towns\n"
-            "  --scan-data         Recursively scan asset directory by hash and exit\n"
-            "  --scan-game-data    Alias for --scan-data\n"
-            "  --boot-probe        With --game, verify selected-entry boot handoff and exit\n"
-            "  --boot-probe-frames <n> Advance n M11 idle frames before probe receipt\n"
-            "                       Requires a whole number of 0 or greater\n"
-            "                       In boot-probe mode, --script input is applied after those frames\n"
-            "                       Boot-probe waitN / wait:N tokens advance N source frames\n"
-            "  --boot-probe-expect-phase <name> Fail unless the boot receipt phase matches\n"
-            "  --boot-probe-expect-runtime Fail unless startup is inactive and a level is loaded\n"
-            "  --boot-probe-expect-party x,y,dir Fail unless the boot receipt party matches\n"
-            "  --boot-probe-expect-champions <n> Fail unless the boot receipt champion count matches\n"
-            "  --boot-probe-expect-level-loaded <0|1> Fail unless level-loaded flag matches\n"
-            "  --boot-probe-expect-asset-md5 <md5> Fail unless the boot receipt asset hash matches\n"
-            "  --boot-probe-expect-map <n> Fail unless the boot receipt map/level index matches\n"
-            "  --boot-probe-expect-runtime-tick-min <n> Fail unless runtime tick is at least n\n"
-            "  --boot-probe-expect-runtime-tick-max <n> Fail unless runtime tick is at most n\n"
-            "  --boot-probe-expect-startup-active <0|1> Fail unless startup-active flag matches\n"
-            "  --boot-probe-expect-startup-frame-min <n> Fail unless startup frame is at least n\n"
-            "  --boot-probe-expect-startup-frame-max <n> Fail unless startup frame is at most n\n"
-            "  --boot-probe-expect-startup-animation <id> Fail unless startup/title animation matches\n"
-            "  --boot-probe-expect-startup-animation-active <0|1> Fail unless animation-active flag matches\n"
-            "  --boot-probe-expect-title-frame-min <n> Fail unless title frame is at least n\n"
-            "  --boot-probe-expect-title-frame-max <n> Fail unless title frame is at most n\n"
-            "  --boot-probe-expect-title-frame-boundary <n> Fail unless title frame max matches n\n"
-            "  --boot-probe-expect-title-ready <0|1> Fail unless title-ready flag matches\n"
-            "  --boot-probe-expect-dm1-hoc-full-graphics Fail unless DM1 HoC full graphics receipt is ready\n"
-            "  --boot-probe-expect-dm1-hoc-release-app-capture Fail unless DM1 HoC release/app capture is ready\n"
-            "  --verbose, -v       List startup platforms, catalogue files and media selection\n"
-            "  --debug             Trace startup, actions, world events, HP, CPU, memory and timing\n"
-            "  --debug-full-redraw Re-render the active game every loop for an FPS stress check\n"
-            "  --fullscreen        Run in fullscreen mode\n"
-            "  --no-vsync          Disable vertical sync\n"
-            "  --no-music          Disable title and in-game music (keeps sound effects)\n"
-            "  --music             Enable title and in-game music\n"
-            "  --fps               Show FPS counter\n"
-            "  --game <id>         Start game directly: dm1, csb, dm2, nexus, theron\n"
-            "  --platform <name>   Select platform: auto, pc (dos), amiga, atari-st (atari, st), fm-towns (fmtowns, fm_towns), mac, pce (pc-engine), saturn, apple-iigs (iigs)\n"
-            "  --fm-towns          Select the verified FM Towns edition (dm1, csb, or dm2)\n"
-            "  --dm1-fmtowns-ja    Select DM1's verified Japanese FM Towns edition\n"
-            "  --csb-fmtowns-ja    Select CSB's verified Japanese FM Towns edition\n"
-            "  --amiga             Select the verified Amiga edition (including DM2 Amiga English)\n"
-            "  --retroachievements Enable RetroAchievements runtime bridge\n"
-            "  --ra-user <name>    RetroAchievements username\n"
-            "  --ra-token <token>  RetroAchievements API token\n"
-            "  --ra-hardcore <0|1> Toggle hardcore mode for RA config\n"
-            "  --menu              Show startup menu even when --game is set\n"
-            "  --version           Show version and exit\n"
-            "  --help, -h          Show this help\n"
-            "  --help-dev          Show full test and diagnostic options\n",
-            prog);
+            "  %s --scan-data --data-dir ~/games\n"
+            "  %s dm1 --presentation-mode v22\n"
+            "  %s --game csb --platform atari-st\n",
+            prog, prog, prog);
+}
+
+/* Every option, for the hint after a misspelled one. */
+static const char* const g_knownOptions[] = {
+    "--amiga", "--boot-probe", "--boot-probe-expect-asset-md5",
+    "--boot-probe-expect-champions",
+    "--boot-probe-expect-dm1-hoc-full-graphics",
+    "--boot-probe-expect-dm1-hoc-release-app-capture",
+    "--boot-probe-expect-level-loaded", "--boot-probe-expect-map",
+    "--boot-probe-expect-party", "--boot-probe-expect-phase",
+    "--boot-probe-expect-runtime", "--boot-probe-expect-runtime-tick-max",
+    "--boot-probe-expect-runtime-tick-min",
+    "--boot-probe-expect-startup-active",
+    "--boot-probe-expect-startup-animation",
+    "--boot-probe-expect-startup-animation-active",
+    "--boot-probe-expect-startup-frame-max",
+    "--boot-probe-expect-startup-frame-min",
+    "--boot-probe-expect-title-frame-boundary",
+    "--boot-probe-expect-title-frame-max",
+    "--boot-probe-expect-title-frame-min", "--boot-probe-expect-title-ready",
+    "--boot-probe-frames", "--csb-fmtowns-ja", "--csb-hint-oracle",
+    "--csb-new-adventure", "--csb-utility-disk", "--data-dir", "--debug",
+    "--debug-full-redraw", "--dm1-fmtowns-ja", "--dm2-english-companion",
+    "--duration", "--enable-external-archive-tools", "--fm-towns", "--fps",
+    "--fullscreen", "--game", "--height", "--help", "--help-dev", "--lang",
+    "--menu", "--music", "--no-music", "--no-vsync", "--platform",
+    "--presentation-mode", "--ra-hardcore", "--ra-token", "--ra-user",
+    "--retroachievements", "--save", "--scale-mode", "--scan-data",
+    "--scan-game-data", "--script", "--theron-authenticated-fallback",
+    "--theron-native", "--theron-native-mouse", "--theron-vce-snapshot",
+    "--theron-vdc-io", "--theron-vdc-sat", "--theron-vdc-state",
+    "--theron-vram-snapshot", "--verbose", "--version", "--width",
+    "--windowed"
+};
+
+/* Number of single-letter edits between two short words. */
+static size_t edit_distance(const char* a, const char* b) {
+    size_t row[64];
+    const size_t lengthB = strlen(b);
+    if (lengthB >= sizeof(row) / sizeof(row[0]) || strlen(a) > 64U) return 64U;
+    for (size_t j = 0U; j <= lengthB; ++j) row[j] = j;
+    for (size_t i = 1U; a[i - 1U] != '\0'; ++i) {
+        size_t diagonal = row[0];
+        row[0] = i;
+        for (size_t j = 1U; j <= lengthB; ++j) {
+            const size_t above = row[j];
+            size_t best = diagonal + (a[i - 1U] == b[j - 1U] ? 0U : 1U);
+            if (above + 1U < best) best = above + 1U;
+            if (row[j - 1U] + 1U < best) best = row[j - 1U] + 1U;
+            row[j] = best;
+            diagonal = above;
+        }
+    }
+    return row[lengthB];
+}
+
+static void report_unknown_argument(const char* path, const char* argument) {
+    const size_t count = sizeof(g_knownOptions) / sizeof(g_knownOptions[0]);
+    const char* closest = NULL;
+    size_t closestDistance = 4U;
+    for (size_t i = 0U; i < count; ++i) {
+        size_t distance;
+        if (strcmp(argument, g_knownOptions[i]) == 0) {
+            /* A known option only ends up here without its value. */
+            fprintf(stderr, "firestaff: %s requires a value\n", argument);
+            closest = NULL;
+            goto hint;
+        }
+        distance = edit_distance(argument, g_knownOptions[i]);
+        if (distance < closestDistance && distance * 3U < strlen(argument)) {
+            closestDistance = distance;
+            closest = g_knownOptions[i];
+        }
+    }
+    fprintf(stderr, "firestaff: unknown argument '%s'\n", argument);
+    if (closest) fprintf(stderr, "Did you mean %s?\n", closest);
+hint:
+    fprintf(stderr, "Try '%s --help' for the options.\n", program_name(path));
 }
 
 static int parse_party_triplet(const char* text,
@@ -526,10 +632,10 @@ static void print_csb_verified_source_media(const M12_AssetStatus* status) {
         classified = firestaff_game_data_classify_hex(hashes[i]);
         if (!classified.valid || !classified.entry || classified.entry->game != FIRESTAFF_GAME_CSB) continue;
         if (!heading_printed) {
-            printf("  Verified CSB source media (does not block start):\n");
+            printf("  Extra Chaos Strikes Back files (optional):\n");
             heading_printed = 1;
         }
-        printf("    %-26s FOUND  %s\n", classified.entry->description,
+        printf("    %-34s FOUND    %s\n", classified.entry->description,
                paths[i]);
     }
 }
@@ -555,7 +661,7 @@ static void print_csb_verified_editions(const M12_AssetStatus* status) {
             printf("  Verified CSB editions:\n");
             heading_printed = 1;
         }
-        printf("    %-26s FOUND  %s\n", version->label,
+        printf("    %-34s FOUND    %s\n", version->label,
                version->matchedPath);
     }
 }
@@ -577,7 +683,7 @@ static void print_theron_verified_editions(const M12_AssetStatus* status) {
             printf("  Verified Theron editions:\n");
             heading_printed = 1;
         }
-        printf("    %-26s FOUND  %s\n", version->label,
+        printf("    %-34s FOUND    %s\n", version->label,
                version->matchedPath);
     }
 }
@@ -594,21 +700,20 @@ static void print_scan_game(const M12_AssetStatus* status,
     }
     ready = M12_AssetStatus_GameAvailable(status, gameId);
     count = M12_AssetStatus_GetRequiredFileCount(status, gameId);
-    printf("%-22s %s\n", title, ready ? "READY" : "MISSING");
-    printf("  Launch requirements:\n");
+    printf("\n%-42s %s\n", title, ready ? "READY" : "MISSING");
     for (i = 0U; i < count; ++i) {
         const M12_AssetRequiredFileStatus* file =
             M12_AssetStatus_GetRequiredFile(status, gameId, i);
         if (!file) {
             continue;
         }
-        printf("  %-28s %s", file->label, file->matched ? "FOUND" : "MISSING");
+        printf("  %-40s %s", file->label, file->matched ? "FOUND" : "MISSING");
         if (file->matched) {
             /* The runtime cache is an implementation detail. `--scan-data`
              * must report the hash-verified user-supplied container/member,
              * otherwise a scan of an archive misleadingly appears to have
              * found loose files under Application Support. */
-            printf("  %s", file->sourcePath[0] != '\0'
+            printf("    %s", file->sourcePath[0] != '\0'
                               ? file->sourcePath : file->matchedPath);
             if (verbose && file->matchedHash[0] != '\0') {
                 printf("\n    md5: %s", file->matchedHash);
@@ -619,7 +724,7 @@ static void print_scan_game(const M12_AssetStatus* status,
     if (strcmp(gameId, "csb") == 0) {
         const char* blockReason = M12_AssetStatus_GetCSBLaunchBlockReason(status);
         if (!ready && blockReason[0] != '\0') {
-            printf("  Launch blocked: %s\n", blockReason);
+            printf("  Cannot start: %s\n", blockReason);
         }
         print_csb_verified_editions(status);
         print_csb_verified_source_media(status);
@@ -628,7 +733,7 @@ static void print_scan_game(const M12_AssetStatus* status,
         const M12_NexusBpkTrailerMetadata* bpk =
             M12_AssetStatus_GetNexusBpkTrailerMetadata(status);
         if (bpk && bpk->found && bpk->parsed && bpk->trailerFound) {
-            printf("  %-28s FOUND  entries=%u prs3=%u trailer[%u]=0x%08x,0x%08x  %s\n",
+            printf("  %-40s FOUND    entries=%u prs3=%u trailer[%u]=0x%08x,0x%08x  %s\n",
                    "MENU.BPK trailer",
                    bpk->entryCount,
                    bpk->prs3PayloadCount,
@@ -649,7 +754,7 @@ static void print_scan_game(const M12_AssetStatus* status,
          * a failed Theron's Quest Track 02. */
         if (media && media->layout != FIRESTAFF_THERON_MEDIA_LAYOUT_UNKNOWN &&
             media->launch_candidate) {
-            printf("  %-28s %s", "Media layout",
+            printf("  %-40s %s", "Media layout",
                    FirestaffTheronMedia_LayoutLabel(media->layout));
             printf("  %s",
                    media->launch_candidate ? "TRACK02-CANDIDATE" : "NO-DATA-TRACK");
@@ -690,66 +795,45 @@ static int verbose_scan_progress(const M12_AssetScanProgress* progress,
     return 1;
 }
 
-static int run_data_scan(const char* dataDir, int verbose) {
+static int run_data_scan(const char* path, const char* dataDir, int verbose) {
+    static const char* const gameIds[] = {"dm1", "csb", "dm2", "nexus", "theron"};
+    static const char* const gameTitles[] = {
+        "Dungeon Master", "Chaos Strikes Back",
+        "Dungeon Master II: The Legend of Skullkeep",
+        "Dungeon Master Nexus", "Theron's Quest"};
+    const size_t gameCount = sizeof(gameIds) / sizeof(gameIds[0]);
+    const char* firstReady = NULL;
+    size_t readyCount = 0U;
     M12_AssetStatus status;
     asset_scan_clear_missing_extractor_diagnostics();
-    if (verbose) {
+    /* Archive-backed original media can take a while to inspect, so say at
+     * once that the scan is running. */
+    printf("Firestaff %s game-data scan\nScanning...\n", FIRESTAFF_VERSION_STRING);
+    fflush(stdout);
+    if (verbose || (dataDir && dataDir[0] != '\0')) {
         M12_AssetStatusScanOptions scanOptions;
         memset(&scanOptions, 0, sizeof(scanOptions));
         scanOptions.scanAllGames = 1;
-        scanOptions.progressFn = verbose_scan_progress;
-        if (dataDir && dataDir[0] != '\0') {
-            scanOptions.honorRequestedDataDir = 1;
-        }
-        printf("Firestaff game-data scan (verbose)\n");
-        printf("Scanning...\n");
-        fflush(stdout);
-        (void)M12_AssetStatus_ScanWithOptions(&status,
-                                              dataDir ? dataDir : "", &scanOptions);
-    } else if (dataDir && dataDir[0] != '\0') {
-        M12_AssetStatusScanOptions scanOptions;
-        memset(&scanOptions, 0, sizeof(scanOptions));
-        scanOptions.honorRequestedDataDir = 1;
-        scanOptions.scanAllGames = 1;
-        /* Archive-backed original media can take a while to inspect.  Emit
-         * and flush the same immediate acknowledgement as verbose mode so
-         * --scan-data never looks hung before its final availability report. */
-        printf("Firestaff game-data scan\nScanning...\n");
-        fflush(stdout);
-        (void)M12_AssetStatus_ScanWithOptions(&status, dataDir, &scanOptions);
+        if (verbose) scanOptions.progressFn = verbose_scan_progress;
+        if (dataDir && dataDir[0] != '\0') scanOptions.honorRequestedDataDir = 1;
+        (void)M12_AssetStatus_ScanWithOptions(&status, dataDir ? dataDir : "",
+                                              &scanOptions);
     } else {
-        printf("Firestaff game-data scan\nScanning...\n");
-        fflush(stdout);
         M12_AssetStatus_Scan(&status, dataDir);
     }
     printf("Data dir: %s\n", M12_AssetStatus_GetDataDir(&status));
-    if (verbose) {
-        const char* dirs[] = {"dm1", "csb", "dm2", "nexus", "theron"};
-        const char* names[] = {
-            "Dungeon Master", "Chaos Strikes Back",
-            "Dungeon Master II: The Legend of Skullkeep",
-            "Dungeon Master Nexus", "Theron's Quest"};
-        size_t gi;
-        printf("Version: " FIRESTAFF_VERSION_STRING "\n");
-        printf("\n");
-        for (gi = 0; gi < 5; ++gi) {
-            print_scan_game(&status, dirs[gi], names[gi], verbose);
+    for (size_t i = 0U; i < gameCount; ++i) {
+        print_scan_game(&status, gameIds[i], gameTitles[i], verbose);
+        if (M12_AssetStatus_GameAvailable(&status, gameIds[i])) {
+            if (!firstReady) firstReady = gameIds[i];
+            ++readyCount;
         }
-    } else {
-        printf("\n");
-        print_scan_game(&status, "dm1", "Dungeon Master", 0);
-        print_scan_game(&status, "csb", "Chaos Strikes Back", 0);
-        print_scan_game(&status, "dm2",
-                        "Dungeon Master II: The Legend of Skullkeep", 0);
-        print_scan_game(&status, "nexus", "Dungeon Master Nexus", 0);
-        print_scan_game(&status, "theron", "Theron's Quest", 0);
     }
-    printf("\nNon-essential intro/title files are optional and do not block launch.\n");
     {
         int missing = asset_scan_missing_extractor_count();
         if (missing > 0) {
             int i;
-            printf("\nExternal archive candidates skipped:\n");
+            printf("\nArchives that were skipped:\n");
             for (i = 0; i < missing; ++i) {
                 const char* archivePath =
                     asset_scan_missing_extractor_path(i);
@@ -763,6 +847,13 @@ static int run_data_scan(const char* dataDir, int verbose) {
                 }
             }
         }
+    }
+    printf("\n%zu of %zu games can be started.", readyCount, gameCount);
+    if (firstReady) {
+        printf(" For example: %s --game %s\n", program_name(path), firstReady);
+    } else {
+        printf(" Put your game files in the folder above,\n"
+               "or name another folder with --data-dir <path>.\n");
     }
     return 0;
 }
@@ -1324,8 +1415,7 @@ int main(int argc, char** argv) {
             opts.directLaunch = 1;
             continue;
         }
-        fprintf(stderr, "firestaff: unknown argument '%s'\n", a);
-        usage(stderr, argv[0], 0);
+        report_unknown_argument(argv[0], a);
         return 2;
     }
 
@@ -1434,7 +1524,7 @@ int main(int argc, char** argv) {
     }
 
     if (scanData) {
-        return run_data_scan(opts.dataDir, verbose);
+        return run_data_scan(argv[0], opts.dataDir, verbose);
     }
 
     if (theronNative) {

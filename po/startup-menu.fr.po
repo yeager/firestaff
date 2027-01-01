@@ -17,54 +17,54 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: src/engine/main_loop_m11.c:717
+#: src/engine/main_loop_m11.c:718
 msgid "NEXUS LOAD FAILED"
-msgstr "NEXUS LOAD FAILED"
+msgstr "ÉCHEC DU CHARGEMENT DE NEXUS"
 
-#: src/engine/main_loop_m11.c:719
+#: src/engine/main_loop_m11.c:720
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
-msgstr "CHECK ISO/BIN OR EXTRACTED FILES"
+msgstr "VÉRIFIEZ L’ISO/BIN OU LES FICHIERS EXTRAITS"
 
-#: src/engine/main_loop_m11.c:726
+#: src/engine/main_loop_m11.c:727
 msgid "THERON STARTUP FAILED"
-msgstr "THERON STARTUP FAILED"
+msgstr "ÉCHEC DU DÉMARRAGE DE THERON"
 
-#: src/engine/main_loop_m11.c:728
+#: src/engine/main_loop_m11.c:729
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
-msgstr "VERIFY CUE/BIN AND STARTUP DETAILS"
+msgstr "VÉRIFIEZ LE CUE/BIN ET LES DÉTAILS DE DÉMARRAGE"
 
-#: src/engine/main_loop_m11.c:746
+#: src/engine/main_loop_m11.c:747
 msgid "CSB LOAD FAILED"
-msgstr "CSB LOAD FAILED"
+msgstr "ÉCHEC DU CHARGEMENT DE CSB"
 
-#: src/engine/main_loop_m11.c:748
+#: src/engine/main_loop_m11.c:749
 msgid "CHECK GRAPHICS/DUNGEON DATA"
-msgstr "CHECK GRAPHICS/DUNGEON DATA"
+msgstr "VÉRIFIEZ GRAPHICS.DAT ET DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:751
+#: src/engine/main_loop_m11.c:752
 msgid "DUNGEON LOAD FAILED"
-msgstr "DUNGEON LOAD FAILED"
+msgstr "ÉCHEC DU CHARGEMENT DU DONJON"
 
-#: src/engine/main_loop_m11.c:753
+#: src/engine/main_loop_m11.c:754
 msgid "CHECK DUNGEON.DAT"
-msgstr "CHECK DUNGEON.DAT"
+msgstr "VÉRIFIEZ DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:756 src/engine/main_loop_m11.c:15381
-#: src/engine/main_loop_m11.c:15404 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:757 src/engine/main_loop_m11.c:15415
+#: src/engine/main_loop_m11.c:15438 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ÉCHAP RETOURNE AU MENU"
 
-#: src/engine/main_loop_m11.c:15377 src/engine/main_loop_m11.c:15400
+#: src/engine/main_loop_m11.c:15411 src/engine/main_loop_m11.c:15434
 msgid "CSB UTILITY DISK NOT READY"
-msgstr "CSB UTILITY DISK NOT READY"
+msgstr "DISQUETTE UTILITAIRE CSB INDISPONIBLE"
 
-#: src/engine/main_loop_m11.c:15379
+#: src/engine/main_loop_m11.c:15413
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
-msgstr "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
+msgstr "FICHIERS CSB FM TOWNS VÉRIFIÉS REQUIS"
 
-#: src/engine/main_loop_m11.c:15402
+#: src/engine/main_loop_m11.c:15436
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
-msgstr "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
+msgstr "ATARI R1 REQUIS : HCSB.HTC, HCSB.DAT ET MINI.DAT"
 
 #: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6684
 msgid "ACCESSIBILITY"
@@ -269,6 +269,7 @@ msgstr "TR"
 #: src/ui/menu_startup_m12.c:538 src/ui/menu_startup_m12.c:544
 #: src/ui/menu_startup_m12.c:566 src/ui/menu_startup_m12.c:569
 #: src/ui/menu_startup_m12.c:6131 src/ui/menu_startup_m12.c:6275
+#: src/ui/menu_startup_render_modern_m12.c:2576
 msgid "AUTO"
 msgstr "AUTO"
 
@@ -360,7 +361,7 @@ msgid "OFF"
 msgstr "OFF"
 
 #: src/ui/menu_startup_m12.c:548 src/ui/menu_startup_m12.c:564
-#: src/ui/menu_startup_render_modern_m12.c:2647
+#: src/ui/menu_startup_render_modern_m12.c:2620
 msgid "ON"
 msgstr "ON"
 
@@ -413,7 +414,7 @@ msgid "AVAILABLE"
 msgstr "DISPONIBLE"
 
 #: src/ui/menu_startup_m12.c:567 src/ui/menu_startup_m12.c:12076
-#: src/ui/menu_startup_m12.c:14260 src/ui/menu_startup_render_modern_m12.c:2240
+#: src/ui/menu_startup_m12.c:14260 src/ui/menu_startup_render_modern_m12.c:2239
 msgid "UNAVAILABLE"
 msgstr "INDISPONIBLE"
 
@@ -527,20 +528,17 @@ msgstr "REMASTERISÉ"
 
 #: src/ui/menu_startup_m12.c:932 src/ui/menu_startup_m12.c:953
 #: src/ui/menu_startup_m12.c:11491 src/ui/menu_startup_m12.c:11934
-#: src/ui/menu_startup_render_modern_m12.c:1622
-#: src/ui/menu_startup_render_modern_m12.c:2911
+#: src/ui/menu_startup_render_modern_m12.c:2932
 msgid "DUNGEON MASTER"
 msgstr "DUNGEON MASTER"
 
 #: src/ui/menu_startup_m12.c:933 src/ui/menu_startup_m12.c:963
 #: src/ui/menu_startup_m12.c:11493 src/ui/menu_startup_m12.c:11948
-#: src/ui/menu_startup_render_modern_m12.c:1624
-#: src/ui/menu_startup_render_modern_m12.c:2914
+#: src/ui/menu_startup_render_modern_m12.c:2935
 msgid "CHAOS STRIKES BACK"
 msgstr "CHAOS STRIKES BACK"
 
 #: src/ui/menu_startup_m12.c:934 src/ui/menu_startup_m12.c:973
-#: src/ui/menu_startup_render_modern_m12.c:1626
 msgid "DUNGEON MASTER II"
 msgstr "DUNGEON MASTER II"
 
@@ -554,21 +552,23 @@ msgstr "THERON'S QUEST"
 
 #: src/ui/menu_startup_m12.c:938
 msgid "CSB UTILITY DISK (FM TOWNS)"
-msgstr "DISQUE UTILITAIRE CSB (FM VILLES)"
+msgstr "DISQUETTE UTILITAIRE CSB (FM TOWNS)"
 
 #: src/ui/menu_startup_m12.c:939
 msgid "CSB UTILITY DISK — HINT ORACLE"
-msgstr "DISQUE UTILITAIRE CSB — ASTUCE ORACLE"
+msgstr "DISQUETTE UTILITAIRE CSB — ORACLE D’INDICES"
 
 #: src/ui/menu_startup_m12.c:940 src/ui/menu_startup_m12.c:13032
-#: src/ui/menu_startup_m12.c:13035 src/ui/menu_startup_render_modern_m12.c:1996
-#: src/ui/menu_startup_render_modern_m12.c:2297
+#: src/ui/menu_startup_m12.c:13035 src/ui/menu_startup_render_modern_m12.c:2018
+#: src/ui/menu_startup_render_modern_m12.c:2286
 msgid "MUSEUM OF LORE"
 msgstr "MUSÉE DES LÉGENDES"
 
 #: src/ui/menu_startup_m12.c:941 src/ui/menu_startup_m12.c:9782
 #: src/ui/menu_startup_m12.c:11687 src/ui/menu_startup_m12.c:13067
 #: src/ui/menu_startup_m12.c:13070 src/ui/menu_startup_m12.c:13217
+#: src/ui/menu_startup_render_modern_m12.c:1668
+#: src/ui/menu_startup_render_modern_m12.c:2132
 msgid "SETTINGS"
 msgstr "PARAMÈTRES"
 
@@ -921,7 +921,7 @@ msgstr "STATUT"
 msgid "LAUNCHER DESTINATIONS"
 msgstr "DESTINATIONS DU LANCEUR"
 
-#: src/ui/menu_startup_m12.c:1208
+#: src/ui/menu_startup_m12.c:1208 src/ui/menu_startup_render_modern_m12.c:1832
 msgid "DATA DIR"
 msgstr "RÉPERTOIRE DE DONNÉES"
 
@@ -934,7 +934,7 @@ msgid "PERSISTED OPTIONS"
 msgstr "OPTIONS PERSISTANTES"
 
 #: src/ui/menu_startup_m12.c:1211 src/ui/menu_startup_m12.c:12049
-#: src/ui/menu_startup_m12.c:14272
+#: src/ui/menu_startup_m12.c:14272 src/ui/menu_startup_render_modern_m12.c:1087
 msgid "LANGUAGE"
 msgstr "LANGUE"
 
@@ -979,7 +979,9 @@ msgstr "ÉCHAFAUDAGE VALIDATEUR UNIQUEMENT"
 msgid "ADD VERIFIED RETAIL HASHES"
 msgstr "AJOUTER HASHES COMMERCE VÉRIFIÉS"
 
-#: src/ui/menu_startup_m12.c:1223
+#: src/ui/menu_startup_m12.c:1223 src/ui/menu_startup_render_modern_m12.c:1702
+#: src/ui/menu_startup_render_modern_m12.c:1708
+#: src/ui/menu_startup_render_modern_m12.c:2413
 msgid "GAME DATA NOT FOUND"
 msgstr "DONNÉES DE JEU INTROUVABLES"
 
@@ -1215,6 +1217,7 @@ msgid "CHECK QUICK RESUME SAVE"
 msgstr "VÉRIFIER REPRISE RAPIDE ENREGISTRER"
 
 #: src/ui/menu_startup_m12.c:3312 src/ui/menu_startup_m12.c:14562
+#: src/ui/menu_startup_render_modern_m12.c:2703
 msgid "NO SAVES FOUND"
 msgstr "AUCUNE SAUVEGARDE TROUVÉE"
 
@@ -1308,7 +1311,7 @@ msgstr "PRÊT"
 msgid "BACKEND PENDING"
 msgstr "BACK-END EN ATTENTE"
 
-#: src/ui/menu_startup_m12.c:6388
+#: src/ui/menu_startup_m12.c:6388 src/ui/menu_startup_render_modern_m12.c:2628
 msgid "SET"
 msgstr "DÉFINIR"
 
@@ -1457,6 +1460,7 @@ msgid "RETROACHIEVEMENTS SERVER"
 msgstr "SERVEUR DE RÉTROACHUTES"
 
 #: src/ui/menu_startup_m12.c:6546 src/ui/menu_startup_m12.c:14517
+#: src/ui/menu_startup_render_modern_m12.c:2669
 msgid "SAVE BROWSER"
 msgstr "ENREGISTRER LE NAVIGATEUR"
 
@@ -1775,13 +1779,13 @@ msgstr "Échap retour  |  Haut/Bas naviguer  |  Entrée ouvrir"
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr "< > changer d'onglet   Haut/Bas naviguer   Entrée modifier"
 
-#: src/ui/menu_startup_m12.c:12337 src/ui/menu_startup_render_modern_m12.c:2450
+#: src/ui/menu_startup_m12.c:12337 src/ui/menu_startup_render_modern_m12.c:2421
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr "AUCUNE PLATEFORME NATIVE PRISE EN CHARGE"
 
 #: src/ui/menu_startup_m12.c:12338
 msgid "ESC BACK"
-msgstr "ESC BACK"
+msgstr "ÉCHAP RETOUR"
 
 #: src/ui/menu_startup_m12.c:12361 src/ui/menu_startup_m12.c:14197
 msgid "V2.1 UPSCALED"
@@ -1793,7 +1797,7 @@ msgstr "OPTIONS DE JEU"
 
 #: src/ui/menu_startup_m12.c:14225
 msgid "ARCHITECTURE"
-msgstr "ARCHITECTURE"
+msgstr "PLATEFORME"
 
 #: src/ui/menu_startup_m12.c:14238
 msgid "VERSION"
@@ -1875,112 +1879,277 @@ msgstr "V2.2 ARTPACK SÉLECTIONNÉ"
 msgid "V2.2 ARTPACK REJECTED"
 msgstr "V2.2 ARTPACK REJETÉ"
 
-#: src/ui/menu_startup_render_modern_m12.c:1456
-msgid "COMING SOON"
-msgstr "BIENTÔT DISPONIBLE"
+#: src/ui/menu_startup_render_modern_m12.c:1165
+msgid "Four champions, one dungeon, and Lord Chaos at the bottom."
+msgstr "Quatre champions, un donjon, et Lord Chaos tout au fond."
 
-#: src/ui/menu_startup_render_modern_m12.c:1566
-#: src/ui/menu_startup_render_modern_m12.c:2755
-msgid "FIRESTAFF"
-msgstr "PROJET FIRESTAFF"
+#: src/ui/menu_startup_render_modern_m12.c:1168
+msgid "Lord Chaos returns with a harder dungeon for seasoned champions."
+msgstr "Lord Chaos revient avec un donjon plus dur pour champions aguerris."
 
-#: src/ui/menu_startup_render_modern_m12.c:1586
+#: src/ui/menu_startup_render_modern_m12.c:1171
+msgid "Skullkeep adds open country, shops and changing weather."
+msgstr "Skullkeep ajoute des extérieurs, des boutiques et une météo changeante."
+
+#: src/ui/menu_startup_render_modern_m12.c:1174
+msgid "Dungeon Master in full 3D, made for the Sega Saturn."
+msgstr "Dungeon Master tout en 3D, conçu pour la Sega Saturn."
+
+#: src/ui/menu_startup_render_modern_m12.c:1177
+msgid "Theron's quest through seven dungeons, made for the PC Engine CD."
+msgstr "La quête de Theron dans sept donjons, conçue pour la PC Engine CD."
+
+#: src/ui/menu_startup_render_modern_m12.c:1523
+msgid "CAPTURE LOCKED"
+msgstr "IMAGE MANQUANTE"
+
+#: src/ui/menu_startup_render_modern_m12.c:1671
 msgid "DISPLAY  CONTROLS  AUDIO"
-msgstr "AFFICHAGE COMMANDES AUDIO"
+msgstr "AFFICHAGE  COMMANDES  SON"
 
-#: src/ui/menu_startup_render_modern_m12.c:1592
+#: src/ui/menu_startup_render_modern_m12.c:1678
 msgid "THANKS TO CHRISTOPHE FONTANEL"
 msgstr "MERCI À CHRISTOPHE FONTANEL"
 
-#: src/ui/menu_startup_render_modern_m12.c:1595
+#: src/ui/menu_startup_render_modern_m12.c:1681
 msgid "AND THE PRESERVATION PROJECTS"
 msgstr "ET LES PROJETS DE PRÉSERVATION"
 
-#: src/ui/menu_startup_render_modern_m12.c:1598
+#: src/ui/menu_startup_render_modern_m12.c:1683
 msgid "DANIEL NYLANDER"
 msgstr "DANIEL NYLANDER"
 
-#: src/ui/menu_startup_render_modern_m12.c:1613
-msgid "OPEN FIRESTAFF SETTINGS AND CREDITS"
-msgstr "PARAMÈTRES ET CRÉDITS DE POMPIER OUVERTS"
-
-#: src/ui/menu_startup_render_modern_m12.c:1628
-msgid "CREDITS AND ARCHIVE"
-msgstr "CRÉDITS ET ARCHIVES"
-
-#: src/ui/menu_startup_render_modern_m12.c:1630
-msgid "5 SECTIONS"
-msgstr "5 SECTIONS"
-
-#: src/ui/menu_startup_render_modern_m12.c:1633
-msgid "PRESS ENTER TO OPEN THE LORE MUSEUM"
-msgstr "APPUYEZ SUR ENTRÉE POUR OUVRIR LE MUSÉE DU LORE"
-
-#: src/ui/menu_startup_render_modern_m12.c:1644
+#: src/ui/menu_startup_render_modern_m12.c:1734
 msgid "Browse the CSB hint oracle"
-msgstr "Browse the CSB hint oracle"
+msgstr "Consulter l’oracle d’indices de CSB"
 
-#: src/ui/menu_startup_render_modern_m12.c:1648
+#: src/ui/menu_startup_render_modern_m12.c:1735
+msgid "Open the FM Towns utility disk"
+msgstr "Ouvrir la disquette utilitaire FM Towns"
+
+#: src/ui/menu_startup_render_modern_m12.c:1736
 msgid "Search hints and puzzle clues"
-msgstr "Search hints and puzzle clues"
+msgstr "Chercher des indices et des solutions"
 
-#: src/ui/menu_startup_render_modern_m12.c:1652
-msgid "CSB REFERENCE"
-msgstr "CSB REFERENCE"
+#: src/ui/menu_startup_render_modern_m12.c:1737
+msgid "Manage CSB utility disk data"
+msgstr "Gérer les données de la disquette utilitaire CSB"
 
-#: src/ui/menu_startup_render_modern_m12.c:1758
+#: src/ui/menu_startup_render_modern_m12.c:1766
 msgid "< BACK"
 msgstr "< RETOUR"
 
-#: src/ui/menu_startup_render_modern_m12.c:2013
+#: src/ui/menu_startup_render_modern_m12.c:1833
+#: src/ui/menu_startup_render_modern_m12.c:2628
+msgid "NONE"
+msgstr "AUCUN"
+
+#: src/ui/menu_startup_render_modern_m12.c:2023
 msgid "CONTINUE"
-msgstr "CONTINUE"
+msgstr "CONTINUER"
 
-#: src/ui/menu_startup_render_modern_m12.c:2137
+#: src/ui/menu_startup_render_modern_m12.c:2134
 msgid "CHANGES ARE PERSISTED IMMEDIATELY"
-msgstr "CHANGES ARE PERSISTED IMMEDIATELY"
+msgstr "LES CHANGEMENTS SONT ENREGISTRÉS AUSSITÔT"
 
-#: src/ui/menu_startup_render_modern_m12.c:2216
+#: src/ui/menu_startup_render_modern_m12.c:2215
 msgid "EXTRAS"
 msgstr "EXTRAS"
 
-#: src/ui/menu_startup_render_modern_m12.c:2218
+#: src/ui/menu_startup_render_modern_m12.c:2217
 msgid "EXPLORE FIRESTAFF"
-msgstr "EXPLORE FIRESTAFF"
+msgstr "DÉCOUVRIR FIRESTAFF"
 
-#: src/ui/menu_startup_render_modern_m12.c:2304
+#: src/ui/menu_startup_render_modern_m12.c:2288
 msgid "PRESERVATION NOTES, SERIES LORE, AND PROJECT CREDITS"
 msgstr "NOTES DE PRÉSERVATION, SAVOIR-FAIRE DE LA SÉRIE ET CRÉDITS DU PROJET"
 
-#: src/ui/menu_startup_render_modern_m12.c:2317
+#: src/ui/menu_startup_render_modern_m12.c:2300
 msgid "ARCHIVE SECTIONS"
 msgstr "SECTIONS DES ARCHIVES"
 
-#: src/ui/menu_startup_render_modern_m12.c:2340
+#: src/ui/menu_startup_render_modern_m12.c:2324
 #, c-format
 msgid "PAGE %d/%d"
 msgstr "PAGES %d/%d"
 
-#: src/ui/menu_startup_render_modern_m12.c:2434
+#: src/ui/menu_startup_render_modern_m12.c:2404
 msgid "CHOOSE PLATFORM"
 msgstr "CHOISIR LA PLATEFORME"
 
-#: src/ui/menu_startup_render_modern_m12.c:2459
+#: src/ui/menu_startup_render_modern_m12.c:2413
+msgid "GAME DATA VERIFIED"
+msgstr "DONNÉES DU JEU VÉRIFIÉES"
+
+#: src/ui/menu_startup_render_modern_m12.c:2414
+msgid "CANNOT START"
+msgstr "NE PEUT PAS DÉMARRER"
+
+#: src/ui/menu_startup_render_modern_m12.c:2414
+msgid "SELECT TO CONTINUE"
+msgstr "CHOISIR POUR CONTINUER"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "FINE-TUNE SETTINGS"
+msgstr "AFFINER LES RÉGLAGES"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "V1 PRESERVATION"
+msgstr "COMME L’ORIGINAL"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "V2.X IMPROVEMENTS"
+msgstr "AMÉLIORATIONS MODERNES"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "OPEN DETAILED OPTIONS"
+msgstr "OUVRIR LES OPTIONS DÉTAILLÉES"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "START WITH MODERN PRESET"
+msgstr "DÉMARRER EN MODE MODERNE"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "START WITH ORIGINAL RULES"
+msgstr "DÉMARRER AVEC LES RÈGLES D’ORIGINE"
+
+#: src/ui/menu_startup_render_modern_m12.c:2430
 msgid "CHOOSE PRESENTATION"
 msgstr "CHOISIR LA PRÉSENTATION"
 
-#: src/ui/menu_startup_render_modern_m12.c:2703
+#: src/ui/menu_startup_render_modern_m12.c:2555
+msgid "SOURCE-FAITHFUL RULES"
+msgstr "RÈGLES D’ORIGINE"
+
+#: src/ui/menu_startup_render_modern_m12.c:2556
+msgid "LOCKED DISPLAY PARITY"
+msgstr "AFFICHAGE D’ORIGINE"
+
+#: src/ui/menu_startup_render_modern_m12.c:2560
+msgid "ENHANCED GRAPHICS"
+msgstr "GRAPHISMES AMÉLIORÉS"
+
+#: src/ui/menu_startup_render_modern_m12.c:2561
+msgid "ADJUSTABLE DISPLAY"
+msgstr "AFFICHAGE RÉGLABLE"
+
+#: src/ui/menu_startup_render_modern_m12.c:2589
+msgid "SPEED HOTKEYS"
+msgstr "RACCOURCIS DE VITESSE"
+
+#: src/ui/menu_startup_render_modern_m12.c:2595
+msgid "ASPECT"
+msgstr "FORMAT D’IMAGE"
+
+#: src/ui/menu_startup_render_modern_m12.c:2601
+msgid "WINDOW"
+msgstr "FENÊTRE"
+
+#: src/ui/menu_startup_render_modern_m12.c:2623
+msgid "AMBIENT"
+msgstr "AMBIANCE"
+
+#: src/ui/menu_startup_render_modern_m12.c:2625
+msgid "STREAMER"
+msgstr "MODE STREAMER"
+
+#: src/ui/menu_startup_render_modern_m12.c:2633
+msgid "MISSING"
+msgstr "MANQUANT"
+
+#: src/ui/menu_startup_render_modern_m12.c:2633
+msgid "VERIFIED"
+msgstr "VÉRIFIÉ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2636
+msgid "DEFAULT"
+msgstr "PAR DÉFAUT"
+
+#: src/ui/menu_startup_render_modern_m12.c:2638
+msgid "MUTED"
+msgstr "MUET"
+
+#: src/ui/menu_startup_render_modern_m12.c:2657
 msgid "LAUNCH >"
 msgstr "LANCER >"
 
-#: src/ui/menu_startup_render_modern_m12.c:2772
-#: src/ui/menu_startup_render_modern_m12.c:2897
+#: src/ui/menu_startup_render_modern_m12.c:2718
+msgid "CHANGELOG"
+msgstr "JOURNAL DES MODIFICATIONS"
+
+#: src/ui/menu_startup_render_modern_m12.c:2776
+msgid "FIRESTAFF"
+msgstr "PROJET FIRESTAFF"
+
+#: src/ui/menu_startup_render_modern_m12.c:2793
+#: src/ui/menu_startup_render_modern_m12.c:2918
+#: src/ui/menu_startup_render_modern_m12.c:3054
 msgid "OK"
 msgstr "OK"
 
-#: src/ui/menu_startup_render_modern_m12.c:2837
+#: src/ui/menu_startup_render_modern_m12.c:2858
+#: src/ui/menu_startup_render_modern_m12.c:3055
 msgid "CANCEL"
 msgstr "ANNULER"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3043
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3049
+#: src/ui/menu_startup_render_modern_m12.c:3052
+msgid "MOVE"
+msgstr "DÉPLACER"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+msgid "QUIT"
+msgstr "QUITTER"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3050
+msgid "SELECT"
+msgstr "CHOISIR"
+
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3044
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3050
+#: src/ui/menu_startup_render_modern_m12.c:3053
+msgid "BACK"
+msgstr "RETOUR"
+
+#: src/ui/menu_startup_render_modern_m12.c:3043
+msgid "SWITCH TAB"
+msgstr "CHANGER D’ONGLET"
+
+#: src/ui/menu_startup_render_modern_m12.c:3044
+#: src/ui/menu_startup_render_modern_m12.c:3049
+msgid "CHANGE"
+msgstr "MODIFIER"
+
+#: src/ui/menu_startup_render_modern_m12.c:3052
+msgid "TURN PAGE"
+msgstr "TOURNER LA PAGE"
+
+#~ msgid "COMING SOON"
+#~ msgstr "BIENTÔT DISPONIBLE"
+
+#~ msgid "OPEN FIRESTAFF SETTINGS AND CREDITS"
+#~ msgstr "PARAMÈTRES ET CRÉDITS DE POMPIER OUVERTS"
+
+#~ msgid "CREDITS AND ARCHIVE"
+#~ msgstr "CRÉDITS ET ARCHIVES"
+
+#~ msgid "5 SECTIONS"
+#~ msgstr "5 SECTIONS"
+
+#~ msgid "PRESS ENTER TO OPEN THE LORE MUSEUM"
+#~ msgstr "APPUYEZ SUR ENTRÉE POUR OUVRIR LE MUSÉE DU LORE"
+
+#~ msgid "CSB REFERENCE"
+#~ msgstr "CSB REFERENCE"
 
 #~ msgid "NO DM1 SAVES FOUND"
 #~ msgstr "AUCUNE SAUVEGARDE DM1 TROUVÉE"
@@ -1993,9 +2162,6 @@ msgstr "ANNULER"
 
 #~ msgid "PLAY"
 #~ msgstr "JOUER"
-
-#~ msgid "QUIT"
-#~ msgstr "QUITTER"
 
 #~ msgid "MATERIALIZING LAUNCH CACHE"
 #~ msgstr "MATÉRIALISER LE CACHE DE LANCEMENT"

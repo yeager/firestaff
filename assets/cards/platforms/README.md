@@ -14,5 +14,6 @@ The cells are ordered left-to-right, top-to-bottom:
 5. Sega Saturn
 6. PC Engine / TurboGrafx-16
 
-These images decorate platform selection only. They do not contain, replace, or
+These images decorate platform selection. The launcher cards of Dungeon Master
+Nexus and Theron's Quest show theirs too. They do not contain, replace, or
 derive from any game data.

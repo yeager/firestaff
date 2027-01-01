@@ -145,6 +145,14 @@ def document() -> dict[str, object]:
                 comment="Network weights for the REAL-ESRGAN scaling filter in DM1 and CSB V2.1.",
             ),
             package(
+                "SPDXRef-Package-Alegreya",
+                "Alegreya Sans and Alegreya SC",
+                "NOASSERTION",
+                "OFL-1.1",
+                "https://github.com/google/fonts",
+                comment="Launcher typefaces, cut down to Latin and Cyrillic and embedded in the program.",
+            ),
+            package(
                 "SPDXRef-Package-Python",
                 "Python",
                 "NOASSERTION",
@@ -172,6 +180,7 @@ def document() -> dict[str, object]:
         "relationships": [
             {"spdxElementId": firestaff, "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-miniz"},
             {"spdxElementId": firestaff, "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-Real-ESRGAN"},
+            {"spdxElementId": firestaff, "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-Alegreya"},
             {"spdxElementId": firestaff, "relationshipType": "DYNAMIC_LINK", "relatedSpdxElement": "SPDXRef-Package-SDL"},
             {"spdxElementId": firestaff, "relationshipType": "DYNAMIC_LINK", "relatedSpdxElement": "SPDXRef-Package-SDL3_ttf"},
             {"spdxElementId": firestaff, "relationshipType": "STATIC_LINK", "relatedSpdxElement": "SPDXRef-Package-libxmp-lite"},

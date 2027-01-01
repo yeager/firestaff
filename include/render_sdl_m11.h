@@ -302,6 +302,9 @@ unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight);
 int  M11_Render_PresentRGBA(const unsigned char* rgba,
                             int logicalWidth,
                             int logicalHeight);
+/* The same for the launcher's pages, always scaled smoothly. */
+int  M11_Render_PresentLauncherRGBA(const unsigned char* rgba,
+                                    int logicalWidth, int logicalHeight);
 
 /* Zero means SDR. SDL may change the display's headroom at runtime. */
 float M11_Render_CsbHdrHeadroom(void);

@@ -17,54 +17,54 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
 
-#: src/engine/main_loop_m11.c:717
+#: src/engine/main_loop_m11.c:718
 msgid "NEXUS LOAD FAILED"
-msgstr "NEXUS LOAD FAILED"
+msgstr "NEXUS SE NEPODAŘILO NAČÍST"
 
-#: src/engine/main_loop_m11.c:719
+#: src/engine/main_loop_m11.c:720
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
-msgstr "CHECK ISO/BIN OR EXTRACTED FILES"
+msgstr "ZKONTROLUJTE ISO/BIN NEBO ROZBALENÉ SOUBORY"
 
-#: src/engine/main_loop_m11.c:726
+#: src/engine/main_loop_m11.c:727
 msgid "THERON STARTUP FAILED"
-msgstr "THERON STARTUP FAILED"
+msgstr "THERON SE NEPODAŘILO SPUSTIT"
 
-#: src/engine/main_loop_m11.c:728
+#: src/engine/main_loop_m11.c:729
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
-msgstr "VERIFY CUE/BIN AND STARTUP DETAILS"
+msgstr "ZKONTROLUJTE CUE/BIN A ÚDAJE O SPUŠTĚNÍ"
 
-#: src/engine/main_loop_m11.c:746
+#: src/engine/main_loop_m11.c:747
 msgid "CSB LOAD FAILED"
-msgstr "CSB LOAD FAILED"
+msgstr "CSB SE NEPODAŘILO NAČÍST"
 
-#: src/engine/main_loop_m11.c:748
+#: src/engine/main_loop_m11.c:749
 msgid "CHECK GRAPHICS/DUNGEON DATA"
-msgstr "CHECK GRAPHICS/DUNGEON DATA"
+msgstr "ZKONTROLUJTE GRAPHICS.DAT A DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:751
+#: src/engine/main_loop_m11.c:752
 msgid "DUNGEON LOAD FAILED"
-msgstr "DUNGEON LOAD FAILED"
+msgstr "PODZEMÍ SE NEPODAŘILO NAČÍST"
 
-#: src/engine/main_loop_m11.c:753
+#: src/engine/main_loop_m11.c:754
 msgid "CHECK DUNGEON.DAT"
-msgstr "CHECK DUNGEON.DAT"
+msgstr "ZKONTROLUJTE DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:756 src/engine/main_loop_m11.c:15381
-#: src/engine/main_loop_m11.c:15404 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:757 src/engine/main_loop_m11.c:15415
+#: src/engine/main_loop_m11.c:15438 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
-#: src/engine/main_loop_m11.c:15377 src/engine/main_loop_m11.c:15400
+#: src/engine/main_loop_m11.c:15411 src/engine/main_loop_m11.c:15434
 msgid "CSB UTILITY DISK NOT READY"
-msgstr "CSB UTILITY DISK NOT READY"
+msgstr "DISK NÁSTROJŮ CSB NENÍ PŘIPRAVEN"
 
-#: src/engine/main_loop_m11.c:15379
+#: src/engine/main_loop_m11.c:15413
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
-msgstr "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
+msgstr "JSOU POTŘEBA OVĚŘENÉ SOUBORY CSB PRO FM TOWNS"
 
-#: src/engine/main_loop_m11.c:15402
+#: src/engine/main_loop_m11.c:15436
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
-msgstr "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
+msgstr "POTŘEBA ATARI R1: HCSB.HTC, HCSB.DAT A MINI.DAT"
 
 #: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6684
 msgid "ACCESSIBILITY"
@@ -269,6 +269,7 @@ msgstr "TR"
 #: src/ui/menu_startup_m12.c:538 src/ui/menu_startup_m12.c:544
 #: src/ui/menu_startup_m12.c:566 src/ui/menu_startup_m12.c:569
 #: src/ui/menu_startup_m12.c:6131 src/ui/menu_startup_m12.c:6275
+#: src/ui/menu_startup_render_modern_m12.c:2576
 msgid "AUTO"
 msgstr "AUTO"
 
@@ -357,16 +358,16 @@ msgstr "РУССКИЙ"
 #: src/ui/menu_startup_m12.c:573 src/ui/menu_startup_m12.c:574
 #: src/ui/menu_startup_m12.c:6261 src/ui/menu_startup_m12.c:6366
 msgid "OFF"
-msgstr "OFF"
+msgstr "VYPNUTO"
 
 #: src/ui/menu_startup_m12.c:548 src/ui/menu_startup_m12.c:564
-#: src/ui/menu_startup_render_modern_m12.c:2647
+#: src/ui/menu_startup_render_modern_m12.c:2620
 msgid "ON"
-msgstr "ON"
+msgstr "ZAPNUTO"
 
 #: src/ui/menu_startup_m12.c:549
 msgid "FASTER"
-msgstr "FASTER"
+msgstr "RYCHLEJŠÍ"
 
 #: src/ui/menu_startup_m12.c:549
 msgid "NORMAL"
@@ -374,7 +375,7 @@ msgstr "NORMAL"
 
 #: src/ui/menu_startup_m12.c:549
 msgid "SLOWER"
-msgstr "SLOWER"
+msgstr "POMALEJŠÍ"
 
 #: src/ui/menu_startup_m12.c:555
 msgid "FIT"
@@ -410,12 +411,12 @@ msgstr "VULKAN"
 
 #: src/ui/menu_startup_m12.c:567
 msgid "AVAILABLE"
-msgstr "AVAILABLE"
+msgstr "DOSTUPNÉ"
 
 #: src/ui/menu_startup_m12.c:567 src/ui/menu_startup_m12.c:12076
-#: src/ui/menu_startup_m12.c:14260 src/ui/menu_startup_render_modern_m12.c:2240
+#: src/ui/menu_startup_m12.c:14260 src/ui/menu_startup_render_modern_m12.c:2239
 msgid "UNAVAILABLE"
-msgstr "UNAVAILABLE"
+msgstr "NEDOSTUPNÉ"
 
 #: src/ui/menu_startup_m12.c:568
 msgid "EXPANDED"
@@ -527,20 +528,17 @@ msgstr "REMASTROVANÉ"
 
 #: src/ui/menu_startup_m12.c:932 src/ui/menu_startup_m12.c:953
 #: src/ui/menu_startup_m12.c:11491 src/ui/menu_startup_m12.c:11934
-#: src/ui/menu_startup_render_modern_m12.c:1622
-#: src/ui/menu_startup_render_modern_m12.c:2911
+#: src/ui/menu_startup_render_modern_m12.c:2932
 msgid "DUNGEON MASTER"
 msgstr "DUNGEON MASTER"
 
 #: src/ui/menu_startup_m12.c:933 src/ui/menu_startup_m12.c:963
 #: src/ui/menu_startup_m12.c:11493 src/ui/menu_startup_m12.c:11948
-#: src/ui/menu_startup_render_modern_m12.c:1624
-#: src/ui/menu_startup_render_modern_m12.c:2914
+#: src/ui/menu_startup_render_modern_m12.c:2935
 msgid "CHAOS STRIKES BACK"
 msgstr "CHAOS STRIKES BACK"
 
 #: src/ui/menu_startup_m12.c:934 src/ui/menu_startup_m12.c:973
-#: src/ui/menu_startup_render_modern_m12.c:1626
 msgid "DUNGEON MASTER II"
 msgstr "DUNGEON MASTER II"
 
@@ -554,23 +552,25 @@ msgstr "THERON'S QUEST"
 
 #: src/ui/menu_startup_m12.c:938
 msgid "CSB UTILITY DISK (FM TOWNS)"
-msgstr "CSB UTILITY DISK (FM TOWNS)"
+msgstr "DISK NÁSTROJŮ CSB (FM TOWNS)"
 
 #: src/ui/menu_startup_m12.c:939
 msgid "CSB UTILITY DISK — HINT ORACLE"
-msgstr "CSB UTILITY DISK — TIP ORACLE"
+msgstr "DISK NÁSTROJŮ CSB — VĚŠTÍRNA RAD"
 
 #: src/ui/menu_startup_m12.c:940 src/ui/menu_startup_m12.c:13032
-#: src/ui/menu_startup_m12.c:13035 src/ui/menu_startup_render_modern_m12.c:1996
-#: src/ui/menu_startup_render_modern_m12.c:2297
+#: src/ui/menu_startup_m12.c:13035 src/ui/menu_startup_render_modern_m12.c:2018
+#: src/ui/menu_startup_render_modern_m12.c:2286
 msgid "MUSEUM OF LORE"
 msgstr "MUZEUM LEGEND"
 
 #: src/ui/menu_startup_m12.c:941 src/ui/menu_startup_m12.c:9782
 #: src/ui/menu_startup_m12.c:11687 src/ui/menu_startup_m12.c:13067
 #: src/ui/menu_startup_m12.c:13070 src/ui/menu_startup_m12.c:13217
+#: src/ui/menu_startup_render_modern_m12.c:1668
+#: src/ui/menu_startup_render_modern_m12.c:2132
 msgid "SETTINGS"
-msgstr "SETTINGS"
+msgstr "NASTAVENÍ"
 
 #: src/ui/menu_startup_m12.c:954
 msgid "THE ORIGINAL DUNGEON CRAWL"
@@ -895,7 +895,7 @@ msgstr "VELKÁ DATA NEZAŘAZOVAT, DOKUD NEBUDOU LICENCOVÁNA"
 
 #: src/ui/menu_startup_m12.c:1070
 msgid "FULLSCREEN"
-msgstr "FULLSCREEN"
+msgstr "CELÁ OBRAZOVKA"
 
 #: src/ui/menu_startup_m12.c:1070
 msgid "MAXIMIZED"
@@ -903,7 +903,7 @@ msgstr "MAXIMALIZOVANÉ"
 
 #: src/ui/menu_startup_m12.c:1070
 msgid "WINDOWED"
-msgstr "WINDOWED"
+msgstr "V OKNĚ"
 
 #: src/ui/menu_startup_m12.c:1203
 msgid "FRONTEND PREVIEW"
@@ -921,9 +921,9 @@ msgstr "STATUS"
 msgid "LAUNCHER DESTINATIONS"
 msgstr "LAUNCHER DESTINATIONS"
 
-#: src/ui/menu_startup_m12.c:1208
+#: src/ui/menu_startup_m12.c:1208 src/ui/menu_startup_render_modern_m12.c:1832
 msgid "DATA DIR"
-msgstr "DATA DIR"
+msgstr "SLOŽKA DAT"
 
 #: src/ui/menu_startup_m12.c:1209
 msgid "UP/DOWN MOVE   ENTER OPEN   ESC EXIT"
@@ -934,9 +934,9 @@ msgid "PERSISTED OPTIONS"
 msgstr "PERSISTED OPTIONS"
 
 #: src/ui/menu_startup_m12.c:1211 src/ui/menu_startup_m12.c:12049
-#: src/ui/menu_startup_m12.c:14272
+#: src/ui/menu_startup_m12.c:14272 src/ui/menu_startup_render_modern_m12.c:1087
 msgid "LANGUAGE"
-msgstr "LANGUAGE"
+msgstr "JAZYK"
 
 #: src/ui/menu_startup_m12.c:1212
 msgid "GRAPHICS MODE"
@@ -979,9 +979,11 @@ msgstr "VALIDATOR SCAFFOLD ONLY"
 msgid "ADD VERIFIED RETAIL HASHES"
 msgstr "ADD VERIFIED RETAIL HASHES"
 
-#: src/ui/menu_startup_m12.c:1223
+#: src/ui/menu_startup_m12.c:1223 src/ui/menu_startup_render_modern_m12.c:1702
+#: src/ui/menu_startup_render_modern_m12.c:1708
+#: src/ui/menu_startup_render_modern_m12.c:2413
 msgid "GAME DATA NOT FOUND"
-msgstr "GAME DATA NOT FOUND"
+msgstr "HERNÍ DATA NENALEZENA"
 
 #: src/ui/menu_startup_m12.c:1224
 msgid "CHECK FIRESTAFF DATA DIR"
@@ -1215,6 +1217,7 @@ msgid "CHECK QUICK RESUME SAVE"
 msgstr "ZKONTROLUJTE RYCHLÉ OBNOVENÍ ULOŽIT"
 
 #: src/ui/menu_startup_m12.c:3312 src/ui/menu_startup_m12.c:14562
+#: src/ui/menu_startup_render_modern_m12.c:2703
 msgid "NO SAVES FOUND"
 msgstr "NEBYLA NALEZENA ŽÁDNÁ HERNÍ DATA"
 
@@ -1252,7 +1255,7 @@ msgstr "LAUNCHER SE PO VÝBĚRU ZNOVU SKENUJE"
 
 #: src/ui/menu_startup_m12.c:3661 src/ui/menu_startup_m12.c:6556
 msgid "CUSTOM MUSIC"
-msgstr "VLASTNÍ"
+msgstr "VLASTNÍ HUDBA"
 
 #: src/ui/menu_startup_m12.c:3666 src/ui/menu_startup_m12.c:3675
 #: src/ui/menu_startup_m12.c:14797 src/ui/menu_startup_m12.c:14802
@@ -1308,7 +1311,7 @@ msgstr "PŘIPRAVEN"
 msgid "BACKEND PENDING"
 msgstr "ČEKÁ SE BACKEND"
 
-#: src/ui/menu_startup_m12.c:6388
+#: src/ui/menu_startup_m12.c:6388 src/ui/menu_startup_render_modern_m12.c:2628
 msgid "SET"
 msgstr "ROZTÁHNOUT"
 
@@ -1318,11 +1321,11 @@ msgstr "NASTAVENÍ"
 
 #: src/ui/menu_startup_m12.c:6510
 msgid "SCALE"
-msgstr "SCALE"
+msgstr "MĚŘÍTKO"
 
 #: src/ui/menu_startup_m12.c:6511 src/ui/menu_startup_m12.c:14320
 msgid "ASPECT RATIO"
-msgstr "ASPECT RATIO"
+msgstr "POMĚR STRAN"
 
 #: src/ui/menu_startup_m12.c:6512
 msgid "PIXEL SNAP"
@@ -1430,7 +1433,7 @@ msgstr "POZADÍ"
 
 #: src/ui/menu_startup_m12.c:6539
 msgid "QUICK RESUME"
-msgstr "RYCHLÉ OBNOVENÍ"
+msgstr "RYCHLÉ POKRAČOVÁNÍ"
 
 #: src/ui/menu_startup_m12.c:6540
 msgid "V2.2 ARTPACK"
@@ -1457,6 +1460,7 @@ msgid "RETROACHIEVEMENTS SERVER"
 msgstr "SERVER PRO RETROACHIEVEMENTS"
 
 #: src/ui/menu_startup_m12.c:6546 src/ui/menu_startup_m12.c:14517
+#: src/ui/menu_startup_render_modern_m12.c:2669
 msgid "SAVE BROWSER"
 msgstr "ULOŽIT PROHLÍŽEČ"
 
@@ -1466,11 +1470,11 @@ msgstr "ČASOVAČ SEKCE"
 
 #: src/ui/menu_startup_m12.c:6548
 msgid "MINIMAP"
-msgstr "MINIMÁLNÍ"
+msgstr "MINIMAPA"
 
 #: src/ui/menu_startup_m12.c:6549
 msgid "AUTOMAP"
-msgstr "AUTO"
+msgstr "AUTOMATICKÁ MAPA"
 
 #: src/ui/menu_startup_m12.c:6550
 msgid "COMBAT LOG"
@@ -1478,7 +1482,7 @@ msgstr "BOJOVÝ ZÁPIS"
 
 #: src/ui/menu_startup_m12.c:6551
 msgid "SOUNDTRACK"
-msgstr "SOUNDTRACK"
+msgstr "HUDBA"
 
 #: src/ui/menu_startup_m12.c:6552
 msgid "AMBIENT SOUND"
@@ -1490,7 +1494,7 @@ msgstr "OKOLNÍ HLASITOST"
 
 #: src/ui/menu_startup_m12.c:6554
 msgid "UI SCALE"
-msgstr "MĚŘÍTKO"
+msgstr "VELIKOST ROZHRANÍ"
 
 #: src/ui/menu_startup_m12.c:6555
 msgid "UI FONT"
@@ -1502,7 +1506,7 @@ msgstr "KOBKA"
 
 #: src/ui/menu_startup_m12.c:6558
 msgid "SCREENSHOTS"
-msgstr "SNÍMKY OBRAZOVKY"
+msgstr "SNÍMKY"
 
 #: src/ui/menu_startup_m12.c:6559
 msgid "ARTPACK"
@@ -1546,7 +1550,7 @@ msgstr "OBECNÉ"
 
 #: src/ui/menu_startup_m12.c:6669 src/ui/menu_startup_m12.c:14211
 msgid "RENDERER"
-msgstr "RENDERER"
+msgstr "VYKRESLOVÁNÍ"
 
 #: src/ui/menu_startup_m12.c:6672
 msgid "INPUT"
@@ -1554,7 +1558,7 @@ msgstr "VSTUP"
 
 #: src/ui/menu_startup_m12.c:6675
 msgid "DATA"
-msgstr "ADRESÁŘ DAT"
+msgstr "HERNÍ DATA"
 
 #: src/ui/menu_startup_m12.c:6678
 msgid "DEBUG"
@@ -1775,17 +1779,17 @@ msgstr "Escape zpět  |  Nahoru/dolů navigace  |  Enter otevřít"
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr "< > přepnout kartu   Nahoru/dolů navigace   Enter změnit"
 
-#: src/ui/menu_startup_m12.c:12337 src/ui/menu_startup_render_modern_m12.c:2450
+#: src/ui/menu_startup_m12.c:12337 src/ui/menu_startup_render_modern_m12.c:2421
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr "ŽÁDNÁ PODPOROVANÁ NATIVNÍ PLATFORMA"
 
 #: src/ui/menu_startup_m12.c:12338
 msgid "ESC BACK"
-msgstr "ESC BACK"
+msgstr "ESC ZPĚT"
 
 #: src/ui/menu_startup_m12.c:12361 src/ui/menu_startup_m12.c:14197
 msgid "V2.1 UPSCALED"
-msgstr "V2.1 UPSCALED"
+msgstr "V2.1 ZVĚTŠENÉ"
 
 #: src/ui/menu_startup_m12.c:14184
 msgid "GAME OPTIONS"
@@ -1793,7 +1797,7 @@ msgstr "MOŽNOSTI HRY"
 
 #: src/ui/menu_startup_m12.c:14225
 msgid "ARCHITECTURE"
-msgstr "STAV ARCHIVU"
+msgstr "PLATFORMA"
 
 #: src/ui/menu_startup_m12.c:14238
 msgid "VERSION"
@@ -1805,11 +1809,11 @@ msgstr "PATCH"
 
 #: src/ui/menu_startup_m12.c:14285
 msgid "CHEATS"
-msgstr "CHEATS"
+msgstr "CHEATY"
 
 #: src/ui/menu_startup_m12.c:14298
 msgid "SPEED"
-msgstr "SPEED"
+msgstr "RYCHLOST"
 
 #: src/ui/menu_startup_m12.c:14310
 msgid "ENABLE CHEATS TO UNLOCK SPEED / HOTKEYS"
@@ -1821,7 +1825,7 @@ msgstr "UZAMČENO REŽIMEM V1 ORIGINÁL"
 
 #: src/ui/menu_startup_m12.c:14342
 msgid "RESOLUTION"
-msgstr "RESOLUTION"
+msgstr "ROZLIŠENÍ"
 
 #: src/ui/menu_startup_m12.c:14357
 msgid "LOCKED BY V2.0 FILTERED MODE"
@@ -1875,112 +1879,277 @@ msgstr "VYBRANÝ ARTPACK V2.2"
 msgid "V2.2 ARTPACK REJECTED"
 msgstr "ARTPACK V2.2 ODMÍTNUT"
 
-#: src/ui/menu_startup_render_modern_m12.c:1456
-msgid "COMING SOON"
-msgstr "COMING SOON"
+#: src/ui/menu_startup_render_modern_m12.c:1165
+msgid "Four champions, one dungeon, and Lord Chaos at the bottom."
+msgstr "Čtyři hrdinové, jedno podzemí a Lord Chaos na samém dně."
 
-#: src/ui/menu_startup_render_modern_m12.c:1566
-#: src/ui/menu_startup_render_modern_m12.c:2755
-msgid "FIRESTAFF"
-msgstr "PROJEKT FIRESTAFF"
+#: src/ui/menu_startup_render_modern_m12.c:1168
+msgid "Lord Chaos returns with a harder dungeon for seasoned champions."
+msgstr "Lord Chaos se vrací s těžším podzemím pro ostřílené hrdiny."
 
-#: src/ui/menu_startup_render_modern_m12.c:1586
+#: src/ui/menu_startup_render_modern_m12.c:1171
+msgid "Skullkeep adds open country, shops and changing weather."
+msgstr "Skullkeep přidává volnou krajinu, obchody a proměnlivé počasí."
+
+#: src/ui/menu_startup_render_modern_m12.c:1174
+msgid "Dungeon Master in full 3D, made for the Sega Saturn."
+msgstr "Dungeon Master v plném 3D, vytvořený pro Sega Saturn."
+
+#: src/ui/menu_startup_render_modern_m12.c:1177
+msgid "Theron's quest through seven dungeons, made for the PC Engine CD."
+msgstr "Theronova výprava sedmi podzemími, vytvořená pro PC Engine CD."
+
+#: src/ui/menu_startup_render_modern_m12.c:1523
+msgid "CAPTURE LOCKED"
+msgstr "OBRÁZEK CHYBÍ"
+
+#: src/ui/menu_startup_render_modern_m12.c:1671
 msgid "DISPLAY  CONTROLS  AUDIO"
-msgstr "DISPLEJ OVLÁDÁ ZVUK"
+msgstr "OBRAZ  OVLÁDÁNÍ  ZVUK"
 
-#: src/ui/menu_startup_render_modern_m12.c:1592
+#: src/ui/menu_startup_render_modern_m12.c:1678
 msgid "THANKS TO CHRISTOPHE FONTANEL"
 msgstr "DÍKY CHRISTOPHE FONTANEL"
 
-#: src/ui/menu_startup_render_modern_m12.c:1595
+#: src/ui/menu_startup_render_modern_m12.c:1681
 msgid "AND THE PRESERVATION PROJECTS"
-msgstr "POZNÁMKY K ZACHOVÁNÍ"
+msgstr "A PROJEKTŮM ZA ZACHOVÁNÍ HER"
 
-#: src/ui/menu_startup_render_modern_m12.c:1598
+#: src/ui/menu_startup_render_modern_m12.c:1683
 msgid "DANIEL NYLANDER"
 msgstr "DANIEL NYLANDER"
 
-#: src/ui/menu_startup_render_modern_m12.c:1613
-msgid "OPEN FIRESTAFF SETTINGS AND CREDITS"
-msgstr "OTEVŘETE NASTAVENÍ A KREDITY FIRESTAFF"
-
-#: src/ui/menu_startup_render_modern_m12.c:1628
-msgid "CREDITS AND ARCHIVE"
-msgstr "GRAFIKA KARTY AKTIVNÍ"
-
-#: src/ui/menu_startup_render_modern_m12.c:1630
-msgid "5 SECTIONS"
-msgstr "5 SEKCÍ"
-
-#: src/ui/menu_startup_render_modern_m12.c:1633
-msgid "PRESS ENTER TO OPEN THE LORE MUSEUM"
-msgstr "STISKNĚTE ENTER PRO OTEVŘENÍ LORE MUSEUM"
-
-#: src/ui/menu_startup_render_modern_m12.c:1644
+#: src/ui/menu_startup_render_modern_m12.c:1734
 msgid "Browse the CSB hint oracle"
-msgstr "Browse the CSB hint oracle"
+msgstr "Procházet věštírnu rad k CSB"
 
-#: src/ui/menu_startup_render_modern_m12.c:1648
+#: src/ui/menu_startup_render_modern_m12.c:1735
+msgid "Open the FM Towns utility disk"
+msgstr "Otevřít disk nástrojů FM Towns"
+
+#: src/ui/menu_startup_render_modern_m12.c:1736
 msgid "Search hints and puzzle clues"
-msgstr "Search hints and puzzle clues"
+msgstr "Hledat rady a nápovědu k hádankám"
 
-#: src/ui/menu_startup_render_modern_m12.c:1652
-msgid "CSB REFERENCE"
-msgstr "CSB REFERENCE"
+#: src/ui/menu_startup_render_modern_m12.c:1737
+msgid "Manage CSB utility disk data"
+msgstr "Správa dat na disku nástrojů CSB"
 
-#: src/ui/menu_startup_render_modern_m12.c:1758
+#: src/ui/menu_startup_render_modern_m12.c:1766
 msgid "< BACK"
 msgstr "< ZPĚT"
 
-#: src/ui/menu_startup_render_modern_m12.c:2013
+#: src/ui/menu_startup_render_modern_m12.c:1833
+#: src/ui/menu_startup_render_modern_m12.c:2628
+msgid "NONE"
+msgstr "ŽÁDNÉ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2023
 msgid "CONTINUE"
-msgstr "CONTINUE"
+msgstr "POKRAČOVAT"
 
-#: src/ui/menu_startup_render_modern_m12.c:2137
+#: src/ui/menu_startup_render_modern_m12.c:2134
 msgid "CHANGES ARE PERSISTED IMMEDIATELY"
-msgstr "CHANGES ARE PERSISTED IMMEDIATELY"
+msgstr "ZMĚNY SE UKLÁDAJÍ IHNED"
 
-#: src/ui/menu_startup_render_modern_m12.c:2216
+#: src/ui/menu_startup_render_modern_m12.c:2215
 msgid "EXTRAS"
 msgstr "DOPLŇKY"
 
-#: src/ui/menu_startup_render_modern_m12.c:2218
+#: src/ui/menu_startup_render_modern_m12.c:2217
 msgid "EXPLORE FIRESTAFF"
-msgstr "EXPLORE FIRESTAFF"
+msgstr "PROZKOUMEJTE FIRESTAFF"
 
-#: src/ui/menu_startup_render_modern_m12.c:2304
+#: src/ui/menu_startup_render_modern_m12.c:2288
 msgid "PRESERVATION NOTES, SERIES LORE, AND PROJECT CREDITS"
 msgstr "OCHRANNÉ POZNÁMKY, POZNÁMKY K SÉRII A PROJEKTOVÉ KREDITY"
 
-#: src/ui/menu_startup_render_modern_m12.c:2317
+#: src/ui/menu_startup_render_modern_m12.c:2300
 msgid "ARCHIVE SECTIONS"
 msgstr "STAV ARCHIVU"
 
-#: src/ui/menu_startup_render_modern_m12.c:2340
+#: src/ui/menu_startup_render_modern_m12.c:2324
 #, c-format
 msgid "PAGE %d/%d"
 msgstr "STRANA %d/%d"
 
-#: src/ui/menu_startup_render_modern_m12.c:2434
+#: src/ui/menu_startup_render_modern_m12.c:2404
 msgid "CHOOSE PLATFORM"
-msgstr "NEBYLA NALEZENA ŽÁDNÁ HERNÍ DATA"
+msgstr "VYBERTE PLATFORMU"
 
-#: src/ui/menu_startup_render_modern_m12.c:2459
+#: src/ui/menu_startup_render_modern_m12.c:2413
+msgid "GAME DATA VERIFIED"
+msgstr "HERNÍ DATA OVĚŘENA"
+
+#: src/ui/menu_startup_render_modern_m12.c:2414
+msgid "CANNOT START"
+msgstr "NELZE SPUSTIT"
+
+#: src/ui/menu_startup_render_modern_m12.c:2414
+msgid "SELECT TO CONTINUE"
+msgstr "VYBERTE PRO POKRAČOVÁNÍ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "FINE-TUNE SETTINGS"
+msgstr "DOLADIT NASTAVENÍ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "V1 PRESERVATION"
+msgstr "JAKO ORIGINÁL"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "V2.X IMPROVEMENTS"
+msgstr "MODERNÍ VYLEPŠENÍ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "OPEN DETAILED OPTIONS"
+msgstr "OTEVŘÍT PODROBNÉ VOLBY"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "START WITH MODERN PRESET"
+msgstr "SPUSTIT V MODERNÍM REŽIMU"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "START WITH ORIGINAL RULES"
+msgstr "SPUSTIT S PŮVODNÍMI PRAVIDLY"
+
+#: src/ui/menu_startup_render_modern_m12.c:2430
 msgid "CHOOSE PRESENTATION"
-msgstr "CÍLE SPOUŠTĚČE"
+msgstr "VYBERTE ZOBRAZENÍ"
 
-#: src/ui/menu_startup_render_modern_m12.c:2703
+#: src/ui/menu_startup_render_modern_m12.c:2555
+msgid "SOURCE-FAITHFUL RULES"
+msgstr "PŮVODNÍ PRAVIDLA"
+
+#: src/ui/menu_startup_render_modern_m12.c:2556
+msgid "LOCKED DISPLAY PARITY"
+msgstr "OBRAZ JAKO V ORIGINÁLE"
+
+#: src/ui/menu_startup_render_modern_m12.c:2560
+msgid "ENHANCED GRAPHICS"
+msgstr "VYLEPŠENÁ GRAFIKA"
+
+#: src/ui/menu_startup_render_modern_m12.c:2561
+msgid "ADJUSTABLE DISPLAY"
+msgstr "NASTAVITELNÉ ZOBRAZENÍ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2589
+msgid "SPEED HOTKEYS"
+msgstr "KLÁVESY RYCHLOSTI"
+
+#: src/ui/menu_startup_render_modern_m12.c:2595
+msgid "ASPECT"
+msgstr "POMĚR STRAN"
+
+#: src/ui/menu_startup_render_modern_m12.c:2601
+msgid "WINDOW"
+msgstr "OKNO"
+
+#: src/ui/menu_startup_render_modern_m12.c:2623
+msgid "AMBIENT"
+msgstr "ZVUKY PROSTŘEDÍ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2625
+msgid "STREAMER"
+msgstr "REŽIM STREAMERA"
+
+#: src/ui/menu_startup_render_modern_m12.c:2633
+msgid "MISSING"
+msgstr "CHYBÍ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2633
+msgid "VERIFIED"
+msgstr "OVĚŘENO"
+
+#: src/ui/menu_startup_render_modern_m12.c:2636
+msgid "DEFAULT"
+msgstr "VÝCHOZÍ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2638
+msgid "MUTED"
+msgstr "ZTLUMENO"
+
+#: src/ui/menu_startup_render_modern_m12.c:2657
 msgid "LAUNCH >"
-msgstr "SPUSTIT"
+msgstr "SPUSTIT >"
 
-#: src/ui/menu_startup_render_modern_m12.c:2772
-#: src/ui/menu_startup_render_modern_m12.c:2897
+#: src/ui/menu_startup_render_modern_m12.c:2718
+msgid "CHANGELOG"
+msgstr "SEZNAM ZMĚN"
+
+#: src/ui/menu_startup_render_modern_m12.c:2776
+msgid "FIRESTAFF"
+msgstr "PROJEKT FIRESTAFF"
+
+#: src/ui/menu_startup_render_modern_m12.c:2793
+#: src/ui/menu_startup_render_modern_m12.c:2918
+#: src/ui/menu_startup_render_modern_m12.c:3054
 msgid "OK"
 msgstr "OK"
 
-#: src/ui/menu_startup_render_modern_m12.c:2837
+#: src/ui/menu_startup_render_modern_m12.c:2858
+#: src/ui/menu_startup_render_modern_m12.c:3055
 msgid "CANCEL"
 msgstr "ZRUŠIT"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3043
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3049
+#: src/ui/menu_startup_render_modern_m12.c:3052
+msgid "MOVE"
+msgstr "POHYB"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+msgid "QUIT"
+msgstr "KONEC"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3050
+msgid "SELECT"
+msgstr "VYBRAT"
+
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3044
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3050
+#: src/ui/menu_startup_render_modern_m12.c:3053
+msgid "BACK"
+msgstr "ZPĚT"
+
+#: src/ui/menu_startup_render_modern_m12.c:3043
+msgid "SWITCH TAB"
+msgstr "PŘEPNOUT KARTU"
+
+#: src/ui/menu_startup_render_modern_m12.c:3044
+#: src/ui/menu_startup_render_modern_m12.c:3049
+msgid "CHANGE"
+msgstr "ZMĚNIT"
+
+#: src/ui/menu_startup_render_modern_m12.c:3052
+msgid "TURN PAGE"
+msgstr "LISTOVAT"
+
+#~ msgid "COMING SOON"
+#~ msgstr "COMING SOON"
+
+#~ msgid "OPEN FIRESTAFF SETTINGS AND CREDITS"
+#~ msgstr "OTEVŘETE NASTAVENÍ A KREDITY FIRESTAFF"
+
+#~ msgid "CREDITS AND ARCHIVE"
+#~ msgstr "GRAFIKA KARTY AKTIVNÍ"
+
+#~ msgid "5 SECTIONS"
+#~ msgstr "5 SEKCÍ"
+
+#~ msgid "PRESS ENTER TO OPEN THE LORE MUSEUM"
+#~ msgstr "STISKNĚTE ENTER PRO OTEVŘENÍ LORE MUSEUM"
+
+#~ msgid "CSB REFERENCE"
+#~ msgstr "CSB REFERENCE"
 
 #~ msgid "NO DM1 SAVES FOUND"
 #~ msgstr "NEBYLA NALEZENA ŽÁDNÁ HERNÍ DATA"
@@ -1993,9 +2162,6 @@ msgstr "ZRUŠIT"
 
 #~ msgid "PLAY"
 #~ msgstr "HRÁT"
-
-#~ msgid "QUIT"
-#~ msgstr "KONEC"
 
 #~ msgid "MATERIALIZING LAUNCH CACHE"
 #~ msgstr "MATERIALIZACE SPUŠTĚNÍ CACHE"

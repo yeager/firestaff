@@ -1601,7 +1601,7 @@ int M12_SessionTimer_IndexForMinutes(int minutes) {
 }
 
 static const char* m12_session_timer_label_for_index(int index) {
-    static const char* const labels[] = {"Off", "15 min", "30 min", "60 min", "120 min"};
+    static const char* const labels[] = {"OFF", "15 min", "30 min", "60 min", "120 min"};
     index = m12_clamp_index(index, (int)(sizeof(labels) / sizeof(labels[0])));
     return labels[index];
 }

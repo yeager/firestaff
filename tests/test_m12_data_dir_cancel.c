@@ -1297,20 +1297,18 @@ static void check_modern_scan_progress_standalone_render(void) {
             memcpy(progress.currentTask, repeatedRingA, sourceBytes + 1U);
             M12_ModernMenu_RenderScanProgressLocalized(
                 &progress, 0, smallRgba, smallWidth, smallHeight);
-            for (int x = 169; x + 2 < 296; ++x) {
-                const size_t pixel = ((size_t)126U * (size_t)smallWidth +
-                                      (size_t)x) * 4U;
-                if (smallRgba[pixel + 0U] == 176U &&
-                    smallRgba[pixel + 1U] == 170U &&
-                    smallRgba[pixel + 2U] == 192U &&
-                    smallRgba[pixel + 4U] == 176U &&
-                    smallRgba[pixel + 5U] == 170U &&
-                    smallRgba[pixel + 6U] == 192U &&
-                    smallRgba[pixel + 8U] == 176U &&
-                    smallRgba[pixel + 9U] == 170U &&
-                    smallRgba[pixel + 10U] == 192U) {
-                    ++topRowGlyphRuns;
+            /* The ring over each letter is the topmost thing in the row. The
+             * letters are smoothed, so look for pixels clearly brighter than
+             * the dark panel instead of one exact colour. */
+            for (int x = 169; x < 296; ++x) {
+                int lit = 0;
+                for (int y = 124; y <= 128; ++y) {
+                    const size_t pixel = ((size_t)y * (size_t)smallWidth +
+                                          (size_t)x) * 4U;
+                    if (smallRgba[pixel] + smallRgba[pixel + 1U] +
+                            smallRgba[pixel + 2U] > 300) lit = 1;
                 }
+                topRowGlyphRuns += lit;
             }
             /* The bounded scan row may scale or truncate text differently
              * across font backends. Verify visible glyph output rather than

@@ -1630,22 +1630,11 @@ STARTUP_MENU['zh'] = {k: v for k, v in {
         '请在系统设置中允许访问文件夹，然后重新扫描',
 }.items() if k in STARTUP_MENU_EN}
 
-# Other languages: English fallback (msgstr=msgid)
-STARTUP_MENU.update({
-    'es': {k: k for k in STARTUP_MENU_EN},
-    'it': {k: k for k in STARTUP_MENU_EN},
-    'pt': {k: k for k in STARTUP_MENU_EN},
-    'ru': {k: k for k in STARTUP_MENU_EN},
-    'pl': {k: k for k in STARTUP_MENU_EN},
-    'cs': {k: k for k in STARTUP_MENU_EN},
-    'da': {k: k for k in STARTUP_MENU_EN},
-    'nl': {k: k for k in STARTUP_MENU_EN},
-    'no': {k: k for k in STARTUP_MENU_EN},
-    'fi': {k: k for k in STARTUP_MENU_EN},
-    'hu': {k: k for k in STARTUP_MENU_EN},
-    'ko': {k: k for k in STARTUP_MENU_EN},
-    'tr': {k: k for k in STARTUP_MENU_EN},
-})
+# The other languages keep the translations that are checked in. A table that
+# repeated the English text used to overwrite them on every run.
+STARTUP_MENU.update({lang: {} for lang in (
+    'es', 'it', 'pt', 'ru', 'pl', 'cs', 'da', 'nl', 'no', 'fi', 'hu', 'ko',
+    'tr')})
 
 # Indonesian retains its checked-in translations and uses explicit English
 # fallback only for new source strings without a reviewed Indonesian value.

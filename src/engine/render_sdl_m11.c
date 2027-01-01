@@ -3528,6 +3528,22 @@ static int m11_present_pq(SDL_Rect rect,int w,int h)
 }
 #endif
 
+/* The launcher has smooth lettering at 1920x1080. Nearest-neighbour scaling to
+ * another window size would drop or double rows in it, so it is always scaled
+ * smoothly, whatever filter the player chose for the games. */
+int M11_Render_PresentLauncherRGBA(const unsigned char* rgba,
+                                   int logicalWidth,
+                                   int logicalHeight) {
+    int chosen = g_state.scaleFilter;
+    int result;
+    g_state.scaleFilter = M11_SCALE_FILTER_LINEAR;
+    if (g_state.texture) m11_apply_texture_scale_filter(g_state.texture);
+    result = M11_Render_PresentRGBA(rgba, logicalWidth, logicalHeight);
+    g_state.scaleFilter = chosen;
+    if (g_state.texture) m11_apply_texture_scale_filter(g_state.texture);
+    return result;
+}
+
 int M11_Render_PresentRGBA(const unsigned char* rgba,
                            int logicalWidth,
                            int logicalHeight) {

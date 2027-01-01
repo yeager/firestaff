@@ -6,12 +6,12 @@
  *
  * Style goals:
  *   - 1920x1080 HD canvas, 24-bit RGB.
- *   - Indigo -> violet vertical gradient background with subtle
- *     diagonal lighting so the output demonstrably exceeds the 16
- *     colour VGA palette (tens of thousands of distinct RGB values).
- *   - Clean panel layout with rounded corners, soft outlines, and
- *     warm gold accents.
- *   - Title treatment with a gold gradient + shadow.
+ *   - Firestaff's own dungeon artwork, darkened, behind every view, with a
+ *     plain warm gradient when the artwork file is not installed.
+ *   - Dark stone panels with smooth rounded corners and bronze outlines;
+ *     gold marks what is selected.
+ *   - The embedded Alegreya faces for text (menu_text_m12.h), with the
+ *     built-in bitmap letters as fallback.
  *   - Card grid for DM1 / CSB / DM2 with legible version and
  *     checksum status.
  *   - V1 / V2 / V3 presentation mode badge drawn prominently.
@@ -31,10 +31,11 @@
 #include "card_art_m12.h"
 #include "card_art_generated_m12.h"
 #include "changelog_m12.h"
-#include "creature_art_m12.h"
 #include "firestaff_l10n.h"
 #include "menu_unicode_glyphs_m12.h"
 #include "menu_row_metrics_m12.h"
+#include "menu_text_m12.h"
+#include "startup_intro_m12.h"
 #include "m11_game_text_ttf_renderer_pc34_compat.h"
 #include "ui_scale_m11.h"
 
@@ -90,21 +91,20 @@ static M12_RGB scale_rgb(M12_RGB c, int num, int den) {
 }
 
 /* Theme palette */
-static M12_RGB COLOR_BG_TOP(void)      { return rgb(9,  10, 28); }
-static M12_RGB COLOR_BG_BOTTOM(void)   { return rgb(38, 17, 62); }
-static M12_RGB COLOR_PANEL_FILL(void)  { return rgb(22, 22, 46); }
-static M12_RGB COLOR_PANEL_EDGE(void)  { return rgb(92, 82, 148); }
+static M12_RGB COLOR_BG_TOP(void)      { return rgb(14, 11, 12); }
+static M12_RGB COLOR_BG_BOTTOM(void)   { return rgb(40, 25, 17); }
+static M12_RGB COLOR_PANEL_FILL(void)  { return rgb(20, 16, 15); }
+static M12_RGB COLOR_PANEL_EDGE(void)  { return rgb(98, 76, 54); }
+static M12_RGB COLOR_ROW_FILL(void)    { return rgb(34, 27, 24); }
+static M12_RGB COLOR_ROW_SELECTED(void) { return rgb(72, 47, 26); }
 static M12_RGB COLOR_TEXT(void)        { return rgb(240, 236, 225); }
-static M12_RGB COLOR_TEXT_DIM(void)    { return rgb(176, 170, 192); }
-static M12_RGB COLOR_TEXT_FAINT(void)  { return rgb(120, 112, 148); }
+static M12_RGB COLOR_TEXT_DIM(void)    { return rgb(190, 178, 164); }
+static M12_RGB COLOR_TEXT_FAINT(void)  { return rgb(150, 136, 122); }
 static M12_RGB COLOR_ACCENT(void)      { return rgb(232, 184, 88); }
 static M12_RGB COLOR_ACCENT_HI(void)   { return rgb(255, 222, 148); }
 static M12_RGB COLOR_OK(void)          { return rgb(120, 200, 130); }
 static M12_RGB COLOR_WARN(void)        { return rgb(220, 170, 90); }
-static M12_RGB COLOR_BAD(void)         { return rgb(210, 96, 96); }
-static M12_RGB COLOR_V1(void)          { return rgb(232, 184, 88); }
-static M12_RGB COLOR_V2(void)          { return rgb(120, 196, 236); }
-static M12_RGB COLOR_SHADOW(void)      { return rgb(6, 6, 14); }
+static M12_RGB COLOR_SHADOW(void)      { return rgb(5, 4, 4); }
 
 /* Keep the renderer ignorant of catalog storage.  Every semantic string
  * crosses this final presentation boundary; missing translations retain the
@@ -174,51 +174,108 @@ static void hline(M12_ModernCanvas* c, int x, int y, int w, M12_RGB col) {
 static void vline(M12_ModernCanvas* c, int x, int y, int h, M12_RGB col) {
     for (int i = 0; i < h; ++i) put_pixel(c, x, y + i, col);
 }
+static void hline_blend(M12_ModernCanvas* c, int x, int y, int w, M12_RGB col, int alpha) {
+    for (int i = 0; i < w; ++i) blend_pixel(c, x + i, y, col, alpha);
+}
+static void vline_blend(M12_ModernCanvas* c, int x, int y, int h, M12_RGB col, int alpha) {
+    for (int i = 0; i < h; ++i) blend_pixel(c, x, y + i, col, alpha);
+}
 
-/* Soft rounded rectangle: fill, then pinch corners and stroke. */
-static void fill_rounded_rect(M12_ModernCanvas* c, int x, int y, int w, int h, int radius, M12_RGB col) {
-    if (radius < 0) radius = 0;
+static int isqrt_floor(int v) {
+    int r = 0;
+    while ((r + 1) * (r + 1) <= v) ++r;
+    return r;
+}
+
+/* How much of pixel (px, py) lies inside a w x h rectangle with rounded
+ * corners, 0..255. Distances are in sixteenths of a pixel. */
+static int rounded_coverage(int px, int py, int w, int h, int radius) {
+    int dx = 0;
+    int dy = 0;
+    int inside;
+    if (px < 0 || py < 0 || px >= w || py >= h) return 0;
+    if (px < radius) dx = radius * 16 - (px * 16 + 8);
+    else if (px >= w - radius) dx = (px * 16 + 8) - (w - radius) * 16;
+    if (py < radius) dy = radius * 16 - (py * 16 + 8);
+    else if (py >= h - radius) dy = (py * 16 + 8) - (h - radius) * 16;
+    if (dx <= 0 || dy <= 0) return 255;
+    inside = radius * 16 - isqrt_floor(dx * dx + dy * dy) + 8;
+    if (inside <= 0) return 0;
+    if (inside >= 16) return 255;
+    return inside * 255 / 16;
+}
+
+static int clamp_radius(int w, int h, int radius) {
     if (radius > w / 2) radius = w / 2;
     if (radius > h / 2) radius = h / 2;
+    return radius < 0 ? 0 : radius;
+}
+
+static void blend_rounded_rect(M12_ModernCanvas* c, int x, int y, int w, int h,
+                               int radius, M12_RGB col, int alpha) {
+    radius = clamp_radius(w, h, radius);
     for (int yy = 0; yy < h; ++yy) {
+        const int corner = yy < radius || yy >= h - radius;
         for (int xx = 0; xx < w; ++xx) {
-            int dx = 0;
-            int dy = 0;
-            if (xx < radius)          dx = radius - xx;
-            else if (xx >= w - radius) dx = xx - (w - radius - 1);
-            if (yy < radius)          dy = radius - yy;
-            else if (yy >= h - radius) dy = yy - (h - radius - 1);
-            if (dx > 0 && dy > 0) {
-                if (dx * dx + dy * dy > radius * radius) {
-                    continue;
-                }
+            int a = alpha;
+            if (corner && (xx < radius || xx >= w - radius)) {
+                a = alpha * rounded_coverage(xx, yy, w, h, radius) / 255;
             }
-            put_pixel(c, x + xx, y + yy, col);
+            blend_pixel(c, x + xx, y + yy, col, a);
         }
     }
 }
 
+static void fill_rounded_rect(M12_ModernCanvas* c, int x, int y, int w, int h, int radius, M12_RGB col) {
+    blend_rounded_rect(c, x, y, w, h, radius, col, 255);
+}
+
 static void stroke_rounded_rect(M12_ModernCanvas* c, int x, int y, int w, int h, int radius, M12_RGB col) {
-    /* Approximate by drawing a filled rounded rect one pixel bigger and
-     * subtracting... but for simplicity: draw 4 straight edges, then
-     * corner arcs. */
-    if (radius < 0) radius = 0;
-    if (radius > w / 2) radius = w / 2;
-    if (radius > h / 2) radius = h / 2;
+    radius = clamp_radius(w, h, radius);
     hline(c, x + radius, y, w - 2 * radius, col);
     hline(c, x + radius, y + h - 1, w - 2 * radius, col);
     vline(c, x, y + radius, h - 2 * radius, col);
     vline(c, x + w - 1, y + radius, h - 2 * radius, col);
-    for (int i = 0; i <= radius; ++i) {
-        for (int j = 0; j <= radius; ++j) {
-            int d2 = i * i + j * j;
-            if (d2 <= radius * radius && d2 >= (radius - 1) * (radius - 1)) {
-                put_pixel(c, x + radius - i, y + radius - j, col);
-                put_pixel(c, x + w - 1 - (radius - i), y + radius - j, col);
-                put_pixel(c, x + radius - i, y + h - 1 - (radius - j), col);
-                put_pixel(c, x + w - 1 - (radius - i), y + h - 1 - (radius - j), col);
+    for (int yy = 0; yy < radius; ++yy) {
+        for (int xx = 0; xx < radius; ++xx) {
+            const int a = rounded_coverage(xx, yy, w, h, radius) -
+                          rounded_coverage(xx - 1, yy - 1, w - 2, h - 2, radius - 1);
+            if (a <= 0) continue;
+            blend_pixel(c, x + xx, y + yy, col, a);
+            blend_pixel(c, x + w - 1 - xx, y + yy, col, a);
+            blend_pixel(c, x + xx, y + h - 1 - yy, col, a);
+            blend_pixel(c, x + w - 1 - xx, y + h - 1 - yy, col, a);
+        }
+    }
+}
+
+/* A thick outline with a soft glow outside it, for the selected control. */
+static void draw_focus_ring(M12_ModernCanvas* c, int x, int y, int w, int h,
+                            int radius, M12_RGB col, int boost) {
+    for (int i = 9; i >= 1; --i) {
+        const int alpha = (10 - i) * (9 + boost / 5);
+        const int gw = w + 2 * i;
+        const int gh = h + 2 * i;
+        const int gr = clamp_radius(gw, gh, radius + i);
+        hline_blend(c, x - i + gr, y - i, gw - 2 * gr, col, alpha);
+        hline_blend(c, x - i + gr, y + h + i - 1, gw - 2 * gr, col, alpha);
+        vline_blend(c, x - i, y - i + gr, gh - 2 * gr, col, alpha);
+        vline_blend(c, x + w + i - 1, y - i + gr, gh - 2 * gr, col, alpha);
+        for (int yy = 0; yy < gr; ++yy) {
+            for (int xx = 0; xx < gr; ++xx) {
+                const int cover = rounded_coverage(xx, yy, gw, gh, gr) -
+                                  rounded_coverage(xx - 1, yy - 1, gw - 2, gh - 2, gr - 1);
+                const int a = cover * alpha / 255;
+                if (a <= 0) continue;
+                blend_pixel(c, x - i + xx, y - i + yy, col, a);
+                blend_pixel(c, x + w + i - 1 - xx, y - i + yy, col, a);
+                blend_pixel(c, x - i + xx, y + h + i - 1 - yy, col, a);
+                blend_pixel(c, x + w + i - 1 - xx, y + h + i - 1 - yy, col, a);
             }
         }
+    }
+    for (int i = 0; i < 3; ++i) {
+        stroke_rounded_rect(c, x + i, y + i, w - 2 * i, h - 2 * i, radius - i, col);
     }
 }
 
@@ -252,138 +309,114 @@ static void fill_vgradient(M12_ModernCanvas* c, int x, int y, int w, int h, M12_
 }
 
 /* -------------------------------------------------------------------------- */
-/* Background with subtle diagonal highlight + noise grid                     */
+/* Pictures                                                                   */
 /* -------------------------------------------------------------------------- */
 
-static void draw_background(M12_ModernCanvas* c, const M12_StartupMenuState* state) {
-    M12_RGB top = COLOR_BG_TOP();
-    M12_RGB bot = COLOR_BG_BOTTOM();
-    unsigned int tick = state ? state->frameTick : 0U;
-    for (int y = 0; y < c->h; ++y) {
-        M12_RGB row = mix_rgb(top, bot, y, c->h - 1);
-        for (int x = 0; x < c->w; ++x) {
-            /* Diagonal highlight: soft brighten along the
-             * top-left to bottom-right axis. */
-            int diag = (x + y) - (c->w + c->h) / 4;
-            int highlight = 0;
-            if (diag > 0 && diag < (c->w + c->h) / 2) {
-                highlight = (diag * 14) / ((c->w + c->h) / 2);
-            }
-            int r = row.r + highlight;
-            int g = row.g + highlight;
-            int b = row.b + highlight / 2;
-            /* Stable deterministic texture noise so same state ->
-             * same output. */
-            int torch = (int)((tick * 3U + (unsigned int)(x / 18) + (unsigned int)(y / 11)) % 46U);
-            if (torch > 23) torch = 46 - torch;
-            highlight += torch / 5;
-            int n = ((x * 131 + y * 197 + (x ^ y) * 17 + (int)(tick & 15U) * 23) & 0x1F) - 16;
-            r += n / 8;
-            g += n / 10;
-            b += n / 6;
-            put_pixel(c, x, y, rgb(clamp_u8(r), clamp_u8(g), clamp_u8(b)));
-        }
-    }
-
-    /* Faded generated dungeon hall: perspective stones, door glow, and
-     * torch movement. It behaves like a muted background video without
-     * competing with the interactive cards. */
+/* Smoothly scaled colour of an RGB picture at a position given in 1/256ths of
+ * a source pixel. */
+static M12_RGB sample_rgb(const unsigned char* rgb8, int width, int height,
+                          int fx, int fy) {
+    int x0;
+    int y0;
+    int tx;
+    int ty;
+    int out[3];
+    if (fx < 0) fx = 0;
+    if (fy < 0) fy = 0;
+    if (fx > (width - 1) * 256) fx = (width - 1) * 256;
+    if (fy > (height - 1) * 256) fy = (height - 1) * 256;
+    x0 = fx >> 8;
+    y0 = fy >> 8;
+    tx = fx & 255;
+    ty = fy & 255;
     {
-        int cx = c->w / 2 + 150;
-        int horizon = c->h / 2 - 42;
-        M12_RGB stone = rgb(54, 48, 64);
-        M12_RGB line = rgb(96, 78, 74);
-        for (int i = -8; i <= 8; ++i) {
-            int floorX = cx + i * 190;
-            int topX = cx + i * 22;
-            for (int t = 0; t < 100; ++t) {
-                int x = topX + (floorX - topX) * t / 99;
-                int y = horizon + (c->h - horizon) * t / 99;
-                blend_pixel(c, x, y, line, 42);
-                blend_pixel(c, x + 1, y, stone, 22);
-            }
-        }
-        for (int j = 0; j < 10; ++j) {
-            int y = horizon + 28 + j * j * 8;
-            int w = 120 + j * 150;
-            hline(c, cx - w / 2, y, w, rgb(78, 62, 64));
-        }
-        fill_rounded_rect(c, cx - 118, horizon - 130, 236, 276, 28, rgb(8, 7, 14));
-        stroke_rounded_rect(c, cx - 118, horizon - 130, 236, 276, 28, rgb(94, 70, 54));
-        for (int gy = 0; gy < 148; ++gy) {
-            int alpha = 48 - gy / 4;
-            if (alpha <= 0) break;
-            hline(c, cx - 84 + gy / 3, horizon + 54 + gy, 168 - (gy * 2) / 3, rgb(214, 104, 40));
-            for (int gx = cx - 84 + gy / 3; gx < cx + 84 - gy / 3; ++gx) {
-                blend_pixel(c, gx, horizon + 54 + gy, rgb(238, 126, 48), alpha);
-            }
-        }
-        for (int side = -1; side <= 1; side += 2) {
-            int tx = cx + side * 330;
-            int flame = (int)((tick + (unsigned int)(side > 0 ? 13 : 0)) % 36U);
-            if (flame > 18) flame = 36 - flame;
-            fill_rect(c, tx - 10, horizon - 24, 20, 120, rgb(30, 22, 16));
-            for (int r = 0; r < 80; ++r) {
-                int ww = 70 - r / 2 + flame / 2;
-                int yy = horizon - 74 + r;
-                int a = 52 - r / 2;
-                if (a <= 0) break;
-                for (int xx = tx - ww / 2; xx < tx + ww / 2; ++xx) {
-                    blend_pixel(c, xx, yy, rgb(232, 116, 38), a);
-                }
-            }
+        const int x1 = x0 + 1 < width ? x0 + 1 : x0;
+        const int y1 = y0 + 1 < height ? y0 + 1 : y0;
+        const unsigned char* a = rgb8 + ((size_t)y0 * (size_t)width + (size_t)x0) * 3U;
+        const unsigned char* b = rgb8 + ((size_t)y0 * (size_t)width + (size_t)x1) * 3U;
+        const unsigned char* d = rgb8 + ((size_t)y1 * (size_t)width + (size_t)x0) * 3U;
+        const unsigned char* e = rgb8 + ((size_t)y1 * (size_t)width + (size_t)x1) * 3U;
+        for (int k = 0; k < 3; ++k) {
+            const int upper = a[k] * (256 - tx) + b[k] * tx;
+            const int lower = d[k] * (256 - tx) + e[k] * tx;
+            out[k] = (upper * (256 - ty) + lower * ty) >> 16;
         }
     }
+    return rgb((unsigned char)out[0], (unsigned char)out[1], (unsigned char)out[2]);
+}
 
-    /* Dark veil keeps the living image behind the UI. */
-    for (int y = 0; y < c->h; ++y) {
-        for (int x = 0; x < c->w; ++x) {
-            blend_pixel(c, x, y, rgb(0, 0, 0), 118);
+/* Fill a rounded rectangle with a picture, cropping the picture to the
+ * rectangle's proportions. brightness is in percent. */
+static void draw_picture_cover(M12_ModernCanvas* c, const unsigned char* rgb8,
+                               int width, int height, int x, int y, int w, int h,
+                               int radius, int brightness, int greyed) {
+    int cropW = width * 256;
+    int cropH = height * 256;
+    int offX;
+    int offY;
+    if (!rgb8 || w <= 0 || h <= 0) return;
+    if (width * h > height * w) cropW = (int)((long long)height * 256 * w / h);
+    else cropH = (int)((long long)width * 256 * h / w);
+    offX = (width * 256 - cropW) / 2;
+    offY = (height * 256 - cropH) / 2;
+    radius = clamp_radius(w, h, radius);
+    for (int yy = 0; yy < h; ++yy) {
+        const int fy = offY + (int)((long long)(2 * yy + 1) * cropH / (2 * h)) - 128;
+        for (int xx = 0; xx < w; ++xx) {
+            const int fx = offX + (int)((long long)(2 * xx + 1) * cropW / (2 * w)) - 128;
+            M12_RGB col = sample_rgb(rgb8, width, height, fx, fy);
+            if (greyed) {
+                const int grey = (col.r * 30 + col.g * 59 + col.b * 11) / 100;
+                col = rgb((unsigned char)((col.r + grey * 3) / 4),
+                          (unsigned char)((col.g + grey * 3) / 4),
+                          (unsigned char)((col.b + grey * 3) / 4));
+            }
+            blend_pixel(c, x + xx, y + yy, scale_rgb(col, brightness, 100),
+                        rounded_coverage(xx, yy, w, h, radius));
         }
     }
 }
 
-/* The full host backdrop is a soft animated texture behind the controls. Its
- * source animation is deliberately slower than the menu's input and card
- * highlight updates. Keep one rendered backdrop for two menu frames so the
- * 1920x1080 gradient, hall and veil do not consume a full CPU pass every
- * 16 ms. The foreground still redraws and presents at the normal menu rate. */
-static void draw_background_cached(M12_ModernCanvas* c,
-                                   const M12_StartupMenuState* state) {
-    enum { BACKGROUND_REFRESH_FRAMES = 2 };
+/* -------------------------------------------------------------------------- */
+/* Background                                                                 */
+/* -------------------------------------------------------------------------- */
+
+static void draw_background(M12_ModernCanvas* c, const unsigned char* art) {
+    if (!art) {
+        fill_vgradient(c, 0, 0, c->w, c->h, COLOR_BG_TOP(), COLOR_BG_BOTTOM());
+        return;
+    }
+    draw_picture_cover(c, art, M12_STARTUP_INTRO_WIDTH, M12_STARTUP_INTRO_HEIGHT,
+                       0, 0, c->w, c->h, 0, 62, 0);
+}
+
+/* The backdrop does not move, so paint it once and copy it into each frame. */
+static void draw_background_cached(M12_ModernCanvas* c) {
     static unsigned char* cachedRgba;
-    static size_t cachedBytes;
+    static const unsigned char* cachedArt;
     static int cachedWidth;
     static int cachedHeight;
-    static unsigned int cachedFrameBucket;
-    static int cacheValid;
-    const unsigned int frameTick = state ? state->frameTick : 0U;
-    const unsigned int frameBucket = frameTick / BACKGROUND_REFRESH_FRAMES;
+    const unsigned char* art = M12_StartupIntro_Background();
     const size_t byteCount = (size_t)c->w * (size_t)c->h * 4U;
 
-    if (byteCount == 0U) return;
-    if (!cachedRgba || cachedBytes != byteCount ||
+    if (!cachedRgba || cachedArt != art ||
         cachedWidth != c->w || cachedHeight != c->h) {
-        unsigned char* replacement = (unsigned char*)realloc(cachedRgba,
-                                                              byteCount);
+        unsigned char* replacement = (unsigned char*)realloc(cachedRgba, byteCount);
+        M12_ModernCanvas background;
         if (!replacement) {
-            cacheValid = 0;
-            draw_background(c, state);
+            draw_background(c, art);
             return;
         }
         cachedRgba = replacement;
-        cachedBytes = byteCount;
+        cachedArt = art;
         cachedWidth = c->w;
         cachedHeight = c->h;
-        cacheValid = 0;
+        background.rgba = cachedRgba;
+        background.w = c->w;
+        background.h = c->h;
+        draw_background(&background, art);
     }
-    if (!cacheValid || cachedFrameBucket != frameBucket) {
-        M12_ModernCanvas background = {cachedRgba, c->w, c->h};
-        draw_background(&background, state);
-        cachedFrameBucket = frameBucket;
-        cacheValid = 1;
-    }
-    memcpy(c->rgba, cachedRgba, cachedBytes);
+    memcpy(c->rgba, cachedRgba, byteCount);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -504,14 +537,30 @@ typedef struct {
     int scale;
     int tracking;       /* extra pixels between glyphs at unit scale (x scale) */
     int shadow;         /* 0 = off, positive = offset magnitude */
+    int box;            /* height of the line at 100 % interface scale */
+    int cap;            /* capital height in pixels for the embedded faces */
+    M12_TextFace face;
     M12_RGB color;
     M12_RGB shadowColor;
 } ModernTextStyle;
+
+enum { TEXT_MIN_CAP = 9 };
+
+/* The bitmap scales are 7 pixels per step. The smallest step is raised a
+ * little, because the smooth faces are too thin to read at 7. */
+static int cap_for_scale(int scale) {
+    static const int caps[] = {10, 10, 14, 20, 26, 32};
+    if (scale < 0) scale = 0;
+    return scale <= 5 ? caps[scale] : 32 + (scale - 5) * 7;
+}
 
 static ModernTextStyle text_style_make(int scale, M12_RGB color, int shadow) {
     ModernTextStyle s;
     int baseScale = scale < 1 ? 1 : scale;
     s.scale = baseScale + M11_UIScale_GetFontScale() - 1;
+    s.box = baseScale * 7;
+    s.cap = cap_for_scale(s.scale);
+    s.face = baseScale >= 3 ? M12_TEXT_FACE_TITLE : M12_TEXT_FACE_TEXT;
     s.tracking = 1;
     s.shadow = shadow;
     s.color = color;
@@ -526,6 +575,7 @@ static int glyph_width_px(int scale, int tracking) {
 static int text_width_px(const char* s, const ModernTextStyle* st) {
     if (!s) return 0;
     int w = 0;
+    if (M12_MenuText_Measure(st->face, st->cap, s, &w)) return w;
     const char* p = s;
     while (*p != '\0') {
         unsigned int cp = utf8_next_codepoint(&p);
@@ -636,9 +686,26 @@ static void draw_unicode_glyph(M12_ModernCanvas* c, int x, int y,
 
 static void draw_text(M12_ModernCanvas* c, int x, int y,
                       const char* s, const ModernTextStyle* st) {
-    if (!s) return;
+    if (!s || !s[0]) return;
+    {
+        const unsigned char ink[3] = {st->color.r, st->color.g, st->color.b};
+        const unsigned char dark[3] = {st->shadowColor.r, st->shadowColor.g,
+                                       st->shadowColor.b};
+        /* Larger interface scales grow around the middle of the line, so that
+         * text stays centred in its row. */
+        const int top = y + (st->box - st->cap) / 2;
+        if (st->shadow > 0) {
+            (void)M12_MenuText_Draw(c->rgba, c->w, c->h, x + 1, top + st->shadow,
+                                    st->face, st->cap, s, dark, dark, 200);
+        }
+        if (M12_MenuText_Draw(c->rgba, c->w, c->h, x, top, st->face, st->cap, s,
+                              ink, ink, 255)) {
+            return;
+        }
+    }
     int cursor = x;
     const char* p = s;
+    y += (st->box - st->scale * 7) / 2;
     while (*p != '\0') {
         unsigned int cp = utf8_next_codepoint(&p);
         if (cp < 0x80U) {
@@ -647,7 +714,11 @@ static void draw_text(M12_ModernCanvas* c, int x, int y,
             cursor += glyph_width_px(st->scale, st->tracking);
         } else {
             const M12_UnicodeGlyph* glyph = M12_FindUnicodeGlyph(cp);
-            draw_unicode_glyph(c, cursor, y, cp, st);
+            /* These letters are taller than the seven rows of the plain ones. */
+            const int taller = (glyph ? (int)glyph->height : 10) - 7;
+            draw_unicode_glyph(c, cursor,
+                               y - (taller > 0 ? taller * st->scale / 2 : 0), cp,
+                               st);
             cursor += ((glyph ? (int)glyph->width : 8) + st->tracking) * st->scale;
         }
     }
@@ -659,55 +730,89 @@ static void draw_text_centered(M12_ModernCanvas* c, int cx, int y,
     draw_text(c, cx - w / 2, y, s, st);
 }
 
-static void draw_text_centered_fit(M12_ModernCanvas* c, int cx, int y,
-                                   const char* s,
-                                   const ModernTextStyle* st,
-                                   int maxW) {
-    char fitted[256];
-    ModernTextStyle fitStyle;
+/* Make text no wider than maxW: first with smaller letters, then by cutting
+ * out its middle. style is changed to the size that fits. */
+static void fit_text(const char* s, ModernTextStyle* style, int maxW,
+                     char* fitted, size_t fittedSize) {
     size_t sourceLen;
     size_t targetLen;
-    if (!c || !st || maxW <= 0) {
-        return;
-    }
-    fitStyle = *st;
-    if (!s) {
-        s = "";
-    }
+    int width = 0;
+    if (!s) s = "";
     sourceLen = strlen(s);
-    if (sourceLen >= sizeof(fitted)) {
-        sourceLen = sizeof(fitted) - 1U;
-    }
+    if (sourceLen >= fittedSize) sourceLen = fittedSize - 1U;
     sourceLen = utf8_prefix_boundary(s, sourceLen);
     memcpy(fitted, s, sourceLen);
     fitted[sourceLen] = '\0';
-    /* Preserve complete translated labels by reducing the bitmap face to
-     * its minimum readable scale before adding an ellipsis. */
-    while (fitStyle.scale > 1 && text_width_px(fitted, &fitStyle) > maxW) {
-        --fitStyle.scale;
+    if (M12_MenuText_Measure(style->face, style->cap, fitted, &width)) {
+        while (style->cap > TEXT_MIN_CAP && text_width_px(fitted, style) > maxW) {
+            --style->cap;
+        }
+    } else {
+        while (style->scale > 1 && text_width_px(fitted, style) > maxW) {
+            --style->scale;
+        }
     }
-    if (text_width_px(fitted, &fitStyle) <= maxW) {
-        draw_text_centered(c, cx, y, fitted, &fitStyle);
-        return;
-    }
+    if (text_width_px(fitted, style) <= maxW) return;
     targetLen = sourceLen;
     while (targetLen > 8U) {
         size_t front = utf8_prefix_boundary(s, (targetLen - 3U) / 2U);
         size_t back = targetLen - 3U - front;
         size_t suffixStart = utf8_suffix_start(s, back);
-        snprintf(fitted,
-                 sizeof(fitted),
-                 "%.*s...%s",
-                 (int)front,
-                 s,
-                 s + suffixStart);
-        if (text_width_px(fitted, &fitStyle) <= maxW) {
-            draw_text_centered(c, cx, y, fitted, &fitStyle);
-            return;
-        }
+        snprintf(fitted, fittedSize, "%.*s...%s", (int)front, s, s + suffixStart);
+        if (text_width_px(fitted, style) <= maxW) return;
         --targetLen;
     }
-    draw_text_centered(c, cx, y, "...", &fitStyle);
+    snprintf(fitted, fittedSize, "...");
+}
+
+static void draw_text_centered_fit(M12_ModernCanvas* c, int cx, int y,
+                                   const char* s,
+                                   const ModernTextStyle* st,
+                                   int maxW) {
+    char fitted[256];
+    ModernTextStyle style;
+    if (!c || !st || maxW <= 0) return;
+    style = *st;
+    fit_text(s, &style, maxW, fitted, sizeof(fitted));
+    draw_text_centered(c, cx, y, fitted, &style);
+}
+
+static void draw_text_fit(M12_ModernCanvas* c, int x, int y, const char* s,
+                          const ModernTextStyle* st, int maxW) {
+    char fitted[256];
+    ModernTextStyle style;
+    if (!c || !st || maxW <= 0) return;
+    style = *st;
+    fit_text(s, &style, maxW, fitted, sizeof(fitted));
+    draw_text(c, x, y, fitted, &style);
+}
+
+/* Split text into at most maxLines lines at its spaces. Returns the number of
+ * lines; the last one holds whatever is left and may still need fitting. */
+static int wrap_text(const char* s, const ModernTextStyle* st, int maxW,
+                     char lines[][96], int maxLines) {
+    int count = 0;
+    while (s && *s && count < maxLines) {
+        size_t taken = 0U;
+        size_t length = strlen(s);
+        if (length >= 96U) length = utf8_prefix_boundary(s, 95U);
+        if (count + 1 < maxLines) {
+            for (size_t i = 1U; i <= length; ++i) {
+                if (s[i] != ' ' && s[i] != '\0') continue;
+                memcpy(lines[count], s, i);
+                lines[count][i] = '\0';
+                if (taken > 0U && text_width_px(lines[count], st) > maxW) break;
+                taken = i;
+            }
+        }
+        if (taken == 0U) taken = length;
+        memcpy(lines[count], s, taken);
+        lines[count][taken] = '\0';
+        ++count;
+        s += taken;
+        while (*s == ' ') ++s;
+    }
+    return count;
 }
 
 /* Use the same cached, language-aware Noto/system font as the game text when
@@ -719,6 +824,20 @@ static int draw_ttf_centered_fit(M12_ModernCanvas* c, int cx, int y,
     int measuredWidth = 0;
     int size = M11_UIScale_Apply(fontSize);
     if (!c || !text || !text[0] || maxWidth <= 0) return 0;
+    {
+        const unsigned char ink[3] = {color.r, color.g, color.b};
+        int cap = size * 73 / 100;
+        while (cap >= 7 && M12_MenuText_Measure(M12_TEXT_FACE_TEXT, cap, text,
+                                                &measuredWidth)) {
+            if (measuredWidth <= maxWidth) {
+                return M12_MenuText_Draw(c->rgba, c->w, c->h,
+                                         cx - measuredWidth / 2, y + size / 4,
+                                         M12_TEXT_FACE_TEXT, cap, text, ink, ink,
+                                         255);
+            }
+            --cap;
+        }
+    }
     while (size >= 10) {
         if (m11_ttf_measure_string(text, size, &measuredWidth) &&
             measuredWidth <= maxWidth) {
@@ -735,6 +854,19 @@ static void draw_text_gradient(M12_ModernCanvas* c, int x, int y, const char* s,
                                int scale, M12_RGB top, M12_RGB bot, M12_RGB shadow) {
     if (!s) return;
     ModernTextStyle sh = text_style_make(scale, shadow, 0);
+    {
+        const unsigned char a[3] = {top.r, top.g, top.b};
+        const unsigned char b[3] = {bot.r, bot.g, bot.b};
+        ModernTextStyle dark = sh;
+        int width = 0;
+        if (M12_MenuText_Measure(sh.face, sh.cap, s, &width)) {
+            draw_text(c, x + 2, y + 3, s, &dark);
+            (void)M12_MenuText_Draw(c->rgba, c->w, c->h, x,
+                                    y + (sh.box - sh.cap) / 2, sh.face,
+                                    sh.cap, s, a, b, 255);
+            return;
+        }
+    }
     /* Shadow pass */
     for (int dy = 2; dy <= 4; ++dy) {
         ModernTextStyle ps = sh;
@@ -791,6 +923,23 @@ static void draw_panel(M12_ModernCanvas* c, int x, int y, int w, int h,
                         clamp_u8(fill.b + 52)), 160);
     }
     stroke_rounded_rect(c, x, y, w, h, radius, edge);
+}
+
+/* The one button shape used for every launcher button. */
+static void draw_button(M12_ModernCanvas* c, int x, int y, int w, int h,
+                        const char* label, int scale, int selected, int boost) {
+    ModernTextStyle text = text_style_make(
+        scale, selected ? COLOR_ACCENT_HI() : COLOR_TEXT(), 1);
+    text.face = M12_TEXT_FACE_STRONG;
+    fill_rounded_rect(c, x, y, w, h, 10,
+                      selected ? COLOR_ROW_SELECTED() : COLOR_ROW_FILL());
+    if (selected) {
+        draw_focus_ring(c, x, y, w, h, 10, COLOR_ACCENT(), boost);
+    } else {
+        stroke_rounded_rect(c, x, y, w, h, 10, COLOR_PANEL_EDGE());
+    }
+    draw_text_centered_fit(c, x + w / 2, y + (h - text.box) / 2, label,
+                           &text, w - 24);
 }
 
 static void blend_rect(M12_ModernCanvas* c, int x, int y, int w, int h,
@@ -933,11 +1082,10 @@ static void draw_language_button(M12_ModernCanvas* c, int x, int y, int w,
     char value[96];
     if (!code) code = "EN";
     if (!name) name = "ENGLISH";
-    snprintf(value, sizeof(value), "%s  %s", code, name);
-    draw_setting_row(c, x, y, w, fs_l10n_get(FS_STR_LANGUAGE), value, selected);
-    draw_language_flag(c, x + w - 270, y + 11, 42, 28, code);
-    ModernTextStyle arrow = text_style_make(2, selected ? COLOR_ACCENT_HI() : COLOR_TEXT_DIM(), 1);
-    draw_text(c, x + w - 38, y + 16, state && state->languagePopupOpen ? "^" : "v", &arrow);
+    /* The flag stands where the code would be. */
+    snprintf(value, sizeof(value), "%s", name);
+    draw_setting_row(c, x, y, w, modern_tr(state, "LANGUAGE"), value, selected);
+    draw_language_flag(c, x + (w * 55) / 100 + 34, y + 12, 39, 26, code);
 }
 
 static void draw_language_popup(M12_ModernCanvas* c, const M12_StartupMenuState* state,
@@ -951,7 +1099,7 @@ static void draw_language_popup(M12_ModernCanvas* c, const M12_StartupMenuState*
     int rows = (count + cols - 1) / cols;
     int panelW = 632;
     int panelH = pad * 2 + rows * itemH + (rows - 1) * itemGap;
-    draw_panel(c, x, y, panelW, panelH, rgb(12, 14, 32), COLOR_ACCENT(), 12);
+    draw_panel(c, x, y, panelW, panelH, COLOR_PANEL_FILL(), COLOR_ACCENT(), 12);
     for (int i = 0; i < count; ++i) {
         int col = i % cols;
         int row = i / cols;
@@ -965,16 +1113,17 @@ static void draw_language_popup(M12_ModernCanvas* c, const M12_StartupMenuState*
         const char* code = M12_StartupMenu_GetLanguageCode(i);
         const char* name = M12_StartupMenu_GetLanguageName(i);
         char label[96];
-        M12_RGB fill = active ? rgb(38, 48, 94) : rgb(18, 22, 48);
+        M12_RGB fill = active ? COLOR_ROW_SELECTED() : COLOR_ROW_FILL();
         M12_RGB edge = active ? COLOR_ACCENT_HI() : COLOR_PANEL_EDGE();
         if (!code) code = "EN";
         if (!name) name = "ENGLISH";
-        snprintf(label, sizeof(label), "%s  %s", code, name);
+        if (strcmp(code, name) == 0) snprintf(label, sizeof(label), "%s", name);
+        else snprintf(label, sizeof(label), "%s  %s", code, name);
         fill_rounded_rect(c, ix, iy, itemW, itemH, 8, fill);
         stroke_rounded_rect(c, ix, iy, itemW, itemH, 8, edge);
         draw_language_flag(c, ix + 10, iy + 8, 36, 24, code);
-        ModernTextStyle t = text_style_make(1, active ? COLOR_ACCENT_HI() : COLOR_TEXT(), 0);
-        draw_text(c, ix + 58, iy + 15, label, &t);
+        ModernTextStyle t = text_style_make(2, active ? COLOR_ACCENT_HI() : COLOR_TEXT(), 0);
+        draw_text_fit(c, ix + 58, iy + 14, label, &t, itemW - 70);
     }
 }
 
@@ -1010,33 +1159,24 @@ static int slot_for_game_id(const char* id) {
     return -1;
 }
 
-static int game_supported(const char* id) {
-    if (!id) return 0;
-    return (strcmp(id, "dm1") == 0 ||
-            strcmp(id, "csb") == 0 ||
-            strcmp(id, "dm2") == 0 ||
-            strcmp(id, "nexus") == 0 ||
-            strcmp(id, "theron") == 0);
-}
-
 static const char* game_description(const char* id) {
-    if (!id) return "Source-faithful runtime profile.";
+    if (!id) return "";
     if (strcmp(id, "dm1") == 0) {
-        return "The original real-time dungeon crawl, rebuilt around verified PC 3.4 data.";
+        return _("Four champions, one dungeon, and Lord Chaos at the bottom.");
     }
     if (strcmp(id, "csb") == 0) {
-        return "A denser return to the dungeon with CSB boot, profile and viewport gates.";
+        return _("Lord Chaos returns with a harder dungeon for seasoned champions.");
     }
     if (strcmp(id, "dm2") == 0) {
-        return "Skullkeep expands the formula with outdoor spaces, shops and broader systems.";
+        return _("Skullkeep adds open country, shops and changing weather.");
     }
     if (strcmp(id, "nexus") == 0) {
-        return "Saturn Dungeon Master Nexus support, built from DMDF/DGN format evidence.";
+        return _("Dungeon Master in full 3D, made for the Sega Saturn.");
     }
     if (strcmp(id, "theron") == 0) {
-        return "Theron's Quest support, tracking Track 02 data availability and runtime handoff.";
+        return _("Theron's quest through seven dungeons, made for the PC Engine CD.");
     }
-    return "Source-faithful runtime profile.";
+    return "";
 }
 
 static M12_RGB muted_rgb(M12_RGB c) {
@@ -1070,87 +1210,109 @@ static void draw_readme_logo_image(M12_ModernCanvas* c, int x, int y, int w, int
     }
 }
 
-static int rail_round_clip_contains(int px, int py, int x, int y, int w, int h, int radius) {
-    int left = x + radius;
-    int right = x + w - 1 - radius;
-    int top = y + radius;
-    int bottom = y + h - 1 - radius;
-    int dx = 0;
-    int dy = 0;
-    if (px >= left && px <= right) return 1;
-    if (py >= top && py <= bottom) return 1;
-    dx = px < left ? left - px : px - right;
-    dy = py < top ? top - py : py - bottom;
-    return dx * dx + dy * dy <= radius * radius;
+/* A card keeps its picture, shade and icon between frames, so they are painted
+ * once and copied after that. key says what the picture shows. */
+typedef struct {
+    unsigned char* rgba;
+    const void* backdrop;
+    unsigned int key;
+    int canvasW, canvasH, x, y, w, h;
+} M12_CardSurface;
+
+enum { M12_CARD_SURFACE_COUNT = 9 };
+static M12_CardSurface g_cardSurfaces[M12_CARD_SURFACE_COUNT];
+
+static int card_surface_fits(const M12_ModernCanvas* c, int slot,
+                             int x, int y, int w, int h) {
+    return slot >= 0 && slot < M12_CARD_SURFACE_COUNT && x >= 0 && y >= 0 &&
+           w > 0 && h > 0 && x + w <= c->w && y + h <= c->h;
 }
 
-static void draw_firestaff_rail_image(M12_ModernCanvas* c, int x, int y, int w, int h) {
-    if (!c || w <= 0 || h <= 0) return;
-    for (int yy = 0; yy < h; ++yy) {
-        int sy = yy * M12_FIRESTAFF_RAIL_HEIGHT / h;
-        int py = y + yy;
-        if (py < 0 || py >= c->h) continue;
-        for (int xx = 0; xx < w; ++xx) {
-            int sx = xx * M12_FIRESTAFF_RAIL_WIDTH / w;
-            int px = x + xx;
-            const unsigned char* p;
-            if (px < 0 || px >= c->w) continue;
-            if (!rail_round_clip_contains(px, py, x, y, w, h, 20)) continue;
-            p = g_m12FirestaffRailRgb + ((sy * M12_FIRESTAFF_RAIL_WIDTH + sx) * 3);
-            put_pixel(c, px, py, rgb(p[0], p[1], p[2]));
-        }
+static int card_surface_restore(M12_ModernCanvas* c, int slot, unsigned int key,
+                                int x, int y, int w, int h) {
+    const M12_CardSurface* surface;
+    if (!card_surface_fits(c, slot, x, y, w, h)) return 0;
+    surface = &g_cardSurfaces[slot];
+    if (!surface->rgba || surface->key != key ||
+        surface->backdrop != M12_StartupIntro_Background() ||
+        surface->canvasW != c->w || surface->canvasH != c->h ||
+        surface->x != x || surface->y != y || surface->w != w || surface->h != h) {
+        return 0;
     }
+    for (int row = 0; row < h; ++row) {
+        memcpy(c->rgba + ((size_t)(y + row) * (size_t)c->w + (size_t)x) * 4U,
+               surface->rgba + (size_t)row * (size_t)w * 4U, (size_t)w * 4U);
+    }
+    return 1;
+}
+
+static void card_surface_keep(const M12_ModernCanvas* c, int slot,
+                              unsigned int key, int x, int y, int w, int h) {
+    M12_CardSurface* surface;
+    unsigned char* pixels;
+    if (!card_surface_fits(c, slot, x, y, w, h)) return;
+    surface = &g_cardSurfaces[slot];
+    pixels = (unsigned char*)realloc(surface->rgba, (size_t)w * (size_t)h * 4U);
+    if (!pixels) return;
+    for (int row = 0; row < h; ++row) {
+        memcpy(pixels + (size_t)row * (size_t)w * 4U,
+               c->rgba + ((size_t)(y + row) * (size_t)c->w + (size_t)x) * 4U,
+               (size_t)w * 4U);
+    }
+    surface->rgba = pixels;
+    surface->backdrop = M12_StartupIntro_Background();
+    surface->key = key;
+    surface->canvasW = c->w;
+    surface->canvasH = c->h;
+    surface->x = x;
+    surface->y = y;
+    surface->w = w;
+    surface->h = h;
 }
 
 static void draw_tall_firestaff_rail(M12_ModernCanvas* c, const M12_StartupMenuState* state,
                                      int x, int y, int w, int h) {
-    unsigned int tick = state ? state->frameTick : 0U;
-    int cx = x + w / 2;
-    int titleY = y + 34;
+    const unsigned int tick = state ? state->frameTick : 0U;
+    const int cx = x + w / 2;
 
-    draw_panel(c, x, y, w, h, rgb(8, 7, 14), rgb(154, 86, 34), 22);
-    draw_firestaff_rail_image(c, x + 3, y + 3, w - 6, h - 6);
-
-    /* The base rail is generated bitmap art; this layer keeps the menu mark
-     * subtly animated without making the naturalistic staff look synthetic. */
-    for (int yy = y + 24; yy < y + h - 24; ++yy) {
-        int rel = yy - y;
-        int heatW = w - 134 - (rel % 7);
-        int wave = (int)((tick * 3U + (unsigned int)rel * 5U) % 80U);
-        if (wave > 40) wave = 80 - wave;
-        for (int xx = cx - heatW / 2; xx < cx + heatW / 2; ++xx) {
-            int dx = xx - cx;
-            int dist = dx < 0 ? -dx : dx;
-            int alpha = 20 - (dist * 28) / (heatW / 2 + 1);
-            alpha += wave / 9;
-            if (alpha <= 0) continue;
-            blend_pixel(c, xx, yy,
-                        rel < h / 2 ? rgb(170, 64, 20) : rgb(64, 30, 22),
-                        alpha);
-        }
+    if (!card_surface_restore(c, 8, 0U, x, y, w, h)) {
+        draw_panel(c, x, y, w, h, COLOR_PANEL_FILL(), COLOR_PANEL_EDGE(), 18);
+        draw_picture_cover(c, g_m12FirestaffRailRgb, M12_FIRESTAFF_RAIL_WIDTH,
+                           M12_FIRESTAFF_RAIL_HEIGHT, x + 1, y + 1, w - 2, h - 2,
+                           17, 100, 0);
+        card_surface_keep(c, 8, 0U, x, y, w, h);
     }
 
-    for (int i = 0; i < 46; ++i) {
-        int px = x + 38 + (int)((i * 71U + tick * (2U + (unsigned int)(i % 4))) % (unsigned int)(w - 76));
-        int py = y + 176 + (int)((i * 139U + tick * (5U + (unsigned int)(i % 3))) % (unsigned int)(h - 292));
-        int a = 34 + (i * 13) % 74;
-        blend_pixel(c, px, py, rgb(255, 148, 50), a);
-        blend_pixel(c, px + 1, py, rgb(255, 210, 108), a / 2);
+    /* Sparks rise from the staff's flame and fade out. */
+    for (int i = 0; i < 22; ++i) {
+        const int life = 150 + (i * 37) % 90;
+        const int age = (int)((tick + (unsigned int)(i * 53)) % (unsigned int)life);
+        const int sway = (int)((tick / 3U + (unsigned int)(i * 29)) % 24U);
+        const int px = cx - 44 + (i * 47) % 88 + (sway > 12 ? 24 - sway : sway) / 2;
+        const int py = y + 262 - age;
+        const int alpha = 190 - age * 190 / life;
+        if (py < y + 92) continue;
+        blend_pixel(c, px, py, rgb(255, 196, 96), alpha);
+        blend_pixel(c, px + 1, py, rgb(255, 148, 50), alpha / 2);
+        blend_pixel(c, px, py + 1, rgb(255, 148, 50), alpha / 2);
     }
 
-    /* FIRESTAFF is part of the animated mark, not a separate lower label. */
     {
-        int scale = 5;
+        const int scale = 5;
         const char* label = "FIRESTAFF";
         ModernTextStyle probe = text_style_make(scale, COLOR_ACCENT_HI(), 0);
-        int tw = text_width_px(label, &probe);
-        draw_text_gradient(c, cx - tw / 2, titleY, label, scale,
-                           rgb(255, 238, 166), rgb(214, 96, 30), COLOR_SHADOW());
+        while (probe.cap > TEXT_MIN_CAP && text_width_px(label, &probe) > w - 40) {
+            --probe.cap;
+        }
+        draw_text_gradient(c, cx - text_width_px(label, &probe) / 2, y + 34, label,
+                           scale, rgb(255, 238, 166), rgb(226, 118, 42),
+                           COLOR_SHADOW());
     }
-
-    ModernTextStyle link = text_style_make(2, COLOR_TEXT_DIM(), 1);
-    draw_text_centered(c, cx, y + h - 58, "GITHUB.COM/YEAGER/FIRESTAFF", &link);
-    stroke_rounded_rect(c, x, y, w, h, 22, rgb(154, 86, 34));
+    {
+        ModernTextStyle link = text_style_make(1, COLOR_TEXT_FAINT(), 1);
+        draw_text_centered_fit(c, cx, y + h - 32, "github.com/yeager/firestaff",
+                               &link, w - 40);
+    }
 }
 
 static void draw_generated_card_art(M12_ModernCanvas* c,
@@ -1229,6 +1391,10 @@ static int m12_load_platform_atlas_file(const char* path) {
     return 1;
 }
 
+int M12_ModernMenu_LoadPlatformArt(const char* path) {
+    return m12_load_platform_atlas_file(path);
+}
+
 static const unsigned char* m12_platform_atlas(void) {
     if (!g_m12_platform_atlas_tried) {
         g_m12_platform_atlas_tried = 1;
@@ -1260,30 +1426,45 @@ static void draw_platform_card_art(M12_ModernCanvas* c, int architecture,
                                    int x, int y, int w, int h, int disabled) {
     const unsigned char* atlas = m12_platform_atlas();
     int cell = m12_platform_atlas_cell(architecture);
+    unsigned char cellRgb[M12_PLATFORM_ATLAS_CELL_WIDTH *
+                          M12_PLATFORM_ATLAS_CELL_HEIGHT * 3];
+    /* Every picture has a thin dark frame of its own; leave that out. */
+    const int frame = 3;
+    const int cellW = M12_PLATFORM_ATLAS_CELL_WIDTH - 2 * frame;
+    const int cellH = M12_PLATFORM_ATLAS_CELL_HEIGHT - 2 * frame;
     int draw_w, draw_h, dst_x, dst_y;
     if (!c || !atlas || cell < 0 || w <= 0 || h <= 0) return;
+    /* Copy the cell so that smoothing never mixes in its neighbours. */
+    for (int row = 0; row < cellH; ++row) {
+        memcpy(cellRgb + (size_t)row * (size_t)cellW * 3U,
+               atlas + (((size_t)((cell / 3) * M12_PLATFORM_ATLAS_CELL_HEIGHT +
+                                  frame + row) * M12_PLATFORM_ATLAS_WIDTH +
+                         (size_t)((cell % 3) * M12_PLATFORM_ATLAS_CELL_WIDTH +
+                                  frame)) * 3U),
+               (size_t)cellW * 3U);
+    }
     draw_w = w;
-    draw_h = draw_w * M12_PLATFORM_ATLAS_CELL_HEIGHT / M12_PLATFORM_ATLAS_CELL_WIDTH;
+    draw_h = draw_w * cellH / cellW;
     if (draw_h > h) {
         draw_h = h;
-        draw_w = draw_h * M12_PLATFORM_ATLAS_CELL_WIDTH / M12_PLATFORM_ATLAS_CELL_HEIGHT;
+        draw_w = draw_h * cellW / cellH;
     }
     dst_x = x + (w - draw_w) / 2;
     dst_y = y + (h - draw_h) / 2;
     for (int yy = 0; yy < draw_h; ++yy) {
-        int sy = (cell / 3) * M12_PLATFORM_ATLAS_CELL_HEIGHT +
-                 yy * M12_PLATFORM_ATLAS_CELL_HEIGHT / draw_h;
         for (int xx = 0; xx < draw_w; ++xx) {
-            int sx = (cell % 3) * M12_PLATFORM_ATLAS_CELL_WIDTH +
-                     xx * M12_PLATFORM_ATLAS_CELL_WIDTH / draw_w;
-            const unsigned char* pixel = atlas +
-                (((size_t)sy * M12_PLATFORM_ATLAS_WIDTH + (size_t)sx) * 3U);
-            M12_RGB color = rgb(pixel[0], pixel[1], pixel[2]);
+            M12_RGB color = sample_rgb(cellRgb, cellW, cellH,
+                                       (2 * xx + 1) * cellW * 128 / draw_w - 128,
+                                       (2 * yy + 1) * cellH * 128 / draw_h - 128);
+            int light = color.r;
+            if (color.g > light) light = color.g;
+            if (color.b > light) light = color.b;
             /* The atlas is photographed against near-black.  Let the menu
-             * card's own gradient show through that backing instead. */
-            if (color.r < 22 && color.g < 22 && color.b < 22) continue;
+             * card's own surface show through that backing instead. */
+            if (light <= 20) continue;
             if (disabled) color = muted_rgb(color);
-            put_pixel(c, dst_x + xx, dst_y + yy, color);
+            blend_pixel(c, dst_x + xx, dst_y + yy, color,
+                        light >= 44 ? 255 : (light - 20) * 255 / 24);
         }
     }
 }
@@ -1298,216 +1479,60 @@ static const M12_GeneratedCardArt* generated_card_art_for_game(const char* gameI
     return M12_GeneratedCardArt_Find(gameId);
 }
 
-static void draw_box_art_panel(M12_ModernCanvas* c,
-                               const M12_StartupMenuState* state,
-                               const char* gameId,
-                               int slotIdx,
-                               int x, int y, int w, int h,
-                               int disabled) {
-    M12_RGB top = rgb(80, 42, 24);
-    M12_RGB bot = rgb(18, 16, 24);
-    M12_RGB accent = COLOR_ACCENT();
-    M12_RGB ink = rgb(10, 9, 12);
-    if (slotIdx == 1) {
-        top = rgb(84, 28, 30);
-        bot = rgb(20, 10, 16);
-        accent = rgb(230, 88, 78);
-    } else if (slotIdx == 2) {
-        top = rgb(24, 58, 86);
-        bot = rgb(8, 18, 32);
-        accent = rgb(118, 190, 230);
-    } else if (slotIdx == 3) {
-        top = rgb(42, 26, 86);
-        bot = rgb(8, 10, 30);
-        accent = rgb(188, 120, 255);
+/* A soft light from the top of a card that has no full-size picture. */
+static void draw_card_glow(M12_ModernCanvas* c, int x, int y, int w, int h,
+                           M12_RGB light, int brightness) {
+    const int reach = (w * w + h * h) / 3;
+    for (int yy = 0; yy < h; ++yy) {
+        for (int xx = 0; xx < w; ++xx) {
+            const int dx = xx - w / 2;
+            const int dy = yy - h * 2 / 5;
+            const int d = dx * dx + dy * dy;
+            if (d >= reach) continue;
+            blend_pixel(c, x + xx, y + yy, light,
+                        (reach - d) / (reach / 128) * brightness / 100 *
+                            rounded_coverage(xx, yy, w, h, 14) / 255);
+        }
     }
-    if (disabled) {
-        top = muted_rgb(top);
-        bot = muted_rgb(bot);
-        accent = muted_rgb(accent);
-        ink = rgb(42, 42, 48);
-    }
+}
 
-    fill_rounded_rect(c, x, y, w, h, 10, rgb(8, 8, 14));
-    fill_vgradient(c, x + 4, y + 4, w - 8, h - 8, top, bot);
-    stroke_rounded_rect(c, x, y, w, h, 10, disabled ? rgb(118, 118, 126) : accent);
-    fill_rect(c, x + 12, y + 12, w - 24, 3, disabled ? rgb(116, 116, 116) : COLOR_ACCENT_HI());
-
+/* Fill a game's card with its picture. Nexus and Theron's Quest have no launcher
+ * picture of their own, so their cards show the console they were made for. */
+static void draw_card_art(M12_ModernCanvas* c,
+                          const M12_StartupMenuState* state,
+                          const char* gameId,
+                          int slotIdx,
+                          int x, int y, int w, int h,
+                          int brightness,
+                          int greyed) {
     const M12_GeneratedCardArt* generated = generated_card_art_for_game(gameId);
+    fill_rounded_rect(c, x, y, w, h, 14, COLOR_ROW_FILL());
     if (generated) {
-        draw_generated_card_art(c, generated, x + 8, y + 12, w - 16, h - 20, disabled);
-    } else if (slotIdx == 0) {
-        /* Dungeon arch + Firestaff silhouette. */
-        fill_rect(c, x + w/2 - 34, y + 42, 68, h - 72, ink);
-        fill_rect(c, x + w/2 - 24, y + 32, 48, 18, ink);
-        for (int i = 0; i < 24; ++i) {
-            fill_rect(c, x + w/2 - 24 + i, y + 32 - i/3, 48 - 2*i, 2, ink);
-        }
-        fill_rect(c, x + w/2 - 3, y + 30, 6, 82, accent);
-        fill_rect(c, x + w/2 - 20, y + 70, 40, 7, accent);
-        fill_rect(c, x + w/2 - 10, y + 22, 20, 12, COLOR_ACCENT_HI());
-    } else if (slotIdx == 1) {
-        /* Chaos eye. */
-        fill_rect(c, x + 24, y + 46, w - 48, 56, rgb(210, 188, 150));
-        fill_rect(c, x + 34, y + 56, w - 68, 36, accent);
-        fill_rect(c, x + w/2 - 16, y + 60, 32, 28, ink);
-        fill_rect(c, x + 20, y + 68, w - 40, 10, top);
-    } else if (slotIdx == 2) {
-        /* Skullkeep towers. */
-        fill_rect(c, x + 24, y + 50, w - 48, h - 78, rgb(88, 92, 104));
-        fill_rect(c, x + 34, y + 34, 28, h - 62, rgb(104, 110, 124));
-        fill_rect(c, x + w - 62, y + 34, 28, h - 62, rgb(104, 110, 124));
-        fill_rect(c, x + w/2 - 16, y + h - 54, 32, 42, ink);
-        fill_rect(c, x + w - 44, y + 22, 18, 18, accent);
-    } else if (slotIdx == 4) {
-        /* Theron's Quest: handheld-era dungeon gate and moonlit tower. */
-        for (int gy = y + 12; gy < y + h - 16; gy++) {
-            int t = (gy - y) * 255 / h;
-            fill_rect(c, x + 8, gy, w - 16, 1, rgb(14 + t / 18, 20 + t / 16, 24 + t / 10));
-        }
-        fill_rect(c, x + 26, y + h - 76, w - 52, 42, rgb(18, 28, 24));
-        fill_rect(c, x + w / 2 - 42, y + 54, 84, h - 118, rgb(54, 58, 64));
-        stroke_rounded_rect(c, x + w / 2 - 44, y + 52, 88, h - 114, 8, accent);
-        fill_rect(c, x + w / 2 - 18, y + h - 80, 36, 46, ink);
-        for (int a = 0; a < 42; ++a) {
-            int yy = y + 34 + a;
-            int ww = 74 - a;
-            blend_pixel(c, x + 44 - ww / 2, yy, COLOR_ACCENT_HI(), 110 - a * 2);
-            hline(c, x + 44 - ww / 2, yy, ww, rgb(210, 214, 190));
-        }
-        fill_rect(c, x + 42, y + h - 118, w - 84, 5, accent);
-        for (int step = 0; step < 5; ++step) {
-            fill_rect(c, x + w / 2 - 54 + step * 12, y + h - 108 + step * 10,
-                      108 - step * 24, 5, rgb(76, 60, 42));
-        }
+        draw_picture_cover(c, generated->rgb, generated->width, generated->height,
+                           x, y, w, h, 14, brightness, greyed);
+        return;
     } else if (slotIdx == 3) {
-        /* Nexus has no authenticated launcher-card framebuffer. TITLE.CG is
-         * a Saturn character-generator atlas, not M12 card art; leave the
-         * panel on its source-lock background until VDP2 placement capture. */
-    } else {
-        /* Unknown card slots remain a neutral panel, never an invented game
-         * image. */
-        for (int gy = y + 12; gy < y + h - 16; gy++) {
-            int t = (gy - y) * 255 / h;
-            M12_RGB bg = rgb(8 + t/20, 4 + t/30, 24 + t/8);
-            if (disabled) bg = muted_rgb(bg);
-            fill_rect(c, x + 8, gy, w - 16, 1, bg);
+        /* TITLE.CG is a Saturn character-generator atlas, not card art. Nothing
+         * from the game is shown here until its real placement is captured. */
+        draw_card_glow(c, x, y, w, h, rgb(92, 66, 148), brightness);
+        draw_platform_card_art(c, M12_ARCH_SATURN, x + 18, y + 40, w - 36,
+                               h - 190, greyed);
+        if (!m12_platform_atlas()) {
+            ModernTextStyle locked = text_style_make(2, COLOR_TEXT_DIM(), 1);
+            draw_text_centered_fit(c, x + w / 2, y + h / 3,
+                                   modern_tr(state, "CAPTURE LOCKED"), &locked,
+                                   w - 32);
         }
-        /* Saturn ring ellipse */
-        for (int a = -40; a <= 40; a++) {
-            int rx = x + w/2 + a;
-            int ry1 = y + 36 + (a*a)/400;
-            int ry2 = y + 40 + (a*a)/400;
-            if (rx >= x+4 && rx < x+w-4) {
-                blend_pixel(c, rx, ry1, accent, 180);
-                blend_pixel(c, rx, ry2, accent, 120);
-            }
-        }
-        /* Central monolith/obelisk */
-        fill_rect(c, x + w/2 - 20, y + 44, 40, h - 84, rgb(18, 14, 32));
-        stroke_rounded_rect(c, x + w/2 - 22, y + 42, 44, h - 80, 4, accent);
-        /* Descending stairway lines inside monolith */
-        for (int s = 0; s < 6; s++) {
-            int sy = y + 56 + s * 14;
-            int sw = 28 - s * 3;
-            int sx = x + w/2 - sw/2;
-            M12_RGB stair_c = rgb(60 - s*8, 50 - s*6, 80 - s*8);
-            if (disabled) stair_c = muted_rgb(stair_c);
-            fill_rect(c, sx, sy, sw, 4, stair_c);
-        }
-        /* Glowing runes on sides */
-        for (int r = 0; r < 4; r++) {
-            int ry = y + 50 + r * 22;
-            blend_pixel(c, x + w/2 - 28, ry, COLOR_ACCENT_HI(), 200);
-            blend_pixel(c, x + w/2 + 27, ry, COLOR_ACCENT_HI(), 200);
-            blend_pixel(c, x + w/2 - 29, ry+1, accent, 140);
-            blend_pixel(c, x + w/2 + 28, ry+1, accent, 140);
-        }
-        /* Kanji-style mark at top */
-        fill_rect(c, x + w/2 - 6, y + 24, 12, 3, COLOR_ACCENT_HI());
-        fill_rect(c, x + w/2 - 2, y + 20, 4, 10, COLOR_ACCENT_HI());
-        /* Floor perspective lines */
-        for (int fl = -3; fl <= 3; fl++) {
-            int fx = x + w/2 + fl * 12;
-            fill_rect(c, fx, y + h - 36, 2, 14, rgb(40, 34, 60));
-        }
-    }
-
-    if (!generated) {
-        ModernTextStyle lbl = text_style_make(2, disabled ? rgb(176,176,180) : COLOR_TEXT(), 1);
-        const char* text = slotIdx == 0 ? "BOX ART" :
-                           (slotIdx == 1 ? "CSB BOX ART" :
-                            (slotIdx == 2 ? "DM2 BOX ART" :
-                             (slotIdx == 3 ? "CAPTURE LOCKED" : "SOURCE ART")));
-        draw_text_centered(c, x + w / 2, y + h - 28,
-                           modern_tr(state, text), &lbl);
-    }
-
-    if (disabled) {
-        for (int yy = y + 5; yy < y + h - 5; yy += 8) {
-            for (int xx = x + 5; xx < x + w - 5; xx += 8) {
-                blend_pixel(c, xx, yy, rgb(170, 170, 176), 120);
-            }
-        }
-        fill_rounded_rect(c, x + 18, y + h / 2 - 18, w - 36, 36, 8, rgb(42, 42, 48));
-        stroke_rounded_rect(c, x + 18, y + h / 2 - 18, w - 36, 36, 8, rgb(180, 180, 188));
-        ModernTextStyle soon = text_style_make(2, rgb(220, 220, 224), 1);
-        draw_text_centered(c, x + w / 2, y + h / 2 - 6,
-                           modern_tr(state, "COMING SOON"), &soon);
+    } else if (slotIdx == 4) {
+        draw_card_glow(c, x, y, w, h, rgb(44, 110, 96), brightness);
+        draw_platform_card_art(c, M12_ARCH_PCE, x + 18, y + 40, w - 36, h - 190,
+                               greyed);
     }
 }
 
 /* -------------------------------------------------------------------------- */
 /* Card drawing                                                               */
 /* -------------------------------------------------------------------------- */
-
-/* Brightest VGA palette (DM/CSB PC 3.4). Duplicated here so the
- * modern renderer stays link-independent from the VGA palette table
- * used by the in-game renderer. Values match
- * G9010_auc_VgaPaletteBrightest_Compat at brightness level 0. */
-static const unsigned char g_vgaBrightest[16][3] = {
-    {0x00, 0x00, 0x00}, {0x4C, 0x4C, 0x4C}, {0x00, 0x80, 0x00}, {0x00, 0xCC, 0xCC},
-    {0xCC, 0x33, 0x33}, {0x80, 0x00, 0x80}, {0xB0, 0x70, 0x30}, {0xCC, 0xCC, 0xCC},
-    {0x70, 0x70, 0x70}, {0x33, 0x88, 0xFF}, {0x33, 0xFF, 0x66}, {0x66, 0xFF, 0xFF},
-    {0xFF, 0x66, 0x66}, {0xFF, 0x66, 0xFF}, {0xFF, 0xFF, 0x66}, {0xFF, 0xFF, 0xFF}
-};
-
-/* Draw the selected creature thumbnail as a faded silhouette onto the
- * modern canvas so the background feels alive with art from the game
- * without stealing attention from the UI. Pixel value 0 is treated as
- * fully transparent; every other palette index is blended with the
- * caller-supplied tint at the supplied alpha. */
-static void draw_creature_silhouette(M12_ModernCanvas* c,
-                                     const M12_CreatureArtState* art,
-                                     int dstX, int dstY,
-                                     int dstW, int dstH,
-                                     M12_RGB tint,
-                                     int alphaMax) {
-    if (!c || !art || !M12_CreatureArt_HasSelection(art)) return;
-    if (dstW <= 0 || dstH <= 0) return;
-    const M12_CreatureThumb* thumb = &art->creatures[art->selectedIndex];
-    for (int y = 0; y < dstH; ++y) {
-        int srcY = y * M12_CREATURE_THUMB_HEIGHT / dstH;
-        int py = dstY + y;
-        if (py < 0 || py >= c->h) continue;
-        for (int x = 0; x < dstW; ++x) {
-            int srcX = x * M12_CREATURE_THUMB_WIDTH / dstW;
-            int px = dstX + x;
-            if (px < 0 || px >= c->w) continue;
-            unsigned char pi = thumb->pixels[srcY * M12_CREATURE_THUMB_WIDTH + srcX];
-            if (pi == 0) continue;
-            if (pi > 15) pi = (unsigned char)(pi & 0x0F);
-            /* Combine original palette colour with the tint so it reads
-             * as "atmospheric art" instead of a crisp sprite. */
-            const unsigned char* base = g_vgaBrightest[pi];
-            M12_RGB mixed = rgb(
-                clamp_u8(((int)base[0] + tint.r) / 2),
-                clamp_u8(((int)base[1] + tint.g) / 2),
-                clamp_u8(((int)base[2] + tint.b) / 2));
-            blend_pixel(c, px, py, mixed, alphaMax);
-        }
-    }
-}
 
 /* Pulse animation driven by state->frameTick. Returns a 0..255 modulation
  * factor that oscillates gently; used for selection glow breathing. */
@@ -1519,221 +1544,214 @@ static int pulse_modulation(unsigned int frameTick) {
     return amp;
 }
 
+/* Darken the lower part of a card so that text stays readable on a picture. */
+static void draw_card_shade(M12_ModernCanvas* c, int x, int y, int w, int h) {
+    const int start = h * 45 / 100;
+    for (int yy = start; yy < h; ++yy) {
+        const int t = (yy - start) * 255 / (h - start);
+        const int alpha = t * 2 > 235 ? 235 : t * 2;
+        for (int xx = 0; xx < w; ++xx) {
+            blend_pixel(c, x + xx, y + yy, rgb(8, 6, 6),
+                        alpha * rounded_coverage(xx, yy, w, h, 14) / 255);
+        }
+    }
+}
+
+/* Split a title over at most three lines of even length, so that no short word
+ * such as "II" ends up alone. A dash that separates two halves becomes the line
+ * break itself. */
+static int wrap_title(const char* text, const ModernTextStyle* st, int maxW,
+                      char lines[][96]) {
+    static const char dash[] = " \xE2\x80\x94 ";
+    const char* cut = strstr(text, dash);
+    int best = maxW;
+    int count;
+    if (cut && (size_t)(cut - text) < 96U &&
+        text_width_px(text, st) > maxW) {
+        char half[96];
+        memcpy(half, text, (size_t)(cut - text));
+        half[cut - text] = '\0';
+        count = wrap_text(half, st, maxW, lines, 2);
+        return count + wrap_text(cut + sizeof(dash) - 1U, st, maxW,
+                                 lines + count, 3 - count);
+    }
+    count = wrap_text(text, st, maxW, lines, 3);
+    if (count < 2) return count;
+    for (int width = maxW - 8; width > maxW / 3; width -= 8) {
+        int fits = wrap_text(text, st, width, lines, 3) == count;
+        for (int i = 0; fits && i < count; ++i) {
+            fits = text_width_px(lines[i], st) <= width;
+        }
+        if (!fits) break;
+        best = width;
+    }
+    return wrap_text(text, st, best, lines, 3);
+}
+
+/* The card title sits at the bottom of every card, on up to three lines. */
+static void draw_card_title(M12_ModernCanvas* c, const char* text, int x, int y,
+                           int w, int bottom, int selected) {
+    char lines[3][96];
+    ModernTextStyle title = text_style_make(
+        3, selected ? COLOR_ACCENT_HI() : COLOR_TEXT(), 2);
+    const int pitch = title.scale * 7 + 11;
+    int count;
+    int top;
+    count = wrap_title(text, &title, w - 40, lines);
+    top = bottom - count * pitch;
+    if (top < y + 20) top = y + 20;
+    for (int i = 0; i < count; ++i) {
+        draw_text_fit(c, x + 20, top + i * pitch, lines[i], &title, w - 40);
+    }
+}
+
+static void draw_card_status(M12_ModernCanvas* c, int x, int y, int w,
+                             const char* text, M12_RGB color) {
+    ModernTextStyle style = text_style_make(2, color, 1);
+    fill_rounded_rect(c, x, y + 2, 10, 10, 5, color);
+    draw_text_fit(c, x + 20, y, text, &style, w - 20);
+}
+
+static void draw_floppy_icon(M12_ModernCanvas* c, int x, int y, int size) {
+    const int u = size / 16;
+    fill_rounded_rect(c, x, y, size, size, u, rgb(186, 146, 92));
+    fill_rect(c, x + 4 * u, y, 8 * u, 6 * u, rgb(226, 218, 204));
+    fill_rect(c, x + 9 * u, y + u, 2 * u, 4 * u, rgb(70, 54, 44));
+    fill_rect(c, x + 2 * u, y + 8 * u, 12 * u, 8 * u, rgb(240, 232, 214));
+    for (int i = 0; i < 3; ++i) {
+        fill_rect(c, x + 4 * u, y + (10 + 2 * i) * u, 8 * u, u / 2 + 1,
+                  rgb(150, 120, 92));
+    }
+}
+
+static void draw_oracle_icon(M12_ModernCanvas* c, int x, int y, int size) {
+    ModernTextStyle mark = text_style_make(5, rgb(44, 28, 20), 0);
+    fill_rounded_rect(c, x, y, size, size, size / 2, rgb(96, 62, 34));
+    fill_rounded_rect(c, x + 5, y + 5, size - 10, size - 10, size / 2,
+                      COLOR_ACCENT());
+    draw_text_centered(c, x + size / 2, y + (size - mark.box) / 2, "?",
+                       &mark);
+}
+
 static void draw_card(M12_ModernCanvas* c,
                       const M12_StartupMenuState* state,
                       int slot,
                       int x, int y, int w, int h,
                       int selected) {
     const M12_MenuEntry* entry = &state->entries[slot];
-    int isSettings = entry->kind == M12_MENU_ENTRY_SETTINGS;
-    int isMuseum = entry->kind == M12_MENU_ENTRY_MUSEUM;
+    const int brightness = selected ? 112 : 82;
+    const int boost = selected ? pulse_modulation(state->frameTick) : 0;
+    const int textX = x + 20;
+    const int textW = w - 40;
+    const int lineY = y + h - 38;
 
-    /* Selected cards glow (pulse-modulated for a living feel). */
-    int pulseBoost = selected ? pulse_modulation(state->frameTick) : 0;
-    if (selected) {
-        for (int i = 1; i <= 10; ++i) {
-            int alpha = 110 - i * 9 + pulseBoost;
-            if (alpha > 255) alpha = 255;
-            M12_RGB glow = isSettings ? rgb(160, 180, 240) : (isMuseum ? rgb(230, 190, 110) : COLOR_ACCENT());
-            for (int xx = x - i; xx < x + w + i; ++xx) {
-                blend_pixel(c, xx, y - i, glow, alpha);
-                blend_pixel(c, xx, y + h + i - 1, glow, alpha);
+    if (entry->kind == M12_MENU_ENTRY_SETTINGS) {
+        static const char* const modes[] = {"V1", "V2.0", "V2.1", "V2.2"};
+        ModernTextStyle line = text_style_make(2, COLOR_TEXT_DIM(), 1);
+        ModernTextStyle thanks = text_style_make(1, COLOR_TEXT_FAINT(), 1);
+        const int language = state->languageExplicit
+            ? state->settings.languageIndex
+            : M12_StartupMenu_GetLanguageCount() - 1;
+        const char* name = M12_StartupMenu_GetLanguageName(language);
+        int mode = state->settings.graphicsIndex;
+        const unsigned int key = (unsigned int)brightness;
+        if (mode < 0) mode = 0;
+        if (mode > 3) mode = 3;
+        if (!card_surface_restore(c, 7, key, x, y, w, h)) {
+            fill_rounded_rect(c, x, y, w, h, 14, rgb(16, 12, 10));
+            draw_picture_cover(c, g_m12ReadmeLogoRgb, M12_README_LOGO_WIDTH,
+                               M12_README_LOGO_HEIGHT, x, y, w, w, 14,
+                               brightness, 0);
+            draw_card_shade(c, x, y, w, h);
+            card_surface_keep(c, 7, key, x, y, w, h);
+        }
+        draw_card_title(c, modern_tr(state, "SETTINGS"), x, y, w, lineY - 110,
+                        selected);
+        draw_text_fit(c, textX, lineY - 100,
+                      modern_tr(state, "DISPLAY  CONTROLS  AUDIO"), &line, textW);
+        draw_language_flag(c, textX, lineY - 75, 36, 24, language_short(state));
+        draw_text_fit(c, textX + 48, lineY - 70, name ? name : "ENGLISH", &line,
+                      textW - 48 - 64);
+        draw_text(c, x + w - 20 - text_width_px(modes[mode], &line), lineY - 70,
+                  modes[mode], &line);
+        draw_text_fit(c, textX, lineY - 32,
+                      modern_tr(state, "THANKS TO CHRISTOPHE FONTANEL"), &thanks,
+                      textW);
+        draw_text_fit(c, textX, lineY - 12,
+                      modern_tr(state, "AND THE PRESERVATION PROJECTS"), &thanks,
+                      textW);
+        draw_text_fit(c, textX, lineY + 8, modern_tr(state, "DANIEL NYLANDER"),
+                      &thanks, textW);
+    } else if (entry->kind == M12_MENU_ENTRY_GAME) {
+        const int slotIdx = slot_for_game_id(entry->gameId);
+        const M12_AssetVersionStatus* status = pick_status(state, slotIdx);
+        M12_StartupLaunchGate gate = {0};
+        const int hasGate = M12_StartupMenu_GetLaunchGate(state, slot, &gate) &&
+                            gate.handled;
+        const int found = entry->available && status && status->matched;
+        const char* label = "READY";
+        const char* detail = NULL;
+        M12_RGB color = COLOR_OK();
+        if (hasGate && !gate.canLaunch) {
+            /* Say what the player can do something about. The gate's own labels
+             * are kept for the cases that are not plain missing files. */
+            color = COLOR_WARN();
+            label = gate.blockedLabel ? gate.blockedLabel : gate.boot.statusLabel;
+            if (!found && gate.boot.statusLabel &&
+                strcmp(gate.boot.statusLabel, "DATA MISSING") == 0) {
+                label = _("GAME DATA NOT FOUND");
+            } else {
+                detail = gate.blockedDetail;
             }
-            for (int yy = y - i; yy < y + h + i; ++yy) {
-                blend_pixel(c, x - i, yy, glow, alpha);
-                blend_pixel(c, x + w + i - 1, yy, glow, alpha);
+        } else if (!hasGate && !found) {
+            color = COLOR_WARN();
+            label = _("GAME DATA NOT FOUND");
+        }
+        {
+            const int greyed = color.r != COLOR_OK().r;
+            const unsigned int key =
+                (unsigned int)brightness | (greyed ? 0x100U : 0U) |
+                (m12_platform_atlas() ? 0x200U : 0U) |
+                ((unsigned int)state->settings.languageIndex << 10);
+            if (!card_surface_restore(c, slotIdx, key, x, y, w, h)) {
+                draw_card_art(c, state, entry->gameId, slotIdx, x, y, w, h,
+                              brightness, greyed);
+                draw_card_shade(c, x, y, w, h);
+                card_surface_keep(c, slotIdx, key, x, y, w, h);
             }
         }
-    }
-
-    M12_RGB fill = COLOR_PANEL_FILL();
-    M12_RGB edge = selected ? (isSettings ? rgb(160, 180, 240) : (isMuseum ? rgb(230, 190, 110) : COLOR_ACCENT()))
-                            : COLOR_PANEL_EDGE();
-    /* Inner gradient */
-    fill_vgradient(c, x, y, w, h,
-                   rgb(fill.r + 6, fill.g + 6, fill.b + 16),
-                   rgb(fill.r / 2, fill.g / 2, fill.b / 2 + 10));
-    stroke_rounded_rect(c, x, y, w, h, 12, edge);
-
-    /* Header band */
-    M12_RGB bandTop = isSettings ? rgb(40, 50, 110) : (isMuseum ? rgb(78, 58, 28) : rgb(70, 40, 24));
-    M12_RGB bandBot = isSettings ? rgb(24, 32, 78)  : (isMuseum ? rgb(44, 32, 18) : rgb(42, 26, 16));
-    fill_vgradient(c, x + 2, y + 2, w - 4, 46, bandTop, bandBot);
-
-    ModernTextStyle title = text_style_make(3, COLOR_TEXT(), 2);
-    title.tracking = 1;
-    const char* cardTitle = modern_tr(state,
-                                      isSettings ? "FIRESTAFF" : entry->title);
-    /* Fit even translated titles into the header at narrow window sizes. */
-    while (title.scale > 1 && text_width_px(cardTitle, &title) > w - 32) {
-        --title.scale;
-    }
-    if (entry->kind == M12_MENU_ENTRY_GAME && !game_supported(entry->gameId)) {
-        title.color = rgb(174, 174, 182);
-    }
-    draw_text_centered_fit(c, x + w / 2, y + 12, cardTitle, &title, w - 32);
-
-    if (isSettings) {
-        const int settingsTextX = x + 16;
-        const int settingsTextW = w - 104;
-        const int settingsTextCenter = settingsTextX + settingsTextW / 2;
-        draw_readme_logo_image(c, x + w - 80, y + 64, 64, 64);
-        ModernTextStyle p = text_style_make(2, COLOR_TEXT_DIM(), 1);
-        draw_text_centered_fit(c, settingsTextCenter, y + 66,
-                               fs_l10n_get(FS_STR_SETTINGS), &p,
-                               settingsTextW);
-        draw_text_centered_fit(c, settingsTextCenter, y + 96,
-                               modern_tr(state, "DISPLAY  CONTROLS  AUDIO"),
-                               &p, settingsTextW);
-        draw_text_centered_fit(c, settingsTextCenter, y + 126,
-                               fs_l10n_get(FS_STR_LANGUAGE), &p,
-                               settingsTextW);
-        draw_text_centered_fit(c, settingsTextCenter, y + 170,
-                               modern_tr(state, "THANKS TO CHRISTOPHE FONTANEL"),
-                               &p, settingsTextW);
-        draw_text_centered_fit(c, settingsTextCenter, y + 200,
-                               modern_tr(state, "AND THE PRESERVATION PROJECTS"),
-                               &p, settingsTextW);
-        draw_text_centered_fit(c, settingsTextCenter, y + 230,
-                               modern_tr(state, "DANIEL NYLANDER"), &p,
-                               settingsTextW);
-
-        static const char* grf[]   = {"V1", "V2.0", "V2.1", "V2.2"};
-        ModernTextStyle v = text_style_make(2, COLOR_ACCENT(), 1);
-        const char* lang = language_short(state);
-        int gi = state->settings.graphicsIndex;
-        if (gi < 0) gi = 0;
-        if (gi > 3) gi = 3;
-        draw_language_flag(c, x + 16, y + h - 94, 38, 26, lang);
-        draw_text(c, x + 64, y + h - 90,  lang, &v);
-        draw_text(c, x + 86, y + h - 92, grf[gi], &v);
-
-        ModernTextStyle hint = text_style_make(1, COLOR_TEXT_FAINT(), 0);
-        draw_text_centered_fit(c, x + w / 2, y + h - 32,
-                               modern_tr(state, "OPEN FIRESTAFF SETTINGS AND CREDITS"),
-                               &hint, w - 32);
-        return;
-    }
-
-    if (isMuseum) {
-        ModernTextStyle p = text_style_make(2, COLOR_TEXT_DIM(), 1);
-        ModernTextStyle v = text_style_make(2, COLOR_ACCENT(), 1);
-        draw_text_centered_fit(c, x + w / 2, y + 72,
-                               modern_tr(state, "DUNGEON MASTER"), &p, w - 32);
-        draw_text_centered_fit(c, x + w / 2, y + 108,
-                               modern_tr(state, "CHAOS STRIKES BACK"), &p, w - 32);
-        draw_text_centered_fit(c, x + w / 2, y + 144,
-                               modern_tr(state, "DUNGEON MASTER II"), &p, w - 32);
-        draw_text_centered_fit(c, x + w / 2, y + 180,
-                               modern_tr(state, "CREDITS AND ARCHIVE"), &p, w - 32);
-        draw_text_centered_fit(c, x + w / 2, y + 222,
-                               modern_tr(state, "5 SECTIONS"), &v, w - 32);
-        ModernTextStyle hint = text_style_make(1, COLOR_TEXT_FAINT(), 0);
-        draw_text_centered_fit(c, x + w / 2, y + h - 32,
-                               modern_tr(state, "PRESS ENTER TO OPEN THE LORE MUSEUM"),
-                               &hint, w - 32);
-        return;
-    }
-
-    if (entry->kind == M12_MENU_ENTRY_CSB_HINT_ORACLE ||
-        entry->kind == M12_MENU_ENTRY_CSB_FMTOWNS_UTILITY) {
-        ModernTextStyle p = text_style_make(2, COLOR_TEXT_DIM(), 1);
-        ModernTextStyle hint = text_style_make(1, COLOR_TEXT_FAINT(), 0);
-        const int isHint = entry->kind == M12_MENU_ENTRY_CSB_HINT_ORACLE;
-        draw_text_centered_fit(c, x + w / 2, y + 74,
-                  modern_tr(state, isHint ? "Browse the CSB hint oracle" :
-                                           "Open the FM Towns utility disk"),
-                  &p, w - 32);
-        draw_text_centered_fit(c, x + w / 2, y + 108,
-                  modern_tr(state, isHint ? "Search hints and puzzle clues" :
-                                           "Manage CSB utility disk data"),
-                  &p, w - 32);
-        draw_text_centered_fit(c, x + w / 2, y + h - 32,
-                               modern_tr(state, isHint ? "CSB REFERENCE" : "CSB FM TOWNS"),
-                               &hint, w - 32);
-        return;
-    }
-
-    /* Game card: status line under title, then version list. */
-    int slotIdx = slot_for_game_id(entry->gameId);
-    const M12_AssetVersionStatus* status = pick_status(state, slotIdx);
-    M12_StartupBootReadiness boot = {0};
-    M12_StartupLaunchGate gate = {0};
-    int hasGate = M12_StartupMenu_GetLaunchGate(state, slot, &gate);
-
-    M12_RGB statusColor;
-    const char* statusLabel;
-    if (hasGate && gate.handled) {
-        boot = gate.boot;
-    } else {
-        (void)M12_StartupMenu_GetBootReadiness(state, slot, &boot);
-    }
-    if (hasGate && gate.handled && gate.canLaunch) {
-        statusColor = COLOR_OK();
-        statusLabel = gate.blockedLabel ? gate.blockedLabel : boot.statusLabel;
-    } else if (hasGate && gate.handled && !gate.canLaunch) {
-        statusColor = gate.rendererReady && gate.presentationReady && gate.versionReady
-                          ? COLOR_BAD()
-                          : COLOR_WARN();
-        statusLabel = gate.blockedLabel ? gate.blockedLabel : boot.statusLabel;
-    } else if (!game_supported(entry->gameId)) {
-        statusColor = rgb(168, 168, 176);
-        statusLabel = slotIdx == 3 ? "PLANNED" : "UNSUPPORTED";
-    } else if (entry->available && status && status->matched) {
-        statusColor = COLOR_OK();
-        statusLabel = M12_StartupMenu_GetEntryLaunchStatusLabel(state, slot);
-    } else if (status) {
-        statusColor = COLOR_BAD();
-        statusLabel = "DATA MISSING";
-    } else {
-        statusColor = COLOR_WARN();
-        statusLabel = "NOT SCANNED";
-    }
-
-    /* Status pill */
-    {
-        int pillX = x + 16;
-        int pillY = y + 56;
-        int pillW = 180;
-        int pillH = 22;
-        fill_rounded_rect(c, pillX, pillY, pillW, pillH, 6, scale_rgb(statusColor, 90, 255));
-        stroke_rounded_rect(c, pillX, pillY, pillW, pillH, 6, statusColor);
-        ModernTextStyle s = text_style_make(1, statusColor, 0);
-        draw_text_centered_fit(c, pillX + pillW / 2, pillY + 8,
-                               statusLabel, &s, pillW - 12);
-        if (boot.handled && boot.startupStepCount > 0) {
-            char progress[96];
-            const char* next = (hasGate && gate.handled)
-                                   ? (gate.canLaunch ? gate.boot.activeProofLabel
-                                                     : gate.blockedDetail)
-                                   : (boot.activeProofLabel ? boot.activeProofLabel
-                                                            : boot.nextStepLabel);
-            ModernTextStyle p = text_style_make(1, COLOR_TEXT_FAINT(), 0);
-            snprintf(progress,
-                     sizeof(progress),
-                     "%d/%d %s",
-                     boot.startupStepReadyCount,
-                     boot.startupStepCount,
-                     next ? next : "BOOT");
-            draw_text_centered_fit(c, pillX + pillW + 14 + (w - pillW - 42) / 2,
-                                   pillY + 8, progress, &p, w - pillW - 42);
+        draw_card_title(c, modern_tr(state, entry->title), x, y, w,
+                              detail ? lineY - 24 : lineY - 6, selected);
+        draw_card_status(c, textX, detail ? lineY - 20 : lineY, textW,
+                         modern_tr_optional(state, label), color);
+        if (detail) {
+            ModernTextStyle fineText = text_style_make(1, COLOR_TEXT_DIM(), 1);
+            draw_text_fit(c, textX + 20, lineY + 6, modern_tr(state, detail),
+                          &fineText, textW - 20);
         }
+    } else {
+        const int isOracle = entry->kind == M12_MENU_ENTRY_CSB_HINT_ORACLE;
+        const char* line1 = isOracle ? _("Browse the CSB hint oracle")
+                                     : _("Open the FM Towns utility disk");
+        const char* line2 = isOracle ? _("Search hints and puzzle clues")
+                                     : _("Manage CSB utility disk data");
+        ModernTextStyle line = text_style_make(2, COLOR_TEXT_DIM(), 1);
+        if (!card_surface_restore(c, 5 + isOracle, (unsigned int)brightness, x, y,
+                                  w, h)) {
+            draw_card_art(c, state, "csb", 1, x, y, w, h, brightness * 45 / 100, 0);
+            draw_card_shade(c, x, y, w, h);
+            if (isOracle) draw_oracle_icon(c, x + w / 2 - 48, y + 72, 96);
+            else draw_floppy_icon(c, x + w / 2 - 48, y + 72, 96);
+            card_surface_keep(c, 5 + isOracle, (unsigned int)brightness, x, y, w, h);
+        }
+        draw_card_title(c, modern_tr(state, entry->title), x, y, w,
+                              lineY - 34, selected);
+        draw_text_fit(c, textX, lineY - 26, modern_tr(state, line1), &line, textW);
+        draw_text_fit(c, textX, lineY, modern_tr(state, line2), &line, textW);
     }
 
-    /* Cover-first main cards: show the art large here. Version,
-     * resolution, renderer, checksum and launch controls live in the
-     * per-game detail menu after selection. */
-    {
-        int artX = x + 22;
-        int artY = y + 84;
-        int artW = w - 44;
-        int artH = h - 150;
-        if (artH < 180) artH = 180;
-        draw_box_art_panel(c, state, entry->gameId, slotIdx, artX, artY,
-                           artW, artH, !game_supported(entry->gameId));
-    }
-
-    (void)selected;
+    if (selected) draw_focus_ring(c, x, y, w, h, 14, COLOR_ACCENT(), boost);
+    else stroke_rounded_rect(c, x, y, w, h, 14, COLOR_PANEL_EDGE());
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1745,66 +1763,78 @@ static void draw_card(M12_ModernCanvas* c,
 static void draw_back_button(M12_ModernCanvas* c,
                              const M12_StartupMenuState* state,
                              int highlight) {
-    int x = 24;
-    int y = 120;
-    int w = 110;
-    int h = 44;
-    M12_RGB fill = highlight ? rgb(44, 38, 74) : rgb(22, 22, 46);
-    M12_RGB edge = highlight ? COLOR_ACCENT_HI() : COLOR_PANEL_EDGE();
-    fill_rounded_rect(c, x, y, w, h, 10, fill);
-    stroke_rounded_rect(c, x, y, w, h, 10, edge);
-    ModernTextStyle t = text_style_make(2, COLOR_TEXT(), 1);
-    draw_text_centered_fit(c, x + w / 2, y + 14,
-                           modern_tr(state, "< BACK"), &t, w - 16);
+    draw_button(c, 24, 120, 110, 44, modern_tr(state, "< BACK"), 2, highlight, 0);
 }
 
-/* Launch button is now drawn inline by draw_game_options_view() for
- * correct positioning relative to the dynamic panel height. */
+/* View title, to the right of the back button. */
+static void draw_view_title(M12_ModernCanvas* c, int y, const char* title,
+                            const char* subtitle) {
+    ModernTextStyle heading = text_style_make(4, COLOR_ACCENT(), 2);
+    ModernTextStyle sub = text_style_make(2, COLOR_TEXT_DIM(), 1);
+    draw_text_fit(c, 160, y, title, &heading, c->w - 160 - 96);
+    if (subtitle) draw_text_fit(c, 160, y + 48, subtitle, &sub, c->w - 160 - 96);
+}
 
-static void draw_footer(M12_ModernCanvas* c, const char* left, const char* right) {
-    int h = 48;
-    int y = c->h - h - 12;
-    char version[32];
-    fill_rounded_rect(c, 24, y, c->w - 48, h, 10, rgb(14, 14, 28));
-    stroke_rounded_rect(c, 24, y, c->w - 48, h, 10, COLOR_PANEL_EDGE());
-    ModernTextStyle t = text_style_make(2, COLOR_TEXT_DIM(), 1);
-    snprintf(version, sizeof(version), "v%s", M12_Changelog_VersionString());
-    draw_text(c, 48, y + 14, version, &t);
-    if (left) draw_text_centered(c, c->w / 2, y + 14, left, &t);
-    if (right) {
-        int rw = text_width_px(right, &t);
-        draw_text(c, c->w - 48 - rw, y + 14, right, &t);
+/* One entry of the footer's key guide: the key on a small cap, then what it
+ * does. action NULL ends the list. */
+typedef struct {
+    const char* key;
+    const char* action;
+} M12_KeyHint;
+
+static int draw_key_hints(M12_ModernCanvas* c, const M12_StartupMenuState* state,
+                          const M12_KeyHint* hints, int x, int y, int visible) {
+    ModernTextStyle key = text_style_make(1, COLOR_TEXT(), 0);
+    ModernTextStyle action = text_style_make(2, COLOR_TEXT_DIM(), 1);
+    int cursor = x;
+    key.face = M12_TEXT_FACE_STRONG;
+    key.cap += 2;
+    for (int i = 0; hints[i].action; ++i) {
+        const char* label = modern_tr(state, hints[i].action);
+        const int keyW = text_width_px(hints[i].key, &key) + 18;
+        if (i > 0) cursor += 30;
+        if (visible) {
+            fill_rounded_rect(c, cursor, y - 7, keyW, 28, 6, COLOR_ROW_SELECTED());
+            stroke_rounded_rect(c, cursor, y - 7, keyW, 28, 6, COLOR_PANEL_EDGE());
+            draw_text(c, cursor + 9, y + 3, hints[i].key, &key);
+            draw_text(c, cursor + keyW + 10, y, label, &action);
+        }
+        cursor += keyW + 10 + text_width_px(label, &action);
     }
+    return cursor - x;
 }
 
-static void draw_data_dir(M12_ModernCanvas* c, const M12_StartupMenuState* state) {
+static void draw_footer(M12_ModernCanvas* c, const M12_StartupMenuState* state,
+                        const M12_KeyHint* hints) {
+    const int h = 48;
+    const int y = c->h - h - 12;
+    const char* code = language_short(state);
     const char* dir = M12_StartupMenu_GetVisibleDataDir(state);
-    if (!dir || dir[0] == '\0') dir = "UNSET";
-    /* Elide extremely long paths to keep the footer label legible at
-     * scale 2. Budget: ~72 glyphs for the full line, minus 10 for the
-     * "DATA DIR  " prefix, gives ~62 usable characters. */
-    char dirBuf[96];
-    size_t dirLen = strlen(dir);
-    if (dirLen > 62) {
-        size_t head = 28;
-        size_t tail = 62 - head - 3;
-        memcpy(dirBuf, dir, head);
-        dirBuf[head + 0] = '.';
-        dirBuf[head + 1] = '.';
-        dirBuf[head + 2] = '.';
-        memcpy(dirBuf + head + 3, dir + dirLen - tail, tail);
-        dirBuf[head + 3 + tail] = '\0';
-    } else {
-        snprintf(dirBuf, sizeof(dirBuf), "%s", dir);
-    }
-    char buf[128];
-    snprintf(buf, sizeof(buf), "DATA DIR  %s", dirBuf);
-    /* Uppercase for the retro-meets-modern look. */
-    for (int i = 0; buf[i]; ++i) {
-        if (buf[i] >= 'a' && buf[i] <= 'z') buf[i] = (char)(buf[i] - 'a' + 'A');
-    }
+    char version[32];
+    char folder[320];
     ModernTextStyle t = text_style_make(2, COLOR_TEXT_DIM(), 1);
-    draw_text(c, 48, c->h - 86, buf, &t);
+    int hintsW;
+    int hintsX;
+    fill_rounded_rect(c, 24, y, c->w - 48, h, 10, COLOR_PANEL_FILL());
+    stroke_rounded_rect(c, 24, y, c->w - 48, h, 10, COLOR_PANEL_EDGE());
+    snprintf(version, sizeof(version), "v%s", M12_Changelog_VersionString());
+    draw_text(c, 48, y + 17, version, &t);
+
+    hintsW = draw_key_hints(c, state, hints, 0, y + 17, 0);
+    hintsX = (c->w - hintsW) / 2;
+    (void)draw_key_hints(c, state, hints, hintsX, y + 17, 1);
+
+    draw_language_flag(c, c->w - 48 - 36, y + 12, 36, 24, code);
+    draw_text(c, c->w - 48 - 48 - text_width_px(code, &t), y + 17, code, &t);
+
+    /* The folder keeps its own upper and lower case: on most systems that is
+     * part of the path. */
+    snprintf(folder, sizeof(folder), "%s  %s", modern_tr(state, "DATA DIR"),
+             dir && dir[0] ? dir : modern_tr(state, "NONE"));
+    {
+        ModernTextStyle fineText = text_style_make(1, COLOR_TEXT_FAINT(), 1);
+        draw_text_fit(c, 48, y - 24, folder, &fineText, c->w - 96);
+    }
 }
 
 /* Scanning must not replace the front-door artwork: discovery happens while
@@ -1870,8 +1900,8 @@ static void draw_data_scan_overlay(M12_ModernCanvas* c,
         : "";
     snprintf(percentText, sizeof(percentText), "%d%%", percent);
 
-    fill_rect(c, panelX, panelY, panelW, panelH, rgb(20, 21, 23));
-    fill_rect(c, panelX, panelY, panelW, 1, rgb(82, 84, 87));
+    fill_rounded_rect(c, panelX, panelY, panelW, panelH, 12, COLOR_PANEL_FILL());
+    stroke_rounded_rect(c, panelX, panelY, panelW, panelH, 12, COLOR_PANEL_EDGE());
     /* Keep the scan status compact and typographic. The measured TTF face is
      * used whenever the shared font renderer is available; the bitmap face
      * remains a deterministic fallback for minimal builds. */
@@ -1925,10 +1955,10 @@ static void draw_data_scan_overlay(M12_ModernCanvas* c,
     barY = panelY + 72;
     barW = contentW;
     fillW = (barW * percent) / 100;
-    fill_rect(c, barX, barY, barW, 6, rgb(54, 56, 59));
+    fill_rounded_rect(c, barX, barY, barW, 6, 3, rgb(58, 46, 38));
     if (fillW > 0) {
-        fill_rect(c, barX, barY, fillW, 6,
-                  cancelRequested ? COLOR_WARN() : rgb(208, 210, 213));
+        fill_rounded_rect(c, barX, barY, fillW, 6, 3,
+                          cancelRequested ? COLOR_WARN() : COLOR_ACCENT());
     }
 }
 
@@ -1946,7 +1976,7 @@ void M12_ModernMenu_RenderScanProgressLocalized(
     /* Keep first-run scanning quiet and readable. The animated, illustrated
      * menu background is useful behind navigation, but adds visual noise to
      * a progress-only screen. */
-    fill_rect(&c, 0, 0, width, height, rgb(28, 30, 33));
+    fill_rect(&c, 0, 0, width, height, rgb(18, 14, 12));
     draw_data_scan_overlay(&c, progress, languageIndex,
                            progress->cancelRequested);
 }
@@ -1980,37 +2010,19 @@ static void draw_main_view(M12_ModernCanvas* c, const M12_StartupMenuState* stat
             break;
         }
     }
-    if (museumIndex >= 0) {
-        const int museumX = railX + 24;
-        const int museumY = railY + railH - 106;
-        const int museumW = railW - 48;
-        const int museumH = 58;
-        const int selected = state->selectedIndex == museumIndex;
-        M12_RGB fill = selected ? rgb(45, 39, 77) : rgb(26, 24, 52);
-        M12_RGB edge = selected ? COLOR_ACCENT() : COLOR_PANEL_EDGE();
-        ModernTextStyle label = text_style_make(2,
-            selected ? COLOR_ACCENT_HI() : COLOR_TEXT(), 1);
-        fill_rounded_rect(c, museumX, museumY, museumW, museumH, 8, fill);
-        stroke_rounded_rect(c, museumX, museumY, museumW, museumH, 8, edge);
-        draw_text_centered_fit(c, museumX + museumW / 2, museumY + 19,
-                               M12_StartupMenu_Translate(state, "MUSEUM OF LORE"),
-                               &label, museumW - 30);
-    }
-
-    if (state->quickResumeAvailable) {
-        const int resumeX = railX + 24;
-        const int resumeY = railY + railH - 184;
-        const int resumeW = railW - 48;
-        const int resumeH = 58;
-        const int selected = state->selectedIndex == -1;
-        M12_RGB fill = selected ? rgb(45, 39, 77) : rgb(20, 27, 38);
-        M12_RGB edge = selected ? COLOR_ACCENT() : COLOR_PANEL_EDGE();
-        ModernTextStyle label = text_style_make(2,
-            selected ? COLOR_ACCENT_HI() : COLOR_TEXT(), 1);
-        fill_rounded_rect(c, resumeX, resumeY, resumeW, resumeH, 8, fill);
-        stroke_rounded_rect(c, resumeX, resumeY, resumeW, resumeH, 8, edge);
-        draw_text_centered_fit(c, resumeX + resumeW / 2, resumeY + 19,
-                               modern_tr(state, "CONTINUE"), &label, resumeW - 30);
+    {
+        const int pulse = pulse_modulation(state->frameTick);
+        if (museumIndex >= 0) {
+            const int selected = state->selectedIndex == museumIndex;
+            draw_button(c, railX + 24, railY + railH - 106, railW - 48, 58,
+                        M12_StartupMenu_Translate(state, "MUSEUM OF LORE"), 2,
+                        selected, pulse);
+        }
+        if (state->quickResumeAvailable) {
+            draw_button(c, railX + 24, railY + railH - 184, railW - 48, 58,
+                        modern_tr(state, "CONTINUE"), 2,
+                        state->selectedIndex == -1, pulse);
+        }
     }
 
     for (int i = 0; i < 8; ++i) {
@@ -2025,28 +2037,16 @@ static void draw_main_view(M12_ModernCanvas* c, const M12_StartupMenuState* stat
         }
     }
 
-    /* Faded creature silhouette in the upper-right background so the
-     * screen feels like a Dungeon Master front door without stealing
-     * focus from the card grid. */
-    if (M12_CreatureArt_HasSelection(&state->creatureArt)) {
-        int cx = c->w - 460;
-        int cy = 10;
-        int cw = 420;
-        int ch = 136;
-        draw_creature_silhouette(c, &state->creatureArt,
-                                 cx, cy, cw, ch,
-                                 rgb(48, 32, 72), 70);
-    }
 }
 
 static void draw_setting_row(M12_ModernCanvas* c, int x, int y, int w,
                              const char* label, const char* value,
                              int selected) {
-    M12_RGB fill = selected ? rgb(36, 42, 84) : rgb(20, 22, 48);
+    M12_RGB fill = selected ? COLOR_ROW_SELECTED() : COLOR_ROW_FILL();
     M12_RGB edge = selected ? COLOR_ACCENT() : COLOR_PANEL_EDGE();
     fill_rounded_rect(c, x, y, w, M12_MENU_ROW_MODERN_SETTINGS_HEIGHT, 10, fill);
     stroke_rounded_rect(c, x, y, w, M12_MENU_ROW_MODERN_SETTINGS_HEIGHT, 10, edge);
-    ModernTextStyle L = text_style_make(2, COLOR_TEXT_DIM(), 1);
+    ModernTextStyle L = text_style_make(2, selected ? COLOR_TEXT() : COLOR_TEXT_DIM(), 1);
     ModernTextStyle V = text_style_make(2, selected ? COLOR_ACCENT_HI() : COLOR_TEXT(), 1);
     const int valueStart = x + (w * 55) / 100;
     const int arrowW = 30;
@@ -2056,11 +2056,10 @@ static void draw_setting_row(M12_ModernCanvas* c, int x, int y, int w,
         selected ? COLOR_ACCENT_HI() : COLOR_TEXT_DIM(), 1);
 
     /* Keep every label/value inside its half of a two-column row. */
-    draw_text_centered_fit(c, x + 18 + (valueStart - x - 28) / 2,
-                           y + 14, label, &L, valueStart - x - 28);
-    draw_text(c, valueStart + 4, y + 14, "<", &arrow);
-    draw_text_centered_fit(c, valueX + valueW / 2, y + 14, value, &V, valueW);
-    draw_text(c, x + w - 20 - 12, y + 14, ">", &arrow);
+    draw_text_fit(c, x + 20, y + 18, label, &L, valueStart - x - 32);
+    draw_text(c, valueStart + 4, y + 18, "<", &arrow);
+    draw_text_centered_fit(c, valueX + valueW / 2, y + 18, value, &V, valueW);
+    draw_text(c, x + w - 20 - 12, y + 18, ">", &arrow);
 }
 
 static const char* modern_settings_tab_label(const M12_StartupMenuState* state,
@@ -2111,42 +2110,42 @@ static void draw_modern_settings_tabs(M12_ModernCanvas* c,
     int tabW = (c->w - margin * 2) / M12_SETTINGS_TAB_COUNT;
     ModernTextStyle tabText = text_style_make(2, COLOR_TEXT_DIM(), 1);
     ModernTextStyle tabTextSel = text_style_make(2, COLOR_ACCENT_HI(), 1);
+    tabText.face = M12_TEXT_FACE_STRONG;
+    tabTextSel.face = M12_TEXT_FACE_STRONG;
     int active = state ? state->settingsTabIndex : M12_SETTINGS_TAB_GAME;
     for (int i = 0; i < M12_SETTINGS_TAB_COUNT; ++i) {
         int x = margin + i * tabW;
         int selected = (i == active);
         fill_rounded_rect(c, x, tabY, tabW - 8, tabH, 8,
-                          selected ? rgb(42, 38, 74) : rgb(16, 18, 38));
+                          selected ? COLOR_ROW_SELECTED() : COLOR_ROW_FILL());
         stroke_rounded_rect(c, x, tabY, tabW - 8, tabH, 8,
                             selected ? COLOR_ACCENT() : COLOR_PANEL_EDGE());
-        draw_text(c, x + 14, tabY + 9, modern_settings_tab_label(state, i),
-                  selected ? &tabTextSel : &tabText);
+        draw_text_centered_fit(c, x + (tabW - 8) / 2, tabY + 10,
+                               modern_settings_tab_label(state, i),
+                               selected ? &tabTextSel : &tabText, tabW - 32);
     }
 }
 
 static void draw_settings_view(M12_ModernCanvas* c, const M12_StartupMenuState* state) {
     draw_back_button(c, state, 0);
     draw_modern_settings_tabs(c, state);
-    ModernTextStyle h = text_style_make(4, COLOR_ACCENT(), 3);
-    draw_text_centered_fit(c, (160 + c->w - 48) / 2, 130,
-                           fs_l10n_get(FS_STR_SETTINGS), &h, c->w - 208);
-    ModernTextStyle sub = text_style_make(2, COLOR_TEXT_DIM(), 1);
-    draw_text_centered_fit(
-        c, c->w / 2, 210,
-        M12_StartupMenu_Translate(state,
-                                  "CHANGES ARE PERSISTED IMMEDIATELY"),
-        &sub, c->w - 96);
+    draw_view_title(c, 128, modern_tr(state, "SETTINGS"),
+                    M12_StartupMenu_Translate(
+                        state, "CHANGES ARE PERSISTED IMMEDIATELY"));
 
     int panelX = 96;
     int panelY = 260;
     int panelW = c->w - 2 * panelX;
-    int panelH = 800;
-    draw_panel(c, panelX, panelY, panelW, panelH,
-               rgb(14, 16, 36), COLOR_PANEL_EDGE(), 18);
-
     int rowCount = 0;
     const int* rows = modern_settings_rows_for_tab(
         state ? state->settingsTabIndex : M12_SETTINGS_TAB_GAME, &rowCount);
+    int panelH = 2 * 36 - (M12_MENU_ROW_MODERN_SETTINGS_PITCH -
+                           M12_MENU_ROW_MODERN_SETTINGS_HEIGHT) +
+                 (rowCount > 8 ? (rowCount + 1) / 2 : rowCount) *
+                     M12_MENU_ROW_MODERN_SETTINGS_PITCH;
+    draw_panel(c, panelX, panelY, panelW, panelH,
+               COLOR_PANEL_FILL(), COLOR_PANEL_EDGE(), 18);
+
     for (int i = 0; i < rowCount; ++i) {
         int row = rows[i];
         int rowX;
@@ -2211,7 +2210,7 @@ static void draw_extras_view(M12_ModernCanvas* c,
 
     draw_back_button(c, state, 0);
     draw_panel(c, panelX, panelY, panelW, 70 + M12_EXTRAS_COUNT * rowH,
-               rgb(14, 16, 36), COLOR_PANEL_EDGE(), 16);
+               COLOR_PANEL_FILL(), COLOR_PANEL_EDGE(), 16);
     draw_text(c, panelX + 26, panelY + 20,
               M12_StartupMenu_Translate(state, "EXTRAS"), &heading);
     draw_text(c, panelX + 28, panelY + 62,
@@ -2226,7 +2225,7 @@ static void draw_extras_view(M12_ModernCanvas* c,
 
         if (selected) {
             fill_rounded_rect(c, panelX + 20, y - 4, panelW - 40, rowH,
-                              7, rgb(40, 38, 72));
+                              7, COLOR_ROW_SELECTED());
             stroke_rounded_rect(c, panelX + 20, y - 4, panelW - 40, rowH,
                                 7, COLOR_ACCENT());
         }
@@ -2284,32 +2283,16 @@ static void draw_museum_view(M12_ModernCanvas* c, const M12_StartupMenuState* st
     if (page >= section->pageCount) page = section->pageCount - 1;
 
     draw_back_button(c, state, 0);
-    ModernTextStyle h = text_style_make(4, COLOR_ACCENT(), 3);
-    /* Keep the title clear of the back button and inside the drawable area.
-     * The old fixed left edge made translated headings run into the button
-     * on narrow windows and appear attached to it at desktop resolutions. */
-    {
-        const int headerLeft = 160;
-        const int headerRight = c->w - 48;
-        const int headerWidth = headerRight - headerLeft;
-        const int headerCenter = headerLeft + headerWidth / 2;
-        draw_text_centered_fit(c, headerCenter, 130,
-                               modern_tr(state, "MUSEUM OF LORE"), &h,
-                               headerWidth);
-    }
-    ModernTextStyle sub = text_style_make(2, COLOR_TEXT_DIM(), 1);
-    draw_text_centered_fit(
-        c, c->w / 2, 210,
-        modern_tr(state,
-                  "PRESERVATION NOTES, SERIES LORE, AND PROJECT CREDITS"),
-        &sub, c->w - 96);
+    draw_view_title(c, 128, modern_tr(state, "MUSEUM OF LORE"),
+                    modern_tr(state,
+                              "PRESERVATION NOTES, SERIES LORE, AND PROJECT CREDITS"));
 
     int panelX = 96;
     int panelY = 260;
     int panelW = c->w - 2 * panelX;
     int panelH = 400;
     draw_panel(c, panelX, panelY, panelW, panelH,
-               rgb(14, 16, 36), COLOR_PANEL_EDGE(), 18);
+               COLOR_PANEL_FILL(), COLOR_PANEL_EDGE(), 18);
 
     int leftW = 330;
     ModernTextStyle label = text_style_make(1, COLOR_TEXT_FAINT(), 0);
@@ -2319,36 +2302,37 @@ static void draw_museum_view(M12_ModernCanvas* c, const M12_StartupMenuState* st
         int y = panelY + 54 + i * 56;
         int selected = (i == cat);
         fill_rounded_rect(c, panelX + 24, y, leftW, 42, 10,
-                          selected ? rgb(48, 40, 76) : rgb(22, 22, 46));
+                          selected ? COLOR_ROW_SELECTED() : COLOR_ROW_FILL());
         stroke_rounded_rect(c, panelX + 24, y, leftW, 42, 10,
                             selected ? COLOR_ACCENT() : COLOR_PANEL_EDGE());
         ModernTextStyle row = text_style_make(2, selected ? COLOR_ACCENT_HI() : COLOR_TEXT_DIM(), 1);
-        draw_text(c, panelX + 42, y + 13,
-                  modern_tr(state, g_modernMuseumCategories[i].title), &row);
+        draw_text_fit(c, panelX + 42, y + 14,
+                      modern_tr(state, g_modernMuseumCategories[i].title), &row,
+                      leftW - 36);
     }
 
     int contentX = panelX + leftW + 70;
     int contentW = panelW - leftW - 100;
     ModernTextStyle title = text_style_make(3, COLOR_TEXT(), 2);
-    draw_text_centered_fit(c, contentX + contentW / 2, panelY + 34,
-              modern_tr(state, section->title), &title, contentW);
+    draw_text_fit(c, contentX, panelY + 34,
+                  modern_tr(state, section->title), &title, contentW - 140);
     ModernTextStyle subtitle = text_style_make(2, COLOR_ACCENT(), 1);
-    draw_text_centered_fit(c, contentX + contentW / 2, panelY + 78,
-              modern_tr(state, section->subtitle), &subtitle, contentW);
+    draw_text_fit(c, contentX, panelY + 78,
+                  modern_tr(state, section->subtitle), &subtitle, contentW);
 
     char pageLine[32];
     snprintf(pageLine, sizeof(pageLine), modern_tr(state, "PAGE %d/%d"),
              page + 1, section->pageCount);
     ModernTextStyle pageStyle = text_style_make(1, COLOR_TEXT_FAINT(), 0);
-    draw_text(c, contentX + contentW - 120, panelY + 40, pageLine, &pageStyle);
+    draw_text(c, contentX + contentW - text_width_px(pageLine, &pageStyle),
+              panelY + 40, pageLine, &pageStyle);
 
     for (int i = 0; i < 5; ++i) {
         ModernTextStyle line = text_style_make(i == 0 ? 2 : 2,
                                                i == 0 ? COLOR_TEXT() : COLOR_TEXT_DIM(),
                                                1);
-        draw_text_centered_fit(c, contentX + contentW / 2,
-                  panelY + 132 + i * 40,
-                  modern_tr(state, section->pages[page][i]), &line, contentW);
+        draw_text_fit(c, contentX, panelY + 140 + i * 40,
+                      modern_tr(state, section->pages[page][i]), &line, contentW);
     }
 }
 
@@ -2359,32 +2343,23 @@ static void draw_mode_choice_card(M12_ModernCanvas* c,
                                   const char* line1,
                                   const char* line2,
                                   int active,
-                                  M12_RGB accent) {
-    M12_RGB fill = active ? scale_rgb(accent, 78, 255) : rgb(18, 20, 42);
+                                  M12_RGB accent,
+                                  int pictureW) {
+    const int textW = w - 32 - pictureW;
+    const int centre = x + 16 + textW / 2;
+    M12_RGB fill = active ? scale_rgb(accent, 78, 255) : COLOR_ROW_FILL();
     M12_RGB edge = active ? accent : COLOR_PANEL_EDGE();
     fill_rounded_rect(c, x, y, w, h, 14, fill);
-    stroke_rounded_rect(c, x, y, w, h, 14, edge);
-    if (active) {
-        for (int i = 1; i <= 5; ++i) {
-            int alpha = 74 - i * 10;
-            for (int xx = x - i; xx < x + w + i; ++xx) {
-                blend_pixel(c, xx, y - i, accent, alpha);
-                blend_pixel(c, xx, y + h + i - 1, accent, alpha);
-            }
-            for (int yy = y - i; yy < y + h + i; ++yy) {
-                blend_pixel(c, x - i, yy, accent, alpha);
-                blend_pixel(c, x + w + i - 1, yy, accent, alpha);
-            }
-        }
-    }
+    if (active) draw_focus_ring(c, x, y, w, h, 14, accent, 0);
+    else stroke_rounded_rect(c, x, y, w, h, 14, edge);
     ModernTextStyle title = text_style_make(4, active ? COLOR_ACCENT_HI() : COLOR_TEXT(), 2);
-    draw_text_centered_fit(c, x + w / 2, y + 24,
-                           modern_tr(state, label), &title, w - 32);
+    draw_text_centered_fit(c, centre, y + 24,
+                           modern_tr(state, label), &title, textW);
     ModernTextStyle detail = text_style_make(2, active ? COLOR_TEXT() : COLOR_TEXT_DIM(), 1);
-    draw_text_centered_fit(c, x + w / 2, y + 88,
-                           modern_tr(state, line1), &detail, w - 32);
-    draw_text_centered_fit(c, x + w / 2, y + 120,
-                           modern_tr(state, line2), &detail, w - 32);
+    draw_text_centered_fit(c, centre, y + 88,
+                           modern_tr(state, line1), &detail, textW);
+    draw_text_centered_fit(c, centre, y + 120,
+                           modern_tr(state, line2), &detail, textW);
 }
 
 static void draw_info_tile(M12_ModernCanvas* c,
@@ -2394,11 +2369,11 @@ static void draw_info_tile(M12_ModernCanvas* c,
                            const char* value,
                            int selected,
                            int muted) {
-    M12_RGB fill = selected ? rgb(36, 42, 84) : rgb(18, 20, 42);
+    M12_RGB fill = selected ? COLOR_ROW_SELECTED() : COLOR_ROW_FILL();
     M12_RGB edge = selected ? COLOR_ACCENT() : COLOR_PANEL_EDGE();
     if (muted) {
-        fill = rgb(18, 18, 28);
-        edge = rgb(74, 72, 86);
+        fill = rgb(26, 22, 20);
+        edge = rgb(66, 56, 48);
     }
     fill_rounded_rect(c, x, y, w, h, 10, fill);
     stroke_rounded_rect(c, x, y, w, h, 10, edge);
@@ -2406,14 +2381,9 @@ static void draw_info_tile(M12_ModernCanvas* c,
     ModernTextStyle val = text_style_make(2, muted ? COLOR_TEXT_FAINT() : (selected ? COLOR_ACCENT_HI() : COLOR_TEXT()), 1);
     label = modern_tr(state, label);
     value = modern_tr(state, value);
-    draw_text(c, x + 16, y + 14, label, &lab);
+    draw_text_fit(c, x + 16, y + 12, label, &lab, w - 32);
     if (value && value[0] != '\0') {
-        int vw = text_width_px(value, &val);
-        if (vw > w - 32) {
-            val = text_style_make(1, muted ? COLOR_TEXT_FAINT() : (selected ? COLOR_ACCENT_HI() : COLOR_TEXT()), 0);
-            vw = text_width_px(value, &val);
-        }
-        draw_text(c, x + w - 16 - vw, y + h - 28, value, &val);
+        draw_text_fit(c, x + 16, y + h - 28, value, &val, w - 32);
     }
 }
 
@@ -2426,12 +2396,12 @@ static void draw_game_card_flow(M12_ModernCanvas* c,
     ModernTextStyle title = text_style_make(4, COLOR_ACCENT(), 3);
     ModernTextStyle sub = text_style_make(2, COLOR_TEXT_DIM(), 1);
     draw_back_button(c, state, 0);
-    draw_text(c, 160, 74, modern_tr(state, entry->title), &title);
+    draw_text_fit(c, 160, 126, modern_tr(state, entry->title), &title, c->w - 256);
     if (stage == 0) {
         int platforms[M12_ARCH_COUNT];
         int count = M12_StartupMenu_GetPlatformCardArchitectures(
             entry->gameId, platforms);
-        draw_text(c, 160, 140, modern_tr(state, "CHOOSE PLATFORM"), &sub);
+        draw_text(c, 160, 178, modern_tr(state, "CHOOSE PLATFORM"), &sub);
         for (int i = 0; i < count; ++i) {
             int col = i % 3, row = i / 3;
             int x = rowX + col * (cardW + gap), y = rowY + row * (cardH + gap);
@@ -2440,10 +2410,11 @@ static void draw_game_card_flow(M12_ModernCanvas* c,
                         M12_AssetStatus_GameHasMatchedArchitecture(
                             &state->assetStatus, entry->gameId, platforms[i]);
             draw_mode_choice_card(c, state, x, y, cardW, cardH, M12_Architecture_Label(platforms[i]),
-                                  ready ? "GAME DATA VERIFIED" : "GAME DATA NOT FOUND",
-                                  ready ? "SELECT TO CONTINUE" : "CANNOT START", i == selected,
-                                  ready ? COLOR_V2() : rgb(96, 92, 104));
-            draw_platform_card_art(c, platforms[i], x + cardW - 154, y + 54, 136, 172, !ready);
+                                  ready ? _("GAME DATA VERIFIED") : _("GAME DATA NOT FOUND"),
+                                  ready ? _("SELECT TO CONTINUE") : _("CANNOT START"), i == selected,
+                                  ready ? COLOR_ACCENT() : rgb(150, 128, 104), 150);
+            draw_platform_card_art(c, platforms[i], x + cardW - 166,
+                                   y + (cardH - 150) / 2, 150, 150, !ready);
         }
         if (count == 0) {
             draw_text(c, 160, 260,
@@ -2451,16 +2422,16 @@ static void draw_game_card_flow(M12_ModernCanvas* c,
         }
     } else {
         static const char* const labels[] = {"ORIGINAL", "V2.1 UPSCALED", "CUSTOM"};
-        static const char* const line1[] = {"V1 PRESERVATION", "V2.X IMPROVEMENTS", "FINE-TUNE SETTINGS"};
-        static const char* const line2[] = {"START WITH ORIGINAL RULES", "START WITH MODERN PRESET", "OPEN DETAILED OPTIONS"};
+        static const char* const line1[] = {_("V1 PRESERVATION"), _("V2.X IMPROVEMENTS"), _("FINE-TUNE SETTINGS")};
+        static const char* const line2[] = {_("START WITH ORIGINAL RULES"), _("START WITH MODERN PRESET"), _("OPEN DETAILED OPTIONS")};
         cardW = 480;
         rowX = 210;
-        draw_text(c, 160, 140,
+        draw_text(c, 160, 178,
                   modern_tr(state, "CHOOSE PRESENTATION"), &sub);
         for (int i = 0; i < 3; ++i) {
             int x = rowX + i * (cardW + gap);
             draw_mode_choice_card(c, state, x, rowY, cardW, cardH, labels[i], line1[i], line2[i],
-                                  i == selected, i == 0 ? COLOR_V1() : COLOR_V2());
+                                  i == selected, COLOR_ACCENT(), 0);
         }
     }
 }
@@ -2510,14 +2481,14 @@ static void draw_game_options_view(M12_ModernCanvas* c, const M12_StartupMenuSta
     draw_text(c, 160, 74, modern_tr(state, entry->title), &h);
     ModernTextStyle sub = text_style_make(2, COLOR_TEXT_DIM(), 1);
     draw_text(c, 160, 132,
-              modern_tr(state, game_description(entry->gameId)), &sub);
+              modern_tr_optional(state, game_description(entry->gameId)), &sub);
 
     int panelX = 96;
     int panelY = 190;
     int panelW = c->w - 2 * panelX;
     int panelH = 780;
     draw_panel(c, panelX, panelY, panelW, panelH,
-               rgb(14, 16, 36), COLOR_PANEL_EDGE(), 18);
+               COLOR_PANEL_FILL(), COLOR_PANEL_EDGE(), 18);
 
     static const char* speeds[] = {"SLOWER", "NORMAL", "FASTER"};
     static const char* renderer[] = {"AUTO", "SOFTWARE", "SDL", "OPENGL", "VULKAN"};
@@ -2581,14 +2552,14 @@ static void draw_game_options_view(M12_ModernCanvas* c, const M12_StartupMenuSta
 
     draw_mode_choice_card(c, state, rowX, choiceY, choiceW, choiceH,
                           "ORIGINAL",
-                          "SOURCE-FAITHFUL RULES",
-                          "LOCKED DISPLAY PARITY",
-                          isV1, COLOR_V1());
+                          _("SOURCE-FAITHFUL RULES"),
+                          _("LOCKED DISPLAY PARITY"),
+                          isV1, COLOR_ACCENT(), 0);
     draw_mode_choice_card(c, state, rowX + choiceW + choiceGap, choiceY, choiceW, choiceH,
                           "CUSTOM",
-                          "ENHANCED GRAPHICS",
-                          "ADJUSTABLE DISPLAY",
-                          isCustom, COLOR_V2());
+                          _("ENHANCED GRAPHICS"),
+                          _("ADJUSTABLE DISPLAY"),
+                          isCustom, COLOR_ACCENT(), 0);
 
     {
         int gridY = panelY + 220;
@@ -2601,7 +2572,9 @@ static void draw_game_options_view(M12_ModernCanvas* c, const M12_StartupMenuSta
         draw_info_tile(c, state, x0 + 0 * (tileW + tileGap), y0, tileW, tileH, "VERSION", verLabel,
                        sel == M12_GAME_OPT_ROW_VERSION, 0);
         draw_info_tile(c, state, x0 + 1 * (tileW + tileGap), y0, tileW, tileH, "ARCHITECTURE",
-                       M12_Architecture_Label(opts->architectureIndex),
+                       opts->architectureIndex == M12_ARCH_AUTO
+                           ? _("AUTO")
+                           : M12_Architecture_Label(opts->architectureIndex),
                        sel == M12_GAME_OPT_ROW_ARCHITECTURE, 0);
         draw_info_tile(c, state, x0 + 2 * (tileW + tileGap), y0, tileW, tileH, "PATCH", patchLabel,
                        sel == M12_GAME_OPT_ROW_PATCH, 1);
@@ -2613,19 +2586,19 @@ static void draw_game_options_view(M12_ModernCanvas* c, const M12_StartupMenuSta
                        sel == M12_GAME_OPT_ROW_CHEATS, 0);
         draw_info_tile(c, state, x0 + 1 * (tileW + tileGap), y0, tileW, tileH, "SPEED", speeds[speedIdx],
                        sel == M12_GAME_OPT_ROW_SPEED, !opts->cheatsEnabled);
-        draw_info_tile(c, state, x0 + 2 * (tileW + tileGap), y0, tileW, tileH, "SPEED HOTKEYS", hotkeysLabel,
+        draw_info_tile(c, state, x0 + 2 * (tileW + tileGap), y0, tileW, tileH, _("SPEED HOTKEYS"), hotkeysLabel,
                        0, !opts->cheatsEnabled);
         draw_info_tile(c, state, x0 + 3 * (tileW + tileGap), y0, tileW, tileH, "QUICK RESUME",
                        state->settings.quickResumeEnabled ? "ON" : "OFF", 0, 0);
 
         y0 += tileH + tileGap;
-        draw_info_tile(c, state, x0 + 0 * (tileW + tileGap), y0, tileW, tileH, "ASPECT", M12_AspectRatio_Label(opts->aspectRatio),
+        draw_info_tile(c, state, x0 + 0 * (tileW + tileGap), y0, tileW, tileH, _("ASPECT"), M12_AspectRatio_Label(opts->aspectRatio),
                        sel == M12_GAME_OPT_ROW_ASPECT, isV1);
         draw_info_tile(c, state, x0 + 1 * (tileW + tileGap), y0, tileW, tileH, "RESOLUTION", M12_Resolution_Label(opts->resolution),
                        sel == M12_GAME_OPT_ROW_RESOLUTION, isV1);
         draw_info_tile(c, state, x0 + 2 * (tileW + tileGap), y0, tileW, tileH, "RENDERER", renderer[rendererIdx],
                        0, 0);
-        draw_info_tile(c, state, x0 + 3 * (tileW + tileGap), y0, tileW, tileH, "WINDOW", windows[windowIdx],
+        draw_info_tile(c, state, x0 + 3 * (tileW + tileGap), y0, tileW, tileH, _("WINDOW"), windows[windowIdx],
                        0, 0);
 
         y0 += tileH + tileGap;
@@ -2647,22 +2620,22 @@ static void draw_game_options_view(M12_ModernCanvas* c, const M12_StartupMenuSta
                                state->settings.ambientEnabled ? "ON" : "OFF"),
                      state->settings.ambientVolume);
             snprintf(ui, sizeof(ui), "%d%%", state->settings.uiScale);
-            draw_info_tile(c, state, x0 + 0 * (tileW + tileGap), y0, tileW, tileH, "AMBIENT", amb, 0, 0);
+            draw_info_tile(c, state, x0 + 0 * (tileW + tileGap), y0, tileW, tileH, _("AMBIENT"), amb, 0, 0);
             draw_info_tile(c, state, x0 + 1 * (tileW + tileGap), y0, tileW, tileH, "UI SCALE", ui, 0, 0);
-            draw_info_tile(c, state, x0 + 2 * (tileW + tileGap), y0, tileW, tileH, "STREAMER",
+            draw_info_tile(c, state, x0 + 2 * (tileW + tileGap), y0, tileW, tileH, _("STREAMER"),
                            state->settings.streamerMode ? "ON" : "OFF", 0, 0);
             draw_info_tile(c, state, x0 + 3 * (tileW + tileGap), y0, tileW, tileH, "CUSTOM MUSIC",
-                           state->settings.customMusicPath[0] ? "SET" : "NONE", 0, 0);
+                           state->settings.customMusicPath[0] ? _("SET") : _("NONE"), 0, 0);
         }
 
         y0 += tileH + tileGap;
         draw_info_tile(c, state, x0 + 0 * (tileW + tileGap), y0, tileW, tileH, "DATA",
-                       selectedVersionHasData ? "VERIFIED" : "MISSING", 0,
+                       selectedVersionHasData ? _("VERIFIED") : _("MISSING"), 0,
                        selectedVersionHasData ? 0 : 1);
         draw_info_tile(c, state, x0 + 1 * (tileW + tileGap), y0, tileW, tileH, "SCREENSHOTS",
-                       state->settings.screenshotPath[0] ? "CUSTOM" : "DEFAULT", 0, 0);
+                       state->settings.screenshotPath[0] ? "CUSTOM" : _("DEFAULT"), 0, 0);
         draw_info_tile(c, state, x0 + 2 * (tileW + tileGap), y0, tileW, tileH, "AUDIO",
-                       state->settings.audioMuted ? "MUTED" : "ON", 0, 0);
+                       state->settings.audioMuted ? _("MUTED") : "ON", 0, 0);
         draw_info_tile(c, state, x0 + 3 * (tileW + tileGap), y0, tileW, tileH, "STATUS",
                        v22Fallback
                            ? "V2.1 UPSCALED"
@@ -2681,29 +2654,77 @@ static void draw_game_options_view(M12_ModernCanvas* c, const M12_StartupMenuSta
         int btnY = panelY + panelH - btnH - 24;
         int highlight = state->gameOptSelectedRow >= M12_GAME_OPT_ROW_COUNT;
         int boost = highlight ? pulse_modulation(state->frameTick) : 0;
-        M12_RGB btnFill = highlight
-            ? rgb(clamp_u8(90 + boost), clamp_u8(60 + boost / 2), 24)
-            : rgb(60, 42, 20);
-        M12_RGB btnEdge = COLOR_ACCENT_HI();
-        for (int i = 1; i <= 6; ++i) {
-            int alpha = 80 - i * 10 + boost;
-            if (alpha <= 0) continue;
-            for (int xx = btnX - i; xx < btnX + btnW + i; ++xx) {
-                blend_pixel(c, xx, btnY - i, COLOR_ACCENT(), alpha);
-                blend_pixel(c, xx, btnY + btnH + i - 1, COLOR_ACCENT(), alpha);
-            }
-            for (int yy = btnY - i; yy < btnY + btnH + i; ++yy) {
-                blend_pixel(c, btnX - i, yy, COLOR_ACCENT(), alpha);
-                blend_pixel(c, btnX + btnW + i - 1, yy, COLOR_ACCENT(), alpha);
-            }
-        }
-        fill_rounded_rect(c, btnX, btnY, btnW, btnH, 12, btnFill);
-        stroke_rounded_rect(c, btnX, btnY, btnW, btnH, 12, btnEdge);
-        ModernTextStyle t = text_style_make(3, COLOR_ACCENT_HI(), 2);
-        const char* launch = modern_tr(state, "LAUNCH >");
-        draw_text_centered_fit(c, btnX + btnW / 2, btnY + 12,
-                               launch, &t, btnW - 32);
+        draw_button(c, btnX, btnY, btnW, btnH, modern_tr(state, "LAUNCH >"), 3,
+                    highlight, boost);
     }
+}
+
+static void draw_save_browser_view(M12_ModernCanvas* c,
+                                   const M12_StartupMenuState* state) {
+    const M12_SaveBrowserState* saves = &state->saveBrowser;
+    const int rowW = M12_MENU_MODERN_SAVES_W;
+    const int panelH = 72 + M12_MENU_MODERN_SAVES_ROWS *
+                                M12_MENU_MODERN_SAVES_PITCH;
+    draw_back_button(c, state, 0);
+    draw_view_title(c, 100, modern_tr(state, "SAVE BROWSER"), NULL);
+    {
+        /* Which keys work depends on the selected save. */
+        ModernTextStyle keys = text_style_make(2, COLOR_TEXT_DIM(), 1);
+        draw_text_fit(c, 160, 148, M12_StartupMenu_SaveBrowserFooterText(state),
+                      &keys, c->w - 256);
+    }
+    draw_panel(c, 96, M12_MENU_MODERN_SAVES_Y - 36, c->w - 192, panelH,
+               COLOR_PANEL_FILL(), COLOR_PANEL_EDGE(), 18);
+    for (int i = 0; i < M12_MENU_MODERN_SAVES_ROWS; ++i) {
+        const int index = saves->scrollOffset + i;
+        const int y = M12_MENU_MODERN_SAVES_Y + i * M12_MENU_MODERN_SAVES_PITCH;
+        const int selected = index == saves->selectedIndex;
+        const M12_SaveBrowserEntry* entry;
+        ModernTextStyle name = text_style_make(
+            2, selected ? COLOR_ACCENT_HI() : COLOR_TEXT(), 1);
+        ModernTextStyle party = text_style_make(2, COLOR_TEXT_DIM(), 1);
+        if (index < 0 || index >= saves->entryCount) break;
+        entry = &saves->entries[index];
+        fill_rounded_rect(c, M12_MENU_MODERN_SAVES_X, y, rowW,
+                          M12_MENU_MODERN_SAVES_ROW_H, 10,
+                          selected ? COLOR_ROW_SELECTED() : COLOR_ROW_FILL());
+        stroke_rounded_rect(c, M12_MENU_MODERN_SAVES_X, y, rowW,
+                            M12_MENU_MODERN_SAVES_ROW_H, 10,
+                            selected ? COLOR_ACCENT() : COLOR_PANEL_EDGE());
+        draw_text_fit(c, M12_MENU_MODERN_SAVES_X + 20, y + 18,
+                      entry->label[0] ? entry->label : entry->filename, &name,
+                      rowW * 3 / 5 - 40);
+        draw_text_fit(c, M12_MENU_MODERN_SAVES_X + rowW * 3 / 5, y + 18,
+                      entry->champions, &party, rowW * 2 / 5 - 20);
+    }
+    if (saves->entryCount <= 0) {
+        ModernTextStyle empty = text_style_make(3, COLOR_TEXT_DIM(), 1);
+        draw_text_centered_fit(c, c->w / 2, M12_MENU_MODERN_SAVES_Y + panelH / 2 - 60,
+                               modern_tr(state, "NO SAVES FOUND"), &empty, rowW);
+    }
+}
+
+static void draw_changelog_view(M12_ModernCanvas* c,
+                                const M12_StartupMenuState* state) {
+    const int count = M12_Changelog_LineCount();
+    const int first = state->changelog.scrollOffset;
+    char version[48];
+    char position[32];
+    ModernTextStyle line = text_style_make(2, COLOR_TEXT(), 1);
+    ModernTextStyle place = text_style_make(2, COLOR_TEXT_DIM(), 1);
+    snprintf(version, sizeof(version), "v%s", M12_Changelog_VersionString());
+    snprintf(position, sizeof(position), "%d / %d", count > 0 ? first + 1 : 0, count);
+    draw_back_button(c, state, 0);
+    draw_view_title(c, 126, modern_tr(state, "CHANGELOG"), version);
+    draw_panel(c, 96, 260, c->w - 192, 72 + M12_CHANGELOG_VISIBLE_LINES * 40,
+               COLOR_PANEL_FILL(), COLOR_PANEL_EDGE(), 18);
+    for (int i = 0; i < M12_CHANGELOG_VISIBLE_LINES && first + i < count; ++i) {
+        const char* text = M12_Changelog_GetLine(first + i);
+        if (!text) break;
+        draw_text_fit(c, 132, 296 + i * 40, text, &line, c->w - 264 - 140);
+    }
+    draw_text(c, c->w - 132 - text_width_px(position, &place), 296, position,
+              &place);
 }
 
 static void dim_message_background(M12_ModernCanvas* c) {
@@ -2741,7 +2762,7 @@ static void draw_missing_data_message_view(M12_ModernCanvas* c,
     int okY = panelY + panelH - 70;
 
     draw_panel(c, panelX, panelY, panelW, panelH,
-               rgb(16, 14, 28), COLOR_ACCENT(), 24);
+               COLOR_PANEL_FILL(), COLOR_ACCENT(), 24);
     if (generated) {
         draw_generated_card_art(c, generated, panelX + 4, panelY + 4,
                                 panelW - 8, panelH - 8, 0);
@@ -2757,7 +2778,7 @@ static void draw_missing_data_message_view(M12_ModernCanvas* c,
                            line1, &title, panelW - 150);
 
     fill_rounded_rect(c, panelX + 82, panelY + 212, panelW - 164, 72,
-                      12, rgb(22, 20, 34));
+                      12, COLOR_ROW_FILL());
     stroke_rounded_rect(c, panelX + 82, panelY + 212, panelW - 164, 72,
                         12, rgb(116, 78, 42));
     draw_text_centered_fit(c, panelX + panelW / 2, panelY + 238,
@@ -2797,7 +2818,7 @@ static void draw_message_view(M12_ModernCanvas* c, const M12_StartupMenuState* s
         int okY = panelY + panelH - 64;
         int scanProgress = 0;
         draw_panel(c, panelX, panelY, panelW, panelH,
-                   rgb(16, 14, 30), COLOR_ACCENT(), 20);
+                   COLOR_PANEL_FILL(), COLOR_ACCENT(), 20);
         draw_text_centered_fit(c, panelX + panelW / 2, panelY + 48,
                                line1, &big, panelW - 80);
         draw_text_centered_fit(c, panelX + panelW / 2, panelY + 140,
@@ -2819,7 +2840,7 @@ static void draw_message_view(M12_ModernCanvas* c, const M12_StartupMenuState* s
             if (scanProgress < 0) scanProgress = 0;
             if (scanProgress > 100) scanProgress = 100;
             fillW = (barW * scanProgress) / 100;
-            fill_rounded_rect(c, barX, barY, barW, barH, 7, rgb(37, 35, 54));
+            fill_rounded_rect(c, barX, barY, barW, barH, 7, rgb(48, 38, 33));
             if (fillW > 0) {
                 fill_rounded_rect(c, barX, barY, fillW, barH, 7,
                                   state->dataDirScanCancelRequested
@@ -3010,33 +3031,60 @@ void M12_ModernMenu_Render(const M12_StartupMenuState* state,
                                  rgba, width, height);
         return;
     }
-    draw_background_cached(&c, state);
+    draw_background_cached(&c);
 
-    const char* footerLeft  = "UP DOWN MOVE    ENTER SELECT    ESC BACK";
+    static const M12_KeyHint mainHints[] = {
+        {"\xE2\x86\x91 \xE2\x86\x93", _("MOVE")}, {"ENTER", _("SELECT")}, {"ESC", _("QUIT")},
+        {NULL, NULL}};
+    static const M12_KeyHint extrasHints[] = {
+        {"\xE2\x86\x91 \xE2\x86\x93", _("MOVE")}, {"ENTER", _("SELECT")}, {"ESC", _("BACK")},
+        {NULL, NULL}};
+    static const M12_KeyHint settingsHints[] = {
+        {"\xE2\x86\x91 \xE2\x86\x93", _("MOVE")}, {"\xE2\x86\x90 \xE2\x86\x92", _("SWITCH TAB")},
+        {"ENTER", _("CHANGE")}, {"ESC", _("BACK")}, {NULL, NULL}};
+    static const M12_KeyHint cardHints[] = {
+        {"\xE2\x86\x90 \xE2\x86\x92", _("MOVE")}, {"ENTER", _("SELECT")}, {"ESC", _("BACK")},
+        {NULL, NULL}};
+    static const M12_KeyHint optionHints[] = {
+        {"\xE2\x86\x91 \xE2\x86\x93", _("MOVE")}, {"\xE2\x86\x90 \xE2\x86\x92", _("CHANGE")},
+        {"ENTER", _("SELECT")}, {"ESC", _("BACK")}, {NULL, NULL}};
+    static const M12_KeyHint museumHints[] = {
+        {"\xE2\x86\x91 \xE2\x86\x93", _("MOVE")}, {"\xE2\x86\x90 \xE2\x86\x92", _("TURN PAGE")},
+        {"ESC", _("BACK")}, {NULL, NULL}};
+    static const M12_KeyHint messageHints[] = {{"ENTER", _("OK")}, {NULL, NULL}};
+    static const M12_KeyHint scanHints[] = {{"ESC", _("CANCEL")}, {NULL, NULL}};
+    const M12_KeyHint* hints = mainHints;
 
     switch (state->view) {
         case M12_MENU_VIEW_SETTINGS:
             draw_settings_view(&c, state);
-            footerLeft = "UP DOWN MOVE    LEFT RIGHT CYCLE    ESC BACK";
+            hints = settingsHints;
             break;
         case M12_MENU_VIEW_GAME_OPTIONS:
             draw_game_options_view(&c, state);
-            footerLeft = "UP DOWN MOVE    LEFT RIGHT CYCLE    ENTER LAUNCH    ESC BACK";
+            hints = state->gameCardFlowStage == 0 || state->gameCardFlowStage == 1
+                        ? cardHints : optionHints;
             break;
         case M12_MENU_VIEW_MUSEUM:
             draw_museum_view(&c, state);
-            footerLeft = "UP DOWN SECTIONS    LEFT RIGHT PAGE    ESC BACK";
+            hints = museumHints;
             break;
         case M12_MENU_VIEW_MESSAGE:
             draw_message_view(&c, state);
-            footerLeft = state->dataDirScanActive
-                             ? "ENTER OR ESC CANCELS SCAN"
-                             : "ENTER OR ESC RETURNS TO MENU";
+            hints = state->dataDirScanActive ? scanHints : messageHints;
+            break;
+        case M12_MENU_VIEW_SAVE_BROWSER:
+            draw_save_browser_view(&c, state);
+            hints = extrasHints;
+            break;
+        case M12_MENU_VIEW_CHANGELOG:
+            draw_changelog_view(&c, state);
+            hints = museumHints;
             break;
         case M12_MENU_VIEW_MAIN:
             if (m12_get_nav_level() == M12_NAV_EXTRAS) {
                 draw_extras_view(&c, state);
-                footerLeft = "UP DOWN MOVE    ENTER OPEN    ESC BACK";
+                hints = extrasHints;
             } else {
                 draw_main_view(&c, state);
             }
@@ -3046,16 +3094,12 @@ void M12_ModernMenu_Render(const M12_StartupMenuState* state,
             break;
     }
 
-    draw_data_dir(&c, state);
+    draw_footer(&c, state, hints);
     draw_data_scan_overlay(&c,
                            state->dataDirScanActive
                                ? &state->dataDirScanProgress : NULL,
                            state->settings.languageIndex,
                            state->dataDirScanCancelRequested);
-    const char* langStr = language_short(state);
-    char modeHint[80];
-    snprintf(modeHint, sizeof(modeHint), "LANG  %s", langStr);
-    draw_footer(&c, footerLeft, modeHint);
     /* Apply accessibility remapping only to the host launcher surface. */
     M11_Colorblind_ApplyRGBA(state->settings.colorblindMode,
                              rgba, width, height);

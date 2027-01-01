@@ -19,6 +19,7 @@
 #include "menu_startup_m12.h"
 #include "dm1_modern_scene_default.h"
 #include "menu_startup_render_modern_m12.h"
+#include "menu_text_m12.h"
 #include "startup_intro_m12.h"
 #include "firestaff_version.h"
 #include "firestaff_amg_decode.h"
@@ -828,9 +829,9 @@ static int m11_present_launcher(unsigned char* launcherFramebuffer,
      * aspect.  The renderer uses the same flag when it maps menu clicks. */
     (void)M11_Render_SetPresentationFillWindow(1);
     if (useModern && modernRgba) {
-        return M11_Render_PresentRGBA(modernRgba,
-                                      M11_LAUNCHER_MODERN_WIDTH,
-                                      M11_LAUNCHER_MODERN_HEIGHT);
+        return M11_Render_PresentLauncherRGBA(modernRgba,
+                                              M11_LAUNCHER_MODERN_WIDTH,
+                                              M11_LAUNCHER_MODERN_HEIGHT);
     }
     return M11_Render_PresentIndexed(launcherFramebuffer,
                                      M11_LAUNCHER_FB_WIDTH,
@@ -872,9 +873,9 @@ static int m11_scan_progress_callback(const M12_AssetScanProgress* progress,
         M11_Colorblind_ApplyRGBA(ctx->colorblindMode, ctx->modernRgba,
                                  M11_LAUNCHER_MODERN_WIDTH,
                                  M11_LAUNCHER_MODERN_HEIGHT);
-        M11_Render_PresentRGBA(ctx->modernRgba,
-                               M11_LAUNCHER_MODERN_WIDTH,
-                               M11_LAUNCHER_MODERN_HEIGHT);
+        M11_Render_PresentLauncherRGBA(ctx->modernRgba,
+                                       M11_LAUNCHER_MODERN_WIDTH,
+                                       M11_LAUNCHER_MODERN_HEIGHT);
     } else if (ctx->framebuffer) {
         (void)M11_Render_SetPresentationFillWindow(1);
         M12_StartupMenu_DrawScanProgressLocalized(progress, ctx->languageIndex,
@@ -1453,9 +1454,9 @@ static void m11_draw_intro_progress_bar(unsigned char* rgba,
     panelW = w < 440 ? w - 32 : 408;
     panelH = 48;
     panelX = (w - panelW) / 2;
-    /* Keep the overlay above the menu footer; the startup animation and
-     * launcher share this renderer but use different screen heights. */
-    panelY = h * 74 / 100;
+    /* The intro has room in its lower part. In the launcher the bar belongs in
+     * the gap between the game cards and the footer. */
+    panelY = h == M11_LAUNCHER_MODERN_HEIGHT ? h - 126 : h * 74 / 100;
     if (panelY < 0) panelY = 0;
     {
         int px, py;
@@ -1488,7 +1489,7 @@ static void m11_draw_intro_progress_bar(unsigned char* rgba,
         for (by = barY; by < barY + barH && by < h; ++by) {
             for (bx = barX; bx < barX + fillW && bx < w; ++bx) {
                 int idx = (by * w + bx) * 4;
-                rgba[idx] = 200; rgba[idx+1] = 202; rgba[idx+2] = 207; rgba[idx+3] = 255;
+                rgba[idx] = 232; rgba[idx+1] = 184; rgba[idx+2] = 88; rgba[idx+3] = 255;
             }
         }
     }
@@ -1509,6 +1510,23 @@ static void m11_draw_intro_progress_bar(unsigned char* rgba,
                 "firestaff: startup-scan-intro language-index=%d label=\"%s\"\n",
                 languageIndex, label);
         g_m11_debug_intro_scan_label_logged = 1;
+    }
+    {
+        /* Launcher lettering; the system font below is the fallback. */
+        static const unsigned char ink[3] = {240, 232, 218};
+        int cap = M11_UIScale_Apply(h == M11_LAUNCHER_MODERN_HEIGHT ? 13 : 9);
+        while (cap > 7 && M12_MenuText_Measure(M12_TEXT_FACE_TEXT, cap, label,
+                                               &labelWidth) &&
+               labelWidth > panelW - 20) {
+            --cap;
+        }
+        if (M12_MenuText_Measure(M12_TEXT_FACE_TEXT, cap, label, &labelWidth) &&
+            M12_MenuText_Draw(rgba, w, h, (w - labelWidth) / 2,
+                              panelY + 18 - cap / 2, M12_TEXT_FACE_TEXT, cap,
+                              label, ink, ink, 255)) {
+            return;
+        }
+        labelWidth = 0;
     }
     fontSize = M11_UIScale_Apply(13);
     while (fontSize > 8 &&
@@ -1572,22 +1590,11 @@ static void m11_autotest_close_during_dm2_image_read(
     }
 }
 
-static int m11_play_firestaff_startup_intro(M12_StartupMenuState* menuState) {
-    unsigned char* rgba;
+/* Firestaff's own dungeon artwork: the intro shows it, and so does the
+ * launcher behind its menus. Loading it again does nothing. */
+static void m11_load_startup_background(void) {
     char resourcePath[1024];
     const char* basePath;
-    Uint64 started;
-    int scanActive = 0;
-    int autotestQuitInjected = 0;
-    int scanCaptureWritten = 0;
-
-    rgba = (unsigned char*)malloc((size_t)M12_STARTUP_INTRO_WIDTH *
-                                  (size_t)M12_STARTUP_INTRO_HEIGHT * 4U);
-    if (!rgba) return 0;
-    if (menuState) {
-        M11_UIScale_SetPercent(menuState->settings.uiScale);
-    }
-    (void)M11_Render_SetPresentationFitWindow(1);
     /* The generated dungeon composition is the preferred intro art. Keep
      * the established PPM as a compatible fallback for partial installs. */
     (void)M12_StartupIntro_LoadBackground(
@@ -1610,6 +1617,16 @@ static int m11_play_firestaff_startup_intro(M12_StartupMenuState* menuState) {
         (void)M12_StartupIntro_LoadBackground(resourcePath);
         snprintf(resourcePath, sizeof(resourcePath), "%s../share/firestaff/firestaff-startup-intro.ppm", basePath);
         (void)M12_StartupIntro_LoadBackground(resourcePath);
+        /* The launcher's pictures of each computer and console. */
+        snprintf(resourcePath, sizeof(resourcePath),
+                 "%sfirestaff-platform-cards.ppm", basePath);
+        (void)M12_ModernMenu_LoadPlatformArt(resourcePath);
+        snprintf(resourcePath, sizeof(resourcePath),
+                 "%s../Resources/firestaff-platform-cards.ppm", basePath);
+        (void)M12_ModernMenu_LoadPlatformArt(resourcePath);
+        snprintf(resourcePath, sizeof(resourcePath),
+                 "%s../share/firestaff/firestaff-platform-cards.ppm", basePath);
+        (void)M12_ModernMenu_LoadPlatformArt(resourcePath);
 #if !SDL_VERSION_ATLEAST(3, 0, 0)
         /* SDL2 allocates the base path; SDL3 returns a library-owned path. */
         SDL_free((void*)basePath);
@@ -1626,6 +1643,23 @@ static int m11_play_firestaff_startup_intro(M12_StartupMenuState* menuState) {
              FIRESTAFF_SOURCE_DIR "/assets/branding/firestaff-startup-intro.ppm");
     (void)M12_StartupIntro_LoadBackground(resourcePath);
 #endif
+}
+
+static int m11_play_firestaff_startup_intro(M12_StartupMenuState* menuState) {
+    unsigned char* rgba;
+    Uint64 started;
+    int scanActive = 0;
+    int autotestQuitInjected = 0;
+    int scanCaptureWritten = 0;
+
+    rgba = (unsigned char*)malloc((size_t)M12_STARTUP_INTRO_WIDTH *
+                                  (size_t)M12_STARTUP_INTRO_HEIGHT * 4U);
+    if (!rgba) return 0;
+    if (menuState) {
+        M11_UIScale_SetPercent(menuState->settings.uiScale);
+    }
+    (void)M11_Render_SetPresentationFitWindow(1);
+    m11_load_startup_background();
 
     if (menuState && menuState->deferredScanPending) {
         scanActive = M12_StartupMenu_BeginDeferredScan(menuState);
@@ -1720,9 +1754,9 @@ static int m11_play_firestaff_startup_intro(M12_StartupMenuState* menuState) {
             m11_autotest_close_during_dm2_image_read(
                 menuState, g_m11_debug_startup_detail);
         }
-        (void)M11_Render_PresentRGBA(rgba,
-                                     M12_STARTUP_INTRO_WIDTH,
-                                     M12_STARTUP_INTRO_HEIGHT);
+        (void)M11_Render_PresentLauncherRGBA(rgba,
+                                             M12_STARTUP_INTRO_WIDTH,
+                                             M12_STARTUP_INTRO_HEIGHT);
         if (M11_Render_PumpEvents()) {
             /* Cancellation is observed at the next scan progress boundary;
              * state destruction joins the isolated worker during cleanup. */
@@ -21303,6 +21337,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         M11_ScanProgressContext scanCtx;
         M12_Config scanConfig;
         m11_ttf_renderer_init();
+        m11_load_startup_background();
         M12_Config_Load(&scanConfig, o->dataDir);
         if (o->languageOverride >= 0 && o->languageOverride < 20) {
             /* The CLI is an explicit user choice, including while the scan

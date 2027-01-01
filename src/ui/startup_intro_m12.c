@@ -79,6 +79,10 @@ int M12_StartupIntro_LoadBackground(const char* path) {
     return 1;
 }
 
+const unsigned char* M12_StartupIntro_Background(void) {
+    return g_m12_intro_background_rgb;
+}
+
 static void m12_intro_background(unsigned char* rgba, int w, int h, uint32_t tick) {
     int x;
     int y;

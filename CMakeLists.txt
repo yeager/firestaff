@@ -81,6 +81,23 @@ add_custom_command(
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/branding_logo_readme_m12.rgb"
     VERBATIM)
 
+# The launcher's open-source typefaces, embedded so that nothing has to be
+# installed next to the program.
+set(FIRESTAFF_MENU_FONTS_GENERATED_C
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/menu_fonts_m12.c")
+add_custom_command(
+    OUTPUT "${FIRESTAFF_MENU_FONTS_GENERATED_C}"
+    COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_m12_fonts_c.py"
+        --input-dir "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts"
+        --output "${FIRESTAFF_MENU_FONTS_GENERATED_C}"
+    DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_m12_fonts_c.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/AlegreyaSans-Medium.ttf"
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/AlegreyaSans-Bold.ttf"
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/AlegreyaSC-Bold.ttf"
+    VERBATIM)
+
 file(GLOB FIRESTAFF_STUDIO_PO_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/po/studio/*.po")
 
@@ -11347,6 +11364,8 @@ set(M12_SOURCES
     src/ui/menu_startup_debug_scan_m12.c
     src/ui/menu_startup_a11y_m12.c
     src/ui/menu_startup_render_modern_m12.c
+    src/ui/menu_text_m12.c
+    "${FIRESTAFF_MENU_FONTS_GENERATED_C}"
     src/ui/startup_intro_m12.c
     src/ui/menu_unicode_glyphs_m12.c
     src/shared/firestaff_l10n.c

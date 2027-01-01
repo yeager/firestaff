@@ -27,11 +27,11 @@ trap 'rm -f "$output"' EXIT
 "$app" --data-dir "$data_root" --scan-data >"$output" 2>&1
 
 # The scanner may prefer a hash-verified CUE sibling over the loose JP BIN.
-if ! grep -Fq "Theron's Quest         READY" "$output" ||
+if ! grep -Eq "^Theron's Quest +READY$" "$output" ||
    ! grep -Fq 'Verified Theron editions:' "$output" ||
-   ! grep -Fq "TurboGrafx-16 US (Track 02) FOUND  $us_track02" "$output" ||
-   ! grep -Fq "PC Engine JP (Track 02)    FOUND  $theron_root/" "$output" ||
-   ! grep -Fq "Track 02 data image (JP/US BIN/ISO) FOUND  $us_track02" "$output"; then
+   ! grep -Eq "TurboGrafx-16 US \(Track 02\) +FOUND +$us_track02" "$output" ||
+   ! grep -Eq "PC Engine JP \(Track 02\) +FOUND +$theron_root/" "$output" ||
+   ! grep -Eq "Track 02 data image \(JP/US BIN/ISO\) +FOUND +$us_track02" "$output"; then
     cat "$output" >&2
     printf '%s\n' 'FAIL: scan did not report both authentic Theron editions while retaining the selected US launch file' >&2
     exit 1

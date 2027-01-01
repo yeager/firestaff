@@ -1,4 +1,4 @@
-.TH FIRESTAFF 1 "2026-07-08" "Firestaff" "User Commands"
+.TH FIRESTAFF 1 "2027-01-01" "Firestaff" "User Commands"
 .SH NAME
 firestaff \- source-faithful Dungeon Master engine for modern Linux systems
 .SH SYNOPSIS
@@ -82,7 +82,7 @@ Use
 as the game-data root for scanning and launch.
 .TP
 .B --scan-data
-Scan game data and print found or missing required files, then exit.
+List which games can be started and which of their files were found, then exit.
 .TP
 .B --scan-game-data
 Alias for
@@ -101,14 +101,64 @@ Set the initial window width. Default is 640.
 .BI "--height " px
 Set the initial window height. Default is 400.
 .TP
-.BI "--scale-mode " n
-Select presentation mode:
-.B 1
-for Original/V1,
-.B 2
-for enhanced/upscaled V2.1, or
-.B 3
-for modern V2.2 presentation.
+.BI "--scale-mode " mode
+Scale the picture by
+.BR 1x ,
+.BR 2x ,
+.B 3x
+or
+.BR 4x ,
+or choose
+.B fit
+(the largest size with the right proportions) or
+.B stretch
+(fill the window).
+.TP
+.BI "--presentation-mode " mode
+Choose the presentation for this run without changing the saved settings:
+.B v1
+for Original,
+.B v20
+for filtered,
+.B v21
+for upscaled, or
+.B v22
+for Modern.
+.TP
+.BI "--platform " name
+Choose the edition:
+.BR pc ,
+.BR amiga ,
+.BR atari-st ,
+.BR fm-towns ,
+.BR apple-iigs ,
+.BR mac ,
+.BR saturn ,
+.B pce
+or
+.BR auto .
+.TP
+.BI "--lang " code
+Interface language, such as
+.B en
+or
+.BR sv ,
+or
+.BR auto .
+.TP
+.BR --music ", " --no-music
+Turn the music on or off. Sound effects are not affected.
+.TP
+.B --enable-external-archive-tools
+Let an installed
+.BR 7zz ,
+.B 7z
+or
+.B bsdtar
+open archives that Firestaff cannot read itself.
+.TP
+.BR --verbose ", " -v
+Say more about files and choices.
 .TP
 .BI "--script " cmds
 Run a comma-separated input script. Public tokens include
@@ -126,17 +176,17 @@ and
 .B wait:N
 frame waits.
 .TP
-.B --fullscreen
-Request fullscreen mode. Current Linux builds accept this flag; exact runtime
-wiring may vary by build.
+.BR --fullscreen ", " --windowed
+Choose the window mode for this run.
 .TP
 .B --no-vsync
-Disable vertical sync where supported. Current Linux builds accept this flag;
-exact runtime wiring may vary by build.
+Do not wait for the screen's refresh.
 .TP
 .B --fps
-Show the FPS counter where supported. Current Linux builds accept this flag;
-exact runtime wiring may vary by build.
+Show frames per second.
+.TP
+.B --help-dev
+Show the test and diagnostic options.
 .SH RETROACHIEVEMENTS OPTIONS
 .TP
 .B --retroachievements

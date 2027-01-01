@@ -82,6 +82,17 @@
       "versionInfo": "0.2.5.0"
     },
     {
+      "SPDXID": "SPDXRef-Package-Alegreya",
+      "comment": "Launcher typefaces, cut down to Latin and Cyrillic and embedded in the program.",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/google/fonts",
+      "filesAnalyzed": false,
+      "licenseConcluded": "OFL-1.1",
+      "licenseDeclared": "OFL-1.1",
+      "name": "Alegreya Sans and Alegreya SC",
+      "versionInfo": "NOASSERTION"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Python",
       "comment": "Build-time interpreter for gettext and source-verification tools.",
       "copyrightText": "NOASSERTION",
@@ -123,6 +134,11 @@
     },
     {
       "relatedSpdxElement": "SPDXRef-Package-Real-ESRGAN",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-Firestaff"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-Alegreya",
       "relationshipType": "CONTAINS",
       "spdxElementId": "SPDXRef-Package-Firestaff"
     },

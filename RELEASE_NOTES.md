@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- The launcher looks new: smooth lettering, big game pictures, the torch-lit dungeon from the intro behind everything, and one clear gold mark on what you have selected. The footer shows which keys work where you are, and the lettering stays even in smaller windows.
+- Nexus and Theron's Quest have pictures on their launcher cards, and a card says plainly if the game is ready or its files were not found.
+- Saved games and the change log open in the launcher again. They only showed the main menu.
+- The launcher's texts and start-up errors are translated in all 19 languages where they were in English, and wrong ones are corrected, such as "choose platform", which said "no game data found" in 14 languages. English words no longer come back when the translations are updated.
+- `firestaff --help` is grouped and explains every option, a misspelled option gets a suggestion, and `--scan-data` ends with which games can be started.
 - In DM1 and CSB Modern, the lock picks on the floor are a rolled leather case with steel picks, and the ashes are a loose heap. They were shapeless. The waterskin, rope and Screamer slice have colours closer to Original.
 - In CSB Modern, blades, keys, coins, chains and other metal things on the floor are bright. They were almost black before. Everything on the floor also has a soft shadow under it.
 - The portrait editor in CSB for FM Towns tells you when a game, a champion or a new adventure is saved, and why it could not be. In the Japanese one, you can now see which game you load.

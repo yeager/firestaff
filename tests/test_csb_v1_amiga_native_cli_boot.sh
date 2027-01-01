@@ -49,6 +49,7 @@ if [ -d "$data_dir" ]; then
     python3 - "$data_dir" "$firestaff_cli" "$test_scratch" <<'PY'
 import shutil
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -70,7 +71,7 @@ with tempfile.TemporaryDirectory(prefix="csb-amiga-missing-kaos-",
     if scan.returncode != 0:
         raise SystemExit(f"FAIL: CSB missing-KAOS scan exited {scan.returncode}:\n"
                          f"{scan.stdout}")
-    if "Amiga 3.1/3.3 Multilanguage FOUND" in scan.stdout:
+    if re.search(r"Amiga 3\.1/3\.3 Multilanguage +FOUND", scan.stdout):
         raise SystemExit("FAIL: M12 still lists A31M/A33M without original KAOS.FTL")
     launch = subprocess.run(
         [app, "--game", "csb", "--platform", "amiga", "--data-dir",

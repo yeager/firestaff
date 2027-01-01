@@ -117,9 +117,9 @@ def _parse_scan_output(text: str) -> dict:
     """Parse Firestaff's `--scan-data` output.
 
     Looks for lines like:
-      Dungeon Master         READY
-        GRAPHICS.DAT                 FOUND  /path/to/file
-        DUNGEON.DAT                  FOUND  /path/to/file
+      Dungeon Master                             READY
+        GRAPHICS.DAT                         FOUND    /path/to/file
+        DUNGEON.DAT                          FOUND    /path/to/file
     """
     result: dict = {}
     current_game: Optional[str] = None
@@ -129,14 +129,14 @@ def _parse_scan_output(text: str) -> dict:
     title_to_game = {
         "Dungeon Master": "dm1",
         "Chaos Strikes Back": "csb",
-        "Dungeon Master II": "dm2",
-        "DM Nexus": "nexus",
+        "Dungeon Master II: The Legend of Skullkeep": "dm2",
+        "Dungeon Master Nexus": "nexus",
         "Theron's Quest": "theron",
     }
 
     for raw in text.splitlines():
         line = raw.rstrip()
-        m = re.match(r"^(Dungeon Master|Chaos Strikes Back|Dungeon Master II|DM Nexus|Theron's Quest)\s+(READY|MISSING)$", line)
+        m = re.match(r"^(Dungeon Master|Chaos Strikes Back|Dungeon Master II: The Legend of Skullkeep|Dungeon Master Nexus|Theron's Quest)\s+(READY|MISSING)$", line)
         if m:
             title, status = m.group(1), m.group(2)
             game_id = title_to_game.get(title)

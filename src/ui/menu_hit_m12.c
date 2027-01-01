@@ -614,13 +614,13 @@ M12_MouseHit M12_ModernMenu_HitTest(const M12_StartupMenuState* state,
             break;
         case M12_MENU_VIEW_SAVE_BROWSER:
             {
-                const int rowHeight = m12_menu_row_save_browser_pitch(
-                    state->settings.fontScale);
-                const int visibleRows =
-                    (M12_HIT_CANVAS_H - 150) / rowHeight;
-                if (rect_contains(38, 82, M12_HIT_CANVAS_W - 76,
+                const int rowHeight = M12_MENU_MODERN_SAVES_PITCH;
+                const int visibleRows = M12_MENU_MODERN_SAVES_ROWS;
+                if (rect_contains(M12_MENU_MODERN_SAVES_X,
+                                  M12_MENU_MODERN_SAVES_Y,
+                                  M12_MENU_MODERN_SAVES_W,
                                   visibleRows * rowHeight, x, y)) {
-                    int row = (y - 82) / rowHeight;
+                    int row = (y - M12_MENU_MODERN_SAVES_Y) / rowHeight;
                     int index = state->saveBrowser.scrollOffset + row;
                     if (row >= 0 && row < visibleRows && index >= 0 &&
                         index < state->saveBrowser.entryCount) {

@@ -41,6 +41,9 @@ def main():
                 check=True,
             )
             assert (Path(tmp) / "libxmp-lite-LICENSE.txt").read_bytes() == notice
+            fonts = (ROOT / "assets/fonts/OFL.txt").read_bytes()
+            assert b"SIL OPEN FONT LICENSE" in fonts
+            assert (Path(tmp) / "Alegreya-OFL.txt").read_bytes() == fonts
     print("Release license notice regression: PASS")
 
 

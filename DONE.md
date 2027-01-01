@@ -1,5 +1,25 @@
 # Firestaff DONE — cross-game completed work
 
+## 2027-01-01 — A tidier launcher and command line
+
+The launcher draws with its own lettering (Alegreya, OFL, subset in
+`assets/fonts/`), full-size game pictures and one gold selection colour. The
+save list and the change log had no Modern view and showed the main menu; they
+have one now. Mouse areas are unchanged apart from the save list, whose rows
+share their numbers with the renderer in `include/menu_row_metrics_m12.h`. The
+launcher is always scaled smoothly (`M11_Render_PresentLauncherRGBA`), since
+nearest-neighbour scaling drops rows from small letters.
+
+`po/translations_other.py` held English text for 13 languages and wrote it over
+the checked-in translations on every update. Those tables are empty now.
+
+`--help` fits 80 columns and is grouped; unknown options get a suggestion;
+`--scan-data` ends with the number of games that can be started.
+
+Checked in a real window under Xvfb in Swedish at 1920x1080 and 1366x768 without
+game files. Without an installed CJK font, Japanese, Chinese and Korean still
+use the bitmap letters, which lack some characters.
+
 ## 2026-12-31 — The originals beside Firestaff in emulators
 
 DM1 PC 3.4, CSB Atari ST 2.1 and DM2 DOS were run in DOSBox and Hatari and

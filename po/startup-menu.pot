@@ -16,52 +16,52 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/engine/main_loop_m11.c:717
+#: src/engine/main_loop_m11.c:718
 msgid "NEXUS LOAD FAILED"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:719
+#: src/engine/main_loop_m11.c:720
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:726
+#: src/engine/main_loop_m11.c:727
 msgid "THERON STARTUP FAILED"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:728
+#: src/engine/main_loop_m11.c:729
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:746
+#: src/engine/main_loop_m11.c:747
 msgid "CSB LOAD FAILED"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:748
+#: src/engine/main_loop_m11.c:749
 msgid "CHECK GRAPHICS/DUNGEON DATA"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:751
+#: src/engine/main_loop_m11.c:752
 msgid "DUNGEON LOAD FAILED"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:753
+#: src/engine/main_loop_m11.c:754
 msgid "CHECK DUNGEON.DAT"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:756 src/engine/main_loop_m11.c:15381
-#: src/engine/main_loop_m11.c:15404 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:757 src/engine/main_loop_m11.c:15415
+#: src/engine/main_loop_m11.c:15438 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:15377 src/engine/main_loop_m11.c:15400
+#: src/engine/main_loop_m11.c:15411 src/engine/main_loop_m11.c:15434
 msgid "CSB UTILITY DISK NOT READY"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:15379
+#: src/engine/main_loop_m11.c:15413
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr ""
 
-#: src/engine/main_loop_m11.c:15402
+#: src/engine/main_loop_m11.c:15436
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr ""
 
@@ -268,6 +268,7 @@ msgstr ""
 #: src/ui/menu_startup_m12.c:538 src/ui/menu_startup_m12.c:544
 #: src/ui/menu_startup_m12.c:566 src/ui/menu_startup_m12.c:569
 #: src/ui/menu_startup_m12.c:6131 src/ui/menu_startup_m12.c:6275
+#: src/ui/menu_startup_render_modern_m12.c:2576
 msgid "AUTO"
 msgstr ""
 
@@ -359,7 +360,7 @@ msgid "OFF"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:548 src/ui/menu_startup_m12.c:564
-#: src/ui/menu_startup_render_modern_m12.c:2647
+#: src/ui/menu_startup_render_modern_m12.c:2620
 msgid "ON"
 msgstr ""
 
@@ -412,7 +413,7 @@ msgid "AVAILABLE"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:567 src/ui/menu_startup_m12.c:12076
-#: src/ui/menu_startup_m12.c:14260 src/ui/menu_startup_render_modern_m12.c:2240
+#: src/ui/menu_startup_m12.c:14260 src/ui/menu_startup_render_modern_m12.c:2239
 msgid "UNAVAILABLE"
 msgstr ""
 
@@ -526,20 +527,17 @@ msgstr ""
 
 #: src/ui/menu_startup_m12.c:932 src/ui/menu_startup_m12.c:953
 #: src/ui/menu_startup_m12.c:11491 src/ui/menu_startup_m12.c:11934
-#: src/ui/menu_startup_render_modern_m12.c:1622
-#: src/ui/menu_startup_render_modern_m12.c:2911
+#: src/ui/menu_startup_render_modern_m12.c:2932
 msgid "DUNGEON MASTER"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:933 src/ui/menu_startup_m12.c:963
 #: src/ui/menu_startup_m12.c:11493 src/ui/menu_startup_m12.c:11948
-#: src/ui/menu_startup_render_modern_m12.c:1624
-#: src/ui/menu_startup_render_modern_m12.c:2914
+#: src/ui/menu_startup_render_modern_m12.c:2935
 msgid "CHAOS STRIKES BACK"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:934 src/ui/menu_startup_m12.c:973
-#: src/ui/menu_startup_render_modern_m12.c:1626
 msgid "DUNGEON MASTER II"
 msgstr ""
 
@@ -560,14 +558,16 @@ msgid "CSB UTILITY DISK — HINT ORACLE"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:940 src/ui/menu_startup_m12.c:13032
-#: src/ui/menu_startup_m12.c:13035 src/ui/menu_startup_render_modern_m12.c:1996
-#: src/ui/menu_startup_render_modern_m12.c:2297
+#: src/ui/menu_startup_m12.c:13035 src/ui/menu_startup_render_modern_m12.c:2018
+#: src/ui/menu_startup_render_modern_m12.c:2286
 msgid "MUSEUM OF LORE"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:941 src/ui/menu_startup_m12.c:9782
 #: src/ui/menu_startup_m12.c:11687 src/ui/menu_startup_m12.c:13067
 #: src/ui/menu_startup_m12.c:13070 src/ui/menu_startup_m12.c:13217
+#: src/ui/menu_startup_render_modern_m12.c:1668
+#: src/ui/menu_startup_render_modern_m12.c:2132
 msgid "SETTINGS"
 msgstr ""
 
@@ -920,7 +920,7 @@ msgstr ""
 msgid "LAUNCHER DESTINATIONS"
 msgstr ""
 
-#: src/ui/menu_startup_m12.c:1208
+#: src/ui/menu_startup_m12.c:1208 src/ui/menu_startup_render_modern_m12.c:1832
 msgid "DATA DIR"
 msgstr ""
 
@@ -933,7 +933,7 @@ msgid "PERSISTED OPTIONS"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:1211 src/ui/menu_startup_m12.c:12049
-#: src/ui/menu_startup_m12.c:14272
+#: src/ui/menu_startup_m12.c:14272 src/ui/menu_startup_render_modern_m12.c:1087
 msgid "LANGUAGE"
 msgstr ""
 
@@ -978,7 +978,9 @@ msgstr ""
 msgid "ADD VERIFIED RETAIL HASHES"
 msgstr ""
 
-#: src/ui/menu_startup_m12.c:1223
+#: src/ui/menu_startup_m12.c:1223 src/ui/menu_startup_render_modern_m12.c:1702
+#: src/ui/menu_startup_render_modern_m12.c:1708
+#: src/ui/menu_startup_render_modern_m12.c:2413
 msgid "GAME DATA NOT FOUND"
 msgstr ""
 
@@ -1214,6 +1216,7 @@ msgid "CHECK QUICK RESUME SAVE"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:3312 src/ui/menu_startup_m12.c:14562
+#: src/ui/menu_startup_render_modern_m12.c:2703
 msgid "NO SAVES FOUND"
 msgstr ""
 
@@ -1307,7 +1310,7 @@ msgstr ""
 msgid "BACKEND PENDING"
 msgstr ""
 
-#: src/ui/menu_startup_m12.c:6388
+#: src/ui/menu_startup_m12.c:6388 src/ui/menu_startup_render_modern_m12.c:2628
 msgid "SET"
 msgstr ""
 
@@ -1456,6 +1459,7 @@ msgid "RETROACHIEVEMENTS SERVER"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:6546 src/ui/menu_startup_m12.c:14517
+#: src/ui/menu_startup_render_modern_m12.c:2669
 msgid "SAVE BROWSER"
 msgstr ""
 
@@ -1774,7 +1778,7 @@ msgstr ""
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr ""
 
-#: src/ui/menu_startup_m12.c:12337 src/ui/menu_startup_render_modern_m12.c:2450
+#: src/ui/menu_startup_m12.c:12337 src/ui/menu_startup_render_modern_m12.c:2421
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr ""
 
@@ -1874,109 +1878,256 @@ msgstr ""
 msgid "V2.2 ARTPACK REJECTED"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:1456
-msgid "COMING SOON"
+#: src/ui/menu_startup_render_modern_m12.c:1165
+msgid "Four champions, one dungeon, and Lord Chaos at the bottom."
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:1566
-#: src/ui/menu_startup_render_modern_m12.c:2755
-msgid "FIRESTAFF"
+#: src/ui/menu_startup_render_modern_m12.c:1168
+msgid "Lord Chaos returns with a harder dungeon for seasoned champions."
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:1586
+#: src/ui/menu_startup_render_modern_m12.c:1171
+msgid "Skullkeep adds open country, shops and changing weather."
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:1174
+msgid "Dungeon Master in full 3D, made for the Sega Saturn."
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:1177
+msgid "Theron's quest through seven dungeons, made for the PC Engine CD."
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:1523
+msgid "CAPTURE LOCKED"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:1671
 msgid "DISPLAY  CONTROLS  AUDIO"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:1592
+#: src/ui/menu_startup_render_modern_m12.c:1678
 msgid "THANKS TO CHRISTOPHE FONTANEL"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:1595
+#: src/ui/menu_startup_render_modern_m12.c:1681
 msgid "AND THE PRESERVATION PROJECTS"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:1598
+#: src/ui/menu_startup_render_modern_m12.c:1683
 msgid "DANIEL NYLANDER"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:1613
-msgid "OPEN FIRESTAFF SETTINGS AND CREDITS"
-msgstr ""
-
-#: src/ui/menu_startup_render_modern_m12.c:1628
-msgid "CREDITS AND ARCHIVE"
-msgstr ""
-
-#: src/ui/menu_startup_render_modern_m12.c:1630
-msgid "5 SECTIONS"
-msgstr ""
-
-#: src/ui/menu_startup_render_modern_m12.c:1633
-msgid "PRESS ENTER TO OPEN THE LORE MUSEUM"
-msgstr ""
-
-#: src/ui/menu_startup_render_modern_m12.c:1644
+#: src/ui/menu_startup_render_modern_m12.c:1734
 msgid "Browse the CSB hint oracle"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:1648
+#: src/ui/menu_startup_render_modern_m12.c:1735
+msgid "Open the FM Towns utility disk"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:1736
 msgid "Search hints and puzzle clues"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:1652
-msgid "CSB REFERENCE"
+#: src/ui/menu_startup_render_modern_m12.c:1737
+msgid "Manage CSB utility disk data"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:1758
+#: src/ui/menu_startup_render_modern_m12.c:1766
 msgid "< BACK"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2013
+#: src/ui/menu_startup_render_modern_m12.c:1833
+#: src/ui/menu_startup_render_modern_m12.c:2628
+msgid "NONE"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2023
 msgid "CONTINUE"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2137
+#: src/ui/menu_startup_render_modern_m12.c:2134
 msgid "CHANGES ARE PERSISTED IMMEDIATELY"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2216
+#: src/ui/menu_startup_render_modern_m12.c:2215
 msgid "EXTRAS"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2218
+#: src/ui/menu_startup_render_modern_m12.c:2217
 msgid "EXPLORE FIRESTAFF"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2304
+#: src/ui/menu_startup_render_modern_m12.c:2288
 msgid "PRESERVATION NOTES, SERIES LORE, AND PROJECT CREDITS"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2317
+#: src/ui/menu_startup_render_modern_m12.c:2300
 msgid "ARCHIVE SECTIONS"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2340
+#: src/ui/menu_startup_render_modern_m12.c:2324
 #, c-format
 msgid "PAGE %d/%d"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2434
+#: src/ui/menu_startup_render_modern_m12.c:2404
 msgid "CHOOSE PLATFORM"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2459
+#: src/ui/menu_startup_render_modern_m12.c:2413
+msgid "GAME DATA VERIFIED"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2414
+msgid "CANNOT START"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2414
+msgid "SELECT TO CONTINUE"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "FINE-TUNE SETTINGS"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "V1 PRESERVATION"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "V2.X IMPROVEMENTS"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "OPEN DETAILED OPTIONS"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "START WITH MODERN PRESET"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "START WITH ORIGINAL RULES"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2430
 msgid "CHOOSE PRESENTATION"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2703
+#: src/ui/menu_startup_render_modern_m12.c:2555
+msgid "SOURCE-FAITHFUL RULES"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2556
+msgid "LOCKED DISPLAY PARITY"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2560
+msgid "ENHANCED GRAPHICS"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2561
+msgid "ADJUSTABLE DISPLAY"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2589
+msgid "SPEED HOTKEYS"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2595
+msgid "ASPECT"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2601
+msgid "WINDOW"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2623
+msgid "AMBIENT"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2625
+msgid "STREAMER"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2633
+msgid "MISSING"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2633
+msgid "VERIFIED"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2636
+msgid "DEFAULT"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2638
+msgid "MUTED"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2657
 msgid "LAUNCH >"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2772
-#: src/ui/menu_startup_render_modern_m12.c:2897
+#: src/ui/menu_startup_render_modern_m12.c:2718
+msgid "CHANGELOG"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2776
+msgid "FIRESTAFF"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:2793
+#: src/ui/menu_startup_render_modern_m12.c:2918
+#: src/ui/menu_startup_render_modern_m12.c:3054
 msgid "OK"
 msgstr ""
 
-#: src/ui/menu_startup_render_modern_m12.c:2837
+#: src/ui/menu_startup_render_modern_m12.c:2858
+#: src/ui/menu_startup_render_modern_m12.c:3055
 msgid "CANCEL"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3043
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3049
+#: src/ui/menu_startup_render_modern_m12.c:3052
+msgid "MOVE"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+msgid "QUIT"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3050
+msgid "SELECT"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3044
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3050
+#: src/ui/menu_startup_render_modern_m12.c:3053
+msgid "BACK"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:3043
+msgid "SWITCH TAB"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:3044
+#: src/ui/menu_startup_render_modern_m12.c:3049
+msgid "CHANGE"
+msgstr ""
+
+#: src/ui/menu_startup_render_modern_m12.c:3052
+msgid "TURN PAGE"
 msgstr ""

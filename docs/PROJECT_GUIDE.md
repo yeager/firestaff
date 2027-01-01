@@ -52,6 +52,7 @@ Original game files (GRAPHICS.DAT, DUNGEON.DAT, etc.)
 | `src/engine/firestaff_game_loop.c` | Asset loading, game tick, V1 command processing |
 | `src/ui/menu_startup_m12.c` | Launcher state machine: navigation, game options, launch logic |
 | `src/ui/menu_startup_render_modern_m12.c` | Launcher HD renderer (1920×1080 canvas) |
+| `src/ui/menu_text_m12.c` | Launcher text with the embedded typefaces in `assets/fonts/`; system fonts for Chinese, Japanese and Korean |
 | `src/ui/menu_hit_m12.c` | Launcher mouse hit-testing |
 | `src/shared/asset_status_m12.c` | Game version catalog and recursive hash-verified game-data scanner |
 | `src/shared/changelog_m12.c` | Version string and changelog text |

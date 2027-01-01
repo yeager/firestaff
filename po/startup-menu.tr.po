@@ -17,54 +17,54 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/engine/main_loop_m11.c:717
+#: src/engine/main_loop_m11.c:718
 msgid "NEXUS LOAD FAILED"
-msgstr "NEXUS LOAD FAILED"
+msgstr "NEXUS YÜKLENEMEDİ"
 
-#: src/engine/main_loop_m11.c:719
+#: src/engine/main_loop_m11.c:720
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
-msgstr "CHECK ISO/BIN OR EXTRACTED FILES"
+msgstr "ISO/BIN VEYA ÇIKARILAN DOSYALARI KONTROL EDİN"
 
-#: src/engine/main_loop_m11.c:726
+#: src/engine/main_loop_m11.c:727
 msgid "THERON STARTUP FAILED"
-msgstr "THERON STARTUP FAILED"
+msgstr "THERON BAŞLATILAMADI"
 
-#: src/engine/main_loop_m11.c:728
+#: src/engine/main_loop_m11.c:729
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
-msgstr "VERIFY CUE/BIN AND STARTUP DETAILS"
+msgstr "CUE/BIN VE BAŞLATMA AYRINTILARINI KONTROL EDİN"
 
-#: src/engine/main_loop_m11.c:746
+#: src/engine/main_loop_m11.c:747
 msgid "CSB LOAD FAILED"
-msgstr "CSB LOAD FAILED"
+msgstr "CSB YÜKLENEMEDİ"
 
-#: src/engine/main_loop_m11.c:748
+#: src/engine/main_loop_m11.c:749
 msgid "CHECK GRAPHICS/DUNGEON DATA"
-msgstr "CHECK GRAPHICS/DUNGEON DATA"
+msgstr "GRAPHICS.DAT VE DUNGEON.DAT DOSYALARINI KONTROL EDİN"
 
-#: src/engine/main_loop_m11.c:751
+#: src/engine/main_loop_m11.c:752
 msgid "DUNGEON LOAD FAILED"
-msgstr "DUNGEON LOAD FAILED"
+msgstr "ZİNDAN YÜKLENEMEDİ"
 
-#: src/engine/main_loop_m11.c:753
+#: src/engine/main_loop_m11.c:754
 msgid "CHECK DUNGEON.DAT"
-msgstr "CHECK DUNGEON.DAT"
+msgstr "DUNGEON.DAT DOSYASINI KONTROL EDİN"
 
-#: src/engine/main_loop_m11.c:756 src/engine/main_loop_m11.c:15381
-#: src/engine/main_loop_m11.c:15404 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:757 src/engine/main_loop_m11.c:15415
+#: src/engine/main_loop_m11.c:15438 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
-#: src/engine/main_loop_m11.c:15377 src/engine/main_loop_m11.c:15400
+#: src/engine/main_loop_m11.c:15411 src/engine/main_loop_m11.c:15434
 msgid "CSB UTILITY DISK NOT READY"
-msgstr "CSB UTILITY DISK NOT READY"
+msgstr "CSB YARDIMCI DİSKİ HAZIR DEĞİL"
 
-#: src/engine/main_loop_m11.c:15379
+#: src/engine/main_loop_m11.c:15413
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
-msgstr "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
+msgstr "DOĞRULANMIŞ FM TOWNS CSB DOSYALARI GEREKLİ"
 
-#: src/engine/main_loop_m11.c:15402
+#: src/engine/main_loop_m11.c:15436
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
-msgstr "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
+msgstr "ATARI R1 GEREKLİ: HCSB.HTC, HCSB.DAT VE MINI.DAT"
 
 #: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6684
 msgid "ACCESSIBILITY"
@@ -269,6 +269,7 @@ msgstr "TR"
 #: src/ui/menu_startup_m12.c:538 src/ui/menu_startup_m12.c:544
 #: src/ui/menu_startup_m12.c:566 src/ui/menu_startup_m12.c:569
 #: src/ui/menu_startup_m12.c:6131 src/ui/menu_startup_m12.c:6275
+#: src/ui/menu_startup_render_modern_m12.c:2576
 msgid "AUTO"
 msgstr "AUTO"
 
@@ -357,16 +358,16 @@ msgstr "РУССКИЙ"
 #: src/ui/menu_startup_m12.c:573 src/ui/menu_startup_m12.c:574
 #: src/ui/menu_startup_m12.c:6261 src/ui/menu_startup_m12.c:6366
 msgid "OFF"
-msgstr "OFF"
+msgstr "KAPALI"
 
 #: src/ui/menu_startup_m12.c:548 src/ui/menu_startup_m12.c:564
-#: src/ui/menu_startup_render_modern_m12.c:2647
+#: src/ui/menu_startup_render_modern_m12.c:2620
 msgid "ON"
-msgstr "ON"
+msgstr "AÇIK"
 
 #: src/ui/menu_startup_m12.c:549
 msgid "FASTER"
-msgstr "FASTER"
+msgstr "DAHA HIZLI"
 
 #: src/ui/menu_startup_m12.c:549
 msgid "NORMAL"
@@ -374,7 +375,7 @@ msgstr "NORMAL"
 
 #: src/ui/menu_startup_m12.c:549
 msgid "SLOWER"
-msgstr "SLOWER"
+msgstr "DAHA YAVAŞ"
 
 #: src/ui/menu_startup_m12.c:555
 msgid "FIT"
@@ -410,12 +411,12 @@ msgstr "VULKAN"
 
 #: src/ui/menu_startup_m12.c:567
 msgid "AVAILABLE"
-msgstr "AVAILABLE"
+msgstr "KULLANILABİLİR"
 
 #: src/ui/menu_startup_m12.c:567 src/ui/menu_startup_m12.c:12076
-#: src/ui/menu_startup_m12.c:14260 src/ui/menu_startup_render_modern_m12.c:2240
+#: src/ui/menu_startup_m12.c:14260 src/ui/menu_startup_render_modern_m12.c:2239
 msgid "UNAVAILABLE"
-msgstr "UNAVAILABLE"
+msgstr "KULLANILAMIYOR"
 
 #: src/ui/menu_startup_m12.c:568
 msgid "EXPANDED"
@@ -527,20 +528,17 @@ msgstr "YENİDEN DÜZENLENMİŞ"
 
 #: src/ui/menu_startup_m12.c:932 src/ui/menu_startup_m12.c:953
 #: src/ui/menu_startup_m12.c:11491 src/ui/menu_startup_m12.c:11934
-#: src/ui/menu_startup_render_modern_m12.c:1622
-#: src/ui/menu_startup_render_modern_m12.c:2911
+#: src/ui/menu_startup_render_modern_m12.c:2932
 msgid "DUNGEON MASTER"
 msgstr "Dungeon Master"
 
 #: src/ui/menu_startup_m12.c:933 src/ui/menu_startup_m12.c:963
 #: src/ui/menu_startup_m12.c:11493 src/ui/menu_startup_m12.c:11948
-#: src/ui/menu_startup_render_modern_m12.c:1624
-#: src/ui/menu_startup_render_modern_m12.c:2914
+#: src/ui/menu_startup_render_modern_m12.c:2935
 msgid "CHAOS STRIKES BACK"
 msgstr "Chaos Strikes Back"
 
 #: src/ui/menu_startup_m12.c:934 src/ui/menu_startup_m12.c:973
-#: src/ui/menu_startup_render_modern_m12.c:1626
 msgid "DUNGEON MASTER II"
 msgstr "Dungeon Master II"
 
@@ -554,23 +552,25 @@ msgstr "Theron's Quest"
 
 #: src/ui/menu_startup_m12.c:938
 msgid "CSB UTILITY DISK (FM TOWNS)"
-msgstr "CSB YARDIMCI DİSK (FM ŞEHİRLERİ)"
+msgstr "CSB YARDIMCI DİSKİ (FM TOWNS)"
 
 #: src/ui/menu_startup_m12.c:939
 msgid "CSB UTILITY DISK — HINT ORACLE"
-msgstr "CSB YARDIMCI DİSK — HINT ORACLE"
+msgstr "CSB YARDIMCI DİSKİ — İPUCU KÂHİNİ"
 
 #: src/ui/menu_startup_m12.c:940 src/ui/menu_startup_m12.c:13032
-#: src/ui/menu_startup_m12.c:13035 src/ui/menu_startup_render_modern_m12.c:1996
-#: src/ui/menu_startup_render_modern_m12.c:2297
+#: src/ui/menu_startup_m12.c:13035 src/ui/menu_startup_render_modern_m12.c:2018
+#: src/ui/menu_startup_render_modern_m12.c:2286
 msgid "MUSEUM OF LORE"
 msgstr "TARİH MÜZESİ"
 
 #: src/ui/menu_startup_m12.c:941 src/ui/menu_startup_m12.c:9782
 #: src/ui/menu_startup_m12.c:11687 src/ui/menu_startup_m12.c:13067
 #: src/ui/menu_startup_m12.c:13070 src/ui/menu_startup_m12.c:13217
+#: src/ui/menu_startup_render_modern_m12.c:1668
+#: src/ui/menu_startup_render_modern_m12.c:2132
 msgid "SETTINGS"
-msgstr "SETTINGS"
+msgstr "AYARLAR"
 
 #: src/ui/menu_startup_m12.c:954
 msgid "THE ORIGINAL DUNGEON CRAWL"
@@ -895,7 +895,7 @@ msgstr "LİSANSLANANA KADAR BÜYÜK VARLIKLARI DIŞARIDA TUT"
 
 #: src/ui/menu_startup_m12.c:1070
 msgid "FULLSCREEN"
-msgstr "FULLSCREEN"
+msgstr "TAM EKRAN"
 
 #: src/ui/menu_startup_m12.c:1070
 msgid "MAXIMIZED"
@@ -903,7 +903,7 @@ msgstr "EKRANI KAPLA"
 
 #: src/ui/menu_startup_m12.c:1070
 msgid "WINDOWED"
-msgstr "WINDOWED"
+msgstr "PENCEREDE"
 
 #: src/ui/menu_startup_m12.c:1203
 msgid "FRONTEND PREVIEW"
@@ -921,9 +921,9 @@ msgstr "STATUS"
 msgid "LAUNCHER DESTINATIONS"
 msgstr "LAUNCHER DESTINATIONS"
 
-#: src/ui/menu_startup_m12.c:1208
+#: src/ui/menu_startup_m12.c:1208 src/ui/menu_startup_render_modern_m12.c:1832
 msgid "DATA DIR"
-msgstr "DATA DIR"
+msgstr "VERİ KLASÖRÜ"
 
 #: src/ui/menu_startup_m12.c:1209
 msgid "UP/DOWN MOVE   ENTER OPEN   ESC EXIT"
@@ -934,9 +934,9 @@ msgid "PERSISTED OPTIONS"
 msgstr "PERSISTED OPTIONS"
 
 #: src/ui/menu_startup_m12.c:1211 src/ui/menu_startup_m12.c:12049
-#: src/ui/menu_startup_m12.c:14272
+#: src/ui/menu_startup_m12.c:14272 src/ui/menu_startup_render_modern_m12.c:1087
 msgid "LANGUAGE"
-msgstr "LANGUAGE"
+msgstr "DİL"
 
 #: src/ui/menu_startup_m12.c:1212
 msgid "GRAPHICS MODE"
@@ -979,9 +979,11 @@ msgstr "VALIDATOR SCAFFOLD ONLY"
 msgid "ADD VERIFIED RETAIL HASHES"
 msgstr "ADD VERIFIED RETAIL HASHES"
 
-#: src/ui/menu_startup_m12.c:1223
+#: src/ui/menu_startup_m12.c:1223 src/ui/menu_startup_render_modern_m12.c:1702
+#: src/ui/menu_startup_render_modern_m12.c:1708
+#: src/ui/menu_startup_render_modern_m12.c:2413
 msgid "GAME DATA NOT FOUND"
-msgstr "GAME DATA NOT FOUND"
+msgstr "OYUN VERİSİ BULUNAMADI"
 
 #: src/ui/menu_startup_m12.c:1224
 msgid "CHECK FIRESTAFF DATA DIR"
@@ -1215,6 +1217,7 @@ msgid "CHECK QUICK RESUME SAVE"
 msgstr "HIZLI DEVAM ET KAYDETMEYİ KONTROL EDİN"
 
 #: src/ui/menu_startup_m12.c:3312 src/ui/menu_startup_m12.c:14562
+#: src/ui/menu_startup_render_modern_m12.c:2703
 msgid "NO SAVES FOUND"
 msgstr "HİÇ KAYIT BULUNAMADI"
 
@@ -1252,7 +1255,7 @@ msgstr "BAŞLATICI SEÇİMDEN SONRA YENİDEN TARAMA YAPILACAK"
 
 #: src/ui/menu_startup_m12.c:3661 src/ui/menu_startup_m12.c:6556
 msgid "CUSTOM MUSIC"
-msgstr "ÖZEL"
+msgstr "ÖZEL MÜZİK"
 
 #: src/ui/menu_startup_m12.c:3666 src/ui/menu_startup_m12.c:3675
 #: src/ui/menu_startup_m12.c:14797 src/ui/menu_startup_m12.c:14802
@@ -1308,7 +1311,7 @@ msgstr "HAZIR"
 msgid "BACKEND PENDING"
 msgstr "ARKA UÇ BEKLEMEDE"
 
-#: src/ui/menu_startup_m12.c:6388
+#: src/ui/menu_startup_m12.c:6388 src/ui/menu_startup_render_modern_m12.c:2628
 msgid "SET"
 msgstr "UZAT"
 
@@ -1318,11 +1321,11 @@ msgstr "AYARLAR"
 
 #: src/ui/menu_startup_m12.c:6510
 msgid "SCALE"
-msgstr "SCALE"
+msgstr "ÖLÇEK"
 
 #: src/ui/menu_startup_m12.c:6511 src/ui/menu_startup_m12.c:14320
 msgid "ASPECT RATIO"
-msgstr "ASPECT RATIO"
+msgstr "EN BOY ORANI"
 
 #: src/ui/menu_startup_m12.c:6512
 msgid "PIXEL SNAP"
@@ -1457,6 +1460,7 @@ msgid "RETROACHIEVEMENTS SERVER"
 msgstr "GERİ BAŞARILAR SUNUCUSU"
 
 #: src/ui/menu_startup_m12.c:6546 src/ui/menu_startup_m12.c:14517
+#: src/ui/menu_startup_render_modern_m12.c:2669
 msgid "SAVE BROWSER"
 msgstr "TARAYICIYI KAYDET"
 
@@ -1466,11 +1470,11 @@ msgstr "OTURUM ZAMANLAYICI"
 
 #: src/ui/menu_startup_m12.c:6548
 msgid "MINIMAP"
-msgstr "MİNİMAL"
+msgstr "MİNİ HARİTA"
 
 #: src/ui/menu_startup_m12.c:6549
 msgid "AUTOMAP"
-msgstr "OTOMATİK"
+msgstr "OTOMATİK HARİTA"
 
 #: src/ui/menu_startup_m12.c:6550
 msgid "COMBAT LOG"
@@ -1546,7 +1550,7 @@ msgstr "GENEL"
 
 #: src/ui/menu_startup_m12.c:6669 src/ui/menu_startup_m12.c:14211
 msgid "RENDERER"
-msgstr "RENDERER"
+msgstr "ÇİZİM"
 
 #: src/ui/menu_startup_m12.c:6672
 msgid "INPUT"
@@ -1554,7 +1558,7 @@ msgstr "GİRİŞ"
 
 #: src/ui/menu_startup_m12.c:6675
 msgid "DATA"
-msgstr "VERİ DİZİNİ"
+msgstr "OYUN VERİSİ"
 
 #: src/ui/menu_startup_m12.c:6678
 msgid "DEBUG"
@@ -1775,17 +1779,17 @@ msgstr "Geri Kaçış |  Yukarı/Aşağı Gezinme |  Açık girin"
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr "< > Sekmeyi değiştir Yukarı/Aşağı Gezin Enter Değiştir"
 
-#: src/ui/menu_startup_m12.c:12337 src/ui/menu_startup_render_modern_m12.c:2450
+#: src/ui/menu_startup_m12.c:12337 src/ui/menu_startup_render_modern_m12.c:2421
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr "DESTEKLENEN YEREL PLATFORM YOK"
 
 #: src/ui/menu_startup_m12.c:12338
 msgid "ESC BACK"
-msgstr "ESC BACK"
+msgstr "ESC GERİ"
 
 #: src/ui/menu_startup_m12.c:12361 src/ui/menu_startup_m12.c:14197
 msgid "V2.1 UPSCALED"
-msgstr "V2.1 UPSCALED"
+msgstr "V2.1 YÜKSELTİLMİŞ"
 
 #: src/ui/menu_startup_m12.c:14184
 msgid "GAME OPTIONS"
@@ -1793,7 +1797,7 @@ msgstr "KALICI SEÇENEKLER"
 
 #: src/ui/menu_startup_m12.c:14225
 msgid "ARCHITECTURE"
-msgstr "ARŞİV DURUMU"
+msgstr "PLATFORM"
 
 #: src/ui/menu_startup_m12.c:14238
 msgid "VERSION"
@@ -1805,11 +1809,11 @@ msgstr "PATCH"
 
 #: src/ui/menu_startup_m12.c:14285
 msgid "CHEATS"
-msgstr "CHEATS"
+msgstr "HİLELER"
 
 #: src/ui/menu_startup_m12.c:14298
 msgid "SPEED"
-msgstr "SPEED"
+msgstr "HIZ"
 
 #: src/ui/menu_startup_m12.c:14310
 msgid "ENABLE CHEATS TO UNLOCK SPEED / HOTKEYS"
@@ -1821,7 +1825,7 @@ msgstr "V1 ORİJİNAL MOD TARAFINDAN KİLİTLENMİŞTİR"
 
 #: src/ui/menu_startup_m12.c:14342
 msgid "RESOLUTION"
-msgstr "RESOLUTION"
+msgstr "ÇÖZÜNÜRLÜK"
 
 #: src/ui/menu_startup_m12.c:14357
 msgid "LOCKED BY V2.0 FILTERED MODE"
@@ -1875,112 +1879,277 @@ msgstr "V2.2 ARTPACK SEÇİLDİ"
 msgid "V2.2 ARTPACK REJECTED"
 msgstr "V2.2 ARTPACK REDDEDİLDİ"
 
-#: src/ui/menu_startup_render_modern_m12.c:1456
-msgid "COMING SOON"
-msgstr "COMING SOON"
+#: src/ui/menu_startup_render_modern_m12.c:1165
+msgid "Four champions, one dungeon, and Lord Chaos at the bottom."
+msgstr "Dört kahraman, bir zindan ve en dipte Lord Chaos."
 
-#: src/ui/menu_startup_render_modern_m12.c:1566
-#: src/ui/menu_startup_render_modern_m12.c:2755
-msgid "FIRESTAFF"
-msgstr "FIRESTAFF PROJESİ"
+#: src/ui/menu_startup_render_modern_m12.c:1168
+msgid "Lord Chaos returns with a harder dungeon for seasoned champions."
+msgstr "Lord Chaos, deneyimli kahramanlar için daha zor bir zindanla döndü."
 
-#: src/ui/menu_startup_render_modern_m12.c:1586
+#: src/ui/menu_startup_render_modern_m12.c:1171
+msgid "Skullkeep adds open country, shops and changing weather."
+msgstr "Skullkeep açık arazi, dükkânlar ve değişen hava ekliyor."
+
+#: src/ui/menu_startup_render_modern_m12.c:1174
+msgid "Dungeon Master in full 3D, made for the Sega Saturn."
+msgstr "Sega Saturn için yapılmış, tam 3D Dungeon Master."
+
+#: src/ui/menu_startup_render_modern_m12.c:1177
+msgid "Theron's quest through seven dungeons, made for the PC Engine CD."
+msgstr "Theron’un yedi zindandan geçen serüveni, PC Engine CD için yapıldı."
+
+#: src/ui/menu_startup_render_modern_m12.c:1523
+msgid "CAPTURE LOCKED"
+msgstr "RESİM YOK"
+
+#: src/ui/menu_startup_render_modern_m12.c:1671
 msgid "DISPLAY  CONTROLS  AUDIO"
-msgstr "EKRAN KONTROLLERİ SES"
+msgstr "GÖRÜNTÜ  KONTROLLER  SES"
 
-#: src/ui/menu_startup_render_modern_m12.c:1592
+#: src/ui/menu_startup_render_modern_m12.c:1678
 msgid "THANKS TO CHRISTOPHE FONTANEL"
 msgstr "CHRISTOPHE FONTANEL'E TEŞEKKÜRLER"
 
-#: src/ui/menu_startup_render_modern_m12.c:1595
+#: src/ui/menu_startup_render_modern_m12.c:1681
 msgid "AND THE PRESERVATION PROJECTS"
-msgstr "KORUMA NOTLARI"
+msgstr "VE KORUMA PROJELERİNE"
 
-#: src/ui/menu_startup_render_modern_m12.c:1598
+#: src/ui/menu_startup_render_modern_m12.c:1683
 msgid "DANIEL NYLANDER"
 msgstr "DANIEL NYLANDER"
 
-#: src/ui/menu_startup_render_modern_m12.c:1613
-msgid "OPEN FIRESTAFF SETTINGS AND CREDITS"
-msgstr "AÇIK İTFAİYE AYARLARI VE KREDİLER"
-
-#: src/ui/menu_startup_render_modern_m12.c:1628
-msgid "CREDITS AND ARCHIVE"
-msgstr "KART GÖRSELİ ETKİN"
-
-#: src/ui/menu_startup_render_modern_m12.c:1630
-msgid "5 SECTIONS"
-msgstr "5 BÖLÜM"
-
-#: src/ui/menu_startup_render_modern_m12.c:1633
-msgid "PRESS ENTER TO OPEN THE LORE MUSEUM"
-msgstr "LORE MÜZESİNİ AÇMAK İÇİN ENTER'A BASIN"
-
-#: src/ui/menu_startup_render_modern_m12.c:1644
+#: src/ui/menu_startup_render_modern_m12.c:1734
 msgid "Browse the CSB hint oracle"
-msgstr "Browse the CSB hint oracle"
+msgstr "CSB ipucu kâhinine göz at"
 
-#: src/ui/menu_startup_render_modern_m12.c:1648
+#: src/ui/menu_startup_render_modern_m12.c:1735
+msgid "Open the FM Towns utility disk"
+msgstr "FM Towns yardımcı diskini aç"
+
+#: src/ui/menu_startup_render_modern_m12.c:1736
 msgid "Search hints and puzzle clues"
-msgstr "Search hints and puzzle clues"
+msgstr "İpuçlarını ve bulmaca çözümlerini ara"
 
-#: src/ui/menu_startup_render_modern_m12.c:1652
-msgid "CSB REFERENCE"
-msgstr "CSB REFERENCE"
+#: src/ui/menu_startup_render_modern_m12.c:1737
+msgid "Manage CSB utility disk data"
+msgstr "CSB yardımcı disk verilerini yönet"
 
-#: src/ui/menu_startup_render_modern_m12.c:1758
+#: src/ui/menu_startup_render_modern_m12.c:1766
 msgid "< BACK"
 msgstr "< GERİ"
 
-#: src/ui/menu_startup_render_modern_m12.c:2013
+#: src/ui/menu_startup_render_modern_m12.c:1833
+#: src/ui/menu_startup_render_modern_m12.c:2628
+msgid "NONE"
+msgstr "YOK"
+
+#: src/ui/menu_startup_render_modern_m12.c:2023
 msgid "CONTINUE"
-msgstr "CONTINUE"
+msgstr "DEVAM ET"
 
-#: src/ui/menu_startup_render_modern_m12.c:2137
+#: src/ui/menu_startup_render_modern_m12.c:2134
 msgid "CHANGES ARE PERSISTED IMMEDIATELY"
-msgstr "CHANGES ARE PERSISTED IMMEDIATELY"
+msgstr "DEĞİŞİKLİKLER HEMEN KAYDEDİLİR"
 
-#: src/ui/menu_startup_render_modern_m12.c:2216
+#: src/ui/menu_startup_render_modern_m12.c:2215
 msgid "EXTRAS"
 msgstr "EKSTRALAR"
 
-#: src/ui/menu_startup_render_modern_m12.c:2218
+#: src/ui/menu_startup_render_modern_m12.c:2217
 msgid "EXPLORE FIRESTAFF"
-msgstr "EXPLORE FIRESTAFF"
+msgstr "FIRESTAFF’I KEŞFET"
 
-#: src/ui/menu_startup_render_modern_m12.c:2304
+#: src/ui/menu_startup_render_modern_m12.c:2288
 msgid "PRESERVATION NOTES, SERIES LORE, AND PROJECT CREDITS"
 msgstr "KORUMA NOTLARI, DİZİ BİLGİSİ VE PROJE KREDİLERİ"
 
-#: src/ui/menu_startup_render_modern_m12.c:2317
+#: src/ui/menu_startup_render_modern_m12.c:2300
 msgid "ARCHIVE SECTIONS"
 msgstr "ARŞİV DURUMU"
 
-#: src/ui/menu_startup_render_modern_m12.c:2340
+#: src/ui/menu_startup_render_modern_m12.c:2324
 #, c-format
 msgid "PAGE %d/%d"
 msgstr "SAYFA %d/%d"
 
-#: src/ui/menu_startup_render_modern_m12.c:2434
+#: src/ui/menu_startup_render_modern_m12.c:2404
 msgid "CHOOSE PLATFORM"
-msgstr "OYUN VERİLERİ BULUNAMADI"
+msgstr "PLATFORM SEÇ"
 
-#: src/ui/menu_startup_render_modern_m12.c:2459
+#: src/ui/menu_startup_render_modern_m12.c:2413
+msgid "GAME DATA VERIFIED"
+msgstr "OYUN VERİSİ DOĞRULANDI"
+
+#: src/ui/menu_startup_render_modern_m12.c:2414
+msgid "CANNOT START"
+msgstr "BAŞLATILAMIYOR"
+
+#: src/ui/menu_startup_render_modern_m12.c:2414
+msgid "SELECT TO CONTINUE"
+msgstr "DEVAM ETMEK İÇİN SEÇ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "FINE-TUNE SETTINGS"
+msgstr "AYARLARI İNCE AYARLA"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "V1 PRESERVATION"
+msgstr "ASLI GİBİ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2425
+msgid "V2.X IMPROVEMENTS"
+msgstr "MODERN İYİLEŞTİRMELER"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "OPEN DETAILED OPTIONS"
+msgstr "AYRINTILI SEÇENEKLERİ AÇ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "START WITH MODERN PRESET"
+msgstr "MODERN MODDA BAŞLAT"
+
+#: src/ui/menu_startup_render_modern_m12.c:2426
+msgid "START WITH ORIGINAL RULES"
+msgstr "ÖZGÜN KURALLARLA BAŞLAT"
+
+#: src/ui/menu_startup_render_modern_m12.c:2430
 msgid "CHOOSE PRESENTATION"
-msgstr "BAŞLATICI HEDEFLERİ"
+msgstr "GÖRÜNÜM SEÇ"
 
-#: src/ui/menu_startup_render_modern_m12.c:2703
+#: src/ui/menu_startup_render_modern_m12.c:2555
+msgid "SOURCE-FAITHFUL RULES"
+msgstr "ÖZGÜN KURALLAR"
+
+#: src/ui/menu_startup_render_modern_m12.c:2556
+msgid "LOCKED DISPLAY PARITY"
+msgstr "ASLI GİBİ GÖRÜNTÜ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2560
+msgid "ENHANCED GRAPHICS"
+msgstr "GELİŞTİRİLMİŞ GRAFİK"
+
+#: src/ui/menu_startup_render_modern_m12.c:2561
+msgid "ADJUSTABLE DISPLAY"
+msgstr "AYARLANABİLİR GÖRÜNTÜ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2589
+msgid "SPEED HOTKEYS"
+msgstr "HIZ KISAYOLLARI"
+
+#: src/ui/menu_startup_render_modern_m12.c:2595
+msgid "ASPECT"
+msgstr "EN BOY ORANI"
+
+#: src/ui/menu_startup_render_modern_m12.c:2601
+msgid "WINDOW"
+msgstr "PENCERE"
+
+#: src/ui/menu_startup_render_modern_m12.c:2623
+msgid "AMBIENT"
+msgstr "ORTAM SESİ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2625
+msgid "STREAMER"
+msgstr "YAYINCI MODU"
+
+#: src/ui/menu_startup_render_modern_m12.c:2633
+msgid "MISSING"
+msgstr "EKSİK"
+
+#: src/ui/menu_startup_render_modern_m12.c:2633
+msgid "VERIFIED"
+msgstr "DOĞRULANDI"
+
+#: src/ui/menu_startup_render_modern_m12.c:2636
+msgid "DEFAULT"
+msgstr "VARSAYILAN"
+
+#: src/ui/menu_startup_render_modern_m12.c:2638
+msgid "MUTED"
+msgstr "SESSİZ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2657
 msgid "LAUNCH >"
-msgstr "BAŞLATMAYA HAZIR"
+msgstr "BAŞLAT >"
 
-#: src/ui/menu_startup_render_modern_m12.c:2772
-#: src/ui/menu_startup_render_modern_m12.c:2897
+#: src/ui/menu_startup_render_modern_m12.c:2718
+msgid "CHANGELOG"
+msgstr "DEĞİŞİKLİKLER"
+
+#: src/ui/menu_startup_render_modern_m12.c:2776
+msgid "FIRESTAFF"
+msgstr "FIRESTAFF PROJESİ"
+
+#: src/ui/menu_startup_render_modern_m12.c:2793
+#: src/ui/menu_startup_render_modern_m12.c:2918
+#: src/ui/menu_startup_render_modern_m12.c:3054
 msgid "OK"
 msgstr "TAŞ"
 
-#: src/ui/menu_startup_render_modern_m12.c:2837
+#: src/ui/menu_startup_render_modern_m12.c:2858
+#: src/ui/menu_startup_render_modern_m12.c:3055
 msgid "CANCEL"
 msgstr "İPTAL"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3043
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3049
+#: src/ui/menu_startup_render_modern_m12.c:3052
+msgid "MOVE"
+msgstr "GEZİN"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+msgid "QUIT"
+msgstr "ÇIKIŞ"
+
+#: src/ui/menu_startup_render_modern_m12.c:3037
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3050
+msgid "SELECT"
+msgstr "SEÇ"
+
+#: src/ui/menu_startup_render_modern_m12.c:3040
+#: src/ui/menu_startup_render_modern_m12.c:3044
+#: src/ui/menu_startup_render_modern_m12.c:3046
+#: src/ui/menu_startup_render_modern_m12.c:3050
+#: src/ui/menu_startup_render_modern_m12.c:3053
+msgid "BACK"
+msgstr "GERİ"
+
+#: src/ui/menu_startup_render_modern_m12.c:3043
+msgid "SWITCH TAB"
+msgstr "SEKME DEĞİŞTİR"
+
+#: src/ui/menu_startup_render_modern_m12.c:3044
+#: src/ui/menu_startup_render_modern_m12.c:3049
+msgid "CHANGE"
+msgstr "DEĞİŞTİR"
+
+#: src/ui/menu_startup_render_modern_m12.c:3052
+msgid "TURN PAGE"
+msgstr "SAYFA ÇEVİR"
+
+#~ msgid "COMING SOON"
+#~ msgstr "COMING SOON"
+
+#~ msgid "OPEN FIRESTAFF SETTINGS AND CREDITS"
+#~ msgstr "AÇIK İTFAİYE AYARLARI VE KREDİLER"
+
+#~ msgid "CREDITS AND ARCHIVE"
+#~ msgstr "KART GÖRSELİ ETKİN"
+
+#~ msgid "5 SECTIONS"
+#~ msgstr "5 BÖLÜM"
+
+#~ msgid "PRESS ENTER TO OPEN THE LORE MUSEUM"
+#~ msgstr "LORE MÜZESİNİ AÇMAK İÇİN ENTER'A BASIN"
+
+#~ msgid "CSB REFERENCE"
+#~ msgstr "CSB REFERENCE"
 
 #~ msgid "NO DM1 SAVES FOUND"
 #~ msgstr "HİÇ DM1 KAYDI BULUNAMADI"
@@ -1993,9 +2162,6 @@ msgstr "İPTAL"
 
 #~ msgid "PLAY"
 #~ msgstr "OYNA"
-
-#~ msgid "QUIT"
-#~ msgstr "ÇIKIŞ"
 
 #~ msgid "MATERIALIZING LAUNCH CACHE"
 #~ msgstr "BAŞLATMA ÖNBELLEĞİNİN HAYATA GEÇİRİLMESİ"

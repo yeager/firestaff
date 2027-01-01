@@ -321,7 +321,7 @@ check_invalid_dimension() {
         exit 1
     }
     case "$output" in
-        *"$option must be an integer from 1 through 4096"*) ;;
+        *"$option must be an integer from 1 through $limit"*) ;;
         *)
             printf 'fail: invalid %s did not produce the documented diagnostic: %s\n%s\n' "$option" "$value" "$output" >&2
             exit 1
@@ -336,7 +336,7 @@ check_missing_dimension() {
         exit 1
     }
     case "$output" in
-        *"$option must be an integer from 1 through 4096"*) ;;
+        *"$option must be an integer from 1 through $limit"*) ;;
         *)
             printf 'fail: missing %s value did not produce the documented diagnostic\n%s\n' "$option" "$output" >&2
             exit 1
@@ -345,7 +345,10 @@ check_missing_dimension() {
 }
 
 for option in --width --height; do
-    for dimension in '' abc 0 -1 4097 2147483648 ' 960' '960x'; do
+    # Ultra-wide windows may be 8192 pixels wide, but only 4096 high.
+    limit=4096
+    [ "$option" = --width ] && limit=8192
+    for dimension in '' abc 0 -1 "$((limit + 1))" 2147483648 ' 960' '960x'; do
         check_invalid_dimension "$option" "$dimension"
     done
     check_missing_dimension "$option"

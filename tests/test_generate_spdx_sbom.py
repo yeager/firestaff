@@ -32,6 +32,7 @@ def main() -> int:
     assert packages["SDL"]["licenseDeclared"] == "Zlib"
     assert packages["SDL3_ttf"]["versionInfo"] == "3.2.2"
     assert packages["SDL3_ttf"]["licenseDeclared"] == "Zlib"
+    assert packages["Alegreya Sans and Alegreya SC"]["licenseDeclared"] == "OFL-1.1"
     serialized = SBOM.read_text(encoding="utf-8").lower()
     # The explanatory comment may name excluded categories; it must never
     # expose a local media location or enumerate original media files.
