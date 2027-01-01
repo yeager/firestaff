@@ -160,6 +160,9 @@ its square is, and depth only decides what hides what.
 - Cave rock is darker than masonry, or orange turns yellow in the torchlight.
 - The battlements (GRAPHICSSET 4) get dark with the distance although there is a
   sky (`roof` in the shaders), and so do hedges. Ground in the mist is darker.
+- The hedges of GRAPHICSSET 5 are thick vines with roots (`add_vines`). Their way
+  comes from the place in the map, and the distance only changes how finely the
+  tubes are drawn. A close wall takes about as many vertices as a green hedge.
 - The gates of two trees (10/29, 32 and 50) are two sculpted oaks, file 213. The
   built trunks are only used without that file.
 - The statue on the grave (15/58) is a still figure. A negative tint in

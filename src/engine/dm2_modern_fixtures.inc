@@ -167,6 +167,59 @@ static void add_twig(const float from[3], const float to[3], float r0, float r1,
     add_patch(bar_point, &bar, 1, 3, 0, middle, (float[2]){ 0.1f, 6.2831853f * r0 }, paint, 0);
 }
 
+/* A piece of a tube whose rings meet those of the next piece. */
+typedef struct Dm2Ring { float at[3], side[3], up[3], r; } Dm2Ring;
+
+static void vine_point(const void *shape, float a, float b, float out[3])
+{
+    const Dm2Ring *s = shape;
+    const float turn = 6.2831853f * b;
+    float ring[2][3];
+    for (int n = 0; n < 2; ++n)
+        for (int k = 0; k < 3; ++k)
+            ring[n][k] = s[n].at[k] + s[n].r * (cosf(turn) * s[n].side[k] + sinf(turn) * s[n].up[k]);
+    for (int k = 0; k < 3; ++k) out[k] = ring[0][k] + (ring[1][k] - ring[0][k]) * a;
+}
+
+/* A bent branch through its knots: place and radius. */
+static void add_branch(const float (*knots)[4], int count, int fine, int sides, const Dm2Paint *paint)
+{
+    Dm2Ring ring[2];
+    float side[3] = { 0, 0, 0 };
+    for (int n = 0; n <= (count - 1) * fine; ++n) {
+        const int i = n / fine < count - 1 ? n / fine : count - 2;
+        const float t = (float)(n - i * fine) / (float)fine;
+        const float *p[4] = { knots[i ? i - 1 : 0], knots[i], knots[i + 1], knots[i + 2 < count ? i + 2 : count - 1] };
+        float way[3], middle[3], length = 0, across = 0;
+        for (int k = 0; k < 4; ++k) {
+            /* Catmull-Rom and its slope. */
+            const float c1 = 0.5f * (p[2][k] - p[0][k]), c2 = p[0][k] - 2.5f * p[1][k] + 2 * p[2][k] - 0.5f * p[3][k];
+            const float c3 = 1.5f * (p[1][k] - p[2][k]) + 0.5f * (p[3][k] - p[0][k]);
+            const float value = p[1][k] + t * (c1 + t * (c2 + t * c3));
+            if (k == 3) { ring[1].r = value; break; }
+            ring[1].at[k] = value;
+            way[k] = c1 + t * (2 * c2 + 3 * t * c3);
+        }
+        normalize3(way);
+        if (!n) cross3(way, (float[3]){ 0.48f, 0.36f, 0.80f }, side);
+        for (int k = 0; k < 3; ++k) across += side[k] * way[k];
+        for (int k = 0; k < 3; ++k) side[k] -= across * way[k];
+        normalize3(side);
+        memcpy(ring[1].side, side, sizeof(side));
+        cross3(side, way, ring[1].up);
+        if (n) {
+            for (int k = 0; k < 3; ++k) {
+                const float d = ring[1].at[k] - ring[0].at[k];
+                length += d * d;
+                middle[k] = 0.5f * (ring[0].at[k] + ring[1].at[k]);
+            }
+            add_patch(vine_point, ring, 1, sides, 3, middle,
+                      (float[2]){ 0.5f * sqrtf(length), 6.2831853f * ring[0].r }, paint, 0);
+        }
+        ring[0] = ring[1];
+    }
+}
+
 /* A point beside a fixture, turned with the map. */
 static void beside(const Dm2Frame *frame, float x, float z, float mx, float my, float y,
                    float out[3])

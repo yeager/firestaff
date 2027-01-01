@@ -238,7 +238,9 @@ static const char s_stoneFragment[] =
     " vec3 base=(vPaint.a>0.5?vPaint.rgb*2.0:tint[vKind==5?0:1])*(vKind==5?0.22:0.12)*mix(0.55,1.35,vCorners.x);\n"
     " base*=mix(vec3(0.85,1.0,0.8),vec3(1.25,1.08,0.7),fract(vCorners.x*5.3));\n"
     " if(vKind==5)base*=1.0+0.55*(1.0-smoothstep(0.0,0.14,x))-0.25*smoothstep(0.3,1.0,x/max(shape,0.01));\n"
-    " else base*=0.45+0.9*y;\n"
+    /* In the mist the young leaves are yellow and the old ones behind green. */
+    " if(vKind==5&&mist>0.0)base*=mix(vec3(0.30,0.95,0.55),vec3(1.0),smoothstep(0.08,0.30,vCorners.y));\n"
+    " if(vKind!=5)base*=0.45+0.9*y;\n"
     " vec3 to=carried(vec3(0.16,0.02,0.10))-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
     " float lit=seen(carried(vec3(0.16,0.02,0.10)).xz,vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
     " vec3 c=base*vec3(1.0,0.72,0.47)*1.2*light*lit*vCorners.y+base*0.05*light;\n"
@@ -886,7 +888,7 @@ static float noise3(const float p[3], float scale, float rise, int salt)
 
 typedef struct Dm2Frame { /* from the view to the map */
     float right[2], ahead[2], x, y;
-    int cave;
+    int cave, vines; /* rock walls, and hedges of thick vines */
 } Dm2Frame;
 
 /* Cave rock leaves the flat faces. The shift depends on the place in the map
@@ -1251,6 +1253,68 @@ static void add_card(const float root[3], const float u[3], const float v[3],
 typedef struct Dm2Paint { float color[3]; int metal; } Dm2Paint;
 
 static void add_twig(const float from[3], const float to[3], float r0, float r1, const Dm2Paint *paint);
+static void add_branch(const float (*knots)[4], int count, int fine, int sides, const Dm2Paint *paint);
+
+/* The hedges in the mist are thick vines: they grip the ground with roots,
+ * wind up over each other and curl at the end. a runs along the wall, b up.
+ * The distance changes only how finely they are drawn, never their way. */
+enum { VINE_KNOTS = 15 };
+static void vine_knot(const Dm2Face *face, int turned, float a, float b, float out, float thick, float knot[4])
+{
+    for (int k = 0; k < 3; ++k)
+        knot[k] = face->corner[k] + face->u[k] * (turned ? 1.0f - a : a) + face->v[k] * b + face->normal[k] * out;
+    knot[3] = thick;
+}
+
+static void add_vine(const Dm2Face *face, int mx, int my, int id, int turned, int fine, int sides,
+                     float a, float b, float way, float length, float thick, float out)
+{
+    static const Dm2Paint bark[2] = { { {0.60f, 0.47f, 0.29f}, 3 }, { {0.42f, 0.33f, 0.22f}, 3 } };
+    const float wind = hash3(mx, my, id, 181) < 0.5f ? -1.0f : 1.0f, step = length / (float)(VINE_KNOTS - 1);
+    float knots[VINE_KNOTS][4];
+    for (int n = 0; n < VINE_KNOTS; ++n) {
+        const float t = (float)n / (float)(VINE_KNOTS - 1);
+        vine_knot(face, turned, a, b, out, thick * (1.0f - 0.78f * t), knots[n]);
+        way += 1.5f * (hash3(mx, my, 64 * id + n, 182) - 0.5f) + wind * (0.10f + 1.3f * t * t * t);
+        /* What sinks turns up again, and nothing leaves the wall. */
+        if (b < 0.10f && n > 3 && sinf(way) < 0.2f) way += cosf(way) < 0 ? -0.7f : 0.7f;
+        if ((a < 0.05f && cosf(way) < 0) || (a > 0.95f && cosf(way) > 0)) way = 3.1415927f - way;
+        a += step * cosf(way);
+        b += step * sinf(way) * (b > 0.98f ? 0.55f : 1.0f);
+        out += (0.055f + 0.05f * hash3(mx, my, 64 * id + n, 183) - out) * 0.35f;
+    }
+    add_branch(knots, VINE_KNOTS, fine, sides, &bark[id & 1]);
+}
+
+static void add_vines(const Dm2Face *face, int mx, int my, int turned, float distance)
+{
+    const int close = distance < 2.2f, middle = distance < 3.6f;
+    const int fine = close ? 2 : 1, sides = close ? 8 : middle ? 6 : 4;
+    for (int i = 0; i < 7; ++i) {
+        static const Dm2Paint bark = { {0.55f, 0.43f, 0.27f}, 3 };
+        const float a = ((float)i + 0.2f + 0.6f * hash3(mx, my, i, 184)) / 7.0f;
+        const float thick = 0.018f + 0.020f * hash3(mx, my, i, 185);
+        add_vine(face, mx, my, i, turned, fine, sides, a, 0.05f, 1.5708f + 1.3f * (hash3(mx, my, i, 186) - 0.5f),
+                 0.75f + 0.75f * hash3(mx, my, i, 187), thick, 0.10f);
+        /* Roots on the ground. */
+        for (int k = 0; k < 4; ++k) {
+            static const float low[4] = { 0.085f, 0.045f, 0.012f, -0.012f };
+            const float fan = ((float)k - 1.5f + 0.7f * (hash3(mx, my, 8 * i + k, 188) - 0.5f)) * 0.75f;
+            const float reach = 0.07f + 0.08f * hash3(mx, my, 8 * i + k, 189);
+            float knots[4][4];
+            for (int n = 0; n < 4; ++n) {
+                const float t = (float)n / 3.0f;
+                vine_knot(face, turned, a + sinf(fan) * reach * 1.5f * t, low[n], 0.10f + cosf(fan) * reach * t,
+                          thick * (1.0f - 0.25f * (float)n), knots[n]);
+            }
+            add_branch(knots, 4, fine, sides, &bark);
+        }
+    }
+    /* Thin ones that stand up above the leaves. */
+    for (int i = 0; middle && i < 10; ++i)
+        add_vine(face, mx, my, 20 + i, turned, 1, 4, hash3(mx, my, i, 190), 0.72f + 0.2f * hash3(mx, my, i, 191),
+                 1.5708f + 1.6f * (hash3(mx, my, i, 192) - 0.5f), 0.20f + 0.20f * hash3(mx, my, i, 193), 0.008f, 0.08f);
+}
 
 /* Crooked stems at the foot of a hedge wall. Leaves are few down there. */
 static void add_stems(const Dm2Face *face, int mx, int my, float distance)
@@ -1289,7 +1353,8 @@ static void add_leaves(const Dm2Frame *frame, const Dm2Face *face, float distanc
     const int count = distance < 2.2f ? 1900 : distance < 3.6f ? 1150 : 650;
     const float grow = distance < 2.2f ? 1.0f : distance < 3.6f ? 1.25f : 1.6f;
     if (s_dm2gl.count > s_dm2gl.limit) return;
-    add_stems(face, mx, my, distance);
+    if (frame->vines) add_vines(face, mx, my, turned, distance);
+    else add_stems(face, mx, my, distance);
     for (int i = 0; i < count; ++i) {
         float a = hash3(mx, my, i, 71) * 1.12f - 0.06f, b = hash3(mx, my, i, 72);
         const float out = hash3(mx, my, i, 73), turn = (hash3(mx, my, i, 74) - 0.5f) * 2.4f;
@@ -1300,7 +1365,7 @@ static void add_leaves(const Dm2Frame *frame, const Dm2Face *face, float distanc
         const float deep = 0.62f * (0.02f + 0.13f * out) * (0.45f + 0.75f * bulge);
         float root[3], u[3], v[3], n[3];
         /* The foot is open and dark. */
-        if (hash3(mx, my, i, 79) > 0.16f + 3.2f * b) continue;
+        if (hash3(mx, my, i, 79) > (frame->vines ? 0.20f + 1.05f * b : 0.16f + 3.2f * b)) continue;
         if (turned) a = 1.0f - a;
         b = b * 1.02f - 0.01f + 0.05f * bulge * (b > 0.9f);
         for (int k = 0; k < 3; ++k) {
@@ -1625,6 +1690,7 @@ static int build_geometry(const DM2_ModernScene *scene)
     frame.x = (float)(scene->party_x & 63);
     frame.y = (float)(scene->party_y & 63);
     frame.cave = scene->style == 1;
+    frame.vines = scene->mist > 0;
     /* Brush comes first, because grass and hedges may use all vertices. */
     for (int i = 0; i < scene->fixture_count; ++i)
         if (is_brush(&scene->fixtures[i])) add_fixture(&frame, &scene->fixtures[i]);
