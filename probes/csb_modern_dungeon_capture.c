@@ -124,7 +124,9 @@ int main(int argc,char **argv)
         return 1;
     }
     if((towns || borrowed) && (!csb_v1_fmtowns_game_handoff_open(
-           borrowed?campaign.profile:launch.profile,CSB_FMTOWNS_SWITCH_ENGLISH,receipt) ||
+           borrowed?campaign.profile:launch.profile,
+           towns && variant==CSB_V1_VARIANT_FMTOWNS_JA ? CSB_FMTOWNS_SWITCH_JAPANESE :
+               CSB_FMTOWNS_SWITCH_ENGLISH,receipt) ||
        !csb_v1_fmtowns_game_load_startup_state(receipt,startup) ||
        !csb_v1_fmtowns_game_apply_startup_state(startup,&launch.profile->runtime))){
         fprintf(stderr,"Original media rejected\n");

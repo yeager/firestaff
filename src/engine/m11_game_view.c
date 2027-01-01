@@ -109,7 +109,7 @@ enum {
 #include "csb_v1_fmtowns_portrait.h"
 #include "csb_v1_fmtowns_utility_render.h"
 #include "fmtowns_bios_host.h"
-#include "fmtowns_free_font.h"
+#include "fmtowns_system_glyph.h"
 #include "fmtowns_tbios_shim.h"
 #include "csb_v1_csbwin_layout_0232.h"
 #include "csb_v1_csbwin_objdesc_022f.h"
@@ -559,38 +559,9 @@ static void m11_csb_present_startup_raster(const unsigned char *source,
                                            int framebuffer_width,
                                            int framebuffer_height);
 
-/* FM Towns programs draw Japanese letters with the computer's font ROM. The
- * game must run without one, so Firestaff's own public domain letters stand in.
- * FIRESTAFF_FMTOWNS_FONT_ROM may name the user's own ROM, read in place, for
- * the original shapes. */
-static uint8_t *g_m11_fmtowns_font;
-
 static int m11_csb_bind_fmtowns_font_rom(void)
 {
-    const char *path;
-    FILE *file;
-    uint8_t *bytes;
-    int loaded = 0;
-    if (fmtowns_bios_host_current_pc34() != NULL) return 1;
-    if (!fmtowns_tbios_shim_has_rom_pc34()) {
-        bytes = (uint8_t *)malloc(FMTOWNS_FREE_FONT_BYTES);
-        if (!bytes) return 0;
-        path = getenv("FIRESTAFF_FMTOWNS_FONT_ROM");
-        if (path && path[0] && (file = fopen(path, "rb")) != NULL) {
-            loaded = fread(bytes, 1u, FMTOWNS_FREE_FONT_BYTES, file) ==
-                         FMTOWNS_FREE_FONT_BYTES && fgetc(file) == EOF;
-            fclose(file);
-        }
-        if ((!loaded && !fmtowns_free_font_build(bytes, FMTOWNS_FREE_FONT_BYTES)) ||
-            !fmtowns_tbios_shim_load_rom_pc34(bytes, FMTOWNS_FREE_FONT_BYTES)) {
-            free(bytes);
-            return 0;
-        }
-        free(g_m11_fmtowns_font);
-        g_m11_fmtowns_font = bytes;
-    }
-    fmtowns_bios_host_bind_pc34(fmtowns_tbios_shim_host_pc34());
-    return 1;
+    return fmtowns_system_font_bind();
 }
 
 #ifndef DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL
@@ -1972,20 +1943,7 @@ static int m11_csb_amiga_door_button_contains(
 static int m11_csb_f31j_inscription_glyph(
     void *context, uint8_t lead, uint8_t trail, uint8_t glyph[32])
 {
-    size_t bytes = 0u;
-    uint8_t width = 0u, height = 0u;
-    (void)context;
-    /* F31J F0952 always uses EGB_sjisString. The embedded G2216
-     * exception belongs to P31J GAME and P20JB, not FM Towns. */
-    if (!m11_csb_bind_fmtowns_font_rom()) return 0;
-    if (!trail) {
-        /* The native ANK table is available only through the ROM shim. */
-        return fmtowns_bios_host_current_pc34() == fmtowns_tbios_shim_host_pc34() &&
-               fmtowns_tbios_shim_fetch_ank_glyph_pc34(lead, glyph);
-    }
-    return fmtowns_bios_host_fetch_sjis_glyph_pc34(lead, trail, glyph, 32u,
-        &bytes, &width, &height) == FMTOWNS_BIOS_HOST_OK &&
-        bytes == 32u && width == 16u && height == 16u;
+    return fmtowns_system_glyph(context, lead, trail, glyph);
 }
 
 static int m11_draw_csb_f31j_front_inscription(
@@ -1996,8 +1954,9 @@ static int m11_draw_csb_f31j_front_inscription(
     const M11_AssetSlot *plaque;
     const M11_AssetLoader *loader;
     CSB_V1_FmtownsItemDecodeReceipt font_receipt;
+    const CSB_V1_BootProfile *boot = (const CSB_V1_BootProfile *)state->csbBootProfile;
     uint8_t font[768];
-    int x[4], y[4];
+    int x[4], y[4], plate_x, plate_y, unused[4];
     if (viewport_x < 0 || viewport_y < 0 ||
         framebuffer_width < DM1_VIEWPORT_WIDTH ||
         framebuffer_height < DM1_VIEWPORT_HEIGHT ||
@@ -2015,6 +1974,22 @@ static int m11_draw_csb_f31j_front_inscription(
         font_receipt.stream_byte_count != sizeof(font)) return 0;
     plaque = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 260u);
     if (!plaque || !plaque->loaded || !plaque->pixels || !plaque->width) return 0;
+    /* DUNVIEW.C F0107 MEDIA575 (F31J) draws G260 through F1005/F0791 first:
+     * the text stands on a plate. C10 is transparent. */
+    if (csb_v1_fmtowns_media720_wall_ornament_geometry(
+            boot->fmtowns_layout696_bytes, boot->fmtowns_layout696_size,
+            dm1_v1_wall_ornament_coord_set_index_pc34(0),
+            DM1_V1_VIEW_WALL_D1C_FRONT_PC34, plaque->width, plaque->height, 0,
+            &unused[0], &unused[1], &unused[2], &unused[3], &plate_x, &plate_y))
+        for (int row = 0; row < plaque->height; ++row)
+            for (int col = 0; col < plaque->width; ++col) {
+                const int px = plate_x + col, py = plate_y + row;
+                const uint8_t color = plaque->pixels[row * plaque->width + col];
+                if (color != 10u && px >= 0 && px < DM1_VIEWPORT_WIDTH &&
+                    py >= 0 && py < DM1_VIEWPORT_HEIGHT)
+                    framebuffer[(size_t)(viewport_y + py) * (size_t)framebuffer_width +
+                                viewport_x + px] = color;
+            }
     return csb_v1_f31j_inscription_raster(
         (const uint8_t *)receipt->source_text, strlen(receipt->source_text) + 1u,
         (int)plaque->width, x, y, m11_csb_f31j_inscription_glyph, NULL,

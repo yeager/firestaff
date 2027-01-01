@@ -5137,6 +5137,8 @@ static int draw_internal(
             glUniform3fv(glGetUniformLocation(state->scene_program, "decal_normal"), 1, normal);
             glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"),
                         image.width > 160);
+            /* Japanese letters stand on a plate, not on the wall itself. */
+            glPolygonOffset(cut ? -2.0f : -1.0f, cut ? -2.0f : -1.0f);
             glActiveTexture(GL_TEXTURE0);
             texture = actor_texture_for_draw(state, &image,
                                              cut ? CSB_V22_SOFT_NONE : CSB_V22_SOFT_CUTOUT,

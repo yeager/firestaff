@@ -26158,4 +26158,26 @@ In CSB Modern small creatures already stood on the right side of the panel. A
 creature in the middle of the square, and a half-square one seen from the front
 or the back, stood inside it. F0115 draws these after the door, so the scene
 now lets them stand 0.3 squares nearer while the door is in states 1 to 4.
+In 45 random rounds with a creature on a door square, Original gave the same
+pictures as Atari ST 2.1 in an emulator.
 Tests: `csb_v1_viewport_phase3_rendering` and `csb_v22_wide_creature`.
+
+## Wall texts in the Japanese edition, and the level comparison on more editions
+
+On FM Towns Japanese, CSB Modern gave up its 3D view each time the party stood
+before a wall text: the scene had no Japanese letters, and the old test used a
+text in Latin letters. The letters now come from `fmtowns_system_glyph`, shared
+with Original. Texts on other walls show their letters too, as in the other
+editions.
+
+F31J also draws the plate G260 behind a text (DUNVIEW.C F0107, MEDIA575), which
+Original left out right in front of the party. The entry "CSB F31J inscription
+background" was wrong about that. Modern has the plate as well.
+
+All 429 views of the level by level comparison were drawn in Original on Amiga
+3.1 English, the multilingual files that 3.1 and 3.3 share, both 3.5 editions
+and FM Towns Japanese. The Amiga editions agree pixel by pixel. Japanese differs
+from English in 18 views, all of them wall texts or the poses of creatures. The
+Modern pictures of the Japanese edition, 429 of 429 drawn, differ from the
+English ones in the same way, apart from the view area two lines higher on the
+screen. Software OpenGL only. Test: `csb_v22_inscription_viewport_gl_original_J`.

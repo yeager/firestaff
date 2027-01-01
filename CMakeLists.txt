@@ -9275,6 +9275,21 @@ if(TARGET firestaff_nexus)
              COMMAND test_nexus_v1_production_semantic_boundary)
 endif()
 
+# Firestaff's own Japanese letters, shared by Theron's Quest, the FM Towns
+# games and the 3D view of Chaos Strikes Back.
+add_library(firestaff_fmtowns_glyphs STATIC
+    src/theron/theron_jp_font.c
+    src/theron/theron_jp_font_data.c
+    src/shared/fmtowns_free_font.c
+    src/shared/fmtowns_free_font_ank.c
+    src/shared/fmtowns_system_glyph.c)
+target_include_directories(firestaff_fmtowns_glyphs PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(firestaff_fmtowns_glyphs PUBLIC firestaff_m10)
+if(NOT MSVC)
+    target_compile_options(firestaff_fmtowns_glyphs PRIVATE -Wall -Wextra -O2)
+endif()
+
 # ── Theron V1 static library ─────────────────────────────────────────
 # Archive-scanner fixtures compile theron_v1_world.c directly. Keep the two
 # Track 02 readers it calls in a small linkable closure shared by those
@@ -9373,8 +9388,6 @@ if(THERON_SOURCES)
     add_library(firestaff_theron STATIC ${THERON_SOURCES}
         src/theron/theron_dm1_campaign.c
         src/theron/theron_dm1_shell.c
-        src/theron/theron_jp_font.c
-        src/theron/theron_jp_font_data.c
         src/theron/theron_v1_combat_runtime_source.c
         src/theron/theron_v1_track02_text_decode.c
         src/theron/theron_v1_track02_creature_spawn.c
@@ -9390,7 +9403,8 @@ if(THERON_SOURCES)
     # Theron's Track 01 CDDA bridge includes SDL3 directly.  Keep that
     # dependency on the owning target so standalone test targets configured
     # with Ninja receive SDL's headers as well as the final M11 executable.
-    target_link_libraries(firestaff_theron PUBLIC SDL3::SDL3 firestaff_theron_world_support)
+    target_link_libraries(firestaff_theron PUBLIC SDL3::SDL3 firestaff_theron_world_support
+        firestaff_fmtowns_glyphs)
     if(UNIX)
         target_link_libraries(firestaff_theron PUBLIC m)
     endif()
@@ -9736,8 +9750,6 @@ endif()
 # ── M11 static library ──────────────────────────────────────────────
 set(M11_SOURCES
     src/engine/main_loop_m11.c
-    src/shared/fmtowns_free_font.c
-    src/shared/fmtowns_free_font_ank.c
     src/engine/nexus_play_host_m11.c
     src/engine/dm1_modern_scene.c
     src/engine/m11_dm1_modern_progressive.c
@@ -10215,6 +10227,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_v1_d0c_ordinary_c15_receip
     )
 endif()
 
+target_link_libraries(firestaff_m11 PUBLIC firestaff_fmtowns_glyphs)
 if(CSB_V2_SOURCES)
     target_link_libraries(firestaff_m11 PUBLIC firestaff_csb_v2)
 endif()
@@ -10280,7 +10293,8 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin|Windows)$")
         target_compile_definitions(firestaff_csb_v22_gpu PRIVATE
             FIRESTAFF_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(firestaff_csb_v22_gpu PUBLIC
-            firestaff_csb_v2 firestaff_m10 firestaff_dm1_modern_creature_mesh
+            firestaff_csb_v2 firestaff_fmtowns_glyphs firestaff_m10
+            firestaff_dm1_modern_creature_mesh
             firestaff_modern_creature_body SDL3::SDL3)
         if(NOT MSVC)
             target_link_libraries(firestaff_csb_v22_gpu PUBLIC m)

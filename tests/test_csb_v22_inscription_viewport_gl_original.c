@@ -109,6 +109,21 @@ int main(int argc,char **argv) {
     memcpy(other,runtime,sizeof(*other));
     if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,other,palette,
             projection,shared,sizeof(shared),W*4,&shared_quads)) FAIL();
+    if (!strcmp(argv[4],"J")) {
+        /* Shift-JIS 82A0 and 82A2, packed as F0168 reads them: one letter A to
+         * P for each half byte. The view must show the letters, not only the
+         * plate behind them, and must not be given up. */
+        static uint8_t letter[2][W*H*4];
+        for (unsigned i=0;i<2;++i) {
+            put16(dungeon.raw_data+dungeon.text_data_base,(8u<<10)|(2u<<5)|10u);
+            put16(dungeon.raw_data+dungeon.text_data_base+2,((i*2u)<<10)|(31u<<5)|31u);
+            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                    projection,letter[i],sizeof(letter[i]),W*4,&quads)) FAIL();
+        }
+        changed=0;
+        for (size_t i=0;i<sizeof(plain);i+=4) changed+=memcmp(letter[0]+i,letter[1]+i,3)!=0;
+        if (changed<2) FAIL();
+    }
     printf("F31%s controlled inscription: %zu changed pixels, CPU/shared equal\n",
            argv[4],changed); result=0;
 done:
