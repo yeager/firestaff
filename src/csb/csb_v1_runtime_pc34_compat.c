@@ -16768,7 +16768,8 @@ rollback:
  * ACTIVE_GROUP number, not its cells. For a group from another map to the
  * party's map it is the other way round: F0145 takes the cells of the record
  * for an ACTIVE_GROUP number and returns what it finds there, also in a freed
- * one. Above the last one lie unused events, where the original reads 0. */
+ * one. Above the last one the original reads its event tables, mostly unused
+ * events with what the memory held before; there is no rule to copy, 0 is used. */
 static uint8_t csb_v1_runtime_f0188_moving_group_cells(
     const CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
     int source_level, int target_level, uint8_t cells)
@@ -16798,6 +16799,7 @@ static int csb_v1_runtime_f0267_remove_refused_group(
     int target_level, int target_x, int target_y)
 {
     CSB_V1_F0190DeathTransactionPc34 transaction;
+    struct DM1CreatureInfo_Compat info;
     struct RngState_Compat rng;
     uint8_t *group;
     int type, size, index;
@@ -16824,6 +16826,13 @@ static int csb_v1_runtime_f0267_remove_refused_group(
         !csb_v1_runtime_unlink_square_thing_f0164_pc34(
             dungeon, group_thing, link_level, link_x, link_y)) goto rollback;
     memset(group + 6, 0, 8);
+    /* F0189 takes the group off its square through F0267, so a sensor there
+     * notices that it has gone. */
+    if (source_level >= 0 &&
+        csb_v1_runtime_creature_info(profile, group[4], &info) &&
+        !(info.attributes & CREATURE_ATTR_MASK_LEVITATION))
+        csb_v1_runtime_process_group_creature_floor_sensors_at(
+            profile, dungeon, group_thing, source_level, source_x, source_y, 0);
     csb_v1_runtime_write_u16(group, THING_NONE);
     csb_v1_runtime_f0184_release_active_group(profile, group_thing);
     if (source_level >= 0)
@@ -16981,7 +16990,8 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
             if (csb_v1_runtime_creature_info(profile, creature_type, &source_info) &&
                 !(source_info.attributes & CREATURE_ATTR_MASK_LEVITATION)) {
                 csb_v1_runtime_process_group_creature_floor_sensors_at(
-                    profile, dungeon, group_thing, level, map_x, map_y, 0);
+                    profile, dungeon, group_thing,
+                    smoke_level, smoke_x, smoke_y, 0);
             }
         }
         memset(group_record, 0, 16);
@@ -33354,16 +33364,45 @@ static int csb_v1_runtime_f0267_explosion_destination(
         y != explosion->mapY;
 }
 
+static int csb_v1_runtime_open_square_shot_without_record(
+    const CSB_V1_RuntimeProfile *profile, int index,
+    const uint16_t *linked, int linked_count, int level, int x, int y)
+{
+    const struct ProjectileInstance_Compat *shot =
+        &profile->projectiles.entries[index];
+
+    if (!csb_v1_runtime_projectile_instance_active(shot) ||
+        shot->mapIndex != level || shot->mapX != x || shot->mapY != y)
+        return 0;
+    for (int i = 0; i < linked_count; ++i)
+        if (THING_GET_TYPE(linked[i]) == THING_TYPE_PROJECTILE &&
+            (linked[i] & 0x03ffu) == (unsigned)index) return 0;
+    return 1;
+}
+
+static int csb_v1_runtime_open_square_explosion_without_record(
+    const CSB_V1_RuntimeProfile *profile, int index, int level, int x, int y)
+{
+    const struct ExplosionInstance_Compat *explosion =
+        &profile->explosions.entries[index];
+
+    return csb_v1_runtime_explosion_instance_active(explosion) &&
+        explosion->sourceC15Fingerprint == 0u &&
+        explosion->mapIndex == level && explosion->mapX == x &&
+        explosion->mapY == y;
+}
+
 /* TIMELINE.C F0249 counts the remaining Things after moving C04,
- * then saves each Next before F0267 can relink it. This bounded bridge
- * admits ordinary source objects only. C14/C15 also require event
- * relocation and are deliberately left to their own integration. */
+ * then saves each Next before F0267 can relink it. A C04 that stayed on the
+ * square is not counted but uses up one turn of the loop all the same, so the
+ * last Thing stays too (Atari ST 2.1 at 0x1da7e to 0x1dc16). Things in flight
+ * and explosions without a record here count as the last of the list. */
 static void csb_v1_runtime_move_open_square_objects(
     CSB_V1_RuntimeProfile *profile, int level, int x, int y)
 {
     CSB_V1_DungeonData *dungeon;
     uint16_t objects[128], seen[128];
-    int count = 0, seen_count = 0;
+    int count = 0, seen_count = 0, turns = 0;
     int thing;
 
     if (!profile || !(dungeon = profile->dungeon_handle) ||
@@ -33379,7 +33418,9 @@ static void csb_v1_runtime_move_open_square_objects(
         record = csb_v1_dungeon_get_thing_record(
             dungeon, (uint16_t)thing, &type, NULL, &size);
         if (!record || size < 2) return;
-        if (type == THING_TYPE_EXPLOSION || type == THING_TYPE_PROJECTILE) {
+        turns += type > THING_TYPE_GROUP;
+        if (type == THING_TYPE_GROUP || type == THING_TYPE_EXPLOSION ||
+            type == THING_TYPE_PROJECTILE) {
             objects[count++] = (uint16_t)thing;
         } else if (type > THING_TYPE_GROUP && type < THING_TYPE_PROJECTILE) {
             CSB_V1_F0141G0209ObjectInfoReceiptPc34 object;
@@ -33391,10 +33432,17 @@ static void csb_v1_runtime_move_open_square_objects(
     }
     /* Snapshot identities before moving. A self-targeting teleporter can
      * relink an object to the source square; it must still be moved once. */
-    for (int i = 0; i < count; ++i) {
+    for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+        turns += csb_v1_runtime_open_square_shot_without_record(
+            profile, i, objects, count, level, x, y);
+    for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
+        turns += csb_v1_runtime_open_square_explosion_without_record(
+            profile, i, level, x, y);
+    for (int i = 0; i < count && turns > 0; ++i, --turns) {
         int destination_level = level, destination_x = x, destination_y = y;
         uint16_t object = objects[i];
-        if (!csb_v1_runtime_square_contains_thing(dungeon, object, level, x, y))
+        if (THING_GET_TYPE(object) == THING_TYPE_GROUP ||
+            !csb_v1_runtime_square_contains_thing(dungeon, object, level, x, y))
             continue;
         if (THING_GET_TYPE(object) == THING_TYPE_PROJECTILE) {
             (void)csb_v1_runtime_f0249_move_imported_c14(profile, object, level, x, y);
@@ -33415,14 +33463,11 @@ static void csb_v1_runtime_move_open_square_objects(
      * square. F0249 moves them and their C48/C49 event as well. */
     for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
         struct ProjectileInstance_Compat *shot = &profile->projectiles.entries[i];
-        int linked = 0, to_level, to_x, to_y, to_direction, to_cell;
-        if (!csb_v1_runtime_projectile_instance_active(shot) ||
-            shot->mapIndex != level || shot->mapX != x || shot->mapY != y)
-            continue;
-        for (int j = 0; j < count; ++j)
-            if (THING_GET_TYPE(objects[j]) == THING_TYPE_PROJECTILE &&
-                (objects[j] & 0x03ffu) == (unsigned)i) linked = 1;
-        if (linked || !csb_v1_runtime_projectile_resolve_teleporter_chain(
+        int to_level, to_x, to_y, to_direction, to_cell;
+        if (!csb_v1_runtime_open_square_shot_without_record(
+                profile, i, objects, count, level, x, y)) continue;
+        if (turns-- <= 0) return;
+        if (!csb_v1_runtime_projectile_resolve_teleporter_chain(
                 profile, shot, level, x, y, shot->cell, &to_level, &to_x,
                 &to_y, &to_direction, &to_cell)) continue;
         for (int j = 0; j < profile->timeline_queue.eventCount; ++j) {
@@ -33450,11 +33495,10 @@ static void csb_v1_runtime_move_open_square_objects(
         struct ExplosionInstance_Compat *explosion =
             &profile->explosions.entries[i];
         int to_level, to_x, to_y, to_cell;
-        if (!csb_v1_runtime_explosion_instance_active(explosion) ||
-            explosion->sourceC15Fingerprint != 0u ||
-            explosion->mapIndex != level || explosion->mapX != x ||
-            explosion->mapY != y ||
-            !csb_v1_runtime_f0267_explosion_destination(
+        if (!csb_v1_runtime_open_square_explosion_without_record(
+                profile, i, level, x, y)) continue;
+        if (turns-- <= 0) return;
+        if (!csb_v1_runtime_f0267_explosion_destination(
                 profile, explosion, &to_level, &to_x, &to_y, &to_cell))
             continue;
         for (int j = 0; j < profile->timeline_queue.eventCount; ++j) {

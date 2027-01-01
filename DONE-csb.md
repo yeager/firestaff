@@ -1,3 +1,17 @@
+## Things over a pit that opens, and sensors under a creature that is removed
+
+- When a pit or teleporter opens under a creature that stays, for example one
+  that flies, the last thing on the square stays as well. F0249 counts the things
+  but begins its walk at the creature, so the count runs out one too early. This
+  was read in the Atari ST program (0x1da7e to 0x1dc16) and seen in play.
+- A creature that is removed because the level it comes to refuses its kind, or
+  that a fall kills, leaves its square through F0189 and F0267. A sensor for
+  creatures on that square notices this. Firestaff left the sensor out for the
+  refused kind and looked at the wrong square after a longer fall.
+
+Found by opening pits under creatures in both programs at the same moment.
+Test: `csb_v1_f0249_open_square_group_receipt_pc34_compat`.
+
 ## Creatures that fall onto somebody
 
 A creature that falls through a pit is hurt on the square it leaves (F0191),
@@ -9,7 +23,8 @@ of pits, stairs and teleporters are no longer looked at.
 What a creature leaves behind when it dies on its way to the party's level lies
 in the corner F0145 gives there: it takes the creature's cells for the number of
 an ACTIVE_GROUP and returns the cells of that one, in use or not. Above the last
-one the Atari ST program reads 0 (seen in every memory image that was checked).
+one the Atari ST program reads its event tables, where there is no rule to copy;
+Firestaff uses 0.
 
 Found by opening pits under creatures in both programs at the same moment.
 Test: `csb_v1_f0249_open_square_group_receipt_pc34_compat`.

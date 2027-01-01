@@ -378,6 +378,93 @@ static void test_refused_active_group_drops_by_its_number(int way)
           "F0188 drops in the cell of the active group number");
 }
 
+/* way 0: a pit opens under a flying creature (type 3) and two things. The
+ * creature stays. F0249 counts two things but starts its walk at the creature,
+ * so only the first thing falls.
+ * way 1: it opens under a worm that the map below refuses. F0189 takes the worm
+ * away through F0267, so the C007 creature sensor on the square acts, once. */
+static void test_pit_opens_under_group_with_company(int way)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct DM1_Event_V1 event;
+    unsigned char raw[176];
+    const unsigned short group = (unsigned short)(THING_TYPE_GROUP << 10);
+    const unsigned short junk = (unsigned short)(THING_TYPE_JUNK << 10);
+    int i;
+
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = (int)sizeof(raw);
+    dungeon.level_count = 2;
+    dungeon.level_widths[0] = 9;
+    dungeon.level_heights[0] = 1;
+    dungeon.level_widths[1] = 1;
+    dungeon.level_heights[1] = 1;
+    dungeon.level_offsets[1] = 11;
+    dungeon.map_levels[1] = 1;
+    dungeon.map_creature_type_count[0] = 1;
+    dungeon.map_creature_type_count[1] = 1;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 100;
+    dungeon.square_first_thing_count = 4;
+    dungeon.thing_data_bases[THING_TYPE_SENSOR] = 110;
+    dungeon.thing_type_counts[THING_TYPE_SENSOR] = 1;
+    dungeon.thing_data_bases[THING_TYPE_GROUP] = 120;
+    dungeon.thing_type_counts[THING_TYPE_GROUP] = 1;
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 140;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 6;
+    for (i = 0; i < 9; ++i) raw[i] = 0x20u;
+    raw[0] = 0x50u;              /* Closed C02. */
+    raw[9] = way ? 15u : 3u;
+    raw[11] = 0x20u;
+    raw[12] = way ? 2u : 3u;
+    for (i = 0; i < 10; ++i) put_le16(raw, 76 + 2 * i, i > 0);
+    put_le16(raw, 100, way ? (unsigned short)(THING_TYPE_SENSOR << 10) : group);
+    for (i = 1; i < 4; ++i) put_le16(raw, 100 + 2 * i, THING_NONE);
+    put_le16(raw, 110, group);
+    put_le16(raw, 112, 7u);      /* C007, as 265 on 6(7,17) of the original. */
+    put_le16(raw, 114, 0x00a4u); /* Once only. */
+    put_le16(raw, 116, 0x0100u);
+    put_le16(raw, 120, way ? THING_ENDOFLIST : junk);
+    put_le16(raw, 122, THING_ENDOFLIST);
+    raw[124] = way ? 15u : 3u;
+    raw[125] = 0xffu;
+    put_le16(raw, 126, 100u);
+    for (i = 0; i < 6; ++i) put_le16(raw, 140 + 4 * i, THING_NONE);
+    if (!way) {
+        put_le16(raw, 140, (unsigned short)(junk | 1u));
+        put_le16(raw, 144, THING_ENDOFLIST);
+    }
+    csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = 3;
+    profile.game_time = 100u;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 1u;
+    memset(&event, 0, sizeof(event));
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    event.type = DM1_EVENT_PIT;
+    event.c_effect = DM1_EFFECT_SET;
+    (void)csb_v1_runtime_add_timeline_event(&profile, &event);
+    (void)csb_v1_runtime_tick_v1(&profile);
+    if (way) {
+        CHECK(read_le16(raw + 120) == THING_NONE &&
+                  (read_le16(raw + 112) & 0x7fu) == 0u,
+              "the creature sensor notices that the refused worm is gone");
+        return;
+    }
+    CHECK(read_le16(raw + 100) == group &&
+              read_le16(raw + 120) == (unsigned short)(junk | 1u) &&
+              read_le16(raw + 144) == THING_ENDOFLIST,
+          "the creature and the last thing stay over the open pit");
+    CHECK((raw[11] & 0x10u) != 0u && read_le16(raw + 102) == junk &&
+              read_le16(raw + 140) == THING_ENDOFLIST,
+          "the first thing falls");
+}
+
 /* A native C15/C25 pair follows a single open C05. A stale owner
  * fingerprint must leave the square and event unchanged. */
 static void test_open_square_explosion(int stale)
@@ -717,6 +804,8 @@ int main(void)
     test_refused_active_group_drops_by_its_number(2);
     test_refused_active_group_drops_by_its_number(3);
     test_refused_active_group_drops_by_its_number(4);
+    test_pit_opens_under_group_with_company(0);
+    test_pit_opens_under_group_with_company(1);
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
     CSB_V1_F0175GroupThingReceiptPc34 group_receipt;

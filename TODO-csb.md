@@ -41,8 +41,9 @@ is no rule to copy:
   runs measured.
 
 Rest, weapons, spells, food, clothes and throwing were compared too, see
-`DONE-csb.md`. Those runs used one place on map 7 and one party. Other places,
-random seeds and editions have not been tried.
+`DONE-csb.md`. Random play on all levels is compared too, on Atari ST 2.1 only.
+The Amiga and FM Towns originals cannot be run here; their rules were read in
+the programs and compared between Firestaff's editions.
 
 ## CSB Modern creature bodies
 
