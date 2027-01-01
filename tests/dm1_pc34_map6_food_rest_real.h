@@ -47,6 +47,7 @@ static int dm1m6_eat_near_stair_food_real(M11_GameViewState *s,unsigned char *fb
   fprintf(stderr,"Map6 normal source food pile pickup T%u->%u Thing%04x nutrition%d owner%d\n",tick,s->world.gameTick,t,nutrition,dm1cavern_owners(s,t));
   if((t&0x3fff)==foods[0]||(t&0x3fff)==foods[1]){
    int recipient=(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_ARRIVAL_ONLY")||getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST"))&&eaten==1?2:1;
+   recipient=dm1_hungriest(s,recipient);
    if(!dm1west_eat_cursor(s,fb,t,recipient))return 0;
    fprintf(stderr,"Map6 normal hero%d native food Thing%04x gain%d food%d HP%u/%u/%u T%u\n",recipient,t,nutrition,s->world.party.champions[recipient].food,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
    eaten++;

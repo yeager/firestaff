@@ -2171,13 +2171,76 @@ static int dm1fd_walk_with_native_route_combat_impl(M11_GameViewState *s,
     }
     return dm1fd_walk_to_square_with_test_refill(s, map, x, y);
 }
+/* Play without help: a hungry party fetches food that lies near its way and
+ * from where the goal can still be reached. The hungriest champion eats. */
+static int dm1fd_food_on_square(const M11_GameViewState *s, int map, int x, int y)
+{
+    unsigned short t = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        s->world.dungeon, s->world.things, map, x, y);
+    for (int n = 0; t != THING_ENDOFLIST && t != THING_NONE && n < 32;
+         ++n, t = F0512_DUNGEON_GetThingNext_Compat(s->world.things, t))
+        if (THING_GET_TYPE(t) == THING_TYPE_JUNK &&
+            s->world.things->junks[THING_GET_INDEX(t)].type >= 29 &&
+            s->world.things->junks[THING_GET_INDEX(t)].type <= 36) return 1;
+    return 0;
+}
+static int dm1fd_fetch_food(M11_GameViewState *s, unsigned char *fb, int map,
+                            int goalX, int goalY)
+{
+    const struct DungeonMapDesc_Compat *desc = &s->world.dungeon->maps[map];
+    static int fetching; /* The walk below asks for food again. */
+    if (fetching) return 1;
+    for (int trip = 0; trip < 4; ++trip) {
+        const int startX = s->world.party.mapX, startY = s->world.party.mapY;
+        int bestX = -1, bestY = -1, best = 20, arrived;
+        if (s->world.party.champions[dm1_hungriest(s, 0)].food >= 400 ||
+            s->world.party.mapIndex != map ||
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE) return 1;
+        for (int x = 0; x < desc->width; ++x)
+            for (int y = 0; y < desc->height; ++y) {
+                const int away = abs(x - startX) + abs(y - startY);
+                int back;
+                if (away >= best || !dm1fd_food_on_square(s, map, x, y) ||
+                    dm1m4_group(s, map, x, y) >= 0 ||
+                    (away && !dm1fd_plan_square(s, map, x, y, NULL, 0))) continue;
+                s->world.party.mapX = x; s->world.party.mapY = y;
+                back = (x == goalX && y == goalY) ||
+                    dm1fd_plan_square(s, map, goalX, goalY, NULL, 1);
+                s->world.party.mapX = startX; s->world.party.mapY = startY;
+                if (back) { best = away; bestX = x; bestY = y; }
+            }
+        if (bestX < 0) return 1;
+        fprintf(stderr, "FOOD trip %d,%d -> %d,%d T%u food%d/%d/%d\n", startX, startY,
+                bestX, bestY, s->world.gameTick, s->world.party.champions[0].food,
+                s->world.party.champions[1].food, s->world.party.champions[2].food);
+        fetching = 1;
+        arrived = dm1fd_walk_to_square_with_test_refill(s, map, bestX, bestY);
+        fetching = 0;
+        if (!arrived) return 1;
+        for (int pick = 0; pick < 16 && dm1fd_food_on_square(s, map, bestX, bestY); ++pick) {
+            unsigned short t;
+            if (M11_GameView_HandleInput(s, M12_MENU_INPUT_PICKUP_ITEM) ==
+                    M11_GAME_INPUT_IGNORED) break;
+            t = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+            if (t == THING_NONE) break;
+            if (THING_GET_TYPE(t) == THING_TYPE_JUNK &&
+                dm1_inventory_food_amount_from_icon_pc34(
+                    M11_GameView_GetObjectIconIndexForThing(s, t)) > 0) {
+                if (!dm1west_eat_cursor(s, fb, t, dm1_hungriest(s, 0))) return 0;
+            } else if (!dm1gem_store(s, fb)) return 0;
+        }
+    }
+    return 1;
+}
 static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
     unsigned char *fb, int map, int x, int y)
 {
     int previousActive = dm1fd_route_combat_active;
     int previousHunt = dm1fd_tomb_return_hunt;
-    if (!previousActive && map >= 8 && getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))
-        (void)dm1rest_checkpoint(s, "on the way", 4, 7);
+    if (!previousActive && map >= 8 && getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+        if (!dm1iron_party_alive(s) || !dm1fd_fetch_food(s, fb, map, x, y)) return 0;
+        (void)dm1rest_checkpoint(s, "on the way", 3, 7);
+    }
     dm1fd_route_combat_active = 1;
     if ((map >= 8 && dm1fd_live_route_play()) ||
         (map >= 9 && (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ||

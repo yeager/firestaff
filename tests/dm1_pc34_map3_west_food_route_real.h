@@ -367,6 +367,16 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
  WEST_FOOD_REQUIRE((dm1m3_square(s,11,18)&7)==0,"the real Door57 button and bounded animation expose an actually open passage");
  return 1;
 }
+/* Without help the hungriest champion eats; a recorded run keeps its own. */
+static int dm1_hungriest(const M11_GameViewState *s,int recorded)
+{
+ int best=-1;
+ if(!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))return recorded;
+ for(int h=0;h<s->world.party.championCount;h++)
+  if(s->world.party.champions[h].hp.current&&
+     (best<0||s->world.party.champions[h].food<s->world.party.champions[best].food))best=h;
+ return best<0?recorded:best;
+}
 static int dm1west_eat_cursor(M11_GameViewState *s,unsigned char *fb,unsigned short food,int recipient)
 {
  WEST_FOOD_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==food&&THING_GET_TYPE(food)==THING_TYPE_JUNK&&dm1cavern_owners(s,food)==1,"the real uniquely held floor food owns the source eating command");
