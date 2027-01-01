@@ -35,6 +35,22 @@ msgid "CANCEL"
 msgstr "MÉGSE"
 
 #. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE"
+msgstr "MENTÉS"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND PLAY"
+msgstr "MENTÉS/JÁTÉK"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND QUIT"
+msgstr "MENTÉS/KILÉPÉS"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "LOAD GAME"
+msgstr "BETÖLTÉS"
+
+#. CSB LOADSAVE.C F0433 dialog choice
 msgid "SAVE GAME"
 msgstr "JÁTÉK MENTÉSE"
 

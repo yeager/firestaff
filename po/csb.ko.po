@@ -35,6 +35,22 @@ msgid "CANCEL"
 msgstr "취소"
 
 #. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE"
+msgstr "저장"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND PLAY"
+msgstr "저장하고 계속"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND QUIT"
+msgstr "저장하고 종료"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "LOAD GAME"
+msgstr "게임 불러오기"
+
+#. CSB LOADSAVE.C F0433 dialog choice
 msgid "SAVE GAME"
 msgstr "게임 저장"
 

@@ -9719,6 +9719,8 @@ endif()
 # ── M11 static library ──────────────────────────────────────────────
 set(M11_SOURCES
     src/engine/main_loop_m11.c
+    src/shared/fmtowns_free_font.c
+    src/shared/fmtowns_free_font_ank.c
     src/engine/nexus_play_host_m11.c
     src/engine/dm1_modern_scene.c
     src/engine/m11_dm1_modern_progressive.c
@@ -73065,6 +73067,19 @@ add_executable(test_fmtowns_tbios_shim
 )
 target_include_directories(test_fmtowns_tbios_shim PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_test(NAME test_fmtowns_tbios_shim COMMAND test_fmtowns_tbios_shim)
+
+add_executable(test_fmtowns_free_font
+    tests/test_fmtowns_free_font.c
+    src/shared/fmtowns_free_font.c
+    src/shared/fmtowns_free_font_ank.c
+    src/shared/fmtowns_tbios_shim.c
+    src/shared/fmtowns_bios_host.c
+    src/theron/theron_jp_font.c
+    src/theron/theron_jp_font_data.c
+)
+target_include_directories(test_fmtowns_free_font PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME fmtowns_free_font COMMAND test_fmtowns_free_font)
+set_tests_properties(fmtowns_free_font PROPERTIES LABELS "csb;fmtowns;presentation")
 
 add_executable(test_csb_v1_fmtowns_dm1_shared_ranges
     tests/test_csb_v1_fmtowns_dm1_shared_ranges.c

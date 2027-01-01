@@ -34,6 +34,22 @@ msgid "CANCEL"
 msgstr "AVBRYT"
 
 #. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE"
+msgstr "SPARA"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND PLAY"
+msgstr "SPARA/SPELA"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND QUIT"
+msgstr "SPARA/AVSLUTA"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "LOAD GAME"
+msgstr "LADDA SPEL"
+
+#. CSB LOADSAVE.C F0433 dialog choice
 msgid "SAVE GAME"
 msgstr "SPARA SPEL"
 

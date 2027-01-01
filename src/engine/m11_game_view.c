@@ -109,6 +109,7 @@ enum {
 #include "csb_v1_fmtowns_portrait.h"
 #include "csb_v1_fmtowns_utility_render.h"
 #include "fmtowns_bios_host.h"
+#include "fmtowns_free_font.h"
 #include "fmtowns_tbios_shim.h"
 #include "csb_v1_csbwin_layout_0232.h"
 #include "csb_v1_csbwin_objdesc_022f.h"
@@ -557,42 +558,36 @@ static void m11_csb_present_startup_raster(const unsigned char *source,
                                            int framebuffer_width,
                                            int framebuffer_height);
 
-/* The user explicitly authorises their own Towns ROM through this path.
- * Nothing is copied into Firestaff's data tree and a missing or malformed
- * ROM leaves F31J C06 closed instead of substituting a host font. */
-static uint8_t *g_m11_fmtowns_fnt_rom;
+/* FM Towns programs draw Japanese letters with the computer's font ROM. The
+ * game must run without one, so Firestaff's own public domain letters stand in.
+ * FIRESTAFF_FMTOWNS_FONT_ROM may name the user's own ROM, read in place, for
+ * the original shapes. */
+static uint8_t *g_m11_fmtowns_font;
 
 static int m11_csb_bind_fmtowns_font_rom(void)
 {
     const char *path;
     FILE *file;
-    long size;
     uint8_t *bytes;
+    int loaded = 0;
     if (fmtowns_bios_host_current_pc34() != NULL) return 1;
-    if (fmtowns_tbios_shim_has_rom_pc34()) {
-        fmtowns_bios_host_bind_pc34(fmtowns_tbios_shim_host_pc34());
-        return 1;
+    if (!fmtowns_tbios_shim_has_rom_pc34()) {
+        bytes = (uint8_t *)malloc(FMTOWNS_FREE_FONT_BYTES);
+        if (!bytes) return 0;
+        path = getenv("FIRESTAFF_FMTOWNS_FONT_ROM");
+        if (path && path[0] && (file = fopen(path, "rb")) != NULL) {
+            loaded = fread(bytes, 1u, FMTOWNS_FREE_FONT_BYTES, file) ==
+                         FMTOWNS_FREE_FONT_BYTES && fgetc(file) == EOF;
+            fclose(file);
+        }
+        if ((!loaded && !fmtowns_free_font_build(bytes, FMTOWNS_FREE_FONT_BYTES)) ||
+            !fmtowns_tbios_shim_load_rom_pc34(bytes, FMTOWNS_FREE_FONT_BYTES)) {
+            free(bytes);
+            return 0;
+        }
+        free(g_m11_fmtowns_font);
+        g_m11_fmtowns_font = bytes;
     }
-    path = getenv("FIRESTAFF_FMTOWNS_FONT_ROM");
-    if (!path || !path[0] || !(file = fopen(path, "rb"))) return 0;
-    if (fseek(file, 0, SEEK_END) != 0 ||
-        (size = ftell(file)) != 8192L * 32L || fseek(file, 0, SEEK_SET) != 0) {
-        fclose(file);
-        return 0;
-    }
-    bytes = (uint8_t *)malloc((size_t)size);
-    if (!bytes || fread(bytes, 1u, (size_t)size, file) != (size_t)size) {
-        fclose(file);
-        free(bytes);
-        return 0;
-    }
-    if (fclose(file) != 0 ||
-        !fmtowns_tbios_shim_load_rom_pc34(bytes, (size_t)size)) {
-        free(bytes);
-        return 0;
-    }
-    free(g_m11_fmtowns_fnt_rom);
-    g_m11_fmtowns_fnt_rom = bytes;
     fmtowns_bios_host_bind_pc34(fmtowns_tbios_shim_host_pc34());
     return 1;
 }
@@ -8247,6 +8242,13 @@ static int m11_csb_atari_st_draw_active_action_menu(
     return 1;
 }
 
+/* LOADSAVE.C F0433 starts with F0456: the spell, action and movement areas are
+ * hatched under the save dialog and its question about quitting. */
+static int m11_csb_dialog_disables_menus(const M11_GameViewState *state)
+{
+    return state->csbDiskMenuActive || state->quitGuardActive >= 2;
+}
+
 /* PANEL.C F0355 hatches the existing movement controls on inventory
  * entry. Atari G0002 in DATA.C is the inclusive screen box below. */
 void m11_csb_hatch_atari_st_inventory_movement_arrows(uint8_t *pixels)
@@ -8525,7 +8527,8 @@ static int m11_csb_present_atari_st_runtime_hud(
     if (!state->candidateMirrorPanelActive &&
         (state->resting ||
         state->world.partyIsResting ||
-        profile->runtime.csbwin_party_sleeping))
+        profile->runtime.csbwin_party_sleeping ||
+        m11_csb_dialog_disables_menus(state)))
         m11_csb_atari_st_hatch_rest_menus(candidate, state->inventoryPanelActive);
     if (state->candidateMirrorPanelActive) {
         const uint8_t *panel = NULL;
@@ -18369,6 +18372,7 @@ static int m11_csb_present_amiga_runtime_surface(
      * F0355 has already hatched C009 there. */
     if (state->csbGameFrozen || state->resting ||
         profile->runtime.csbwin_party_sleeping ||
+        m11_csb_dialog_disables_menus(state) ||
         state->candidateMirrorPanelActive || state->candidateMirrorRenameActive) {
         if (!state->inventoryPanelActive && !state->candidateMirrorPanelActive &&
             !state->candidateMirrorRenameActive)
@@ -57532,10 +57536,19 @@ static void m11_dialog_name_drive(M11_GameViewState *state)
 {
     char *tilde = strchr(state->dialogOverlayText, '~');
     size_t rest = tilde ? strlen(tilde + 1) + 1u : 0u;
-    if (tilde && (size_t)(tilde - state->dialogOverlayText) + 2u + rest <=
+    const char *drive = "A:";
+    size_t length;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (m11_csb_is_amiga_profile(profile)) drive = "DF0:";
+        else if (!m11_csb_is_fmtowns_profile(profile)) drive = "DRIVE A:";
+    }
+    length = strlen(drive);
+    if (tilde && (size_t)(tilde - state->dialogOverlayText) + length + rest <=
                      sizeof(state->dialogOverlayText)) {
-        memmove(tilde + 2, tilde + 1, rest);
-        memcpy(tilde, "A:", 2u);
+        memmove(tilde + length, tilde + 1, rest);
+        memcpy(tilde, drive, length);
     }
 }
 
@@ -57619,17 +57632,62 @@ static M11_GameInputResult m11_dm1_handle_save_disk_choice(
     return M11_GAME_INPUT_IGNORED;
 }
 
-/* C140 enters the CSB save dialog. Firestaff exposes the source-owned
- * load/save operations but never pretends to format physical save media. */
+/* LOADSAVE.C F0433 draws its own list on each edition: Atari ST and Amiga
+ * SAVE AND PLAY, SAVE AND QUIT, FORMAT FLOPPY, CANCEL; FM Towns CANCEL, SAVE,
+ * QUIT, where QUIT does not save. Firestaff has no floppy to format, and gives
+ * that button to loading. */
+typedef enum {
+    M11_CSB_DISK_NONE, M11_CSB_DISK_LOAD, M11_CSB_DISK_SAVE_AND_PLAY,
+    M11_CSB_DISK_SAVE_AND_QUIT, M11_CSB_DISK_QUIT, M11_CSB_DISK_CANCEL
+} M11_CsbDiskChoice;
+
+static M11_CsbDiskChoice m11_csb_disk_choice(const M11_GameViewState *state,
+                                             int choice)
+{
+    static const M11_CsbDiskChoice floppy[4] = {
+        M11_CSB_DISK_SAVE_AND_PLAY, M11_CSB_DISK_SAVE_AND_QUIT,
+        M11_CSB_DISK_LOAD, M11_CSB_DISK_CANCEL };
+    static const M11_CsbDiskChoice towns[4] = {
+        M11_CSB_DISK_CANCEL, M11_CSB_DISK_SAVE_AND_PLAY, M11_CSB_DISK_QUIT,
+        M11_CSB_DISK_NONE };
+    if (choice < 1 || choice > 4) return M11_CSB_DISK_NONE;
+    return (m11_csb_is_fmtowns_profile(
+        (const CSB_V1_BootProfile *)state->csbBootProfile)
+            ? towns : floppy)[choice - 1];
+}
+
+/* The multilingual Amiga program has its own words for the dialog. */
+static const char *m11_csb_disk_text(const M11_GameViewState *state,
+                                     unsigned int c700, const char *english)
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (profile && m11_csb_is_amiga_profile(profile)) {
+        const char *text =
+            csb_v1_runtime_language_text_c700(&profile->runtime, c700);
+        if (text && text[0] && strcmp(text, english) != 0) return text;
+    }
+    return _(english);
+}
+
 static void m11_csb_show_save_disk_menu(M11_GameViewState* state) {
     if (!state) return;
-    M11_GameView_ShowDialogOverlayChoices(state,
-        _("PUT THE GAME SAVE DISK IN ~"),
-        _("LOAD SAVED GAME"), _("SAVE GAME"),
-        _("QUIT GAME"), NULL);
+    if (m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile))
+        M11_GameView_ShowDialogOverlayChoices(state,
+            _("PUT THE GAME SAVE DISK IN ~"),
+            _("CANCEL"), _("SAVE"), _("QUIT"), NULL);
+    else
+        M11_GameView_ShowDialogOverlayChoices(state,
+            m11_csb_disk_text(state, 97u, "PUT THE GAME SAVE DISK IN ~"),
+            m11_csb_disk_text(state, 102u, "SAVE AND PLAY"),
+            m11_csb_disk_text(state, 103u, "SAVE AND QUIT"),
+            _("LOAD GAME"),
+            m11_csb_disk_text(state, 106u, "CANCEL"));
     m11_dialog_name_drive(state);
     state->csbDiskMenuActive = 1;
-    state->csbDiskMenuSelectedChoice = 1;
+    /* The originals mark no button; the keyboard marks one when used. */
+    state->csbDiskMenuSelectedChoice = 0;
     state->csbDiskMenuStage = M11_CSB_SAVE_DISK_MENU_MAIN;
     /* F0424 installs the dialog list before F0357. */
     m11_csb_fmtowns_discard_after_list_change(state);
@@ -57676,38 +57734,41 @@ static M11_GameInputResult m11_csb_cancel_quit(M11_GameViewState* state) {
     return M11_GAME_INPUT_REDRAW;
 }
 
+static M11_GameInputResult m11_csb_cancel_save_disk_menu(
+    M11_GameViewState* state);
+
 static M11_GameInputResult m11_csb_handle_save_disk_choice(
     M11_GameViewState* state, int choice) {
     int ok = 0;
-    int stage;
 
-    if (!state || !state->csbDiskMenuActive || choice <= 0) {
+    if (!state || !state->csbDiskMenuActive || choice <= 0 ||
+        state->csbDiskMenuStage != M11_CSB_SAVE_DISK_MENU_MAIN) {
         return M11_GAME_INPUT_IGNORED;
     }
-    stage = state->csbDiskMenuStage;
-    if (stage == M11_CSB_SAVE_DISK_MENU_MAIN) {
-        switch (choice) {
-        case 1:
-            ok = M11_GameView_QuickLoad(state);
-            break;
-        case 2:
-            ok = M11_GameView_QuickSave(state);
-            break;
-        case 3:
-            return m11_csb_request_quit(state, 1);
-        default:
-            M11_GameView_DismissDialogOverlay(state);
-            m11_set_status(state, "SAVE DISK", "CANCELLED");
-            return M11_GAME_INPUT_REDRAW;
-        }
-        if (ok) {
-            state->dialogSelectedChoice = choice;
-            M11_GameView_DismissDialogOverlay(state);
-            return M11_GAME_INPUT_REDRAW;
-        }
-        return M11_GAME_INPUT_REDRAW;
+    switch (m11_csb_disk_choice(state, choice)) {
+    case M11_CSB_DISK_LOAD:
+        ok = M11_GameView_QuickLoad(state);
+        break;
+    case M11_CSB_DISK_SAVE_AND_PLAY:
+        ok = M11_GameView_QuickSave(state);
+        break;
+    case M11_CSB_DISK_SAVE_AND_QUIT:
+        if (!M11_GameView_QuickSave(state)) return M11_GAME_INPUT_REDRAW;
+        M11_GameView_DismissDialogOverlay(state);
+        m11_set_status(state, "RETURN", "BACK TO LAUNCHER");
+        return M11_GAME_INPUT_RETURN_TO_MENU;
+    case M11_CSB_DISK_QUIT:
+        return m11_csb_request_quit(state, 1);
+    case M11_CSB_DISK_CANCEL:
+        return m11_csb_cancel_save_disk_menu(state);
+    default:
+        return M11_GAME_INPUT_IGNORED;
     }
-    return M11_GAME_INPUT_IGNORED;
+    if (ok) {
+        state->dialogSelectedChoice = choice;
+        M11_GameView_DismissDialogOverlay(state);
+    }
+    return M11_GAME_INPUT_REDRAW;
 }
 
 static M11_GameInputResult m11_csb_cancel_save_disk_menu(
@@ -58076,7 +58137,9 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 int count = state->dialogChoiceCount > 0 ?
                     state->dialogChoiceCount : 1;
                 state->csbDiskMenuSelectedChoice =
-                    ((state->csbDiskMenuSelectedChoice - 1 + delta + count) % count) + 1;
+                    state->csbDiskMenuSelectedChoice < 1
+                        ? (delta > 0 ? 1 : count)
+                        : ((state->csbDiskMenuSelectedChoice - 1 + delta + count) % count) + 1;
                 return M11_GAME_INPUT_REDRAW;
             }
             if (input == M12_MENU_INPUT_BACK) {
@@ -63222,8 +63285,6 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             if (control_command == 140 || control_command == 145) {
                 /* C145 closes G0423 through F0355 on every CSB
                  * edition. Preserve its owner until that transition. */
-                if (control_command != 145)
-                    state->inventoryPanelActive = 0;
                 return M11_GameView_HandleInput(state, control_command == 140
                     ? M12_MENU_INPUT_SAVE_GAME : M12_MENU_INPUT_REST_TOGGLE);
             }
@@ -103066,9 +103127,7 @@ static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState
     if (!dequeued && input == M12_MENU_INPUT_SAVE_GAME) {
         const CSB_V1_BootProfile *profile =
             (const CSB_V1_BootProfile *)state->csbBootProfile;
-        if (profile &&
-            (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-             profile->variant_id == CSB_V1_VARIANT_ST21_EN)) {
+        if (profile) {
             if (state->resting || state->csbGameFrozen ||
                 state->csbDiskMenuActive || !profile->runtime.party_state_valid ||
                 !profile->runtime.party_state.ChampionCount ||
@@ -103185,8 +103244,10 @@ static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState
             return M11_GAME_INPUT_IGNORED;
         m11_csb_fmtowns_disable_menus_release(state);
         state->mapOverlayActive = 0;
-        state->inventoryPanelActive = 0;
-        state->spellPanelOpen = 0;
+        /* LOADSAVE.C F0433 leaves the champion's page for F0457 to draw
+         * again. An open chest gives its contents back before the save. */
+        if (state->inventoryPanelActive)
+            DM1_V1_M11Runtime_CloseOpenChestPc34Compat(state);
         m11_csb_show_save_disk_menu(state);
         return M11_GAME_INPUT_REDRAW;
     }
@@ -103234,7 +103295,8 @@ static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState
         }
         state->mapOverlayActive = 0;
         state->inventoryPanelActive = 0;
-        state->spellPanelOpen = 0;
+        /* F0456 only hatches the spell area (C013); F0457 draws it again when
+         * the party wakes. Keep it open, or FM Towns loses it for good. */
         m11_csb_fmtowns_disable_menus_release(state);
         /* MENU.C F0390:751-754 cancels the F0389 snapshot before painting. */
         M11_GameView_ClearActingChampion(state);
@@ -112470,6 +112532,65 @@ static void m11_draw_dialog_overlay(const M11_GameViewState *state,
 
 /* The CSB routes return before the shared overlay pass, so each draws its
  * dialog itself. F31J's aperture starts at y 31 instead of 33. */
+/* The save list and the question before quitting in the Japanese FM Towns
+ * program's own words. Returns 0 when another dialog is open. */
+static int m11_csb_draw_japanese_save_dialog(const M11_GameViewState *state,
+                                             unsigned char page[320 * 200])
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    CSB_V1_FmtownsSaveDialogText text;
+    CSB_V1_FmtownsDialogLabel labels[3];
+    uint8_t viewport[M11_VIEWPORT_W * M11_VIEWPORT_H];
+    const int question = state->quitGuardActive >= 2;
+    const int count = question ? 2 : 3;
+    M11_GameViewState *blank = (M11_GameViewState *)state;
+    int choices = state->dialogChoiceCount, i, row;
+    char message = state->dialogOverlayText[0], first[4];
+    if (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
+        (!state->csbDiskMenuActive && !question) || choices != count ||
+        message == '\0' ||
+        !m11_csb_bind_fmtowns_font_rom() ||
+        !csb_v1_fmtowns_save_dialog_text_open(
+            &state->csbFmtownsGameHandoffReceipt, &text)) return 0;
+    labels[0].text = question ? text.quit : text.cancel;
+    labels[1].text = question ? text.cancel : text.save;
+    labels[2].text = text.quit;
+    for (i = 0; i < count; ++i) {
+        DM1_V1_DialogRectPc34 r;
+        if (!dm1_v1_dialog_choice_text_rect_pc34(count, i, &r)) return 0;
+        labels[i].center_x = r.x + r.w / 2;
+        labels[i].center_y = r.y + 3;
+        labels[i].selected = state->csbDiskMenuActive
+            ? state->csbDiskMenuSelectedChoice == i + 1 : 0;
+    }
+    /* The picture, its version number and buttons without the words. */
+    blank->dialogOverlayText[0] = ' ';
+    for (i = 0; i < 4; ++i) {
+        first[i] = state->dialogChoices[i][0];
+        blank->dialogChoices[i][0] = '\0';
+    }
+    {
+        char second = state->dialogOverlayText[1];
+        blank->dialogOverlayText[1] = '\0';
+        m11_draw_dialog_overlay(state, page, 320, 200);
+        blank->dialogOverlayText[1] = second;
+    }
+    blank->dialogOverlayText[0] = message;
+    for (i = 0; i < 4; ++i) blank->dialogChoices[i][0] = first[i];
+    for (row = 0; row < M11_VIEWPORT_H; ++row)
+        memcpy(viewport + row * M11_VIEWPORT_W,
+               page + (M11_VIEWPORT_Y + row) * 320, M11_VIEWPORT_W);
+    if (!csb_v1_fmtowns_japanese_dialog_print(
+            question ? text.not_saved : text.insert_disk, labels, (size_t)count,
+            m11_csb_f31j_inscription_glyph, NULL, viewport, sizeof(viewport)))
+        return 0;
+    for (row = 0; row < M11_VIEWPORT_H; ++row)
+        memcpy(page + (M11_VIEWPORT_Y + row) * 320,
+               viewport + row * M11_VIEWPORT_W, M11_VIEWPORT_W);
+    return 1;
+}
+
 static void m11_csb_draw_dialog_overlay(const M11_GameViewState *state,
                                     unsigned char *framebuffer,
                                     int framebufferWidth,
@@ -112492,7 +112613,8 @@ static void m11_csb_draw_dialog_overlay(const M11_GameViewState *state,
     for (row = 0; row < M11_VIEWPORT_H; ++row)
         memcpy(page + (M11_VIEWPORT_Y + row) * 320,
                framebuffer + (y + row) * 320 + x, M11_VIEWPORT_W);
-    m11_draw_dialog_overlay(state, page, 320, 200);
+    if (!m11_csb_draw_japanese_save_dialog(state, page))
+        m11_draw_dialog_overlay(state, page, 320, 200);
     for (row = 0; row < M11_VIEWPORT_H; ++row)
         memcpy(framebuffer + (y + row) * 320 + x,
                page + (M11_VIEWPORT_Y + row) * 320, M11_VIEWPORT_W);
@@ -113278,8 +113400,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                     framebufferWidth, framebufferHeight);
             }
             if (m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
-                (state->resting || ((const CSB_V1_BootProfile *)state->csbBootProfile)
-                                       ->runtime.csbwin_party_sleeping))
+                (state->resting || m11_csb_dialog_disables_menus(state) ||
+                 ((const CSB_V1_BootProfile *)state->csbBootProfile)
+                     ->runtime.csbwin_party_sleeping))
                 m11_csb_fmtowns_hatch_disabled_menus(state,
                     (const CSB_V1_BootProfile *)state->csbBootProfile,
                     framebuffer, framebufferWidth, framebufferHeight);
@@ -116086,6 +116209,8 @@ int M11_GameView_DismissDialogOverlay(M11_GameViewState* state) {
     if(restoreDm1SaveInventory && state->inventoryPanelActive && !state->resting)
         (void)m11_restore_v1_inventory_panel(state);
     if(restoreDm1SaveInventory) M11_GameView_DiscardDm1SourceInput(state);
+    if(restoreCsbDiskInput && state->inventoryPanelActive && !state->resting)
+        (void)m11_restore_v1_inventory_panel(state);
     return 1;
 }
 

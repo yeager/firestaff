@@ -35,6 +35,22 @@ msgid "CANCEL"
 msgstr "ANNULLER"
 
 #. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE"
+msgstr "GEM"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND PLAY"
+msgstr "GEM OG SPIL"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND QUIT"
+msgstr "GEM OG AFSLUT"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "LOAD GAME"
+msgstr "INDLÆS SPIL"
+
+#. CSB LOADSAVE.C F0433 dialog choice
 msgid "SAVE GAME"
 msgstr "GEM SPIL"
 

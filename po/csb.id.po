@@ -27,6 +27,22 @@ msgid "CANCEL"
 msgstr "BATAL"
 
 #. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE"
+msgstr "SIMPAN"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND PLAY"
+msgstr "SIMPAN/MAIN"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND QUIT"
+msgstr "SIMPAN/KELUAR"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "LOAD GAME"
+msgstr "MUAT GAME"
+
+#. CSB LOADSAVE.C F0433 dialog choice
 msgid "SAVE GAME"
 msgstr "SIMPAN PERMAINAN"
 

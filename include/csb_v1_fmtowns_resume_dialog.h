@@ -35,4 +35,23 @@ int csb_v1_fmtowns_resume_dialog_render(
     const uint8_t *dialog_graphic, size_t graphic_size,
     const uint8_t *font, size_t font_size, CSB_V1_ResumeGlyph glyph,
     void *context, uint8_t *viewport, size_t viewport_size);
+
+/* LOADSAVE.C F0433 in the Japanese program: the save list and the question
+ * before quitting, read from the player's own CHTWJ.EXP. */
+typedef struct {
+    uint8_t insert_disk[36], cancel[8], save[8], quit[8], not_saved[48];
+} CSB_V1_FmtownsSaveDialogText;
+int csb_v1_fmtowns_save_dialog_text_open(
+    const CSB_V1_FmtownsGameHandoffReceipt *game,
+    CSB_V1_FmtownsSaveDialogText *out);
+typedef struct {
+    const uint8_t *text;
+    int center_x, center_y, selected;
+} CSB_V1_FmtownsDialogLabel;
+/* Print a Japanese message and its buttons on a finished 224x136 dialog
+ * picture with two or more buttons. */
+int csb_v1_fmtowns_japanese_dialog_print(
+    const uint8_t *message, const CSB_V1_FmtownsDialogLabel *labels,
+    size_t label_count, CSB_V1_ResumeGlyph glyph, void *context,
+    uint8_t *viewport, size_t viewport_size);
 #endif

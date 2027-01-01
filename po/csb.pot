@@ -27,6 +27,22 @@ msgid "CANCEL"
 msgstr ""
 
 #. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE"
+msgstr ""
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND PLAY"
+msgstr ""
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE AND QUIT"
+msgstr ""
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "LOAD GAME"
+msgstr ""
+
+#. CSB LOADSAVE.C F0433 dialog choice
 msgid "SAVE GAME"
 msgstr ""
 

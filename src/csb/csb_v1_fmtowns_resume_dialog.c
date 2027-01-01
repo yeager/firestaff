@@ -28,6 +28,16 @@ static int read_source(const CSB_V1_FmtownsGameHandoffReceipt *game,
     }
     return out[source->size - 1u] == 0u && source_hash(out, source->size) == source->hash;
 }
+/* F0414 substitutes the shared A: drive for the tilde. */
+static int name_drive(uint8_t *text, size_t capacity)
+{
+    size_t n = strlen((const char *)text);
+    uint8_t *tilde = (uint8_t *)memchr(text, '~', n);
+    if (!tilde || n + 2u > capacity) return 0;
+    memmove(tilde + 2, tilde + 1, n - (size_t)(tilde - text));
+    tilde[0] = 'A'; tilde[1] = ':';
+    return 1;
+}
 CSB_V1_FmtownsResumePhase csb_v1_fmtowns_resume_dialog_failure_phase(
     int load_result, int japanese)
 {
@@ -74,16 +84,36 @@ int csb_v1_fmtowns_resume_dialog_text_open(
         memset(out, 0, sizeof(*out));
         return 0;
     }
-    /* F0414 substitutes the shared A: drive for the tilde. */
-    {
-        size_t n = strlen((const char *)out->insert_disk);
-        uint8_t *tilde = (uint8_t *)memchr(out->insert_disk, '~', n);
-        if (!tilde || n + 2u > sizeof(out->insert_disk)) {
-            memset(out, 0, sizeof(*out));
-            return 0;
-        }
-        memmove(tilde + 2, tilde + 1, n - (size_t)(tilde - out->insert_disk));
-        tilde[0] = 'A'; tilde[1] = ':';
+    if (!name_drive(out->insert_disk, sizeof(out->insert_disk))) {
+        memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return 1;
+}
+
+int csb_v1_fmtowns_save_dialog_text_open(
+    const CSB_V1_FmtownsGameHandoffReceipt *game,
+    CSB_V1_FmtownsSaveDialogText *out)
+{
+    /* LOADSAVE.C G0548/G0561/G0557/G0558/G2240 in CHTWJ.EXP. */
+    static const SourceString source[] = {
+        {163464u, 31u, 0x39dec06du}, {163716u, 6u, 0xfe625c2cu},
+        {163696u, 5u, 0xf5bd7e7bu}, {163704u, 5u, 0xbc1ebf37u},
+        {163628u, 47u, 0xe28cbe94u}
+    };
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!game || !game->valid || !game->executable_verified ||
+        !game->language_matches_profile ||
+        game->language != CSB_FMTOWNS_SWITCH_JAPANESE) return 0;
+    if (!read_source(game, source, out->insert_disk, sizeof(out->insert_disk)) ||
+        !read_source(game, source + 1, out->cancel, sizeof(out->cancel)) ||
+        !read_source(game, source + 2, out->save, sizeof(out->save)) ||
+        !read_source(game, source + 3, out->quit, sizeof(out->quit)) ||
+        !read_source(game, source + 4, out->not_saved, sizeof(out->not_saved)) ||
+        !name_drive(out->insert_disk, sizeof(out->insert_disk))) {
+        memset(out, 0, sizeof(*out));
+        return 0;
     }
     return 1;
 }
@@ -267,6 +297,48 @@ int csb_v1_fmtowns_resume_dialog_render(
         int top = (notice || i ? 104 : 67) + 9 - ((h + 1) >> 1);
         if (w <= 0 || !print_text(viewport, label, x, top + h - 1,
                                   is_jp, 9, 5, font, glyph, context)) return 0;
+    }
+    return 1;
+}
+
+int csb_v1_fmtowns_japanese_dialog_print(
+    const uint8_t *message, const CSB_V1_FmtownsDialogLabel *labels,
+    size_t label_count, CSB_V1_ResumeGlyph glyph, void *context,
+    uint8_t *viewport, size_t viewport_size)
+{
+    size_t i;
+    int width, lines, limit, y;
+    if (!message || !labels || !viewport || viewport_size < VIEW_W * VIEW_H)
+        return 0;
+    width = text_width(message, 1);
+    if (width <= 0) return 0;
+    lines = width <= 165 ? 1 : 2;
+    /* F0427 centres the lines in C471, 188x36 at y=14. */
+    y = 14 + ((36 - (lines * 19 - 2)) >> 1) + 15;
+    if (lines == 2) {
+        uint8_t line[40];
+        size_t consumed;
+        int w;
+        limit = width - (width >> 3);
+        consumed = first_line(message, 1, limit < 188 ? limit : 188, line);
+        w = text_width(line, 1);
+        if (!consumed || w <= 0 ||
+            !print_text(viewport, line, (224 - w) >> 1, y, 1, 9, 5, NULL,
+                        glyph, context)) return 0;
+        message += consumed;
+        width -= w;
+        y += 18;
+    }
+    if (!print_text(viewport, message, (224 - width) >> 1, y, 1, 9, 5, NULL,
+                    glyph, context)) return 0;
+    for (i = 0; i < label_count; ++i) {
+        width = text_width(labels[i].text, 1);
+        if (width <= 0 ||
+            !print_text(viewport, labels[i].text,
+                        labels[i].center_x - ((width + 1) >> 1),
+                        labels[i].center_y - 8 + 15, 1,
+                        labels[i].selected ? 11 : 9, 5, NULL, glyph, context))
+            return 0;
     }
     return 1;
 }

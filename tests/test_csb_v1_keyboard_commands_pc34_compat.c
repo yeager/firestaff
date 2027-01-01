@@ -207,18 +207,18 @@ int main(void)
                      M11_GAME_INPUT_REDRAW);
     ok &= expect_int("CSB disk menu flag set", view.csbDiskMenuActive, 1);
     ok &= expect_int("CSB disk menu opens the source dialog", view.dialogOverlayActive, 1);
-    ok &= expect_int("CSB disk menu starts on load", view.csbDiskMenuSelectedChoice, 1);
-    ok &= expect_int("CSB disk menu exposes save-path choices only", view.dialogChoiceCount, 3);
-    ok &= expect_string("CSB disk menu source load label", view.dialogChoices[0],
-                        "LOAD SAVED GAME");
-    ok &= expect_string("CSB disk menu source save-and-play label", view.dialogChoices[1],
-                        "SAVE GAME");
-    ok &= expect_string("CSB disk menu source save-and-quit label", view.dialogChoices[2],
-                        "QUIT GAME");
+    ok &= expect_int("CSB disk menu marks no button", view.csbDiskMenuSelectedChoice, 0);
+    ok &= expect_int("CSB disk menu has the four choices of Atari ST and Amiga", view.dialogChoiceCount, 4);
+    ok &= expect_string("CSB disk menu source save-and-play label", view.dialogChoices[0],
+                        "SAVE AND PLAY");
+    ok &= expect_string("CSB disk menu source save-and-quit label", view.dialogChoices[1],
+                        "SAVE AND QUIT");
+    ok &= expect_string("CSB disk menu load label", view.dialogChoices[2],
+                        "LOAD GAME");
     ok &= expect_int("movement ignored while disk menu is open",
                      M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP),
                      M11_GAME_INPUT_REDRAW);
-    ok &= expect_int("CSB disk menu keyboard wraps to save and quit", view.csbDiskMenuSelectedChoice, 3);
+    ok &= expect_int("CSB disk menu keyboard goes up to cancel", view.csbDiskMenuSelectedChoice, 4);
     ok &= expect_int("Back cancels CSB disk menu",
                      M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK),
                      M11_GAME_INPUT_REDRAW);

@@ -68,8 +68,38 @@ static void render_test(void)
         font, sizeof(font), fake_glyph, NULL, pixels, sizeof(pixels)));
     check_ink_rows(pixels, 11, 27, 32);
 }
+/* The Japanese save list prints 16-pixel letters in C471 and on its buttons. */
+static void check_japanese_save_dialog(void)
+{
+    static uint8_t pixels[224 * 136];
+    static const uint8_t message[] = "\xbe\xb0\xcc\xde|A:";
+    static const uint8_t word[] = "\xbe\xb0";
+    static const uint8_t broken[] = "\x8f";
+    CSB_V1_FmtownsDialogLabel label = { word, 112, 76, 0 };
+    int i, at;
+    memset(pixels, 5, sizeof(pixels));
+    assert(csb_v1_fmtowns_japanese_dialog_print(message, &label, 1u,
+        fake_glyph, NULL, pixels, sizeof(pixels)));
+    for (i = 0; i < 224 * 136; ++i)
+        if (pixels[i] != 5) {
+            at = i / 224;
+            assert(pixels[i] == 9);
+            assert((at >= 23 && at <= 38) || (at >= 68 && at <= 83));
+        }
+    label.selected = 1;
+    assert(csb_v1_fmtowns_japanese_dialog_print(message, &label, 1u,
+        fake_glyph, NULL, pixels, sizeof(pixels)));
+    assert(memchr(pixels + 68 * 224, 11, 16 * 224) != NULL);
+    label.text = broken;
+    assert(!csb_v1_fmtowns_japanese_dialog_print(message, &label, 1u,
+        fake_glyph, NULL, pixels, sizeof(pixels)));
+    assert(!csb_v1_fmtowns_japanese_dialog_print(message, &label, 1u,
+        fake_glyph, NULL, pixels, 10u));
+}
+
 int main(int argc, char **argv)
 {
+    check_japanese_save_dialog();
     CSB_V1_FmtownsGameHandoffReceipt game;
     CSB_V1_FmtownsResumeDialogText text;
     /* F31J repeats the missing notice on retry. The English prompt

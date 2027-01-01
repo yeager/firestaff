@@ -587,20 +587,26 @@ static void expect_amiga_f0093_rgb4(const M11_GameViewState *view)
 
 static void expect_amiga_dungeon_palette(const char *label)
 {
-    static const uint8_t expected[16][3] = {
-        {  0u,  0u,  0u }, { 24u, 24u, 24u }, { 32u, 32u, 32u },
-        { 24u,  8u,  0u }, {  0u, 48u, 48u }, { 32u, 16u,  0u },
-        {  0u, 32u,  0u }, {  0u, 48u,  0u }, { 60u,  0u,  0u },
-        { 60u, 40u,  0u }, { 48u, 32u, 24u }, { 60u, 60u,  0u },
-        { 16u, 16u, 16u }, { 40u, 40u, 40u }, {  0u,  0u, 60u },
-        { 60u, 60u, 60u }
+    /* The four-bit color registers of G0021. */
+    static const uint8_t registers[16][3] = {
+        {  0u,  0u,  0u }, {  6u,  6u,  6u }, {  8u,  8u,  8u },
+        {  6u,  2u,  0u }, {  0u, 12u, 12u }, {  8u,  4u,  0u },
+        {  0u,  8u,  0u }, {  0u, 12u,  0u }, { 15u,  0u,  0u },
+        { 15u, 10u,  0u }, { 12u,  8u,  6u }, { 15u, 15u,  0u },
+        {  4u,  4u,  4u }, { 10u, 10u, 10u }, {  0u,  0u, 15u },
+        { 15u, 15u, 15u }
     };
+    uint8_t expected[16][3];
     uint8_t palette[256][3];
     uint8_t presented[256][3];
-    int color;
+    int color, part;
     int matches = M11_Render_CopyIndexedPaletteRgb6(palette) &&
                   M11_Render_CopyIndexedPaletteRgb8(presented) ? 1 : 0;
 
+    for (color = 0; color < 16; ++color)
+        for (part = 0; part < 3; ++part)
+            expected[color][part] =
+                (uint8_t)((registers[color][part] * 63u + 7u) / 15u);
     for (color = 0; color < 16 && matches; ++color) {
         if (memcmp(palette[color], expected[color], sizeof(expected[color])) != 0 ||
             ((color != 9 && color != 10) &&
@@ -611,7 +617,7 @@ static void expect_amiga_dungeon_palette(const char *label)
             int channel;
             for (channel = 0; channel < 3; ++channel) {
                 const uint8_t expected_rgb8 =
-                    (uint8_t)((expected[color][channel] >> 2u) * 17u);
+                    (uint8_t)(registers[color][channel] * 17u);
                 if (presented[color][channel] != expected_rgb8 ||
                     ((color != 9 && color != 10) &&
                      presented[color + 16][channel] != expected_rgb8)) {
@@ -624,7 +630,7 @@ static void expect_amiga_dungeon_palette(const char *label)
     /* DATA.C G0021 row 1 color 1 = 0x444; row 5 color 1 = 0x000.
      * Bank 0 is the fixed G0347 UI palette, bank 1 is dungeon row 0. */
     if (matches) {
-        const uint8_t row1[3] = {16u, 16u, 16u};
+        const uint8_t row1[3] = {17u, 17u, 17u};
         const uint8_t row5[3] = {0u, 0u, 0u};
         matches = !memcmp(palette[33], row1, 3) &&
                   !memcmp(palette[97], row5, 3);
@@ -1859,20 +1865,22 @@ static void expect_amiga_f0115_live_group_render(M11_GameViewState *view,
 static void expect_amiga_c005_credits_source_frame(M11_GameViewState *view,
                                                     const char *label)
 {
-    static const uint8_t expected_palette[16][3] = {
-        {  0u,  0u,  0u }, { 48u, 24u,  8u }, { 28u, 16u,  4u },
-        { 40u, 20u,  8u }, { 60u,  0u,  0u }, { 44u,  0u,  0u },
-        {  0u,  0u, 44u }, {  0u,  0u, 60u }, { 20u, 20u, 20u },
-        { 28u, 28u, 28u }, { 44u, 44u, 44u }, { 52u, 52u, 52u },
-        { 32u, 24u, 16u }, { 40u, 32u, 20u }, { 48u, 36u, 24u },
-        { 56u, 40u, 28u }
+    /* The four-bit color registers of G0019. */
+    static const uint8_t registers[16][3] = {
+        {  0u,  0u,  0u }, { 12u,  6u,  2u }, {  7u,  4u,  1u },
+        { 10u,  5u,  2u }, { 15u,  0u,  0u }, { 11u,  0u,  0u },
+        {  0u,  0u, 11u }, {  0u,  0u, 15u }, {  5u,  5u,  5u },
+        {  7u,  7u,  7u }, { 11u, 11u, 11u }, { 13u, 13u, 13u },
+        {  8u,  6u,  4u }, { 10u,  8u,  5u }, { 12u,  9u,  6u },
+        { 14u, 10u,  7u }
     };
+    uint8_t expected_palette[16][3];
     unsigned char framebuffer[320 * 200];
     const M11_AssetSlot *c005;
     uint8_t palette[256][3];
     uint8_t presented[256][3];
     int palette_matches;
-    int color;
+    int color, part;
 
     if (!view) {
         expect_true(0, label);
@@ -1885,6 +1893,10 @@ static void expect_amiga_c005_credits_source_frame(M11_GameViewState *view,
     c005 = M11_AssetLoader_Load(&view->assetLoader, 5u);
     palette_matches = M11_Render_CopyIndexedPaletteRgb6(palette) &&
                       M11_Render_CopyIndexedPaletteRgb8(presented) ? 1 : 0;
+    for (color = 0; color < 16; ++color)
+        for (part = 0; part < 3; ++part)
+            expected_palette[color][part] =
+                (uint8_t)((registers[color][part] * 63u + 7u) / 15u);
     for (color = 0; color < 16 && palette_matches; ++color) {
         if (memcmp(palette[color], expected_palette[color],
                    sizeof(expected_palette[color])) != 0 ||
@@ -1895,7 +1907,7 @@ static void expect_amiga_c005_credits_source_frame(M11_GameViewState *view,
             int channel;
             for (channel = 0; channel < 3; ++channel) {
                 const uint8_t expected_rgb8 = (uint8_t)(
-                    (expected_palette[color][channel] >> 2u) * 17u);
+                    registers[color][channel] * 17u);
                 if (presented[color][channel] != expected_rgb8 ||
                     ((color != 9 && color != 10) &&
                      presented[color + 16][channel] != expected_rgb8)) {

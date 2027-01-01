@@ -46,6 +46,13 @@ int fmtowns_tbios_shim_load_rom_pc34(const uint8_t *font_rom_bytes,
  * Output uses the high byte of each 16-bit row, matching the SJIS API. */
 int fmtowns_tbios_shim_fetch_ank_glyph_pc34(uint8_t code, uint8_t glyph[32]);
 
+/* Where FMT_FNT.ROM keeps its 256 half-width letters (8x16). */
+#define FMTOWNS_FNT_ANK_OFFSET 0x3d800u
+
+/* Byte offset in FMT_FNT.ROM of the 16x16 picture of a Shift-JIS pair. */
+int fmtowns_tbios_shim_glyph_offset_pc34(uint8_t lead, uint8_t trail,
+                                         size_t *offset);
+
 /* Return 1 if a ROM is currently loaded and validated. */
 int fmtowns_tbios_shim_has_rom_pc34(void);
 

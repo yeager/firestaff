@@ -646,12 +646,11 @@ Disk and Hint Oracle modes cannot be combined. The Hint Oracle needs
 R1 `HCSB.HTC`, `HCSB.DAT` and native `MINI.DAT`; those files may be loose or
 inside a supported archive. `--save <MINI.DAT>` is optional and selects an
 explicit native save instead of the verified R1 `MINI.DAT` found in that root.
-CSB F31J's Japanese C06 Utility chooser and native Japanese text paths
-(including inscriptions and some messages) require the user's authorised
-256 KiB `FMT_FNT.ROM`. Set `FIRESTAFF_FMTOWNS_FONT_ROM` to that file before
-launch. Firestaff reads it in place for original glyphs. Without a valid ROM,
-the chooser remains unavailable and affected text cannot be rendered. The
-ROM is never installed into game data or replaced with a system font.
+The Japanese FM Towns CSB draws its letters with the computer's font ROM in
+the original. Firestaff needs no ROM: it uses the public domain Shinonome font
+of the same size, so the shapes differ in detail. To see the original shapes,
+set `FIRESTAFF_FMTOWNS_FONT_ROM` to your own 256 KiB `FMT_FNT.ROM` before
+launch. Firestaff reads it in place and never copies it.
 
 Run the local test suite with:
 

@@ -1,3 +1,34 @@
+## The disk on a champion's page opens the save list
+
+The disk beside ZZZ on a champion's page only closed the page on Amiga and FM
+Towns. On every edition the list had Firestaff's own three choices and no
+Cancel. It now follows LOADSAVE.C F0433 in each program. Atari ST and Amiga have
+SAVE AND PLAY, SAVE AND QUIT, a third button and CANCEL. The originals format a
+floppy with the third button; Firestaff has none and loads the saved game there.
+FM Towns has CANCEL, SAVE and QUIT, and QUIT saves nothing but asks first. The
+message names the drive of the edition (DRIVE A:, DF0: or A:). The side areas
+are hatched while the list is open (F0456), and the champion's page is back
+afterwards (F0457). The Atari ST list was looked at in the original in an
+emulator; Amiga and FM Towns follow the texts in the game's files.
+
+On FM Towns the spell area no longer disappears after saving, sleeping or
+loading. Tests: `csb_v1_m11_quit_guard_pc34` (four editions) and
+`csb_v1_keyboard_commands_pc34_compat`. A scripted player also saved with the
+disk in the real window and went on from the save on Atari ST 2.1, Amiga 3.1 and
+both FM Towns programs. Nobody has played this by hand.
+
+## Japanese CSB needs no font ROM
+
+The Japanese FM Towns program takes its letters from the computer's font ROM.
+Without one, Firestaff left nearly all Japanese text blank: actions, item names,
+messages, scrolls, the sleep and pause texts and the Utility Disk. It now lays
+out a public domain font, Shinonome, in the order of the ROM
+(`fmtowns_free_font_build`, test `fmtowns_free_font`). The shapes differ in
+detail from the computer's. `FIRESTAFF_FMTOWNS_FONT_ROM` still selects a ROM of
+your own. The save list and the question before quitting are in Japanese too,
+with the words of the player's own CHTWJ.EXP
+(`csb_v1_fmtowns_save_dialog_text_open`).
+
 ## The eye describes weapons on the Amiga
 
 Holding a weapon or a torch to the eye showed an

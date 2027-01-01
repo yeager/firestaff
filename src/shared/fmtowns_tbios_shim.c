@@ -91,13 +91,25 @@ int fmtowns_tbios_shim_fetch_ank_glyph_pc34(uint8_t code, uint8_t glyph[32])
 {
     /* FM Towns Font ROM ANK table, 256 consecutive 8x16 glyphs.
      * ScummVM graphics/sjis.cpp FontTowns::loadData seeks to 251904. */
-    size_t offset = 0x3d800u + (size_t)code * 16u;
+    size_t offset = FMTOWNS_FNT_ANK_OFFSET + (size_t)code * 16u;
     size_t row;
     if (!g_rom || !glyph || offset + 16u > g_rom_size) return 0;
     for (row = 0u; row < 16u; ++row) {
         glyph[row * 2u] = g_rom[offset + row];
         glyph[row * 2u + 1u] = 0u;
     }
+    return 1;
+}
+
+int fmtowns_tbios_shim_glyph_offset_pc34(uint8_t lead, uint8_t trail,
+                                         size_t *offset)
+{
+    uint8_t row, col;
+    unsigned int index;
+    if (!offset || !sjis_to_jis(lead, trail, &row, &col)) return 0;
+    index = fnt_rom_code(row, col);
+    if (index >= FMTOWNS_FNT_GLYPH_COUNT) return 0;
+    *offset = (size_t)index * FMTOWNS_FNT_GLYPH_BYTES;
     return 1;
 }
 
@@ -109,14 +121,10 @@ static fmtowns_bios_status_t shim_fetch_sjis(
     if (!g_rom) return FMTOWNS_BIOS_HOST_UNBOUND;
     if (!out || cap == 0) return FMTOWNS_BIOS_HOST_BAD_ARGS;
 
-    uint8_t row, col;
-    if (!sjis_to_jis(lead, trail, &row, &col)) return FMTOWNS_BIOS_HOST_FAILED;
-    if (cap < FMTOWNS_FNT_GLYPH_BYTES) return FMTOWNS_BIOS_HOST_BAD_ARGS;
-    unsigned int idx = fnt_rom_code(row, col);
-    size_t src = (size_t)idx * FMTOWNS_FNT_GLYPH_BYTES;
-    if (idx >= FMTOWNS_FNT_GLYPH_COUNT ||
-        src + FMTOWNS_FNT_GLYPH_BYTES > g_rom_size)
+    size_t src;
+    if (!fmtowns_tbios_shim_glyph_offset_pc34(lead, trail, &src))
         return FMTOWNS_BIOS_HOST_FAILED;
+    if (cap < FMTOWNS_FNT_GLYPH_BYTES) return FMTOWNS_BIOS_HOST_BAD_ARGS;
     memcpy(out, g_rom + src, FMTOWNS_FNT_GLYPH_BYTES);
     if (n)  *n  = FMTOWNS_FNT_GLYPH_BYTES;
     if (gw) *gw = 16u;
