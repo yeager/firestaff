@@ -333,6 +333,68 @@ int main(int argc, char **argv)
         printf("F31%s Thieves' Eye: %d pixels open, %d follow the square behind\n",
             argv[4],inside,seen);
     }
+    /* F0111 cuts C16 into the door bitmap before it draws the panel. The hole
+     * stays in the door and goes up with it, or to both sides of a split door. */
+    {
+        static const int step_x[4]={0,1,0,-1}, step_y[4]={-1,0,1,0};
+        static uint8_t eye[sizeof(plain)];
+        const int home_dir=runtime->party_dir;
+        CSB_V1_DungeonData real={0};
+        const float half=(float)W/2, unit=(float)H/136;
+        int kinds=0;
+        if (csb_v1_dungeon_load_from_file(&real,argv[1]) ||
+            csb_v1_dungeon_initialize_new_game_sft_pc34(&real) ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&real)) FAIL();
+        runtime->dungeon_handle=&real;
+        for (int l=0;l<real.level_count && kinds!=3;++l)
+        for (int s=0;s<real.level_widths[l]*real.level_heights[l] && kinds!=3;++s) {
+            const int height=real.level_heights[l], width=real.level_widths[l];
+            const int door_x=s/height, door_y=s%height, at=real.level_offsets[l]+s;
+            const uint8_t raw=real.raw_data[at];
+            /* Bit 3 is set when the door runs across the way north. */
+            const int dir=raw&8 ? 0 : 3;
+            const int from_x=door_x-step_x[dir], from_y=door_y-step_y[dir];
+            int cut[5]={0}, rows[5]={0}, wide[5]={0};
+            if (raw>>5!=4 || from_x<0 || from_y<0 || from_x>=width || from_y>=height ||
+                real.raw_data[real.level_offsets[l]+from_x*height+from_y]>>5!=1) continue;
+            runtime->current_level=l; runtime->party_x=from_x; runtime->party_y=from_y; runtime->party_dir=dir;
+            for (int state=1;state<=4;++state) {
+                int eye_quads, first=W, last=0;
+                double sum=0;
+                real.raw_data[at]=(uint8_t)((raw&~7)|state);
+                if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                        projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+                runtime->party_state.Event73CountThievesEye=1;
+                if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                        projection,eye,sizeof(eye),W*4,&eye_quads) || eye_quads!=quads) FAIL();
+                runtime->party_state.Event73CountThievesEye=0;
+                for (int i=0;i<W*H;++i) if (memcmp(eye+4*i,plain+4*i,3)) {
+                    const int px=i%W, py=i/W;
+                    /* The opening is 96x88 pixels from (64,17). */
+                    if (px<(int)(half-50*unit) || px>(int)(half+50*unit) ||
+                        py<(int)(15*unit) || py>(int)(107*unit)) FAIL();
+                    ++cut[state]; sum+=py;
+                    if (px<first) first=px;
+                    if (px>last) last=px;
+                }
+                rows[state]=cut[state] ? (int)(sum/cut[state]) : 0;
+                wide[state]=last-first;
+            }
+            real.raw_data[at]=raw;
+            printf("F31%s Thieves' Eye in the door at %d,%d,%d: %d %d %d %d pixels, rows %d %d %d %d, width %d to %d\n",
+                argv[4],l,door_x,door_y,cut[1],cut[2],cut[3],cut[4],rows[1],rows[2],rows[3],rows[4],
+                wide[4],wide[3]);
+            if (cut[4]<1000 || cut[3]<300 || !cut[2] || cut[1]>=cut[4]) FAIL();
+            /* A rising door lifts the hole, a split one pulls it apart. */
+            if (rows[3]<rows[4]-4) kinds|=1;
+            else if (wide[3]>wide[4]+4) kinds|=2;
+            else FAIL();
+        }
+        if (!kinds) FAIL();
+        csb_v1_dungeon_free(&real);
+        runtime->dungeon_handle=&dungeon; runtime->current_level=level;
+        runtime->party_x=x; runtime->party_y=y; runtime->party_dir=home_dir;
+    }
     /* F0172 skips random F0171 decoration on closed fake walls. Explicit
      * C03 still selects the ornament on the matching face. */
     /* Bit 1 would allow the selected random ordinary-wall ornament. */

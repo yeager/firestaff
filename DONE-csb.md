@@ -1,3 +1,16 @@
+## Thieves' Eye in moving doors and behind clouds in CSB Modern
+
+F0111 cuts C16 into the door bitmap before it draws the panel, so the hole goes
+up with a rising door and parts with a split one. `open_door_holes` now takes
+the hole's place from the door panel in the 3D scene, for states 1 to 4. The
+tunnel and its glow in a wall are drawn in the scene itself (`draw_hole_rim`),
+so clouds, thrown spells and creatures in front of the wall now cover them.
+Looked at on FM Towns, Atari ST 2.1 and Amiga 3.1 with six doors in all four
+states, among them a split and a lightning door, and with a poison cloud, a
+fireball and a spell in flight on the party's square. Software OpenGL only.
+`csb_v22_wide_wall_viewport_gl_original` follows the hole in two rising doors.
+The split door has no test of its own.
+
 ## The event that Atari ST and Amiga add when a level is loaded
 
 F0003 puts an empty event (C22, once a copy check) in the timeline when the

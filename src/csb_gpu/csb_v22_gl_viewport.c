@@ -7396,7 +7396,8 @@ static int eye_mask_build(CSB_V22_GLViewportState *state, const CSB_V1_BootProfi
 }
 
 /* The game as it would be with an open square ahead: F0124 draws the hole in
- * a wall (element 0, or a closed false wall), F0111 the one in a closed door.
+ * a wall (element 0, or a closed false wall), F0111 the one in a door that is
+ * closed or moving.
  * Returns 0 when there is no hole, 1 for a wall and 2 for a door. */
 static int eye_scene(CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
                      const CSB_V1_RuntimeProfile *runtime)
@@ -7413,7 +7414,7 @@ static int eye_scene(CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *p
     if (square < 0 || square >= d->raw_size) return 0;
     raw = d->raw_data[square];
     door = (raw >> 5) == 4;
-    if (door ? (raw & 7) != 4 : (raw >> 5) != 0 && ((raw >> 5) != 6 || (raw & 4))) return 0;
+    if (door ? (raw & 7) < 1 || (raw & 7) > 4 : (raw >> 5) != 0 && ((raw >> 5) != 6 || (raw & 4))) return 0;
     if (!state->eye_profile && !(state->eye_profile = malloc(sizeof(*state->eye_profile)))) return 0;
     if (state->eye_raw_size < (size_t)d->raw_size) {
         uint8_t *grown = realloc(state->eye_dungeon.raw_data, (size_t)d->raw_size);
@@ -7463,6 +7464,53 @@ static int eye_scene(CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *p
     return 1;
 }
 
+/* DUNVIEW.C F0111 cuts C16 into the 96x88 door bitmap, in the middle, before
+ * it draws the panel. So the hole goes with the panel while the door moves,
+ * and a split door takes half of it to each side. */
+static int open_door_holes(CSB_V22_GLViewportState *state, const float view_projection[16],
+                           int width, int height)
+{
+    const CSB_V22_WideScene *scene = state->wide_scene;
+    const float mask[4] = {(float)(48 - width / 2) / 96.0f, (float)(44 - height / 2) / 88.0f,
+        (float)(48 - width / 2 + width) / 96.0f, (float)(44 - height / 2 + height) / 88.0f};
+    for (int n = 0; n < scene->mesh.quad_count; ++n) {
+        const CSB_V22_MeshQuad *quad = &scene->mesh.quads[n];
+        /* Corners 0 to 3 run bottom left, bottom right, top right, top left. */
+        const CSB_V22_MeshVertex *c = quad->vertices;
+        const CSB_V22_WideCell *cell;
+        float box[4], cut[4];
+        int seen = 1;
+        if (quad->surface != CSB_V22_MESH_DOOR || quad->door_shadow_skip == 2 ||
+            quad->normal[2] < 0.5f || quad->source_square < 0 ||
+            quad->source_square >= scene->cells.count) continue;
+        cell = &scene->cells.cells[quad->source_square];
+        if (cell->depth != 1 || cell->lateral || c[0].u == c[1].u || c[0].v == c[3].v) continue;
+        for (int k = 0; k < 2; ++k) {
+            /* Across, then down. The bitmap may be mirrored. */
+            const float from = k ? 1.0f - c[3].v : c[0].u, to = k ? 1.0f - c[0].v : c[1].u;
+            const float start = k ? c[3].y : c[0].x, end = k ? c[0].y : c[1].x;
+            float a = (mask[k] - from) / (to - from), b = (mask[2 + k] - from) / (to - from);
+            if (a > b) { const float swap = a; a = b; b = swap; }
+            a = fmaxf(a, 0.0f); b = fminf(b, 1.0f);
+            if (!k) {
+                /* The halves of a split door go in behind the frame, which
+                 * is as wide as the closed door. */
+                const float half = 0.5f * fabsf((end - start) / (to - from));
+                const float one = (-half - start) / (end - start), two = (half - start) / (end - start);
+                a = fmaxf(a, one); b = fminf(b, two);
+            }
+            if (b - a < 0.002f) { seen = 0; break; }
+            box[k] = start + (end - start) * a; box[2 + k] = start + (end - start) * b;
+            cut[k] = (from + (to - from) * a - mask[k]) / (mask[2 + k] - mask[k]);
+            cut[2 + k] = (from + (to - from) * b - mask[k]) / (mask[2 + k] - mask[k]);
+        }
+        if (seen && !csb_v22_gl_renderer_open_hole(&state->renderer, state->eye_mask[1],
+                state->eye_width[1], state->eye_height[1], state->eye_mask_id[1],
+                view_projection, box, cut, c[0].z)) return 0;
+    }
+    return 1;
+}
+
 static int draw_wide_contents_internal(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
@@ -7493,38 +7541,34 @@ static int draw_wide_contents_internal(
     }
     if (!eye) return draw_wide_once(viewport, profile, runtime, active_palette_rgb6,
         view_projection, output_rgba, output_size, output_stride, out_quads, texture);
-    state->eye_open = eye == 1;
     {
-        const int drawn = draw_wide_once(viewport, profile, runtime, active_palette_rgb6,
+        /* The front wall ahead is 160x111 pixels from (32,9) and one square
+         * wide, half a square ahead of the party. */
+        static const float whole[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+        const int door = eye - 1;
+        const int w = state->eye_width[door] / EYE_SCALE, h = state->eye_height[door] / EYE_SCALE;
+        const float box[4] = {(float)(EYE_WALL_X - 32) / 160.0f - 0.5f,
+            1.0f - (float)(EYE_WALL_Y - 9) / 111.0f,
+            (float)(EYE_WALL_X + w - 32) / 160.0f - 0.5f,
+            1.0f - (float)(EYE_WALL_Y + h - 9) / 111.0f};
+        int drawn;
+        if (!door) {
+            /* The glow has the active color 4, and dims with the light. */
+            const float glow[3] = {(float)active_palette_rgb6[4][0] / 63.0f,
+                (float)active_palette_rgb6[4][1] / 63.0f, (float)active_palette_rgb6[4][2] / 63.0f};
+            if (!csb_v22_gl_renderer_set_hole_rim(&state->renderer, state->eye_mask[0],
+                    state->eye_width[0], state->eye_height[0], state->eye_mask_id[0],
+                    glow, box, -0.5f)) return 0;
+        }
+        state->eye_open = !door;
+        drawn = draw_wide_once(viewport, profile, runtime, active_palette_rgb6,
             view_projection, NULL, 0, 0, out_quads, texture ? texture : &seen);
         state->eye_open = 0;
         if (!drawn) return 0;
-    }
-    {
-        /* The front wall ahead is 160x111 pixels from (32,9) and one square
-         * wide, half a square ahead of the party. The door panel starts at
-         * C3790 (64,17) and has the mask in its middle. */
-        const int door = eye - 1;
-        const int w = state->eye_width[door] / EYE_SCALE, h = state->eye_height[door] / EYE_SCALE;
-        int x = EYE_WALL_X, y = EYE_WALL_Y;
-        /* The glow has the active color 4, and dims with the light. */
-        const float glow[3] = {(float)active_palette_rgb6[4][0] / 63.0f,
-            (float)active_palette_rgb6[4][1] / 63.0f, (float)active_palette_rgb6[4][2] / 63.0f};
-        float box[4];
-        if (door) {
-            x = 64; y = 17;
-            if (csb_v22_scene_layout(profile))
-                (void)csb_v22_wide_door_d1_panel_origin(csb_v22_scene_layout(profile),
-                    csb_v22_scene_layout_size(profile), &x, &y);
-            x += (96 - w) / 2; y += (88 - h) / 2;
-        }
-        box[0] = (float)(x - 32) / 160.0f - 0.5f;
-        box[1] = 1.0f - (float)(y - 9) / 111.0f;
-        box[2] = (float)(x + w - 32) / 160.0f - 0.5f;
-        box[3] = 1.0f - (float)(y + h - 9) / 111.0f;
-        if (!csb_v22_gl_renderer_open_hole(&state->renderer, state->eye_mask[door],
-                state->eye_width[door], state->eye_height[door], state->eye_mask_id[door],
-                glow, view_projection, box, -0.5f)) return 0;
+        if (door ? !open_door_holes(state, view_projection, w, h) :
+            !csb_v22_gl_renderer_open_hole(&state->renderer, state->eye_mask[0],
+                state->eye_width[0], state->eye_height[0], state->eye_mask_id[0],
+                view_projection, box, whole, -0.5f)) return 0;
     }
     return texture || csb_v22_gl_renderer_read_display(&state->renderer, output_rgba,
                                                        output_size, output_stride);

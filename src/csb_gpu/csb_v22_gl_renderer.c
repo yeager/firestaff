@@ -196,8 +196,10 @@ typedef struct CSB_V22_GLState {
     GLuint temporal_fbo, temporal_color[2], history_depth;
     GLuint display_fbo, display_color, bloom_fbo, bloom_color;
     /* The view behind a wall that Thieves' Eye opens, and its mask. */
-    GLuint behind_color, behind_used, hole_mask, hole_program;
+    GLuint behind_color, behind_used, hole_mask, hole_program, rim_program;
     uint64_t hole_mask_id;
+    int rim_set; /* The wall ahead gets the inside of the tunnel. */
+    float rim_box[4], rim_plane, rim_glow[3];
     int behind_hdr;
     GLuint bloom_resolve_fbo, bloom_resolve_color, contact_fbo, contact_color;
     GLuint focus_program, focus_fbo, focus_color;
@@ -1747,6 +1749,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->behind_color) glDeleteTextures(1, &state->behind_color);
     if (state->hole_mask) glDeleteTextures(1, &state->hole_mask);
     if (state->hole_program) glDeleteProgram(state->hole_program);
+    if (state->rim_program) glDeleteProgram(state->rim_program);
     if (state->bloom_color) glDeleteTextures(1, &state->bloom_color);
     if (state->bloom_resolve_color) glDeleteTextures(1, &state->bloom_resolve_color);
     if (state->contact_color) glDeleteTextures(1, &state->contact_color);
@@ -3034,38 +3037,146 @@ int csb_v22_gl_renderer_end_behind(CSB_V22_GLRenderer *renderer)
     return attach_display(state, display_texture(state));
 }
 
-static const char hole_vertex_source[] =
-    "#version 330 core\n"
-    "uniform mat4 view_projection;uniform vec4 hole_box;uniform float hole_plane;out vec2 hole_uv;\n"
-    /* The display framebuffer holds the top row first. */
-    "void main(){hole_uv=vec2(gl_VertexID&1,gl_VertexID>>1);"
-    "gl_Position=view_projection*vec4(mix(hole_box.x,hole_box.z,hole_uv.x),"
-    "mix(hole_box.y,hole_box.w,hole_uv.y),hole_plane,1.0);"
+#define HOLE_QUAD(more) \
+    "#version 330 core\n" more \
+    "uniform mat4 view_projection;uniform vec4 hole_box,hole_cut;uniform float hole_plane;out vec2 hole_uv;\n" \
+    "void main(){vec2 at=vec2(gl_VertexID&1,gl_VertexID>>1);hole_uv=mix(hole_cut.xy,hole_cut.zw,at);" \
+    "gl_Position=view_projection*vec4(mix(hole_box.xy,hole_box.zw,at),hole_plane,1.0);"
+/* The display framebuffer holds the top row first. */
+static const char hole_vertex_source[] = HOLE_QUAD("")
     "gl_Position.y=-gl_Position.y;gl_Position.z=0.0;}\n";
 static const char hole_fragment_source[] =
     "#version 330 core\n"
-    "uniform sampler2D behind,hole_mask;uniform vec3 glow;in vec2 hole_uv;out vec4 color;\n"
+    "uniform sampler2D behind,hole_mask;in vec2 hole_uv;out vec4 color;\n"
+    "void main(){float open=texture(hole_mask,hole_uv).r;"
+    "color=vec4(texelFetch(behind,ivec2(gl_FragCoord.xy),0).rgb*open,1.0-open);}\n";
+/* The tunnel lies in the wall, under whatever is in front of the wall. Its
+ * depth is taken a little nearer the viewer than the rough stone. The scene
+ * is linear and the mask is not. */
+static const char rim_vertex_source[] = HOLE_QUAD("uniform vec2 jitter_ndc;")
+    "vec4 front=view_projection*vec4(0.0,0.5,hole_plane+0.05,1.0);"
+    "gl_Position.z=front.z/front.w*gl_Position.w;"
+    "gl_Position.xy+=jitter_ndc*gl_Position.w;}\n";
+static const char rim_fragment_source[] =
+    "#version 330 core\n"
+    "uniform sampler2D hole_mask;uniform vec3 glow;in vec2 hole_uv;"
+    "layout(location=0) out vec4 color;layout(location=1) out vec4 motion;\n"
     "void main(){vec3 mask=texture(hole_mask,hole_uv).rgb;"
-    "color=vec4(texelFetch(behind,ivec2(gl_FragCoord.xy),0).rgb*mask.r+glow*(0.55*mask.b*(1.0-mask.r)),(1.0-mask.r)*mask.g);}\n";
+    "float ring=mask.b*(1.0-mask.r);"
+    "color=vec4(0.5*ring*pow(glow,vec3(2.2)),pow(mask.g,1.5)*(1.0-0.5*ring));"
+    "motion=vec4(0.0,0.0,0.0,1.0);}\n";
+
+static void upload_hole_mask(CSB_V22_GLState *state, const uint8_t *mask_rgba,
+                             int mask_width, int mask_height, uint64_t mask_id)
+{
+    GLint unpack, row_length, skip_rows, skip_pixels, alignment;
+    if (state->hole_mask_id == mask_id) return;
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &row_length);
+    glGetIntegerv(GL_UNPACK_SKIP_ROWS, &skip_rows);
+    glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &skip_pixels);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+    if (!state->hole_mask) glGenTextures(1, &state->hole_mask);
+    upload_texture(state->hole_mask, GL_RGBA8, mask_width, mask_height,
+                   GL_RGBA, GL_UNSIGNED_BYTE, mask_rgba, GL_LINEAR, GL_CLAMP_TO_EDGE);
+    state->hole_mask_id = mask_id;
+    glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, row_length);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, skip_rows);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, skip_pixels);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack);
+}
+
+static void hole_quad(GLuint program, const float view_projection[16],
+                      const float box[4], const float cut[4], float plane)
+{
+    glUniformMatrix4fv(glGetUniformLocation(program, "view_projection"),
+                       1, GL_FALSE, view_projection);
+    glUniform4fv(glGetUniformLocation(program, "hole_box"), 1, box);
+    glUniform4fv(glGetUniformLocation(program, "hole_cut"), 1, cut);
+    glUniform1f(glGetUniformLocation(program, "hole_plane"), plane);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+int csb_v22_gl_renderer_set_hole_rim(CSB_V22_GLRenderer *renderer,
+    const uint8_t *mask_rgba, int mask_width, int mask_height, uint64_t mask_id,
+    const float glow[3], const float box[4], float plane)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    CSB_V22_GLHostBindings host;
+    if (!state || !mask_rgba || mask_width <= 0 || mask_height <= 0 || !mask_id ||
+        !glow || !box) return 0;
+    capture_host_bindings(&host);
+    if (!state->rim_program)
+        state->rim_program = link_program(rim_vertex_source, rim_fragment_source);
+    if (state->rim_program) {
+        glActiveTexture(GL_TEXTURE0);
+        upload_hole_mask(state, mask_rgba, mask_width, mask_height, mask_id);
+    }
+    restore_host_bindings(&host);
+    if (!state->rim_program || glGetError() != GL_NO_ERROR) return 0;
+    memcpy(state->rim_box, box, sizeof(state->rim_box));
+    memcpy(state->rim_glow, glow, sizeof(state->rim_glow));
+    state->rim_plane = plane;
+    state->rim_set = 1;
+    return 1;
+}
+
+/* Inside the scene pass, after the solid things and before the clouds. */
+static void draw_hole_rim(CSB_V22_GLState *state, const float view_projection[16],
+                          const float jitter[2])
+{
+    static const float whole[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    GLint blend[4], texture, sampler;
+    glGetIntegerv(GL_BLEND_SRC_RGB, &blend[0]);
+    glGetIntegerv(GL_BLEND_DST_RGB, &blend[1]);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &blend[2]);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &blend[3]);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+    glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
+    glBindSampler(0, 0);
+    glBindTexture(GL_TEXTURE_2D, state->hole_mask);
+    glEnable(GL_BLEND);
+    glBlendFuncSeparate(GL_ONE, GL_SRC_ALPHA, GL_ZERO, GL_ONE);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_CULL_FACE);
+    glUseProgram(state->rim_program);
+    glUniform1i(glGetUniformLocation(state->rim_program, "hole_mask"), 0);
+    glUniform2fv(glGetUniformLocation(state->rim_program, "jitter_ndc"), 1, jitter);
+    glUniform3fv(glGetUniformLocation(state->rim_program, "glow"), 1, state->rim_glow);
+    hole_quad(state->rim_program, view_projection, state->rim_box, whole, state->rim_plane);
+    glEnable(GL_CULL_FACE);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glBlendFuncSeparate((GLenum)blend[0], (GLenum)blend[1], (GLenum)blend[2], (GLenum)blend[3]);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)texture);
+    glBindSampler(0, (GLuint)sampler);
+    glUseProgram(state->scene_program);
+}
 
 /* F0124 C00 then brings that view back over the finished wall, inside C041.
- * mask holds the opening in red, the shade of the wall's inside in green and
- * the glow around it in blue, top row first. box is left, top, right and bottom on the wall plane. */
+ * mask holds the opening in red, top row first. box is left, top, right and
+ * bottom on the wall plane, and cut the part of the mask that lies there. */
 int csb_v22_gl_renderer_open_hole(CSB_V22_GLRenderer *renderer,
     const uint8_t *mask_rgba, int mask_width, int mask_height, uint64_t mask_id,
-    const float glow[3], const float view_projection[16], const float box[4], float plane)
+    const float view_projection[16], const float box[4], const float cut[4], float plane)
 {
     static const GLenum caps[] = {GL_SCISSOR_TEST, GL_DEPTH_TEST, GL_CULL_FACE,
         GL_STENCIL_TEST, GL_RASTERIZER_DISCARD, GL_FRAMEBUFFER_SRGB, GL_BLEND};
     enum { CAPS = (int)(sizeof(caps) / sizeof(caps[0])) };
     CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
     CSB_V22_GLHostBindings host;
-    GLint draw_fbo, read_fbo, viewport[4], blend[4], unpack, row_length, skip_rows,
-        skip_pixels, alignment;
+    GLint draw_fbo, read_fbo, viewport[4], blend[4];
     GLboolean color_mask[4], enabled[CAPS];
     int ok;
     if (!state || !state->behind_color || state->behind_used || !mask_rgba ||
-        mask_width <= 0 || mask_height <= 0 || !mask_id || !glow || !view_projection || !box) return 0;
+        mask_width <= 0 || mask_height <= 0 || !mask_id || !view_projection || !box || !cut) return 0;
     if (!state->hole_program &&
         !(state->hole_program = link_program(hole_vertex_source, hole_fragment_source)))
         return 0;
@@ -3084,27 +3195,7 @@ int csb_v22_gl_renderer_open_hole(CSB_V22_GLRenderer *renderer,
     }
     glActiveTexture(GL_TEXTURE1);
     glBindSampler(1, 0);
-    if (state->hole_mask_id != mask_id) {
-        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
-        glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
-        glGetIntegerv(GL_UNPACK_ROW_LENGTH, &row_length);
-        glGetIntegerv(GL_UNPACK_SKIP_ROWS, &skip_rows);
-        glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &skip_pixels);
-        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-        glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
-        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
-        if (!state->hole_mask) glGenTextures(1, &state->hole_mask);
-        upload_texture(state->hole_mask, GL_RGBA8, mask_width, mask_height,
-                       GL_RGBA, GL_UNSIGNED_BYTE, mask_rgba, GL_LINEAR, GL_CLAMP_TO_EDGE);
-        state->hole_mask_id = mask_id;
-        glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
-        glPixelStorei(GL_UNPACK_ROW_LENGTH, row_length);
-        glPixelStorei(GL_UNPACK_SKIP_ROWS, skip_rows);
-        glPixelStorei(GL_UNPACK_SKIP_PIXELS, skip_pixels);
-        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack);
-    }
+    upload_hole_mask(state, mask_rgba, mask_width, mask_height, mask_id);
     glBindTexture(GL_TEXTURE_2D, state->hole_mask);
     glActiveTexture(GL_TEXTURE0);
     glBindSampler(0, 0);
@@ -3118,12 +3209,7 @@ int csb_v22_gl_renderer_open_hole(CSB_V22_GLRenderer *renderer,
     glUseProgram(state->hole_program);
     glUniform1i(glGetUniformLocation(state->hole_program, "behind"), 0);
     glUniform1i(glGetUniformLocation(state->hole_program, "hole_mask"), 1);
-    glUniformMatrix4fv(glGetUniformLocation(state->hole_program, "view_projection"),
-                       1, GL_FALSE, view_projection);
-    glUniform3fv(glGetUniformLocation(state->hole_program, "glow"), 1, glow);
-    glUniform4fv(glGetUniformLocation(state->hole_program, "hole_box"), 1, box);
-    glUniform1f(glGetUniformLocation(state->hole_program, "hole_plane"), plane);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    hole_quad(state->hole_program, view_projection, box, cut, plane);
     ok = glGetError() == GL_NO_ERROR;
     for (int i = 0; i < CAPS; ++i)
         if (enabled[i]) glEnable(caps[i]); else glDisable(caps[i]);
@@ -5315,6 +5401,7 @@ static int draw_internal(
             glBlendFuncSeparate((GLenum)src_rgb,(GLenum)dst_rgb,(GLenum)src_a,(GLenum)dst_a);
         }
     }
+    if (!planar_pass && state->rim_set) draw_hole_rim(state, view_projection, jitter);
     if (!planar_pass && state->volume_count &&
         (state->volume_programs[0] ||
          csb_v22_gl_volume_programs(state->volume_programs))) {
@@ -5339,6 +5426,7 @@ static int draw_internal(
     }
     } /* mirrored and normal scene passes */
     state->volume_count = 0;
+    state->rim_set = 0;
     if (state->temporal_aa && !seed_history) {
         glBindFramebuffer(GL_FRAMEBUFFER, state->temporal_fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
