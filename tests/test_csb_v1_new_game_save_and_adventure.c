@@ -301,6 +301,7 @@ static int original(const char *platform, const char *media, const char *root)
     M11_GameLaunchSpec spec;
     char save[1024];
     FILE *file = fopen(media, "rb");
+    uint32_t seed;
     int i, x, y, direction;
     if (!file) return 77;
     fclose(file);
@@ -323,7 +324,18 @@ static int original(const char *platform, const char *media, const char *root)
     click(250, 50);
     idle(600);
     play(20);
-    for (i = 0; i < 8; ++i) key(M12_MENU_INPUT_UP);
+    /* MOVESENS.C F0266 calls F0228 for a step, champions or not. */
+    seed = runtime()->csbwin_random_seed;
+    play(4);
+    CHECK(runtime()->csbwin_random_seed == seed,
+          "a party that stands still uses no random number");
+    y = runtime()->party_y;
+    key(M12_MENU_INPUT_UP);
+    CHECK(runtime()->party_y != y &&
+              runtime()->csbwin_random_seed ==
+                  (uint32_t)(seed * 0xBB40E62Du + 11u),
+          "a step without champions uses one random number");
+    for (i = 1; i < 8; ++i) key(M12_MENU_INPUT_UP);
     key(M12_MENU_INPUT_STRAFE_LEFT);
     key(M12_MENU_INPUT_TURN_RIGHT);
     key(M12_MENU_INPUT_TURN_RIGHT);
@@ -350,9 +362,14 @@ static int original(const char *platform, const char *media, const char *root)
     CHECK((csb_v1_dungeon_get_raw_square(
                runtime()->dungeon_handle, 0, 1, 14) & 7) == 0,
           "the prison door starts open");
-    click(112, 82);
+    /* DUNVIEW.C F0107 gives the click the rectangle of the whole mirror,
+     * 80..143 by 62..104 (Amiga 88..135), not only the portrait in it. */
+    click(76, 82);
+    CHECK(runtime()->party_state.ChampionCount == 1,
+          "the wall beside the mirror is not the mirror");
+    click(90, 82);
     CHECK(runtime()->party_state.ChampionCount == 2,
-          "the second mirror opens");
+          "the frame of the second mirror opens it");
     click(130, 130);
     play(20);
     CHECK((csb_v1_dungeon_get_raw_square(

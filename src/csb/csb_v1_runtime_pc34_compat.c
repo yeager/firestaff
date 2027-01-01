@@ -47896,8 +47896,8 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
      * F0266 then scans only the source, without its F0228 draw. */
     const int leaving = nx < 0;
 
-    if (!profile || !profile->party_state_valid ||
-        !profile->csbwin_random_seed_valid || !(d = profile->dungeon_handle))
+    if (!profile || !profile->csbwin_random_seed_valid ||
+        !(d = profile->dungeon_handle))
         return;
     x = profile->party_x; y = profile->party_y; level = profile->current_level;
     if (leaving) { nx = x; ny = y; }
@@ -47912,6 +47912,7 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
     }
     /* F0266 calls F0228 (one draw) for a step to the next square. */
     if (!same_square) (void)csb_v1_runtime_main_random16(profile);
+    if (!profile->party_state_valid) return; /* no champion yet */
     if (!leaving) {
         int a = csb_v1_dungeon_get_raw_square(d, level, x, y);
         int b = csb_v1_dungeon_get_raw_square(d, level, nx, ny);

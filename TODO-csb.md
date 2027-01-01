@@ -237,9 +237,14 @@ dungeon has no native scroll. Full interactive visual parity remains open.
 
 The screen, the random numbers, the sounds and the whole dungeon have been
 compared after every tick of about 1,300 random rounds with ST 2.1, see
-`docs/parity/ORIGINAL_EMULATOR_COMPARISON.md` and `DONE-csb.md`. Left: other
-name and title lengths in the Reincarnate form, and a real keyboard, mouse and
-loudspeaker.
+`docs/parity/ORIGINAL_EMULATOR_COMPARISON.md` and `DONE-csb.md`. Left: a real
+keyboard, mouse and loudspeaker.
+
+Known and left as it is: the original keeps one shrunken picture for the left
+and the right side wall (F0491, G0190). A mirror two squares away is 10 pixels
+wide on the left and 11 on the right (G0205, set 5), so the side seen second
+shows the first one's picture, one column narrower or squeezed. Firestaff
+draws each side with its own width.
 
 ## CSB Amiga interactive presentation verification
 

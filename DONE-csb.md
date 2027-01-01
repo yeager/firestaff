@@ -26336,3 +26336,22 @@ party next to the altar: a champion dies, the bones are put in by clicks, and
 the whole dungeon, the events, the sounds and the pictures stay alike to the
 end of each round. The views from a distance follow the source and a test only.
 Test: `test_csb_v1_viewport_phase3_rendering` (`explosion.rebirth.side`).
+
+## The prison of a new game on the Atari ST
+
+Walking the prison without champions and taking champions from the mirrors,
+with names and titles of random lengths, was compared with ST 2.1 in Hatari
+after every tick: champions, party, random numbers, sounds and the screen.
+Two faults were found.
+
+F0266 draws a random number (F0228) for every step to another square, also
+while the party has no champion. Firestaff skipped it, so the numbers after the
+first champion were other ones (`csb_v1_runtime_party_crossing_projectile_f0266`).
+
+F0107 gives the click on a wall ornament the rectangle of the whole ornament.
+Firestaff took a click on a mirror only inside the portrait; the frame around
+it now works too, on the Atari ST, the Amiga and FM Towns
+(`m11_front_mirror_hit_test`).
+
+The clicks came from a script. Test:
+`csb_v1_new_game_save_and_adventure_st_real` and `_amiga_real`.

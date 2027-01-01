@@ -4582,7 +4582,9 @@ static void expect_atari_first_mirror_from_fresh_start(
                 "authentic Atari input reaches retail C127 ordinal 4 from the new-game spawn");
     /* ReDMCSB BASE.C:975-986 copies the Atari viewport to (0,33).
      * The C127 portrait at viewport (96,35), size 32x29, therefore
-     * has screen center (112,82). C160 uses screen coordinates. */
+     * has screen center (112,82). C160 uses screen coordinates.
+     * F0107 sets the click box C05 when it draws the mirror. */
+    (void)M11_GameView_AdvanceIdleTick(view);
     expect_true(M11_GameView_HandlePointerButton(
                     view, 112, 82, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW && view->candidateMirrorPanelActive &&
@@ -4658,6 +4660,7 @@ static void expect_atari_first_mirror_from_fresh_start(
                         (view->world.party.direction & 3) == 1 &&
                         M11_GameView_GetFrontMirrorOrdinal(view) == 5,
                     "Atari corridor reaches the second retail C127 mirror");
+        (void)M11_GameView_AdvanceIdleTick(view); /* F0107 draws it */
         expect_true(M11_GameView_HandlePointerButton(
                         view, 112, 82, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                         M11_GAME_INPUT_REDRAW &&

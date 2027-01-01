@@ -72035,17 +72035,37 @@ static int m11_front_mirror_hit_test(const M11_GameViewState* state,
 {
     M11_ViewportCell frontCell;
     DM1_V1_ChampionMirrorRenderReceiptPc34 receipt;
+    int inside;
 
     if (outMirrorOrdinal) *outMirrorOrdinal = -1;
     if (!state || !outMirrorOrdinal || !m11_get_front_cell(state, &frontCell) ||
         !m11_build_dm1_front_champion_portrait_receipt(&frontCell, &receipt) ||
         !receipt.valid || !receipt.drawChampionPortrait ||
         !m11_front_mirror_host_material_ready(state) || receipt.width <= 0 ||
-        receipt.height <= 0 || viewportX < receipt.dstX ||
-        viewportX >= receipt.dstX + receipt.width || viewportY < receipt.dstY ||
-        viewportY >= receipt.dstY + receipt.height) {
+        receipt.height <= 0) {
         return 0;
     }
+    inside = viewportX >= receipt.dstX &&
+        viewportX < receipt.dstX + receipt.width && viewportY >= receipt.dstY &&
+        viewportY < receipt.dstY + receipt.height;
+    /* DUNVIEW.C F0107 gives C05 the rectangle of the whole wall ornament, so
+     * in CSB the frame around the portrait takes the click as well. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            if (m11_csb_atari_frame_click_owned(state))
+                inside = m11_csb_atari_c05_contains(state, viewportX, viewportY);
+        } else if (m11_csb_is_fmtowns_profile(profile) ||
+                   m11_csb_is_amiga_profile(profile)) {
+            const int hit = csb_v1_media720_wall_ornament_hit(
+                &s_m11_csb_fmtowns_fountain, state, &profile->runtime,
+                viewportX, viewportY);
+            if (hit) inside = hit > 0;
+        }
+    }
+    if (!inside) return 0;
     *outMirrorOrdinal = receipt.renderIndex;
     return 1;
 }
