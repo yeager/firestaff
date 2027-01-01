@@ -919,6 +919,157 @@ static void ease_act(uint16_t object, CreatureAct *act)
     *act = acts[at].now;
 }
 
+/* DM2 moves creatures and missiles by jumps, and turns them a quarter at once.
+ * A track follows one of them on the map, so that it goes from place to place. */
+typedef struct Track {
+    uint64_t seen, start;
+    uint32_t key;
+    unsigned build;       /* the scene that it was last used in */
+    int lasts;            /* how long it takes to get there, in milliseconds */
+    float from[3], to[3]; /* x and y on the map, and the way it looks or its height */
+} Track;
+
+static int tracks_wanted(void)
+{
+    const char *setting = getenv("FIRESTAFF_DM2_MODERN_GLIDE");
+    return s_milliseconds && !(setting && !strcmp(setting, "0"));
+}
+
+static void map_place(const DM2_ModernScene *scene, float side, float ahead, float out[2])
+{
+    static const int ways[4][2] = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
+    const int *way = ways[scene->direction & 3];
+    out[0] = (float)scene->party_x + ahead * (float)way[0] - side * (float)way[1];
+    out[1] = (float)scene->party_y + ahead * (float)way[1] + side * (float)way[0];
+}
+
+static void view_place(const DM2_ModernScene *scene, const float at[2], float *side, float *ahead)
+{
+    static const int ways[4][2] = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
+    const int *way = ways[scene->direction & 3];
+    const float x = at[0] - (float)scene->party_x, y = at[1] - (float)scene->party_y;
+    *side = y * (float)way[0] - x * (float)way[1];
+    *ahead = x * (float)way[0] + y * (float)way[1];
+}
+
+static void track_now(const Track *track, float now[3])
+{
+    const float part = s_milliseconds < track->start ? 1.0f
+        : fminf(1.0f, (float)(s_milliseconds - track->start) / (float)track->lasts);
+    for (int k = 0; k < 3; ++k) now[k] = track->from[k] + part * (track->to[k] - track->from[k]);
+}
+
+static void track_restart(Track *track, uint32_t key, int lasts, const float to[3])
+{
+    track->lasts = lasts;
+    track->key = key;
+    track->start = track->seen = s_milliseconds;
+    track->build = s_clock;
+    memcpy(track->from, to, sizeof(track->from));
+    memcpy(track->to, to, sizeof(track->to));
+}
+
+/* Let the body of a creature walk and turn to where DM2 has it. */
+static void ease_place(const DM2_ModernScene *scene, uint16_t object, int turns,
+                       DM2_ModernBody *body)
+{
+    /* Steps come every one or two ticks of 166 ms: let them run together. */
+    enum { WALK_MS = 240 };
+    static Track walks[32];
+    const float round = 6.2831853f, facing = 1.5707963f * (float)scene->direction;
+    float to[3], now[3], bend;
+    int at = 0;
+    Track *walk;
+    if (!tracks_wanted()) return;
+    map_place(scene, body->x, body->z, to);
+    to[2] = body->turn + facing;
+    for (int i = 0; i < 32; ++i) {
+        if (walks[i].seen && walks[i].key == object) { at = i; break; }
+        if (walks[i].seen < walks[at].seen) at = i;
+    }
+    walk = &walks[at];
+    track_now(walk, now);
+    if (walk->key != object || !walk->seen || s_milliseconds < walk->seen ||
+        s_milliseconds - walk->seen > 1000u || hypotf(to[0] - now[0], to[1] - now[1]) > 1.3f) {
+        /* New in view, or it went through a teleporter. */
+        track_restart(walk, object, WALK_MS, to);
+        return;
+    }
+    bend = remainderf(to[2] - walk->to[2], round);
+    if (fabsf(to[0] - walk->to[0]) + fabsf(to[1] - walk->to[1]) + fabsf(bend) > 0.001f) {
+        memcpy(walk->from, now, sizeof(now));
+        walk->to[0] = to[0];
+        walk->to[1] = to[1];
+        /* The short way round from where it looks now. */
+        walk->to[2] = now[2] + remainderf(to[2] - now[2], round);
+        walk->start = s_milliseconds;
+    }
+    walk->seen = s_milliseconds;
+    view_place(scene, now, &body->x, &body->z);
+    if (turns) body->turn = now[2] - facing;
+}
+
+/* The same for what flies. DM2's pictures do not tell which missile they
+ * show, so it is the nearest of its kind in the scene before. */
+static void ease_flight(const DM2_ModernScene *scene, int kind, float *x, float *y, float *z)
+{
+    enum { TICK_MS = 166, FLIGHTS = 24 };
+    static Track flights[FLIGHTS];
+    const uint32_t key = (uint32_t)kind + 1u;
+    float to[3], now[3], best = 1.3f;
+    int at = -1, oldest = 0;
+    if (!tracks_wanted()) return;
+    map_place(scene, *x, *z, to);
+    to[2] = *y;
+    for (int i = 0; i < FLIGHTS; ++i) {
+        const Track *flight = &flights[i];
+        const float away = hypotf(to[0] - flight->to[0], to[1] - flight->to[1]);
+        if (flight->seen < flights[oldest].seen) oldest = i;
+        if (flight->key != key || flight->build == s_clock || s_milliseconds < flight->seen ||
+            s_milliseconds - flight->seen > 400u || away >= best) continue;
+        best = away;
+        at = i;
+    }
+    if (at < 0) {
+        track_restart(&flights[oldest], key, 2 * TICK_MS, to);
+        return;
+    }
+    track_now(&flights[at], now);
+    if (hypotf(to[0] - flights[at].to[0], to[1] - flights[at].to[1]) > 0.3f) {
+        /* DM2 tells only the square, and some take two ticks for one. So each
+         * square takes as long as the one before. */
+        const int since = (int)(s_milliseconds - flights[at].start);
+        flights[at].lasts = since < TICK_MS ? TICK_MS
+            : since > 2 * TICK_MS + 20 ? 2 * TICK_MS : since;
+        memcpy(flights[at].from, now, sizeof(now));
+        flights[at].start = s_milliseconds;
+    }
+    memcpy(flights[at].to, to, sizeof(to));
+    flights[at].seen = s_milliseconds;
+    flights[at].build = s_clock;
+    view_place(scene, now, x, z);
+    *y = now[2];
+}
+
+/* A spell in the air is a picture that faces the party. */
+static void fly_picture(const DM2_ModernScene *scene, const DM2_ModernPicture *p,
+                        DM2_ModernQuad *quad)
+{
+    const float from = (quad->z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+    float x = (quad->x + 0.5f * quad->w - DM2_SCENE_CENTER_X) * from;
+    float y = (DM2_SCENE_HORIZON - quad->y - 0.5f * quad->h) * from;
+    float z = quad->z, to;
+    ease_flight(scene, p->category << 8 | p->type, &x, &y, &z);
+    z = fmaxf(z, -0.8f);
+    to = (z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+    quad->w *= from / to;
+    quad->h *= from / to;
+    quad->x = DM2_SCENE_CENTER_X + x / to - 0.5f * quad->w;
+    quad->y = DM2_SCENE_HORIZON - y / to - 0.5f * quad->h;
+    quad->order += z - quad->z;
+    quad->z = z;
+}
+
 /* Lightning crackles between the hands of those who cast: the lion man, the
  * green spectre and the hooded mage. */
 static void add_sparks(DM2_ModernScene *scene, int type, const DM2_ModernBody *body)
@@ -974,6 +1125,7 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     /* The tusk plant has one set of pictures for all sides: its mouths follow
      * the party. */
     if (p->type == 56) body.turn = atan2f(-body.x, -body.z);
+    ease_place(scene, p->object, p->type != 56, &body);
     body.size = twin->size;
     /* The slime stands up before the party, and from the side it lies as a
      * puddle: pictures 0x0D to 0x10 against 0x2C and 0x2D. */
@@ -1238,6 +1390,10 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
     }
     if (body.z < -0.95f) return 0;
     body.x = middle * (body.z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL + (float)aside;
+    if (flies) {
+        ease_flight(scene, p->category << 8 | p->type, &body.x, &body.y, &body.z);
+        body.z = fmaxf(body.z, -0.9f);
+    }
     if (!s_known(&body)) return 0;
     /* DM2 draws the top of a pile last. */
     if (!laid) {
@@ -1608,6 +1764,7 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         if (p->kind == DM2_MODERN_ORNAMENT && p->category == 22 &&
             (beside || !cut_whole(&hung, p->side, scene->style ? out : 0.0f, 7.2f, &quad)))
             continue;
+        if (p->kind == DM2_MODERN_MISSILE) fly_picture(scene, p, &quad);
         if (p->kind == DM2_MODERN_MISSILE && p->category == 13) add_spell(scene, p, &quad);
         if (p->kind == DM2_MODERN_MISSILE && p->category == 13 && (p->type == 7 || p->type == 40)) {
             const float half = 0.72f * fmaxf(quad.w, quad.h);

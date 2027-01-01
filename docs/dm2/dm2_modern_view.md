@@ -218,6 +218,21 @@ takes more than 70 ms, the next 20 steps show still pictures. Replay and
 capture runs without a clock never glide. `FIRESTAFF_DM2_MODERN_GLIDE=0` turns
 it off. Original has no such movement.
 
+## Creatures and missiles on the move
+
+DM2 moves a creature by jumps of up to a square and turns it a quarter at
+once. `ease_place` lets its body walk there in 240 ms and turn the short way
+round. It follows the record of the creature on the map, so the party may step
+or turn meanwhile. A jump beyond 1.3 squares is a teleporter and shows at once.
+
+Missiles have no record in the list, so `ease_flight` takes the nearest of the
+same kind in the scene before. Some need two ticks for a square. Each square
+therefore takes as long as the one before it, from one tick to two.
+
+The game's own places do not change, and the last part of a move is always the
+place where DM2 has the creature or missile. `FIRESTAFF_DM2_MODERN_GLIDE=0`
+and runs without a clock show every jump as it comes.
+
 ## Keeping still views
 
 Walls, floor and still figures stay the same from frame to frame while nobody
