@@ -233,14 +233,13 @@ modified disk. Obtain an unmodified A31E disk for a complete original
 comparison. The scroll-to-food transition is skipped when the selected
 dungeon has no native scroll. Full interactive visual parity remains open.
 
-## CSB Atari rest-view verification
+## Atari ST screen and input: what is left
 
-The first stable Atari rest screen, HUD and pointer now match a Hatari
-capture at all 64,000 RGB pixels after a C145 inventory click. The focused
-original-media check verifies the source cache and wake glyphs. The first
-C146 wake frame also matches Hatari at all 64,000 RGB pixels. Compare later
-rest timing and other pointer positions with Hatari. The
-consistent trv2 M11 handoff run passed 21,570 checks with one skip.
+The screen, the random numbers, the sounds and the whole dungeon have been
+compared after every tick of about 1,300 random rounds with ST 2.1, see
+`docs/parity/ORIGINAL_EMULATOR_COMPARISON.md` and `DONE-csb.md`. Left: other
+name and title lengths in the Reincarnate form, and a real keyboard, mouse and
+loudspeaker.
 
 ## CSB Amiga interactive presentation verification
 
@@ -253,41 +252,23 @@ interactive pixel parity.
 
 Compare equipment descriptions with matching original ROM captures; the source checks do not establish pixel parity.
 
-## CSB visibility and stair ceiling captures
+## CSB on the Amiga and FM Towns: what cannot be compared here
 
-Compare native stair ceilings and creature visibility against matching original captures; the source checks cover bounded cases.
+Ceiling pits, side ceilings, stairs, wall and floor ornaments, false walls,
+mixed fields, blasts, thrown and shot things, monster magic and food at the
+mouth are the same as in the Atari ST 2.1 program, in pictures, random numbers
+and damage (random rounds, see `DONE-csb.md`). The Amiga and FM Towns programs
+have not been run beside Firestaff. What they do differently was read in the
+programs and is covered by tests: compare object and compass descriptions, the
+F31J scroll, the door opening and the animation pace when such a machine or a
+trusted emulator with its ROM is at hand.
+
+Not yet tried in the Atari ST comparison: a champion raised at a Vi Altar,
+watched from two or three squares away.
 
 ## CSB F31J and D0C raster verification
 
 Compare compass text and front stairs with matching original captures. The source and synthetic placement checks do not establish pixel parity.
-
-## CSB D2 ceiling and F31E object follow-up
-
-Extend ceiling pit composition to corridors with objects and dynamic fields.
-Compare the F31E ordinary junk and compass descriptions with original frames.
-The source fixtures do not establish full visual parity.
-
-## D1 ceiling composition follow-up
-
-Extend the bounded D1 ceiling pass to corridors with objects and fields,
-then compare source frames for each edition.
-
-## Native CSB side ceiling and object presentation
-
-Extend D0 side ceiling composition to cases with intervening objects and
-fields. Compare F31E weapon and torch descriptions against original pixels;
-F31J object descriptions remain a separate path.
-
-## Native D0C ceiling pit follow-up
-
-Extend source ordering to party squares with objects and fields, then compare
-the original raster for each supported edition.
-
-## Native CSB presentation and state follow-up
-
-Compare the D0 mixed fields and F31J scroll raster against matching original
-frames with the required font ROM. Source fixtures cover ordering and glyph
-selection; they do not establish full visual parity.
 
 ## CSB wake input and F31 original HUD verification
 
@@ -295,12 +276,6 @@ Connect a CSB-owned awake mouse resolver if raw pending clicks become reachable
 through the host input route. The existing English F31 save corpus is invalid
 for the embedded dungeon map count; use a valid matching save for English
 original HUD comparisons. The Japanese corpus passes native decoding.
-
-## CSB native timing and HUD follow-up
-
-Compare monster behavior and spell controls with matched original gameplay
-frames. The controlled source and original-media checks do not prove a full
-natural encounter or complete HUD parity on every edition.
 
 ## Native message presentation
 
@@ -314,165 +289,11 @@ reference at the same game state before claiming full visual parity.
 
 CSB reference material: [Dungeon Master Encyclopaedia layout coordinates](http://dmweb.free.fr/?q=node/1493) and [GreatStone's Dungeon Master resource browser](http://greatstone.free.fr/dm/index.html). Use HTTP for both sites. ReDMCSB remains the source reference for implementation behavior.
 
-## Atari ST dead champion status boxes (2026-12-15)
+## Atari ST startup: what is left
 
-ReDMCSB `CHAMDRAW.C:F0292` copies C008 over the status box, prints the
-name in C13, and skips the live statistics pass after death. The Atari M11
-renderer now uses the original C008 pixels and keeps the live bars off that
-box. It also uses the selected inventory champion for the inventory name.
-The real Atari MINI.DAT HUD test checks all 67 by 29 status pixels against
-decoded C008 and the original font after a controlled health change. The
-test restores health before continuing. Full same-pose Hatari comparison
-remains open.
-
-## Atari ST title and `PRISON / RESUME` menu parity (2026-12-14)
-
-The C425 CHAOS zoom, an early C426 overlay, the `Presents` raster, two title
-fade levels, and two
-Entrance fade levels now match normal-speed Hatari raster checkpoints pixel
-for pixel. Compare the remaining zoom/fade steps and the title-to-Entrance
-cadence at matched VBlanks.
-
-A private Hatari run with TOS 1.62 and the authenticated Atari ST 2.1 English
-campaign STX now captures the native startup sequence: FTL logo at 18 seconds,
-`Presents` at 36, the CSB title at 54, and the stable `PRISON / RESUME`
-entrance at 72. After a timed click at the Prison diamond, later frames show
-the corridor open while the menu remains visible. Repeated clicks did not
-advance to a stable gameplay HUD in this run. The emulator window is recreated
-at the title/menu transition; the reference helper now reacquires its XID
-before input and the complete timed capture succeeds. TOS/STX and frame hashes
-are kept in the ignored receipts under `.codex-scratch/`.
-
-A separate Firestaff direct Atari ST launch selected the installed French
-package's ST runtime. Its private window captures show title text at 20 seconds,
-credits at 40, and a dungeon frame at 52. These are different source packages
-and different start paths from the English Hatari run, so they do not prove a
-visual mismatch. The direct launch did not pause on a `PRISON / RESUME` screen;
-verify the same authenticated edition through the normal M12 launch path and
-the Atari selection input before deciding whether that menu transition is
-missing. ReDMCSB source order is `TITLE.C:F0437` followed by
-`ENTRANCE.C:F0441/F0806`, then `F0438/F0807`; no startup, HUD, or viewport
-parity claim should use these captures until the states are matched.
-
-## Atari F0438 opening cadence comparison
-
-A paired private capture used the same English Atari ST 2.1 game and utility
-STX files. Hatari 2.6.1 ran in STE PAL mode with TOS 1.62SE, sound off and
-frame skipping disabled, under an isolated Xvfb display. Firestaff used the
-same files and a 640×400 window. Both were clicked at the Prison control.
-Lossless window recordings were reduced to 320×200 by nearest-neighbor
-sampling. No original media or captures are included in Git.
-
-The corridor aperture advanced in approximately eight-pixel steps in both
-recordings. At 50 captured frames per second, the first visible eight-pixel
-aperture to a near-full aperture took approximately 4.56 s in Hatari and
-0.52 s in Firestaff. Hatari's VBlank trace delivered 49–50 VBlanks per
-second during the recording. The image threshold and capture timestamps
-make these estimates approximate. This does not establish a universal
-hardware timing constant.
-
-A separate Hatari CPU profile counted 4,991 executions of each of the
-four adjacent MOVEM instructions in F0438's T0438004 copy loop, matching
-161 rows for each of 31 steps. The profiled loop consumed approximately
-3.19 million cycles in total, or 12.84 ms per step at Hatari's reported
-8,021,247 cycles/s. These are measurements of this executable and emulator
-configuration, not a portable fixed delay.
-
-A second run placed debugger markers at the step start, copy start and
-copy end. Across 31 steps the elapsed time from step start to copy start
-was 104–204 ms (median 144 ms), and the copy interval was 12–16 ms
-(median 16 ms). Consecutive step starts were 120–219 ms apart
-(median 161 ms). This calculation uses VBL and FrameCycles with
-160,256 cycles per PAL VBL. Elapsed intervals include interrupts and
-any waits inside called routines, so they cannot be treated as exclusive
-CPU costs. The PCs are specific to the tested executable. ReDMCSB
-`ENTRANCE.C` F0438 copies and blits before waiting for VBlank. A fixed
-delay inferred from this run would not establish timing parity on other
-hardware or editions. The host now schedules Atari ST door-opening composites
-at a rounded 160 ms after the first step, preserving the 20 ms PAL cadence
-for the rest of startup. An instrumented normal SDL run with the original
-STX measured 4.641 s from step 1 to 30 across 29 intervals, versus the
-earlier Hatari recording's approximately 4.56 s between the corresponding
-visible apertures. The host trace's 30 consecutive intervals from step 1
-to 31 were 160–161 ms. A new paired video capture and measurements on other
-Atari configurations remain open. The fixed host interval cannot reproduce
-the original run's 120–219 ms step variation.
-
-## Atari F0349 held-food route
-
-The authentic F31J `CSBGAME-JP.DAT` corpus has a verified empty timeline
-(`eventCount=0`), including zero off-party C29-C41 entries; the save-corpus
-test now reports this directly from the decoded F0435 state. It cannot provide
-a natural event-chain fixture. The Atari Utility `MINI.DAT` likewise starts
-with zero off-party C29-C41 events, so the existing F0209 real-media trigger
-remains controlled. Find or produce a naturally played, source-authentic save
-with a queued off-party C29-C41 event before claiming unmodified timeline
-parity. See `DONE-csb.md`.
-
-Verified 2026-12-09: `csb_v1_atari_f0349_mouth_route` passes against the
-original Atari ST 2.1 package and Utility `MINI.DAT`. The controlled test uses
-the original map-linked food Thing `0xe893` (icon 174), checks exact source
-pixels for all four C205/C206 frames, waits eight 50 Hz VBlanks per frame, and
-verifies hand/Thing/load ownership and one final C08 request. The save has only
-the leader, so the inventory consumer is an in-memory clone of its authentic
-champion record. Natural multi-champion gameplay and the full pickup-to-mouth
-sequence remain open. See `DONE-csb.md`. ReDMCSB `PANEL.C:F0349:1743-1949`.
-
-Verified 2026-12-08: Atari save normalization now preserves byte-sized
-`GROUP.Type`/`GROUP.Cells` and `MAP.OffsetMapX`/`OffsetMapY`. This corrected the
-earlier false creature values 108/177/198 in the authentic `MINI.DAT` walk;
-the corresponding creature types are 16/17. The source-triggered two-step
-C37 probe now passes on the corrected 145-group map census. See the latest
-entry in `DONE-csb.md` for exact assertions and the six-byte trailing metadata
-bound, now enforced by a six-versus-seven-byte regression. Native save-format
-parity across editions and an untouched natural off-party timeline remain
-open.
-
-The off-party C37 movement bridge now also runs against the original Atari ST
-2.1 `MINI.DAT` save, hash-locked at MD5
-`531ea104a2fbc2011ea73d11f274c57d`. It verifies one source-selected move,
-the saved RNG draw, destination C37 timing/priority, and unchanged ActiveGroup
-ownership on an authentic 11-map dungeon. The save has no pre-existing
-off-party C29-C41 events, so the C37 trigger is controlled; the result does not
-establish an untouched save timeline or an authentic cross-map route.
-
-ReDMCSB `GROUP.C:F0209`'s MEDIA240 C32/C33/C37/C38 one-step route, event
-filter, shared RNG draw and C37 delay are now mirrored by the native runtime
-and covered by a deterministic source fixture. Return-to-party-map C04
-handoff also mirrors ReDMCSB `MOVESENS.C:F0267` calling
-`GROUP.C:F0183/F0180`, and is covered by a two-map teleporter fixture. Continue
-toward authenticated live parity by exercising off-party groups on original
-CSB maps, including open/blocked pits, stairs, creature-scope teleporters, and
-the full off-party event timeline. No matching return-to-party-map route has
-yet been confirmed in the hash-pinned original FTL media. The current native
-F0202/F0267 bridges remain incomplete for other consequence chains; synthetic
-fixtures do not establish original-map gameplay parity.
-
-Verified 2026-12-08: the same authentic save probe now dispatches a second
-source-requeued C37 after exactly 48 ticks, consumes exactly one further draw
-from the saved RNG stream, and leaves one correctly prioritized future C37 at
-the source `max(map distance * 16, MovementTicks * 2)` delay. ActiveGroup
-ownership remains unchanged across both off-party dispatches. Both movements
-are still controlled triggers: the save has no pre-existing off-party C29-C41
-events, so this does not prove a natural save timeline or pit/stair/teleporter
-route.
-
-## CSB F0170 map-local floor ornament selection (2026-12-09)
-
-The live CSB D3 floor-ornament selector previously hard-coded map index zero
-in ReDMCSB `DUNGEON.C:F0169/F0170`'s `value2`. It also interpreted the shared
-`0x08` bit on pits and teleporters as random-ornament permission, although
-`F0172` only invokes `F0170` for corridors and open fake walls. The viewport
-now carries the active map index and uses a separately tested F0170 ordinal
-calculation for fallback callers. The live M11 route obtains `M558` through
-`M11_GameView_GetFloorOrnamentOrdinal`, preserving F0172 sensor overrides,
-including an explicit ordinal zero. A focused test locks map-zero/map-one
-vectors to the original source formula.
-
-Still open: original-media final-frame assertions for a nonzero or
-sensor-overridden `M558` ordinal, coverage of F0108 calls inside D3 and other
-view depths, and source-coordinate pixel comparisons. This change does not
-prove complete F0108 parity.
+The whole way from a cold start to the open entrance doors has been compared
+with ST 2.1 in Hatari, see `DONE-csb.md`. Left: ST 2.0 media, machines at 60 Hz
+(US TOS), the STE, and real hardware. Firestaff uses the 50 Hz clock for all.
 
 ## ReDMCSB F0489 production cache parity (2026-12-07)
 
@@ -2883,29 +2704,6 @@ remain open.
   but does not establish an unobscured final-pixel comparison or full Amiga
   viewport parity.
 
-## CSB F0171 random wall ornaments (2026-12-09)
-
-- The live F0107 wall-aspect callback now follows ReDMCSB `DUNGEON.C` F0171
-  raw wall-side permission flags, computes the face-specific local ordinal,
-  and resolves that ordinal through the current map's G0261 table before
-  selecting a global M615 graphic. Ordered F0172 sensor overrides remain
-  face-specific. The previous un-faced fallback resolver is no longer wired
-  into the production CSB viewport.
-- The focused source test checks an allowed east-facing ornament, rejects the
-  opposite face, rejects a clear permission bit, and verifies that a matching
-  F0172 sensor with ordinal zero suppresses F0171's random result. The
-  inscription unit test, phase-3 viewport test, and A31M/A35M original-ADF
-  boot tests pass.
-  Paired stock-game D3/D2/D1 Champion Mirror side-view screenshots, the
-  next left sidestep, a left-side near mirror after turning and the next
-  forward step and the next front-wall mirror pose now match Hatari after
-  selecting ST20/ST21's M615 base at C121 and using F0107's native D1
-  bitmaps without a derived palette. Other wall ornaments,
-  wall sets, interactions and complete CSB ornament parity remain open. The
-  Atari G0205, G0194, G0198, G0199, G0206 and G0207 match original C558
-  after palette index normalization; visible placement at other ornaments
-  and depths still needs emulator comparison.
-
 ## CSB Amiga D1C Champion Mirror (2026-12-09)
 
 - The live `csb_v1_wall_aspect_inscription_ordinal_callback` returned before
@@ -2921,145 +2719,6 @@ remain open.
 - This establishes the authentic Amiga renderer's source and geometry route;
   a matched stock-game capture and full Amiga mirror/HUD parity remain open.
 
-## CSB Atari F0115 natural monster projectile (2026-12-09)
-
-- ReDMCSB `GROUP.C` F0207 passes a C15 explosion pseudo-Thing to F0212 for
-  monster magic. The live runtime can retain an active creature projectile
-  while its imported C14 mirror still has stale free-slot bytes and is absent
-  from the raw square chain. Atari F0115 now uses that live runtime owner and
-  subtype to resolve the same F0142 C15 selector; other projectiles still
-  require their authenticated raw C14 chain and slot data.
-- The real-media Atari test launches a natural projectile from a C04 in the
-  original Utility MINI.DAT, then compares the production raster against the
-  selected original M613 bitmap and C558 plan. The native source image matched
-  all 19 nontransparent pixels, and disabling the runtime C14 suppresses the
-  draw. This verifies one natural poison bolt; other magical subtypes and a
-  paired stock-executable screenshot remain open.
-
-## CSB projectile impact G0349 parity (2026-12-09)
-
-- The C48/C49 runtime now applies `COMBAT_ACTION_APPLY_DAMAGE_CHAMPION` to the
-  living champion occupying the impacted party cell, skips dead roster entries,
-  and queues F0321 damage/wounds through the normal tick path. The C49 fixture
-  confirms empty-cell misses, roster/cell reordering with a dead champion, HP
-  damage, `MaximumDamageReceived`, and the C12 HUD hide event. Natural
-  C04-to-party C49 impacts now reach the source F0216 callback and apply
-  damage in a synthetic Red Dragon integration fixture. Original-media hit
-  damage parity, original-media poison behavior, and death side effects remain
-  unverified. Synthetic F0217 coverage now verifies both champion-poison
-  outcomes and the C75 continuation after a Swamp Slime SLIME C14 hit.
-- ReDMCSB `PROJEXPL.C` F0216/F0217 consumes shared `BASE.C` G0349 for eligible
-  projectile impacts. The natural C04-owned C14 route now reconstructs the
-  encoded spell Thing from its validated subtype and binds a one-entry raw C14
-  projection to the dispatched C48/C49 event before calling F0216. The adapter
-  selects source branches by variant: Atari ST/F20E/F20J use the older branch;
-  Amiga 3.1/3.5 use MEDIA722; FM Towns uses MEDIA720's poison-bolt return with
-  the older lightning formula. The persistent seed is committed
-  after F0219 and its damage side effects. Swamp Slime launches the source
-  `SLIME` pseudo-Thing (`0xFF81`), not `POISON_BOLT`; synthetic C04/C49 coverage
-  now checks the F0216 slime poison roll and F0217's conditional M005(2) before
-  F0322/C75. The source callback is limited to
-  known magical C04 spell subtypes, so C04 DSA object throws and launcher
-  projectiles retain the existing path until their C05 ownership can be
-  byte-authenticated.
-- Synthetic tests verify free flight consumes no F0216 draws, the FM Towns
-  lightning formula and G0349 order against an independent oracle, both
-  MEDIA720 and F20E poison-bolt returns, and rejection of an unbound C48/C49
-event index. The synthetic Red Dragon fixture carries a natural C04 fireball
-through C48 into the party square, then dispatches C49 to exercise the runtime
-F0216 callback, damage application, and persistent G0349 advancement. The
-Swamp Slime fixture verifies both poison-chance outcomes and the scheduled C75
-continuation. The existing source-phase test and C48/C49 damage regression
-pass. The original Atari Utility `MINI.DAT` was subsequently found in the
-user's local original-media archive and is exercised by the real-media test
-below. Death side effects, exact source-formula parity for this natural hit,
-and cross-platform gameplay remain unverified.
-
-## CSB Atari original-media C14 hit integration (2026-12-09)
-
-- The real-media Atari campaign test advances a source-owned Swamp Slime
-  `SLIME` C14 (`0xFF81`) from the original Utility `MINI.DAT` and confirms the
-  party hit on that projectile's dispatched C49 event. To make the authentic
-  projectile lane intersect the leader, the controlled fixture places the
-  leader in cell 0 and resets health and poison before impact. The verified run
-  hit after 82 source ticks: HP 602 to 598, poison dose unchanged at 0, and
-  persistent G0349 changed from `eb1665fa` to `6ad16590`. The preceding test
-  also verifies the live C14 raster against the selected native M613 graphic.
-- The controlled hit now removes the selected group's unrelated AI events after
-  launch and requires C49 to be the only dispatch on the impact tick. It captures
-  the projectile, existing wounds, and G0349 immediately before that tick. An
-  independent MEDIA029 oracle checks the resulting G0349 state using F0216's
-  SLIME draws, F0313's head and torso rolls and wound penalties, F0321's wound
-  check, and F0217's poison roll. The bounded attack excludes further wound
-  rolls under Atari's F0307 behavior. A missed poison roll must leave poison
-  unchanged. This check covers the isolated source path, not a stock-game replay.
-- Correction: an earlier 240-tick result (HP 602 to 559, poison 0 to 15) was
-  caused by a C38 Swamp Slime melee event, not by a C14/C49 projectile impact.
-  The test proves this controlled original-media projectile hit but does not
-  compare F0216/F0217 damage with a paired stock-game run,
-  cover death side effects, or establish parity for other projectile types and
-  platforms.
-
-## CSB F0213 immediate projectile explosion damage (2026-12-10)
-
-- CSB fireball/lightning C15 creation now resolves F0213's initial blast
-  immediately when the runtime has an authenticated CSB G0349 state and a
-  valid real-format explosion square. Party damage is processed before group
-  damage; group fire resistance comes from G0243 `Resistances[7:4]` via
-  `M060_FIRE_RESISTANCE`; `Properties[15:12]` supplies M059 wariness.
-  Nonmaterial quartering follows the shared F0213 helper. The F0213 mutation is
-  transactional across the profile and raw dungeon bytes. The creation path
-  also requests the source explosion sound using the platform-specific weak,
-  strong, or spell sound ordinal.
-- The C25 target lookup now follows ReDMCSB F0175 through non-group Things
-  until it finds a C04 group, rather than assuming the group is first in the
-  square's Thing chain.
-- The following C25 still consumes its independent AoE RNG value and handles
-  door destruction, but an explosion receipt prevents it from applying the
-  initial party/group blast twice. C25 commits the shared G0349 state after its
-  remaining attack processing.
-- `test_csb_v1_runtime_tick_accumulator` checks a natural CSB C04 fireball
-  through C49, verifies immediate F0213 damage, receipt creation, and one
-  platform-correct creation sound, then confirms the next C25 does not
-  duplicate damage or replay the sound. It also checks a C04 behind a C14 in
-  the Thing chain and distinguishes the fire and poison resistance nibbles. A
-  C19 Materializer fixture verifies nonmaterial quartering and fire resistance
-  through the live C49→C15 creation path. A separate direct F0213 arithmetic
-  test checks exact RNG use and the corrected resistance source field.
-  A lethal C02 Giggler C49 fixture also confirms F0213 removes the group and
-  emits only the explosion sound: its missing `DROP_FIXED_POSSESSIONS`
-  attribute prevents the F0190 death path from materializing fixed drops or
-  requesting F0186's drop sound. Creatures with the attribute retain the
-  existing fixed-drop path. The focused CSB runtime suite covers the fixed-drop and C19 cases; the shared
-  F0213 arithmetic test independently checks exact RNG and resistance math.
-- The authentic CSB FM Towns startup test passed against the local retail
-  archive and reached the original MINI.DAT dungeon handoff, including three
-  presentation-mode captures. This is startup/presentation evidence, not an
-  original-media combat encounter. Original-media F0213 damage/RNG comparison,
-  a matched stock-game run, other death-side-effect parity beyond this
-  fixed-possession guard, and original-media nonmaterial damage/RNG comparison remain open.
-
-## CSB C05 launcher projectile F0216 (2026-12-10)
-
-- C49 launcher projectiles associated with an ordinary C05 weapon now enter
-  F0216 when the association resolves to an in-bounds weapon record in the
-  loaded CSB `DUNGEON.DAT`. The source adapter derives the weapon type from the
-  authenticated C05 record, resolves its F0158 kinetic energy and F0140
-  weight, and rejects invalid records before consuming G0349. Existing C15
-  launcher associations continue to use their separate subtype validation.
-- `test_csb_v1_runtime_tick_accumulator` checks the source F0216 calculation
-  against an independent G0349 oracle, rejects a weapon index outside the
-  loaded table without advancing RNG, and drives a C05 launcher projectile
-  through C49 into the party to verify champion damage and shared G0349
-  advancement. Its C05 oracle covers representative Atari ST MEDIA029, Amiga
-  MEDIA722, and FM Towns MEDIA720/029 weight branches. The focused CSB runtime
-  suite passes 1,165 assertions.
-- The C05 checks use a synthetic dungeon fixture with original-format Thing
-  records. A matched stock-game C05 combat comparison, an original-media C05
-  combat encounter, and platform-specific live combat parity remain open.
-  The local original Atari ST 2.1 `MINI.DAT` and FM Towns F31 saves currently
-  provide no identified natural C05 encounter; do not treat a controlled
-  fixture as original-media combat evidence.
 # F31 FM Towns object full-raster comparison
 
 The FM Towns F0115 object path now applies the authenticated F31 depth buckets,
@@ -3074,139 +2733,6 @@ scale, and exact F31 screen rectangle as well as the decoded raster, palette,
 transparency, and flip. Still compare a full original F31 frame against a
 trusted emulator/reference frame, especially overlapping object piles, before
 claiming complete raster parity.
-
-## Atari ST ENTRANCE.C wait-page handoff (2026-12-14)
-
-The Atari ST ANIM.C final-VBlank handoff enters the F0441/F0439 Prison
-entrance wait page. The renderer decodes GRAPHICS.DAT C004/C002/C003, draws
-F0797's C255/F0128 aperture, and maps Enter Dungeon to COMMAND.C G0445's C200
-rectangle. C004 decodes to 320x200 and both C002/C003 to 128x161 in the
-installed ST 2.x package. C201 (Resume) loads the quicksave, see
-`DONE-csb.md`.
-
-`ENTRANCE.C:F0438/F0807` and `COORD.C` specify G2349=2 pixels per opening
-composition and wait two 50 Hz VBlanks before publishing each composite.
-`ENTRANCE.C:F0442` emits the switch cue and delays 20 source ticks before the
-first door composite; M11 now preserves the closed page through those ticks.
-The current ST20/ST21 scheduler uses a calibrated 160 ms after the first
-visible door step, based on the original-STX Hatari step-start interval;
-its other startup phases retain 20 ms VBlank steps. The real-media regression
-passes through the opening-to-runtime state handoff. This verifies state
-progression, not each Atari planar source slice or rendered animation frame.
-The decoded
-C004/C002/C003 assets now enter the M11 cache once and are reused on later
-draws; the repeated-draw real-media regression also passes under Valgrind with
-no memory errors. Closed-door pixels and the C200 click route are covered by
-the same regression. A separate 4,000-frame debug boot probe reaches the
-stable wait page. Remaining work:
-compare closed and intermediate door frames against Hatari at the same state,
-then compare the first post-door C232/F0128 runtime frame. ReDMCSB references:
-`STARTUP2.C`, `ANIM.C`, `ENTRANCE.C:F0441/F0439/F0438/F0807/F0797`,
-`COORD.C:G2349`, and `COMMAND.C:G0445`.
-
-## Atari ST C232 champion identity text (2026-12-15)
-
-ReDMCSB `CHAMDRAW.C:F0292` writes each living champion's name in the C232
-status strip at `index * 69 + 1, y=5`, using gold for the leader and lightest
-gray for the others. When that champion's inventory is open, it writes name
-and title at viewport `(3,7)` and inserts the source six-pixel gap unless the
-title begins with `,`, `;`, or `-`. M11 now draws those strings from the bound
-M653 font after the live F0292 panel pass, so the C232 background painter
-cannot erase them. The real Atari MINI.DAT integration test checks both
-status-name pixels and the selected champion's inventory name/title pixels.
-It also excludes those dynamic name rows from its C232 static-material check.
-This closes the name/title text slice. The selected living champion's
-inventory portrait is covered below; dead-champion presentation and complete
-F0292 state parity remain open. Same-pose Hatari comparison remains necessary
-for full raster parity.
-
-2026-12-15 Atari ST C232 inventory portrait: ReDMCSB `CHAMDRAW.C:F0292` calls
-`PANEL.C:F0354` for the inventory champion; F0354 copies the opaque 32x29
-`M516_CHAMPIONS[].Portrait` to `(championOrdinal*69+7, 0)`. Atari portrait data
-is retained from C026, so the M11 runtime uses the selected champion's
-validated C026 atlas index and source-decoded C026 crop after the C232 status
-box pass. The authentic Atari MINI.DAT inventory test compares all 928 pixels
-against that independently decoded crop. This closes the selected living
-champion portrait slice; dead portraits, all-champion variants, and same-pose
-Hatari comparison remain open.
-
-F0115's G0217 object-pile shift row now includes absolute-cell parity as
-specified by ReDMCSB. The English/Japanese source-crop tests cover a single
-D1 potion. Compare overlapping piles and other cells against a captured
-original frame to verify the remaining raster behavior.
-
-2026-12-14 Atari ST dungeon palette selection: ReDMCSB `PANEL.C:F0337`
-selects the map's brightest palette when difficulty is zero; otherwise it
-adds `PARTY_INFO.MagicalLightAmount` to the five strongest hand-torch
-contributions weighted 64/32/16/8/4. The Atari renderer previously required an
-unrelated CSBWin body-summary tail, substituted its character-tail brightness
-for magical light, and consumed only four torch slots. It now uses the live
-party record and C232's source palette/light tables; the layout selector has
-coverage where the fifth torch changes the selected row. Retest the original
-Atari runtime frame against a same-state Hatari capture to confirm full
-displayed-color parity.
-
-Atari ST presentation also had a separate palette override: the final M11
-presenter applied a stale PC3.4 CSB special palette over the native ST palette
-installed by `ANIM.C`, `ENTRANCE.C`, or the Atari F0128 renderer. The original
-Hatari entrance capture has six grayscale viewport colors; the older Firestaff
-capture instead showed saturated blue pixels. `M11_GameView_GetPresentationSpecialPalette`
-now declines PC3.4 special palettes for ST20/ST21 profiles, and the original
-Atari launcher integration asserts that title and entrance frames keep their
-source palette. The focused real-media launcher test passes. Capture the same
-original and Firestaff entrance frame again to confirm the displayed colors,
-then compare the first live Atari dungeon frame against Hatari.
-## Atari floor drops (2026-12-15)
-
-The Atari viewport now routes held-object clicks in the four G0462 pile
-boxes to the CSB runtime. F0374 determines the square and cell, and the
-runtime updates the original thing chain and processes floor sensors and
-object consequences. The real MINI.DAT regression checks a controlled
-pickup and viewport drop with an original object. Natural walking routes,
-alcove drops and full platform parity remain open.
-## Vi Altar and Atari alcoves (2026-12-15)
-
-The Atari front-wall renderer now publishes its alcove and Vi Altar
-classification for held-object clicks. F0374 places the object in the front
-square and schedules C13 for champion bones at the altar. The CSB runtime
-dispatches F0255 steps 2, 1 and 0, including the rebirth effect, matching
-bones removal and champion restoration. A source-shaped runtime fixture covers
-the complete cycle. The Atari real-data HUD regression also passes. A natural
-walk to an altar and a rendered altar click remain to be verified. The
-renderer now publishes the visible alcove object rectangle for pickup, and
-the runtime test checks ordinary alcove pickup and replacement as well.
-
-The Atari MINI.DAT regression now also walks from its saved pose through
-connected corridor squares using M11 turn and forward commands, then clicks
-the rendered floor object and drops it through the viewport. It uses no
-position writes for that route. This covers one reachable object on the
-saved level. The Atari MINI route now also walks to the visible Vi Altar,
-places an original object through its rendered click bounds, and picks up
-the same object. The natural champion rebirth route remains unverified.
-
-Atari S20/S21 F0292 leaves the unused portion of the dead champion's C008
-name area intact. The renderer now preserves those pixels and draws only
-the name glyphs over C008. The real-media HUD test compares the full box
-against the decoded original graphic and the glyph overlay.
-
-Atari ANIM.C opcode 9 resets the VBlank baseline used by opcode 11. Both
-the trace and frame replay now use that relative deadline; a regression
-checks successive resets and the accumulated wait count.
-
-Atari CSB PSG playback now keeps the MFP Timer A rate as a ratio when
-resampling. ReDMCSB `SOUND.C` uses 2.4576 MHz divided by four and the
-timer period. Tests check the duration and sample boundaries for periods
-112 and 145, as well as rejection of a period outside the byte register.
-
-F31 startup now bypasses the Atari-only entrance presenter. English and
-Japanese original-media handoff tests check the closed entrance and the
-status panels after entering the dungeon.
-
-Amiga entrance composition now resolves C002/C003 placement from each
-edition's C696 C430/C431 zones. The A31M and A35E original-media handoffs
-check native image sizes and pixel placement. Matched original animation
-captures are still needed for full opening-frame parity.
-
 
 ## CSB source frame and Japanese scroll follow-up (2026-12-16)
 
@@ -3288,14 +2814,6 @@ interactive frames before claiming full visual parity.
 A35M startup language persistence is implemented in Firestaff's local
 settings. See the startup-language note in docs/csb.
 
-## CSB Atari HUD verification
-
-Resolve the remaining source-backed F0292 and palette test failures in the
-original-media HUD baseline. The live portrait checks now pass.
-
-The A33 handoff passes with the matching Swedish catalog and the corrected
-loose-graphics rollback fixture.
-
 ## PC I34 startup source scope
 
 ReDMCSB identifies I34E/I34M as Dungeon Master for PC 3.4, not a
@@ -3361,36 +2879,12 @@ Check the roughly 219 KiB inline receipt increase on other targets and verify lo
 live message bursts retain acceptable memory and presentation behavior.
 See `parity-evidence/csb-atari-c015-scroll-20261219.md`.
 
-## Atari intro presentation cadence
-
-The indexed decoder comparison covers original raster and palette at each
-source VBL. Verify actual SDL presentation timing against the source 50 Hz
-clock on supported displays and refresh rates.
-
-The ST 2.1 SWOOSH.IMG prelude uses the existing PAL timing policy. Establish
-an explicit source-frequency policy for US TOS 60 Hz and compare physical
-audio and presentation timing before claiming full startup parity.
-
-## CSB fake-wall and timing capture follow-up
-
-Compare Atari closed-fake-wall ornaments and Amiga gameplay cadence with
-matching original captures. The source checks and synthetic regression tests
-cover routing and idle timing, and leave interactive presentation unverified.
-
-Compare the Atari food/water panel against matching original raster.
-
 ## CSB FM Towns resume and Amiga end sequence
 
 The missing- and damaged-save F31E/J dialogs and the Amiga
 F1226-to-APPB host handoff are implemented. Compare the dialogs and the
 Amiga restart against matched original interactive captures. A31E retains
 the final image; A31M/A35M and A35E return to APPB.
-
-## CSB zero-damage wake-up follow-up
-
-Compare the zero-damage and positive-damage wake transitions against matched
-original interactive captures. The source and synthetic regression cover the
-return boundary without claiming full visual or timing parity.
 
 ## CSB FM Towns multiline DSA text
 
@@ -3414,283 +2908,6 @@ Compare a bottom-row boundary space followed by LF with a matched Amiga
 capture to verify visible scroll timing. The A33 original-font regression
 covers direct drawing from row zero and bottom-row staging. A matched
 emulator raster and VBlank cadence remain open.
-
-## Historical Atari Entrance investigation
-
-The following captures and older-binary diagnostics led to the current
-Atari Entrance renderer. The original-STX regression now matches the
-closed frame, opening steps 1/13/31, first live dungeon frame, first
-forward move, Champion Mirror D3/D2/D1 views and the nearby turn and
-movement frames at all 64,000 RGB pixels. The older black-frame findings
-below are historical and are not current failures. Intermediate scanline
-transitions, fade cadence, later dungeon areas and interactions remain open.
-
-A local Hatari 2.6.1 STE run on 2026-12-22 booted the original CSB v2.1
-English STX with the local TOS 2.06 image and captured the Entrance menu.
-The transient PNG had SHA-256
-`05f3d4328f4c87f79a915660cca5c5da87b592100d3c3b72dea96c237ad346e6`
-and 832x588 pixels including Hatari's border and status line. It was not
-committed. A matched Firestaff frame and synchronized input are still needed
-for pixel-level parity. The local pcrecomp `difftest16.py` compares lifted
-16-bit PC instructions and cannot produce Atari screenshots.
-
-A second Hatari STE session made two Entrance screenshots two host seconds
-apart. Both have the same SHA-256 as the first capture above, so the
-reference scene is stable over that interval. This does not synchronize
-Firestaff's animation phase or establish pixel parity.
-
-A 2026-12-20 Firestaff binary from the separate `build-check` directory
-accepted the same original STX and reached `csb-entrance-4` in the boot
-probe, but its raw and presented BMP captures were entirely black. This
-binary predates the current source, so it is unsuitable as a parity result.
-A current build on the dedicated host and a matched menu frame are still
-needed. The local PC-9801 archives contain raw tracks or HDM disk images,
-not a directly supplied executable for pcrecomp's 16-bit differential test.
-
-The pcrecomp PC-9801 spot check now covers 170 isolated instructions and
-2,720 Unicorn/C vector pairs from the first 0x400 load-module bytes of
-the original HDM's `CSB.EXE` launcher. The packed `CSBGAME` was separately
-unpacked and checked at eight entry candidates. PC-9801
-video output and a matched Firestaff frame remain open. The temporary
-checksum correction and code-segment harness exclusion belong in pcrecomp
-itself before relying on unmodified runs.
-
-The stable Hatari PNG contains an exact 2x enlargement of a 320x200 game
-surface at rectangle `(96,58)-(736,458)`. All 64,000 two-by-two blocks
-have identical RGB pixels. Nearest-neighbor reduction gives 14 distinct
-colors and SHA-256 `efbfd38e2b13a92750c5e76ce2c6d3b7c4edccba3f0a3030d4099262599b81ab`
-for the raw 320x200 RGB bytes. This is the reference surface for a later
-same-phase Firestaff pixel comparison. The derived image remains only in
-transient memory, outside Git.
-
-In the current source, `M11_GameView_Draw` clears the full Atari Entrance
-frame when `m11_csb_present_atari_st_entrance` fails. That helper can fail
-while decoding C002/C003/C004, installing the decoded assets, or drawing
-the F0797 micro viewport. The older binary's black capture alone does not
-identify which gate failed. A current original-STX draw probe should record
-the exact failure before changing the fallback or asserting parity.
-
-A GDB spot check of the older 2026-12-20 binary narrowed its black
-Entrance capture: `m11_csb_present_atari_st_entrance` returned zero after
-`m11_csb_present_atari_st_entrance_micro_viewport` called
-`m11_csb_present_atari_st_runtime_viewport`, which returned zero. C002–C004
-were decoded far enough to reach that call. The exact runtime viewport
-rejection in the current source still needs a current-build probe.
-
-Further GDB checks on the older binary found that the micro viewport's
-`csb_v1_csbwin_viewport_layout_022e_read_graphics_dat` and
-`csb_v1_csbwin_viewport_build_f0128_material_plan` both returned success.
-Its first two `m11_csb_install_runtime_source_graphic` calls also succeeded,
-and the ceiling asset slot had the expected 224x29 dimensions. The failure
-is later in that viewport draw. These observations are diagnostic for the
-older binary only and need reproduction with the current source.
-
-The C004 background is now pixel-matched to Hatari on 12,480 uncovered
-Entrance pixels. C002/C003 door composites, the F0797 viewport, text,
-credits and fade phases still need same-phase comparisons. A current
-Firestaff presented frame is required to close full visual parity.
-
-The closed-door source composite now matches Hatari on 63,840 of 64,000
-pixels outside the original mouse pointer's 10x16 box. Verify the live
-Firestaff presenter against the same source frame, then compare door
-opening, F0797 viewport reveal and pointer behavior at matched phases.
-
-The original Atari Prison click is now confirmed in Hatari. Door-covered
-pixels match source geometry in 45 opening captures. Five intermediate
-captures show the new door step above a scanline seam and the prior step
-below it, with a few transition-row pixels still unmatched. Compare the
-exposed F0797 viewport and source timing with a current native frame.
-
-Once the Atari doors reached step 31, the exposed F0797 viewport at
-x=0..223, y=33..168 was stable across captures 34–50 of the normal-speed
-Hatari run. Its 224x136 raw RGB SHA-256 is
-`91dd8785e70fc61b1159fd2df5403daf867173ef5852928bddfe456c8410290f`
-and it contains six RGB colors. This is a matched original target for a
-current native F0797 viewport draw, not proof of that draw.
-
-A process-local GDB check of the older native binary identified two failing
-content passes in the F0797 micro dungeon: the first F0115 explosion pass and
-the following F0115 object pass both returned failure before the live dungeon
-handoff was ready. ReDMCSB `ENTRANCE.C` F0797 builds an empty five-by-five
-micro dungeon, so those Thing passes have no content to draw. Temporarily
-returning success from the two passes in that process produced a native frame
-matching Hatari on 63,840 closed-door pixels outside the pointer rectangle.
-At opening step 13, all 64,000 RGB pixels matched the corresponding Hatari
-frame; the raw RGB SHA-256 was
-`f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a47cff061eacf4302`.
-The current source change bypasses scheduled Thing passes only for the F0797
-micro dungeon. Its focused Entrance viewport test and original STX C002-C004
-decode check pass locally. A transient native executable linked the current
-`m11_game_view.c` and `main_loop_m11.c` objects against copies of the existing
-build archives. Its original-STX boot probe produced a closed Entrance frame
-matching Hatari at all 63,840 pixels outside the pointer box. The new
-original-media regression passes on that executable and fails on the older
-unfixed executable. Boot probes for opening steps 1, 13 and 31 from the
-changed native renderer match all 64,000 Hatari RGB pixels at each step,
-including the revealed F0797 viewport. In a read-only comparison across the
-normal-speed Hatari sequence, 42 of 50 frames matched a native opening step
-at all 64,000 pixels. Four intermediate screenshots had 39–289 mismatched
-pixels and scanline seams; four early screenshots preceded a stable moving
-step. The closed native frame now also matches the original pointer raster
-at (251,51), giving a full 64,000-pixel match. A complete current-source
-build, scanline transition behavior, pointer motion across input and fades,
-fade cadence and complete live dungeon parity remain open. The first stable
-live frame and the first forward move now match Hatari at all 64,000 RGB
-pixels after correcting the D3 and D2 flipped source crops. Compare later
-dungeon poses, wall sets, interactions and pointer locations against matching
-emulator captures before claiming complete live dungeon parity. After the
-second forward move, both paths display the authentic C02 utility message,
-but their captured text scroll stages differ. The source C015 model using
-the original font exactly matches the stable Hatari message area after 21
-VBlanks; the fast native boot probe captures the earlier 7–14 VBlank stage.
-Compare later dungeon poses and message expiration with matched clocks before
-claiming complete live message-area parity.
-
-ReDMCSB `DUNVIEW.C` F0128:8487-8496 calls D3L and D3R in the same order as
-the native plan, and `DUNGEON.C` F0150:1371-1400 plus F0152:1481-1493
-confirm the relative coordinate mapping. A transient original-STX trial
-forcing the nonflipped Atari wall variant reduced the first-frame match from
-62,103 to 59,486 pixels, so that variant alone does not explain the two wall
-regions. No source or media was changed by the trial. The actual mismatch
-was the Atari F0128 D3/D2 flipped source crop, now covered by the first
-live frame original-media regression.
-## Atari Champion Mirror candidate details
-
-Compare the first candidate frame after clicking the front mirror with
-Hatari at the same pointer position. The C040 center and disabled spell and
-movement and action icon areas match exactly. Source-coordinate, load-text,
-status-box and pointer fixes now give a 64,000/64,000 RGB match for the
-first stable candidate frame. Compare later Resurrect/Reincarnate/Cancel
-frames and pointer motion before claiming complete interaction parity.
-## Atari Champion Mirror later choices
-
-The first Resurrect result, blocked forward command, right turn and five
-corridor steps now match stable Hatari frames at all 64,000 RGB pixels.
-The first Cancel result, reopened mirror candidate, blocked forward command,
-right turn, five corridor steps and the corridor-end right turn match stable
-Hatari frames at all 64,000 RGB pixels. The east side passage after the
-third corridor step matches at (10,6), and the route through (13,7)
-matches in the full original STX frame. The next step at (14,7) also matches
-after restoring the Atari G0198 D3 ornament color table. The focused
-original-media route checks both full frames and the south and west passage
-through the blocked south end at (13,14), west end at (11,14), and north
-return to (11,12). Compare
-later dungeon routes,
-other ornaments and mouse hotspots after other actions before claiming
-complete parity.
-The focused original-STX C558 test now also locks the complete G0195/G0196
-floor/door selector arrays used by the production planners to source bytes.
-It also verifies the G0208 button rectangles and G0200/G0201 door-ornament
-palette tables. The latter match the original after accounting for C558's
-G0201-before-G0200 order and its tenfold palette representation.
-The G0191 bitmap increments at the production decoder's C558 offset also
-match all nine Atari source bytes; ordinary-floor visual parity still needs
-a source game with such an ornament.
-The original ST 2.1 STX dungeon has zero ordinary floor-ornament entries on
-both maps, so an ordinary floor capture cannot come from that campaign.
-The map-0 button door at (18,6) has ornament ordinal zero; its full-frame
-Hatari match checks the panel and switch only. Its empty-party button click
-is rejected by `CLIKVIEW.C:F0377` and now matches Hatari after a blocked
-forward input. After Mirror Resurrect, the same button opens and the first
-forward step matches Hatari in the full original-STX frame.
-The original dungeon's ornament-ordinal-one doors are at map-0 (19,2)
-and (1,14). The focused original-media test confirms that both start open
-(door state zero), so F0109 has no panel on which to display G0196.
-The original-media test finds a once-only remote CLEAR wall-click sensor at
-map-0 `(1,12)` targeting the G0196 door at `(19,2)`. ReDMCSB
-`MOVESENS.C:F0275/F0272` queues that effect and `TIMELINE.C:F0241` closes
-the door. A native original-STX runtime click on the sensor's southeast
-face now verifies the one-tick delay, target, effect and full four-step
-closure. Reach this wall in a natural Hatari route with a recruited leader,
-click it, then capture the closed door's same-pose raster. The focused
-runtime test does not establish emulator activation or ornament pixels.
-The original-STX Hatari/native route now has RAM-checked same-pose full-frame
-matches through the imaginary wall at `(8,14)` to `(8,15)` facing south.
-ReDMCSB `CLIKMENU.C:F0366` allows movement through an imaginary fake wall
-even when its open bit is clear. The recruited route now matches Hatari at
-`(8,15)` south and west facing the button door at `(7,15)`. The switch
-hover, fully open panel and first forward step to `(7,15)` now match the
-RAM-checked Hatari route at all 64,000 RGB pixels. Follow the western
-stairs to the wall-click sensor at `(1,12)` and compare the resulting
-G0196 ornament door after its CLEAR event. The recruited party has now
-crossed the west stair into map 1 at `(5,12)` facing west in both Hatari
-and the native original-STX boot probe. Nearby moving groups change the
-arrival raster across independent runs; align their state and simulation
-tick before asserting full-frame stair-arrival parity.
-The original Hatari route with one recruited champion ended at the Chaos
-Creators credits after the first west command on map 1, so the subsequent
-RAM bytes were no longer party coordinates. ReDMCSB F0366 blocks movement
-into a group and triggers its adjacent reaction. Resolve the map-1 encounter
-with a viable party before continuing to the map-0 G0196 sensor; compare
-monster state and elapsed ticks before treating native and Hatari combat
-outcomes as parity evidence.
-Check RAM pose at each stage because keyboard injection has dropped inputs.
-The original-STX RAM pose and visual evidence are in
-`parity-evidence/csb-atari-west-route-pose-20261222.md`.
-Keep the exceptional F0108 front-wall path separate.
-
-## Atari Reincarnate form follow-up
-
-The first C027 Reincarnate form, `A` and name-to-title Return frames now match
-Hatari at all 64,000 RGB pixels with the pointer at the captured hotspot.
-The seven-character name boundary, first title character, 19-character
-title limit and rejected 20th title character now match Hatari at every
-RGB pixel. Compare other name lengths and title edits against original
-Hatari behavior. Cancel's first result now has a full-frame regression
-with a matched pointer pose. Mirror reuse and five post-Cancel corridor
-steps plus the end turn now match; other dungeon routes remain open.
-The boot-probe `key:return` token now moves this form to the title field
-and matches the C027 on-screen control and Hatari outside pointer positions.
-The live SDL rename route is source-backed; compare it with a physical
-keyboard event in a visible session before claiming full keyboard parity.
-The boot-probe `key:a,text:A` sequence now reproduces Hatari's first typed
-`A` frame exactly. A visible physical-keyboard run remains necessary to
-verify the platform's hardware delivery and focus behavior. A separate
-normal SDL-loop original-STX regression now reaches C027 through the
-Entrance wait states and reproduces the same full Hatari typed-A frame.
-The title-field Return no-op now has a matching original Hatari capture.
-Title Backspace and the return to the name now match Hatari at every RGB
-pixel with a matched pointer position. Continue with longer edits and
-physical keyboard input.
-
-## Atari mirror recruit RNG alignment
-
-The second Mirror approach at (10,8) north now matches original-STX Hatari
-on the full frame. Its Dema candidate matches outside the independent
-pointer pose. The immediate Dema Resurrect result also matches outside
-the independent pointer pose. Hatari and native both take the two-champion
-route to map 1 (5,12) west. The first west command is blocked by a creature
-group in both. Compare the subsequent moving group, damage, and survival
-in a time-aligned run. The
-single-champion Hatari party died shortly after arrival at (5,12).
-The two-champion Hatari party also dies after the blocked map 1 step and
-shows `Chaos Creators` credits. Native boot probes at `wait400`, `wait800`
-and `wait1200` showed a black game image after their runtime tick stopped at
-1566; `ENDGAME.C:F0444` now follows a party death. Capture the normal SDL
-death sequence with original STX media and compare its VBlank timing.
-The first normal SDL route attempt stopped at map 0 (9,13) west in both
-50-second and 75-second captures because later forward inputs were queued
-during movement cooldown. Build a live pose-feedback driver or another
-reliable traversal before judging the normal SDL death presentation.
-A 105-second retry with an extra 20-frame delay before that step instead
-stopped at (10,13), so further fixed-delay tuning is not a sound parity
-check.
-
-The first original-STX Hatari inventory frame after Mirror Resurrect and the
-native boot-probe frame differ in their Food and Water bar lengths. The
-source-backed two-draw initialization is implemented and tested, but the
-independent Hatari and native sessions do not yet have a proven common RNG
-seed and call history. Compare the seed and intervening draws before
-claiming exact inventory bar parity. The 69 remaining RGB pixel differences
-are confined to x192-201 at the two bar tips; the top HUD edge now matches.
-ReDMCSB `BASE.C`:180 initializes Atari S20/S21 `G0349` from the host
-`Random()` call, while `BASE.C`:197 sets the PC/I34 seed to zero. The native
-Atari boot now supplies a changing host clock seed. `DEFS.H` M003 and `BASE.C`
-F0027:1688-1695 confirm the subsequent LCG and 256-value mask. A fixed
-Hatari screenshot therefore cannot prove the native session used the same
-seed. Verify the exact TOS `Random()` startup value and intervening draw
-history before claiming numeric bar parity; preserve deterministic regression
-checks outside the bar tips without hardcoding a captured emulator bar length.
 
 ## V2.2 Ruster source-image discrepancy
 
