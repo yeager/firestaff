@@ -4372,9 +4372,9 @@ static int draw_internal(
                 contact[3] = 1.30f * contact[3] + 0.030f;
                 weight *= 1.9f;
             }
+            /* Clear glass lets most of the light through. */
+            if (actor->veil_hem[0] == CSB_V22_GL_GLASS_HEM) weight *= 0.45f;
             for (int k = 0; k < patches; ++k)
-                /* Clear glass lets most of the light through. */
-                if (actor->veil_hem[0] == CSB_V22_GL_GLASS_HEM) weight *= 0.45f;
                 actor_contact_weights[contact_count++] = weight;
         }
         actor_order[actor_index] = actor_index;
