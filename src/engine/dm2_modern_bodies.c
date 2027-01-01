@@ -6,6 +6,7 @@
 #include "dm1_modern_creature_skin.h"
 #include "dm1_modern_item_mesh.h"
 
+#include <SDL3/SDL.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +29,55 @@ typedef struct Body {
 
 static Body s_bodies[DM2_BODY_FILES];
 
+/* The body that another thread reads. Only that thread touches the body until
+ * it is finished. */
+static struct {
+    SDL_Thread *thread;
+    SDL_AtomicInt finished;
+    int file;
+} s_reader;
+
+static Body *read_body(int file);
+
+static int SDLCALL reader(void *unused)
+{
+    Body *body;
+    (void)unused;
+    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_LOW);
+    body = read_body(s_reader.file);
+    if (body && !body->skin) body->skin = dm1_modern_creature_skin_load(s_reader.file);
+    SDL_SetAtomicInt(&s_reader.finished, 1);
+    return 0;
+}
+
+static void wait_for_reader(void)
+{
+    if (s_reader.thread) SDL_WaitThread(s_reader.thread, NULL);
+    s_reader.thread = NULL;
+}
+
 static Body *load_body(int file)
+{
+    if (s_reader.thread && s_reader.file == file) wait_for_reader();
+    return read_body(file);
+}
+
+int dm2_modern_body_expect(int file)
+{
+    const Body *body;
+    if (file < 1 || file >= DM2_BODY_FILES) return -1;
+    if (s_reader.thread && !SDL_GetAtomicInt(&s_reader.finished)) return 0;
+    wait_for_reader();
+    body = &s_bodies[file];
+    if (body->tried && !body->pose) return -1;
+    if (body->tried && body->skin) return 1;
+    s_reader.file = file;
+    SDL_SetAtomicInt(&s_reader.finished, 0);
+    s_reader.thread = SDL_CreateThread(reader, "DM2 creature", NULL);
+    return s_reader.thread ? 0 : -1;
+}
+
+static Body *read_body(int file)
 {
     Body *body;
     if (file < 0 || file >= DM2_BODY_FILES) return NULL;
@@ -218,12 +267,14 @@ const uint8_t *dm2_modern_body_skin(int file)
 void dm2_modern_body_drop_skin(int file)
 {
     if (file < 0 || file >= DM2_BODY_FILES) return;
+    if (s_reader.thread && s_reader.file == file) wait_for_reader();
     free(s_bodies[file].skin);
     s_bodies[file].skin = NULL;
 }
 
 void dm2_modern_bodies_free(void)
 {
+    wait_for_reader();
     for (int i = 0; i < DM2_BODY_FILES; ++i) {
         dm1_modern_creature_sculpt_free(&s_bodies[i].sculpt);
         free(s_bodies[i].pose);

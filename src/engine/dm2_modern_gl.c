@@ -1652,6 +1652,26 @@ static int bind_skin(int file)
     return 1;
 }
 
+/* A skin takes about a tenth of a second to read and a few hundredths to send
+ * to the card. So creatures near the party are read on another thread before
+ * they are seen, and sent while the view stands still. */
+static void fetch_skins(const DM2_ModernScene *scene, int held)
+{
+    int shown = 0;
+    for (int i = 0; i < scene->body_count; ++i) shown += !scene->bodies[i].kind;
+    /* Never take the place of a skin that is on show. */
+    if (shown + DM2_SCENE_EXPECTED_MAX > DM2_SKINS_KEPT) return;
+    for (int i = 0; i < DM2_SCENE_EXPECTED_MAX; ++i) {
+        const int file = scene->expected[i];
+        int ready;
+        if (file < 1 || file >= DM2_BODY_FILES || s_dm2gl.skins[file][0]) continue;
+        ready = dm2_modern_body_expect(file);
+        if (ready < 0) continue;
+        if (ready && held) (void)bind_skin(file);
+        return;
+    }
+}
+
 static void set_lamps(GLuint program, const DM2_ModernScene *scene)
 {
     const Dm2Gl *g = &s_dm2gl.gl;
@@ -2007,6 +2027,7 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
         draw_quads(scene, lens, frame);
         if (scene->rain) draw_rain(scene, lens, frame);
     }
+    if (!sides) fetch_skins(scene, held);
     g->Disable(GL_SCISSOR_TEST);
     g->BindFramebuffer(GL_READ_FRAMEBUFFER, s_dm2gl.sampleFbo);
     g->BindFramebuffer(GL_DRAW_FRAMEBUFFER, drawn_width < width ? s_dm2gl.still.rough : s_dm2gl.fbo);

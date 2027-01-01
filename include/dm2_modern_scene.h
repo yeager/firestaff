@@ -45,6 +45,8 @@ enum { DM2_SCENE_SOLID = 0, DM2_SCENE_OPEN = 1, DM2_SCENE_PIT = 2,
  * wall at x = `plane` or on the floor. */
 enum { DM2_QUAD_FACING = 0, DM2_QUAD_WALL, DM2_QUAD_FLOOR };
 
+enum { DM2_SCENE_EXPECTED_MAX = 6 };
+
 typedef struct DM2_ModernQuad {
     float x, y, w, h;     /* place in the 224x136 view */
     float z;              /* depth in front of the party, for hiding */
@@ -146,6 +148,8 @@ typedef struct DM2_ModernScene {
      * right and ahead it is, and how far it has turned right, in radians.
      * `start` is where that began. All 0 once it has arrived. */
     float camera[3], start[3];
+    /* Files of creatures near the party, seen or not, nearest first, then 0. */
+    int expected[DM2_SCENE_EXPECTED_MAX];
     int hurry;            /* 1 draws two thirds of the pixels, on a slow card */
     int rain;             /* strength from 1 to 4, or 0 */
     float slant;          /* the wind pushes it right, or left below zero */

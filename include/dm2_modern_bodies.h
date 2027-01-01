@@ -26,6 +26,9 @@ int dm2_modern_body_build(const DM2_ModernBody *body, DM2_ModernMeshVertex *out,
                           int capacity);
 /* The two skin pages of dm1_modern_creature_skin.h. */
 const uint8_t *dm2_modern_body_skin(int file);
+/* Reads a model and its skin on another thread, one at a time. Returns 1 when
+ * they are here, 0 while they are on their way and -1 when there are none. */
+int dm2_modern_body_expect(int file);
 /* Frees the pages once they are on the graphics card. */
 void dm2_modern_body_drop_skin(int file);
 void dm2_modern_bodies_free(void);

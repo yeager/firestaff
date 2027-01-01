@@ -180,6 +180,12 @@ A frame of a glide that comes late sets `hurry` for the next steps. The scene
 is then drawn at two thirds of its size while it moves, and in full as soon as
 it stands still.
 
+The files of a creature take about a tenth of a second to read. Creatures
+within five squares of the party, seen or not, are listed in `expected`, and
+`dm2_modern_body_expect` reads them on another thread, one at a time. Their
+skins go to the graphics card while the view stands still, so the picture does
+not stop when a creature comes into view.
+
 On a Ryzen 9 9950X3D's integrated graphics (Mesa 26.2.4), with other programs
 running and before views were kept, a frame took 21 to 29 ms of graphics time
 at 1080p and 50 to 55 ms at 4K.

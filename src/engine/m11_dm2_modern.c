@@ -1421,6 +1421,30 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
     return 1;
 }
 
+/* The models of the creatures within five squares, nearest first. Files that
+ * the card has are in the list too, so that the order does not depend on it. */
+static void expect_creatures(DM2_ModernScene *scene, int map)
+{
+    int count = 0;
+    for (int ring = 0; ring <= 5; ++ring)
+        for (int dy = -ring; dy <= ring; ++dy)
+            for (int dx = -ring; dx <= ring; ++dx) {
+                DM2_V1_RuntimeCreatureRecordReceipt creature;
+                const CreatureTwin *twin;
+                int16_t record;
+                int known = 0;
+                if (abs(dx) != ring && abs(dy) != ring) continue;
+                if (!dm2_v1_runtime_query_creature_at(map, scene->party_x + dx,
+                        scene->party_y + dy, &record) || record == DM2_V1_RECORD_HANDLE_NULL ||
+                    !dm2_v1_runtime_creature_record_receipt(record, &creature) ||
+                    !(twin = creature_twin(creature.creature_type))) continue;
+                for (int i = 0; i < count; ++i) known |= scene->expected[i] == twin->file;
+                if (known) continue;
+                scene->expected[count++] = twin->file;
+                if (count == DM2_SCENE_EXPECTED_MAX) return;
+            }
+}
+
 int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     const uint8_t palette[256][3], int scale, DM2_ModernScene *scene)
 {
@@ -1556,6 +1580,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
         scene->sky = 1;
         scene->day = 0;
     }
+    expect_creatures(scene, map);
     return 1;
 }
 
@@ -1709,6 +1734,7 @@ int M11_Dm2Modern_DrawSides(int scale, uint8_t *rgba, uint64_t *revision)
     if (!s_sides || !s_render || !s_shown || !rgba || !revision || scale < 1) return 0;
     scene = *s_shown;
     scene.hurry = 0;
+    memset(scene.expected, 0, sizeof(scene.expected));
     /* Nothing is drawn again for a creature that only the view shows. */
     for (int i = 0; i < scene.body_count; ++i)
         if (s_glideStart || seen_beside(scene.bodies[i].x, scene.bodies[i].z, 0.6f))
