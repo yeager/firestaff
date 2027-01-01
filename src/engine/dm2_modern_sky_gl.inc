@@ -112,6 +112,19 @@
     "  core=max(core,live*smoothstep(w+fwidth(y),w*0.4,far));glow=max(glow,live*exp(-far*24.0)*(1.0-d/l));}\n" \
     " float rim=smoothstep(0.5,0.38,abs(x));\n" \
     " return vec4(mix(bright,vec3(1.0),0.55*core),max(core,0.42*glow*rim));}\n" \
+    /* The night outside a curtained window (9/80): clouds, a hedge and bare trees. */ \
+    "vec4 outlook(){float px=fwidth(uv.y),one=place.z/place.w;vec2 q=vec2(uv.x*one,uv.y);\n" \
+    " vec2 s=vec2(0.90*q.x-0.42*q.y,0.42*q.x+0.90*q.y);s=vec2(s.x*1.5+0.03*seconds,s.y*6.5);\n" \
+    " float n=billow(s+0.6*cloud(s*0.7+9.0)),e=dot(bright,vec3(0.333));vec3 c=mix(vec3(0.24,0.33,1.0)*e*(0.75+0.45*uv.y),vec3(0.72,0.72,0.78)*e*(0.35+1.2*billow(s*1.7+4.0)),smoothstep(0.44,0.60,n+0.10*uv.y));\n" \
+    " for(int i=0;i<3;i++){float k=float(i),x0=(i==0?0.27:i==1?0.66:0.84)*one,top=i==0?0.40:0.42,h=clamp((0.60-uv.y)/(0.60-top),0.0,1.3);\n" \
+    "  for(int j=-2;j<3;j++){float a=float(j),from=j==0?0.0:0.35,u=max(h-from,0.0),mid=x0+0.10*(crack(h,61.0+7.0*k)-crack(0.0,61.0+7.0*k))+a*0.085*pow(u,0.8);\n" \
+    "   float w=0.012*(1.15-h)*(j==0?1.0:0.6);c=mix(c,dark*0.35,step(from,h)*step(h,1.1-0.12*abs(a))*smoothstep(w+px,w-px*0.3,abs(q.x-mid)));}}\n" \
+    " float edge=0.55+0.05*(cloud(vec2(q.x*5.0,1.0))-0.5)+0.05*(cloud(vec2(q.x*17.0,4.0))-0.5)+0.04*uv.x+0.02*(cloud(vec2(q.x*50.0,8.0))-0.5);\n" \
+    " float leaves=heaps(q*vec2(11.0,14.0)),l=0.45+2.4*(leaves-0.5)-0.5*smoothstep(0.02,0.25,uv.y-edge);\n" \
+    " vec3 g=mix(dark*0.35,e*vec3(0.28,0.85,0.26),clamp(l,0.0,1.0));vec2 v=q*26.0,o=floor(v);\n" \
+    " g=mix(g,bright*vec3(1.1,1.0,1.1),step(0.93,pick(o))*smoothstep(0.34,0.12,length(v-o-0.5))*0.75);\n" \
+    " g=mix(g,puffTone.rgb*(0.5+0.7*billow(q*vec2(3.0,16.0))),smoothstep(0.80,0.86,uv.y+0.05*(cloud(q*6.0)-0.5)));\n" \
+    " return vec4(mix(c,g,smoothstep(edge-px,edge+px,uv.y)),1.0);}\n" \
     /* Four arcs from the ball in the middle to the ring of the reactor. */ \
     "vec4 ring(){vec2 p=2.0*uv-1.0;float r=length(p),a=atan(p.y,p.x),beat=floor(seconds*9.0),core=0.0,glow=0.0;\n" \
     " if(r>1.0)return vec4(0);for(int i=0;i<4;i++){float k=float(i),s=beat*3.0+17.0*k,t=clamp((r-0.33)/0.67,0.0,1.0);\n" \

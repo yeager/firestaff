@@ -320,13 +320,30 @@ static void curtain_point(const void *shape, float a, float b, float out[3])
     const Dm2Curtain *s = shape;
     const float fold = sinf(26.0f * a + 1.7f * sinf(4.0f * a + 3.2f * b));
     const float x = s->x0 + (s->x1 - s->x0) * a + s->flare * b * b;
-    wall_at(s->f, x + 0.8f * fold * b, s->y0 + (s->y1 - s->y0) * b + 1.2f * fold * b * b,
-            13.5f + 3.6f * fold * (0.55f + 0.45f * b), out);
+    float down = (s->y1 - s->y0) * b, blown = 0, slope = 0;
+    const float deep = 3.6f * fold * (0.55f + 0.45f * b);
+    if (s->f->state) {
+        /* The wind lifts it from the wall, in waves that run down. DM2 has
+         * four pictures of that, shown twice over (fields 0x04 to 0x21). */
+        enum { PARTS = 10 };
+        const float phase = 1.5708f * (float)s->f->state, step = down / PARTS;
+        down = 0;
+        for (int i = 0; i < PARTS; ++i) {
+            const float c = b * ((float)i + 0.5f) / PARTS;
+            const float lift = 0.12f + 0.80f * c + 0.45f * c * sinf(5.0f * c - phase + 2.2f * a) -
+                0.35f * c * c * cosf(3.1416f * a);
+            down += step * cosf(lift);
+            blown += step * sinf(lift);
+            slope = lift;
+        }
+    }
+    wall_at(s->f, x + 0.8f * fold * b, s->y0 + down - deep * sinf(slope) + 0.6f * fold * b * b,
+            13.5f + blown + deep * cosf(slope), out);
 }
 
 static void wall_curtain(const DM2_ModernFixture *f, float x0, float x1, float flare)
 {
-    static const Dm2Paint cloth = { {0.48f, 0.215f, 0.032f}, 4 };
+    static const Dm2Paint cloth = { {0.37f, 0.160f, 0.024f}, 4 };
     const Dm2Curtain curtain = { f, x0, x1, 34, 92, flare };
     const int first = s_dm2gl.count;
     float inside[3];

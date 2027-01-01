@@ -145,7 +145,9 @@ its square is, and depth only decides what hides what.
 - `dm2_modern_wall_signs.inc` has the shop signs 9/51, 9/89, 9/90 and 9/127, the
   ram's head 9/23, the plates 9/29 and 9/43 and the sleeping chamber 9/92. DM2
   lists the chamber as an alcove (`DM2_MODERN_ALCOVE`), but it is built like an
-  ornament with a niche behind it.
+  ornament with a niche behind it. The curtains of a window (9/80) are lifted by
+  the wind in the four steps that their picture fields give, and the night outside
+  is the function `outlook()` in `dm2_modern_sky_gl.inc`.
 - The void (map 38, `scene->hollow`) has no stone. `dm2_modern_void_gl.inc` marches
   through heaps of cloud on the squares where DM2 draws floor thing 10/40
   (`scene->land`) and hangs strands of dust from their edges. The green gate

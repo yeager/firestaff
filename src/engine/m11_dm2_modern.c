@@ -559,7 +559,7 @@ static const Figure s_figures[] = {
     { 1, 129, 211, 113.5f, 107.0f, 14.0f, 58.0f, {1.0f, 1.0f, 1.0f} }, /* gargoyle */
     { 1, 9, 212, 112.0f, 124.0f, 4.0f, 38.0f, {1.0f, 1.0f, 1.0f} },   /* knight on a slab */
     { 1, 113, 214, 112.0f, 72.5f, 4.0f, 17.0f, {1.0f, 1.0f, 1.0f} },  /* skull */
-    { 1, 120, 216, 115.0f, 122.0f, 1.0f, 52.0f, {1.5f, 1.5f, 1.5f} }, /* globe plant */
+    { 1, 120, 216, 115.0f, 122.0f, 1.0f, 44.0f, {1.15f, 1.75f, 1.2f} }, /* globe plant */
     { 1, 119, 217, 124.0f, 123.0f, 4.0f, -56.0f, {1.55f, 1.35f, 0.72f} }, /* star flower */
     { 1, 69, 218, 115.0f, 124.0f, 1.0f, 31.0f, {1.0f, 1.0f, 1.0f} },  /* toadstools */
     { 1, 70, 218, 115.0f, 124.0f, 1.0f, 31.0f, {0.50f, 0.72f, 0.66f} },
@@ -1026,8 +1026,8 @@ static const CreatureTwin *creature_twin(int type)
         { 35, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
         { 29, 129, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* archer larva */
         { 31, 131, 0, 1.0f, 0.0f, {1.7f, 1.45f, 1.35f} },  /* mage with tridents */
-        { 66, 166, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* axe warriors */
-        { 72, 166, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },
+        { 66, 166, 0, 1.0f, 0.0f, {1.4f, 1.4f, 1.35f} },  /* axe warriors */
+        { 72, 166, 0, 1.0f, 0.0f, {1.4f, 1.4f, 1.35f} },
         { 82, 182, 0, 1.0f, 0.0f, {0.85f, 1.15f, 0.80f} },  /* lion man */
         { 73, 173, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* hovering skeleton */
         { 56, 156, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.5f} },  /* tusk plant */
@@ -2119,6 +2119,11 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         if (p->category == 10 && p->type == 65) {
             /* The gate that the reactor opens: four pictures of one whirl. */
             quad.effect = 8;
+            quad.relight = 1.0f;
+        }
+        if (p->kind == DM2_MODERN_ORNAMENT && p->category == 9 && p->type == 80 &&
+            picture_tones(p, palette, quad.tone, quad.dark, quad.bright)) {
+            quad.effect = 24;
             quad.relight = 1.0f;
         }
         if (p->category == 10 && p->type == 60) {

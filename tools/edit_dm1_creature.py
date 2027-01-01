@@ -541,6 +541,13 @@ def horse_head(model):
     model.p += w * (1.22 * (model.p - hinge) @ turn((1, 0, 0), -17).T + hinge + (0, 0.035, 0.0) - model.p)
     short = lambda p, tint: head(p) * np.clip(8 * (tint[:, 0] - 1.2 * tint[:, 2]), 0, 1)
     fur(model, short, lambda p: np.stack([0 * p[:, 0], 0.7 + 0 * p[:, 0], -0.7 + 0 * p[:, 0]], 1), length=0.025, shade=0.12, relief=0.4)
+    # The hair was black in front and white behind. DM2 has it black, with a pale band around the knot.
+    q, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    grey = np.clip(1.6 - 9 * (colour.max(1) - colour.min(1)), 0, 1)
+    hair = grey * ramp((q[:, 1] - 1.592) / 0.012) * (q[:, 2] < 0.26) * (1 - ramp((q[:, 1] - 1.832) / 0.006) * ramp((1.878 - q[:, 1]) / 0.006))
+    dark = np.clip(0.030 + 0.16 * colour.mean(1)[:, None] * (1.0, 0.95, 0.95), 0, 1)
+    model.maps["colour"][at] = colour + hair[:, None] * (dark - colour)
 
 
 def slime_devil(model):
@@ -702,6 +709,20 @@ def dragoth(model):
     fur(model, lambda q, tint: 0.6 * skin, lambda q: np.ones_like(q), length=0.005, shade=0.07, relief=0.5)
 
 
+def axe_warrior(model):
+    """DM2: the axes show their broad side to the party and are larger. They hung edge on, like two knives."""
+    for side in (-1, 1):
+        fist, tip = np.array((side * 0.612, 0.72, 0.055)), np.array((side * 0.715, 0.46, 0.190))
+        shaft = unit(tip - fist)
+        p = model.p
+        along = (p - fist) @ shaft
+        aside = np.linalg.norm(p - fist - along[:, None] * shaft, axis=1)
+        here = (side * p[:, 0] > 0.50) & (p[:, 1] > 0.27) & (p[:, 1] < 0.74)
+        w = (here * np.maximum(ramp((along - 0.03) / 0.05), ramp((aside - 0.09) / 0.02) * (p[:, 2] > 0.12)))[:, None]
+        moved = (p - fist) @ (turn((0, 0, 1), side * 20) @ turn(shaft, side * -62)).T
+        model.p = p + w * (1.28 * moved + fist - p)
+
+
 def lion_man(model):
     """DM2: yellow skin under a red-brown mane and kilt, with short fur on the smooth limbs and belly."""
     p, _, at = model.texels()
@@ -838,7 +859,7 @@ EYE = (0.055, 0.82, 0.40)
 EDITS = {
     0: scorpion, 1: swamp_slime, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 14: vexirk,
     17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man, 57: muncher,
-    109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 156: tusk_plant, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 213: hollow_oak, 219: twisted_tree, 220: gate_leg, 118: tree_gorgon,
+    109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 156: tusk_plant, 166: axe_warrior, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 213: hollow_oak, 219: twisted_tree, 220: gate_leg, 118: tree_gorgon,
 }
 
 if __name__ == "__main__":

@@ -798,7 +798,7 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     static const float root[][2] = { {0.46f, -0.02f}, {0.40f, 0.05f}, {0.30f, 0.13f},
         {0.265f, 0.22f}, {0.26f, 0.32f}, {0.275f, 0.42f}, {0.32f, 0.54f}, {0.40f, 0.64f},
         {0.50f, 0.74f} };
-    static const Dm2Paint clay = { {0.62f, 0.27f, 0.045f}, 0 };
+    static const Dm2Paint clay = { {0.85f, 0.41f, 0.085f}, 0 };
     float boulder[21][2];
     const float base = -DM2_SCENE_GROUND, x = f->x, z = f->z;
     if (f->wall == 5) { add_gateway(frame, f); return; }

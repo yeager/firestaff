@@ -892,6 +892,8 @@ static void wall_petal(const DM2_ModernFixture *f, const float at[3][3], float w
 }
 
 /* Plants and mushrooms in front of a hedge. */
+static const Dm2Paint s_paintFruit = { {1.5f, 0.035f, 0.02f}, 3 };
+
 static void wall_plant(const DM2_ModernFixture *place)
 {
     /* It stands among the leaves. */
@@ -909,6 +911,8 @@ static void wall_plant(const DM2_ModernFixture *place)
                        {x + 5 * sinf(1.7f * (float)i), 113 + 2 * cosf((float)i), o + 6} }, 2.2f,
                        i % 3 ? &s_paintLeaf : &sky);
         }
+        /* DM2's fruit is large and glossy. */
+        if (f->type == 120) wall_ball(f, 115, 36, 11, 10.5f, 10, 10.5f, &s_paintFruit);
     } else if (f->type == 69 || f->type == 70) {
         wall_bar(f, 114, 121, 9, 113, 106, 9, 2.6f, 2.0f, 3, &s_paintBone);
         wall_ball(f, 113, 105.5f, 9, 12, 2.2f, 10, &cap);

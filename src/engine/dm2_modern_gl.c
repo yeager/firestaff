@@ -582,7 +582,7 @@ static const char s_spriteFragment[] =
     " a*=smoothstep(0.0,0.04,min(x,1.0-x));return vec4(min(c,vec3(1.3)),min(a,1.0)*puffTone.a);}\n"
     DM2_SKY_GLSL
     DM2_OUTLAND_GLSL
-    "vec4 special(){if(effect>16)return effect==17?heavens():effect==18?horizon():effect==19?battlement():effect==20?castle():effect==21?bolt():effect==22?ring():outland();\n"
+    "vec4 special(){if(effect>16)return effect==17?heavens():effect==18?horizon():effect==19?battlement():effect==20?castle():effect==21?bolt():effect==22?ring():effect==23?outland():outlook();\n"
     " if(effect==1)return flames();if(effect==12)return puff();if(effect==16)return sparks();if(effect>12)return veil();\n"
     " if(effect==4)return ball(vec3(0.62,0.07,0.01),vec3(1.0,0.42,0.05),vec3(1.0,0.95,0.70));\n"
     " if(effect==5)return ball(vec3(0.03,0.12,0.55),vec3(0.10,0.55,1.0),vec3(0.88,1.0,1.0));\n"

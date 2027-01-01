@@ -75,7 +75,8 @@ typedef struct DM2_ModernQuad {
                              edge of the forest or the castle wall, 19 a tower,
                              20 the castle and 21 a bolt of lightning; 22 the
                              lightning in the ring of the reactor and 23 the
-                             green gate at the end of the void */
+                             green gate at the end of the void; 24 the night
+                             outside a window */
     float tone[4];        /* 12 to 16: its color and how dense it is. 17 to 20:
                              its mean color, and 0 in the forest, 1 at the
                              castle, 2 at the graves. 21: which bolt */
