@@ -18,6 +18,19 @@ ticks. Thieves stole a shield and a magic sword. No fault in the game was found.
 Things on the far half of a stone table cannot be reached; one walks round it,
 as in the original (`c_events.cpp:734-945`).
 
+## The launcher's save list (2027-01)
+
+- DM2 games were missing from the launcher's save list: it looked only in
+  `saves/dm2`, for two-digit names, and refused every original body. It now
+  reads the folder of each edition, `SKSAVE0-9.DAT`, and shows the player's own
+  name, the level and the champions (`save_browser_m12.c
+  read_dm2_raw_sksave`). Enter starts the game in the edition of its folder,
+  or says that the edition is missing (`menu_startup_m12.c
+  m12_select_dm2_edition_for_save`).
+- `test_m11_dm2_launcher_save_real` does this with the original game's own
+  SKSAVE1.DAT from the DOS archive, from the list to the party's place on
+  level 11. Firestaff-only bodies (D2RS) stay listed as not loadable.
+
 ## The French and German editions (2027-01)
 
 - The French and the German Jewel Case editions carry the same DUNGEON.DAT as

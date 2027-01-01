@@ -28351,6 +28351,27 @@ endif()
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;native;menu;startup;original-media")
 
+    # DM2 games in the launcher's save browser, with the original's own save.
+    add_executable(test_m11_dm2_launcher_save_real
+        tests/test_m11_dm2_launcher_save_real.c)
+    target_include_directories(test_m11_dm2_launcher_save_real PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_m11_dm2_launcher_save_real PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10 SDL3::SDL3)
+    if(MINGW)
+        target_link_options(test_m11_dm2_launcher_save_real PRIVATE
+            -Wl,--stack,16777216)
+    elseif(MSVC)
+        target_link_options(test_m11_dm2_launcher_save_real PRIVATE
+            /STACK:16777216)
+    endif()
+    add_test(NAME m11_dm2_launcher_save_real
+        COMMAND test_m11_dm2_launcher_save_real)
+    set_tests_properties(m11_dm2_launcher_save_real PROPERTIES
+        TIMEOUT 120 SKIP_RETURN_CODE 77
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_TEST_SCRATCH=${CMAKE_CURRENT_BINARY_DIR}/test-scratch"
+        LABELS "dm2;menu;save;original-media;skip-safe")
+
     # -- CSB V1 M12/M11 Launcher Handoff Boundary ------------------
     # Skip-safe gate: M12 launch intent routes the CSB catalog entry,
     # and real staged CSB data must enter M11 through the production
@@ -65032,6 +65053,9 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_save_browser_export_import_m12
         NAME save_browser_export_import_m12
         COMMAND test_save_browser_export_import_m12
     )
+    # Keep the tester's own saved games out of the list.
+    set_property(TEST save_browser_export_import_m12 APPEND PROPERTY
+        ENVIRONMENT "XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-scratch/no-saves")
 endif()
 
 # M12 save browser input dispatch + delete + scroll-window and original-name
@@ -65070,6 +65094,9 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_save_browser_input_delete_m12.
             ENVIRONMENT
                 "FIRESTAFF_DM1_PC34_MULTILANG_SAVE=${_dm1_pc34_multilang_save}")
     endif()
+    # Keep the tester's own saved games out of the list.
+    set_property(TEST save_browser_input_delete_m12 APPEND PROPERTY
+        ENVIRONMENT "XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-scratch/no-saves")
 endif()
 
 # DM1 V1 PC 3.4 native save exporter/importer regression (LSV-01) +

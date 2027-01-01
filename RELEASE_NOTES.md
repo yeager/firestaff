@@ -9,6 +9,7 @@
 - In CSB Modern, blades, keys, coins, chains and other metal things on the floor are bright. They were almost black before. Everything on the floor also has a soft shadow under it.
 - The portrait editor in CSB for FM Towns tells you when a game, a champion or a new adventure is saved, and why it could not be. In the Japanese one, you can now see which game you load.
 - In CSB, you can no longer put a thing inside a closed false wall.
+- The launcher's save list now shows your DM2 games with their names, levels and champions, and starts each in the edition it was saved in. Before, they were missing or could not be loaded.
 - In CSB, the disk on a champion's page now opens the save list on Amiga and FM Towns. Before, it only closed the page. The list has the original's choices, with Cancel.
 - The Japanese CSB for FM Towns shows its Japanese text without any extra file. Before, most of it was blank unless you had the computer's font ROM.
 - In DM1 and CSB Modern, the fountains, torches, torch holders, manacles, skulls, iron rings and levers on the walls are real 3D objects with iron, wood and stone you can see up close. They catch the torchlight and cast a soft shadow on the wall. Water runs from the fountain's mouth and makes rings in its basin. They were flat pictures.

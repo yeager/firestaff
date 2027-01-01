@@ -19,6 +19,7 @@
 #include "asset_find_by_hash.h"
 #include "dm1_v1_save_load.h"
 #include "dm2_v1_new_game.h"
+#include "dm2_v1_party.h"
 #include "memory_savegame_pc34_compat.h"
 #include "memory_savegame_pc34_native_export_pc34_compat.h"
 #include "memory_champion_state_pc34_compat.h"
@@ -317,16 +318,21 @@ static int dm2_sksave_slot_from_basename(const char* name,
         ascii_lower((unsigned char)name[3]) != 'a' ||
         ascii_lower((unsigned char)name[4]) != 'v' ||
         ascii_lower((unsigned char)name[5]) != 'e' ||
-        name[6] < '0' || name[6] > '9' ||
-        name[7] < '0' || name[7] > '9' ||
-        name[8] != '.' ||
-        ascii_lower((unsigned char)name[9]) != 'd' ||
-        ascii_lower((unsigned char)name[10]) != 'a' ||
-        ascii_lower((unsigned char)name[11]) != 't' ||
-        name[12] != '\0') {
+        name[6] < '0' || name[6] > '9') {
         return 0;
     }
-    slot = (name[6] - '0') * 10 + (name[7] - '0');
+    /* The game itself writes one digit: SKWINSPX v4 skfileop.cpp
+     * READ_SAVEGAMES_FILENAMES opens SKSAVE<0..9>.DAT.  The two-digit
+     * spelling comes from copies collected under another name. */
+    slot = name[6] - '0';
+    name += 7;
+    if (*name >= '0' && *name <= '9') {
+        slot = slot * 10 + (*name - '0');
+        ++name;
+    }
+    if (!ascii_equal_ci(name, ".dat")) {
+        return 0;
+    }
     if (slot < 0 || slot >= DM2_SLOT_MAX) {
         return 0;
     }
@@ -444,6 +450,46 @@ static int validate_csb_original_save_import_path(const char* path) {
     return 1;
 }
 
+/* An original SKSave body, as the game and Firestaff both write it: the
+ * 42-byte slot header, then the dungeon and the SUPPRESS stream.  Only the
+ * receipts are read; loading stays with DM2_GAME_LOAD's owner.
+ *
+ * SKProject SKULLWIN c_savegame.cpp:2169-2181 (header),
+ * SKWINSPX/src/v5/sksvgame.cpp DM2_GAME_LOAD lines 1482-1525 (party). */
+typedef struct {
+    char label[35];
+    DM2_V1_OriginalRawSaveStateReceipt state;
+    DM2_V1_Hero heroes[DM2_MAX_HEROES];
+} M12_Dm2RawSave;
+
+static int read_dm2_raw_sksave(const char* path, M12_Dm2RawSave* out) {
+    unsigned char* data = NULL;
+    size_t size = 0u;
+    DM2_V1_OriginalRawGameLoadPrefixReceipt prefix;
+    int ok;
+    int i;
+    memset(out, 0, sizeof(*out));
+    if (!asset_read_path_alloc(path, &data, &size)) return 0;
+    memset(&prefix, 0, sizeof(prefix));
+    ok = size > 42u && data[0] == 1u && data[1] == 0u &&
+         dm2_v1_original_raw_sksave_game_load_prefix_receipt(
+             data + 42u, size - 42u, &prefix) &&
+         dm2_v1_original_raw_sksave_fixed_state_receipt(
+             data + 42u, size - 42u, &out->state) &&
+         dm2_v1_original_raw_sksave_materialize_heroes(
+             data + 42u, size - 42u, &out->state, out->heroes,
+             DM2_MAX_HEROES);
+    if (ok) {
+        for (i = 0; i < 34 && data[2 + i]; ++i) {
+            const unsigned char ch = data[2 + i];
+            out->label[i] = ch >= 32u && ch < 127u ? (char)ch : ' ';
+        }
+        while (i > 0 && out->label[i - 1] == ' ') out->label[--i] = '\0';
+    }
+    free(data);
+    return ok;
+}
+
 static int validate_dm2_sksave_import_path(const char* path) {
     DM2_V1_SessionState session;
     char saveRoot[512];
@@ -471,7 +517,11 @@ static int validate_dm2_sksave_import_path(const char* path) {
     rc = lastSession
         ? dm2_v1_session_load_last_session(saveRoot, &session)
         : dm2_v1_session_load_slot(saveRoot, slot, &session);
-    return rc == 0 && dm2_v1_session_validate(&session);
+    if (rc == 0 && dm2_v1_session_validate(&session)) return 1;
+    {
+        M12_Dm2RawSave raw;
+        return read_dm2_raw_sksave(path, &raw);
+    }
 }
 
 static int validate_nexus_fnxs_import_path(const char* path) {
@@ -833,6 +883,40 @@ static void format_dm2_champion_name(const char packed[8],
     out[end] = '\0';
 }
 
+static int try_parse_dm2_raw_entry(M12_SaveBrowserEntry* entry) {
+    M12_Dm2RawSave raw;
+    char name[32];
+    unsigned char slot = 0u;
+    int lastSession = 0;
+    int offset = 0;
+    int i;
+    if (!entry ||
+        !dm2_sksave_slot_from_basename(path_basename(entry->fullPath),
+                                       &slot, &lastSession) ||
+        !read_dm2_raw_sksave(entry->fullPath, &raw)) {
+        return 0;
+    }
+    snprintf(entry->gameId, sizeof(entry->gameId), "dm2");
+    entry->expectedGameCode = SAVEGAME_PC34_GAME_CODE_DM2;
+    entry->valid = 1;
+    entry->mapLevel = (int)raw.state.party_map;
+    entry->championCount = (int)raw.state.champion_count;
+    entry->champions[0] = '\0';
+    for (i = 0; i < entry->championCount && i < DM2_MAX_HEROES; ++i) {
+        format_dm2_champion_name(raw.heroes[i].name1, name,
+                                 (int)sizeof(name));
+        if (name[0] == '\0') snprintf(name, sizeof(name), "CHAMPION %d", i + 1);
+        offset += snprintf(entry->champions + offset,
+                           sizeof(entry->champions) - (size_t)offset,
+                           "%s%s", offset > 0 ? ", " : "", name);
+    }
+    /* The player's own name for the game comes first, as in the game. */
+    snprintf(entry->label, SAVE_BROWSER_LABEL_MAX,
+             "dm2  %s  L%d  [%s]", raw.label, entry->mapLevel,
+             entry->champions);
+    return 1;
+}
+
 static int try_parse_dm2_session_entry(M12_SaveBrowserEntry* entry) {
     DM2_V1_SessionState session;
     char saveRoot[512];
@@ -867,7 +951,7 @@ static int try_parse_dm2_session_entry(M12_SaveBrowserEntry* entry) {
             ? dm2_v1_session_load_last_session(saveRoot, &session)
             : dm2_v1_session_load_slot(saveRoot, slot, &session)) != 0 ||
         !dm2_v1_session_validate(&session)) {
-        return 0;
+        return try_parse_dm2_raw_entry(entry);
     }
 
     snprintf(entry->gameId, sizeof(entry->gameId), "dm2");
@@ -1708,6 +1792,24 @@ int save_browser_scan_dir(M12_SaveBrowserState* state,
 /*  Public API                                                         */
 /* ------------------------------------------------------------------ */
 
+/* Firestaff keeps DM2 games in one folder for each edition, because the
+ * dungeons differ: m11_game_view.c m11_dm2_user_save_root(). */
+static void save_browser_scan_dm2_editions(M12_SaveBrowserState* state,
+                                           const char* dm2Dir) {
+    static const char* const editions[] = {
+        "pc-en", "pc-fr", "pc-jewel", "mac-en", "mac-fr", "amiga-en",
+        "fmtowns-ja"
+    };
+    char dir[512];
+    size_t i;
+    for (i = 0u; i < sizeof(editions) / sizeof(editions[0]); ++i) {
+        const int n = snprintf(dir, sizeof(dir), "%s/%s", dm2Dir, editions[i]);
+        if (n > 0 && n < (int)sizeof(dir)) {
+            (void)save_browser_scan_dir(state, dir);
+        }
+    }
+}
+
 int M12_SaveBrowser_Scan(M12_SaveBrowserState* state, const char* dataDir) {
     static const char* const games[] = {
         "dm1", "csb", "dm2", "nexus", "theron"
@@ -1739,12 +1841,18 @@ int M12_SaveBrowser_Scan(M12_SaveBrowserState* state, const char* dataDir) {
                      dataDir, games[i]);
         if (n > 0 && n < (int)sizeof(saveDir)) {
             (void)save_browser_scan_dir(state, saveDir);
+            if (strcmp(games[i], "dm2") == 0) {
+                save_browser_scan_dm2_editions(state, saveDir);
+            }
         }
         if (state->entryCount >= SAVE_BROWSER_MAX_ENTRIES) break;
         n = snprintf(saveDir, sizeof(saveDir), "%s/saves/%s",
                      dataDir, games[i]);
         if (n > 0 && n < (int)sizeof(saveDir)) {
             (void)save_browser_scan_dir(state, saveDir);
+            if (strcmp(games[i], "dm2") == 0) {
+                save_browser_scan_dm2_editions(state, saveDir);
+            }
         }
     }
 
@@ -1762,6 +1870,9 @@ int M12_SaveBrowser_Scan(M12_SaveBrowserState* state, const char* dataDir) {
                          userDataDir, games[i]);
             if (n > 0 && n < (int)sizeof(saveDir)) {
                 (void)save_browser_scan_dir(state, saveDir);
+                if (strcmp(games[i], "dm2") == 0) {
+                    save_browser_scan_dm2_editions(state, saveDir);
+                }
             }
         }
     }

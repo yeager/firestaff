@@ -7850,6 +7850,48 @@ static void m12_select_csb_edition_for_save(M12_StartupMenuState* state,
     state->gameOptions[gameSlot].versionIndex = version;
 }
 
+/* Firestaff keeps DM2 games in one folder for each edition
+ * (m11_game_view.c m11_dm2_user_save_root()), because the dungeons differ.
+ * Choose the edition that the game was saved in. Returns 0 when that edition
+ * is not installed; a file from any other folder keeps the chosen edition. */
+static int m12_select_dm2_edition_for_save(M12_StartupMenuState* state,
+                                           int gameSlot, const char* path) {
+    static const struct {
+        const char* folder;
+        const char* versionId;
+    } editions[] = {
+        {"pc-en", "pc-en"},         {"pc-fr", "pc-fr"},
+        {"pc-jewel", "pc-jewel"},   {"mac-en", "mac-en-retail"},
+        {"mac-fr", "mac-en-retail"}, {"amiga-en", "amiga-en"},
+        {"fmtowns-ja", "fmtowns-ja"}
+    };
+    const char* end = path ? path + strlen(path) : NULL;
+    const char* start;
+    size_t i;
+    while (end && end > path && end[-1] != '/' && end[-1] != '\\') --end;
+    if (!end || end == path) return 1;
+    --end;
+    start = end;
+    while (start > path && start[-1] != '/' && start[-1] != '\\') --start;
+    for (i = 0u; i < sizeof(editions) / sizeof(editions[0]); ++i) {
+        const M12_AssetVersionStatus* version;
+        int index;
+        if (strlen(editions[i].folder) != (size_t)(end - start) ||
+            strncmp(editions[i].folder, start, (size_t)(end - start)) != 0) {
+            continue;
+        }
+        index = M12_AssetStatus_FindVersionIndex("dm2", editions[i].versionId);
+        version = index < 0 ? NULL : M12_AssetStatus_GetVersion(
+            &state->assetStatus, "dm2", (size_t)index);
+        if (!version || !version->matched) return 0;
+        state->gameOptions[gameSlot].architectureIndex =
+            M12_AssetStatus_GetVersionArchitecture("dm2", (size_t)index);
+        state->gameOptions[gameSlot].versionIndex = index;
+        return 1;
+    }
+    return 1;
+}
+
 static void m12_save_browser_request_launch(M12_StartupMenuState* state) {
     const M12_SaveBrowserEntry* entry;
     int gameSlot;
@@ -7878,6 +7920,11 @@ static void m12_save_browser_request_launch(M12_StartupMenuState* state) {
     state->activatedIndex = entryIndex;
     if (strcmp(entry->gameId, "csb") == 0)
         m12_select_csb_edition_for_save(state, gameSlot, entry->fullPath);
+    if (strcmp(entry->gameId, "dm2") == 0 &&
+        !m12_select_dm2_edition_for_save(state, gameSlot, entry->fullPath)) {
+        m12_show_missing_game_data_popup(state, entry->gameId);
+        return;
+    }
     m12_normalize_game_version_index(state, gameSlot, 0);
     m12_enforce_mode_constraints(&state->gameOptions[gameSlot], pmode);
     snprintf(state->quickResumeGameId, sizeof(state->quickResumeGameId),
