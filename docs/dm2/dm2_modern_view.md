@@ -64,6 +64,9 @@ its square is, and depth only decides what hides what.
   their wall, by WALL_GFX number.
   `dm2_modern_wall_fixture_known` lists them. Their measures are pixels of the
   picture one square ahead. A window or machine keeps its picture in a frame.
+- DM2 draws wall pictures three and four squares ahead closer to the middle
+  than their walls are. `center_on_wall` puts them, and what lies in an alcove
+  or behind glass there (`shown_in`), at their own wall, where the built parts are.
 - The machines of the shops (WALL_GFX 76, 77, 131 and 132), the talking
   terminal (91) and the works behind glass (42) are built too. `cut_screen`
   cuts their screen out of the picture and puts it in the frame. On a side

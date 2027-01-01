@@ -752,9 +752,9 @@ static int cut_screen(const WallScreen *cut, const DM2_ModernPicture *p, int sid
     return 1;
 }
 
-/* The champion in a mirror (9/91) comes as an ornament of its own, the first
- * one of the two. It goes on the glass of the built machine. */
-static int cut_portrait(const DM2_ModernPicture *p, int side, float out, DM2_ModernQuad *quad)
+/* A whole picture, moved to the front of what is built around it. */
+static int cut_whole(const DM2_ModernPicture *p, int side, float out, float front,
+                     DM2_ModernQuad *quad)
 {
     const float unit = ((float)p->forward - 0.5f + DM2_SCENE_EYE) * 160.0f / DM2_SCENE_FOCAL;
     WallScreen whole = { 0 };
@@ -768,7 +768,8 @@ static int cut_portrait(const DM2_ModernPicture *p, int side, float out, DM2_Mod
     }
     whole.y0 = DM2_SCENE_HORIZON + ((float)p->y - DM2_SCENE_HORIZON) * unit;
     whole.y1 = whole.y0 + (float)p->h * unit;
-    whole.out = 7.2f;
+    whole.out = front;
+    whole.relight = p->category == 22 ? 0.0f : quad->relight;
     return cut_screen(&whole, p, side, out, quad);
 }
 
@@ -795,6 +796,8 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     if (!known || scene->fixture_count >= DM2_SCENE_FIXTURE_MAX) return 0;
     /* What is seen through a window is a picture with a high number. */
     if (p->field >= 0xc8) return 0;
+    /* Along a side wall the picture of a signpost has the pole at its place. */
+    if (beside && (p->type == 51 || p->type == 89 || p->type == 90 || p->type == 127)) return 0;
     f = &scene->fixtures[scene->fixture_count++];
     memset(f, 0, sizeof(*f));
     f->type = p->type;
@@ -986,7 +989,7 @@ static const ItemTwin s_items[] = {
     { 16, 25, 25, 5, 25, 1, 513, PLAIN, 0 },  /* bow */
     { 16, 44, 44, 5, 26, 1, 544, PLAIN, 0 },  /* crossbow */
     { 16, 27, 27, 5, 27, -1, 515, PLAIN, 0 }, /* arrow */
-    { 16, 30, 30, 5, 30, 1, 546, PLAIN, 12 },  /* rock */
+    { 16, 30, 30, 10, 25, 1, 575, PLAIN, 12 }, /* rock */
     { 16, 31, 31, 5, 31, -1, 547, {1.6f, 0.35f, 0.3f}, 0 }, /* dart */
     { 16, 32, 32, 5, 32, 1, 548, PLAIN, 0 },  /* throwing star */
     { 16, 34, 34, 5, 33, 1, 549, PLAIN, 0 },  /* sticks */
@@ -1039,7 +1042,7 @@ static const ItemTwin s_items[] = {
     { 21, 5, 5, 10, 0, 1, 533, PLAIN, 0 },    /* compass */
     { 21, 9, 16, 10, 9, 1, 517, PLAIN, 0 },   /* keys */
     { 21, 17, 24, 10, 17, 1, 561, PLAIN, 0 },
-    { 21, 25, 25, 5, 30, 1, 546, PLAIN, 0 },  /* boulder */
+    { 21, 25, 25, 10, 25, 1, 575, PLAIN, 0 }, /* boulder */
     { 21, 29, 29, 10, 29, 1, 526, PLAIN, 17 }, /* food */
     { 21, 31, 31, 10, 31, 1, 524, PLAIN, 0 },
     { 21, 32, 32, 10, 32, 1, 525, PLAIN, 25 },
@@ -1360,6 +1363,25 @@ static float before_the_hedge(const DM2_ModernScene *scene, const DM2_ModernPict
     return (float)p->forward;
 }
 
+/* The Original draws what hangs on the walls beside the one ahead closer to
+ * the middle, the more the further off. Here it goes where its wall is, as the
+ * built parts do. The steps are measured, in 1/160 of a square. */
+static void center_on_wall(DM2_ModernPicture *p)
+{
+    static const float inward[] = { 0.0f, 7.5f, -5.5f, 16.0f, 42.0f };
+    if (p->forward < 1 || p->forward >= (int)(sizeof(inward) / sizeof(inward[0]))) return;
+    p->x = (int16_t)(p->x + lroundf(inward[p->forward] * (float)p->side * DM2_SCENE_FOCAL /
+        (160.0f * ((float)p->forward - 0.5f + DM2_SCENE_EYE))));
+}
+
+/* What lies in an alcove or behind the glass of a wall picture. */
+static int shown_in(const DM2_ModernPicture *p, const DM2_ModernPicture *holder)
+{
+    return holder && p->kind == DM2_MODERN_ITEM && p->spot == 255 && p->side == holder->side &&
+        p->forward == holder->forward && p->x >= holder->x - 2 && p->y >= holder->y &&
+        p->x + p->w <= holder->x + holder->w + 2 && p->y + p->h <= holder->y + holder->h + 2;
+}
+
 static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256][3],
                     uint64_t palette_key, int scale)
 {
@@ -1367,18 +1389,28 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
     /* As place_picture: how far rock and leaves stand out. */
     const float out = scene->style == 2 ? 0.20f : scene->style ? 0.14f : 0.02f;
     float land = 0.0f;
+    const DM2_ModernPicture *holder = NULL;
     if (!list || list->map != own->map || list->direction != own->direction) return 1;
     for (int i = 0; i < list->count; ++i) {
         DM2_ModernPicture moved = list->pictures[i];
         const DM2_ModernPicture *p = &moved;
         const int8_t *owner = owner_of(scene, p, aside);
         const int beside = on_side_wall(scene, p, aside);
+        DM2_ModernPicture hung = *p;
         DM2_ModernQuad quad = {0};
         const EnlargedPicture *image;
         const int distant = p->kind == DM2_MODERN_PLANE || p->kind == DM2_MODERN_OTHER ||
             p->kind == DM2_MODERN_ENVIRONMENT;
         if (distant && aside) continue;
+        if (!beside && p->side && p->pixels &&
+            (p->kind == DM2_MODERN_ALCOVE || (p->kind == DM2_MODERN_ORNAMENT &&
+                                              (p->category == 9 || p->category == 22))))
+            holder = &list->pictures[i];
         if (p->kind == DM2_MODERN_ALCOVE && p->pixels && add_niche(scene, p, aside)) continue;
+        if (!beside && p->side && (holder == &list->pictures[i] || shown_in(p, holder))) {
+            center_on_wall(&hung);
+            moved.x = hung.x;
+        }
         moved.side = (int8_t)(p->side + aside);
         if (p->pixels && (p->kind == DM2_MODERN_PIT || p->kind == DM2_MODERN_PIT_ROOF) &&
             square_solidity(scene, p) == 0)
@@ -1449,10 +1481,16 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
                 quad.x += (float)aside * DM2_SCENE_FOCAL / (quad.z + DM2_SCENE_EYE);
         }
         if (p->kind == DM2_MODERN_ORNAMENT && p->category == 9 && wall_screen(p->type) &&
-            !cut_screen(wall_screen(p->type), &list->pictures[i], p->side,
+            !cut_screen(wall_screen(p->type), &hung, p->side,
                         scene->style ? out : 0.0f, &quad)) continue;
+        /* What has built parts around it goes as far out as they do. */
+        if (p->kind == DM2_MODERN_ORNAMENT && p->category == 9 && !beside &&
+            !wall_screen(p->type) && dm2_modern_wall_fixture_known(p->type) == 2 &&
+            !cut_whole(&hung, p->side, scene->style ? out : 0.0f, 3.0f, &quad)) continue;
+        /* The champion in a mirror (9/91) comes as an ornament of its own, the
+         * first one of the two. It goes on the glass of the built machine. */
         if (p->kind == DM2_MODERN_ORNAMENT && p->category == 22 &&
-            (beside || !cut_portrait(&list->pictures[i], p->side, scene->style ? out : 0.0f, &quad)))
+            (beside || !cut_whole(&hung, p->side, scene->style ? out : 0.0f, 7.2f, &quad)))
             continue;
         if (p->kind == DM2_MODERN_MISSILE && p->category == 13) add_spell(scene, p, &quad);
         if (p->kind == DM2_MODERN_CREATURE && p->category == 15) add_spirit(scene, p, &quad);
