@@ -70,8 +70,9 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    (`test_dm1_v1_amiga_graphics_dat`, `real_save_primary_amiga_m11_*`).
    `dm1_v1_f0206_packed_directions_runtime` stops at an F0219 check on the
    older event list.
-5. Give the Amiga, Atari ST and FM Towns editions the PC 3.4 cell order for
-   creature groups, and Modern mode flight models in the left squares.
+5. Draw creature groups on FM Towns in the cell order of PC 3.4, as Atari ST
+   and Amiga already do (no FM Towns DM1 media was at hand), and give Modern
+   mode flight models in the left squares.
 6. Give the other DM1 editions what still works only in PC 3.4 English: the
    delayed movement bars at the top, and the source command queue. They have
    the older queue of waiting steps, so fast keys do not speed up the game.

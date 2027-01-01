@@ -9,22 +9,22 @@
 #include "dm1_pc34_map4_bow_mirror_route_real.h"
 #include "dm1_pc34_map4_closed_grate_poison_real.h"
 #include "dm1_pc34_map4_treasure_exit_route_real.h"
-/* A player who arrives hurt sleeps beside the stairs while nothing is near. */
-static int dm1m4_nearest_group(const M11_GameViewState *s,int x,int y)
+/* A hurt party sleeps while nothing is near, as a player would. */
+static int dm1m4_nearest_group(const M11_GameViewState *s,int map,int x,int y)
 {
  int best=64;
- for(int gx=0;gx<s->world.dungeon->maps[4].width;gx++)
-  for(int gy=0;gy<s->world.dungeon->maps[4].height;gy++)
-   if(dm1m4_group(s,4,gx,gy)>=0){int d=abs(gx-x)+abs(gy-y);if(d<best)best=d;}
+ for(int gx=0;gx<s->world.dungeon->maps[map].width;gx++)
+  for(int gy=0;gy<s->world.dungeon->maps[map].height;gy++)
+   if(dm1m4_group(s,map,gx,gy)>=0){int d=abs(gx-x)+abs(gy-y);if(d<best)best=d;}
  return best;
 }
-static int dm1m4_arrival_rest(M11_GameViewState *s)
+static int dm1_rest_while_safe(M11_GameViewState *s,int map)
 {
  int x=s->world.party.mapX,y=s->world.party.mapY;
  unsigned start=s->world.gameTick;
- if(dm1m4_nearest_group(s,x,y)<4)return 1;
+ if(dm1m4_nearest_group(s,map,x,y)<4)return 1;
  if(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||!s->resting)return 0;
- while(s->world.gameTick-start<2048&&s->resting&&dm1m4_nearest_group(s,x,y)>=4&&dm1iron_party_alive(s)){
+ while(s->world.gameTick-start<2048&&s->resting&&dm1m4_nearest_group(s,map,x,y)>=4&&dm1iron_party_alive(s)){
   int ready=1;
   for(int i=0;i<3;i++)
    if(s->world.party.champions[i].hp.current*5<s->world.party.champions[i].hp.maximum*4||
@@ -33,10 +33,10 @@ static int dm1m4_arrival_rest(M11_GameViewState *s)
   if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
  }
  if(s->resting&&(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||s->resting))return 0;
- fprintf(stderr,"Map4 arrival rest T%u->%u HP%u/%u/%u mana%u/%u/%u nearest%d\n",start,s->world.gameTick,
+ fprintf(stderr,"Map%d rest T%u->%u HP%u/%u/%u mana%u/%u/%u nearest%d\n",map,start,s->world.gameTick,
   s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
   s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,
-  dm1m4_nearest_group(s,x,y));
+  dm1m4_nearest_group(s,map,x,y));
  return dm1iron_party_alive(s);
 }
 static int dm1_pc34_map4_riddle_items_route_real(M11_GameViewState *s,unsigned char *fb)
@@ -46,7 +46,7 @@ static int dm1_pc34_map4_riddle_items_route_real(M11_GameViewState *s,unsigned c
     !dm1fd_apply_early_combat_assist_for_test(s,"map4-campaign-route"))return 0;
  M4_REQUIRE(pose(s,4,1,8,3)&&dm1wt_poison(s),"resume only the actual proven map4 checkpoint");dm1m4_frontier(s);
  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")){
-  M4_REQUIRE(dm1m4_arrival_rest(s),"the party sleeps beside the map4 stairs");
+  M4_REQUIRE(dm1_rest_while_safe(s,4),"the party sleeps beside the map4 stairs");
   unsigned hp=s->world.party.champions[1].hp.current;
   unsigned wuufMana=s->world.party.champions[2].mana.current;
   uint32_t tick=s->world.gameTick;

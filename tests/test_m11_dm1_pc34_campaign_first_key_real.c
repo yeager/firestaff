@@ -5970,6 +5970,7 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return verified ? 0 : 1;
     }
+    if (dm1retry_active()) (void)dm1_rest_while_safe(&state, 3);
     (void)dm1retry_checkpoint(&state, "map3 west food", 6, 7);
     REQUIRE(dm1_pc34_map3_west_food_route_real(&state, frame),
             "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, source-verified Rounds and original ration");
@@ -5983,6 +5984,7 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return verified ? 0 : 1;
     }
+    if (dm1retry_active()) (void)dm1_rest_while_safe(&state, 3);
     (void)dm1retry_checkpoint(&state, "map3 prisoner", 6, 7);
     REQUIRE(dm1_pc34_map3_prisoner_route_real(&state, frame),
             "natural prisoner release, live Worm lure, preserved owners and native map4 stairs handoff");

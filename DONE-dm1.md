@@ -49,6 +49,9 @@ and Amiga 3.6. Fixed:
 - Every edition: the bonus of a ROS, KU, DANE or NETA potion was lost when the
   champion put on or took off an object before the next recovery step (F0331).
   F0349 and F0299 change the same `Statistics` array in the original.
+- Continue in the launcher, clicked with the mouse, opens the latest PC save and
+  the game takes clicks at once. A chest can be taken from the floor, opened and
+  emptied by mouse on PC 3.4 and Atari ST 1.2.
 - Amiga 3.6, and CSB 3.x on Amiga: with two sounds playing, a third one held the
   whole game until an earlier one had ended, up to several seconds. F0709 sends
   ADCMD_FINISH without ADIOF_SYNCCYCLE, which cuts the quieter sound off at once.
