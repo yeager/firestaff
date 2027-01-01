@@ -143,11 +143,11 @@ static void draw_light(uint8_t *canvas,int stride,int scale,int above,int below,
     }
 }
 
-typedef struct { int left,top,right,bottom,pixels; float tint[3]; } Extent;
+typedef struct { int left,top,right,bottom,pixels,boxed; float tint[3]; } Extent;
 
 static int fills_view(const Extent *e)
 {
-    return e->right-e->left+1>WIDTH*3/4 && e->bottom-e->top+1>HEIGHT*3/4;
+    return !e->boxed && e->right-e->left+1>WIDTH*3/4 && e->bottom-e->top+1>HEIGHT*3/4;
 }
 
 /* A small spell is as bright as a large one, but its light reaches less far. */
@@ -505,6 +505,12 @@ void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
     for(int n=1;n<=count;n++){
         Extent *e=&extents[n];
         if(!e->pixels || kinds[n]==DM1_EFFECT_THING)continue;
+        /* A burst that an edge cuts off still has its whole size. */
+        if(cages && kinds[n]!=DM1_EFFECT_CAGE && cages[n].width>=1.0f && cages[n].height>=1.0f){
+            e->left=(int)floorf(cages[n].left+0.5f);e->top=(int)floorf(cages[n].top+0.5f);
+            e->right=e->left+(int)(cages[n].width-0.5f);e->bottom=e->top+(int)(cages[n].height-0.5f);
+            e->boxed=1;
+        }
         float strongest=1.0f;
         if(kinds[n]==DM1_EFFECT_CAGE){
             /* The strands cover little of the face, so they light up less. */

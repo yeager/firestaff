@@ -66842,7 +66842,27 @@ static void m11_dm1_modern_effect_end(const unsigned char *frame,int stride,
     if(!changed)return;
     s_m11_dm1_modern_effects.kinds[number]=(uint8_t)kind;
     s_m11_dm1_modern_effects.draws[number]=(uint8_t)s_m11_dm1_projectile_draws.count;
+    memset(&s_m11_dm1_modern_effects.cages[number],0,sizeof(Dm1ModernCage));
     s_m11_dm1_modern_effects.count=number;
+}
+
+/* Where the picture in the bitmap of an explosion lies when a view draws it
+ * at the given place, also outside the view. C10 is its transparent color. */
+static Dm1ModernCage m11_dm1_modern_burst_box(const M11_AssetSlot *slot,int flip,
+    float left,float top,float width,float height)
+{
+    int x0=slot->width,x1=-1,y0=slot->height,y1=-1;
+    for(int y=0;y<(int)slot->height;y++)for(int x=0;x<(int)slot->width;x++){
+        if((slot->pixels[y*(int)slot->width+x]&15u)==10u)continue;
+        if(x<x0)x0=x;
+        if(x>x1)x1=x;
+        if(y<y0)y0=y;
+        if(y>y1)y1=y;
+    }
+    if(x1<0)return (Dm1ModernCage){0};
+    if(flip){const int swap=(int)slot->width-1-x1;x1=(int)slot->width-1-x0;x0=swap;}
+    return (Dm1ModernCage){left+width*x0/slot->width,top+height*y0/slot->height,
+        width*(x1+1-x0)/slot->width,height*(y1+1-y0)/slot->height};
 }
 
 /* The near face of a square. The zones of F0113 (C702 to C717) follow it from
@@ -67919,9 +67939,23 @@ static int m11_draw_explosion_material(unsigned char* framebuffer,
         graphicIndex = dm1_v1_explosion_aspect_to_graphic(
             dm1_v1_explosion_type_to_aspect(expType));
     }
-    if (rendered && effect)
+    if (rendered && effect) {
+        const int number = s_m11_dm1_modern_effects.count + 1;
+        DM1_ExplosionSpriteBlitPlan plan;
         m11_dm1_modern_effect_end(framebuffer, framebufferWidth,
             framebufferHeight, effectKinds[effectAspect]);
+        /* The edge of the view may cut the bitmap. Keep its whole box. */
+        if (s_m11_dm1_modern_effects.count == number && !isD0c && !s_m11_theron_screen &&
+            framebufferHeight == M11_VIEWPORT_H && m11_dm1_square_layout_active(g_drawState) &&
+            (slot = M11_AssetLoader_Load((M11_AssetLoader*)&g_drawState->assetLoader,
+                                         (unsigned int)graphicIndex)) != NULL &&
+            slot->loaded && slot->pixels &&
+            dm1_v1_explosion_source_size_pc34(&plan, attack, depthIndex, x + w / 2, y + h / 2,
+                                              (int)slot->width, (int)slot->height))
+            s_m11_dm1_modern_effects.cages[number] = m11_dm1_modern_burst_box(slot,
+                !dm1_v1_explosion_is_smoke(expType) && (g_drawState->world.gameTick & 1u),
+                (float)plan.draw_x, (float)plan.draw_y, (float)plan.draw_w, (float)plan.draw_h);
+    }
     if (!rendered || capture->owner != g_drawState ||
         capture->runtimeTick != g_drawState->world.gameTick ||
         capture->requestedMaterialCount <= 0 || graphicIndex < 0) {
@@ -117341,7 +117375,33 @@ static void m11_dm1_modern_side_bitmap(M11_Dm1ModernEffects *out,int kind,
     if(!drawn)return;
     out->kinds[number]=(uint8_t)kind;
     out->draws[number]=0;
+    memset(&out->cages[number],0,sizeof(out->cages[number]));
     out->count=number;
+}
+
+/* The place and size that F0115:5915-6137 gives an explosion on a square that
+ * the view has a zone for. Cell is relative to the party, or 4 for the
+ * middle. Left and top are in the view. */
+static int m11_dm1_explosion_source_place(int forward,int across,int cell,int attack,
+    const M11_AssetSlot *slot,DM1_ExplosionSpriteBlitPlan *plan)
+{
+    static const int squares[5][5]={
+        {-1,DM1_VIEW_SQUARE_D0L,-1,DM1_VIEW_SQUARE_D0R,-1},
+        {-1,DM1_VIEW_SQUARE_D1L,DM1_VIEW_SQUARE_D1C,DM1_VIEW_SQUARE_D1R,-1},
+        {-1,DM1_VIEW_SQUARE_D2L,DM1_VIEW_SQUARE_D2C,DM1_VIEW_SQUARE_D2R,-1},
+        {DM1_VIEW_SQUARE_D3L2,DM1_VIEW_SQUARE_D3L,DM1_VIEW_SQUARE_D3C,
+         DM1_VIEW_SQUARE_D3R,DM1_VIEW_SQUARE_D3R2},
+        {-1,DM1_VIEW_SQUARE_D4L,DM1_VIEW_SQUARE_D4C,DM1_VIEW_SQUARE_D4R,-1}};
+    int x,y;
+    if(forward<0 || forward>4 || across<-2 || across>2 || squares[forward][across+2]==-1)return 0;
+    const DM1_ViewportExplosionOcclusionSpec *spec=
+        dm1_viewport_3d_get_explosion_occlusion_spec_for_square(
+            (DM1_ViewSquareIndex)squares[forward][across+2]);
+    return spec && m11_dm1_item696_explosion_anchor((unsigned)cell>3u?
+               dm1_viewport_3d_explosion_centered_zone(spec):
+               dm1_viewport_3d_explosion_two_cell_zone(spec,cell==1 || cell==2),&x,&y) &&
+        dm1_v1_explosion_source_size_pc34(plan,attack,spec->view_depth,x,y,
+            (int)slot->width,(int)slot->height);
 }
 
 /* The picture of a projectile beside the view. DUNGEON.C F0142 selects it. */
@@ -117545,21 +117605,38 @@ int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
                 }
                 out->kinds[number]=kinds[aspect];
                 out->draws[number]=0;
+                memset(&out->cages[number],0,sizeof(out->cages[number]));
                 out->count=number;
                 continue;
             }
             if(!dm1_v1_explosion_source_size_pc34(&plan,e->attack,1,0,0,
                    (int)slot->width,(int)slot->height))continue;
-            const float size=(1.0f+side->back)/z;
-            /* C3014 pulls the lanes beside the party toward the middle. */
-            const float center1=order[n].across==1.0f || order[n].across==-1.0f?
-                side->center+0.85f*(center-side->center):center;
-            const float width=plan.draw_w*size,height=plan.draw_h*size;
+            const float size=(1.0f+side->back)/z,lane=center<side->center?-1.0f:1.0f;
+            float width=plan.draw_w*size,height=plan.draw_h*size;
+            float top=side->horizon+(57.0f-side->horizon)*size-0.5f*height;
+            const int flip=!dm1_v1_explosion_is_smoke(e->explosionType) && (world->gameTick&1u);
+            float middle=center;
+            if(m11_dm1_explosion_source_place((int)lroundf(z-side->back),
+                   (int)lroundf(order[n].across),e->centered?4:(e->cell-facing)&3,
+                   e->attack,slot,&plan) &&
+               (lane<0.0f || plan.draw_x<M11_VIEWPORT_W-4)){
+                /* The view may show a part of it, and the band goes on where
+                 * that ends. On the left the original's place is also the one
+                 * that the near wall leaves open. On the right the panel lies
+                 * between the view and the band and would hide the rest. */
+                width=(float)plan.draw_w;height=(float)plan.draw_h;
+                top=(float)plan.draw_y;
+                middle=side->center-0.5f*M11_VIEWPORT_W+plan.draw_x+0.5f*width;
+            }else if(lane*(center-side->center)<0.5f*(M11_VIEWPORT_W+width))
+                /* The original has it outside the view, and so it stays. */
+                middle=side->center+lane*0.5f*(M11_VIEWPORT_W+width);
+            const float left=middle-0.5f*width-side->left;
+            const int before=out->count;
             /* F0115 draws explosions after everything else on the square. */
-            m11_dm1_modern_side_bitmap(out,kinds[aspect],slot,0,
-                center1-0.5f*width-side->left,
-                side->horizon+(57.0f-side->horizon)*size-0.5f*height,
+            m11_dm1_modern_side_bitmap(out,kinds[aspect],slot,flip,left,top,
                 width,height,z,depth,z-0.4f,things);
+            if(out->count>before)
+                out->cages[out->count]=m11_dm1_modern_burst_box(slot,flip,left,top,width,height);
         }
     }
     return out->count;

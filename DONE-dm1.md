@@ -1,3 +1,14 @@
+## Whole explosions beside the party in the side bands
+
+At 32:9 in Modern an explosion beside the party ended in a straight line at
+the edge of the view, and one a square ahead had a seam, because the band gave
+it another place and size than F0115 (DUNVIEW.C:5915-6137) gives it in the
+view. A cut explosion also shrank into a small ball in the part that showed.
+The band now uses the anchors of layout item 696, and the drawing knows the
+whole box of a cut bitmap. This also holds for the view alone at 16:10.
+Looked at on PC 3.4 from zero to two squares ahead, left and right, with fire
+and poison. `dm1_modern_effects` compares a cut burst with a whole one.
+
 ## Moving water in the modelled fountain
 
 The water of the Medusa fountain moves in DM1 and CSB Modern: rings run out

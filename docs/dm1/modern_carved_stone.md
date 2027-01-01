@@ -248,7 +248,16 @@ alcove in a side wall shows none.
 
 Capture an effect with `dm1_modern_dungeon_capture`: a case name with
 `spell80_1` or `burst00_2` holds the hexadecimal type and the distance. `throw2000_1` throws the thing
-with that value. `door2` puts every door of the map in state 2.
+with that value. `door2` puts every door of the map in state 2. Letters after
+the type of a burst move it: `w` and `e` one lane to the left or right, `l` and
+`r` to one half of the square, and `o` opens the squares on the way, as in
+`burst00wo_1`.
+
+An explosion at the edge of the view goes on in the side band at 32:9. The
+band takes the place and size that F0115 gives it (C3014 and C3031 of layout
+696), and both get the whole box of the bitmap, so the two halves meet. To the
+right of the view lies the panel. An explosion that the original has wholly
+outside the view there stands in perspective in the band instead.
 
 Objects in alcoves use the same models as on the floor. ReDMCSB
 `DUNVIEW.C` F0115 draws them through zones C2548 to C2568, with view cell 4

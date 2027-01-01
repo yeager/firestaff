@@ -7,6 +7,7 @@
 - In DM1 and CSB Modern, the fountains, torches, torch holders, manacles, skulls, iron rings and levers on the walls are real 3D objects with iron, wood and stone you can see up close. They catch the torchlight and cast a soft shadow on the wall. Water runs from the fountain's mouth and makes rings in its basin. They were flat pictures.
 - In DM1 and CSB Modern, keyholes, locks, plates, hooks and mirrors on the side walls are sharp and seen at the right angle. They were coarse blobs.
 - In DM1 Modern, locks, plates and mirrors on walls two or three squares ahead are sharper and no longer have gray stubs below them.
+- In DM1 Modern on wide screens, explosions beside you are whole. They were cut off at the edge of the middle picture.
 - In DM1 and CSB Modern, the stone locks have clean edges. They were broken white dashes.
 - In CSB Modern, monsters in the next room no longer make monsters or things that you see disappear in crowded places.
 - In DM1 and CSB Modern, the chest, swords, keys, coins, compass, magnifier, necklaces, cheese, boulder, ashes, rabbit's foot, Mirror of Dawn and ore on the floor are new, detailed 3D models.

@@ -122,6 +122,35 @@ int main(int argc,char **argv)
             fprintf(stderr,"cage: %d lit, %d open, %d outside\n",lit,open,outside);bad=1;
         }
     }
+    /* A burst that the edge of the page cuts through its middle looks like
+     * that half of the whole burst, so the view and the side band fit. */
+    {
+        static uint8_t whole[WIDTH*4*HEIGHT*4*4];
+        const Dm1ModernCage boxes[2][2]={{{0},{70.0f,38.0f,60.0f,45.0f}},{{0},{-30.0f,38.0f,60.0f,45.0f}}};
+        const uint8_t kinds[2]={0,DM1_EFFECT_FIRE};
+        double apart=0;
+        int lit=0,count=0;
+        for(int cut=0;cut<2;cut++){
+            memset(owners,0,sizeof(owners));
+            for(int y=38;y<83;y++)for(int x=0;x<60;x++){
+                const int px=x+(cut?-30:70);
+                if(px<0)continue;
+                owners[y*WIDTH+px]=1;
+                colors[y*WIDTH+px][0]=255;colors[y*WIDTH+px][1]=180;colors[y*WIDTH+px][2]=60;
+            }
+            memset(canvas,40,sizeof(canvas));
+            dm1_modern_effects_draw(canvas,WIDTH*4*4,4,owners,kinds,1,
+                (const uint8_t (*)[3])colors,112.0f,0,0,1.0f,boxes[cut],NULL);
+            if(!cut)memcpy(whole,canvas,sizeof(whole));
+        }
+        for(int y=30*4;y<90*4;y++)for(int x=0;x<40*4;x++,count++){
+            const uint8_t *a=whole+((size_t)y*WIDTH*4+x+100*4)*4,*b=canvas+((size_t)y*WIDTH*4+x)*4;
+            apart+=abs(a[0]-b[0])+abs(a[1]-b[1])+abs(a[2]-b[2]);
+            lit+=b[0]>200;
+        }
+        printf("cut burst: %.2f apart, %d of %d lit\n",apart/(3.0*count),lit,count);
+        if(apart/(3.0*count)>3.0 || lit<count/10){fputs("a cut burst changes\n",stderr);bad=1;}
+    }
     memset(owners,0,sizeof(owners));
     draw(4,DM1_EFFECT_FIRE,1.0f);
     for(size_t i=0;i<sizeof(first);i++)if(canvas[i]!=40){fputs("scene changed\n",stderr);return 1;}

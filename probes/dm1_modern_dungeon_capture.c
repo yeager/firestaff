@@ -252,12 +252,25 @@ int main(int argc,char **argv)
             }
             if(burst){
                 struct ExplosionCreateInput_Compat in={0};
-                in.explosionType=(int)strtol(burst+5,NULL,16)&127;
+                const char hex[3]={burst[5],burst[5]?burst[6]:0,0};
+                in.explosionType=(int)strtol(hex,NULL,16)&127;
                 in.attack=200;in.centered=1;in.cell=255;
                 /* A rebirth (64 and 65) lies in the alcove that faces the party. */
                 if(in.explosionType>=100){in.centered=0;in.cell=(dir+2)&3;}
                 int lane=0;
                 for(const char *c=burst+7;*c;c++)lane+=(*c=='e')-(*c=='w');
+                /* An o after the type opens the squares on the way to it. */
+                const struct DungeonMapDesc_Compat *m=&view.world.dungeon->maps[map];
+                for(int f=0;strchr(burst+7,'o') && f<=ahead;f++)
+                    for(int side=lane<0?lane:0;side<=(lane>0?lane:0);side++){
+                        int px=x+dx[dir&3]*f-dy[dir&3]*side,py=y+dy[dir&3]*f+dx[dir&3]*side;
+                        if(px>=0 && py>=0 && px<m->width && py<m->height)
+                            view.world.dungeon->tiles[map].squareData[px*m->height+py]=0x20;
+                    }
+                /* An l or r after the type puts it in that half of the square. */
+                if(strchr(burst+7,'l') || strchr(burst+7,'r')){
+                    in.centered=0;in.cell=(dir+(strchr(burst+7,'r')!=NULL))&3;
+                }
                 in.mapIndex=map;in.mapX=x+dx[dir&3]*ahead-dy[dir&3]*lane;
                 in.mapY=y+dy[dir&3]*ahead+dx[dir&3]*lane;
                 /* A fluxcage (32) is drawn from its record on the square. */

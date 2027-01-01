@@ -38,8 +38,9 @@ typedef struct {
  * light of an effect also falls on the scene around it. Middle is the
  * column where the party looks, which can lie outside a page beside the view.
  * Above and below are the source rows that the canvas has outside the page.
- * Cages is indexed like kinds and only needed for DM1_EFFECT_CAGE. Cover can
- * be NULL. */
+ * Cages is indexed like kinds and can be NULL without a DM1_EFFECT_CAGE. For
+ * other effects it gives the whole box of a bitmap that the page may cut, or
+ * zero width. Cover can be NULL. */
 void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
     const uint8_t *owners,const uint8_t *kinds,int count,
     const uint8_t (*colors)[3],float middle,int above,int below,float seconds,
