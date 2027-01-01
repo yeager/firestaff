@@ -71,8 +71,15 @@ typedef struct DM2_ModernQuad {
                              10 living fire and 11 the same from behind,
                              12 a puff of smoke, 13 smoke, 14 fire or 15
                              lightning all around the party, 16 lightning
-                             between two hands */
-    float tone[4];        /* 12 to 16: its color and how dense it is */
+                             between two hands; far away 17 clouds, 18 the
+                             edge of the forest or the castle wall, 19 a tower,
+                             20 the castle and 21 a bolt of lightning; 22 the
+                             lightning in the ring of the reactor */
+    float tone[4];        /* 12 to 16: its color and how dense it is. 17 to 20:
+                             its mean color, and 0 in the forest, 1 at the
+                             castle, 2 at the graves. 21: which bolt */
+    float dark[3], bright[3]; /* 17 to 21: the ends of its colors */
+    float cover;          /* 17: 0 to 3, how stormy it is */
 } DM2_ModernQuad;
 
 /* An alcove in the wall of an open square. Side 0 is the far wall, 1 the

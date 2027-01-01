@@ -301,19 +301,14 @@ static void stand_cauldron(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* The reactor with its four insulators. */
 static void stand_reactor(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const float dome[][2] = { {0.03f, 0.75f}, {0.035f, 0.57f}, {0.12f, 0.550f}, {0.20f, 0.515f},
-        {0.235f, 0.485f}, {0.235f, 0.475f}, {0.06f, 0.465f}, {0.055f, 0.445f}, {0.085f, 0.435f},
+    static const float dome[][2] = { {0.03f, 0.75f}, {0.034f, 0.59f}, {0.040f, 0.573f}, {0.075f, 0.567f}, {0.11f, 0.558f},
+        {0.145f, 0.546f}, {0.175f, 0.532f}, {0.20f, 0.517f}, {0.22f, 0.501f}, {0.232f, 0.488f},
+        {0.236f, 0.480f}, {0.230f, 0.474f}, {0.06f, 0.465f}, {0.055f, 0.445f}, {0.085f, 0.435f},
         {0.055f, 0.42f}, {0.09f, 0.40f}, {0.085f, 0.36f} };
-    static const Dm2Paint spark = { {0.05f, 0.45f, 1.9f}, 2 };
     static const Dm2Paint amber = { {1.5f, 0.62f, 0.05f}, 2 };
     static const float front[][2] = { {92, 59}, {132, 59}, {136, 66}, {136, 98}, {131, 103}, {93, 103},
                                       {88, 98}, {88, 66} };
-    static const float bolt[4][5][2] = {
-        { {111, 72}, {113, 68}, {108, 66}, {111, 62}, {106, 61} },
-        { {121, 80}, {125, 79}, {127, 83}, {130, 79}, {131, 84} },
-        { {113, 88}, {111, 92}, {116, 94}, {113, 98}, {118, 99} },
-        { {103, 81}, {99, 83}, {97, 79}, {94, 84}, {92, 80} } };
-    add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, dome, SDL_arraysize(dome), 36, 3, &s_paintPlate, 0);
+    add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, dome, SDL_arraysize(dome), 56, 3, &s_paintPlate, 0);
     stand_box(f, 88, 58, -24, 136, 103, 24, 3, &s_paintPlate);
     for (int side = 0; side < 4; ++side) {
         stand_way(frame, f->heading + side);
@@ -321,10 +316,6 @@ static void stand_reactor(const Dm2Frame *frame, const DM2_ModernFixture *f)
         wall_ring(f, 112, 80.5f, 26, 20, 20, 1.8f, &s_paintSteel);
         wall_boss(f, 112, 80.5f, 20, 20, (const float[2][2]){ {1, 26.3f}, {0, 26.3f} }, 2, 30, 0, &s_paintDark);
         wall_ball(f, 112, 80.5f, 25, 7.5f, 7.5f, 6, &s_paintSteel);
-        for (int k = 0; k < 4; ++k)
-            for (int i = 0; i < 4; ++i)
-                wall_bar(f, bolt[k][i][0], bolt[k][i][1], 28, bolt[k][i + 1][0], bolt[k][i + 1][1], 28, 0.8f,
-                         0.7f, 3, &spark);
         for (int i = 0; i < 8; ++i)
             wall_stud(f, 112 + 22.7f * cosf(0.7854f * (float)i + 0.39f), 80.5f + 22 * sinf(0.7854f * (float)i + 0.39f),
                       1.2f, 26, &s_paintBrass);

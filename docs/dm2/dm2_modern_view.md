@@ -130,8 +130,20 @@ its square is, and depth only decides what hides what.
 - Thrown items fly as the same models. Weapons have pictures 0x0c (across the
   view), 8 (coming) and 9 or 10 (going), and `aim_flyer` turns the model the
   way the picture points.
-- Other creatures, spells, other wall ornaments, sky and weather are
-  the recorded pictures at the depth of their square.
+- Other creatures, spells and other wall ornaments are the recorded pictures at
+  the depth of their square.
+- All that lies beyond the walls is drawn by `dm2_modern_sky_gl.inc`: the clouds
+  of graphics sets 1, 4 and 5 (effect 17), the edge of the forest or the castle
+  wall (ENVIRONMENT field 0x63, effect 18), the towers of the castle (4/00 to
+  05, effect 19), the castle from afar (1/00 and 5/01, effect 20) and lightning
+  (0x64 to 0x66, effect 21). `add_distance` takes the place from the picture and
+  `picture_tones` its mean, its darkest and its brightest color, so the hour and
+  the flash of lightning still come from DM2's palette. Clouds and horizon are
+  functions of the direction in the map (`yaw`), so a turn shows the right part
+  and a wide view has no mirror images. `gather_clouds` lets the clouds of bad
+  weather (0x67 to 0x69) gather in about a second instead of in one tick.
+- The reactor's ring (10/66) has running lightning, effect 22, and the gate that
+  it opens (10/65) whirls with effect 8.
 - Fire bowls, wall torches and spells in flight light the stone and the bodies
   within two and a half squares. The light does not pass walls. There can be
   eight such lamps. Original has no light of this kind.
@@ -218,7 +230,7 @@ again for each frame.
 
 The eye is 1.3 squares behind the party and swings through rock in a turn.
 The shader therefore leaves out walls and objects that are nearer than the
-party's own square. The sky only turns, with reflections beside its picture.
+party's own square. The sky, the castle and the towers only turn.
 
 Stairs, teleporters to other maps and half turns do not glide. When a frame
 takes more than 70 ms, the next 20 steps show still pictures. Replay and
@@ -307,8 +319,8 @@ right into a page that nobody sees, and the recorder keeps a list for each.
 Creatures, items, doors and wall pictures come from the view that stands
 straight behind their square, and pictures on a side wall from the way beside
 it. `choose_views` picks the list. A picture on a side wall or on the floor is
-drawn in perspective from the place where it was recorded. The sky and the
-landscape are mirrored beside the view.
+drawn in perspective from the place where it was recorded. The sky goes
+on beside the view.
 
 The frame of the party follows last, so click areas, plans and traces are its
 own. The random numbers are put back after each extra view. The source has no

@@ -441,6 +441,8 @@ static const char s_shadeFragment[] =
     /* The stone is lit in linear light, and here it is finished. */
     " color=vec4(0,0,0,1.0-pow(1.0-0.50*a,1.0/2.2));}\n";
 
+#include "dm2_modern_sky_gl.inc"
+
 static const char s_spriteVertex[] =
     "#version 330 core\n"
     "uniform vec4 place,lens,frame,part;uniform float z,eye,pan;uniform int flip,lies;uniform vec2 side;\n"
@@ -469,7 +471,7 @@ static const char s_spriteFragment[] =
     "noperspective in vec2 uv;in vec3 vStands;out vec4 color;\n"
     "uniform sampler2D picture;uniform float relight,shade,seconds,eye;uniform vec3 fog;\n"
     DM2_CAMERA_GLSL
-    "uniform int effect;uniform vec4 puffTone;\n"
+    "uniform int effect;uniform vec4 puffTone,place,lens;\n"
     "float pick(vec2 p){p=fract(p*vec2(0.1031,0.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}\n"
     "float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);\n"
     " return mix(mix(pick(i),pick(i+vec2(1,0)),f.x),mix(pick(i+vec2(0,1)),pick(i+vec2(1,1)),f.x),f.y);}\n"
@@ -576,7 +578,9 @@ static const char s_spriteFragment[] =
     "  float slope=(0.55-0.11*k)*(r.y-r.x)*n,d=abs(1.0-uv.y-y)/sqrt(1.0+0.25*slope*slope);\n"
     "  float core=smoothstep(0.028,0.008,d),halo=exp(-13.0*d)*0.6;c+=mix(puffTone.rgb,vec3(0.85,1.0,0.95),0.45*core)*(core+halo);a=max(a,core+halo);}\n"
     " a*=smoothstep(0.0,0.04,min(x,1.0-x));return vec4(min(c,vec3(1.3)),min(a,1.0)*puffTone.a);}\n"
-    "vec4 special(){if(effect==1)return flames();if(effect==12)return puff();if(effect==16)return sparks();if(effect>12)return veil();\n"
+    DM2_SKY_GLSL
+    "vec4 special(){if(effect>16)return effect==17?heavens():effect==18?horizon():effect==19?battlement():effect==20?castle():effect==21?bolt():ring();\n"
+    " if(effect==1)return flames();if(effect==12)return puff();if(effect==16)return sparks();if(effect>12)return veil();\n"
     " if(effect==4)return ball(vec3(0.62,0.07,0.01),vec3(1.0,0.42,0.05),vec3(1.0,0.95,0.70));\n"
     " if(effect==5)return ball(vec3(0.03,0.12,0.55),vec3(0.10,0.55,1.0),vec3(0.88,1.0,1.0));\n"
     " if(effect==6)return ball(vec3(0.02,0.22,0.03),vec3(0.18,0.72,0.12),vec3(0.80,1.0,0.45));\n"
@@ -590,7 +594,7 @@ static const char s_spriteFragment[] =
     " if(effect==9)return whirl();if(effect>=10)return blaze(effect==10);\n"
     " if(effect==7){float r=length(2.0*uv-1.0);return vec4(0.45,0.80,1.0,0.5*exp(-4.0*r*r)*smoothstep(1.0,0.6,r));}\n"
     " return effect==3?drizzle(vec3(0.95,0.02,0.02),vec3(0.50,0.0,0.01)):drizzle(vec3(0.45,0.85,1.0),vec3(0.05,0.45,0.95));}\n"
-    "void main(){if(effect<13&&vStands.z<50.0&&hidden(vStands,eye))discard;if(effect!=0){color=special();\n"
+    "void main(){if((effect<13||effect>16)&&vStands.z<50.0&&hidden(vStands,eye))discard;if(effect!=0){color=special();\n"
     " color.rgb*=shade;if(color.a<0.004)discard;return;}\n"
     " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
     /* The torch warms the painted colors a little. */
@@ -2138,7 +2142,16 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
         if (!quad->effect && !picture_texture(quad)) continue;
         g->Uniform1i(uniform(program, "effect"), quad->effect);
         g->Uniform4fv(uniform(program, "puffTone"), 1, quad->tone);
-        g->Uniform1f(uniform(program, "seconds"), scene->seconds + (float)i * 1.7f);
+        /* All clouds share one clock. Flames must not keep time together. */
+        g->Uniform1f(uniform(program, "seconds"), scene->seconds +
+                     (quad->effect >= 17 ? 0.0f : (float)i * 1.7f));
+        if (quad->effect >= 17) {
+            g->Uniform3fv(uniform(program, "dark"), 1, quad->dark);
+            g->Uniform3fv(uniform(program, "bright"), 1, quad->bright);
+            g->Uniform1f(uniform(program, "cover"), quad->cover);
+            g->Uniform1f(uniform(program, "yaw"),
+                         (float)scene->direction * 1.57079633f + scene->camera[2]);
+        }
         g->Uniform1i(uniform(program, "flip"), quad->flip);
         g->Uniform1i(uniform(program, "lies"), quad->lies);
         g->Uniform2f(uniform(program, "side"), quad->aside, quad->plane);
@@ -2147,9 +2160,11 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
                       quad->part[2] > 0 ? quad->part : (const float[4]){ 0, 0, 1, 1 });
         /* The shader takes 0 for a picture that has a place in the scene. */
         g->Uniform1f(uniform(program, "pan"),
+                     quad->effect == 17 || quad->effect == 18 ? 1e-6f :
                      quad->sky && on_its_way ? pan ? pan : 0.001f : 0.0f);
         /* A turn shows the sky beside its picture, as reflections. */
-        for (int over = -4; over <= 4 && quad->sky == 1 && pan && quad->w >= 200; ++over) {
+        for (int over = -4; over <= 4 && quad->sky == 1 && !quad->effect && pan && quad->w >= 200;
+             ++over) {
             /* The side views have some of them already. */
             if (!over || (scene->reach > 0 && over >= -1 && over <= 2)) continue;
             g->Uniform4fv(uniform(program, "place"), 1, (const float[4]){

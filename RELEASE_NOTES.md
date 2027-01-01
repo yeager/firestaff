@@ -123,6 +123,7 @@
 - Champions with empty hands can punch, kick and shout in Dungeon Master II, and struck creatures always react.
 - Dungeon Master II shows the half-way picture of each step forward or back, as the original does.
 - A flying fireball lights up the room in Dungeon Master II.
+- Dungeon Master II has a real sky in DM2 Modern: clouds drift over the forest, the castle and the graves, gather before rain and light up when lightning strikes. The castle on its cliff, its towers and the edge of the forest are drawn in full detail, lightning runs in the ring of the reactor, and the gate it opens whirls.
 - Steps and turns glide in DM2 Modern instead of jumping from picture to picture. The game reacts as quickly as before. Set `FIRESTAFF_DM2_MODERN_GLIDE=0` to turn it off. Alcoves right beside the party are real openings too.
 - The things on the walls of Dungeon Master II are solid in DM2 Modern: the machines of the shops, the red banner with the eye, the standing stones in the forest, the gargoyle with its torch, the talking terminal, the mill wheel, chains, key holes, pictures, crystals and plants. Holes in the rock are real holes, and the magic gate swirls and lights its room.
 - It rains in the 3D view of DM2 Modern again: drops fall with the wind between you and the walls and splash on the ground. The battlements have their coping and horned masks.

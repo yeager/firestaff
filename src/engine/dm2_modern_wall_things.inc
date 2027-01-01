@@ -98,7 +98,7 @@ static void wall_ball(const DM2_ModernFixture *f, float x, float y, float out, f
                       float tall, float deep, const Dm2Paint *paint)
 {
     const Dm2Ball ball = { f, x, y, out, wide, tall, deep };
-    const int sides = wide + tall > 10 ? 18 : 10;
+    const int sides = wide + tall > 13 ? 26 : wide + tall > 6 ? 18 : 10;
     float middle[3];
     wall_at(f, x, y, out, middle);
     add_patch(ball_point, &ball, sides, sides / 2, 3, middle,

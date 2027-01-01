@@ -768,6 +768,18 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     }
     add_blob(scene, f->x, f->z, 0.36f, 0.7f);
     add_figure(scene, f);
+    if (p->type == 41) {
+        /* Lightning runs in the ring of the reactor (10/66), around its ball. */
+        static const float glare[3] = { 0.25f, 0.55f, 1.0f };
+        const DM2_ModernPictures *list = dm2_modern_tap_pictures();
+        int runs = 0;
+        for (int i = 0; i < list->count && !runs; ++i)
+            runs = list->pictures[i].category == 10 && list->pictures[i].type == 66;
+        if (runs) {
+            add_effect(scene, 22, f->x, f->z - 0.217f, 0.0236f, 0.3425f, 0.319f, 1.0f);
+            add_lamp(scene, f->x, -0.33f, f->z - 0.40f, 0.10f, glare);
+        }
+    }
     if (p->type == 22) add_effect(scene, 1, f->x, f->z, 0.45f, 0.76f, 0.46f, 1.0f);
     if (p->type == 19) add_effect(scene, 2, f->x, f->z, 0.16f, 0.78f, 0.98f, 1.0f);
     if (p->type == 37) add_effect(scene, 3, f->x, f->z, 0.10f, 0.66f, 0.98f, 1.0f);
@@ -1557,6 +1569,135 @@ static void cloud_tone(const DM2_ModernPicture *p, const uint8_t palette[256][3]
     tone[3] = size > 0 ? (float)count / (float)size : 0.0f;
 }
 
+/* The ends of the colors of a picture: the means of its darkest and brightest
+ * parts, 30 and 8 of a hundred, and of all of it. */
+static int picture_tones(const DM2_ModernPicture *p, const uint8_t palette[256][3],
+                         float mean[3], float dark[3], float bright[3])
+{
+    enum { LEVELS = 191 };
+    static uint32_t count[LEVELS], sum[LEVELS][3];
+    const int size = p->source_w * p->source_h;
+    uint32_t all = 0;
+    float *const ends[2] = { dark, bright };
+    memset(count, 0, sizeof(count));
+    memset(sum, 0, sizeof(sum));
+    for (int i = 0; i < size; ++i) {
+        const uint8_t *c;
+        int level;
+        if (p->key >= 0 && p->pixels[i] == (uint8_t)p->key) continue;
+        c = palette[p->map[p->pixels[i]]];
+        level = c[0] + c[1] + c[2];
+        if (level >= LEVELS) level = LEVELS - 1;
+        ++count[level];
+        ++all;
+        for (int k = 0; k < 3; ++k) sum[level][k] += c[k];
+    }
+    if (!all) return 0;
+    for (int k = 0; k < 3; ++k) {
+        uint32_t total = 0;
+        for (int i = 0; i < LEVELS; ++i) total += sum[i][k];
+        mean[k] = (float)total / (63.0f * (float)all);
+    }
+    for (int end = 0; end < 2; ++end) {
+        const float wanted = (float)all * (end ? 0.08f : 0.30f);
+        float got = 0.0f, color[3] = { 0 };
+        for (int n = 0; n < LEVELS && got < wanted; ++n) {
+            const int i = end ? LEVELS - 1 - n : n;
+            float take;
+            if (!count[i]) continue;
+            take = fminf((float)count[i], wanted - got);
+            for (int k = 0; k < 3; ++k)
+                color[k] += (float)sum[i][k] * take / (float)count[i];
+            got += take;
+        }
+        for (int k = 0; k < 3; ++k) ends[end][k] = color[k] / (63.0f * got);
+    }
+    return 1;
+}
+
+/* The clouds of DM2_UPDATE_WEATHER come from one tick to the next. Here they
+ * gather: how far they have come, and how they change the colors of the sky. */
+static struct { int map; uint64_t seen; float here, cover, change[3][3]; } s_weather;
+
+static void gather_clouds(DM2_ModernQuad *sky, const DM2_ModernPicture *clouds,
+                          const uint8_t palette[256][3], int map)
+{
+    float tones[3][3], share = 1.0f;
+    float *const of[3] = { sky->tone, sky->dark, sky->bright };
+    if (s_milliseconds && s_weather.seen && map == s_weather.map &&
+        s_milliseconds >= s_weather.seen && s_milliseconds - s_weather.seen < 1000u)
+        share = 1.0f - expf((float)(s_milliseconds - s_weather.seen) / -900.0f);
+    s_weather.map = map;
+    s_weather.seen = s_milliseconds;
+    if (clouds && picture_tones(clouds, palette, tones[0], tones[1], tones[2])) {
+        const float cover = (float)(clouds->field - 0x66);
+        const float old = s_weather.here > 0.02f ? share : 1.0f;
+        for (int i = 0; i < 3; ++i)
+            for (int k = 0; k < 3; ++k)
+                s_weather.change[i][k] +=
+                    (fminf(tones[i][k] / fmaxf(of[i][k], 0.01f), 4.0f) -
+                     s_weather.change[i][k]) * old;
+        s_weather.cover += (cover - s_weather.cover) * old;
+        s_weather.here += (1.0f - s_weather.here) * share;
+    } else
+        s_weather.here -= s_weather.here * share;
+    for (int i = 0; i < 3; ++i)
+        for (int k = 0; k < 3; ++k)
+            of[i][k] *= 1.0f + s_weather.here * (s_weather.change[i][k] - 1.0f);
+    sky->cover = s_weather.here * s_weather.cover;
+}
+
+/* What is far away is drawn anew by dm2_modern_sky_gl.inc. The picture gives
+ * the place and the colors. 0 keeps the picture. */
+static int add_distance(DM2_ModernScene *scene, const DM2_ModernPicture *p,
+                        const uint8_t palette[256][3], DM2_ModernQuad *quad)
+{
+    const int clouds = p->kind == DM2_MODERN_ENVIRONMENT && p->field >= 0x67 && p->field <= 0x69;
+    const int set = dm2_modern_tap_pictures()->graphicsset;
+    const float place = set == 4 ? 1.0f : set == 5 ? 2.0f : 0.0f;
+    if (!scene->sky || (set != 1 && set != 4 && set != 5) || p->w < 1 || p->h < 2) return 0;
+    if (clouds) return 1; /* they are in the sky already */
+    if (!picture_tones(p, palette, quad->tone, quad->dark, quad->bright)) return 0;
+    quad->x = p->x; quad->y = p->y; quad->w = p->w; quad->h = p->h;
+    quad->flip = p->flip;
+    quad->sky = 1;
+    quad->relight = 1.0f;
+    quad->tone[3] = place;
+    if (p->kind == DM2_MODERN_PLANE) {
+        const DM2_ModernPictures *list = dm2_modern_tap_pictures();
+        const DM2_ModernPicture *over = NULL;
+        for (int i = 0; i < list->count; ++i)
+            if (list->pictures[i].kind == DM2_MODERN_ENVIRONMENT && list->pictures[i].pixels &&
+                list->pictures[i].field >= 0x67 && list->pictures[i].field <= 0x69)
+                over = &list->pictures[i];
+        gather_clouds(quad, over, palette, list->map);
+        quad->effect = 17;
+        quad->y = DM2_SCENE_HORIZON - 200.0f; quad->h = 232.0f;
+    } else if (p->kind != DM2_MODERN_ENVIRONMENT) return 0;
+    else if (p->field == 0x63) quad->effect = 18;
+    else if (set == 4 && p->field <= 5) quad->effect = 19;
+    else if (set != 4 && p->field <= 1) quad->effect = 20;
+    else if (p->field >= 0x64 && p->field <= 0x66) {
+        quad->effect = 21;
+        quad->tone[3] = (float)(p->field - 0x64);
+    } else return 0;
+    if (quad->effect == 17 || quad->effect == 18) {
+        /* All the way round. */
+        quad->x = DM2_SCENE_CENTER_X - 1600.0f; quad->w = 3200.0f;
+        quad->flip = 0;
+    }
+    if (quad->effect == 18) quad->h += 16.0f;
+    if (quad->effect == 19) {
+        /* The picture is only an outline. The sky gives it light. */
+        for (int i = 0; i < scene->quad_count; ++i)
+            if (scene->quads[i].effect == 17) {
+                memcpy(quad->tone, scene->quads[i].tone, 3 * sizeof(float));
+                memcpy(quad->dark, scene->quads[i].dark, sizeof(quad->dark));
+            }
+    }
+    return 2;
+}
+
 /* A cloud on the party's own square is all around it. The Original strews
  * the pixels of a picture with field 0x42 to 0x44 over the whole view. */
 static void add_veil(DM2_ModernScene *scene, const DM2_ModernPicture *p,
@@ -1924,6 +2065,11 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE ||
              p->kind == DM2_MODERN_MISSILE) && add_item(scene, p, &quad, aside)) continue;
         if (p->kind == DM2_MODERN_FLOOR && add_floor_thing(scene, p, &quad)) continue;
+        if (distant) {
+            const int done = add_distance(scene, p, palette, &quad);
+            if (done == 2) scene->quads[scene->quad_count++] = quad;
+            if (done) continue;
+        }
         image = picture_image(p, palette, palette_key, scale);
         if (!image) return 0;
         quad.x = p->x; quad.y = p->y; quad.w = p->w; quad.h = p->h;
@@ -1947,6 +2093,11 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         quad.texture_h = image->h;
         quad.relight = p->kind == DM2_MODERN_ENVIRONMENT || scene->sky ||
             p->kind == DM2_MODERN_OTHER ? 0.0f : 1.0f;
+        if (p->category == 10 && p->type == 65) {
+            /* The gate that the reactor opens: four pictures of one whirl. */
+            quad.effect = 8;
+            quad.relight = 1.0f;
+        }
         /* Doors and their posts are solid. A small picture is the button. */
         quad.thick = p->kind == DM2_MODERN_DOOR &&
             (float)(p->w > p->h ? p->w : p->h) * (quad.z + DM2_SCENE_EYE) > 60.0f ? 0.055f
