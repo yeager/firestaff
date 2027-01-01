@@ -246,6 +246,11 @@ The game's own places do not change, and the last part of a move is always the
 place where DM2 has the creature or missile. `FIRESTAFF_DM2_MODERN_GLIDE=0`
 and runs without a clock show every jump as it comes.
 
+The main loop shows the scene again about 30 times a second while something
+moves, or 60 when a frame takes less than 8 ms. A slow card gets fewer steps: a
+pause after each frame as long as the frame took. Only four frames in a row
+above 70 ms stop the movement for five seconds.
+
 ## Keeping still views
 
 Walls, floor and still figures stay the same from frame to frame while nobody

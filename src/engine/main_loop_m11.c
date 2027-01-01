@@ -23518,7 +23518,17 @@ native_end_return_to_menu:
                 (gliding || motionNow >= motionNext)) {
                 (void)m11_present_game_frame(&gameView, NULL);
                 const Uint64 motionCost = SDL_GetTicks() - motionNow;
-                motionNext = motionNow + (motionCost > 28 ? 5000 : 33);
+                static int motionSlow;
+                motionSlow = motionCost > 70 ? motionSlow + 1 : 0;
+                if (gameView.sourceKind == M11_GAME_SOURCE_DM2_BOOT && motionSlow < 4)
+                    /* Creatures, missiles and doors go from place to place
+                     * here, so a slow card shows them with fewer steps and
+                     * still has as much time left over as it uses. One slow
+                     * frame may only have read the files of a creature. */
+                    motionNext = motionNow + (motionCost < 8 ? 16 :
+                                              motionCost < 17 ? 33 : 2 * motionCost);
+                else
+                    motionNext = motionNow + (motionCost > 28 ? 5000 : 33);
             }
             {
                 M11_CsbFallViewRestore place;
