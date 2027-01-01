@@ -11,6 +11,14 @@ static void check(const char *root,const char *hash)
     assert(M12_AssetStatus_GameAvailable(&status,"theron"));
     const M12_AssetVersionStatus *v=M12_AssetStatus_GetFirstMatchedVersion(&status,"theron");
     assert(v && !strcmp(v->matchedMd5,hash) && strstr(v->matchedPath,".zip::"));
+    /* The start menu searches for every game at once. */
+    M12_AssetStatusScanOptions options={0};
+    options.scanAllGames=1;
+    memset(&status,0,sizeof status);
+    M12_AssetStatus_ScanWithOptions(&status,root,&options);
+    assert(M12_AssetStatus_GameAvailable(&status,"theron"));
+    v=M12_AssetStatus_GetFirstMatchedVersion(&status,"theron");
+    assert(v && v->matchedPath[0]);
 }
 int main(void)
 {

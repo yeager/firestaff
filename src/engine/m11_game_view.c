@@ -57060,6 +57060,8 @@ static int m11_graphics_popup_mode_count(const M11_GameViewState* state) {
     /* Keep the runtime mode selector limited to modes supported by the
      * active renderer. The launcher may still retain and diagnose a V2.2
      * request before source-specific handoff is complete. */
+    /* Theron's Quest needs no art pack: Modern enlarges its own picture. */
+    if (state && state->theronCampaign) return M12_PRESENTATION_MODE_COUNT;
     if (!state || state->sourceKind == M11_GAME_SOURCE_DM2_BOOT ||
         state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN ||
         state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
@@ -57085,7 +57087,7 @@ static const char* m11_graphics_popup_mode_name(int mode) {
     switch (mode) {
         case M12_PRESENTATION_V20_FILTERED: return "FILTERED (V2.0)";
         case M12_PRESENTATION_V21_UPSCALED: return "UPSCALED (V2.1)";
-        case M12_PRESENTATION_V22_MODERN: return "MODERN ART (V2.2)";
+        case M12_PRESENTATION_V22_MODERN: return "MODERN (V2.2)"; /* fits the panel */
         case M12_PRESENTATION_V1_ORIGINAL:
         default: return "ORIGINAL (V1)";
     }
@@ -57144,6 +57146,8 @@ static int m11_graphics_popup_apply_mode(M11_GameViewState* state, int mode) {
             case DM1_V2_PM_V22_MODERN: resolved = M12_PRESENTATION_V22_MODERN; break;
             default: resolved = M12_PRESENTATION_V1_ORIGINAL; break;
         }
+        /* The pack that Dungeon Master asks for says nothing about Theron. */
+        if (state->theronCampaign) resolved = mode;
     } else if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
         csb_v2_presentation_mode_set_m12(mode);
         switch (csb_v2_presentation_mode_get()) {
@@ -57174,8 +57178,13 @@ static int m11_graphics_popup_apply_mode(M11_GameViewState* state, int mode) {
     return 1;
 }
 
-static int m11_graphics_popup_toggle_user_mode(int presentationMode) {
-    return (presentationMode + 1) % M12_PRESENTATION_MODE_COUNT;
+/* The next mode that this game can show here. Without a Modern pack the last
+ * one is Upscaled, and the choice goes round from there. */
+static int m11_graphics_popup_toggle_user_mode(const M11_GameViewState* state,
+                                               int delta) {
+    const int count = m11_graphics_popup_mode_count(state);
+    const int mode = state->presentationMode + (delta < 0 ? -1 : 1);
+    return mode < 0 ? count - 1 : mode >= count ? M12_PRESENTATION_V1_ORIGINAL : mode;
 }
 
 /* The mode that decides which sizes F10 may offer. */
@@ -57203,7 +57212,7 @@ static int m11_graphics_popup_adjust(M11_GameViewState* state, int delta) {
         switch (row) {
             case 0:
                 if (!m11_graphics_popup_apply_mode(state,
-                    m11_graphics_popup_toggle_user_mode(state->presentationMode))) return 0;
+                    m11_graphics_popup_toggle_user_mode(state, delta))) return 0;
                 config.graphicsIndex = state->presentationMode;
                 config.gameResolution[slot] = M12_Resolution_ForGame(
                     config.gameResolution[slot], slot, m11_graphics_popup_size_mode(state));
@@ -57383,6 +57392,11 @@ static int m11_graphics_popup_handle_input(M11_GameViewState* state,
             m11_graphics_popup_row_count(state, state->graphicsPopupPage);
         return 1;
     }
+    /* In play the arrow keys arrive as the turns that they normally are. */
+    if (input == M12_MENU_INPUT_TURN_LEFT || input == M12_MENU_INPUT_STRAFE_LEFT)
+        input = M12_MENU_INPUT_LEFT;
+    else if (input == M12_MENU_INPUT_TURN_RIGHT || input == M12_MENU_INPUT_STRAFE_RIGHT)
+        input = M12_MENU_INPUT_RIGHT;
     if (input != M12_MENU_INPUT_LEFT && input != M12_MENU_INPUT_RIGHT &&
         input != M12_MENU_INPUT_VALUE_LEFT && input != M12_MENU_INPUT_VALUE_RIGHT) {
         return 1;

@@ -86,6 +86,22 @@ int main(void) {
     assert(result == M11_GAME_INPUT_REDRAW);
     assert(state.presentationMode == M12_PRESENTATION_V1_ORIGINAL);
 
+    /* Without the Modern pack the choice goes round after Upscaled. In play
+     * the arrow keys arrive as turns, and Left goes the other way. */
+    dm1_v2_presentation_mode_set_modern_pack_available(0);
+    for (int step = 1; step <= 3; ++step) {
+        result = M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_RIGHT);
+        assert(result == M11_GAME_INPUT_REDRAW);
+        assert(state.presentationMode == step % 3);
+    }
+    result = M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_LEFT);
+    assert(result == M11_GAME_INPUT_REDRAW);
+    assert(state.presentationMode == M12_PRESENTATION_V21_UPSCALED);
+    result = M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_RIGHT);
+    assert(result == M11_GAME_INPUT_REDRAW);
+    assert(state.presentationMode == M12_PRESENTATION_V1_ORIGINAL);
+    dm1_v2_presentation_mode_set_modern_pack_available(1);
+
     /* Every visible F10 control has a mouse path.  Exercise the tabs, a
      * value row and the close button through the same source-space pointer
      * dispatcher used by the SDL frontend. */
@@ -293,8 +309,8 @@ int main(void) {
     assert(result == M11_GAME_INPUT_REDRAW);
     assert(state.graphicsPopupActive == 1);
     result = M11_GameView_HandleInput(&state, M12_MENU_INPUT_RIGHT);
-    assert(result == M11_GAME_INPUT_IGNORED);
-    assert(state.presentationMode == M12_PRESENTATION_V21_UPSCALED);
+    assert(result == M11_GAME_INPUT_REDRAW);
+    assert(state.presentationMode == M12_PRESENTATION_V1_ORIGINAL);
     result = M11_GameView_HandleInput(&state, M12_MENU_INPUT_BACK);
     assert(result == M11_GAME_INPUT_REDRAW);
     assert(state.graphicsPopupActive == 0);

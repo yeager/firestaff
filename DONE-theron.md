@@ -91,6 +91,24 @@ The sounds of the same fights were written down as well. Steps, blows, cries,
 spells and explosions start in the same order and the same number of ticks apart
 in both programs, for a skeleton, the spell caster and the dragon.
 
+The real program was started on a virtual screen and driven by mouse clicks and
+key presses: the start menu, New Game, walking with the arrows on the screen and
+on the keyboard, a hero from his mirror, the pause, F10, a saved game, the map,
+the next dungeon and Modern. Only the first rooms were played this way. It showed
+and fixed these:
+
+- The start menu searches for every game at once, and that search never looked
+  into the original American archive
+  (`Dungeon-Master-Therons-Quest_TurboGrafx-CD_EN.zip`). The game was reported as
+  missing and could be started only with `--game theron`. The same disc image is
+  now also found unpacked (`.ccd`, `.img`, `.sub`), with its music.
+- In the F10 panel a click landed one row too low, because Theron's pointer map
+  for the dungeon screen was used for the panel too.
+- In the F10 panel an arrow key that was held for a moment counted twice, in
+  every game, and Left and Right did nothing while a dungeon was open.
+- The mode in the F10 panel stopped at Upscaled in every game without a Modern
+  pack. It now goes round, and Theron's Quest, which needs no pack, offers Modern.
+
 A test player has walked every level of all seven dungeons of the US edition,
 the optional rooms included: 2,284 of the 2,637 squares that are not wall. Most
 of the other 353 cannot be stood on: 176 pits, 103 teleporters and 58 stairs. It

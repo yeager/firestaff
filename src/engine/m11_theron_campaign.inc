@@ -311,6 +311,14 @@ static int m11_theron_campaign_open_media(M11_TheronCampaign* c,
     int jp = !strcmp(md5, THERON_TRACK02_MD5_JP_BIN) ||
              !strcmp(md5, THERON_TRACK02_MD5_JP_ISO);
     int opened = 0;
+    const char* slice = path ? strstr(path, ".img::slice@") : NULL;
+
+    /* The menu found an unpacked CloneCD: its descriptor lies beside it and
+     * says where the music is. */
+    if (slice && !m11_theron_campaign_ends_with(dataDir, ".ccd") &&
+        (size_t)snprintf(nested, sizeof(nested), "%.*s.ccd", (int)(slice - path), path) <
+            sizeof(nested) && FSP_FileExists(nested))
+        dataDir = nested;
 
     if (m11_theron_campaign_ends_with(dataDir, ".ccd")) {
         char sub[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
@@ -1885,6 +1893,8 @@ void M11_GameView_TheronPointer(const M11_GameViewState* state, int* x, int* y)
     const int down = m11_theron_view_down(state), jp = m11_theron_jp(state);
     int px, py;
     if (!c || !c->screenReady || c->phase != M11_THERON_PHASE_DUNGEON || !x || !y) return;
+    /* The F10 panel is drawn on top, at its own place. */
+    if (state->graphicsPopupActive) return;
     px = *x;
     py = *y;
     if (px < 0 || py < 0 || px >= 320 || py >= 200) return;

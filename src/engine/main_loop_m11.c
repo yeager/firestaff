@@ -22830,6 +22830,9 @@ native_end_return_to_menu:
         if (input == M12_MENU_INPUT_NONE && !waitingStep &&
             pointerResult == M11_GAME_INPUT_IGNORED &&
             m11_game_view_supports_held_motion_input(&gameView) &&
+            /* A key that is still down has already moved the panel's or the
+             * question's selection once; it is not a held step there. */
+            !gameView.graphicsPopupActive && !gameView.dialogOverlayActive &&
             !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
             /* CSB and THQUEST own their clocks independently of DM1's
              * VBlank wait flag. Sample before the corresponding idle tick. */

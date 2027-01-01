@@ -3847,6 +3847,115 @@ static void m12_apply_required_game_availability(M12_AssetStatus* status,
 static int m12_prepare_runtime_media_owner(M12_AssetStatus* status,
                                            int gameIndex);
 
+enum { M12_THERON_ORIGINAL_ZIP_COUNT = 2 };
+
+/* Find one edition's original archive in ROOT or ROOT/theron and verify the
+ * Track 02 inside it. Returns its catalogue row, or -1. */
+static int m12_find_theron_original_zip(const char *root,unsigned edition,
+    FirestaffTheronMediaStatus *media,char md5[M12_ASSET_MD5_CAPACITY],
+    char directory[M12_ASSET_DATA_DIR_CAPACITY])
+{
+    static const char *const names[M12_THERON_ORIGINAL_ZIP_COUNT]={
+        "Dungeon-Master-Therons-Quest_TurboGrafx-CD_EN.zip",
+        "Dungeon-Master-Therons-Quest_TurboGrafx-CD_JA_Rev-1.zip"
+    };
+    static const char *const hashes[M12_THERON_ORIGINAL_ZIP_COUNT]={
+        THERON_TRACK02_MD5_US_CLONECD_BIN,THERON_TRACK02_MD5_JP_BIN
+    };
+    char nested[M12_ASSET_DATA_DIR_CAPACITY],archive[M12_ASSET_DATA_DIR_CAPACITY];
+    const char *dirs[2]={root,NULL};
+    if (!root || edition>=M12_THERON_ORIGINAL_ZIP_COUNT || !FSP_DirExists(root)) return -1;
+    if (FSP_JoinPath(nested,sizeof nested,root,"theron")) dirs[1]=nested;
+    for (unsigned d=0;d<2;d++) {
+        if (!dirs[d] || !FSP_JoinPath(archive,sizeof archive,dirs[d],names[edition]) ||
+            !FSP_FileExists(archive) || FirestaffTheronMedia_ClassifyZip(archive,media)!=0 ||
+            !media->track02_path[0] || !m12_file_md5_hex(media->track02_path,md5) ||
+            strcmp(md5,hashes[edition])!=0) continue;
+        m12_copy_string(directory,M12_ASSET_DATA_DIR_CAPACITY,dirs[d]);
+        return m12_theron_version_index_for_md5(md5);
+    }
+    return -1;
+}
+
+/* Enter a verified Track 02 into its catalogue row of a whole-library scan.
+ * An edition that was already found keeps its row. */
+static void m12_admit_theron_package(M12_AssetStatus *status,int gameIndex,
+    int versionIndex,const char *payloadPath,const char *sourcePath,const char *md5)
+{
+    M12_AssetVersionStatus *version;
+    size_t requiredIndex;
+    if (versionIndex<0 || (size_t)versionIndex>=M12_ASSET_MAX_VERSIONS_PER_GAME) return;
+    version=&status->versions[gameIndex][versionIndex];
+    if (version->matched) return;
+    version->matched=1;
+    m12_copy_string(version->matchedPath,sizeof(version->matchedPath),payloadPath);
+    m12_copy_string(version->matchedMd5,sizeof(version->matchedMd5),md5);
+    for (requiredIndex=0U;requiredIndex<status->requiredFileCounts[gameIndex];++requiredIndex) {
+        M12_AssetRequiredFileStatus *required=&status->requiredFiles[gameIndex][requiredIndex];
+        if (!required->roleId || strcmp(required->roleId,"track02")!=0 || required->matched) continue;
+        required->matched=1;
+        m12_copy_string(required->matchedPath,sizeof(required->matchedPath),payloadPath);
+        m12_copy_string(required->sourcePath,sizeof(required->sourcePath),sourcePath);
+        m12_copy_string(required->matchedHash,sizeof(required->matchedHash),md5);
+        break;
+    }
+    status->originalFileCandidateFound=1;
+    (void)m12_prepare_runtime_media_owner(status,gameIndex);
+    m12_apply_required_game_availability(status,gameIndex,1);
+}
+
+/* The same American disc image, unpacked beside its .ccd and .sub. */
+static int m12_find_theron_original_clonecd(const char *root,
+    char track02[M12_ASSET_DATA_DIR_CAPACITY],char md5[M12_ASSET_MD5_CAPACITY])
+{
+    static const char *const folders[]={"","theron","theron/us"};
+    for (unsigned f=0;root && f<sizeof folders/sizeof folders[0];f++) {
+        char folder[M12_ASSET_DATA_DIR_CAPACITY],ccd[M12_ASSET_DATA_DIR_CAPACITY];
+        char img[M12_ASSET_DATA_DIR_CAPACITY],sub[M12_ASSET_DATA_DIR_CAPACITY];
+        TheronV1CdToc toc;
+        if (folders[f][0]) {
+            if (!FSP_JoinPath(folder,sizeof folder,root,folders[f])) continue;
+        } else m12_copy_string(folder,sizeof folder,root);
+        if (FSP_JoinPath(ccd,sizeof ccd,folder,
+                "Dungeon Master - Theron's Quest (USA).ccd") && FSP_FileExists(ccd) &&
+            theron_v1_native_clonecd_paths_us(ccd,img,sizeof img,sub,sizeof sub,
+                track02,M12_ASSET_DATA_DIR_CAPACITY,&toc) &&
+            m12_file_md5_hex(track02,md5) &&
+            !strcmp(md5,THERON_TRACK02_MD5_US_CLONECD_BIN))
+            return m12_theron_version_index_for_md5(md5);
+    }
+    return -1;
+}
+
+/* The original archives, as they are downloaded, in a whole-library scan. The
+ * generic hash pass cannot see a track inside a full disc image. */
+static void m12_scan_theron_original_zip_packages(
+    M12_AssetStatus *status,
+    const char roots[M12_SEARCH_ROOT_COUNT][M12_ASSET_DATA_DIR_CAPACITY],
+    size_t rootCount)
+{
+    static const char *const hashes[M12_THERON_ORIGINAL_ZIP_COUNT]={
+        THERON_TRACK02_MD5_US_CLONECD_BIN,THERON_TRACK02_MD5_JP_BIN
+    };
+    int gameIndex=m12_game_index_from_id("theron");
+    if (!status || gameIndex<0) return;
+    for (unsigned edition=0;edition<M12_THERON_ORIGINAL_ZIP_COUNT;edition++) {
+        int row=m12_theron_version_index_for_md5(hashes[edition]);
+        for (size_t i=0U;i<rootCount && row>=0 &&
+                !status->versions[gameIndex][row].matched;++i) {
+            FirestaffTheronMediaStatus media;
+            char md5[M12_ASSET_MD5_CAPACITY],directory[M12_ASSET_DATA_DIR_CAPACITY];
+            int version=m12_find_theron_original_zip(roots[i],edition,&media,md5,directory);
+            if (version>=0) m12_admit_theron_package(status,gameIndex,version,
+                media.track02_path,media.track02_path,md5);
+            else if (edition==0 && (version=m12_find_theron_original_clonecd(
+                    roots[i],media.track02_path,md5))>=0)
+                m12_admit_theron_package(status,gameIndex,version,
+                    media.track02_path,media.track02_path,md5);
+        }
+    }
+}
+
 /* CUE-backed Theron releases may store Track 02 under a filename that is
  * intentionally not a canonical loose-file candidate (for example a full
  * CloneCD disc image). Admit only media that passes strict, hash-bound intake,
@@ -3868,50 +3977,14 @@ static void m12_scan_theron_cue_packages(
             int cueIndex;
             for (cueIndex = 0; cueIndex < cueCount; ++cueIndex) {
                 Theron_V1Track02RawMediaIntakeReceipt intake;
-                int versionIndex;
-                M12_AssetVersionStatus* version;
-                size_t requiredIndex;
                 if (!theron_v1_track02_raw_media_intake_discover(
                         cuePaths[cueIndex], &intake) ||
                     intake.status != THERON_V1_TRACK02_MEDIA_INTAKE_READY) {
                     continue;
                 }
-                versionIndex = m12_theron_version_index_for_md5(intake.track02_md5);
-                if (versionIndex < 0 ||
-                    (size_t)versionIndex >= M12_ASSET_MAX_VERSIONS_PER_GAME) {
-                    continue;
-                }
-                version = &status->versions[gameIndex][versionIndex];
-                if (version->matched) continue;
-                version->matched = 1;
-                m12_copy_string(version->matchedPath, sizeof(version->matchedPath),
-                                intake.payload_path);
-                m12_copy_string(version->matchedMd5, sizeof(version->matchedMd5),
-                                intake.track02_md5);
-                for (requiredIndex = 0U;
-                     requiredIndex < status->requiredFileCounts[gameIndex];
-                     ++requiredIndex) {
-                    M12_AssetRequiredFileStatus* required =
-                        &status->requiredFiles[gameIndex][requiredIndex];
-                    if (required->roleId &&
-                        strcmp(required->roleId, "track02") == 0 &&
-                        !required->matched) {
-                        required->matched = 1;
-                        m12_copy_string(required->matchedPath,
-                                        sizeof(required->matchedPath),
-                                        intake.payload_path);
-                        m12_copy_string(required->sourcePath,
-                                        sizeof(required->sourcePath),
-                                        cuePaths[cueIndex]);
-                        m12_copy_string(required->matchedHash,
-                                        sizeof(required->matchedHash),
-                                        intake.track02_md5);
-                        break;
-                    }
-                }
-                status->originalFileCandidateFound = 1;
-                (void)m12_prepare_runtime_media_owner(status, gameIndex);
-                m12_apply_required_game_availability(status, gameIndex, 1);
+                m12_admit_theron_package(status, gameIndex,
+                    m12_theron_version_index_for_md5(intake.track02_md5),
+                    intake.payload_path, cuePaths[cueIndex], intake.track02_md5);
             }
         }
     }
@@ -9124,27 +9197,13 @@ static void m12_publish_theron_campaign_media(
 static int m12_scan_theron_original_zip(M12_AssetStatus *status,
     const char *root,const char *configured)
 {
-    static const char *const names[]={
-        "Dungeon-Master-Therons-Quest_TurboGrafx-CD_EN.zip",
-        "Dungeon-Master-Therons-Quest_TurboGrafx-CD_JA_Rev-1.zip"
-    };
-    static const char *const hashes[]={
-        THERON_TRACK02_MD5_US_CLONECD_BIN,THERON_TRACK02_MD5_JP_BIN
-    };
-    char nested[M12_ASSET_DATA_DIR_CAPACITY],archive[M12_ASSET_DATA_DIR_CAPACITY];
-    if (!status || !root || !FSP_DirExists(root)) return 0;
-    const char *dirs[2]={root,NULL};
-    if (FSP_JoinPath(nested,sizeof nested,root,"theron")) dirs[1]=nested;
-    for (unsigned d=0;d<2;d++) for (unsigned r=0;r<2;r++) {
+    if (!status) return 0;
+    for (unsigned edition=0;edition<M12_THERON_ORIGINAL_ZIP_COUNT;edition++) {
         FirestaffTheronMediaStatus media;
-        char md5[M12_ASSET_MD5_CAPACITY];
-        if (!dirs[d] || !FSP_JoinPath(archive,sizeof archive,dirs[d],names[r]) ||
-            !FSP_FileExists(archive) || FirestaffTheronMedia_ClassifyZip(archive,&media)!=0 ||
-            !media.track02_path[0] || !m12_file_md5_hex(media.track02_path,md5) ||
-            strcmp(md5,hashes[r])!=0) continue;
-        int version=m12_theron_version_index_for_md5(md5);
+        char md5[M12_ASSET_MD5_CAPACITY],directory[M12_ASSET_DATA_DIR_CAPACITY];
+        int version=m12_find_theron_original_zip(root,edition,&media,md5,directory);
         if (version>=0 && m12_publish_direct_theron_match(status,media.track02_path,
-                md5,dirs[d],version,configured)) {
+                md5,directory,version,configured)) {
             status->theronMedia=media;
             return 1;
         }
@@ -10199,6 +10258,7 @@ static int M12_AssetStatus_ScanWithOptionsImpl(
                                           legacyFallbackSnapshot);
         return 0;
     }
+    m12_scan_theron_original_zip_packages(status, roots, rootCount);
     m12_scan_theron_cue_packages(status, roots, rootCount);
     m12_refresh_theron_media_status(status, roots, rootCount);
     m12_refresh_theron_track02_loader_receipt(status);
