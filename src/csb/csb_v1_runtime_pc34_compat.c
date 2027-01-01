@@ -25989,6 +25989,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
     int champion_index,
     int source_throw_side,
     int from_cursor,
+    uint16_t kept_hand, /* what the hand holds when the cursor throws */
     int *out_projectile_slot)
 {
     CSB_V1_Champion *champion;
@@ -26121,7 +26122,9 @@ static int csb_v1_runtime_throw_action_hand_impl(
             csb_v1_runtime_get_object_weight_pc34_compat(profile, thrown_thing));
         champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x8000u;
     }
-    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    /* F0328 puts the object of the hand back before it asks for the skill, so
+     * the Firestaff there makes a throw with the mouse better. */
+    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = from_cursor ? kept_hand : THING_NONE;
     csb_v1_runtime_decrement_stamina_f0325(
         profile, champion_index, throw_stamina_cost);
     /* F0328 calls F0330 before F0304 and F0212. The C11 must
@@ -26313,7 +26316,7 @@ int csb_v1_runtime_throw_cursor_hand_pc34(
         return 0;
     champion->Slots[CSB_V1_SLOT_ACTION_HAND] = thing;
     result = csb_v1_runtime_throw_action_hand_impl(
-        profile, champion_index, throw_side, 1, out_projectile_slot);
+        profile, champion_index, throw_side, 1, saved_hand, out_projectile_slot);
     champion->Slots[CSB_V1_SLOT_ACTION_HAND] = saved_hand;
     if (!result) {
         profile->party_state.LeaderHandThing = saved_cursor;
@@ -26333,7 +26336,7 @@ int csb_v1_runtime_throw_action_hand(
     int *out_projectile_slot)
 {
     return csb_v1_runtime_throw_action_hand_impl(
-        profile, champion_index, -1, 0, out_projectile_slot);
+        profile, champion_index, -1, 0, THING_NONE, out_projectile_slot);
 }
 
 int csb_v1_runtime_throw_action_hand_from_side_pc34(
@@ -26343,7 +26346,7 @@ int csb_v1_runtime_throw_action_hand_from_side_pc34(
     int *out_projectile_slot)
 {
     return csb_v1_runtime_throw_action_hand_impl(
-        profile, champion_index, throw_side, 0, out_projectile_slot);
+        profile, champion_index, throw_side, 0, THING_NONE, out_projectile_slot);
 }
 
 static void csb_v1_runtime_request_combat_sound(CSB_V1_RuntimeProfile *profile);

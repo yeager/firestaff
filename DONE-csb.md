@@ -1,3 +1,12 @@
+## The Firestaff and a throw with the mouse
+
+The Firestaff raises every skill by one, the complete Firestaff by two (F0303).
+When a thing is thrown with the mouse, F0328 puts the object of the action hand
+back before it asks for the skill, so the staff counts. Firestaff had the hand
+empty at that moment: the thing flew less far and hit less hard. Found in a
+random round against the Atari ST original.
+Test: `csb_v1_f0328_cursor_throw_pc34_compat`.
+
 ## Bombs that hit a creature
 
 A Ven or Ful Bomb thrown at a creature went off, but the flask also fell to the
