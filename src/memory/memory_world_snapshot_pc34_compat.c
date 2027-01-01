@@ -340,6 +340,9 @@ static void write_dungeon(Writer* writer,
     if (dungeon->originalSaveTailBytes && dungeon->originalSaveTailByteCount > 0)
         write_chunk(writer, "dungeon.saveTail", dungeon->originalSaveTailBytes,
                     1u, (size_t)dungeon->originalSaveTailByteCount);
+    if (dungeon->rawMapData && dungeon->rawMapDataByteCount > 0)
+        write_chunk(writer, "dungeon.rawMap", dungeon->rawMapData, 1u,
+                    (size_t)dungeon->rawMapDataByteCount);
     for (i = 0; i < (int)dungeon->header.mapCount && i < 100; ++i) {
         numbered_name(name, "squares.", i);
         write_chunk(writer, name, dungeon->tiles[i].squareData, 1u,
@@ -501,6 +504,21 @@ static int read_dungeon_parts(const unsigned char* payload, size_t size,
         dungeon->originalSaveTailByteCount = count;
         dungeon->originalSaveTailPristine = flags[1];
     }
+    /* Saves made before this section existed take it from the running game. */
+    result = find_chunk(payload, size, "dungeon.rawMap", &chunk);
+    if (result < 0) return WORLD_SNAPSHOT_ERROR_FORMAT;
+    if (result) {
+        TRY(read_table(payload, size, "dungeon.rawMap", 1u, &table, &count));
+        dungeon->rawMapData = (unsigned char*)table;
+        dungeon->rawMapDataByteCount = count;
+    } else if (base && base->rawMapData && base->rawMapDataByteCount > 0) {
+        dungeon->rawMapData =
+            (unsigned char*)malloc((size_t)base->rawMapDataByteCount);
+        if (!dungeon->rawMapData) return WORLD_SNAPSHOT_ERROR_MEMORY;
+        memcpy(dungeon->rawMapData, base->rawMapData,
+               (size_t)base->rawMapDataByteCount);
+        dungeon->rawMapDataByteCount = base->rawMapDataByteCount;
+    }
 
     for (i = 0; i < THING_TABLE_COUNT; ++i) {
         unsigned char* target = (unsigned char*)things;
@@ -550,6 +568,8 @@ static int read_dungeon(const unsigned char* payload, size_t size,
         dungeon->columnsCumulativeSquareFirstThingCount = NULL;
         dungeon->tiles = NULL;
         dungeon->originalSaveTailBytes = NULL;
+        dungeon->rawMapData = NULL;
+        dungeon->rawMapDataByteCount = 0;
         dungeon->originalSaveTailByteCount = 0;
         dungeon->originalSaveTailPristine = 0;
         result = read_dungeon_parts(payload, size, base, dungeon, things);

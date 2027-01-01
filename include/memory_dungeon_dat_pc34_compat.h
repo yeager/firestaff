@@ -137,6 +137,12 @@ struct DungeonDatState_Compat {
     /* Transient F0264 graphics-MD5 policy:0 legacy PC34,1 early falls,
      *2 later levitates,3 admitted-unknown reject. Never wire/hash data. */
     int                           dm1MoveExplosionLevitationPolicy;
+    /* Owned copy of the whole raw map section as loaded. The squares and the
+     * allowed creature types live on in tiles[] and maps[]; the ornament
+     * lists after them are needed again when LOADSAVE.C F0433 writes the
+     * dungeon back into a save. NULL when unknown. */
+    unsigned char*                rawMapData;
+    int                           rawMapDataByteCount;
 };
 
 /*

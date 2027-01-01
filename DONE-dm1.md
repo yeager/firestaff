@@ -1,3 +1,32 @@
+## A menu-started game as an original PC 3.4 save
+
+The save menu's export now writes games that use the 467-slot event list of
+the PC program. The file has the original layout: header, global data, 110
+active groups, party, events, timeline, portraits and the dungeon, 48,561
+bytes. Two genuine saves that were loaded and written again differ from the
+originals only in redraw flags and unused bytes. In random play on all 14
+levels (42 runs of 1,600 ticks) every exported game loaded and gave the same
+file when written again.
+
+Seven exported games (levels 2, 4, 6, 8, 10, 12 and 13) were opened in the
+original program in DOSBox 0.74. It accepted all of them. Party, creatures and
+random numbers then stayed identical to Firestaff for all ticks compared: 200
+on level 10, 120 on the others, and 78 on level 13, where the party dies.
+
+Faults found on the way, all when an original save is loaded:
+
+- Firestaff's own save of such a game was refused after a restart.
+- A save was refused when a creature group came from a generator, and lost its
+  event list when a generator waited to start again (F0246).
+- Creatures 2 to 4 of a group lost their pose, the weight of the held object
+  was missing from the leader's load, and the music setting was not restored.
+- The game stopped when a wall launcher fired, if the saved missiles in flight
+  had gaps in their list. The number in flight was counted wrongly.
+- The defence changed if a champion had just punched at nothing (BUG0_54).
+
+`test_m11_dm1_pc34_soak_real` checks the export, the import and the restart
+every 200 ticks.
+
 ## Walls and Modern mode on Atari ST and Amiga
 
 Compared on original media with PC 3.4 English: 560 random places and the 43
@@ -14921,3 +14950,10 @@ COMMAND.C F0380 leaves a step that may not be taken yet at the head of the one
 command queue, so a click made meanwhile comes after the step, and a fifth
 command is lost (G0432). These editions ran such clicks at once.
 `test_m11_dm1_panels_real` checks it on both machines.
+
+## Darker light levels in Modern
+
+Walls, creatures, a door and a teleporter were captured at light amounts
+255, 80, 60, 30, 10 and 0 on PC 3.4. Modern gets darker in the same six steps
+as the palettes of Original. In complete darkness it keeps about a sixth of
+the brightness, so a near wall stays just visible; Original shows specks only.

@@ -29,6 +29,7 @@
 static unsigned char frame[320 * 200];
 static M11_GameViewState game;
 static M11_GameViewState resumed;
+static M11_GameViewState restarted;
 static const char *archive;
 static uint32_t randomState;
 static char trail[64][48];
@@ -137,6 +138,54 @@ static int save_and_compare(const char *first, const char *second)
                             (unsigned)sizeA, (unsigned)sizeB);
     free(a);
     free(b);
+    return same;
+}
+
+/* LOADSAVE.C F0433/F0435: the same game as an original PC 3.4 save. Loading
+ * that file and writing it again must give the same file, so nothing that the
+ * original saves was lost on the way. `first` holds the game's own save. */
+static int export_and_compare(const char *first, const char *second)
+{
+    char a[540], b[540];
+    unsigned char *bytesA = NULL, *bytesB = NULL;
+    size_t sizeA = 0u, sizeB = 0u;
+    int same = 0;
+    snprintf(a, sizeof(a), "%s.dat", first);
+    snprintf(b, sizeof(b), "%s.dat", second);
+    (void)remove(a);
+    (void)remove(b);
+    FSP_SetEnv("FIRESTAFF_QUICKSAVE_PATH", second, 1);
+    if (!M11_GameView_ExportQuickSaveAsDM1PC34(first, a))
+        fputs("  export refused\n", stderr);
+    else if (!M11_GameView_LoadDm1SavePath(&resumed, a, NULL))
+        fputs("  the exported save was refused\n", stderr);
+    else if (!M11_GameView_QuickSave(&resumed) ||
+             !M11_GameView_ExportQuickSaveAsDM1PC34(second, b))
+        fprintf(stderr, "  second export refused: %s\n", resumed.lastOutcome);
+    /* Firestaff's own save of that game must open in a new session too. */
+    else if (!boot(&restarted) || !M11_GameView_QuickLoad(&restarted))
+        fprintf(stderr, "  refused after a restart: %s\n", restarted.lastOutcome);
+    else {
+        bytesA = read_file(a, &sizeA);
+        bytesB = read_file(b, &sizeB);
+        same = bytesA && bytesB && sizeA == sizeB &&
+               memcmp(bytesA, bytesB, sizeA) == 0;
+        if (!same) fputs("  the exported saves differ\n", stderr);
+        /* The loaded game must also play on. */
+        for (int tick = 0; same && tick < 60; ++tick) {
+            const uint32_t before = resumed.world.gameTick;
+            (void)M11_GameView_AdvanceIdleTick(&resumed);
+            same = resumed.world.gameTick == before + 1u &&
+                   !resumed.world.pc34NativeTimelineFault;
+            if (!same) fprintf(stderr, "  the loaded game stops at tick %u\n", before);
+        }
+    }
+    free(bytesA);
+    free(bytesB);
+    if (same || !getenv("FIRESTAFF_SOAK_KEEP")) {
+        (void)remove(a);
+        (void)remove(b);
+    }
     return same;
 }
 
@@ -369,6 +418,12 @@ static int play(int map, uint32_t seed, int ticks, const char *first,
                     seed, game.world.gameTick);
             return 0;
         }
+        if (tick % 200 == 199 && !strcmp(GRAPHICS_MD5, PC34_MD5) &&
+            !export_and_compare(first, second)) {
+            fprintf(stderr, "level %d seed %u: original save differs at tick %u\n",
+                    map, seed, game.world.gameTick);
+            return 0;
+        }
     }
     printf("level %d seed %u: %d ticks, creatures %d to %d, "
            "missiles in %d ticks, blasts in %d\n", map, seed, moved, atStart,
@@ -411,6 +466,7 @@ int main(int argc, char **argv)
     (void)remove(second);
     M11_GameView_Shutdown(&game);
     M11_GameView_Shutdown(&resumed);
+    M11_GameView_Shutdown(&restarted);
     printf("%d failed\n", failed);
     return failed != 0;
 }

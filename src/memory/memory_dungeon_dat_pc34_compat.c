@@ -350,6 +350,9 @@ void F0500_DUNGEON_FreeDatHeader_Compat(
         F0502_DUNGEON_FreeTileData_Compat(state);
         free(state->originalSaveTailBytes);
         state->originalSaveTailBytes = NULL;
+        free(state->rawMapData);
+        state->rawMapData = NULL;
+        state->rawMapDataByteCount = 0;
         state->originalSaveTailByteCount = 0;
         state->originalSaveTailPristine = 0;
         if (state->maps) {
@@ -433,6 +436,21 @@ int F0502_DUNGEON_LoadTileData_Compat(
         if (!state->tiles) {
                 fclose(file);
                 return 0;
+        }
+
+        {
+                const size_t rawBytes = state->header.rawMapDataByteCount;
+                free(state->rawMapData);
+                state->rawMapDataByteCount = 0;
+                state->rawMapData = (unsigned char*)malloc(rawBytes ? rawBytes : 1u);
+                if (state->rawMapData &&
+                    fseek(file, rawDataFileOffset, SEEK_SET) == 0 &&
+                    fread(state->rawMapData, 1, rawBytes, file) == rawBytes) {
+                        state->rawMapDataByteCount = (int)rawBytes;
+                } else {
+                        free(state->rawMapData);
+                        state->rawMapData = NULL;
+                }
         }
 
         for (i = 0; i < (int)state->header.mapCount; i++) {
@@ -1078,6 +1096,12 @@ static int load_tail_buffer_compat_endian(
             off + rawMapByteCount + checksumTrailerBytes != byteCount) {
                 goto fail;
         }
+
+        state->rawMapData = (unsigned char*)malloc(
+                rawMapByteCount ? (size_t)rawMapByteCount : 1u);
+        if (!state->rawMapData) goto fail;
+        memcpy(state->rawMapData, bytes + rawMapOffset, (size_t)rawMapByteCount);
+        state->rawMapDataByteCount = rawMapByteCount;
 
         state->tiles = (struct DungeonMapTiles_Compat*)calloc(
                 state->header.mapCount, sizeof(struct DungeonMapTiles_Compat));

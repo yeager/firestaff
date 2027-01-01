@@ -228,6 +228,35 @@ int F0803_SAVEGAME_ExportVanillaPC34FromWorld_Compat(
     int outBufSize,
     int* outBytesWritten);
 
+/* What F0433 saves and the game world does not hold. */
+typedef struct {
+    uint16_t leaderHandObject;      /* THING_NONE when the hand is empty */
+    int      leaderHandWeight;      /* F0140 weight, part of the leader's load */
+    int      magicCasterIndex;      /* -1 when nobody */
+    int32_t  lastPartyMovementTime;
+    int      disabledMovementTicks;
+    int      projectileDisabledMovementTicks;
+    int      lastProjectileDisabledMovementDirection;
+    int      musicOn;
+    uint8_t  symbolSteps[4];
+    char     symbols[4][5];
+    int      scentCount;
+    int      firstScentIndex;
+    int      lastScentIndex;
+    uint16_t scents[24];            /* MapX:5, MapY:5, MapIndex:6 */
+    uint8_t  scentStrengths[24];
+} DM1LiveSaveHostPc34;
+
+/* Writes a game that runs on the native event list as an original PC 3.4
+ * saved game. Refuses any other world. */
+int F0804_SAVEGAME_ExportLivePC34_Compat(
+    const struct GameWorld_Compat* world,
+    const DM1LiveSaveHostPc34* host,
+    uint32_t gameID,
+    unsigned char* outBuf,
+    int outBufSize,
+    int* outBytesWritten);
+
 int F0796_SAVEGAME_ImportPC34_Compat(
     const unsigned char* buf,
     int bufSize,

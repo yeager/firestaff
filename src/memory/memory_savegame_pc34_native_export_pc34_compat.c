@@ -2633,6 +2633,10 @@ static int pc34_write_dungeon_tail(
         if (rawMapBytes > 0) {
             rawMap = (unsigned char*)calloc((size_t)rawMapBytes, 1u);
             if (!rawMap) return -1;
+            /* The ornament lists follow the squares and creature types. */
+            if (dungeon->rawMapData &&
+                dungeon->rawMapDataByteCount == rawMapBytes)
+                memcpy(rawMap, dungeon->rawMapData, (size_t)rawMapBytes);
         }
         for (mapIndex = 0; mapIndex < (int)dungeon->header.mapCount; ++mapIndex) {
             const struct DungeonMapDesc_Compat* map = &dungeon->maps[mapIndex];
@@ -3076,6 +3080,303 @@ int F0803_SAVEGAME_ExportVanillaPC34FromWorld_Compat(
                             &world->explosions, world->gameTick,
                             currentActiveGroupCount, maximumActiveGroupCount,
                             gameID, 0, outBuf, outBufSize, outBytesWritten);
+}
+
+/* ==========================================================
+ *  F0804_SAVEGAME_ExportLivePC34_Compat
+ *
+ *  A game on the native event list keeps everything F0433 saves. This writes
+ *  the file as the original does: no length words before the parts, the whole
+ *  EVENT pool and heap, and the ACTIVE_GROUP table at its source positions.
+ * ========================================================== */
+
+static int pc34_event_index_of_champion(const struct DM1_EventQueue_V1* pool,
+                                        int type, int champion)
+{
+    int i;
+    for (i = 0; i < pool->maxEvents; ++i) {
+        if (pool->events[i].type == type &&
+            pool->events[i].priority == (uint8_t)champion) return i;
+    }
+    return -1;
+}
+
+static int pc34_next_free_event(const struct DM1_EventQueue_V1* pool, int from)
+{
+    while (from < pool->maxEvents && pool->events[from].type != DM1_EVENT_NONE)
+        ++from;
+    return from < pool->maxEvents ? from : -1;
+}
+
+static void pc34_pack_live_global(unsigned char* dst,
+                                  const struct GameWorld_Compat* world,
+                                  const DM1LiveSaveHostPc34* host)
+{
+    const struct DM1_EventQueue_V1* pool = &world->timeline.nativePool;
+    struct PC34GlobalData gd;
+
+    memset(&gd, 0, sizeof(gd));
+    gd.gameTime = world->gameTick;
+    gd.lastRandomNumber = world->masterRng.seed;
+    gd.leaderHandObject = host->leaderHandObject;
+    gd.partyChampionCount = (uint16_t)world->party.championCount;
+    gd.partyMapX = (int16_t)world->party.mapX;
+    gd.partyMapY = (int16_t)world->party.mapY;
+    gd.partyDirection = (int16_t)world->party.direction;
+    gd.partyMapIndex = (int16_t)world->party.mapIndex;
+    gd.leaderIndex = (int16_t)world->party.activeChampionIndex;
+    gd.magicCasterChampionIndex = (int16_t)host->magicCasterIndex;
+    gd.eventCount = (uint16_t)pool->eventCount;
+    gd.firstUnusedEventIndex = 
+        (uint16_t)pc34_next_free_event(pool, 0);
+    gd.eventMaximumCount = (uint16_t)pool->maxEvents;
+    gd.currentActiveGroupCount = (uint16_t)world->creatureAICount;
+    gd.lastCreatureAttackTime = (int32_t)world->lifecycle.lastCreatureAttackTime;
+    gd.lastPartyMovementTime = host->lastPartyMovementTime;
+    gd.disabledMovementTicks = (int16_t)host->disabledMovementTicks;
+    gd.projectileDisabledMovementTicks =
+        (int16_t)host->projectileDisabledMovementTicks;
+    gd.lastProjectileDisabledMovementDirection =
+        (uint16_t)host->lastProjectileDisabledMovementDirection;
+    /* G0376 is 110 in PC 3.4. */
+    gd.maximumActiveGroupCount = (uint16_t)DM1_PC34_ACTIVE_GROUP_CAPACITY;
+    /* DEFS.H GLOBAL_DATA, PC 3.4: MusicOn follows. */
+    gd.reserved[0] = host->musicOn ? 1u : 0u;
+    memcpy(dst, &gd, sizeof(gd));
+}
+
+/* GROUP.C F0183: an active group's GROUP.Cells holds its ACTIVE_GROUP index
+ * and the cells themselves are in the table. */
+static int pc34_pack_live_active_groups(const struct GameWorld_Compat* world,
+                                        struct DungeonGroup_Compat* groups,
+                                        unsigned char* dst)
+{
+    unsigned char taken[DM1_PC34_ACTIVE_GROUP_CAPACITY];
+    int i;
+
+    memset(taken, 0, sizeof(taken));
+    for (i = 0; i < DM1_PC34_ACTIVE_GROUP_CAPACITY; ++i)
+        write_i16_le(dst + i * PC34_ORIGINAL_ACTIVE_GROUP_BYTE_COUNT, -1);
+    for (i = 0; i < world->creatureAICount; ++i) {
+        const struct CreatureAIState_Compat* ai = &world->creatureAI[i];
+        const int group = ai->reserved0 & 0x03ff;
+        const int slot = world->pc34ActiveGroupSourceSlotValid[i]
+            ? world->pc34ActiveGroupSourceSlot[i] : i;
+        unsigned char* row;
+
+        if (ai->reserved0 < 0 || group >= world->things->groupCount ||
+            slot < 0 || slot >= DM1_PC34_ACTIVE_GROUP_CAPACITY || taken[slot])
+            return 0;
+        taken[slot] = 1u;
+        row = dst + slot * PC34_ORIGINAL_ACTIVE_GROUP_BYTE_COUNT;
+        write_u16_le(row, (uint16_t)group);
+        row[2] = world->pc34ActiveGroupDirections[i];
+        row[3] = (uint8_t)ai->groupCells;
+        if (world->pc34ActiveGroupHistory[i].valid) {
+            row[4] = world->pc34ActiveGroupHistory[i].lastMoveTime;
+            row[8] = world->pc34ActiveGroupHistory[i].priorMapX;
+            row[9] = world->pc34ActiveGroupHistory[i].priorMapY;
+        } else {
+            row[4] = (uint8_t)ai->lastSeenPartyTick;
+            row[8] = (uint8_t)ai->groupMapX;
+            row[9] = (uint8_t)ai->groupMapY;
+        }
+        row[5] = (uint8_t)ai->fearCounter;
+        row[6] = (uint8_t)ai->lastSeenPartyMapX;
+        row[7] = (uint8_t)ai->lastSeenPartyMapY;
+        row[10] = world->pc34ActiveGroupHomeMapX[i];
+        row[11] = world->pc34ActiveGroupHomeMapY[i];
+        /* Only living creatures have an aspect; the rest is left over. */
+        memcpy(row + 12, ai->aspect, (size_t)(groups[group].count & 3) + 1u);
+        groups[group].cells = (unsigned char)slot;
+    }
+    return 1;
+}
+
+static int pc34_pack_live_party(const struct GameWorld_Compat* world,
+                                const DM1LiveSaveHostPc34* host,
+                                const struct SaveGame_Compat* state,
+                                unsigned char* dst, int dstCap)
+{
+    const struct DM1_EventQueue_V1* pool = &world->timeline.nativePool;
+    unsigned char* info = dst + 4u * SAVEGAME_PC34_CHAMPION_BYTE_COUNT;
+    int i, k;
+
+    if (pack_party(dst, dstCap, state) < 0) return 0;
+    for (i = 0; i < world->party.championCount; ++i) {
+        const struct ChampionState_Compat* champion = &world->party.champions[i];
+        const struct ChampionLifecycleState_Compat* more =
+            &world->lifecycle.champions[i];
+        unsigned char* record =
+            dst + (size_t)i * SAVEGAME_PC34_CHAMPION_BYTE_COUNT;
+        int load = champion->load;
+
+        record[29] = champion->cell & 3u;
+        record[33] = host->symbolSteps[i];
+        memcpy(record + 34, host->symbols[i], 5u);
+        write_i16_le(record + 44, (int16_t)pc34_event_index_of_champion(
+            pool, DM1_EVENT_ENABLE_CHAMPION_ACTION, i));
+        write_i16_le(record + 46, (int16_t)pc34_event_index_of_champion(
+            pool, DM1_EVENT_HIDE_DAMAGE_RECEIVED, i));
+        write_i16_le(record + 64, (int16_t)champion->actionDefense);
+        memcpy(record + 70, more->statistics, 21u);
+        for (k = 0; k < LIFECYCLE_SKILL_COUNT; ++k) {
+            write_i16_le(record + 91 + k * 6,
+                         (int16_t)more->skills20[k].temporaryExperience);
+            write_u32_le(record + 93 + k * 6,
+                         (uint32_t)more->skills20[k].experience);
+        }
+        write_i16_le(record + 273, more->shieldDefense);
+        /* LOADSAVE.C F0433 takes the object in the leader's hand off the
+         * load; CHAMPRST.C puts it back when the game is resumed. */
+        if (i == world->party.activeChampionIndex)
+            load -= host->leaderHandWeight;
+        write_u16_le(record + 271, (uint16_t)load);
+    }
+    memset(info, 0, PARTY_PC34_SAVE_INFO_BYTE_COUNT);
+    write_i16_le(info, (int16_t)world->magic.magicalLightAmount);
+    info[2] = (unsigned char)world->magic.event73CountThievesEye;
+    info[3] = (unsigned char)world->magic.event79CountFootprints;
+    write_i16_le(info + 4, (int16_t)world->magic.partyShieldDefense);
+    write_i16_le(info + 6, (int16_t)world->magic.fireShieldDefense);
+    write_i16_le(info + 8, (int16_t)world->magic.spellShieldDefense);
+    info[10] = (unsigned char)host->scentCount;
+    info[11] = (unsigned char)world->freezeLifeTicks;
+    info[12] = (unsigned char)host->firstScentIndex;
+    info[13] = (unsigned char)host->lastScentIndex;
+    for (i = 0; i < host->scentCount && i < 24; ++i) {
+        write_u16_le(info + 14 + i * 2, host->scents[i]);
+        info[62 + i] = host->scentStrengths[i];
+    }
+    info[86] = (unsigned char)world->magic.event71CountInvisibility;
+    return 1;
+}
+
+int F0804_SAVEGAME_ExportLivePC34_Compat(
+    const struct GameWorld_Compat* world,
+    const DM1LiveSaveHostPc34* host,
+    uint32_t gameID,
+    unsigned char* outBuf,
+    int outBufSize,
+    int* outBytesWritten)
+{
+    const struct DM1_EventQueue_V1* pool;
+    struct SaveGame_Compat state;
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonThings_Compat things;
+    struct DungeonGroup_Compat* groups;
+    unsigned char part[PC34_EXPORT_PART_SCRATCH_CAP];
+    uint16_t keys[SAVEGAME_PC34_DM_KEYS_COUNT] = { 0 };
+    uint16_t checksums[SAVEGAME_PC34_DM_CHECKSUMS_COUNT] = { 0 };
+    uint32_t random;
+    int cursor = SAVEGAME_PC34_DM_SAVE_HEADER_SIZE;
+    int capacity, i, k, size, result = SAVEGAME_PC34_ERROR_INTERNAL;
+
+    if (outBytesWritten) *outBytesWritten = 0;
+    if (!world || !host || !outBuf) return SAVEGAME_PC34_ERROR_NULL_ARG;
+    pool = &world->timeline.nativePool;
+    capacity = pool->maxEvents;
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        !F0729a_TIMELINE_ValidateNativePC34_Compat(&world->timeline) ||
+        world->pc34NativeTimelineFault ||
+        capacity < 1 || capacity > DM1_EVENT_MAX_COUNT ||
+        world->party.championCount < 1 ||
+        world->party.championCount > CHAMPION_MAX_PARTY ||
+        world->creatureAICount < 0 ||
+        world->creatureAICount > DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+        !world->dungeon || !world->things || !world->things->groups ||
+        world->things->groupCount < 1 ||
+        world->dungeon->rawMapDataByteCount <= 0 ||
+        world->dungeon->rawMapDataByteCount !=
+            (int)world->dungeon->header.rawMapDataByteCount)
+        return SAVEGAME_PC34_ERROR_INTERNAL;
+
+    groups = (struct DungeonGroup_Compat*)malloc(
+        (size_t)world->things->groupCount * sizeof(*groups));
+    if (!groups) return SAVEGAME_PC34_ERROR_INTERNAL;
+    memcpy(groups, world->things->groups,
+           (size_t)world->things->groupCount * sizeof(*groups));
+    dungeon = *world->dungeon;
+    dungeon.originalSaveTailPristine = 0;
+    things = *world->things;
+    things.groups = groups;
+
+    memset(&state, 0, sizeof(state));
+    state.party = (struct PartyState_Compat*)&world->party;
+    random = gameID ^ world->masterRng.seed ^ world->gameTick;
+    if (outBufSize < cursor) goto done;
+
+    for (i = 0; i < SAVEGAME_PC34_PART_COUNT; ++i) {
+        memset(part, 0, sizeof(part));
+        switch (i) {
+        case SAVEGAME_PC34_PART_GLOBAL_DATA:
+            size = SAVEGAME_PC34_GLOBAL_DATA_BYTE_COUNT;
+            pc34_pack_live_global(part, world, host);
+            break;
+        case SAVEGAME_PC34_PART_ACTIVE_GROUP:
+            size = DM1_PC34_ACTIVE_GROUP_CAPACITY *
+                   PC34_ORIGINAL_ACTIVE_GROUP_BYTE_COUNT;
+            if (!pc34_pack_live_active_groups(world, groups, part)) goto done;
+            break;
+        case SAVEGAME_PC34_PART_PARTY:
+            size = SAVEGAME_PC34_PARTY_PART_BYTE_COUNT;
+            if (!pc34_pack_live_party(world, host, &state, part,
+                                      (int)sizeof(part))) goto done;
+            break;
+        case SAVEGAME_PC34_PART_EVENTS:
+            size = capacity * PC34_EVENT_BYTE_COUNT;
+            for (k = 0; k < capacity; ++k) {
+                const struct DM1_Event_V1* event = &pool->events[k];
+                unsigned char* row = part + k * PC34_EVENT_BYTE_COUNT;
+                if (event->type == DM1_EVENT_NONE) {
+                    /* F0651 chains the free rows in this order on loading. */
+                    write_i16_le(row, (int16_t)pc34_next_free_event(pool, k + 1));
+                    continue;
+                }
+                write_u32_le(row, event->map_time);
+                row[4] = event->type;
+                row[5] = event->priority;
+                row[6] = event->b_mapX;
+                row[7] = event->b_mapY;
+                row[8] = event->c_cell;
+                row[9] = event->c_effect;
+            }
+            break;
+        default:
+            size = capacity * 2;
+            for (k = 0; k < pool->eventCount; ++k)
+                write_u16_le(part + k * 2, pool->timeline[k]);
+            break;
+        }
+        if (size > outBufSize - cursor) {
+            result = SAVEGAME_PC34_ERROR_BUFFER_TOO_SMALL;
+            goto done;
+        }
+        keys[i] = (uint16_t)(xorshift32(&random) >> 8);
+        /* An older layout of ours began with the byte count 128. Do not let
+         * the first encrypted word look like it. */
+        if (i == 0 && (read_u16_le(part) ^ keys[0]) ==
+                SAVEGAME_PC34_GLOBAL_DATA_BYTE_COUNT) keys[0] ^= 1u;
+        checksums[i] = pc34_f0417_bytes(part, size / 2, keys[i]);
+        memcpy(outBuf + cursor, part, (size_t)size);
+        cursor += size;
+    }
+    result = SAVEGAME_PC34_ERROR_BUFFER_TOO_SMALL;
+    size = pc34_write_external_portraits(outBuf + cursor, outBufSize - cursor,
+                                         &state);
+    if (size < 0) goto done;
+    cursor += size;
+    size = pc34_write_dungeon_tail(outBuf + cursor, outBufSize - cursor,
+                                   &dungeon, &things);
+    if (size <= 0) goto done;
+    cursor += size;
+    pc34_write_header(outBuf, SAVEGAME_PC34_DM_SAVE_HEADER_SIZE, gameID, keys,
+                      checksums, random, SAVEGAME_PC34_GAME_CODE_DM1, &state, 0);
+    if (outBytesWritten) *outBytesWritten = cursor;
+    result = SAVEGAME_PC34_OK;
+done:
+    free(groups);
+    return result;
 }
 
 /* ==========================================================

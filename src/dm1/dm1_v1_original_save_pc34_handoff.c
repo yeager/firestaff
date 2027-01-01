@@ -5964,9 +5964,8 @@ int dm1_v1_original_save_materialize_canonical_projectile_event(
     runtime_projectile->launcherStrength = plan.attack;
     runtime_projectile->reserved1 = (int)plan.associated_thing;
     runtime_projectile->reserved3 = 1;
-    if (world->projectiles.count <= plan.projectile_index) {
-        world->projectiles.count = plan.projectile_index + 1;
-    }
+    /* The number in flight; the rows of the original may have gaps. */
+    ++world->projectiles.count;
 
     memset(out_event, 0, sizeof(*out_event));
     out_event->kind = TIMELINE_EVENT_PROJECTILE_MOVE;
@@ -7253,6 +7252,9 @@ int dm1_v1_original_save_pc34_use_event_pool(
                 payload->aux1 = read_u16_le(&source->b_mapX);
             payload->aux3 = read_u16_le(&source->c_cell);
             payload->aux4 = source->priority;
+        } else if (source->type == DM1_EVENT_ENABLE_GROUP_GENERATOR) {
+            /* F0246 looks for the sensor when the event is due. */
+            payload->aux1 = -1;
         } else if (source->type == DM1_EVENT_PLAY_SOUND) {
             int priority = -1;
             const int raw = payload->aux0;
@@ -8329,6 +8331,7 @@ static int import_original_pc34_global_data(
         out_report->imported_leader_hand_object = read_u16_le(part + 8u);
         out_report->imported_magic_caster_champion_index =
             read_i16_le(part + 22u);
+        out_report->imported_music_on = read_u16_le(part + 48u) != 0u;
         out_report->original_current_active_group_count =
             current_active_group_count;
         out_report->original_maximum_active_group_count =
@@ -9273,10 +9276,15 @@ static int load_world_from_bytes_uncommitted(
     world->lifecycle.rest.isResting = world->partyIsResting ? 1u : 0u;
     report->runtime_stage = DM1_ORIGINAL_SAVE_PC34_RUNTIME_STAGE_LIFECYCLE;
 
-    result = dm1_v1_original_save_pc34_handoff_apply_active_groups(
-        report, world);
-    if (result < 0) {
-        return result;
+    /* The saved dungeon comes last in the file. Creatures that a generator
+     * made are in it, but not in the dungeon of a new game, so the groups can
+     * only be checked against the new game when the save brings no dungeon. */
+    if (!report->dungeon_tail_present) {
+        result = dm1_v1_original_save_pc34_handoff_apply_active_groups(
+            report, world);
+        if (result < 0) {
+            return result;
+        }
     }
     report->runtime_stage =
         DM1_ORIGINAL_SAVE_PC34_RUNTIME_STAGE_ACTIVE_GROUPS_PRE_TAIL;

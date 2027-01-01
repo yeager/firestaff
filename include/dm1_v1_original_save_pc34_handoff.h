@@ -152,7 +152,7 @@ typedef struct {
     int prior_map_y;
     int home_map_x;
     int home_map_y;
-    int aspect[4];
+    uint8_t aspect[4];
 } DM1OriginalSavePC34ActiveGroupRecord;
 
 /* The F0435 candidate loader is intentionally transactional.  Preserve the
@@ -317,6 +317,7 @@ typedef struct {
      * champion had already chosen. */
     uint16_t imported_leader_hand_object;
     int imported_magic_caster_champion_index;
+    int imported_music_on; /* GLOBAL_DATA.MusicOn */
     uint8_t imported_symbol_steps[CHAMPION_MAX_PARTY];
     char imported_symbols[CHAMPION_MAX_PARTY][5];
     DM1OriginalSavePC34ActiveGroupRecord

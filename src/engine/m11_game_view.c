@@ -454,6 +454,7 @@ static M11_GameInputResult m11_theron_campaign_advance(M11_GameViewState* state,
 #include "dm1_v1_viewport_d3l2_d3r2_f0111_door_front_pair_pc34_compat.h"
 #include "dm1_v1_skill_experience_pc34_compat.h"
 #include "dm1_v1_spell_casting_pc34_compat.h"
+#include "memory_savegame_pc34_native_export_pc34_compat.h"
 #include "dm1_v1_throw_shoot_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_v1_f0128_per_square_scheduler_pc34_compat.h"
@@ -19293,6 +19294,15 @@ static int m11_capture_dm1_g0380_program_session(
         state->sourceId, out);
 }
 
+/* LOADSAVE.C F0435 compares the save's dungeon number with the game disk's.
+ * An original save carries its own changed dungeon, but it belongs to the one
+ * that is running; otherwise a game saved after it could not be loaded again. */
+static void m11_dm1_keep_dungeon_identity(const M11_GameViewState* state,
+                                          struct GameWorld_Compat* loaded)
+{
+    loaded->dungeonFingerprint = state->world.dungeonFingerprint;
+}
+
 static int m11_adopt_dm1_world_keep_g0380_program_session(
     M11_GameViewState* state, struct GameWorld_Compat* loaded)
 {
@@ -19347,6 +19357,8 @@ static void m11_bind_dm1_rebirth_bones_policy(M11_GameViewState *state,
  * the runes already chosen and the party's movement clocks. */
 typedef struct {
     uint32_t gameTime;
+    uint32_t gameId; /* 0 when unknown */
+    int musicOn;
     int32_t lastPartyMovementTime;
     int disabledMovementTicks;
     int projectileDisabledMovementTicks;
@@ -19386,6 +19398,25 @@ static void m11_apply_dm1_original_save_scents(M11_GameViewState *state)
     state->championScents = scents;
 }
 
+/* LOADSAVE.C F0433 takes the object in the leader's hand off the load before
+ * it saves. CHAMPRST.C puts it back on a resumed game. (Atari ST and Amiga 2.x
+ * add it twice, BUG0_32, and the leader then carries it for ever; PC 3.4
+ * mended that, so once is right here.) */
+static void m11_dm1_restore_leader_hand_load(M11_GameViewState *state)
+{
+    struct PartyState_Compat *party = &state->world.party;
+    int weight = 0;
+
+    if (state->leaderHandObjectPresent && party->activeChampionIndex >= 0 &&
+        party->activeChampionIndex < party->championCount &&
+        dm1_v1_dungeon_get_object_weight_f0140_pc34(
+            state->world.things, state->leaderHandThing, &weight)) {
+        struct ChampionState_Compat *leader =
+            &party->champions[party->activeChampionIndex];
+        leader->load = (unsigned short)(leader->load + weight);
+    }
+}
+
 static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
                                              const M11_Dm1OriginalSaveHost *host)
 {
@@ -19404,6 +19435,8 @@ static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
     movement->lastPartyMovementTime = (uint32_t)host->lastPartyMovementTime;
     movement->gameTick = host->gameTime;
     state->lastPartyMovementTick = (uint32_t)host->lastPartyMovementTime;
+    /* LOADSAVE.C F0435: G0525 becomes the saved game's own number. */
+    if (host->gameId) state->dm1GameID = host->gameId;
 
     m11_apply_dm1_original_save_scents(state);
     dm1_spell_init(&state->dm1SpellCasting);
@@ -19430,6 +19463,7 @@ static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
         state->leaderHandThing = host->leaderHandObject;
         state->leaderHandObjectPresent = 1;
     }
+    m11_dm1_restore_leader_hand_load(state);
     m11_dm1_spell_sync_caster_to_legacy(state);
 }
 
@@ -19469,6 +19503,8 @@ static int m11_read_dm1_original_pc34_save(
         report->imported_last_projectile_disabled_movement_direction;
     host->leaderHandObject = report->imported_leader_hand_object;
     host->magicCaster = report->imported_magic_caster_champion_index;
+    host->gameId = report->classify.game_id;
+    host->musicOn = report->imported_music_on;
     memcpy(host->symbolSteps, report->imported_symbol_steps,
            sizeof(host->symbolSteps));
     memcpy(host->symbols, report->imported_symbols, sizeof(host->symbols));
@@ -30143,6 +30179,10 @@ static void m11_discard_transient_dm1_action_effects_after_resume(
          * it becomes due. Preserve C2's ActionIndex/ActionDefense until that
          * event, then rebuild the M11 lock owner below. */
         if (c11Counts[i] == 1) continue;
+        /* MENU.C F0407 halves the delay of a punch that hits nothing to zero,
+         * so no C11 comes and the defence stays changed (BUG0_54). That is
+         * the saved champion, not a leftover of the host. */
+        if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) continue;
         if (state->world.party.champions[i].actionIndex < 44u) {
             DM1_ActionDefenseInputPc34 input;
             DM1_ActionDefensePlanPc34 plan;
@@ -30535,6 +30575,10 @@ static int m11_dm1_load_save_path(M11_GameViewState* state,
         return 0;
     }
 
+    if (loadedOriginalPc34) {
+        m11_dm1_keep_dungeon_identity(state, &loadedWorld);
+        resumeReceipt.musicOn = originalHost.musicOn;
+    }
     if (!m11_adopt_dm1_world_keep_g0380_program_session(state, &loadedWorld)) {
         F0883_WORLD_Free_Compat(&loadedWorld);
         return 0;
@@ -30627,6 +30671,8 @@ int M11_GameView_LoadDm1OriginalPc34SaveBytes(M11_GameViewState* state,
         return 0;
     }
 
+    m11_dm1_keep_dungeon_identity(state, &loadedWorld);
+    resumeReceipt.musicOn = originalHost.musicOn;
     if (!m11_adopt_dm1_world_keep_g0380_program_session(state, &loadedWorld)) {
         F0883_WORLD_Free_Compat(&loadedWorld);
         return 0;
@@ -30748,6 +30794,7 @@ int M11_GameView_LoadDm1OriginalAtariSaveBytes(M11_GameViewState* state,
         F0883_WORLD_Free_Compat(&loadedWorld);
         return 0;
     }
+    m11_dm1_keep_dungeon_identity(state, &loadedWorld);
     F0883_WORLD_Free_Compat(&state->world);
     m11_pc34_source_sound_reset(state);
     state->world = loadedWorld;
@@ -30761,6 +30808,7 @@ int M11_GameView_LoadDm1OriginalAtariSaveBytes(M11_GameViewState* state,
     state->leaderHandObjectName[0] = '\0';
     state->leaderHandThing = saveReceipt.leader_hand_thing;
     state->leaderHandObjectPresent = leaderHandPresent;
+    m11_dm1_restore_leader_hand_load(state);
     state->dm1ViewportRuntimeOrigin =
         DM1_V1_VIEWPORT_RUNTIME_ORIGIN_ORIGINAL_SAVE_ATARI;
     m11_dm1_c13_visible_runtime_handoff_clear(state);
@@ -30845,6 +30893,7 @@ int M11_GameView_LoadDm1OriginalAmigaSaveBytes(M11_GameViewState* state,
         F0883_WORLD_Free_Compat(&loadedWorld);
         return 0;
     }
+    m11_dm1_keep_dungeon_identity(state, &loadedWorld);
     F0883_WORLD_Free_Compat(&state->world);
     m11_pc34_source_sound_reset(state);
     state->world = loadedWorld;
@@ -30859,6 +30908,61 @@ int M11_GameView_LoadDm1OriginalAmigaSaveBytes(M11_GameViewState* state,
     m11_refresh_hash(state);
     m11_mark_explored(state);
     return m11_apply_dm1_save_resume_receipt(state, &resumeReceipt);
+}
+
+/* LOADSAVE.C F0433 for a game on the native PC 3.4 event list: the world and
+ * the host state beside it become a file that the original also loads. */
+static int m11_dm1_write_live_pc34_save(const struct GameWorld_Compat *world,
+                                        const M11_Dm1SnapshotHost *saved,
+                                        const char *path)
+{
+    DM1LiveSaveHostPc34 host;
+    unsigned char *bytes;
+    FILE *file;
+    int size = 0, ok, i;
+
+    memset(&host, 0, sizeof(host));
+    host.leaderHandObject = THING_NONE;
+    if (saved->runtime.leaderHandObjectPresent) {
+        host.leaderHandObject = saved->runtime.leaderHandThing;
+        if (!dm1_v1_dungeon_get_object_weight_f0140_pc34(
+                world->things, host.leaderHandObject, &host.leaderHandWeight))
+            return 0;
+    }
+    host.magicCasterIndex = saved->spells.magicCasterIndex;
+    host.lastPartyMovementTime = saved->scalars.lastPartyMovementTime;
+    host.disabledMovementTicks = saved->scalars.disabledMovementTicks;
+    host.projectileDisabledMovementTicks =
+        saved->scalars.projectileDisabledMovementTicks;
+    host.lastProjectileDisabledMovementDirection =
+        saved->scalars.lastProjectileDisabledMovementDirection;
+    host.musicOn = saved->scalars.musicOn;
+    for (i = 0; i < CHAMPION_MAX_PARTY; ++i) {
+        host.symbolSteps[i] = saved->spells.input[i].symbolStep;
+        memcpy(host.symbols[i], saved->spells.input[i].symbols,
+               sizeof(host.symbols[i]));
+    }
+    host.scentCount = saved->scents.count;
+    host.firstScentIndex = saved->scents.firstScentIndex;
+    host.lastScentIndex = saved->scents.lastScentIndex;
+    for (i = 0; i < host.scentCount && i < 24; ++i) {
+        host.scents[i] = (uint16_t)((saved->scents.entries[i].mapX & 0x1fu) |
+            ((saved->scents.entries[i].mapY & 0x1fu) << 5) |
+            (saved->scents.entries[i].mapIndex << 10));
+        host.scentStrengths[i] = saved->scents.entries[i].strength;
+    }
+    bytes = (unsigned char *)malloc(SAVEGAME_PC34_MAX_FILE_SIZE);
+    if (!bytes) return 0;
+    ok = F0804_SAVEGAME_ExportLivePC34_Compat(
+             world, &host, saved->scalars.gameId, bytes,
+             (int)SAVEGAME_PC34_MAX_FILE_SIZE, &size) == SAVEGAME_PC34_OK;
+    if (ok) {
+        file = fopen(path, "wb");
+        ok = file && fwrite(bytes, 1u, (size_t)size, file) == (size_t)size;
+        if (file && fclose(file) != 0) ok = 0;
+    }
+    free(bytes);
+    return ok;
 }
 
 int M11_GameView_ExportQuickSaveAsDM1PC34(const char* quickSavePath,
@@ -30882,10 +30986,19 @@ int M11_GameView_ExportQuickSaveAsDM1PC34(const char* quickSavePath,
     if (m11_dm1_file_is_snapshot(quickSavePath)) {
         uint8_t *bytes = NULL;
         size_t size = 0u;
+        M11_Dm1SnapshotHost host;
+        WorldSnapshotField fields[M11_DM1_SNAPSHOT_FIELD_COUNT];
+        int result;
         if (!asset_read_path_alloc(quickSavePath, &bytes, &size)) return 0;
         memset(&loadedWorld, 0, sizeof(loadedWorld));
-        if (WorldSnapshot_Read(bytes, size, NULL, &loadedWorld, NULL, 0) ==
-                WORLD_SNAPSHOT_OK &&
+        memset(&host, 0, sizeof(host));
+        m11_dm1_snapshot_fields(&host, fields);
+        result = WorldSnapshot_Read(bytes, size, NULL, &loadedWorld, fields,
+                                    M11_DM1_SNAPSHOT_FIELD_COUNT);
+        if (result == WORLD_SNAPSHOT_OK &&
+            F0729_TIMELINE_IsNativePC34_Compat(&loadedWorld.timeline)) {
+            ok = m11_dm1_write_live_pc34_save(&loadedWorld, &host, exportPath);
+        } else if (result == WORLD_SNAPSHOT_OK &&
             F0891_ORCH_WorldHash_Compat(&loadedWorld, &loadedHash)) {
             ok = DM1_SaveGamePC34(&loadedWorld, exportPath,
                                   loadedHash ? loadedHash : 0x4D313151u) ==
