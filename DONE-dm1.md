@@ -31,6 +31,20 @@ pixels wide and is now left out like the narrower ones. Looked at on PC 3.4 in
 28 views of alcoves and 227 views of wall ornaments, and in CSB for FM Towns in
 20 views of alcoves, all with software OpenGL. CSB never cut its things.
 
+## How strongly creatures smell the party's trail
+
+Found by comparing creature movement tick by tick with Dungeon Master 1.2 on
+the Atari ST.
+
+- Every 64 ticks (16 while resting) the trail grows weaker, but on PC 3.4,
+  Amiga and FM Towns not where the party stands (F0331). Firestaff weakened it
+  there too, so creatures lost a trail the party had crossed twice too early.
+- The Atari ST editions compare the square but ignore the answer. There the
+  whole trail weakens, and each step gives the whole trail the strength of its
+  newest square (F0317).
+
+`dm1_v1_champion_needs_pc34_compat_integration` checks both rules.
+
 ## Champion names and spell area on Atari ST, Amiga and FM Towns
 
 The same mouse clicks were given to Dungeon Master 1.2 for the Atari ST in

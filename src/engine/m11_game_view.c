@@ -38621,7 +38621,16 @@ static void m11_apply_champion_time_effects_pass(
         state->championScents.firstScentIndex = (uint16_t)state->world.magic.firstScentIndex;
         state->championScents.lastScentIndex = (uint16_t)state->world.magic.lastScentIndex;
     }
-    DM1_V1_Needs_DecayScentsPc34Compat(&state->championScents);
+    /* F0331: only the Atari ST editions also weaken older scents on the
+     * party's own square. */
+    if (state->assetLoader.atariStDm1)
+        DM1_V1_Needs_DecayScentsPc34Compat(&state->championScents);
+    else
+        DM1_V1_Needs_DecayScentsAwayFromPartyPc34Compat(
+            &state->championScents,
+            (uint16_t)state->world.party.mapIndex,
+            (uint16_t)state->world.party.mapX,
+            (uint16_t)state->world.party.mapY);
     if (m11_dm1_native_scent_window_owned(state)) {
         state->world.magic.firstScentIndex = state->championScents.firstScentIndex;
         state->world.magic.lastScentIndex = state->championScents.lastScentIndex;
@@ -52905,6 +52914,19 @@ static void m11_publish_current_party_scents(M11_GameViewState* state)
         state->world.pc34PartyScentReceiptValid = 0;
 }
 
+/* CHAMPION.C F0317. The Atari ST editions compare the location but do not use
+ * the result, so there every scent gets the new strength. */
+static void m11_dm1_add_scent_strength(M11_GameViewState* state,
+    uint16_t mapIndex, uint16_t mapX, uint16_t mapY, uint16_t cycleCount)
+{
+    if (state->assetLoader.atariStDm1)
+        (void)DM1_V1_Needs_AddScentStrengthToAllPc34Compat(
+            &state->championScents, cycleCount);
+    else
+        (void)DM1_V1_Needs_AddScentStrengthPc34Compat(
+            &state->championScents, mapIndex, mapX, mapY, cycleCount);
+}
+
 /* MOVESENS.C F0267:764-783 commits G0407/G0362 after the final spatial
  * destination is known, before F0276 and before the next C37 in F0261.
  * F0317 uses the current (already destination) map even for source XY.
@@ -52929,7 +52951,7 @@ static void m11_source_party_move_committed(void* context,
     if (scents->count == DM1_V1_NEEDS_SCENT_CAPACITY &&
         !DM1_V1_Needs_DeleteScentPc34Compat(scents, 0)) return;
     if (scents->count)
-        (void)DM1_V1_Needs_AddScentStrengthPc34Compat(scents,
+        m11_dm1_add_scent_strength(state,
             (uint16_t)move->destinationMapIndex,
             (uint16_t)move->sourceX, (uint16_t)move->sourceY,
             (uint16_t)(move->gameTick - state->lastPartyMovementTick));
@@ -52946,7 +52968,7 @@ static void m11_source_party_move_committed(void* context,
         world->magic.firstScentIndex = scents->firstScentIndex;
         world->magic.lastScentIndex = scents->lastScentIndex;
     }
-    (void)DM1_V1_Needs_AddScentStrengthPc34Compat(scents,
+    m11_dm1_add_scent_strength(state,
         (uint16_t)move->destinationMapIndex,
         (uint16_t)move->destinationX, (uint16_t)move->destinationY,
         DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34 | 24u);

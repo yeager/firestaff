@@ -152,8 +152,9 @@ int DM1_V1_Needs_DeleteScentPc34Compat(
     return 1;
 }
 
-int DM1_V1_Needs_AddScentStrengthPc34Compat(
+static int add_scent_strength(
     DM1_V1_NeedsScentListPc34Compat* scents,
+    int everyScent,
     uint16_t currentMapIndex,
     uint16_t mapX,
     uint16_t mapY,
@@ -178,9 +179,10 @@ int DM1_V1_Needs_AddScentStrengthPc34Compat(
     for (index = (int)scents->count - 1; index >= 0; --index) {
         const DM1_V1_NeedsScentPc34Compat* scent =
             &scents->entries[(int)scents->count - 1 - index];
-        if (scent->mapX == mapX &&
-            scent->mapY == mapY &&
-            scent->mapIndex == currentMapIndex) {
+        if (everyScent ||
+            (scent->mapX == mapX &&
+             scent->mapY == mapY &&
+             scent->mapIndex == currentMapIndex)) {
             if (!cycleCountDefined) {
                 unsigned strength = scents->entries[index].strength;
                 cycleCountDefined = 1;
@@ -198,14 +200,43 @@ int DM1_V1_Needs_AddScentStrengthPc34Compat(
     return cycleCountDefined;
 }
 
-void DM1_V1_Needs_DecayScentsPc34Compat(
-    DM1_V1_NeedsScentListPc34Compat* scents) {
+int DM1_V1_Needs_AddScentStrengthPc34Compat(
+    DM1_V1_NeedsScentListPc34Compat* scents,
+    uint16_t currentMapIndex,
+    uint16_t mapX,
+    uint16_t mapY,
+    uint16_t cycleCount)
+{
+    return add_scent_strength(
+        scents, 0, currentMapIndex, mapX, mapY, cycleCount);
+}
+
+int DM1_V1_Needs_AddScentStrengthToAllPc34Compat(
+    DM1_V1_NeedsScentListPc34Compat* scents,
+    uint16_t cycleCount)
+{
+    return add_scent_strength(scents, 1, 0, 0, 0, cycleCount);
+}
+
+static void decay_scents(
+    DM1_V1_NeedsScentListPc34Compat* scents,
+    int keepPartySquare,
+    uint16_t partyMapIndex,
+    uint16_t partyMapX,
+    uint16_t partyMapY)
+{
     int index;
     if (!scents) return;
     normalize_scent_count(scents);
     index = 0;
     /* ReDMCSB CHAMPION.C F0331:2311-2330 deliberately stops at count - 1. */
     while (index < (int)scents->count - 1) {
+        const DM1_V1_NeedsScentPc34Compat* scent = &scents->entries[index];
+        if (keepPartySquare && scent->mapX == partyMapX &&
+            scent->mapY == partyMapY && scent->mapIndex == partyMapIndex) {
+            index++;
+            continue;
+        }
         if (scents->entries[index].strength > 0) {
             scents->entries[index].strength--;
         }
@@ -215,6 +246,21 @@ void DM1_V1_Needs_DecayScentsPc34Compat(
         }
         index++;
     }
+}
+
+void DM1_V1_Needs_DecayScentsPc34Compat(
+    DM1_V1_NeedsScentListPc34Compat* scents)
+{
+    decay_scents(scents, 0, 0, 0, 0);
+}
+
+void DM1_V1_Needs_DecayScentsAwayFromPartyPc34Compat(
+    DM1_V1_NeedsScentListPc34Compat* scents,
+    uint16_t partyMapIndex,
+    uint16_t partyMapX,
+    uint16_t partyMapY)
+{
+    decay_scents(scents, 1, partyMapIndex, partyMapX, partyMapY);
 }
 
 /* ── dm1_needs_compute_stamina_amount ─────────────────────────────── */

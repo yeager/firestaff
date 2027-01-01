@@ -446,6 +446,43 @@ static void test_scent_decay_preserves_newest_entry(void) {
     ASSERT_EQ(scents.lastScentIndex, 2, "F0316 adjusts last scent window");
 }
 
+/* CHAMPION.C F0331 and F0317: only the Atari ST editions (MEDIA007) ignore the
+ * result of their location comparisons. */
+static void test_scent_location_rules_per_edition(void) {
+    DM1_V1_NeedsScentListPc34Compat scents;
+    int i;
+    memset(&scents, 0, sizeof(scents));
+    scents.count = 4;
+    for (i = 0; i < 4; ++i) {
+        scents.entries[i].mapIndex = 2;
+        scents.entries[i].mapX = (uint16_t)(5 + (i & 1));
+        scents.entries[i].mapY = 9;
+        scents.entries[i].strength = (uint8_t)(10 + i);
+    }
+    DM1_V1_Needs_DecayScentsAwayFromPartyPc34Compat(&scents, 2, 6, 9);
+    ASSERT_EQ(scents.entries[0].strength, 9, "other squares weaken");
+    ASSERT_EQ(scents.entries[1].strength, 11, "the party's square does not");
+    ASSERT_EQ(scents.entries[2].strength, 11, "later scents still weaken");
+    ASSERT_EQ(scents.entries[3].strength, 13, "the newest scent is untouched");
+    DM1_V1_Needs_DecayScentsAwayFromPartyPc34Compat(&scents, 1, 6, 9);
+    ASSERT_EQ(scents.entries[1].strength, 10, "another level is another square");
+
+    ASSERT_EQ(DM1_V1_Needs_AddScentStrengthToAllPc34Compat(&scents, 70), 1,
+              "Atari ST F0317 always has a scent to update");
+    for (i = 0; i < 4; ++i)
+        ASSERT_EQ(scents.entries[i].strength, 80,
+                  "every scent takes the strength made from the newest one");
+    scents.entries[3].strength = 7;
+    DM1_V1_Needs_AddScentStrengthToAllPc34Compat(
+        &scents, DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34 | 24u);
+    for (i = 0; i < 4; ++i)
+        ASSERT_EQ(scents.entries[i].strength, 24,
+                  "merging also starts from the newest scent");
+    scents.count = 0;
+    ASSERT_EQ(DM1_V1_Needs_AddScentStrengthToAllPc34Compat(&scents, 70), 0,
+              "no scent, no update");
+}
+
 static void test_scent_f0315_f0316_f0317_contract(void) {
     DM1_V1_NeedsScentListPc34Compat scents;
     memset(&scents, 0, sizeof(scents));
@@ -533,6 +570,7 @@ int main(void) {
     test_movement_delay_boost();
     test_movement_delay_source_word();
     test_scent_decay_preserves_newest_entry();
+    test_scent_location_rules_per_edition();
     test_scent_f0315_f0316_f0317_contract();
 
     printf("\n%d passed, %d failed\n", g_pass, g_fail);

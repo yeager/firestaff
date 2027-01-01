@@ -133,6 +133,13 @@ int DM1_V1_Needs_AddScentStrengthPc34Compat(
     uint16_t mapY,
     uint16_t cycleCount);
 
+/* F0317 in the Atari ST editions (MEDIA007): the location comparison's result
+ * is not used there, so every scent takes the strength computed from the
+ * newest one. */
+int DM1_V1_Needs_AddScentStrengthToAllPc34Compat(
+    DM1_V1_NeedsScentListPc34Compat* scents,
+    uint16_t cycleCount);
+
 typedef struct {
     int draw;
     int x;
@@ -160,9 +167,18 @@ void dm1_needs_apply_time_effects_with_policy(
     DM1_NeedsTickResult *out, DM1_NeedsEditionPolicy policy);
 
 /* F0331 decays every scent except the newest entry.  When entry zero reaches
- * zero it is removed through the source F0316 shift-and-decrement route. */
+ * zero it is removed through the source F0316 shift-and-decrement route.
+ * The Atari ST editions (MEDIA007) do exactly this. */
 void DM1_V1_Needs_DecayScentsPc34Compat(
     DM1_V1_NeedsScentListPc34Compat* scents);
+
+/* F0331 in the other editions (MEDIA353 and MEDIA529): older scents on the
+ * square where the party stands keep their strength. */
+void DM1_V1_Needs_DecayScentsAwayFromPartyPc34Compat(
+    DM1_V1_NeedsScentListPc34Compat* scents,
+    uint16_t partyMapIndex,
+    uint16_t partyMapX,
+    uint16_t partyMapY);
 
 int dm1_needs_compute_stamina_amount(int max_stamina);
 
