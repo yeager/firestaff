@@ -5596,6 +5596,11 @@ static void csb_v1_runtime_apply_destination_pit(
             &target_level)) {
         return;
     }
+    /* L0723: not with the rope, in the inventory or while resting. */
+    if (profile->f0267_fall_view && !use_rope &&
+        !profile->csbwin_inventory_champion_ordinal &&
+        !profile->csbwin_party_sleeping)
+        profile->f0267_fall_view(profile, profile->f0267_fall_view_context);
 
     profile->current_level = target_level;
     profile->party_x = target_x;
@@ -16639,6 +16644,23 @@ rollback:
     return 0;
 }
 
+/* G0391/G0392: cells of creatures a fall killed, until F0187 drops what
+ * they leave behind. */
+typedef struct { int count; int cells[4]; } CSB_V1_FallDropCells;
+
+static int csb_v1_runtime_f0187_drop_fall_cells(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    CSB_V1_FallDropCells *falling, int creature_type, int level,
+    int map_x, int map_y, struct RngState_Compat *rng)
+{
+    while (falling->count > 0)
+        if (!csb_v1_runtime_drop_creature_fixed_possessions(
+                profile, dungeon, creature_type,
+                falling->cells[--falling->count], level, map_x, map_y, rng,
+                CSB_V1_MODE_PLAY_ONE_TICK_LATER)) return 0;
+    return 1;
+}
+
 static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
@@ -16648,7 +16670,8 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
     int map_x,
     int map_y,
     int creature_index,
-    struct RngState_Compat *rng, int smoke_level, int smoke_x, int smoke_y)
+    struct RngState_Compat *rng, int smoke_level, int smoke_x, int smoke_y,
+    CSB_V1_FallDropCells *falling) /* NULL: the group is not moving */
 {
     uint16_t flags;
     int raw_count;
@@ -16688,15 +16711,22 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
         ? EXPLOSION_CELL_CENTERED
         : csb_v1_runtime_group_cell_value(cells, creature_index);
     creature_type = group_record[4];
-    if (!csb_v1_runtime_drop_creature_fixed_possessions(
-        profile,
-        dungeon,
-        creature_type,
-        killed_cell,
-        level,
-        map_x,
-        map_y, rng, CSB_V1_MODE_PLAY_ONE_TICK_LATER)) {
-        goto rollback;
+    if (falling && creature_count > 1) {
+        falling->cells[falling->count++ & 3] = killed_cell;
+    } else {
+        /* F0190 makes the smoke of a falling group at once; F0267 calls
+         * F0187 and F0188 only when the whole fall is known. */
+        if (falling) {
+            csb_v1_runtime_spawn_f0190_death_smoke(
+                profile, creature_type, killed_cell, smoke_level, smoke_x, smoke_y);
+            if (!csb_v1_runtime_f0187_drop_fall_cells(
+                    profile, dungeon, falling, creature_type,
+                    level, map_x, map_y, rng)) goto rollback;
+        }
+        if (!csb_v1_runtime_drop_creature_fixed_possessions(
+                profile, dungeon, creature_type, killed_cell, level,
+                map_x, map_y, rng, CSB_V1_MODE_PLAY_ONE_TICK_LATER))
+            goto rollback;
     }
 
     if (creature_count <= 1) {
@@ -16753,7 +16783,7 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
         csb_v1_runtime_write_u16(group_record + 2, 0xFFFEu);
         /* F0190 calls F0213 after F0188/F0189, including the
          * square's F0276 release and any deferred drop sounds. */
-        csb_v1_runtime_spawn_f0190_death_smoke(
+        if (!falling) csb_v1_runtime_spawn_f0190_death_smoke(
             profile, creature_type, killed_cell, smoke_level, smoke_x, smoke_y);
         csb_v1_runtime_end_f0190_death_transaction(&transaction);
         return 1;
@@ -16823,7 +16853,7 @@ static int csb_v1_runtime_pack_dead_group_creature(
 {
     return csb_v1_runtime_pack_dead_group_creature_at_smoke(
         profile, dungeon, group_record, group_thing, level, map_x, map_y,
-        creature_index, rng, level, map_x, map_y);
+        creature_index, rng, level, map_x, map_y, NULL);
 }
 
 static int csb_v1_runtime_apply_group_fall_damage(
@@ -16845,6 +16875,7 @@ static int csb_v1_runtime_apply_group_fall_damage(
     int result;
     int i;
     CSB_V1_F0191GroupFallReceiptPc34 fall_receipt;
+    CSB_V1_FallDropCells falling = {0};
 
     if (!profile || !profile->dungeon_handle) return 0;
     dungeon = profile->dungeon_handle;
@@ -16919,7 +16950,7 @@ static int csb_v1_runtime_apply_group_fall_damage(
                 map_x,
                 map_y,
                 i,
-                &rng, source_level, source_x, source_y)) {
+                &rng, source_level, source_x, source_y, &falling)) {
                 result = killed_some ? 1 : 0;
                 goto finish;
             }
@@ -16947,6 +16978,8 @@ static int csb_v1_runtime_apply_group_fall_damage(
         result = 2;
         goto finish;
     }
+    (void)csb_v1_runtime_f0187_drop_fall_cells(
+        profile, dungeon, &falling, group_record[4], map_index, map_x, map_y, &rng);
     csb_v1_runtime_sync_active_group_state_from_record(
         profile, group_thing, group_record,
         map_index, map_x, map_y, 1, 1);

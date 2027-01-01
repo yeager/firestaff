@@ -2344,6 +2344,12 @@ typedef struct M11_GameViewState {
     int csbFmtownsFrozenFrameValid;
     /* F0002 owns the Atari F0128 frame. Host repaint only copies this page. */
     int csbAtariStSourceViewportValid;
+    /* Places the party fell through (F0267), still to be shown. */
+    struct { int level, x, y; } csbFallViews[16];
+    int csbFallViewCount;
+    /* Clicks that wait behind a step the party may not take yet (F0380). */
+    struct { int x, y, buttons, released; } csbWaitingClicks[4];
+    int csbWaitingClickCount;
     uint32_t csbAtariStSourceViewportTime;
     int csbAtariStSourceViewportLevel;
     int csbAtariStSourceViewportX;
@@ -2685,6 +2691,15 @@ typedef struct M11_Dm1RecoveryStore {
     unsigned recoveries;
 } M11_Dm1RecoveryStore;
 /* Call after every tick. Returns 1 if the game was stepped back. */
+/* ReDMCSB MOVESENS.C F0267 draws the dungeon view over each open pit while
+ * the party falls. Begin puts the CSB party at the next such place, for one
+ * draw, and returns 0 when none is left. End puts it back. */
+typedef struct { int level, x, y; } M11_CsbFallViewRestore;
+/* Measured in the Atari ST 2.1 program: 32 to 42 vertical blanks a level. */
+#define M11_CSB_FALL_VIEW_MS 740
+int M11_GameView_BeginCsbFallView(M11_GameViewState *state, M11_CsbFallViewRestore *saved);
+void M11_GameView_EndCsbFallView(M11_GameViewState *state, const M11_CsbFallViewRestore *saved);
+
 int M11_GameView_ServiceDm1Recovery(M11_GameViewState* state,
                                     M11_Dm1RecoveryStore* store);
 void M11_Dm1RecoveryStore_Clear(M11_Dm1RecoveryStore* store);

@@ -13544,6 +13544,88 @@ void M11_GameView_TestDrawCsbFmtownsInventoryValues(
  * when the host never presents this frame. F0292 remains a separate pass. */
 static int m11_compute_dungeon_palette_index(const M11_GameViewState *state);
 
+static void m11_sync_csb_state_from_boot_profile(M11_GameViewState *state,
+                                                 const void *boot_profile);
+
+/* F0267 calls F0128 over each open pit before the party falls. Spend the
+ * same random draws as that view, and remember the place for the host. */
+static void m11_csb_fall_view(void *profile, void *context)
+{
+    M11_GameViewState *state = context;
+    CSB_V1_BootProfile *boot = state ? state->csbBootProfile : NULL;
+    CSB_V1_RuntimeProfile *runtime = profile;
+    if (!boot || runtime != &boot->runtime || state->resting ||
+        state->world.partyIsResting || state->inventoryPanelActive) return;
+    const int fmtowns = m11_csb_is_fmtowns_profile(boot) &&
+                        m11_csb_live_hud_session_ready(state);
+    const int atari = (boot->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                       boot->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+                      state->csbAtariStRuntimeHandoffComplete;
+    if (fmtowns || atari) {
+        const uint32_t seed = runtime->csbwin_random_seed;
+        unsigned char *page = calloc(320u * 200u, 1u);
+        M11_CSBRenderedFloorTarget saved_targets[M11_CSB_RENDERED_FLOOR_TARGET_MAX];
+        M11_CSBRenderedFloorTarget saved_last = s_m11_csb_last_object_sprite_receipt;
+        CSB_V1_FmtownsFountainReceipt saved_fountain = s_m11_csb_fmtowns_fountain;
+        int saved_count = s_m11_csb_rendered_floor_target_count;
+        M11_CsbFmtownsOrnamentContext zones;
+        memcpy(saved_targets, s_m11_csb_rendered_floor_targets, sizeof(saved_targets));
+        if (!page || !(atari
+                ? m11_csb_present_atari_st_runtime_viewport(state, page, 320, 200, 0)
+                : m11_render_csb_boot_viewport(state, page, 320, 200, 1, &zones)))
+            runtime->csbwin_random_seed = seed;
+        memcpy(s_m11_csb_rendered_floor_targets, saved_targets, sizeof(saved_targets));
+        s_m11_csb_rendered_floor_target_count = saved_count;
+        s_m11_csb_last_object_sprite_receipt = saved_last;
+        s_m11_csb_fmtowns_fountain = saved_fountain;
+        free(page);
+    }
+    if (state->csbFallViewCount <
+        (int)(sizeof(state->csbFallViews) / sizeof(state->csbFallViews[0]))) {
+        const int i = state->csbFallViewCount++;
+        state->csbFallViews[i].level = runtime->current_level;
+        state->csbFallViews[i].x = runtime->party_x;
+        state->csbFallViews[i].y = runtime->party_y;
+    }
+}
+
+static void m11_csb_place_for_view(M11_GameViewState *state, int level, int x, int y)
+{
+    CSB_V1_RuntimeProfile *runtime =
+        &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime;
+    runtime->current_level = level;
+    runtime->party_x = x;
+    runtime->party_y = y;
+    runtime->party_state.PartyMapX = x;
+    runtime->party_state.PartyMapY = y;
+    csb_v1_dungeon_set_current_level(level);
+    state->csbAtariStSourceViewportValid = 0;
+    m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+}
+
+int M11_GameView_BeginCsbFallView(M11_GameViewState *state,
+                                  M11_CsbFallViewRestore *saved)
+{
+    const CSB_V1_BootProfile *boot = state ? state->csbBootProfile : NULL;
+    if (!boot || !saved || state->csbFallViewCount <= 0) return 0;
+    saved->level = boot->runtime.current_level;
+    saved->x = boot->runtime.party_x;
+    saved->y = boot->runtime.party_y;
+    m11_csb_place_for_view(state, state->csbFallViews[0].level,
+                           state->csbFallViews[0].x, state->csbFallViews[0].y);
+    --state->csbFallViewCount;
+    memmove(state->csbFallViews, state->csbFallViews + 1,
+            (size_t)state->csbFallViewCount * sizeof(state->csbFallViews[0]));
+    return 1;
+}
+
+void M11_GameView_EndCsbFallView(M11_GameViewState *state,
+                                 const M11_CsbFallViewRestore *saved)
+{
+    if (state && state->csbBootProfile && saved)
+        m11_csb_place_for_view(state, saved->level, saved->x, saved->y);
+}
+
 static void m11_csb_source_frame_and_panel(CSB_V1_RuntimeProfile *runtime,
                                            void *context)
 {
@@ -27145,6 +27227,8 @@ static int m11_csb_apply_boot_runtime_receipt(
             state->originalFont.bitmap, sizeof(state->originalFont.bitmap));
     /* A new boot or original-save handoff cannot reuse the previous
      * campaign's source page, even when its pose and clock happen to match. */
+    state->csbFallViewCount = 0;
+    state->csbWaitingClickCount = 0;
     state->csbAtariStSourceViewportValid = 0;
     state->csbFmtownsChampionBoundArmed = 0;
     state->csbFmtownsHeldChampionIconOrdinal = 0;
@@ -49148,6 +49232,8 @@ static int m11_csb_load_save_path(M11_GameViewState *state, const char *path)
     /* F0435 replaces the dungeon even when the restored pose and
      * G0313 match the previous frame. Rebuild the source page on the
      * next F0128 rather than presenting pixels from the old world. */
+    state->csbFallViewCount = 0;
+    state->csbWaitingClickCount = 0;
     state->csbAtariStSourceViewportValid = 0;
     m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
     state->loadGameTick = game_time;
@@ -50902,6 +50988,10 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         /* PANEL.C F0337 selects G0304 before GAMELOOP.C reaches GROUP.C
          * F0200. Publish that same source palette row to the opaque CSB
          * runtime before it dispatches one V1 tick. */
+        ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.f0267_fall_view =
+            m11_csb_fall_view;
+        ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.f0267_fall_view_context =
+            state;
         if (csb_v1_boot_runtime_set_dungeon_view_palette_index_pc34(
                 (CSB_V1_BootProfile *)state->csbBootProfile,
                 m11_compute_dungeon_palette_index(state)) != 0 ||
@@ -56110,6 +56200,70 @@ static M11_GameInputResult m11_csb_fmtowns_source_command(
     bridge.is_forward_move=bridge.queue_result.command==DM1_V1_COMMAND_MOVE_FORWARD;
     return m11_csb_apply_command_bridge_receipt(state,&bridge,0u,0);
 }
+static int m11_csb_click_must_wait(const M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !state->csbBootProfile || state->gameWon || state->graphicsPopupActive ||
+        state->dialogOverlayActive || state->inventoryPanelActive ||
+        state->mapOverlayActive || state->resting || state->csbGameFrozen ||
+        state->csbDiskMenuActive || state->candidateMirrorPanelActive ||
+        state->candidateMirrorRenameActive || state->csbLossPhase ||
+        state->csbState.startup_title_active ||
+        state->csbState.startup_entrance_active) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    /* FM Towns keeps every command in its own queue already. */
+    if (m11_csb_is_fmtowns_profile(profile)) return 0;
+    return profile->runtime.input_command_queue.count > 0 ||
+           state->csbWaitingClickCount > 0;
+}
+/* COMMAND.C F0380 leaves a step that may not be taken yet (G0310, G0311) at
+ * the head of the one command queue, so every later click waits behind it. */
+static int m11_csb_hold_click(M11_GameViewState *state, int x, int y, int buttons)
+{
+    const CSB_V1_BootProfile *profile;
+    int i;
+    if (!m11_csb_click_must_wait(state)) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    i = state->csbWaitingClickCount;
+    /* M529: the queue keeps four commands; F0359 ignores a click beyond. */
+    if (i < (int)(sizeof(state->csbWaitingClicks) / sizeof(state->csbWaitingClicks[0])) &&
+        i + (int)profile->runtime.input_command_queue.count < 4) {
+        state->csbWaitingClicks[i].x = x;
+        state->csbWaitingClicks[i].y = y;
+        state->csbWaitingClicks[i].buttons = buttons;
+        state->csbWaitingClicks[i].released = 0;
+        state->csbWaitingClickCount = i + 1;
+    }
+    return 1;
+}
+static void m11_csb_run_waiting_clicks(M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    while (state->csbWaitingClickCount > 0) {
+        const int x = state->csbWaitingClicks[0].x;
+        const int y = state->csbWaitingClicks[0].y;
+        const int buttons = state->csbWaitingClicks[0].buttons;
+        const int released = state->csbWaitingClicks[0].released;
+        const int rest = state->csbWaitingClickCount - 1;
+        const int direction = profile->runtime.party_dir;
+        const int px = profile->runtime.party_x, py = profile->runtime.party_y;
+        memmove(state->csbWaitingClicks, state->csbWaitingClicks + 1,
+                (size_t)rest * sizeof(state->csbWaitingClicks[0]));
+        state->csbWaitingClickCount = 0;
+        (void)M11_GameView_HandlePointerButton(state, x, y, buttons);
+        if (released)
+            (void)M11_GameView_HandlePointerButtonRelease(state, x, y, buttons);
+        state->csbWaitingClickCount = rest;
+        /* F0357 empties the queue when the click lists change. */
+        if (!m11_csb_click_must_wait(state)) state->csbWaitingClickCount = 0;
+        /* F0365 and F0366 end this wait; a step may have to wait again. */
+        if (profile->runtime.input_command_queue.count > 0 ||
+            profile->runtime.party_dir != direction ||
+            profile->runtime.party_x != px || profile->runtime.party_y != py) return;
+    }
+}
 /* GAMELOOP.C F0002 calls F0380 until G0321 ends the wait, for every edition.
  * F0365/F0366 set G0321, so at most one queued command runs per game tick. */
 static void m11_csb_drain_command_queue(M11_GameViewState *state)
@@ -56123,6 +56277,11 @@ static void m11_csb_drain_command_queue(M11_GameViewState *state)
         state->csbState.startup_entrance_active) return;
     profile = (CSB_V1_BootProfile *)state->csbBootProfile;
     q = &profile->runtime.input_command_queue;
+    if (!q->count && state->csbWaitingClickCount > 0) {
+        if (m11_csb_click_must_wait(state)) m11_csb_run_waiting_clicks(state);
+        else state->csbWaitingClickCount = 0;
+        return;
+    }
     if (!q->count && !q->pendingClickPresent) return;
     /* PANEL.C F0355:2350/2447, COMMAND.C F0380:2355/2419, CHAMPION.C
      * F0314:1412 and REVIVE.C F0281:605 change the input lists and then call
@@ -56137,6 +56296,7 @@ static void m11_csb_drain_command_queue(M11_GameViewState *state)
                 q->commands[read].command > DM1_V1_COMMAND_MOVE_LEFT)
                 q->commands[write++] = q->commands[read];
         q->count = write;
+        state->csbWaitingClickCount = 0;
         if (!q->count && !q->pendingClickPresent) return;
     }
     if (m11_csb_is_fmtowns_profile(profile)) {
@@ -56152,6 +56312,12 @@ static void m11_csb_drain_command_queue(M11_GameViewState *state)
             &bridge.runtime_result) < 0) return;
     bridge.queue_result = bridge.runtime_result.queue_result;
     if (!bridge.queue_result.dequeued) return;
+    /* F0366 discards all input when the step is blocked. */
+    if (bridge.runtime_result.movement_blocked_by_wall ||
+        bridge.runtime_result.movement_blocked_by_door ||
+        bridge.runtime_result.movement_blocked_by_fakewall ||
+        bridge.runtime_result.movement_blocked_by_group)
+        state->csbWaitingClickCount = 0;
     bridge.runtime_state_changed = bridge.runtime_result.runtime_state_changed;
     bridge.is_turn = bridge.queue_result.dispatchedTurn;
     bridge.is_forward_move =
@@ -60929,6 +61095,8 @@ static M11_GameInputResult m11_handle_pointer_release(M11_GameViewState* state, 
 
 M11_GameInputResult M11_GameView_HandlePointerButtonRelease(M11_GameViewState* state, int x, int y, int buttonMask)
 {
+    if (state && state->csbWaitingClickCount > 0)
+        state->csbWaitingClicks[state->csbWaitingClickCount - 1].released = 1;
     /* What the player does between two ticks of Dungeon Master II is dated
      * with the tick to come (startend.cpp, DM2_GAME_LOOP). */
     const int dm2 = state && state->dm2BootProfile &&
@@ -64044,6 +64212,7 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, i
                 NULL, NULL) != 146) return M11_GAME_INPUT_IGNORED;
         return M11_GameView_HandleInput(state, M12_MENU_INPUT_REST_TOGGLE);
     }
+    if (m11_csb_hold_click(state, x, y, buttonMask)) return M11_GAME_INPUT_IGNORED;
     /* What the player does between two ticks of Dungeon Master II is dated
      * with the tick to come (startend.cpp, DM2_GAME_LOOP). */
     const int dm2 = state && state->dm2BootProfile &&

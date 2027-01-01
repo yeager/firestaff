@@ -3902,6 +3902,17 @@ static void test_csb_open_pit_removes_destination_group(void)
 /* MOVESENS.C F0267:596-663 and TIMELINE.C F0249: a fall kills the group on the
  * square it came from. Its events there are deleted, and on the Atari ST the
  * smoke then falls through the open pit together with its C25 event. */
+static int s_fall_views, s_fall_view_level, s_fall_view_x, s_fall_view_y;
+static void record_fall_view(void *profile, void *context)
+{
+    const CSB_V1_RuntimeProfile *p = profile;
+    (void)context;
+    ++s_fall_views;
+    s_fall_view_level = p->current_level;
+    s_fall_view_x = p->party_x;
+    s_fall_view_y = p->party_y;
+}
+
 static void test_csb_open_pit_fall_kill_smoke_and_events(void)
 {
     static const CSB_V1_VariantId variants[2] = {
@@ -3911,7 +3922,7 @@ static void test_csb_open_pit_fall_kill_smoke_and_events(void)
         CSB_V1_DungeonData dungeon;
         struct DM1_Event_V1 aspect;
         uint8_t raw[256];
-        int smoke, aspects = 0, advances = 0;
+        int smoke, aspects = 0, advances = 0, smoke_slot = -1, sound_slot = -1;
         const int level = n == 0 ? 1 : 0;
 
         make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
@@ -3931,7 +3942,11 @@ static void test_csb_open_pit_fall_kill_smoke_and_events(void)
         test_put_le16(raw, 100, (uint16_t)(4u << 10));
         test_put_le16(raw, 102, THING_NONE);
         test_put_le16(raw, 112, THING_ENDOFLIST);
-        test_put_le16(raw, 114, THING_ENDOFLIST);
+        test_put_le16(raw, 114, (uint16_t)(THING_TYPE_WEAPON << 10));
+        dungeon.thing_data_bases[THING_TYPE_WEAPON] = 130;
+        dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+        test_put_le16(raw, 130, THING_ENDOFLIST);
+        test_put_le16(raw, 132, 0);
         raw[116] = CREATURE_TYPE_GIGGLER;
         raw[117] = 0xffu;
         test_put_le16(raw, 118, 1);
@@ -3939,7 +3954,7 @@ static void test_csb_open_pit_fall_kill_smoke_and_events(void)
         csb_v1_runtime_init(&p, NULL);
         p.variant_id = variants[n];
         p.dungeon_handle = &dungeon;
-        p.current_level = 0;
+        p.current_level = 1; /* F0064 plays sounds on the party's map only */
         p.party_x = p.party_y = 2;
         p.csbwin_random_seed = 1u;
         p.csbwin_random_seed_valid = 1;
@@ -3966,6 +3981,13 @@ static void test_csb_open_pit_fall_kill_smoke_and_events(void)
             if (e->type == DM1_EVENT_EXPLOSION &&
                 (int)DM1_MAP_TIME_MAP(e->map_time) == level) ++advances;
         }
+        for (int i = 0; i < 8; ++i) {
+            if (p.timeline_queue.events[i].type == DM1_EVENT_EXPLOSION) smoke_slot = i;
+            if (p.timeline_queue.events[i].type == DM1_EVENT_PLAY_SOUND) sound_slot = i;
+        }
+        /* F0190 makes the smoke during the fall; F0267 calls F0188 after it. */
+        CHECK(smoke_slot == 1 && sound_slot == 2,
+              "the smoke of a fallen group comes before its things drop");
         CHECK(aspects == 0, "F0189 deletes the group's events on its old square");
         CHECK(advances == 1, "the C25 event follows the smoke");
         p.dungeon_handle = NULL;
@@ -4006,8 +4028,13 @@ static void test_csb_open_pit_triggers_destination_sensor(void)
     p.champion_count = p.party_state.ChampionCount = 1;
     p.party_state.Champions[0].CurrentHealth = 100;
     queue_square_event(&p, DM1_EVENT_PIT, DM1_EFFECT_SET, 1, 1);
+    s_fall_views = 0;
+    p.f0267_fall_view = record_fall_view;
     CHECK(csb_v1_runtime_tick_v1(&p) == 1 && p.current_level == 1,
           "F0249 moves the party through the newly opened pit");
+    CHECK(s_fall_views == 1 && s_fall_view_level == 0 &&
+              s_fall_view_x == 1 && s_fall_view_y == 1,
+          "F0267 draws the view over the open pit before the fall");
     CHECK((test_get_le16(raw, 106) & 0x7fu) == 0,
           "F0267/F0276 disables the once-only sensor at the pit destination");
     CHECK(p.pc34_party_scents.count == 2 &&

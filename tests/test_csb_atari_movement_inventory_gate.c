@@ -31,6 +31,26 @@ int main(void)
             fprintf(stderr, "ST edition %d accepted an inactive movement box\n", edition);
             return 1;
         }
+        /* COMMAND.C F0380: a click waits behind a step that may not be
+         * taken yet, and the queue keeps four commands in all. */
+        s->inventoryPanelActive = 0;
+        s->dm1InventoryChampionOrdinal = 0;
+        s->world.disabledMovementTicks = 3;
+        if (!csb_v1_runtime_enqueue_input_command(&p->runtime, 5, 0, 0)) return 3;
+        for (int click = 0; click < 5; ++click) {
+            if (M11_GameView_HandlePointerButton(s, 60, 8, 2) !=
+                    M11_GAME_INPUT_IGNORED || s->inventoryPanelActive) {
+                fprintf(stderr, "ST edition %d: a click passed a waiting step\n", edition);
+                return 1;
+            }
+            (void)M11_GameView_HandlePointerButtonRelease(s, 60, 8, 2);
+        }
+        if (s->csbWaitingClickCount != 3 || !s->csbWaitingClicks[0].released ||
+            s->csbWaitingClicks[2].x != 60 || p->runtime.input_command_queue.count != 1) {
+            fprintf(stderr, "ST edition %d: waiting clicks %d\n", edition,
+                    s->csbWaitingClickCount);
+            return 1;
+        }
         free(p);
         free(s);
     }

@@ -906,6 +906,10 @@ typedef struct {
     uint16_t f0267_returning_group; /* group a teleporter sends back, + 1 */
     uint32_t f0267_returning_time; /* game time of that move */
     uint16_t f0267_returning_previous; /* thing before it on its square */
+    /* F0267 draws the view (F0128) over each open pit before the party falls.
+     * The host sets this; it runs with the party still on the pit's square. */
+    void (*f0267_fall_view)(void *profile, void *context);
+    void *f0267_fall_view_context;
     uint8_t f0267_group_result; /* F0262: 0 = the last move used no teleporter */
     uint8_t f0266_group_killed; /* F0266: a projectile killed the moving group */
     uint8_t f0202_blocked_by_party; /* G0390: result of the latest F0202 test */

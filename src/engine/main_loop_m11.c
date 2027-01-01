@@ -23029,6 +23029,7 @@ native_end_return_to_menu:
                 gameView.dialogOverlayActive && gameView.dm1SaveDiskMenuStage!=0))
                 idleAccumulatorMs=0;
             while (gameView.active && !gameView.dm1IigsFrozen &&
+                   gameView.csbFallViewCount == 0 &&
                    !M11_GameView_Dm1SourceEyeDelayPending(&gameView) &&
                    !M11_GameView_Dm1OriginalFrozen(&gameView) &&
                    !(M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
@@ -23212,6 +23213,29 @@ native_end_return_to_menu:
                 (void)m11_present_game_frame(&gameView, NULL);
                 const Uint64 motionCost = SDL_GetTicks() - motionNow;
                 motionNext = motionNow + (motionCost > 28 ? 5000 : 33);
+            }
+            {
+                M11_CsbFallViewRestore place;
+                int shown = 0;
+                while (M11_GameView_BeginCsbFallView(&gameView, &place)) {
+                    M11_GameView_Draw(&gameView, M11_Render_GetFramebuffer(),
+                                      M11_FB_WIDTH, M11_FB_HEIGHT);
+                    M11_GameView_DrawLeaderHandCursor(
+                        &gameView, M11_Render_GetFramebuffer(),
+                        M11_FB_WIDTH, M11_FB_HEIGHT);
+                    (void)m11_present_game_frame(&gameView, NULL);
+                    M11_GameView_EndCsbFallView(&gameView, &place);
+                    SDL_Delay(M11_CSB_FALL_VIEW_MS);
+                    shown = 1;
+                }
+                if (shown) {
+                    /* Game time stood still, as in the original. */
+                    lastLoopTick = SDL_GetTicks();
+                    foodClockLastMs = (uint32_t)lastLoopTick;
+                    M11_GameView_Draw(&gameView, M11_Render_GetFramebuffer(),
+                                      M11_FB_WIDTH, M11_FB_HEIGHT);
+                    gameFrameNeedsPresent = 1;
+                }
             }
             if (gameFrameNeedsPresent) {
                 const Uint64 perfRenderStart = o->debug

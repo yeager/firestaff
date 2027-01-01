@@ -25588,6 +25588,17 @@ and everything carried after every tick. Found and fixed:
 - A thrown object that hits a door drops on the near side of the doorway.
   PROJEXPL.C F0219 passes the missile as it was before its half step to F0217
   for a door only; Firestaff dropped the object on the far side.
+- When the party falls through several pits, every level passed is shown.
+  MOVESENS.C F0267 draws the view (F0128) over each open pit, except with the
+  rope, in the inventory or while resting. Those views use random draws too
+  (teleporter fields), so the fall damage after them now equals the original.
+  Shown for 740 ms each, measured in the Atari ST 2.1 program.
+- On Atari ST and Amiga, a click made while a step waits for G0310 or G0311
+  waits behind that step, as in COMMAND.C F0380. Firestaff ran the click at
+  once, and the step was lost if the click opened the inventory.
+- A group killed by a fall makes its smoke first and drops its things after
+  the whole fall (F0190, then F0187 and F0188). Firestaff did it the other way
+  round, which changed the order of events and of the random draws.
 
 Checks: `csb_v1_keyboard_commands_pc34_compat` and
 `csb_v1_runtime_tick_accumulator`.
