@@ -84066,6 +84066,13 @@ if(BUILD_TESTING)
     add_test(NAME csb_amiga_rest_inventory COMMAND test_csb_amiga_rest_inventory)
 endif()
 
+add_executable(test_csb_v1_m11_false_wall_drop tests/test_csb_v1_m11_false_wall_drop.c)
+target_include_directories(test_csb_v1_m11_false_wall_drop PRIVATE include)
+target_link_libraries(test_csb_v1_m11_false_wall_drop PRIVATE
+    firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+add_test(NAME csb_v1_m11_false_wall_drop COMMAND test_csb_v1_m11_false_wall_drop)
+set_tests_properties(csb_v1_m11_false_wall_drop PROPERTIES LABELS "csb;m11;regression")
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_wall_knock_m11.c")
     add_executable(test_csb_v1_fmtowns_wall_knock_m11
         tests/test_csb_v1_fmtowns_wall_knock_m11.c)

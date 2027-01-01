@@ -1,3 +1,13 @@
+## Nothing can be put inside a closed false wall
+
+With a thing in hand and a closed false wall ahead, a click on the floor ahead
+put the thing inside the wall on Atari ST. The original (CLIKVIEW.C F0377 with
+DUNGEON.C F0172) treats such a wall as a wall: only the party's own square takes
+the thing, and it cannot be thrown either. On Amiga and FM Towns a click could throw the thing
+at such a wall; now it lands at the party's feet or stays in the hand.
+Found by random play against the original Atari ST game (round 3262). Test:
+`csb_v1_m11_false_wall_drop`.
+
 ## The disk on a champion's page opens the save list
 
 The disk beside ZZZ on a champion's page only closed the page on Amiga and FM

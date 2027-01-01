@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - In CSB Modern, blades, keys, coins, chains and other metal things on the floor are bright. They were almost black before. Everything on the floor also has a soft shadow under it.
+- In CSB, you can no longer put a thing inside a closed false wall.
 - In CSB, the disk on a champion's page now opens the save list on Amiga and FM Towns. Before, it only closed the page. The list has the original's choices, with Cancel.
 - The Japanese CSB for FM Towns shows its Japanese text without any extra file. Before, most of it was blank unless you had the computer's font ROM.
 - In DM1 and CSB Modern, the fountains, torches, torch holders, manacles, skulls, iron rings and levers on the walls are real 3D objects with iron, wood and stone you can see up close. They catch the torchlight and cast a soft shadow on the wall. Water runs from the fountain's mouth into its basin. They were flat pictures.

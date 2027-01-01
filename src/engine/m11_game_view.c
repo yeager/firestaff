@@ -69982,7 +69982,8 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         int square = csb_v1_dungeon_f0152_get_relative_square_pc34(
             runtime->dungeon_handle, runtime->current_level, runtime->party_dir,
             1, 0, runtime->party_x, runtime->party_y);
-        if (square >= 0 && ((square >> 5) & 7) == 0) {
+        /* A closed false wall is C00 in F0172 too. */
+        if (square >= 0 && csb_v1_atari_f0377_front_is_wall(square)) {
             for (int cell = 0; cell < 2; ++cell) {
                 if (m11_csb_media720_front_pile_contains(
                         state, profile, cell, localX, localY) != 1) continue;
@@ -70035,6 +70036,13 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             { 24, 111, 148, 168 }, { 112, 199, 148, 168 },
             { 112, 183, 122, 147 }, { 40, 111, 122, 147 }
         };
+        /* F0377:452-465 tests only the party's own square in front of a
+         * wall. A closed false wall is a wall too (F0172). */
+        const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+        const int square = csb_v1_dungeon_f0152_get_relative_square_pc34(
+            runtime->dungeon_handle, runtime->current_level, runtime->party_dir,
+            1, 0, runtime->party_x, runtime->party_y);
+        const int cells = csb_v1_atari_f0377_front_is_wall(square) ? 2 : 4;
         int cell;
         if (s_m11_csb_atari_facing_alcove &&
             m11_csb_atari_c05_contains(state, localX, localY) &&
@@ -70045,7 +70053,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
             return M11_GameView_AdvanceIdleTick(state);
         }
-        for (cell = 0; cell < 4; ++cell) {
+        for (cell = 0; cell < cells; ++cell) {
             const int *box = pile_boxes[cell];
             int screen_y = localY + 33;
             if (localX >= box[0] && localX <= box[1] &&
@@ -70103,7 +70111,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         int square = csb_v1_dungeon_f0152_get_relative_square_pc34(
             runtime->dungeon_handle, runtime->current_level, runtime->party_dir,
             1, 0, runtime->party_x, runtime->party_y);
-        if (square >= 0 && ((square >> 5) & 7) == 0) atariThrowHit = 0;
+        if (square >= 0 && csb_v1_atari_f0377_front_is_wall(square)) atariThrowHit = 0;
     }
     if (atariSt && DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE) {
         const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
