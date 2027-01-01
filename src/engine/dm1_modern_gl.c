@@ -42,6 +42,7 @@ typedef void (APIENTRY GlViewportProc)(GLint,GLint,GLsizei,GLsizei);
 typedef void (APIENTRY GlEnableProc)(GLenum);
 typedef void (APIENTRY GlDisableProc)(GLenum);
 typedef void (APIENTRY GlDepthFuncProc)(GLenum);
+typedef void (APIENTRY GlPolygonOffsetProc)(GLfloat,GLfloat);
 typedef void (APIENTRY GlDrawArraysProc)(GLenum,GLint,GLsizei);
 
 typedef struct GlApi {
@@ -107,6 +108,7 @@ typedef struct GlApi {
  GlEnableProc *Enable;
  GlDisableProc *Disable;
  GlDepthFuncProc *DepthFunc;
+ GlPolygonOffsetProc *PolygonOffset;
  GlDrawArraysProc *DrawArrays;
  void (APIENTRY *DrawElements)(GLenum,GLsizei,GLenum,const void *);
  GlViewportProc *Scissor;
@@ -293,7 +295,7 @@ LOAD(DrawBuffers,"glDrawBuffers");LOAD(BlendFunc,"glBlendFunc");LOAD(DepthMask,"
  LOAD(GetError,"glGetError");
  LOAD(PixelStorei,"glPixelStorei");
  LOAD(Enable,"glEnable");LOAD(Disable,"glDisable");
- LOAD(DepthFunc,"glDepthFunc");LOAD(DrawArrays,"glDrawArrays");LOAD(DrawElements,"glDrawElements");
+ LOAD(DepthFunc,"glDepthFunc");LOAD(PolygonOffset,"glPolygonOffset");LOAD(DrawArrays,"glDrawArrays");LOAD(DrawElements,"glDrawElements");
  LOAD(Scissor,"glScissor");LOAD(Finish,"glFinish");
 #undef LOAD
  return 1;
@@ -453,6 +455,7 @@ static const char shadow_fragment_shader[]=
 
 /* Depth of the visible creatures and items, with the discards that the scene
  * shader applies to them. */
+#ifndef __APPLE__
 static const char mesh_depth_fragment_shader[]=
  "#version 330 core\n"
  "in vec3 vModelPosition; in vec2 vUv; in float vTint; flat in float vSpriteLayer;\n"
@@ -469,6 +472,7 @@ static const char mesh_depth_fragment_shader[]=
  "  else mask=texture(spriteMaps,vec3(vUv,vSpriteLayer)).a;\n"
  "  if(mask<0.5)discard;}\n"
  " if(vTint< -29.5&&texture(creatureSkins,vec3(vUv,2.0*floor(-vTint-29.5))).a<0.02)discard;}\n";
+#endif
 
 static const char fragment_shader[]=
  "in vec3 vNormal; in vec3 vColor; in vec3 vProperties; in vec3 vWorldPosition; in vec2 vUv; in float vDepth;\n"
@@ -3917,10 +3921,18 @@ static void draw_solid(GlApi *g,const VertexList *list,int start,int count){
 
 /* Draw a range with its creatures and items. Their bodies, limbs and fur
  * overlap, so the scene shader would color many pixels that are covered
- * later. Find their depth first and color only the surface that shows. */
+ * later. Find their depth first and color only the surface that shows. Two
+ * programs may round the same vertex differently, so the first depth lies a
+ * little behind the surface, and the usual test follows. */
 static void draw_meshes(GlState *s,const VertexList *list,const Dm1ModernCamera *camera,
                         int factor,int start,int count){
  GlApi *g=&s->gl;
+#ifdef __APPLE__
+ /* Apple's graphics chips find the visible surface themselves, and macOS
+  * drew nothing after a depth pass from another program. */
+ (void)camera;(void)factor;
+ draw_solid(g,list,start,count);
+#else
  const int end=start+count;
  int first=0,last;
  while(first<list->meshCount&&list->meshes[first].start<start)first++;
@@ -3948,18 +3960,19 @@ static void draw_meshes(GlState *s,const VertexList *list,const Dm1ModernCamera 
  uniform_integer(g,program,"spriteMaps",6);
  uniform_integer(g,program,"creatureSkins",8);
  for(GLuint i=0;i<4;i++)g->ColorMaskIndexed(i,GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+ g->Enable(GL_POLYGON_OFFSET_FILL);g->PolygonOffset(1.0f,4.0f);
  for(int i=first;i<last;i++)draw_solid(g,list,list->meshes[i].start,list->meshes[i].count);
+ g->Disable(GL_POLYGON_OFFSET_FILL);
  for(GLuint i=0;i<4;i++)g->ColorMaskIndexed(i,GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
  g->UseProgram(s->program);
  for(int i=first;i<last;i++){
   const MeshRange *m=&list->meshes[i];
   if(m->start>start)draw_solid(g,list,start,m->start-start);
-  g->DepthFunc(GL_EQUAL);g->DepthMask(GL_FALSE);
   draw_solid(g,list,m->start,m->count);
-  g->DepthFunc(GL_LESS);g->DepthMask(GL_TRUE);
   start=m->start+m->count;
  }
  if(end>start)draw_solid(g,list,start,end-start);
+#endif
 }
 
 /* Blend each veil over the finished scene. The first pass sets its depth,
