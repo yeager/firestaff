@@ -5,7 +5,8 @@ the original's own 20,480 bytes, packed as 0602233A does, one file per place:
 `memory-DMNEXUS__01.bin` for the console's memory and
 `cartridge-DMNEXUS__01.bin` to `-DMNEXUS__04.bin` for the cartridge, in
 `saves/nexus` in Firestaff's data folder. The layout is in
-`src/nexus/nexus_v1_play_keep.c`.
+`src/nexus/nexus_v1_play_keep.c`. A place without such a file is read from
+`memory.bkr` or `cartridge.bkr` in the same folder, a whole backup memory image.
 
 ## Status: Firestaff-native FNXS implemented; Saturn BKR payload structure partially verified, engine loading unresolved
 

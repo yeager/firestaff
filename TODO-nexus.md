@@ -47,11 +47,8 @@ Work order:
    person with normal health and normal creatures, so that fights, food, water,
    levels gained and the balance of the game are tried as well.
 
-8. Done: saving and loading. Open: reading a whole backup memory image (`.bkr`
-   of an emulator or a cartridge dump) straight into the five places. Until then
-   its 20,480 byte file `DMNEXUS__0n` can be copied to
-   `saves/nexus/memory-DMNEXUS__01.bin` or `cartridge-DMNEXUS__0n.bin` in
-   Firestaff's data folder. Saving has not been tried on Windows or macOS.
+8. Done: saving and loading, and continuing from a whole backup memory image.
+   Open: saving has not been tried on Windows or macOS.
 
 Known deliberate differences: a few original collision routines read leftover
 registers or stack values when a feeler touches nothing. The port uses defined

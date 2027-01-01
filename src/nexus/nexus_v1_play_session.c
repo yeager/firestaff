@@ -12,6 +12,7 @@
 #include "nexus_v1_play_platform.h"
 #include "nexus_v1_play_music.h"
 #include "nexus_v1_play_sound.h"
+#include "nexus_v1_saturn_bkr.h"
 
 #include <ctype.h>
 #include <setjmp.h>
@@ -193,6 +194,18 @@ static int keep_path(char *out, size_t room, uint32_t store, uint32_t number, co
                     store ? "cartridge" : "memory", (unsigned)number + 1u, end) < (int)room;
 }
 
+/* A place without a file of its own is read from a whole backup memory image,
+ * memory.bkr or cartridge.bkr in the same folder. The image is never written. */
+static int keep_from_image(uint32_t store, uint32_t number, uint8_t *data, uint32_t size)
+{
+    Nexus_V1_SaturnBkrNexusFileReceipt found;
+    char path[1024];
+    int n = snprintf(path, sizeof path, "%s/%s.bkr", g_session->host->save_folder, store ? "cartridge" : "memory");
+    return n > 0 && n < (int)sizeof path &&
+           nexus_v1_saturn_bkr_read_nexus_slot(path, number + 1u, data, size, &found) &&
+           found.entry.payload_bytes == size;
+}
+
 int nx_platform_keep_read(uint32_t store, uint32_t number, uint32_t to, uint32_t size)
 {
     char path[1024];
@@ -200,10 +213,12 @@ int nx_platform_keep_read(uint32_t store, uint32_t number, uint32_t to, uint32_t
     uint32_t i;
     FILE *f;
     int done;
-    if (!keep_path(path, sizeof path, store, number, "") || !(f = fopen(path, "rb"))) return 0;
-    data = malloc(size);
-    done = data && fread(data, 1, size, f) == size && fgetc(f) == EOF;
-    fclose(f);
+    if (!keep_path(path, sizeof path, store, number, "") || !(data = malloc(size))) return 0;
+    f = fopen(path, "rb");
+    if (f) {
+        done = fread(data, 1, size, f) == size && fgetc(f) == EOF;
+        fclose(f);
+    } else done = keep_from_image(store, number, data, size);
     for (i = 0; done && i < size; i++) nx_w8(to + i, data[i]);
     free(data);
     return done;

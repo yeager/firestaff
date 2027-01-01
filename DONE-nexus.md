@@ -1,5 +1,11 @@
 # Firestaff DONE — Nexus
 
+## 2027-01-01 — Games from a whole backup memory image
+
+- A backup memory image of an emulator or a cartridge dump can be laid in `saves/nexus` in Firestaff's data folder as `memory.bkr` (the console's own memory) or `cartridge.bkr`. Continue then lists its `DMNEXUS__01` to `DMNEXUS__04`. A place that has a file of its own uses that file, and a new save always goes to such a file. The image itself is never changed.
+- Both kinds are read: one byte after the other, and with 0xFF between the bytes as Yabause keeps it.
+- Checked with an image that the original wrote in Yabause (development only): the game read from it has the same bytes as the one taken out by hand before, and it was loaded in Firestaff's window on Linux and played on. `test_nexus_v1_play_session` makes an image of each kind from a kept game and continues from it.
+
 ## 2027-01-01 — A party of four with the normal rules
 
 - The automatic player now also plays by the normal rules: four champions, creatures at full strength, wounds that count. It fights, throws fireballs, rests through the inventory, eats, drinks at fountains, fills its water skins and puts on what it finds. When a champion dies it goes back to an earlier moment and tries again; after six tries the party is made strong for a while, which is counted as help. Food and water are never let down to nothing, as the player searches for hours where a person would not. Doors that need the open door spell are opened by a direct call.

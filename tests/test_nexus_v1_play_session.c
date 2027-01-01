@@ -10,6 +10,7 @@
 
 #include "nexus_v1_play_music.h"
 #include "nexus_v1_play_session.h"
+#include "nexus_v1_saturn_bkr.h"
 #include "../src/nexus/nexus_v1_play_internal.h"
 
 #include <stdio.h>
@@ -172,8 +173,41 @@ static int go_on(void *user, const Nexus_V1_PlayVideo *v, const Nexus_V1_PlaySta
     return at > 1500;
 }
 
+/* Puts the kept game into a backup memory image of 32 KB, with 0xFF between
+ * the bytes when spread, and checks that the image gives it back. */
+static const char image_file[] = "nexus_play_keep_test/memory.bkr";
+
+static int image_of(const unsigned char *game, int spread)
+{
+    enum { BLOCK = 64, SIZE = 32768, GAME = 20480 };
+    static unsigned char image[SIZE], stream[SIZE], back[GAME];
+    static const unsigned char head[34] = {0x80, 0, 0, 0, 'D', 'M', 'N', 'E', 'X', 'U', 'S', '_', '_', '0', '1', 0,
+        'B', '0', '1', ' ', ' ', '0', ':', '0', '0', 'N', 0, 0, 0, 1, 0, 0, GAME >> 8, 0};
+    Nexus_V1_SaturnBkrNexusFileReceipt found;
+    FILE *f;
+    int i, blocks = 0, length;
+    memset(image, 0, sizeof image); memset(stream, 0, sizeof stream);
+    for (i = 0; i < 4; i++) memcpy(image + i * 16, "BackUpRam Format", 16);
+    /* the first block holds 30 bytes after its head, every other one 60 */
+    while (30 + blocks * 60 < 2 * (blocks + 1) + GAME) blocks++;
+    for (i = 0; i < blocks; i++) stream[i * 2 + 1] = (unsigned char)(3 + i), stream[i * 2] = (unsigned char)((3 + i) >> 8);
+    length = 2 * (blocks + 1);
+    memcpy(stream + length, game, GAME);
+    length += GAME;
+    memcpy(image + 2 * BLOCK, head, sizeof head);
+    memcpy(image + 2 * BLOCK + 34, stream, 30);
+    for (i = 0; i < blocks; i++) memcpy(image + (3 + i) * BLOCK + 4, stream + 30 + i * 60, 60);
+    f = fopen(image_file, "wb");
+    if (!f) return 0;
+    for (i = 0; i < SIZE; i++) { if (spread) fputc(0xff, f); fputc(image[i], f); }
+    return !fclose(f) && nexus_v1_saturn_bkr_read_nexus_slot(image_file, 1, back, sizeof back, &found) &&
+           !memcmp(back, game, GAME) && !nexus_v1_saturn_bkr_read_nexus_slot(image_file, 2, back, sizeof back, &found);
+}
+
 static int kept_games(const char *data)
 {
+    static unsigned char game[20480];
+    Kept d = {0};
     Nexus_V1_PlayHost host = {0};
     Kept a = {0}, b = {0}, c = {0};
     FILE *f;
@@ -184,6 +218,21 @@ static int kept_games(const char *data)
     if (nexus_v1_play_session(data, &host) != NEXUS_V1_PLAY_LEFT_GAME) return 0;
     host.user = &b; host.interval = go_on;
     if (nexus_v1_play_session(data, &host) != NEXUS_V1_PLAY_LEFT_GAME) return 0;
+    /* the same game from a whole backup memory image */
+    f = fopen(keep_file, "rb");
+    if (!f || fread(game, 1, sizeof game, f) != sizeof game) { if (f) fclose(f); return 0; }
+    fclose(f); remove(keep_file);
+    if (!image_of(game, 0) || !image_of(game, 1)) { fprintf(stderr, "a backup memory image was not read\n"); return 0; }
+    host.user = &d;
+    if (nexus_v1_play_session(data, &host) != NEXUS_V1_PLAY_LEFT_GAME) return 0;
+    remove(image_file);
+    if (d.level != a.level || d.x != a.x || d.y != a.y || d.health != a.health) {
+        fprintf(stderr, "the game in a backup memory image did not come back\n");
+        return 0;
+    }
+    f = fopen(keep_file, "wb");
+    if (!f) return 0;
+    fwrite(game, 1, sizeof game, f); fclose(f);
     f = fopen(keep_file, "r+b");
     if (!f) { fprintf(stderr, "nothing was kept\n"); return 0; }
     fseek(f, 0, SEEK_END);

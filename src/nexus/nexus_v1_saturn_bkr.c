@@ -1010,6 +1010,18 @@ int nexus_v1_saturn_bkr_nexus_payload_probe(
     return 1;
 }
 
+/* Backup memory answers on odd addresses only. Some emulators keep the image
+ * that way, with 0xFF between the bytes. Close such an image up in place. */
+static size_t close_up_image(uint8_t *image, size_t size)
+{
+    size_t i;
+    if (size < 2U * SATURN_BKR_MAGIC_BYTES || size % 2U) return size;
+    for (i = 0U; i < SATURN_BKR_MAGIC_BYTES; ++i)
+        if (image[2U * i] != 0xffU || image[2U * i + 1U] != (uint8_t)SATURN_BKR_MAGIC[i]) return size;
+    for (i = 0U; i < size / 2U; ++i) image[i] = image[2U * i + 1U];
+    return size / 2U;
+}
+
 int nexus_v1_saturn_bkr_read_nexus_directory(
     const char *path, Nexus_V1_SaturnBkrEntry entries[4], unsigned *mask)
 {
@@ -1029,14 +1041,15 @@ int nexus_v1_saturn_bkr_read_nexus_directory(
     if (!path || !*path || !entries || !mask || !(file = fopen(path, "rb")))
         goto done;
     if (fseek(file, 0L, SEEK_END) != 0 || (length = ftell(file)) <= 0 ||
-        (unsigned long)length > NEXUS_V1_SATURN_BKR_MAX_IMAGE_BYTES ||
+        (unsigned long)length > 2UL * NEXUS_V1_SATURN_BKR_MAX_IMAGE_BYTES ||
         fseek(file, 0L, SEEK_SET) != 0) goto done;
     size = (size_t)length;
     image = malloc(size);
     storage = malloc(size);
     if (!image || !storage || fread(image, 1U, size, file) != size ||
-        fgetc(file) != EOF || ferror(file) ||
-        !nexus_v1_saturn_bkr_parse(image, size, parsed,
+        fgetc(file) != EOF || ferror(file)) goto done;
+    size = close_up_image(image, size);
+    if (!nexus_v1_saturn_bkr_parse(image, size, parsed,
             NEXUS_V1_SATURN_BKR_MAX_ENTRIES, storage, size, &card) || !card.valid)
         goto done;
     for (uint32_t i = 0U; i < card.entry_count; ++i) {
@@ -1088,7 +1101,7 @@ static int saturn_bkr_read_nexus_file_internal(
         goto done;
     if (fseek(file, 0L, SEEK_END) != 0 ||
         (file_bytes = ftell(file)) <= 0 ||
-        (unsigned long)file_bytes > NEXUS_V1_SATURN_BKR_MAX_IMAGE_BYTES ||
+        (unsigned long)file_bytes > 2UL * NEXUS_V1_SATURN_BKR_MAX_IMAGE_BYTES ||
         fseek(file, 0L, SEEK_SET) != 0) {
         goto done;
     }
@@ -1100,6 +1113,7 @@ static int saturn_bkr_read_nexus_file_internal(
         fgetc(file) != EOF || ferror(file)) {
         goto done;
     }
+    image_size = close_up_image(image, image_size);
     if (!nexus_v1_saturn_bkr_parse(
             image, image_size, entries, NEXUS_V1_SATURN_BKR_MAX_ENTRIES,
             payload_storage, image_size, &receipt.card) ||
