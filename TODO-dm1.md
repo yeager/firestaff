@@ -68,12 +68,9 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    and Amiga already do (no FM Towns DM1 media was at hand). Give Modern mode
    models for the weapons the original shows from behind in flight (arrow,
    dagger, axe, club); they are still drawn as the original's pixels.
-4. Give the other DM1 editions what still works only in PC 3.4 English: the
-   delayed movement bars at the top, and the source command queue. They have
-   the older queue of waiting steps, so fast keys do not speed up the game.
-   The original's screens when the party dies are missing on FM Towns and
-   Apple IIgs. Resume at the IIgs entrance does nothing.
-   Modern mode still shows the original picture on those two editions.
+4. Finish FM Towns and Apple IIgs. The original's screens when the party dies
+   are missing on both, Resume at the IIgs entrance does nothing, and Modern
+   mode still shows the original picture there.
 
 ## Source audit follow-up (2026-12-30)
 

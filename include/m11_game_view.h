@@ -2348,7 +2348,8 @@ typedef struct M11_GameViewState {
     struct { int level, x, y, direction; } csbFallViews[16]; /* DM1 too. */
     int csbFallViewCount;
     /* Clicks that wait behind a step the party may not take yet (F0380). */
-    struct { int x, y, buttons, released; } csbWaitingClicks[4];
+    struct { int x, y, buttons, released;
+             int stepsAhead; /* DM1: waiting steps that go first. */ } csbWaitingClicks[4];
     int csbWaitingClickCount;
     uint32_t csbAtariStSourceViewportTime;
     int csbAtariStSourceViewportLevel;
@@ -2731,6 +2732,13 @@ int M11_GameView_UsesDm1SourceCommandQueue(const M11_GameViewState* state);
 int M11_GameView_Dm1SourceTerminalInputOwned(const M11_GameViewState* state);
 /* Atari ST and Amiga: clicks made while a step waited, once it is taken. */
 M11_GameInputResult M11_GameView_RunDm1WaitingClicks(M11_GameViewState* state);
+/* The steps and turns that the host keeps waiting share the order of the
+ * source queue (COMMAND.C F0361, F0380). Ready: the first one may run now.
+ * Fits: one more has room. Discard: F0357 forgets the waiting clicks. */
+int M11_GameView_Dm1WaitingStepReady(const M11_GameViewState* state, M12_MenuInput first);
+int M11_GameView_Dm1WaitingStepFits(const M11_GameViewState* state);
+int M11_GameView_Dm1StepCoolsDown(const M11_GameViewState* state, M12_MenuInput input);
+void M11_GameView_DiscardDm1WaitingClicks(M11_GameViewState* state);
 void M11_GameView_SetLegacyDm1PendingMotionCount(M11_GameViewState* state,
     unsigned int count);
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state,

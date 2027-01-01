@@ -17713,10 +17713,6 @@ M12_MenuInput M11_DM1V1_NavigationInputFromScancode(int scancode) {
     }
 }
 
-static int m11_dm1_v1_input_is_immediate_turn(M12_MenuInput input) {
-    return DM1_V1_InputMenuTokenIsImmediateTurnPc34Compat((int)input);
-}
-
 static M12_MenuInput m11_motion_input_from_scancode(SDL_Scancode scancode) {
     int action = M11_Input_ActionForScancode(scancode);
     if (!m11_input_action_is_motion(action)) {
@@ -22725,8 +22721,7 @@ native_end_return_to_menu:
         if(input==M12_MENU_INPUT_NONE && pointerResult==M11_GAME_INPUT_IGNORED &&
            M11_GameView_UsesDm1SourceCommandQueue(&gameView))
             pointerResult=m11_current_mouse_PollDm1SourceCommands(&gameView);
-        else if(input==M12_MENU_INPUT_NONE && pointerResult==M11_GAME_INPUT_IGNORED &&
-                M11_GameView_Dm1V1SourceTickReadyForInput(&gameView))
+        else if(input==M12_MENU_INPUT_NONE && pointerResult==M11_GAME_INPUT_IGNORED)
             pointerResult=M11_GameView_RunDm1WaitingClicks(&gameView);
         if (pointerResult != M11_GAME_INPUT_IGNORED) {
             if (pointerResult == M11_GAME_INPUT_RETURN_TO_MENU) {
@@ -22799,7 +22794,28 @@ native_end_return_to_menu:
                 &perfLoopDrawMs,&perfLoopDrawCount);
             gameFrameNeedsPresent=1;
         }
+        /* F0380 polls its queue all through the input wait, so the first
+         * waiting step or turn runs as soon as it may. */
+        int waitingStep=0;
         if (input == M12_MENU_INPUT_NONE &&
+            pointerResult == M11_GAME_INPUT_IGNORED &&
+            m11_game_view_supports_held_motion_input(&gameView) &&
+            !M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
+            !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
+            DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue)) {
+            int pendingInput = pendingDm1V1MotionQueue.inputs[pendingDm1V1MotionQueue.head];
+            waitingStep = 1;
+            if (M11_GameView_Dm1WaitingStepReady(&gameView, (M12_MenuInput)pendingInput) &&
+                DM1_V1_PendingMotionQueue_PopPc34Compat(
+                    &pendingDm1V1MotionQueue, &pendingInput)) {
+                input = (M12_MenuInput)pendingInput;
+                waitingStep = 2;
+                M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+                    DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
+            }
+        }
+        const int freshInput = input != M12_MENU_INPUT_NONE && waitingStep != 2;
+        if (input == M12_MENU_INPUT_NONE && !waitingStep &&
             pointerResult == M11_GAME_INPUT_IGNORED &&
             m11_game_view_supports_held_motion_input(&gameView) &&
             !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
@@ -22811,17 +22827,6 @@ native_end_return_to_menu:
                 gameView.sourceKind == M11_GAME_SOURCE_NEXUS_DGN,
                 M11_GameView_Dm1V1SourceTickReadyForInput(&gameView),
                 idleAccumulatorMs, (uint32_t)gameTickInterval)) {
-            {
-                int pendingInput = M12_MENU_INPUT_NONE;
-                if (!M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
-                    !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
-                    DM1_V1_PendingMotionQueue_PopPc34Compat(
-                        &pendingDm1V1MotionQueue, &pendingInput)) {
-                    input = (M12_MenuInput)pendingInput;
-                    M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
-                        DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
-                }
-            }
             if (input == M12_MENU_INPUT_NONE) {
                 if (!M11_GameView_Dm1RawKeyboardSourceMode(&gameView) &&
                     !M11_GameView_Dm1RawKeyboardOwnsInput(&gameView))
@@ -22841,22 +22846,33 @@ native_end_return_to_menu:
                     input != M12_MENU_INPUT_GRAPHICS_POPUP &&
                     M11_GameView_InputConsumesDm1V1SourceTick(&gameView, input) &&
                     !M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
-                    !m11_dm1_v1_input_is_immediate_turn(input) &&
-                    !M11_GameView_Dm1V1SourceTickReadyForInput(&gameView) &&
+                    freshInput &&
                     (DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue) > 0U ||
-                     !M11_GameView_Dm1V1FreshMotionClosesInputWait(&gameView, input))) {
-                    /* GAMELOOP.C:215 polls F0380 while G0321 is false;
-                     * a fresh accepted step closes the wait immediately.
-                     * Preserve pending FIFO order and defer blocked/cooldown
-                     * commands without aging a tick for each host key. */
-                    (void)DM1_V1_PendingMotionQueue_PushPc34Compat(
-                        &pendingDm1V1MotionQueue, (int)input);
+                     M11_GameView_Dm1StepCoolsDown(&gameView, input))) {
+                    /* F0361, F0380: keys keep their order. A turn waits
+                     * behind a step, and a step until the party may move. */
+                    if (M11_GameView_Dm1WaitingStepFits(&gameView))
+                        (void)DM1_V1_PendingMotionQueue_PushPc34Compat(
+                            &pendingDm1V1MotionQueue, (int)input);
                     M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
                         DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
                     input = M12_MENU_INPUT_NONE;
                 } else {
+                    const uint64_t outcome = gameView.dm1V1MovementOutcomeSerial;
+                    const int level = gameView.world.party.mapIndex;
                     result = m11_current_mouse_HandleInput(&gameView, input);
                     m11_debug_game_action(&gameView, input, result);
+                    /* F0366 and the entry to another level discard all
+                     * waiting input (F0357). */
+                    if (!M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
+                        (level != gameView.world.party.mapIndex ||
+                         (outcome != gameView.dm1V1MovementOutcomeSerial &&
+                          gameView.lastDm1V1MovementPipelineResult.core.queue.dequeued &&
+                          gameView.lastDm1V1MovementPipelineResult.core.movementBlocked))) {
+                        DM1_V1_PendingMotionQueue_ClearPc34Compat(&pendingDm1V1MotionQueue);
+                        M11_GameView_DiscardDm1WaitingClicks(&gameView);
+                        M11_GameView_SetLegacyDm1PendingMotionCount(&gameView, 0);
+                    }
                 }
                 if (o->debug && input == M12_MENU_INPUT_BACK &&
                     gameView.sourceId[0] &&

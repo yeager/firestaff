@@ -724,9 +724,17 @@ static int check_waiting_click(const char *md5)
     (void)M11_GameView_HandlePointerButtonRelease(&game, 20, 10, DM1_V1_BUTTON_RIGHT);
     (void)M11_GameView_RunDm1WaitingClicks(&game);
     held = !game.inventoryPanelActive && game.csbWaitingClickCount == 1;
-    M11_GameView_SetLegacyDm1PendingMotionCount(&game, 0);
+    /* Two more steps fit behind the click, and they come after it. */
+    M11_GameView_SetLegacyDm1PendingMotionCount(&game, 2);
+    held &= M11_GameView_Dm1WaitingStepFits(&game);
+    M11_GameView_SetLegacyDm1PendingMotionCount(&game, 3);
+    held &= !M11_GameView_Dm1WaitingStepFits(&game);
+    M11_GameView_SetLegacyDm1PendingMotionCount(&game, 2);
+    held &= !M11_GameView_Dm1WaitingStepReady(&game, M12_MENU_INPUT_TURN_LEFT);
     (void)M11_GameView_RunDm1WaitingClicks(&game);
-    if (held && game.inventoryPanelActive && !game.csbWaitingClickCount) {
+    if (held && game.inventoryPanelActive && !game.csbWaitingClickCount &&
+        M11_GameView_Dm1WaitingStepReady(&game, M12_MENU_INPUT_TURN_LEFT)) {
+        M11_GameView_SetLegacyDm1PendingMotionCount(&game, 0);
         M11_GameView_ToggleInventoryPanel(&game);
         return 1;
     }
@@ -829,6 +837,54 @@ static int check_fall_views(const char *archive, const char *md5)
     return 0;
 }
 
+static void copy_bars(unsigned char bars[28 * 24])
+{
+    M11_GameView_Draw(&game, frame, 320, 200);
+    for (int y = 0; y < 28; y++) memcpy(bars + y * 24, frame + y * 320 + 43, 24);
+}
+
+/* COMMAND.C F0366 spends stamina on a step without a champion redraw
+ * (CHAMPION.C F0325), so the bar at the top drops at the next redraw. */
+static int check_tired_step(void)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    unsigned char before[28 * 24], after[28 * 24], redrawn[28 * 24];
+    struct PartyState_Compat *party = &game.world.party;
+    const struct PartyState_Compat kept = *party;
+    const struct DungeonMapDesc_Compat *map = &game.world.dungeon->maps[party->mapIndex];
+    const unsigned char *tiles = game.world.dungeon->tiles[party->mapIndex].squareData;
+    struct ChampionState_Compat *tired = &party->champions[0];
+    int found = 0, late, drops, stamina;
+    for (int x = 1; x < map->width - 1 && !found; x++)
+        for (int y = 1; y < map->height - 1 && !found; y++)
+            for (int d = 0; d < 4 && !found; d++)
+                if (tiles[x * map->height + y] >> 4 == 2 &&
+                    tiles[(x + dx[d]) * map->height + y + dy[d]] >> 4 == 2) {
+                    party->mapX = x; party->mapY = y; party->direction = d;
+                    found = 1;
+                }
+    if (game.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&game);
+    /* F0331 redraws the champions every 64 ticks. */
+    while ((game.world.gameTick & 63) > 50) (void)M11_GameView_AdvanceIdleTick(&game);
+    tired->stamina.maximum = tired->stamina.current = 20;
+    (void)M11_GameView_ToggleInventoryPanel(&game);
+    (void)M11_GameView_ToggleInventoryPanel(&game);
+    copy_bars(before);
+    (void)M11_GameView_HandleInput(&game, M12_MENU_INPUT_UP);
+    stamina = tired->stamina.current;
+    copy_bars(after);
+    (void)M11_GameView_ToggleInventoryPanel(&game);
+    (void)M11_GameView_ToggleInventoryPanel(&game);
+    copy_bars(redrawn);
+    late = !memcmp(before, after, sizeof(before));
+    drops = memcmp(after, redrawn, sizeof(after)) != 0;
+    *party = kept;
+    if (found && stamina < 20 && late && drops) return 1;
+    fprintf(stderr, "FAIL: step found %d, stamina %d, bar late %d, drops %d\n",
+            found, stamina, late, drops);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PANELS_ARCHIVE");
@@ -850,7 +906,7 @@ int main(int argc, char **argv)
             check_potion() && check_meal() && check_damage() && check_no_damage_text(argv[1]) &&
             check_alcove() && check_front_wall() && check_thieves_eye_modern() &&
             check_wall_text(argv[1]) && check_teleporter_and_food() &&
-            check_waiting_click(argv[1]) && check_fall_views(archive, argv[1]);
+            check_waiting_click(argv[1]) && check_tired_step() && check_fall_views(archive, argv[1]);
     }
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS: DM1 panels");

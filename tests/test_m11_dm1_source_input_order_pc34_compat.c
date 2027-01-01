@@ -270,6 +270,18 @@ static int legacy_transition_case(void)
     REQUIRE(DM1_V1_PendingMotionQueue_PopPc34Compat(&legacy,&pendingInput));
     M11_GameView_SetLegacyDm1PendingMotionCount(&view,
         DM1_V1_PendingMotionQueue_CountPc34Compat(&legacy));
+    /* F0380: a step at the head of the queue waits for G0310, and for G0311
+     * in the direction of the last projectile hit. A turn never waits. */
+    view.dm1V1MovementPipeline.disabledMovementTicks=1;
+    REQUIRE(!M11_GameView_Dm1WaitingStepReady(&view,M12_MENU_INPUT_UP));
+    REQUIRE(M11_GameView_Dm1WaitingStepReady(&view,M12_MENU_INPUT_TURN_LEFT));
+    view.dm1V1MovementPipeline.disabledMovementTicks=0;
+    view.dm1V1MovementPipeline.projectileDisabledMovementTicks=1;
+    view.dm1V1MovementPipeline.lastProjectileDisabledMovementDirection=view.world.party.direction;
+    REQUIRE(!M11_GameView_Dm1WaitingStepReady(&view,M12_MENU_INPUT_UP));
+    REQUIRE(M11_GameView_Dm1WaitingStepReady(&view,M12_MENU_INPUT_DOWN));
+    view.dm1V1MovementPipeline.projectileDisabledMovementTicks=0;
+    REQUIRE(M11_GameView_Dm1WaitingStepReady(&view,M12_MENU_INPUT_UP));
     (void)M11_GameView_HandleInput(&view,(M12_MenuInput)pendingInput);
     REQUIRE(view.world.party.mapX==0&&view.world.party.mapY==1&&!view.world.pc34NativeTimelineFault);
     REQUIRE(!view.dm1LegacyPendingMotionCount);

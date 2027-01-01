@@ -66,20 +66,22 @@ probe_saved_input() {
     local input=$1
     local map=$2
     local party=$3
+    local tick=${4:-293}
     probe --game dm1 --platform amiga --data-dir "$archive" \
         --save "$selected_save" --boot-probe --boot-probe-frames 0 \
         --boot-probe-expect-runtime \
         --boot-probe-expect-level-loaded 1 --boot-probe-expect-map "$map" \
         --boot-probe-expect-party "$party" --boot-probe-expect-champions 4 \
-        --boot-probe-expect-runtime-tick-min 293 \
-        --boot-probe-expect-runtime-tick-max 293 \
+        --boot-probe-expect-runtime-tick-min "$tick" \
+        --boot-probe-expect-runtime-tick-max "$tick" \
         --script "$input" --duration 0
 }
 probe_saved_input up 0 4,16,2
 probe_saved_input down 0 4,14,2
 probe_saved_input left 0 4,15,1
 probe_saved_input right 0 4,15,3
-probe_saved_input strafe-left 0 4,15,2
+# A wall leaves the input wait open (COMMAND.C F0366), so no tick passes.
+probe_saved_input strafe-left 0 4,15,2 292
 probe_saved_input action 0 4,15,2
 
 # Returning from presentation must retain the authenticated Amiga card,

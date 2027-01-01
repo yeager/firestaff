@@ -27,6 +27,19 @@ Faults found on the way, all when an original save is loaded:
 `test_m11_dm1_pc34_soak_real` checks the export, the import and the restart
 every 200 ticks.
 
+## Fast keys outside the PC 3.4 original view
+
+Atari ST, Amiga and the filtered and Modern views keep waiting steps in a
+queue of their own. A turn overtook the steps before it, so a route typed
+quickly ended in the wrong place, and a waiting step ran one tick late. Keys
+now run in the order they were pressed, as soon as the party may move (F0380),
+on the same ticks as the PC 3.4 queue. Atari ST and Amiga hold four commands.
+Walking into something and entering another level discard the rest (F0357).
+
+On Atari ST and Amiga the stamina bar at the top now also waits for the next
+champion redraw after a step (F0325), as on PC 3.4. `m11_dm1_*_panels_real`
+and `test_m11_dm1_source_input_order_pc34_compat` check both.
+
 ## Thrown things cut off by the left edge in Modern
 
 A torch or staff thrown to the left, partly outside the view, made the

@@ -51986,7 +51986,7 @@ static void m11_pc34_defer_movement_bar(M11_GameViewState *state,
 {
     const struct Dm1V1MovementCommandCoreResultPc34Compat *core =
         &state->lastDm1V1MovementPipelineResult.core;
-    if (!core->staminaAffectedCount || !m11_dm1_pc34_program_identity(state))
+    if (!core->staminaAffectedCount || !m11_dm1_source_inventory(state))
         return;
     for (int i = 0; i < before->championCount && i < CHAMPION_MAX_PARTY; ++i) {
         const struct ChampionState_Compat *old = &before->champions[i];
@@ -52424,7 +52424,8 @@ static int m11_process_dm1_v1_pipeline_tick_source(M11_GameViewState* state,
         m11_set_status(state, actionLabel, "INPUT CONSUMED");
     }
 
-    DM1_V1_VBlankTiming_ResetForNewTick(&state->vblankTiming);
+    /* A blocked step leaves the input wait as it was (G0317, G0321). */
+    if (phaseEnded) DM1_V1_VBlankTiming_ResetForNewTick(&state->vblankTiming);
     m11_publish_dm1_v1_movement_outcome(state);
     return state->lastDm1V1MovementPipelineResult.viewportDirty ||
            state->lastDm1V1MovementPipelineResult.core.queue.dequeued;
@@ -56525,17 +56526,46 @@ static int m11_dm1_hold_click(M11_GameViewState *state, int x, int y, int button
         state->csbWaitingClicks[i].y = y;
         state->csbWaitingClicks[i].buttons = buttons;
         state->csbWaitingClicks[i].released = 0;
+        state->csbWaitingClicks[i].stepsAhead = (int)state->dm1LegacyPendingMotionCount;
         state->csbWaitingClickCount = i + 1;
     }
     return 1;
+}
+/* COMMAND.C F0380: a step waits at the head of the queue while the party may
+ * not move again, or not in that direction after a projectile hit. */
+int M11_GameView_Dm1StepCoolsDown(const M11_GameViewState *state, M12_MenuInput input)
+{
+    const int command = DM1_V1_Movement_CommandForFirestaffMenuCodePc34Compat((int)input);
+    if (!state || command < DM1_V1_COMMAND_MOVE_FORWARD || command > DM1_V1_COMMAND_MOVE_LEFT)
+        return 0;
+    return state->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+        (state->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0 &&
+         state->dm1V1MovementPipeline.lastProjectileDisabledMovementDirection ==
+             ((state->world.party.direction + command - DM1_V1_COMMAND_MOVE_FORWARD) & 3));
+}
+int M11_GameView_Dm1WaitingStepReady(const M11_GameViewState *state, M12_MenuInput first)
+{
+    return state && state->active && !M11_GameView_Dm1SourceEyeDelayPending(state) &&
+        !(state->csbWaitingClickCount > 0 && m11_is_dm1_source_kind(state->sourceKind) &&
+          state->csbWaitingClicks[0].stepsAhead <= 0) &&
+        !M11_GameView_Dm1StepCoolsDown(state, first);
+}
+/* COMMAND.C G0432: four commands fit on Atari ST and Amiga. */
+int M11_GameView_Dm1WaitingStepFits(const M11_GameViewState *state)
+{
+    return !m11_dm1_classic_edition(state) ||
+        (int)state->dm1LegacyPendingMotionCount + state->csbWaitingClickCount < 4;
+}
+void M11_GameView_DiscardDm1WaitingClicks(M11_GameViewState *state)
+{
+    if (state && m11_is_dm1_source_kind(state->sourceKind)) state->csbWaitingClickCount = 0;
 }
 M11_GameInputResult M11_GameView_RunDm1WaitingClicks(M11_GameViewState *state)
 {
     M11_GameInputResult result = M11_GAME_INPUT_IGNORED;
     if (!state || state->csbWaitingClickCount <= 0 ||
-        !m11_is_dm1_source_kind(state->sourceKind) ||
-        state->dm1LegacyPendingMotionCount) return result;
-    while (state->csbWaitingClickCount > 0) {
+        !m11_is_dm1_source_kind(state->sourceKind)) return result;
+    while (state->csbWaitingClickCount > 0 && state->csbWaitingClicks[0].stepsAhead <= 0) {
         const int x = state->csbWaitingClicks[0].x;
         const int y = state->csbWaitingClicks[0].y;
         const int buttons = state->csbWaitingClicks[0].buttons;
@@ -56550,12 +56580,16 @@ M11_GameInputResult M11_GameView_RunDm1WaitingClicks(M11_GameViewState *state)
         memmove(state->csbWaitingClicks, state->csbWaitingClicks + 1,
                 (size_t)rest * sizeof(state->csbWaitingClicks[0]));
         state->csbWaitingClickCount = 0;
+        /* Steps behind this click must not hold it again. */
+        const unsigned int steps = state->dm1LegacyPendingMotionCount;
+        state->dm1LegacyPendingMotionCount = 0;
         one = M11_GameView_HandlePointerButton(state, x, y, buttons);
         if (one != M11_GAME_INPUT_IGNORED) result = one;
         if (released) {
             one = M11_GameView_HandlePointerButtonRelease(state, x, y, buttons);
             if (one != M11_GAME_INPUT_IGNORED) result = one;
         }
+        state->dm1LegacyPendingMotionCount = steps;
         state->csbWaitingClickCount = rest;
     }
     return result;
@@ -57001,6 +57035,9 @@ void M11_GameView_SetLegacyDm1PendingMotionCount(M11_GameViewState *state,
 {
     if (!state || count>DM1_V1_PENDING_MOTION_QUEUE_CAPACITY_PC34_COMPAT ||
         m11_source_queue_boundary_unavailable(state)) return;
+    if (m11_is_dm1_source_kind(state->sourceKind) && count<state->dm1LegacyPendingMotionCount)
+        for (int i=0;i<state->csbWaitingClickCount;i++)
+            state->csbWaitingClicks[i].stepsAhead-=(int)(state->dm1LegacyPendingMotionCount-count);
     state->dm1LegacyPendingMotionCount=count;
 }
 
@@ -104547,7 +104584,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
      * stats intact for F0310, inventory numbers and the next F0331. */
     struct PartyState_Compat pendingParty;
     const struct PartyState_Compat *displayParty = &state->world.party;
-    if (m11_dm1_pc34_program_identity(state)) {
+    if (m11_dm1_source_inventory(state)) {
         for (int i = 0; i < displayParty->championCount && i < CHAMPION_MAX_PARTY; ++i) {
             const M11_Pc34MovementBar *bar = &state->dm1Pc34MovementBar[i];
             if (!m11_pc34_movement_bar_matches(bar, &state->world.party.champions[i]))
