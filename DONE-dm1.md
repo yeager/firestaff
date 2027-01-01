@@ -69,6 +69,13 @@ Faults found on the way, all when an original save is loaded:
 `test_m11_dm1_pc34_soak_real` checks the export, the import and the restart
 every 200 ticks.
 
+## Mouth held over a chest or scroll
+
+- On Atari ST and Amiga, and in the Modern views, FOOD and WATER now replace
+  the chest or scroll only while the mouth is held with an empty hand. They
+  stayed after the button was released. Reference: ReDMCSB F0349 and F0350.
+  Test: `m11_dm1_*_panels_real`.
+
 ## Fast keys outside the PC 3.4 original view
 
 Atari ST, Amiga and the filtered and Modern views keep waiting steps in a

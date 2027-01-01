@@ -178,6 +178,13 @@ static int check_fireball(void)
 /* F0355 opens a page with the champion's portrait in the status box, the
  * outline of every empty body slot, FOOD and WATER or the chest or scroll of
  * the action hand, and hatches the movement arrows. */
+static int left_held(void *user, struct M11_Dm1CurrentMouseState *mouse)
+{
+    (void)user;
+    mouse->buttons = M11_DM1_MOUSE_MASK_LEFT;
+    return 1;
+}
+
 static int check_inventory(void)
 {
     struct ChampionState_Compat *hero = &game.world.party.champions[1];
@@ -222,6 +229,26 @@ static int check_inventory(void)
         fputs("FAIL: the chest in the hand did not open\n", stderr);
         return 0;
     }
+    /* F0349 and F0350: FOOD and WATER replace the chest only while the mouth
+     * is held, also where commands do not go through the PC 3.4 queue. */
+    for (i = 0; i < 2; ++i) {
+        int held;
+        game.presentationMode = i ? M12_PRESENTATION_V22_MODERN : M12_PRESENTATION_V1_ORIGINAL;
+        game.dm1CurrentMouse.readCurrent = left_held;
+        (void)M11_GameView_HandlePointerButton(&game, 64, 54, M11_DM1_MOUSE_MASK_LEFT);
+        (void)M11_GameView_PollDm1SourceCommands(&game);
+        game.dm1CurrentMouse.readCurrent = NULL;
+        held = game.v1FoodWaterPanelActive && game.v1OpenChestThing == THING_NONE;
+        (void)M11_GameView_HandlePointerButtonRelease(&game, 64, 54, M11_DM1_MOUSE_MASK_LEFT);
+        for (x = 0; x < 4; ++x) (void)M11_GameView_PollDm1SourceCommands(&game);
+        if (!held || game.v1FoodWaterPanelActive || game.dm1PressingMouth ||
+            game.v1OpenChestThing != hero->inventory[CHAMPION_SLOT_ACTION_HAND]) {
+            fprintf(stderr, "FAIL: mouth held over a chest, view %d: food %d, then food %d chest %04x\n",
+                    i, held, game.v1FoodWaterPanelActive, game.v1OpenChestThing);
+            return 0;
+        }
+    }
+    game.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
     click(69 + 50, 15);
     hero->inventory[CHAMPION_SLOT_ACTION_HAND] = THING_NONE;
     return 1;

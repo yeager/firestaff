@@ -61433,9 +61433,10 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
         return m11_finish_v1_eye_press(state) ? M11_GAME_INPUT_REDRAW :
                                                 M11_GAME_INPUT_IGNORED;
     }
-    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_holds_mouth_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
-        state->dm1PressingMouth)
+    if (state->dm1PressingMouth &&
+        (m11_dm1_source_inventory(state) ||
+         (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+          m11_csb_holds_mouth_profile((const CSB_V1_BootProfile *)state->csbBootProfile))))
         return m11_finish_dm1_mouth_press(state) ? M11_GAME_INPUT_REDRAW :
                                                   M11_GAME_INPUT_IGNORED;
     if (!state->v1InventoryDragActive) {
@@ -94932,6 +94933,13 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
         state->v1ScrollPanelThing = THING_NONE;
         state->v1ChampionStatsPanelActive = 0;
         state->v1FoodWaterPanelActive = 1;
+        if (!state->dm1PressingMouth && m11_dm1_source_inventory(state)) {
+            /* The same hold on Atari ST, Amiga and in the Modern views. */
+            state->dm1PressingMouth = 1;
+            state->dm1IgnoreMouseMovements = 1;
+            state->dm1SourcePointerHidden = 1;
+            state->dm1VisiblePanel = M11_DM1_PANEL_FOOD;
+        }
         m11_set_status(state, "MOUTH", "FOOD/WATER");
         return 1;
     }
