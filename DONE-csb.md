@@ -25582,6 +25582,9 @@ and everything carried after every tick. Found and fixed:
   where the party stands (GROUP.C F0209, events 32 to 36). Firestaff kept the
   older place, so the creature later fled in another direction once the party
   was out of sight.
+- A creature that a teleporter sends straight back to its own square keeps its
+  place in the list of things there (MOVESENS.C F0267 returns before F0164).
+  Firestaff put it last, behind the objects on the square.
 
 Checks: `csb_v1_keyboard_commands_pc34_compat` and
 `csb_v1_runtime_tick_accumulator`.

@@ -14946,7 +14946,7 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
         test_put_le16(raw, 72, 0u);
         test_put_le16(raw, 120, 0xfffeu);
     }
-    if (self_target >= 3) {
+    if (self_target == 3 || self_target == 4) {
         /* A floor sensor on the second teleporter, or on the last square. */
         dungeon.thing_data_bases[3] = 120;
         dungeon.thing_type_counts[3] = 1;
@@ -14966,6 +14966,16 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
     test_put_le16(raw, 110, 0u);
     test_put_le16(raw, 112, 0u);
     test_put_le16(raw, 114, 0x0207u);
+    if (self_target == 5) {
+        /* The first teleporter leads back to the group's own square, where
+         * an object lies behind the group. */
+        dungeon.thing_data_bases[10] = 120;
+        dungeon.thing_type_counts[10] = 1;
+        test_put_le16(raw, 84, (uint16_t)((1u << 10) | (1u << 13) | 0x8000u));
+        test_put_le16(raw, 100, (uint16_t)(10u << 10));
+        test_put_le16(raw, 120, 0xfffeu);
+        test_put_le16(raw, 122, 0u);
+    }
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -15005,6 +15015,17 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
 
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C37 group chained teleporter fixture dispatches the approach event");
+    if (self_target == 5) {
+        CHECK(profile.active_group_state[0].map_x == 0 &&
+              profile.active_group_state[0].map_y == 0 &&
+              profile.f0267_returning_group == 1u,
+              "the teleporter sends the group back to its own square");
+        CHECK(test_get_le16(raw, 66) == (uint16_t)(4u << 10) &&
+              test_get_le16(raw, 100) == (uint16_t)(10u << 10) &&
+              test_get_le16(raw, 120) == 0xfffeu,
+              "F0267 leaves a group sent back at its place before the object");
+        return;
+    }
     if (self_target >= 3) {
         CHECK(profile.active_group_state[0].map_x == 2 &&
               profile.active_group_state[0].map_y == 1,
@@ -35146,6 +35167,7 @@ int main(int argc, char **argv)
     test_c37_group_approach_teleporter_rotation(2);
     test_c37_group_approach_teleporter_rotation(3);
     test_c37_group_approach_teleporter_rotation(4);
+    test_c37_group_approach_teleporter_rotation(5);
     test_c37_group_stair_transition();
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
     test_runtime_save_roundtrips_projectiles_and_explosions();

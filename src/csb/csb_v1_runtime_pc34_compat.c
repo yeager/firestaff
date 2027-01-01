@@ -9060,6 +9060,64 @@ static int csb_v1_runtime_f0266_group_projectile_impacts(
  * the source square and those in the group's way are then tested. A killed
  * group is reported as moved: f0266_group_killed makes the caller's
  * consequence step end the behaviour, as F0209 does. */
+/* The thing before a group on its square, THING_ENDOFLIST when the group is
+ * first or not there. */
+static uint16_t csb_v1_runtime_thing_before_group(
+    CSB_V1_DungeonData *dungeon, uint16_t group_thing,
+    int level, int map_x, int map_y)
+{
+    uint8_t *link = csb_v1_runtime_square_first_thing_ptr(
+        dungeon, level, map_x, map_y);
+    uint16_t previous = THING_ENDOFLIST;
+    int guard;
+
+    for (guard = 0; link && guard < 128; ++guard) {
+        const uint16_t thing = csb_v1_runtime_read_u16(link);
+        int type = -1;
+        int size = 0;
+
+        if (thing == THING_ENDOFLIST || thing == THING_NONE) break;
+        if ((thing & 0x3fffu) == (group_thing & 0x3fffu)) return previous;
+        previous = thing;
+        link = csb_v1_runtime_mutable_thing_record(
+            dungeon, thing, &type, &size);
+    }
+    return THING_ENDOFLIST;
+}
+
+/* MOVESENS.C F0267 returns before F0164 and F0163 when a teleporter leads
+ * back to the square the group came from, so the group keeps its place in
+ * the list there. The two moves above put it last; take it back. */
+static void csb_v1_runtime_restore_returned_group_place(
+    CSB_V1_DungeonData *dungeon, uint16_t group_thing, uint16_t previous,
+    int level, int map_x, int map_y)
+{
+    uint8_t *first = csb_v1_runtime_square_first_thing_ptr(
+        dungeon, level, map_x, map_y);
+    const uint16_t last = csb_v1_runtime_thing_before_group(
+        dungeon, group_thing, level, map_x, map_y);
+    uint8_t *group_record;
+    uint8_t *last_record;
+    uint8_t *link = first;
+    int type = -1;
+    int size = 0;
+
+    if (!first || last == THING_ENDOFLIST || last == previous) return;
+    group_record = csb_v1_runtime_mutable_thing_record(
+        dungeon, group_thing, &type, &size);
+    last_record = csb_v1_runtime_mutable_thing_record(
+        dungeon, last, &type, &size);
+    if (previous != THING_ENDOFLIST)
+        link = csb_v1_runtime_mutable_thing_record(
+            dungeon, previous, &type, &size);
+    if (!group_record || !last_record || !link) return;
+    group_thing = csb_v1_runtime_read_u16(last_record);
+    csb_v1_runtime_write_u16(
+        last_record, csb_v1_runtime_read_u16(group_record));
+    csb_v1_runtime_write_u16(group_record, csb_v1_runtime_read_u16(link));
+    csb_v1_runtime_write_u16(link, group_thing);
+}
+
 static int csb_v1_runtime_move_group_thing_to_square(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
@@ -9091,6 +9149,9 @@ static int csb_v1_runtime_move_group_thing_to_square(
             profile->f0267_returning_group =
                 (uint16_t)((group_thing & 0x03ffu) + 1u);
             profile->f0267_returning_time = profile->game_time;
+            profile->f0267_returning_previous =
+                csb_v1_runtime_thing_before_group(
+                    dungeon, group_thing, old_level, old_x, old_y);
         }
     }
     if (profile && dungeon && old_level == new_level &&
@@ -9672,6 +9733,16 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 teleporter.target_map_y)) {
             break;
         }
+        if (!self_target && !target_occupied &&
+            profile->f0267_returning_time == profile->game_time &&
+            profile->f0267_returning_group ==
+                (uint16_t)((group_thing & 0x03ffu) + 1u) &&
+            teleporter.target_map_index == source_level &&
+            teleporter.target_map_x == source_x &&
+            teleporter.target_map_y == source_y)
+            csb_v1_runtime_restore_returned_group_place(
+                dungeon, group_thing, profile->f0267_returning_previous,
+                source_level, source_x, source_y);
 
         group_record = csb_v1_runtime_mutable_thing_record(
             dungeon,

@@ -905,6 +905,7 @@ typedef struct {
     uint8_t g0380_group_type; /* type + 1 of the last F0209 group, 0 = none */
     uint16_t f0267_returning_group; /* group a teleporter sends back, + 1 */
     uint32_t f0267_returning_time; /* game time of that move */
+    uint16_t f0267_returning_previous; /* thing before it on its square */
     uint8_t f0267_group_result; /* F0262: 0 = the last move used no teleporter */
     uint8_t f0266_group_killed; /* F0266: a projectile killed the moving group */
     uint8_t f0202_blocked_by_party; /* G0390: result of the latest F0202 test */
