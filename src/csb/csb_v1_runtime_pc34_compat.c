@@ -32068,12 +32068,16 @@ static void csb_v1_runtime_apply_group_aspect_timeline_record(
             visible_distance = csb_v1_runtime_f0200_visible_party_distance(
                 profile, creature, group_thing, count, record->mapIndex,
                 record->mapX, record->mapY);
-            if (visible_distance > 0 && behavior != 6 && behavior != 5) {
-                int distance_x = abs(profile->party_x - record->mapX);
-                int distance_y = abs(profile->party_y - record->mapY);
+            /* GROUP.C F0209: a group that sees the party takes its square as
+             * target whatever it is doing. One that flees needs it too: C5
+             * runs from the target it remembers once the party is hidden. */
+            if (visible_distance > 0)
                 csb_v1_runtime_set_active_group_target(
                     profile, group_thing, record->mapIndex,
                     record->mapX, record->mapY, profile->party_x, profile->party_y);
+            if (visible_distance > 0 && behavior != 6 && behavior != 5) {
+                int distance_x = abs(profile->party_x - record->mapX);
+                int distance_y = abs(profile->party_y - record->mapY);
                 if (distance_x + distance_y <= 1 &&
                     (!csb_v1_runtime_variant_uses_media720_attack_ticks(
                          profile->variant_id) || creature_info.attackTicks != 255)) {

@@ -7716,6 +7716,56 @@ static void test_c32_visible_adjacent_party_enters_attack(void)
               "C32 wander-to-approach schedules C37 one tick later");
     }
 
+    /* GROUP.C F0209 stores the party's square as the target of any group
+     * that sees it, so a C5 group later flees from the right place. */
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 84;
+    dungeon.thing_type_counts[4] = 1;
+    raw[2] |= 0x10u;
+    test_put_le16(raw, 60, 0u);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[88] = 11u;
+    raw[89] = 0xffu;
+    test_put_le16(raw, 90, 40u);
+    test_put_le16(raw, 98, (uint16_t)((1u << 5) | 5u));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 1;
+    profile.party_y = 1;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 2;
+    profile.active_group_state[0].directions = 0u;
+    profile.active_group_state[0].target_map_x = 2;
+    profile.active_group_state[0].target_map_y = 3;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_ASPECT_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 2;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "fleeing C32 fixture dispatches the source event");
+    CHECK((test_get_le16(raw, 98) & 0x000fu) == 5u &&
+              profile.active_group_state[0].target_map_x == 1 &&
+              profile.active_group_state[0].target_map_y == 1,
+          "C32 gives a fleeing group that sees the party its square as target");
+
     /* GROUP.C F0209:2080 uses the non-attacking animation high nibble when
      * the party is farther than three squares, then F0208 carries the
      * remaining behavior ticks on whichever boundary comes first. */

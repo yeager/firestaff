@@ -25578,6 +25578,10 @@ and everything carried after every tick. Found and fixed:
   was read back from the running program. Creatures follow the trail longer.
 - Scents in an Atari ST saved game have MapX in the low bits. Firestaff read
   and wrote them the other way round. The Amiga order is unmeasured and kept.
+- A fleeing creature that sees the party when its picture is updated remembers
+  where the party stands (GROUP.C F0209, events 32 to 36). Firestaff kept the
+  older place, so the creature later fled in another direction once the party
+  was out of sight.
 
 Checks: `csb_v1_keyboard_commands_pc34_compat` and
 `csb_v1_runtime_tick_accumulator`.
