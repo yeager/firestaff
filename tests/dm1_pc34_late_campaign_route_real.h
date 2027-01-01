@@ -1852,6 +1852,25 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                         for (int wait = 0; wait < 8; ++wait)
                                             DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
                                                 "native plate events settle before the western crossing");
+                                        /* A fight on the plate can press it once more and open the pits
+                                         * again: a player steps off and on. */
+                                        for (int again = 0; again < 4; ++again) {
+                                            static const int sideX[4] = {12, 13, 12, 11}, sideY[4] = {24, 25, 26, 25};
+                                            int open = 0, stepped = 0;
+                                            for (int y = 26; y <= 29; ++y)
+                                                open |= s->world.dungeon->tiles[11].squareData[
+                                                    10 * s->world.dungeon->maps[11].height + y] & 8u;
+                                            if (!open) break;
+                                            for (int side = 0; side < 4 && !stepped; ++side)
+                                                stepped = dm1fd_plan_square(s, 11, sideX[side], sideY[side], NULL, 0) &&
+                                                    dm1fd_walk_with_native_route_combat(s, fb, 11, sideX[side], sideY[side]);
+                                            DM1_LATE_REQUIRE(s, stepped &&
+                                                    dm1fd_walk_with_native_route_combat(s, fb, 11, 12, 25),
+                                                "the party steps off the control plate and back");
+                                            for (int wait = 0; wait < 8; ++wait)
+                                                DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                                                    "native plate events settle after another step");
+                                        }
                                         for (int y = 26; y <= 29; ++y) {
                                             unsigned char tile = s->world.dungeon->tiles[11].squareData[
                                                 10 * s->world.dungeon->maps[11].height + y];

@@ -1503,7 +1503,8 @@ static int dm1fd_kill_group_with_native_spell(M11_GameViewState *s,
     if (poison ? group->creatureType != CREATURE_TYPE_WIZARD_EYE :
         !admittedNonmaterial) return 0;
     unsigned previousHealth = group->health[0], previousCount = group->count;
-    unsigned saved = 1u << 20;
+    static int savedGroup = -1; /* This fight is entered many times. */
+    static unsigned saved;
     int unchangedCasts = 0, naps = 0;
     for (int attempt = 0; attempt < 128 && group->health[0]; ++attempt) {
         for (int wait = 0; wait < 128; ++wait) {
@@ -1570,12 +1571,18 @@ static int dm1fd_kill_group_with_native_spell(M11_GameViewState *s,
         /* Play without help: creatures do not heal, so a caster short of
          * mana goes away to sleep and comes back. */
         if (getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
-            if (group->health[0] + 60u <= saved) {
+            int cornered = 0;
+            if (savedGroup != groupIndex || group->health[0] + 60u <= saved) {
+                savedGroup = groupIndex;
                 saved = group->health[0];
                 (void)dm1retry_checkpoint(s, "in a fight of spells", 6, 1);
             }
             if (s->world.party.champions[0].mana.current < 12 || dm1fd_weary(s)) {
+                const uint32_t tired = s->world.gameTick;
                 if (!dm1fd_sleep_away_from(s, map, groupIndex)) return 0;
+                /* Cornered: spend what mana there is. */
+                cornered = s->world.gameTick == tired &&
+                    s->world.party.champions[0].mana.current >= 12;
                 if (s->world.party.champions[0].mana.current < 12) {
                     for (int wait = 0; wait < 16; ++wait)
                         if (!dm1fd_test_refill_idle_tick(s)) return 0;
@@ -1583,7 +1590,7 @@ static int dm1fd_kill_group_with_native_spell(M11_GameViewState *s,
                     --attempt;
                 }
                 unchangedCasts = -1;
-                continue;
+                if (!cornered) continue;
             }
         }
         unsigned before = group->health[0];
