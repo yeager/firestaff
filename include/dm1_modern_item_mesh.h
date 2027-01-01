@@ -19,6 +19,14 @@ const DM1ModernItemImport *dm1_modern_gem_icon(unsigned subtype);
 /* Floor weapons keep their inventory and hand icons indexed. */
 unsigned dm1_modern_weapon_graphic(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_floor_weapon_import(unsigned subtype);
+struct Dm1ModernPrimitive;
+/* A weapon in the air, drawn in the original with a projectile graphic
+ * (G454-G481) instead of its floor graphic. direction is its course seen from
+ * the party: 0 away, 1 right, 2 towards it, 3 left. flips are the original's.
+ * width covers the graphic's columns. Returns 0 if the weapon has no model. */
+int dm1_modern_fit_flight(struct Dm1ModernPrimitive *p,unsigned subtype,
+    int graphic,int graphicWidth,int direction,int flips);
+const DM1ModernItemImport *dm1_modern_flight_import(unsigned subtype,unsigned pose);
 /* The floor graphic of a scanned model that is in use, or 0. */
 unsigned dm1_modern_scan_graphic(const DM1ModernItemImport *asset);
 /* Scanned armour, food and waterskin in the pose of the floor graphic. Displays keep their models. */

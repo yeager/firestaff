@@ -149,6 +149,9 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
 {
     if(p->sourceWallRing)
         return p->materialId==12&&p->sourceVisibility.rgba8?dm1_modern_wall_ring_import():NULL;
+    if(p->sourceItemFlight)
+        return p->sourceItemType==THING_TYPE_WEAPON?
+            dm1_modern_flight_import(p->sourceItemSubtype,p->sourceItemFlight):NULL;
     if(p->sourceItemGreavesFloor)
         return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
     if(p->sourceItemDisplayTilt==DM1_MODERN_SCAN_FLOOR_TILT)
@@ -173,7 +176,7 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
 const DM1ModernItemImport *dm1_modern_item_drawn_pose(const Dm1ModernPrimitive *p)
 {
     const DM1ModernItemImport *asset=dm1_modern_item_pose(p);
-    if(!asset||p->sourceWallRing||
+    if(!asset||p->sourceWallRing||p->sourceItemFlight||
        p->sourceItemDisplayTilt==DM1_MODERN_SCAN_FLOOR_TILT)return asset;
     int floor=p->sourceItemGreavesFloor||(p->sourceItemType==THING_TYPE_JUNK&&
         asset!=dm1_modern_item_import_checked(p->sourceItemType,p->sourceItemSubtype));

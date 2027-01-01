@@ -85006,6 +85006,9 @@ if(BUILD_TESTING)
     add_test(NAME dm1_modern_boots COMMAND test_dm1_modern_boots)
     target_link_libraries(test_dm1_modern_item_source PRIVATE firestaff_m11)
     add_test(NAME dm1_modern_item_source COMMAND test_dm1_modern_item_source)
+    add_executable(test_dm1_modern_weapon_flight tests/test_dm1_modern_weapon_flight.c)
+    target_link_libraries(test_dm1_modern_weapon_flight PRIVATE firestaff_dm1_modern_creature_mesh)
+    add_test(NAME dm1_modern_weapon_flight COMMAND test_dm1_modern_weapon_flight)
     add_executable(test_dm1_modern_native_hd
         tests/test_dm1_modern_native_hd.c src/engine/dm1_modern_scene.c)
     target_link_libraries(test_dm1_modern_native_hd PRIVATE

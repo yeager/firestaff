@@ -4364,16 +4364,25 @@ static void progressive_bind_thrown(const M11_GameViewState *view,
         int zx,zy;
         if(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba((M11_GameViewState *)view,
                s_effects.draws[n],&r,pixels[used],sizeof(pixels[used]),&width,&height) ||
-           !r.objectMaterial || r.sourceProjectileSlot<0 ||
+           r.sourceProjectileSlot<0 ||
            r.sourceProjectileSlot>=PROJECTILE_LIST_CAPACITY || r.scaleUnits<1)continue;
         const struct ProjectileInstance_Compat *shot=
             &view->world.projectiles.entries[r.sourceProjectileSlot];
         const unsigned short thing=(unsigned short)shot->reserved1;
         const int cell=(shot->cell-direction)&3;
+        /* F0142 gives arrows, blades, axes and clubs graphics of their own
+         * for the flight. The floor graphic still tells what they are. */
+        int graphic=r.graphicsId;
+        if(!r.objectMaterial){
+            const unsigned index=THING_GET_INDEX(thing);
+            if(THING_GET_TYPE(thing)!=THING_TYPE_WEAPON || !view->world.things->weapons ||
+               index>=(unsigned)view->world.things->weaponCount)continue;
+            graphic=(int)dm1_modern_weapon_graphic(view->world.things->weapons[index].type);
+        }
         const int mx=r.sourceMapX-view->world.party.mapX,my=r.sourceMapY-view->world.party.mapY;
         const int forward=mx*dx[direction]+my*dy[direction];
         if(forward<0 || forward>3 ||
-           !dm1_modern_item_identity(view->world.things,thing,r.graphicsId,&type,&subtype) ||
+           !dm1_modern_item_identity(view->world.things,thing,graphic,&type,&subtype) ||
            !dm1_modern_floor_item_import_checked(type,subtype) ||
            !dm1_viewport_3d_c2900_projectile_raw_zone_point(r.sourceZoneRow,cell,&zx,&zy))continue;
         const int scaleIndex=forward?2*forward-1-(cell>>1):-1;
@@ -4410,12 +4419,20 @@ static void progressive_bind_thrown(const M11_GameViewState *view,
             p.previousX=p.x;p.previousZ=p.z;
         }
         p.kind=DM1_MODERN_ITEM;p.materialId=13;
-        dm1_modern_bind_floor_mesh(&p,&item,type,subtype,direction);
-        if(!p.sourceItemMesh)continue;
+        if(r.objectMaterial){
+            dm1_modern_bind_floor_mesh(&p,&item,type,subtype,direction);
+            if(!p.sourceItemMesh)continue;
+        }else{
+            if(!dm1_modern_fit_flight(&p,subtype,r.graphicsId,r.assetWidth,
+                   (shot->direction-direction)&3,r.flipFlags))continue;
+            p.sourceItemFacing=(uint8_t)((direction+2)&3);
+            p.creatureDrawSequence=r.drawSequence;
+            p.sourceMaskY=(int16_t)r.destinationY;
+        }
         /* The mask holds the visible part only. A start left of the view
          * makes the renderers refuse the whole frame. */
         p.sourceMaskX=r.destinationX;
-        if(item.sourcePaletteIndex==2)
+        if(r.objectMaterial && item.sourcePaletteIndex==2)
             dm1_modern_apply_floor_palette(&p,&item,M11_GameView_GetDungeonPaletteIndex(view));
         p.sourceVisibility=(Dm1ModernTexture){all,SOURCE_W,SOURCE_H,SOURCE_W*4};
         if(!dm1_modern_scene_add_primitive(scene,&p))continue;

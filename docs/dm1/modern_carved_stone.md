@@ -156,8 +156,12 @@ explosion on the party's own square surrounds the view, as in F0115. Its
 flames leave the middle open and also fill the full height of the side views.
 
 Thrown things come out of the frame in the same way with the carved stone.
-Each then uses the model of its floor graphic at the C2900 anchor. Weapons
-have their own flight bitmaps (G454 to G481), which keep a smooth outline.
+Each then uses the model of its floor graphic at the C2900 anchor. Arrows,
+daggers, swords, axes, clubs and throwing stars have their own flight bitmaps
+(G454 to G481, F0142). `dm1_modern_fit_flight` turns their floor model along
+the course instead, with the length of the side bitmap. F0115's bitmaps and
+flips still decide which way it points and which end is up. From behind and
+from ahead the model is drawn at an angle, as the original bitmaps are.
 
 The wide side views have no source pixels. `dm1_modern_side_marks.c` puts the
 bitmap of view wall D1C (F0107) on every wall face there, in perspective and

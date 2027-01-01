@@ -253,6 +253,7 @@ fail:
 }
 
 static WeaponModel weapon_models[WEAPONS],floor_scan_models[FLOOR_SCANS];
+static unsigned flight_graphic(const DM1ModernItemImport *asset);
 
 unsigned dm1_modern_scan_graphic(const DM1ModernItemImport *asset)
 {
@@ -260,7 +261,7 @@ unsigned dm1_modern_scan_graphic(const DM1ModernItemImport *asset)
         if(asset==&weapon_models[i].asset)return weapon_scans[i].graphic;
     for(unsigned i=0;asset&&i<FLOOR_SCANS;i++)
         if(asset==&floor_scan_models[i].asset)return floor_scans[i].scan.graphic;
-    return 0;
+    return asset?flight_graphic(asset):0;
 }
 
 /* The render thread owns the catalog. Each model is built once and kept. */
@@ -391,4 +392,163 @@ const DM1ModernItemImport *dm1_modern_floor_authored_import(unsigned type,
             own!=dm1_modern_item_import_checked(type,subtype),own);
     }
     return NULL;
+}
+
+/* The weapons DUNGEON.C F0142 gives a projectile graphic. tip is the way the
+ * point or the heavy end lies in the floor model, x to the right and z towards
+ * the viewer. length is that of the side graphic in native pixels, and broad
+ * undoes the flattening of the floor pictures. DUNVIEW.C G0210:1511-1527. */
+typedef struct {
+    unsigned graphic,first;
+    float tip[2],length,broad;
+    unsigned char leaning,round;
+} FlightScan;
+static const FlightScan flight_scans[]={
+    {515,454,{1.0f,0.0f},54.0f,1.45f,0,0},      /* Arrow */
+    {516,457,{0.953f,-0.304f},32.0f,1.45f,0,0}, /* Dagger */
+    {512,460,{-1.0f,0.0f},62.0f,1.40f,1,0},     /* Axe */
+    {545,465,{-1.0f,0.0f},55.0f,1.45f,0,0},     /* Slayer */
+    {543,468,{-0.974f,-0.225f},58.0f,1.10f,1,0},/* Stone club */
+    {542,471,{1.0f,0.0f},58.0f,1.40f,1,0},      /* Club */
+    {547,474,{-1.0f,0.0f},28.0f,1.50f,0,0},     /* Poison dart */
+    {511,477,{1.0f,0.0f},84.0f,1.70f,0,0},      /* Swords */
+    {541,477,{1.0f,0.0f},84.0f,1.20f,0,0},
+    {548,480,{1.0f,0.0f},14.0f,1.00f,0,1}       /* Throwing star */
+};
+enum { FLIGHTS=sizeof(flight_scans)/sizeof(flight_scans[0]),
+       /* The bits of a pose below its leading one. */
+       FLIGHT_LEFT=1,FLIGHT_DOWN=2,FLIGHT_ACROSS=4,FLIGHT_NEARER=8,FLIGHT_POSES=16 };
+static WeaponModel flight_models[FLIGHTS][FLIGHT_POSES];
+
+static int flight_index(unsigned subtype)
+{
+    unsigned graphic=dm1_modern_weapon_graphic(subtype);
+    for(unsigned i=0;graphic&&i<FLIGHTS;i++)
+        if(flight_scans[i].graphic==graphic)return (int)i;
+    return -1;
+}
+
+/* The flat side of the weapon stands upright along its course, as in the
+ * graphics. Axes and clubs turn over in the air and lean by 45 degrees. The
+ * graphics from behind and from ahead are drawn at an angle, which the model
+ * repeats so that it does not shrink to its cross section. */
+static int flight_build(const FlightScan *f,const WeaponModel *floor,unsigned pose,WeaponModel *out)
+{
+    const float aside=pose&FLIGHT_ACROSS?1.0f:f->leaning?0.80f:f->round?0.60f:
+                      pose&FLIGHT_NEARER?0.32f:0.38f;
+    const float heading[3]={pose&FLIGHT_LEFT?-aside:aside,0.0f,
+        (pose&FLIGHT_NEARER?1.0f:-1.0f)*sqrtf(1.0f-aside*aside)};
+    const float c=f->leaning?0.7071068f:1.0f,s=f->leaning?(pose&FLIGHT_DOWN?-c:c):0.0f;
+    const float along[3]={c*heading[0],s,c*heading[2]};
+    const float broad[3]={-s*heading[0],c,-s*heading[2]};
+    const float thick[3]={along[1]*broad[2]-along[2]*broad[1],
+        along[2]*broad[0]-along[0]*broad[2],along[0]*broad[1]-along[1]*broad[0]};
+    const DM1ModernCreatureMesh *from=floor->mesh;
+    DM1ModernCreatureMesh *mesh=malloc(sizeof(*mesh));
+    DM1ModernCreatureSurface *surfaces=malloc(from->vertexCount*sizeof(*surfaces));
+    float low[3]={INFINITY,INFINITY,INFINITY},high[3]={-INFINITY,-INFINITY,-INFINITY};
+    float least=INFINITY,most=-INFINITY,radius=0;
+    if(!mesh||!surfaces){free(mesh);free(surfaces);return 0;}
+    memcpy(mesh,from,sizeof(*mesh));
+    for(unsigned i=0;i<from->vertexCount;i++){
+        const float t=from->vertices[i].x*f->tip[0]+from->vertices[i].z*f->tip[1];
+        least=fminf(least,t);most=fmaxf(most,t);
+    }
+    const float native=f->length/(most-least);
+    for(unsigned i=0;i<from->vertexCount;i++){
+        const DM1ModernCreatureVertex *v=from->vertices+i;
+        const float t=native*(v->x*f->tip[0]+v->z*f->tip[1]);
+        const float b=native*f->broad*(v->x*f->tip[1]-v->z*f->tip[0]);
+        const float y=native*v->y*floor->rise/1.8f;
+        float *to[3]={&mesh->vertices[i].x,&mesh->vertices[i].y,&mesh->vertices[i].z};
+        for(int k=0;k<3;k++){
+            *to[k]=t*along[k]+b*broad[k]+y*thick[k];
+            low[k]=fminf(low[k],*to[k]);high[k]=fmaxf(high[k],*to[k]);
+        }
+    }
+    const float rise=high[1]-low[1];
+    for(unsigned i=0;i<from->vertexCount;i++){
+        DM1ModernCreatureVertex *v=mesh->vertices+i;
+        const DM1ModernCreatureVertex *old=from->vertices+i;
+        v->x-=0.5f*(low[0]+high[0]);v->z-=0.5f*(low[2]+high[2]);
+        v->y=(v->y-low[1])*1.8f/rise;
+        radius=fmaxf(radius,hypotf(v->x,v->z));
+        const float t=old->nx*f->tip[0]+old->nz*f->tip[1];
+        const float b=(old->nx*f->tip[1]-old->nz*f->tip[0])/f->broad;
+        /* Stored normals belong to heights in units of 1.8 for the rise. */
+        const float y=old->ny*1.8f/floor->rise;
+        float n[3],length=0;
+        for(int k=0;k<3;k++)n[k]=t*along[k]+b*broad[k]+y*thick[k];
+        n[1]*=rise/1.8f;
+        for(int k=0;k<3;k++)length+=n[k]*n[k];
+        length=sqrtf(length);
+        if(!(length>0)){n[0]=n[2]=0;n[1]=length=1;}
+        v->nx=n[0]/length;v->ny=n[1]/length;v->nz=n[2]/length;
+        surfaces[i]=floor->asset.surfaces[i];
+        surfaces[i].normal[0]=v->nx;surfaces[i].normal[1]=v->ny;surfaces[i].normal[2]=v->nz;
+    }
+    out->asset=floor->asset;
+    out->asset.rest=mesh;out->asset.surfaces=surfaces;
+    if(!(rise>0.1f)||!(radius>0.1f)||!dm1_modern_item_import_valid(&out->asset)){
+        free(mesh);free(surfaces);
+        return 0;
+    }
+    out->mesh=mesh;out->diameter=2.0f*radius;out->rise=rise;
+    return 1;
+}
+
+static const WeaponModel *flight_model(unsigned subtype,unsigned pose)
+{
+    const int i=flight_index(subtype);
+    if(i<0||pose<FLIGHT_POSES||pose>=2*FLIGHT_POSES)return NULL;
+    WeaponModel *model=&flight_models[i][pose-FLIGHT_POSES];
+    if(!model->tried){
+        const WeaponModel *floor=weapon_model(subtype);
+        model->tried=1;
+        if(floor)(void)flight_build(flight_scans+i,floor,pose-FLIGHT_POSES,model);
+    }
+    return model->mesh?model:NULL;
+}
+
+const DM1ModernItemImport *dm1_modern_flight_import(unsigned subtype,unsigned pose)
+{
+    const WeaponModel *model=flight_model(subtype,pose);
+    return model?&model->asset:NULL;
+}
+
+int dm1_modern_fit_flight(Dm1ModernPrimitive *p,unsigned subtype,
+    int graphic,int graphicWidth,int direction,int flips)
+{
+    const int i=flight_index(subtype);
+    if(i<0||!(p->width>0)||graphicWidth<1||direction<0||direction>3)return 0;
+    /* F0115:5731-5805. The first graphic of a kind points to the right, the
+     * others to the left, and the flips turn them round. */
+    const int step=graphic-(int)flight_scans[i].first;
+    if(step<0||step>(flight_scans[i].round?1:2))return 0;
+    unsigned pose=FLIGHT_POSES;
+    if((step!=0)!=((flips&1)!=0))pose|=FLIGHT_LEFT;
+    if(flips&2)pose|=FLIGHT_DOWN;
+    if(direction&1)pose|=FLIGHT_ACROSS;
+    else if(direction==2)pose|=FLIGHT_NEARER;
+    const WeaponModel *model=flight_model(subtype,pose);
+    if(!model)return 0;
+    const float pixel=p->width/(float)graphicWidth;
+    p->width=model->diameter*pixel;
+    p->height=model->rise*pixel;
+    p->sourceItemMesh=1u;
+    p->sourceItemType=THING_TYPE_WEAPON;
+    p->sourceItemSubtype=(uint8_t)subtype;
+    p->sourceItemFlight=(uint8_t)pose;
+    p->sourceItemMirror=0;
+    p->sourceItemDisplayTilt=0;
+    p->sourceItemNeutralLoss=0;
+    p->sourceItemGreavesFloor=0;
+    return 1;
+}
+
+static unsigned flight_graphic(const DM1ModernItemImport *asset)
+{
+    for(unsigned i=0;i<FLIGHTS;i++)for(unsigned k=0;k<FLIGHT_POSES;k++)
+        if(asset==&flight_models[i][k].asset)return flight_scans[i].graphic;
+    return 0;
 }

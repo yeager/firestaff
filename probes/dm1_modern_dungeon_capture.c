@@ -188,7 +188,12 @@ int main(int argc,char **argv)
              * or r at the end puts it one square to the left or right. */
             const char *thrown=strstr(name,"throw");
             if(thrown){
-                const int thing=(int)strtol(thrown+5,NULL,16)&0xFFFF;
+                int thing=(int)strtol(thrown+5,NULL,16)&0xFFFF;
+                /* "throww27" takes the first weapon of that kind instead. */
+                if(thrown[5]=='w')for(int n=0;n<view.world.things->weaponCount;n++)
+                    if(view.world.things->weapons[n].type==atoi(thrown+6)){
+                        thing=THING_TYPE_WEAPON<<10|n;break;
+                    }
                 const char *mark=strrchr(thrown,'_');
                 struct ProjectileCreateInput_Compat in={0};
                 ahead=mark && mark[1]>='0' && mark[1]<='3'?mark[1]-'0':1;
@@ -200,6 +205,11 @@ int main(int argc,char **argv)
                 in.mapX=x+dx[dir&3]*ahead+dx[(dir+1)&3]*lane;
                 in.mapY=y+dy[dir&3]*ahead+dy[(dir+1)&3]*lane;
                 in.cell=(dir+(ahead==3?3:0))&3;in.direction=dir&3;
+                /* "right", "towards" and "left" turn its course, "aside" its cell. */
+                if(strstr(name,"right"))in.direction=(dir+1)&3;
+                if(strstr(name,"towards"))in.direction=(dir+2)&3;
+                if(strstr(name,"left"))in.direction=(dir+3)&3;
+                if(strstr(name,"aside"))in.cell=(in.cell+1)&3;
                 in.kineticEnergy=100;in.attack=50;in.stepEnergy=5;
                 in.associatedThing=thing;
                 if(!F0212_ORCH_CreateSourceProjectile_Compat(&view.world,&in,&slot))

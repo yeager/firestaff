@@ -66607,7 +66607,8 @@ static int m11_dm1_modern_spell_kind(int graphic)
         case 483: return DM1_EFFECT_MAGIC;
         case 484: return DM1_EFFECT_SLIME;
         case 485: return DM1_EFFECT_POISON;
-        default: return 0;
+        /* Aspects 0 to 2 and 4 to 9 are thrown and shot weapons. */
+        default: return graphic>=454 && graphic<=481?DM1_EFFECT_THING:0;
     }
 }
 
