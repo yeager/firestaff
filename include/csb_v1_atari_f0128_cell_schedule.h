@@ -34,4 +34,11 @@ csb_v1_atari_f0128_static_edges(size_t *count);
 int csb_v1_atari_f0128_square_hides_things(int raw_square, int forward,
                                            int right);
 
+/* A door seen from the front splits F0115 into one pass behind it and one
+ * before it. F0127 never does that on the party's own square: whoever
+ * stands in a doorway sees everything on it, whatever the door. */
+int csb_v1_atari_f0128_square_has_door_passes(int raw_square,
+                                              int party_direction,
+                                              int forward, int right);
+
 #endif

@@ -21,6 +21,31 @@ empty at that moment: the thing flew less far and hit less hard. Found in a
 random round against the Atari ST original.
 Test: `csb_v1_f0328_cursor_throw_pc34_compat`.
 
+## Things and blasts in a doorway on the Atari ST
+
+While the party stood in a doorway and looked through it, the Atari ST
+view left out everything on the party's own square: a thing put down
+there could neither be seen nor picked up, and a fireball that hit the
+party there was not drawn. The view treated the square as a door seen
+from the front. DUNVIEW.C F0127 draws the party's square in one pass
+whatever the door (`csb_v1_atari_f0128_square_has_door_passes`). Amiga
+and FM Towns were right. Found by a random round against the original, in
+which the blast draws two random numbers.
+
+## Creatures made when the dungeon has no free group record
+
+When every group record is in use, a creature generator takes an old group
+away first (DUNGEON.C F0166 and F0165). Firestaff passed over every group
+that carries something and gave up at a square with a sensor behind the
+group, so another group disappeared or none was made. The first group that
+may be discarded is now taken: what it carries stays on its square
+(GROUP.C F0188 with CM1_MODE_DO_NOT_PLAY_SOUND, one random cell each, no
+fixed possessions, no sound), and F0189 removes the group through F0267,
+so the sensors of the square notice it.
+
+`csb_f0165_group_reclaim_original_E` is now part of the test list; its
+case 3 had expected the old behaviour.
+
 ## Black screen beside a sliding door on the Atari ST
 
 The whole Atari ST screen went black while a door that slides sideways was

@@ -11112,8 +11112,9 @@ static int m11_csb_atari_st_draw_scheduled_cell(
         stairs_side = square_type == 3 &&
             (((raw_square >> 3) & 1) == (runtime->party_dir & 1));
 
-        if (square_type == 4 && csb_v1_csbwin_viewport_door_is_facing(
-                (uint8_t)raw_square, runtime->party_dir)) {
+        if (csb_v1_atari_f0128_square_has_door_passes(
+                raw_square, runtime->party_dir, entry->forward,
+                entry->right)) {
             if (pass == M11_CSB_ATARI_F0115_NORMAL ||
                 !entry->door_pass1_order || !entry->door_pass2_order) {
                 return 0;

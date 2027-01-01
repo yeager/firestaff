@@ -26960,10 +26960,6 @@ static uint16_t csb_v1_runtime_discard_launcher_object_f0165_pc34(uint16_t type,
     }
 }
 
-/* F0165/F0189: the bounded C04 reclamation case has no possessions,
- * active sensors or projectiles. Unsupported
- * first candidates must stop the search, since F0189 deletes the first group
- * on the square rather than an arbitrary matching record. */
 /* F0266 ignores a C14 whose owning event is C48. Authenticate the
  * native C14 and active event before treating it as harmless to F0189. */
 static int csb_v1_runtime_f0165_projectile_event_type(
@@ -27039,19 +27035,15 @@ static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *use
                         if (csb_v1_runtime_read_u16(r + 2) & 0x7fu) {
                             /* DUNGEON.C F0165 breaks the chain scan at an
                              * enabled sensor. A later C04 is not a candidate. */
-                            if (candidate == THING_NONE) break;
-                            blocked = 1;
+                            break;
                         }
                     } else if (actual_type == THING_TYPE_GROUP) {
                         if (size < 16) goto invalid;
-                        if (!(csb_v1_runtime_read_u16(r + 14) & 0x0400u) &&
-                            csb_v1_runtime_read_u16(r + 2) == THING_ENDOFLIST &&
-                            candidate == THING_NONE) {
-                            /* F0165 stops on an enabled sensor encountered
-                             * before a candidate. Keep scanning to check the
-                             * complete square for unsupported effects. */
+                        if (!(csb_v1_runtime_read_u16(r + 14) & 0x0400u)) {
                             candidate = thing;
+                            /* F0189 would delete the first group instead. */
                             if (group_seen) blocked = 1;
+                            break;
                         }
                         group_seen = 1;
                     }
@@ -27059,7 +27051,6 @@ static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *use
                 }
                 if (n == 1024) goto invalid;
                 if (candidate == THING_NONE) continue;
-                /* Do not select a later group after an enabled sensor. */
                 if (blocked) goto invalid;
                 /* GROUP.C F0189 removes the ActiveGroup on the party map.
                  * The native mirror must own this exact group and square
@@ -27107,15 +27098,31 @@ static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *use
                     }
                     if (t != THING_ENDOFLIST) goto invalid;
                 }
-                if (!csb_v1_runtime_unlink_square_thing_f0164_pc34(d, candidate, map, x, y))
-                    goto invalid;
-                csb_v1_runtime_delete_group_events_at_square(p, map, x, y);
-                csb_v1_runtime_clear_active_group_state(p, candidate, map, x, y);
                 {
                     uint8_t *r = csb_v1_runtime_mutable_thing_record(d, candidate, NULL, NULL);
+                    struct DM1CreatureInfo_Compat info;
+                    struct RngState_Compat rng;
                     if (!r) goto invalid;
+                    /* F0165 first calls F0188 with CM1_MODE_DO_NOT_PLAY_SOUND:
+                     * what the group carries stays on its square, without the
+                     * creature's fixed possessions and without a thud. */
+                    rng.seed = p->csbwin_random_seed;
+                    if (!csb_v1_runtime_drop_group_slot_possessions(
+                            p, d, r, map, x, y, &rng, -1)) goto invalid;
+                    p->csbwin_random_seed = rng.seed;
+                    memset(r + 6, 0, 8);
+                    if (!csb_v1_runtime_unlink_square_thing_f0164_pc34(
+                            d, candidate, map, x, y)) goto invalid;
+                    /* F0189 removes the group through F0267, so the sensors
+                     * of the square notice that it has gone. */
+                    if (csb_v1_runtime_creature_info(p, r[4], &info) &&
+                        !(info.attributes & CREATURE_ATTR_MASK_LEVITATION))
+                        csb_v1_runtime_process_group_creature_floor_sensors_at(
+                            p, d, candidate, map, x, y, 0);
                     csb_v1_runtime_write_u16(r, THING_NONE);
                 }
+                csb_v1_runtime_clear_active_group_state(p, candidate, map, x, y);
+                csb_v1_runtime_delete_group_events_at_square(p, map, x, y);
                 p->f0165_last_discarded_group_map = (uint8_t)map;
                 return (uint16_t)(candidate & 0x3fffu);
             }

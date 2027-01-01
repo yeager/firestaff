@@ -22303,6 +22303,11 @@ if(BUILD_TESTING)
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
     set_tests_properties(csb_f0267_empty_destination_original_E
         PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_f0165_group_reclaim_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-f0165-group-reclaim
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_f0165_group_reclaim_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
     add_test(NAME csb_self_teleporter_arrival_original_E
         COMMAND test_csb_v1_runtime_tick_accumulator --original-self-teleporter-arrival
         "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")

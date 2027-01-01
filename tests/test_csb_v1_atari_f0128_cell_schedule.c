@@ -57,6 +57,17 @@ int main(void)
     }
     /* F0172: 0xd1 is a closed imaginary wall with a thing list, 0xd5 the
      * same one open. The party can stand inside one. */
+    /* 0x98 is an open door seen from the front looking north or south. */
+    if (!csb_v1_atari_f0128_square_has_door_passes(0x98, 0, 1, 0) ||
+        !csb_v1_atari_f0128_square_has_door_passes(0x98, 2, 0, 1) ||
+        csb_v1_atari_f0128_square_has_door_passes(0x98, 1, 1, 0) ||
+        !csb_v1_atari_f0128_square_has_door_passes(0x80, 1, 1, 0) ||
+        csb_v1_atari_f0128_square_has_door_passes(0x98, 0, 0, 0) ||
+        csb_v1_atari_f0128_square_has_door_passes(0x80, 3, 0, 0) ||
+        csb_v1_atari_f0128_square_has_door_passes(0x28, 0, 1, 0)) {
+        fprintf(stderr, "door passes differ from F0116-F0127\n");
+        return 1;
+    }
     if (!csb_v1_atari_f0128_square_hides_things(0x00, 1, 0) ||
         !csb_v1_atari_f0128_square_hides_things(0xd1, 1, 0) ||
         !csb_v1_atari_f0128_square_hides_things(0xd0, 2, -1) ||

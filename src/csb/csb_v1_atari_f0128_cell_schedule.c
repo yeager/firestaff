@@ -54,3 +54,14 @@ int csb_v1_atari_f0128_square_hides_things(int raw_square, int forward,
     if (type == 0) return 1;
     return type == 6 && !(raw_square & 0x04) && (forward || right);
 }
+
+int csb_v1_atari_f0128_square_has_door_passes(int raw_square,
+                                              int party_direction,
+                                              int forward, int right)
+{
+    /* Bit 3 is set when the door is seen from the front looking north or
+     * south. */
+    if (raw_square < 0 || ((raw_square >> 5) & 7) != 4) return 0;
+    if (!forward && !right) return 0;
+    return ((raw_square >> 3) & 1) != (party_direction & 1);
+}

@@ -354,15 +354,35 @@ probe found no adjacent plain-floor camera for group 0x1081.
 Compare G536 glove orientation and charge appearance in natural encounters
 with Tsugaru.
 
-## CSB F0266 distinct-cell follow-up
+## CSB groups and things in flight against the Atari ST program
 
-Verify natural timing and lethal outcomes. Mixed-square pairs, more than
-two projectiles and other categories remain guarded.
+One general loop now follows MOVE.C F0266 for every group move, whatever
+flies on the two squares (`csb_v1_runtime_f0266_group_projectile_impacts`),
+and F0267 follows teleporters, pits and stairs to the end for groups and
+for what they drop. About 1,200 random rounds from the campaign dungeon were
+played in the original Atari ST program and in Firestaff with the same
+clicks, and the whole dungeon, the events, the champions, the random
+numbers, the picture and the sounds were compared after every tick
+(DONE-csb.md). They cover thrown things, bombs and spells among groups,
+teleporters, pits that open under groups, false walls that close on them,
+doors in every state, falls to other levels and the deaths, drops and
+floor sensors that follow. No difference is open. The former notes about
+single cases of F0225, F0252, F0266 and F0267 are closed by this.
 
-## CSB F0266 same-cell follow-up
+What the rounds do not show:
 
-Verify natural timing and lethal outcomes. Different-cell pairs,
-mixed-square chains and other projectile categories remain guarded.
+- Amiga and FM Towns could not be compared with their own programs, only
+  with the Atari ST edition and the source.
+- Record pools that run out of space are being compared now (F0165).
+  More than 60 things in flight or 50 explosions at once were not tried.
+
+## CSB Modern stairs and floor review
+
+- Review floor and ceiling stability during continuous movement in Tsugaru-matched views, including wide and 4K output. The floor regression currently covers one fixed pose.
+- Compare natural D1L/R front-down stair transitions against Tsugaru.
+  The G119 band tests cover stationary views.
+- Compare natural D1L/R front-up stair transitions and improve the
+  G112 material brightness against Tsugaru.
 
 ## CSB Modern Poison Dart review
 
@@ -371,11 +391,6 @@ Compare G547 during natural combat and flight with Tsugaru.
 ## CSB Modern throwing star review
 
 Compare G548 floor and flight views in natural combat with Tsugaru.
-
-## CSB F0266 multiple-impact follow-up
-
-Verify natural timing and lethal outcomes. Multiple projectiles in one
-square, other destination categories and more complex chains remain guarded.
 
 ## CSB Modern temporal review
 
@@ -406,16 +421,6 @@ during natural palette changes, turns and actor transitions.
 
 Compare G549 floor and flight views in a natural encounter with Tsugaru.
 
-## CSB F0266 source grace follow-up
-
-Verify natural timing and lethal outcomes. Two active C49 impacts and
-other destination projectile categories remain guarded.
-
-## CSB F0266 grace follow-up
-
-Verify natural timing and lethal outcomes. Multiple active impacts and
-other destination projectile categories remain guarded.
-
 ## CSB Modern wooden club review
 
 Compare G542 floor and flight views in a natural encounter with Tsugaru.
@@ -441,11 +446,6 @@ from the original projection to the wide floor. The camera test covers
 a short translation in a controlled corridor.
 Measure the finer material on additional GPUs and scene scales.
 
-## CSB F0266 occupied-cell follow-up
-
-Verify natural noncentered encounters and lethal outcomes. Mixed and
-multiple-projectile chains and other destination categories remain guarded.
-
 ## CSB Modern Rock review
 
 Compare G546 in natural floor and flight encounters against Tsugaru.
@@ -455,23 +455,10 @@ Compare G546 in natural floor and flight encounters against Tsugaru.
 Review large-aperture and fast-motion scenes on physical 4K and 32:9
 displays. Measure sustained frame times with the effects enabled.
 
-## CSB F0266 projectile follow-up
-
-Verify natural timing and lethal outcomes. Mixed and multiple-projectile
-chains, other destination projectile categories and noncentered groups
-remain guarded.
-
 ## CSB Modern Stone Club review
 
 Compare G543 in a natural encounter with Tsugaru, especially the head
 silhouette and the descending haft during flight.
-
-## CSB F0225 projectile impacts
-
-Resolve F0266 projectile impacts during Chaos relocation, including source
-and adjacent destination checks. One owned source C14 is supported.
-Destination and multiple-projectile chains remain guarded. Verify lethal
-outcomes and natural timing.
 
 ## CSB Modern Ra door review
 
@@ -536,14 +523,6 @@ Capture visible D3 stairs and other stair zones, D2 outer
 teleporters, floor ornaments and mixed foreground objects against Tsugaru.
 The D3L2 stair was occluded by a nearer wall. A controlled D1 front stair
 at (19,6,S) now matches the complete viewport.
-
-## CSB empty-party group arrival
-
-Verify naturally reached empty-party arrivals and groups with carried
-possessions or fixed drops against the original. The focused original
-dungeon checks use controlled groups with fixed drops and carried possessions.
-Compare F0165 discard effects on naturally reached sensor-bearing squares
-and verify fixed-drop allocation during combat against original captures.
 
 ## CSB Modern large displays
 
@@ -5088,12 +5067,6 @@ attack material change. Compare front and attack poses, simultaneous
 instances and the red arcs with matched original captures. The focused
 GL check uses controlled geometry and does not establish live parity.
 
-## CSB closed teleporter movement
-
-Compare a naturally reached group moving onto a closed teleporter
-against the original. Creature-scoped open teleporters and mixed destination lists
-remain outside the bounded F0225 path.
-
 ## CSB Modern wide-cell integration
 
 Connect the standalone wide visible packets to GPU submission. Add Thing
@@ -5223,12 +5196,6 @@ Check the halo near screen edges and during temporal blending. The
 G630 centroid test covers interior placements at fixed scales.
 Measure sustained GPU timings at 4K and 32:9.
 
-## CSB F0266 larger projectile chains
-
-Verify natural timing and lethal outcomes for mixed-square kinetic
-triples. Chains above three and other projectile categories remain
-guarded pending separate source-backed tests.
-
 ## CSB G544 and G500 visual review
 
 Review the Crossbow and Speedbow in natural floor and flight poses,
@@ -5245,11 +5212,6 @@ poses against the original aspect.
 Verify the map-1 D3C stair in a pose containing a Rock Pile once the
 standalone probe includes the group overlay. The D3L pose already
 matches the Tsugaru indexed viewport.
-
-## CSB F0266 four-projectile follow-up
-
-Verify natural timing and lethal outcomes for four kinetic projectiles.
-More than two per square and other categories remain guarded.
 
 ## CSB G516 Dagger review
 
@@ -5270,11 +5232,6 @@ Review both crescent silhouettes in natural Axe and Hardcleave encounters.
 Measure per-light wall filtering in natural scenes with several torches,
 including masked doors and grazing penumbrae, on additional GPU drivers.
 
-## CSB F0267 self-target teleporter limits
-
-Off-map and attacking cases remain guarded. Original CSB dungeons have no C01 records for a natural
-encounter comparison.
-
 ## CSB G545 and G515 flight review
 
 Compare the Slayer vanes and Arrow feather strips in natural flight.
@@ -5290,13 +5247,6 @@ The lighting study remains bounded to a 256×128 input PFM.
 
 Inspect the six shared shaft variants during natural throws and in-hand
 presentation.
-
-## CSB F0267 remaining self-target limits
-
-Absolute and relative rotations cover centered active non-attacking
-groups and single full-size noncentered groups on silent and audible
-self-target C01. Other teleporter and group states
-remain guarded and need separate source-backed evidence.
 
 ## CSB G511 sword review
 
@@ -5321,12 +5271,6 @@ substitute for natural-scene visual review.
 ## CSB G520 mace review
 
 Inspect the Mace and Mace of Order in natural throws and close views.
-
-## CSB creature teleporter follow-up
-
-Source-test mixed chains, occupied and cross-map C01 targets and projectile
-interactions before admitting them. Original CSB has no native C01 records
-for natural encounter comparison.
 
 ## CSB Modern normal-map rounding review
 
@@ -5356,11 +5300,6 @@ sustained frame-time or pacing conclusions.
 ## CSB G550 Serpent Staff review
 
 Inspect the serpent eye and coil in natural throws and close views.
-
-## CSB two-hop teleporter follow-up
-
-Verify natural timing and lethal outcomes. Mixed and longer chains and
-cross-map destinations remain guarded.
 
 ## CSB G529 Sceptre of Lyf review
 
@@ -5466,21 +5405,9 @@ and natural throws.
 Investigate the pre-existing broad M11 handoff test crash and failures.
 Verify longer fresh-dungeon routes and natural saves in the emulator.
 
-## CSB adjacent fireball follow-up
-
-Verify lethal bursts and natural combat timing in original-media routes.
-
 ## CSB G517 and G561 key visual review
 
 Review both keys in close views and through natural throws.
-
-## CSB adjacent lightning follow-up
-
-Verify lethal lightning and natural encounter timing.
-
-## CSB adjacent poison bolt follow-up
-
-Verify lethal poison and natural encounter timing.
 
 ## CSB coin visual review
 
@@ -5496,17 +5423,9 @@ in natural scenes on physical displays.
 Complete source-backed slot frames, icons and right-side controls, then
 compare the full candidate panel with Tsugaru captures.
 
-## CSB adjacent poison cloud follow-up
-
-Verify natural cloud timing and lethal effects.
-
 ## CSB G505 waterskin review
 
 Inspect the strap and closure in close views and natural throws.
-
-## CSB attacking teleport follow-up
-
-Verify natural attacking-group teleports and lethal outcomes.
 
 ## CSB flask visual review
 
@@ -5654,29 +5573,6 @@ samples. Check the five grip wraps in natural motion across C14.
 Inspect the six remaining silhouette differences and the bark near the
 knot as the club turns in natural flight across C14.
 
-## CSB F0266 remaining crossings
-
-Owned kinetic pairs now resolve F0216 independently in F0266 scan order.
-A single adjacent fireball, lightning, poison bolt or poison cloud can
-follow owned kinetic impacts on a corridor. A single source explosive can
-also precede an adjacent kinetic or explosive impact. Extend source-backed
-tests to other mixed chains and non-corridor crossings. Destination open
-doors and open or imaginary fake walls now use the same bounded scan.
-Forward and sideways departures from stairs and departures from
-teleporters also scan the source and destination. Destination impacts
-now use the source rear-cell fallback when a leading cell is empty.
-Opening a pit under the party also scans the same source square.
-Opening-square group moves on the party map now handle two owned kinetic
-C14s, one supported spell C14, or a poison bolt/cloud pair. Thrown armour,
-scrolls, ordinary potions and flat containers now use their authenticated
-F0216 source instead of stopping the opening-square scan. Nested containers,
-other unowned projectiles and larger group projectile chains remain open. The F31E/J
-dungeon tests control projectile placement and geometry. Review natural
-encounters and the remaining unowned projectile fallback.
-
-- Review floor and ceiling stability during continuous movement in Tsugaru-matched views, including wide and 4K output. The floor regression currently covers one fixed pose.
-
-
 ## CSB G543 distance review
 
 Compare the 31 remaining outline differences along the head and haft
@@ -5783,12 +5679,6 @@ source statistics after the copy, unlike the intent in the F7090
 comment. Preserve the empty-slot gate until the F31 utility behavior and
 subsequent source ownership are established.
 
-## CSB passable geometry group bumps
-
-Verify F0366 group reactions on naturally opened doors and fake walls
-during play. The F31E/J regression uses controlled group placement and
-passable source-square states.
-
 ## CSB F0319 inventory death follow-up
 
 Verify selected-inventory closure and held controls during a natural
@@ -5843,25 +5733,11 @@ squares. The controlled translation check covers only lateral and
 forward motion. Sustained GPU cost remains unmeasured.
 
 
-## CSB F0165 remaining projectile interactions
-
-Off-map group reclamation preserves an independent C14 on the same
-square. Authenticated C48 grace projectiles are also preserved on the
-party map. C49s in unoccupied F0176 cells and authenticated C05s
-against nonmaterial groups can also be preserved. Damaging occupied-cell
-impacts and natural generator exhaustion remain open.
-
 ## CSB Modern minified masonry motion
 
 Review G097 tint and relief during grazing camera movement and measure
 sustained GPU cost at reduced scene scales. The supersampled source test
 covers one controlled footprint.
-
-## CSB F0252 changing door state
-
-A queued group move can reach a door that closed after planning.
-The bounded solitary-C00 path is verified with original MINI records.
-Review mixed door lists and natural timer ordering.
 
 ## CSB Modern Slime Devil placement
 
@@ -5886,15 +5762,6 @@ Review stair transitions and side views during movement against Tsugaru.
 The centered G120/G118/G116 and side G123/G124/G122 fits do not
 establish the geometry or lighting of the lower level.
 
-## CSB F0267 excluded groups with complex possessions
-
-Up to two flat carried objects and a centered single or up to four
-noncentered screamers' fixed drops on an off-party excluded-group hop
-are covered by controlled F31E/J MINI tests. Other fixed-drop creatures,
-combined fixed and carried drops, longer or nested possessions, exhausted
-pools, occupied destinations and natural theft-to-teleporter timing remain
-unverified.
-
 ## CSB Modern front up stair follow-up
 
 Review the D1 upper opening and D1/D2/D3 rail joints during a natural
@@ -5909,85 +5776,14 @@ side crop remains darker than the source and D3 faces have mixed errors.
 
 Review the occupied front-down stair during a natural level transition.
 Compare the near post taper and rail joints against the F31 view.
-## CSB F0267 remaining fixed drops
-
-Verify other fixed-drop creatures, noncentered or multiple golems,
-and combined fixed and carried possessions on excluded-map hops.
-Natural timing and exhausted-pool reclamation remain unverified.
-
-## CSB F0267 skeleton follow-up
-
-Other skeleton layouts, combined fixed and carried possessions, and
-natural excluded-map timing remain unverified. Exhausted-pool
-reclamation is outside the bounded path.
-
-## CSB F0267 animated armour follow-up
-
-Verify noncentered or multiple C18 groups and combined fixed and carried
-possessions. Natural excluded-map timing and exhausted-pool reclamation
-remain outside the bounded path.
-
 ## CSB Modern occupied side-stair transitions
 
 The D0C side view keeps its floor and ceiling. Verify natural sideways
 entry and exit, including camera interpolation and occlusion near walls.
-## CSB F0267 red dragon follow-up
-
-Verify other C24 layouts and combined fixed and carried possessions.
-Natural excluded-map timing and exhausted-pool reclamation remain
-outside the bounded path.
-
 ## CSB Modern near side-stair edge review
 
 Inspect the near timber during natural lateral movement. Controlled
 D0L/R views do not prove transition timing or occlusion.
-
-## CSB F0267 rock pile follow-up
-
-Other C07 layouts, carried possessions, natural excluded-map timing and
-exhausted-pool reclamation remain outside the bounded path.
-
-## CSB F0267 worm follow-up
-
-Other C15 layouts, carried possessions, natural excluded-map timing and
-exhausted-pool reclamation remain outside the bounded path.
-
-## CSB F0267 pain rat follow-up
-
-Other C04 layouts, carried possessions, natural excluded-map timing and
-exhausted-pool reclamation remain outside the bounded path.
-
-- Compare natural D1L/R front-down stair transitions against Tsugaru.
-  The G119 band tests cover stationary views.
-
-## CSB F0267 pain rat pair follow-up
-
-Larger C04 groups, carried possessions, natural excluded-map timing and
-exhausted-pool reclamation remain outside the bounded path.
-
-## CSB F0267 combined possessions follow-up
-
-Verify other fixed-drop creatures carrying objects, nested or longer
-Slot chains and natural excluded-map timing. Exhausted-pool reclamation
-remains outside the bounded path.
-
-- Compare natural D1L/R front-up stair transitions and improve the
-  G112 material brightness against Tsugaru.
-
-## CSB F0267 animated armour pair follow-up
-
-Other C18 group sizes and carried chains, natural excluded-map timing
-and exhausted-pool reclamation remain outside the bounded path.
-
-## CSB F0267 animated armour quartet follow-up
-
-Other C18 group and carried layouts, natural crossing timing and
-exhausted-pool reclamation remain outside the bounded path.
-
-## CSB F0267 skeleton carried follow-up
-
-Other C12 group and carried layouts, natural crossing timing and
-exhausted-pool reclamation remain outside the bounded path.
 
 ## CSB Modern palette transition performance
 
@@ -5995,11 +5791,6 @@ Measure repeated live torch and creature-palette changes at 4K and 32:9.
 The controlled F31E/J light-row round trip does not measure atlas upload
 latency or natural transition frame pacing.
 
-## CSB F0267 sensor timing
-
-Compare natural levitating and nonlevitating group movement over floor
-sensors with the original runtime. The controlled F31E/J tests cover
-F0276 bypass on both ends of a single linked-group move.
 ## CSB Modern four-view creature review
 
 Complete the provisional four-pose review in

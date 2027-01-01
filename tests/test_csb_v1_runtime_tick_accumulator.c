@@ -30725,7 +30725,7 @@ static int test_original_f0165_group_reclaim(const char *path)
     if ((checksum & 65535u) != 0x62dfu ||
         test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu) return 1;
     /* 0: exhausted/reclaimable, 1: protected, 2: free slot,
-     * 3: carried possession prevents reclamation; 4–6: party-map owner,
+     * 3: a carried possession stays on the group's square; 4–6: party-map owner,
      * absent owner, and protected party vicinity respectively. */
     for (int mode = 0; mode < 17; ++mode) {
         CSB_V1_RuntimeProfile p;
@@ -30733,7 +30733,7 @@ static int test_original_f0165_group_reclaim(const char *path)
         int level = -1, x = -1, y = -1, sensor = -1;
         int gl = -1, gx = -1, gy = -1, group = -1;
         int blocked_group = -1, bx = -1, by = -1, moved_sensor = -1;
-        uint16_t shared_projectile=THING_NONE, associated=0xff80u;
+        uint16_t carried=THING_NONE, shared_projectile=THING_NONE, associated=0xff80u;
         int size, type;
         const uint8_t *r;
         memset(&d, 0, sizeof(d));
@@ -30849,8 +30849,12 @@ static int test_original_f0165_group_reclaim(const char *path)
             test_put_le16(d.raw_data,off+14,test_get_le16(r,14)&~0x60u);
             test_put_le16(d.raw_data,off+6,100);
         }
-        if (mode == 3)
-            test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, 0x2800u);
+        if (mode == 3) {
+            carried = csb_v1_dungeon_f0166_get_unused_thing_pc34(
+                &d, THING_TYPE_JUNK, NULL, NULL);
+            if (carried == THING_NONE) goto fail;
+            test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, carried);
+        }
         r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)sensor, NULL, NULL, &size);
         if (!r || size < 8) goto fail;
         test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2, (9u << 7) | 6u);
@@ -30956,11 +30960,16 @@ static int test_original_f0165_group_reclaim(const char *path)
                 if (type == THING_TYPE_GROUP) generated = 1;
                 t = test_get_le16(r, 0);
             }
-            if (found != (mode == 0 || mode == 4 || mode == 7 || mode == 8 || mode == 10 || mode == 12 || mode == 15) ||
-                generated != (mode == 0 || mode == 2 || mode == 4 || mode == 7 || mode == 8 || mode == 10 || mode == 12 || mode == 15) ||
+            if (found != (mode == 0 || mode == 3 || mode == 4 || mode == 7 || mode == 8 || mode == 10 || mode == 12 || mode == 15) ||
+                generated != (mode == 0 || mode == 2 || mode == 3 || mode == 4 || mode == 7 || mode == 8 || mode == 10 || mode == 12 || mode == 15) ||
                 (csb_v1_dungeon_get_first_thing(&d, gl, gx, gy) == group) !=
-                    (mode != 0 && mode != 4 && mode != 7 && mode != 8 && mode != 10 && mode != 12 && mode != 15))
+                    (mode != 0 && mode != 3 && mode != 4 && mode != 7 && mode != 8 && mode != 10 && mode != 12 && mode != 15))
                 goto fail_profile;
+            /* GROUP.C F0188 leaves what the group carried on its square. */
+            if (mode == 3) {
+                t = csb_v1_dungeon_get_first_thing(&d, gl, gx, gy);
+                if (t < 0 || (t & 0x3fff) != carried) goto fail_profile;
+            }
             if (mode == 8 && (csb_v1_dungeon_get_first_thing(&d,gl,gx,gy)!=shared_projectile ||
                 p.projectiles.count!=1 ||
                 count_queued_event_type(&p,DM1_EVENT_MOVE_PROJECTILE)!=1)) goto fail_profile;
