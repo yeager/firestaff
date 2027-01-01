@@ -142,6 +142,12 @@ its square is, and depth only decides what hides what.
   functions of the direction in the map (`yaw`), so a turn shows the right part
   and a wide view has no mirror images. `gather_clouds` lets the clouds of bad
   weather (0x67 to 0x69) gather in about a second instead of in one tick.
+- The void (map 38, `scene->hollow`) has no stone. `dm2_modern_void_gl.inc` marches
+  through heaps of cloud on the squares where DM2 draws floor thing 10/40
+  (`scene->land`) and hangs strands of dust from their edges. The green gate
+  10/60 is a function in `dm2_modern_outland_gl.inc`: lightning around crags that
+  stand at their own distances. The glow around the great gate (10/36) is still
+  the picture, behind the built gate 15/70.
 - The reactor's ring (10/66) has running lightning, effect 22, and the gate that
   it opens (10/65) whirls with effect 8.
 - Fire bowls, wall torches and spells in flight light the stone and the bodies

@@ -110,7 +110,7 @@ static struct {
     int unavailable;
     Dm2Gl gl;
     GLuint stone, stoneProgram, spriteProgram, meshProgram, vao, vbo, meshVbo;
-    GLuint craftVbo, rainProgram, rainVao, shadeProgram;
+    GLuint craftVbo, rainProgram, rainVao, shadeProgram, voidProgram;
     GLuint skins[DM2_BODY_FILES][2];
     uint32_t skin_used[DM2_BODY_FILES], skin_clock;
     GLuint itemSkins[DM2_ITEM_FILES][2];
@@ -442,6 +442,8 @@ static const char s_shadeFragment[] =
     " color=vec4(0,0,0,1.0-pow(1.0-0.50*a,1.0/2.2));}\n";
 
 #include "dm2_modern_sky_gl.inc"
+#include "dm2_modern_outland_gl.inc"
+#include "dm2_modern_void_gl.inc"
 
 static const char s_spriteVertex[] =
     "#version 330 core\n"
@@ -579,7 +581,8 @@ static const char s_spriteFragment[] =
     "  float core=smoothstep(0.028,0.008,d),halo=exp(-13.0*d)*0.6;c+=mix(puffTone.rgb,vec3(0.85,1.0,0.95),0.45*core)*(core+halo);a=max(a,core+halo);}\n"
     " a*=smoothstep(0.0,0.04,min(x,1.0-x));return vec4(min(c,vec3(1.3)),min(a,1.0)*puffTone.a);}\n"
     DM2_SKY_GLSL
-    "vec4 special(){if(effect>16)return effect==17?heavens():effect==18?horizon():effect==19?battlement():effect==20?castle():effect==21?bolt():ring();\n"
+    DM2_OUTLAND_GLSL
+    "vec4 special(){if(effect>16)return effect==17?heavens():effect==18?horizon():effect==19?battlement():effect==20?castle():effect==21?bolt():effect==22?ring():outland();\n"
     " if(effect==1)return flames();if(effect==12)return puff();if(effect==16)return sparks();if(effect>12)return veil();\n"
     " if(effect==4)return ball(vec3(0.62,0.07,0.01),vec3(1.0,0.42,0.05),vec3(1.0,0.95,0.70));\n"
     " if(effect==5)return ball(vec3(0.03,0.12,0.55),vec3(0.10,0.55,1.0),vec3(0.88,1.0,1.0));\n"
@@ -823,10 +826,11 @@ static int open_context(void)
     g->GenBuffers(1, &s_dm2gl.meshVbo);
     s_dm2gl.rainProgram = link_program(g, s_rainVertex, s_rainFragment);
     s_dm2gl.shadeProgram = link_program(g, s_shadeVertex, s_shadeFragment);
+    s_dm2gl.voidProgram = link_program(g, s_voidVertex, s_voidFragment);
     g->GenVertexArrays(1, &s_dm2gl.rainVao);
     g->GenBuffers(1, &s_dm2gl.craftVbo);
     return s_dm2gl.stoneProgram && s_dm2gl.spriteProgram && s_dm2gl.meshProgram &&
-        s_dm2gl.rainProgram && s_dm2gl.shadeProgram;
+        s_dm2gl.rainProgram && s_dm2gl.shadeProgram && s_dm2gl.voidProgram;
 }
 
 static void free_crafts(void);
@@ -1609,7 +1613,7 @@ static int geometry_changed(const DM2_ModernScene *scene)
     now.y = scene->party_y;
     now.direction = scene->direction;
     now.style = scene->style;
-    now.sky = scene->sky;
+    now.sky = scene->sky | scene->hollow << 1;
     now.niche_count = scene->niche_count;
     memcpy(now.niches, scene->niches, sizeof(now.niches));
     now.fixture_count = scene->fixture_count;
@@ -1739,7 +1743,7 @@ static int build_geometry(const DM2_ModernScene *scene)
             float hatch[4];
             const float nearEnd = (float)!joins(scene, row, column, 2);
             const float farEnd = (float)!joins(scene, row, column, 0);
-            if (!is_open(scene, row, column) || !seen[row][column] ||
+            if (scene->hollow || !is_open(scene, row, column) || !seen[row][column] ||
                 !in_view(scene, x + 0.5f, z + 0.5f)) continue;
             if (scene->cells[row][column] & DM2_SCENE_STAIRS) {
                 add_stairs(&frame, x + 0.5f, z + 0.5f,
@@ -1779,6 +1783,9 @@ static int build_geometry(const DM2_ModernScene *scene)
         }
     for (int i = 0; i < scene->fixture_count; ++i)
         if (!is_brush(&scene->fixtures[i])) add_fixture(&frame, &scene->fixtures[i]);
+    /* No geometry at all means a failure, so the void has a square behind the eye. */
+    if (scene->hollow)
+        add_face(&frame, &(Dm2Face){ {0, ground, -4}, {1,0,0}, {0,0,1}, {0,1,0}, {0, 0, 0, 0}, 1 });
     return s_dm2gl.failed ? 0 : s_dm2gl.count;
 }
 
@@ -2089,6 +2096,39 @@ static void draw_shades(const DM2_ModernScene *scene, const float lens[4],
     g->BindVertexArray(s_dm2gl.vao);
 }
 
+/* The ground of the last level. */
+static void draw_void(const DM2_ModernScene *scene, const float lens[4],
+                      const float frame[4])
+{
+    const Dm2Gl *g = &s_dm2gl.gl;
+    const GLuint program = s_dm2gl.voidProgram;
+    float right[2], ahead[2];
+    GLint land[8];
+    SDL_COMPILE_TIME_ASSERT(land, DM2_SCENE_ROWS == 8);
+    for (int i = 0; i < 8; ++i) land[i] = (GLint)scene->land[i];
+    world_axes(scene->direction, right, ahead);
+    g->UseProgram(program);
+    g->BindVertexArray(s_dm2gl.rainVao);
+    g->Uniform4fv(uniform(program, "lens"), 1, lens);
+    g->Uniform4fv(uniform(program, "frame"), 1, frame);
+    g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
+    g->Uniform1f(uniform(program, "ground"), -DM2_SCENE_GROUND);
+    g->Uniform1f(uniform(program, "seconds"), fmodf(scene->seconds, 900.0f));
+    g->Uniform4fv(uniform(program, "axes"), 1, (const float[4]){
+        right[0], right[1], ahead[0], ahead[1] });
+    g->Uniform2f(uniform(program, "party"), (float)(scene->party_x & 63),
+                 (float)(scene->party_y & 63));
+    g->Uniform1iv(uniform(program, "land"), 8, land);
+    g->Uniform1f(uniform(program, "frameTall"), (float)scene->height);
+    set_camera(program, scene);
+    g->Enable(GL_BLEND);
+    g->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    /* Pictures farther on, such as the land in a gate, stay behind it. */
+    g->DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    g->Disable(GL_BLEND);
+    g->BindVertexArray(s_dm2gl.vao);
+}
+
 static void draw_rain(const DM2_ModernScene *scene, const float lens[4],
                       const float frame[4])
 {
@@ -2210,7 +2250,7 @@ static uint64_t still_key(const DM2_ModernScene *scene)
 #define DM2_MIX(field) hash = mix(hash, &scene->field, sizeof(scene->field))
     DM2_MIX(width); DM2_MIX(height); DM2_MIX(frame); DM2_MIX(reach);
     DM2_MIX(party_x); DM2_MIX(party_y); DM2_MIX(direction); DM2_MIX(cells);
-    DM2_MIX(style); DM2_MIX(sky); DM2_MIX(day); DM2_MIX(light);
+    DM2_MIX(style); DM2_MIX(sky); DM2_MIX(hollow); DM2_MIX(day); DM2_MIX(light);
     DM2_MIX(wall); DM2_MIX(floor); DM2_MIX(ceiling);
     DM2_MIX(fog); DM2_MIX(mist); DM2_MIX(mist_shown); DM2_MIX(camera);
     DM2_MIX(blob_count); DM2_MIX(lamp_count);
@@ -2319,6 +2359,7 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
             }
         }
         if (key) s_dm2gl.still.seen = key;
+        if (scene->hollow) draw_void(scene, lens, frame);
         draw_shades(scene, lens, frame);
         if (!part) crafted = place_crafts(scene);
         if (crafted) draw_stone(scene, lens, frame, s_dm2gl.craftVbo, s_crafts.moved, crafted, !part);

@@ -806,12 +806,27 @@ static int add_floor_thing(DM2_ModernScene *scene, const DM2_ModernPicture *p, D
     const int known = p->category == 10 ? floor_thing(p->type) : 0;
     DM2_ModernFixture *f;
     if (p->category != 10) return 0;
+    if (p->type == 40) {
+        /* The clouds that carry the party through the void (map 38). */
+        const int row = p->forward + DM2_SCENE_BEHIND, column = p->side + DM2_SCENE_ASIDE;
+        if (row >= 0 && row < DM2_SCENE_ROWS && column >= 0 && column < DM2_SCENE_COLUMNS)
+            scene->land[row] |= 1u << column;
+        return 1;
+    }
+    /* On the square of the last gate only a speck is left of it. */
+    if (p->type == 60 && p->forward <= 0 && !p->side) return 1;
     /* These belong to the reactor (15/41) and the cauldron (15/26). */
     if (p->type == 66 || p->type == 10 || known == 3) return 1;
     if (p->type == 34) {
         /* The great gate (15/70). What it opens to stays a picture. */
         quad->z = (float)p->forward + 0.05f;
         return p->field < 200;
+    }
+    if (p->type == 36) {
+        /* The same gate from the void, with the glow around it behind it. */
+        if (p->forward <= 0) return 1;
+        quad->z = (float)p->forward + (p->field < 200 ? 0.10f : 0.11f);
+        return 0;
     }
     if (p->field >= 200) {
         /* Small ones are only the place of a door that stays open. */
@@ -2098,6 +2113,15 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             quad.effect = 8;
             quad.relight = 1.0f;
         }
+        if (p->category == 10 && p->type == 60) {
+            /* The last gate. The function draws its glow wider than the picture. */
+            quad.effect = 23;
+            quad.relight = 1.0f;
+            quad.x -= 0.125f * quad.w;
+            quad.y -= 0.125f * quad.h;
+            quad.w *= 1.25f;
+            quad.h *= 1.25f;
+        }
         /* Doors and their posts are solid. A small picture is the button. */
         quad.thick = p->kind == DM2_MODERN_DOOR &&
             (float)(p->w > p->h ? p->w : p->h) * (quad.z + DM2_SCENE_EYE) > 60.0f ? 0.055f
@@ -2262,7 +2286,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     scene->slant = list->rain_turn == 3 ? 1.0f : list->rain_turn == 1 ? -1.0f : 0.0f;
     /* Wet stone and a low sky. */
     scene->day *= 1.0f - 0.07f * (float)scene->rain;
-    s_moving = s_milliseconds != 0 && (scene->body_count > 0 || scene->rain || s_doorsMove);
+    s_moving = s_milliseconds != 0 && (scene->body_count > 0 || scene->rain || hollow || s_doorsMove);
     for (int i = 0; s_milliseconds && i < scene->quad_count; ++i)
         s_moving |= scene->quads[i].effect;
     qsort(scene->quads, (size_t)scene->quad_count, sizeof(scene->quads[0]), compare_quads);
@@ -2304,6 +2328,19 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
         memset(scene->fog, 0, sizeof(scene->fog));
         memset(scene->cells, DM2_SCENE_OPEN, sizeof(scene->cells));
         scene->light = 0.55f;
+        scene->hollow = 1;
+        for (int i = 0; i < scene->fixture_count; ++i) {
+            /* The great gate (15/70) shows its front on both sides here, and
+             * clouds run on to its foot. */
+            DM2_ModernFixture *f = &scene->fixtures[i];
+            const int row = (int)lroundf(f->z) + DM2_SCENE_BEHIND;
+            const int column = (int)lroundf(f->x) + DM2_SCENE_ASIDE;
+            if (f->type != 70 || f->wall) continue;
+            if (!((f->heading ^ scene->direction) & 1)) f->heading = (scene->direction + 2) & 3;
+            if (row < 0 || row >= DM2_SCENE_ROWS || column < 0 || column >= DM2_SCENE_COLUMNS) continue;
+            if (row == DM2_SCENE_BEHIND && column == DM2_SCENE_ASIDE) scene->land[row] &= ~(1u << column);
+            else scene->land[row] |= 1u << column;
+        }
     }
     if (scene->sky) {
         /* The ground picture carries the hour. The torch adds to it. */

@@ -74,7 +74,8 @@ typedef struct DM2_ModernQuad {
                              between two hands; far away 17 clouds, 18 the
                              edge of the forest or the castle wall, 19 a tower,
                              20 the castle and 21 a bolt of lightning; 22 the
-                             lightning in the ring of the reactor */
+                             lightning in the ring of the reactor and 23 the
+                             green gate at the end of the void */
     float tone[4];        /* 12 to 16: its color and how dense it is. 17 to 20:
                              its mean color, and 0 in the forest, 1 at the
                              castle, 2 at the graves. 21: which bolt */
@@ -151,6 +152,8 @@ typedef struct DM2_ModernScene {
     DM2_ModernBody bodies[DM2_SCENE_BODY_MAX];
     int body_count;
     int style;            /* 0 masonry, 1 cave, 2 grass and hedges */
+    int hollow;           /* the last level: no stone, only glowing clouds */
+    uint32_t land[DM2_SCENE_ROWS]; /* its squares with clouds, a bit a column */
     int sky;              /* open air: no ceiling */
     float top;            /* height of the wall tops, up to the roof */
     float day;            /* light of the sky, 1 at noon */

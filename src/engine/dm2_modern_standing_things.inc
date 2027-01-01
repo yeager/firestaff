@@ -445,7 +445,8 @@ static void stand_portal(const DM2_ModernFixture *f)
 {
     static const Dm2Paint red = { {0.13f, 0.01f, 0.005f}, 2 };
     static const Dm2Paint line = { {0.38f, 0.05f, 0.01f}, 2 };
-    static const Dm2Paint gold = { {1.0f, 0.75f, 0.04f}, 2 };
+    static const Dm2Paint gold = { {1.0f, 0.62f, 0.03f}, 2 };
+    static const Dm2Paint dull = { {0.13f, 0.12f, 0.095f}, 1 };
     /* The shutter goes up in steps of its rows. */
     const int rows = 5 - (int)(5 * f->out + 0.5f);
     if (rows > 0) stand_box(f, 73, 27, -3, 151, 27 + 12.8f * (float)rows, 1, 3, &red);
@@ -457,9 +458,9 @@ static void stand_portal(const DM2_ModernFixture *f)
                          &line);
         }
     for (int i = 0; rows && i < 4; ++i)
-        wall_bar(f, 73 + 26 * (float)i, 26, 2, 73 + 26 * (float)i, 28 + 12.8f * (float)rows, 2, 1.7f, 1.7f, 3, &s_paintPlate);
+        wall_bar(f, 73 + 26 * (float)i, 26, 2, 73 + 26 * (float)i, 28 + 12.8f * (float)rows, 2, 1.7f, 1.7f, 3, &dull);
     for (int i = 0; i <= rows; ++i)
-        wall_bar(f, 73, 27 + 12.8f * (float)i, 2, 151, 27 + 12.8f * (float)i, 2, 1.7f, 1.7f, 3, &s_paintPlate);
+        wall_bar(f, 73, 27 + 12.8f * (float)i, 2, 151, 27 + 12.8f * (float)i, 2, 1.7f, 1.7f, 3, &dull);
     for (int side = 0; side < 2; ++side) {
         const float s = side ? 1.0f : -1.0f;
         const float hose[6][4] = { {112 + 45 * s, 24, 3, 3.2f}, {112 + 54 * s, 24, 3, 3.2f},
@@ -467,7 +468,7 @@ static void stand_portal(const DM2_ModernFixture *f)
             {112 + 46 * s, 97, 6, 3.2f} };
         const float glow[5][4] = { {112 + 43 * s, 34, 2, 1.0f}, {112 + 51 * s, 56, 2, 1.8f}, {112 + 45 * s, 70, 2, 1.0f},
             {112 + 45 * s, 74, 3, 1.4f}, {112 + 34 * s, 90, 4, 1.0f} };
-        stand_box(f, 112 + 60 * s - 4, 18, -9, 112 + 60 * s + 4, 103, 7, 3, &s_paintPlate);
+        stand_box(f, 112 + 60 * s - 4, 18, -9, 112 + 60 * s + 4, 103, 7, 3, &dull);
         stand_box(f, 112 + 48 * s - 7, 20, -8, 112 + 48 * s + 7, 103, -2, 3, &s_paintBlack);
         wall_limb(f, hose, 6, &s_paintSteel);
         wall_limb(f, glow, 5, &gold);
@@ -478,8 +479,8 @@ static void stand_portal(const DM2_ModernFixture *f)
         wall_bar(f, 112 + 36 * s, 101, 10, 112 + 54 * s, 103, 13, 1.6f, 1.2f, 3, &gold);
     }
     wall_bar(f, 112, 93, 5, 112, 80, 3, 1.6f, 0.2f, 3, &gold);
-    stand_box(f, 66, 17, -8, 158, 24, 3, 3, &s_paintPlate);
-    stand_box(f, 66, 93, -8, 158, 103, 8, 3, &s_paintPlate);
+    stand_box(f, 66, 17, -8, 158, 24, 3, 3, &dull);
+    stand_box(f, 66, 93, -8, 158, 103, 8, 3, &dull);
 }
 
 /* The pump: a boxer of two flywheels that drives a bellows. */
