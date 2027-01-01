@@ -43,9 +43,9 @@ and `src/engine/m11_theron_campaign.inc`.
    and (5,1) because it reads outside the level above; that is not copied.
    An empty hand takes a thing out of an alcove wherever the alcove is clicked;
    the original wants the click on the thing itself.
-   Six kinds of monsters were measured against the original, tick by tick
-   (see DONE-theron.md). Those that cast spells, steal or pass through walls
-   were read only, as was what lightning and thrown things do when they hit.
+   All fifteen kinds of monsters, and what spells and thrown things do to them,
+   and when their sounds start, were measured against the original, tick by tick
+   (see DONE-theron.md).
 5. The instruction-by-instruction machine remains available behind
    `FIRESTAFF_THERON_MACHINE=1` for diagnostic replay. Its strict replay
    frontiers do not establish full interactive parity. An ordinary start never

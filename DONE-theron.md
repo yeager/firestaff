@@ -69,6 +69,28 @@ within the spread of the dice. That showed and fixed these:
   of health, stamina, wisdom and mana. The least luck is 10. The Sceptre of Lyf
   does not help with healing, and sharp blows find 64 more armour.
 
+The other nine kinds (types 2, 4, 6, 8, 12, 13, 14, 16 and 24) were measured the
+same way afterwards and agree without any change: thieves, rats, screamers,
+ghosts, skeletons, flying serpents, the spell caster, groups of four and the
+dragon. Their steps, the time between blows, the spells they choose and the harm
+done are alike. What differs comes from the original's weak dice, where one throw
+hints at the next: its thieves run off a little sooner, and its spell caster
+throws fewer fireballs and more lightning at a party next to it. Firestaff's dice
+are fair, and that is not copied.
+
+Then missiles were made by the original's own routine (0x8033) and by
+`F0212_ORCH_CreateSourceProjectile_Compat`, with the same strength, and the
+monster's health was followed: fireball, lightning, slime, poison bolt, poison
+cloud, harm non-material, dagger, arrow, rock and throwing star, against seven of
+the kinds, alone and four together, 8 to 40 times each. The tick of the hit, the
+harm, the loss of strength on the way and who is not hurt at all (ghosts by
+anything but harm non-material, the dragon by a poison bolt) agree. These were
+placed by the test, not thrown by a player.
+
+The sounds of the same fights were written down as well. Steps, blows, cries,
+spells and explosions start in the same order and the same number of ticks apart
+in both programs, for a skeleton, the spell caster and the dragon.
+
 `theron_v1_m11_jp_fresh_start`, `theron_v1_m11_jp_empty_bram` and
 `theron_v1_m11_real_bram_continue` expected the pages of the retired machine and
 are gone. New games are played by `theron_dm1_playthrough_*`; the new
