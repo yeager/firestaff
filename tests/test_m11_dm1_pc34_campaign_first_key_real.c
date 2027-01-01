@@ -6007,6 +6007,8 @@ int main(void)
         return verified ? 0 : 1;
     }
     puts("PASS natural PC34 campaign through original map3 prisoners and native map4 arrival");
+    /* Sleep first: waking at a fixed tick would undo the wait of a retry. */
+    if (dm1retry_active()) (void)dm1_rest_while_safe(&state, 4);
     (void)dm1retry_checkpoint(&state, "map4 riddle items", 6, 7);
     REQUIRE(dm1_pc34_map4_riddle_items_route_real(&state, frame), "natural map4 riddle prerequisites and native map5 arrival");
     (void)dm1retry_checkpoint(&state, "map5 riddle room", 6, 7);

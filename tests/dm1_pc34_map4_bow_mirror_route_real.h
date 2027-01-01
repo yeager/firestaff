@@ -25,10 +25,7 @@ static int dm1m4_eat_native_round_at_bow_waypoint(M11_GameViewState *s,unsigned 
       s->world.things->junks[THING_GET_INDEX(t)].type==34&&
       dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+THING_GET_INDEX(t)*4+2)==34&&
       dm1cavern_owners(s,t)==1)rounds[roundCount++]=t;
-  if(!roundCount){ /* No Worm died here: the meal is only a bonus. */
-   if(!eaten)return 1;
-   break;
-  }
+  if(!roundCount)break; /* No Worm died here: the meal is only a bonus. */
   int food=s->world.party.champions[1].food;
   uint32_t tick=s->world.gameTick;
   uint64_t cursor=s->world.dm1RuntimeEventSequence;
@@ -47,7 +44,7 @@ static int dm1m4_eat_native_round_at_bow_waypoint(M11_GameViewState *s,unsigned 
   fprintf(stderr,"Map4 normal native Worm Round dose%d fed IAIDO Thing%04x food%d->%d T%u->%u\n",
    eaten,round,food,s->world.party.champions[1].food,tick,s->world.gameTick);
  }
- return eaten>0;
+ return 1; /* With a Worm close by there is no time to eat. */
 }
 /* dm1m3_walk_one reports a source-observed blocked move as progress so
  * encounter callers can react to a newly arriving live group. A fixed route
