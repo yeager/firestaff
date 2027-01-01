@@ -1230,10 +1230,10 @@ static int dm2_v1_boot_revive_hero(
     hero.b_28 = (int8_t)party_direction;
     memcpy(hero.name1, source->name1, sizeof(hero.name1));
     memcpy(hero.name2, source->name2, sizeof(hero.name2));
-    hero.curHP = hero.maxHP = (int16_t)(source->hit_points_base * 10u);
+    hero.curHP = hero.maxHP = (int16_t)(source->hit_points_base);
     hero.curStamina = hero.maxStamina =
-        (int16_t)(source->stamina_base * 10u);
-    hero.curMP = hero.maxMP = (int16_t)(source->mana_base * 10u);
+        (int16_t)(source->stamina_base);
+    hero.curMP = hero.maxMP = (int16_t)(source->mana_base);
     for (i = 0; i < DM2_NUM_ABILITIES; ++i) {
         /* DOS SKW_REVIVE_PLAYER, SPX v4 REVIVE_PLAYER and SPX v5
          * DM2_REVIVE_PLAYER all clamp the seven source abilities to 30. */
@@ -1251,7 +1251,8 @@ static int dm2_v1_boot_revive_hero(
         if (level > 25u) return 0;
         hero.skill[group][skill] = level == 0u ? 0 :
             (int32_t)((uint32_t)0x40u << level);
-        hero.skill[0][skill] += hero.skill[group][skill];
+        /* skhero.cpp:1036-1046: each class adds up its own four skills. */
+        hero.skill[0][group - 1] += hero.skill[group][skill];
     }
     for (i = 0; i < DM2_NUM_ITEMS; ++i) hero.item[i] = -1;
     hero.food = 1500;

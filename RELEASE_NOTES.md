@@ -32,6 +32,8 @@
 - The party in Dungeon Master II walks at the original pace. It used to walk twice as fast. A heavily loaded party is slower, and a key pressed a moment too early is kept.
 - The Spell Reflector spell in Dungeon Master II works on an empty square.
 - In Dungeon Master II, creatures strike the square they aimed at, so stepping aside saves you, and they can hit doors and each other. Traps, item teleporters, summoners and shop pictures on side walls behave as in the original.
+- Champions you take out of their cells in Dungeon Master II have the health, stamina and mana of the original. They had ten times as much, so a new game was far too easy. Champions in games you have already saved keep what they have.
+- Explosions light up the Hall of Champions in Dungeon Master II, things thrown down a staircase land below it, and three weapons show their missing third command.
 - Nimble champions in Dungeon Master II dodge blows, as in the original. They were always hit, so every fight was too hard.
 - Weapons in Dungeon Master II hit as hard as in the original, darkness makes blows miss, and creatures turn round when struck. They were too weak.
 - The final fight of Dungeon Master II follows the original, and you can keep moving until the final film.

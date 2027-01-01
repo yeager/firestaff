@@ -334,8 +334,9 @@ static int dm2_runtime_click_wall(DM2_V1_RuntimeState *rt,
                 break;
             case 0x7e:
                 if (!once || ((game->party_dir + 2) & 3) != side) break;
-                if (dm2_runtime_select_champion(rt, dungeon, game, data))
-                    return 1;
+                /* c_events.cpp:3637-3652: the cell sends its message whether
+                 * or not somebody steps out. */
+                (void)dm2_runtime_select_champion(rt, dungeon, game, data);
                 stop = 1;
                 idle = 0;
                 break;

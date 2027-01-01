@@ -107,6 +107,16 @@ static void build_pools(DM2_V1_RecordPoolSet *set)
         wr16(set->pools[4].bytes + i * 16 + 8, (int16_t)0xffff);
     }
 
+    /* One order, carried by record 1. */
+    set->pools[14].record_size = 8;
+    set->pools[14].record_count = 1;
+    set->pools[14].source_base = 0;
+    set->pools[14].bytes = calloc(1, 8);
+    wr16(set->pools[14].bytes, DM2_V1_RECORD_HANDLE_END);
+    set->pools[14].bytes[6] = 0x81;
+    wr16(set->pools[4].bytes + 2, DM2_V1_RECORD_HANDLE_END);
+    wr16(set->pools[4].bytes + 16 + 2, (int16_t)(14 << 10));
+
     set->valid = 1;
 }
 
@@ -273,7 +283,11 @@ int main(void)
               move.ai_flags_known == 1 &&
               move.gate_taken == 1 &&
               move.alloc_performed == 1 &&
-              move.minion_door_unbound == 1 &&
+              /* c_moverec.cpp:312-353: its order notes x 0, y 1, map 0 and
+               * forgets the door. */
+              move.minion_orders_marked == 1 &&
+              rd16(set.pools[14].bytes + 4) == (1u << 5) &&
+              set.pools[14].bytes[6] == 0x80 &&
               record1[5] != 0xffu,
           "bit0-clear creature without a slot activates through the moverec gate");
 

@@ -337,8 +337,7 @@ static void dm2_runtime_try_light_mode8(DM2_V1_RuntimeState *rt, int px, int py)
 static void dm2_runtime_recompute_light(DM2_V1_RuntimeState *rt)
 {
     const DM2_V1_GameState *game = (const DM2_V1_GameState *)rt->boot->dm2_state;
-    if (!game || !rt->c_light_map_descriptor.valid ||
-        !rt->c_light_map_descriptor.dynamic_light) return;
+    if (!game || !rt->c_light_map_descriptor.valid) return;
     dm2_runtime_try_light_mode8(rt, game->party_x, game->party_y);
     (void)dm2_runtime_recalc_dynamic_light(rt, rt->gdat_scene_rain, rt->gdat_scene_highest_light_level);
 }

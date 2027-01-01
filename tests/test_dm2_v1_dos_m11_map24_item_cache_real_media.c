@@ -345,7 +345,7 @@ int main(void)
         dm2_v1_runtime_get_active_champion_index() != 0 ||
         dm2_v1_runtime_get_active_hand() != 0 ||
         !dm2_v1_runtime_get_source_hero_state(0, &hero_before) ||
-        hero_before.cur_hp != 830 || hero_before.max_hp != 830)
+        hero_before.cur_hp != 83 || hero_before.max_hp != 83)
         goto fail;
     for (int hero = 0; hero < 4; ++hero)
         for (int hand = 0; hand < 2; ++hand)
@@ -379,7 +379,7 @@ int main(void)
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
         /* A potion stops at full health (c_hero.cpp:3319-3331). */
-        hero_after.cur_hp != 830 || hero_after.max_hp != 830 ||
+        hero_after.cur_hp != 83 || hero_after.max_hp != 83 ||
         hero_after.cur_mp != hero_before.cur_mp ||
         hero_after.cur_stamina != hero_before.cur_stamina ||
         hero_after.first_item != hero_before.first_item ||

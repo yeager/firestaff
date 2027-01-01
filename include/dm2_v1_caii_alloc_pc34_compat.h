@@ -836,8 +836,9 @@ typedef struct {
   int gate_taken;            /* flags bit0 CLEAR (c_moverec.cpp:982-984) */
   int alloc_performed;       /* bound DM2_ALLOC_CAII_TO_CREATURE ran */
   int alloc_failed;          /* the bound allocator failed closed */
-  int minion_door_unbound;   /* DM2_SET_MINION_RECENT_OPEN_DOOR_LOCATION
-                                (c_moverec.cpp:964) stays host-owned */
+  int minion_orders_marked;  /* DB14 orders that got the new place from
+                                DM2_SET_MINION_RECENT_OPEN_DOOR_LOCATION
+                                (c_moverec.cpp:312-353, 964) */
   char source_evidence[512];
 } DM2_V1_CaiiMoverecActivationReceipt;
 
@@ -846,8 +847,8 @@ typedef struct {
  * (skproject/SKULLWIN/c_moverec.cpp:960-985), the MOVE_RECORD_TO path
  * that fires when a creature record lands on its destination cell.
  * Bound in source order:
- *   - DM2_SET_MINION_RECENT_OPEN_DOOR_LOCATION (c_moverec.cpp:964) stays
- *     host-owned — receipted minion_door_unbound;
+ *   - DM2_SET_MINION_RECENT_OPEN_DOOR_LOCATION (c_moverec.cpp:964) writes
+ *     the new place into every DB14 order carried;
  *   - record byte@5 != 0xff: the slot timer word (word@2) holds the
  *     pending think timer; when it is not -1 the source updates the
  *     timerarray slot IN PLACE — setxyA(x, y) + setmticks(map,

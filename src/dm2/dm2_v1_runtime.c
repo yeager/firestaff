@@ -3443,8 +3443,10 @@ static void dm2_runtime_refresh_gdat_scene_control(DM2_V1_RuntimeState *rt)
     rt->gdat_scene_highest_light_level =
         rt->gdat_scene_material_plan.highest_light_level;
     rt->gdat_ambient_darkness = rt->gdat_scene_material_plan.ambient_darkness;
-    if (rt->c_light_map_descriptor.dynamic_light) {
-        /* CHECK_RECOMPUTE_LIGHT completes its mode-8 and mode-7 walks before
+    {
+        /* A map with fixed light walks too: flashes brighten it
+         * (c_light.cpp:188-196).
+         * CHECK_RECOMPUTE_LIGHT completes its mode-8 and mode-7 walks before
          * RECALC_LIGHT_LEVEL reads their accumulators. The map descriptor
          * and GDAT controls above must be ready before starting those walks. */
         if (rt->source_party_valid && rt->boot->dm2_state) {
@@ -14306,6 +14308,9 @@ static void dm2_runtime_party_tile_opened(DM2_V1_RuntimeState *rt,
     }
 }
 
+static int dm2_runtime_stair_direction(DM2_V1_DungeonData *dungeon, int map,
+                                       int x, int y);
+
 /* Record half of the same routine: where does `record` end up when it stands
  * on (map,x,y)?  Returns 1 when it moves.  *rotation / *absolute describe the
  * last teleporter's turn, *sound its noise bit. */
@@ -14388,6 +14393,28 @@ static int dm2_runtime_record_tile_destination(
             *map = destination_map;
             *x = destination_x;
             *y = destination_y;
+            continue;
+        }
+        if ((raw >> 5) == 3 && type != 4 && type != 14) {
+            /* c_move.cpp:2735-2785: a loose thing does not stay on a stair.
+             * It falls down the ones that lead down and comes to lie in front
+             * of the stair, on the near side. */
+            int away, quarter;
+            if ((raw & 4) == 0) {
+                int stair_map, stair_x, stair_y;
+                if (dm2_runtime_resolve_entered_stairs(dungeon, *map, *x, *y,
+                        &stair_map, &stair_x, &stair_y) <= 0) break;
+                *map = stair_map;
+                *x = stair_x;
+                *y = stair_y;
+            }
+            away = dm2_runtime_stair_direction(dungeon, *map, *x, *y);
+            if (away < 0) break;
+            *x += (away == 1) - (away == 3);
+            *y += (away == 2) - (away == 0);
+            away = (away + 2) & 3;
+            quarter = *out_direction & 3;
+            *out_direction = (away + (((quarter - away + 1) & 2) >> 1)) & 3;
             continue;
         }
         if (!floating && type == 4 && (raw >> 5) == 2 && (raw & 8) != 0 &&
@@ -17493,6 +17520,9 @@ static void dm2_runtime_missile_warn_ahead(
     }
 }
 
+static void dm2_runtime_bump_party(DM2_V1_RuntimeState *rt, int dir,
+                                   int quadrant, int x, int y, int heroes[2]);
+
 /* _12b4_0d75 (skcrture.cpp:1493-1555) for the end of a push or pull spell:
  * what can be moved there goes one tile, and a party on the tile is shoved. */
 static void dm2_runtime_missile_shove(
@@ -17520,10 +17550,19 @@ static void dm2_runtime_missile_shove(
             dm2_runtime_push_pull_creature_at, NULL, rt, &lying, &movable) &&
         (force >= 0xfe || force >= (int)ai->Weight ||
          dm2_v1_drops_rand16(&rt->session_rng,
-             (uint16_t)((((int)ai->Weight - force) >> 2) + 1)) == 0u) &&
-        ((ai->w0AIFlags & 0x8000u) != 0u ||
-         !(map == rt->dungeon_level && to_x == dm2_v1_runtime_get_party_x() &&
-           to_y == dm2_v1_runtime_get_party_y()))) {
+             (uint16_t)((((int)ai->Weight - force) >> 2) + 1)) == 0u)) {
+        if ((ai->w0AIFlags & 0x8000u) == 0u && map == rt->dungeon_level &&
+            to_x == dm2_v1_runtime_get_party_x() &&
+            to_y == dm2_v1_runtime_get_party_y()) {
+            /* c_move.cpp:726-737: it is pushed or pulled against the party,
+             * which hurts the champions nearest to it as a wall would.  The
+             * original adds the view to an absolute direction here. */
+            int heroes[2];
+            dm2_runtime_bump_party(rt, (dir + 2) & 3,
+                                   dm2_v1_runtime_get_party_dir() + dir, x, y,
+                                   heroes);
+            return;
+        }
         DM2_V1_MoveRecordToReceipt move;
         const uint8_t command = record[5] != 0xffu && rt->caii.valid &&
             record[5] < rt->caii.capacity
@@ -18764,11 +18803,6 @@ static void dm2_runtime_tick(void) {
             rt->source_movement.move_event--;
     }
 
-    /* SKULLWIN/startend.cpp:884-889 consumes the global MANA_GAIN
-     * byte once per source update. Creature AI also reads this byte. */
-    if (rt->source_aura_of_speed_valid && rt->source_savegames1[3] != 0u)
-        --rt->source_savegames1[3];
-
     /* skweathr.cpp derives environmental time from its source globals and
      * tick schedule. The former fixed 1,092-tick minute was invented, so do
      * not advance a recovered value until that owner is imported. */
@@ -18976,6 +19010,12 @@ static void dm2_runtime_tick(void) {
      * still meet the guard of a hand that gets ready in it, and a champion
      * who has just died keeps the command and the guard. */
     dm2_runtime_tick_hand_cooldowns(rt);
+
+    /* SKULLWIN/startend.cpp:884-889: the byte that holds the creatures still
+     * (c_ai.cpp:5356) is counted down after the tick's timers, so its last
+     * count still holds them. */
+    if (rt->source_aura_of_speed_valid && rt->source_savegames1[3] != 0u)
+        --rt->source_savegames1[3];
 
     /* CDDA flush: push queued FM Towns PCM to the SDL3 audio stream */
     {
@@ -28667,13 +28707,13 @@ static void dm2_runtime_bump_noise(DM2_V1_RuntimeState *rt, int hero,
 /* _12b4_023f (skcore.cpp:6190-6212): walking into something solid costs the
  * one or two champions in front one point on body mask 0x18. */
 static void dm2_runtime_bump_party(DM2_V1_RuntimeState *rt, int dir,
-                                   int x, int y, int heroes[2])
+                                   int quadrant, int x, int y, int heroes[2])
 {
     heroes[0] = heroes[1] = -1;
     if (!rt->source_party_valid || rt->source_party.heros_in_party <= 0)
         return;
-    heroes[0] = dm2_runtime_bump_hero(rt, dir, (dir + 2) & 3);
-    heroes[1] = dm2_runtime_bump_hero(rt, dir, (dir + 3) & 3);
+    heroes[0] = dm2_runtime_bump_hero(rt, dir, quadrant & 3);
+    heroes[1] = dm2_runtime_bump_hero(rt, dir, (quadrant + 1) & 3);
     if (heroes[1] == heroes[0]) heroes[1] = -1;
     for (int i = 0; i < 2; ++i) {
         if (heroes[i] >= 0 &&
@@ -29209,7 +29249,7 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
 
     if (blocked && bump) {
         int heroes[2];
-        dm2_runtime_bump_party(rt, dir & 3, nx, ny, heroes);
+        dm2_runtime_bump_party(rt, dir & 3, dir + 2, nx, ny, heroes);
         if (move_request.target_is_door && move_request.target_door_state == 4)
             dm2_runtime_bash_door(
                 rt, (DM2_V1_DungeonData *)rt->boot->dungeon_data, target_map,
@@ -33142,6 +33182,16 @@ static int16_t dm2_runtime_hand_find_pouch_or_scabbard(
     return -1;
 }
 
+/* The text of three weapons (DB5 records 6, 27 and 259) says "SK18SK6", and
+ * the DOS number reader joins that to 186, past the champion's twenty skills.
+ * The command is theirs all the same.  The original then writes experience
+ * into the next champion's name; here it goes to the first skill named. */
+static int16_t dm2_runtime_command_skill(int16_t skill)
+{
+    while (skill >= DM2_V1_SKILL_ARRAY_SIZE) skill /= 10;
+    return skill;
+}
+
 static int16_t dm2_runtime_hand_skill_level(void *context,
                                              int16_t hero_index,
                                              int16_t skill,
@@ -33152,7 +33202,11 @@ static int16_t dm2_runtime_hand_skill_level(void *context,
     const DM2_V1_Hero *hero;
     if (!query || hero_index < 0 ||
         hero_index >= query->rt->source_party.heros_in_party || mode != 1 ||
-        skill < 0 || skill >= DM2_V1_SKILL_ARRAY_SIZE) return 1;
+        skill < 0) return 1;
+    /* Past the twenty skills the original reads the end of the champion's
+     * record, which is nearly always a high level (see above). */
+    if (skill >= DM2_V1_SKILL_ARRAY_SIZE)
+        return query->rt->source_sleeping != 0 ? 1 : 99;
     hero = &query->rt->source_party.hero[hero_index];
     for (int major = 0; major < 5; ++major) {
         for (int minor = 0; minor < 4; ++minor) {
@@ -36635,7 +36689,6 @@ static int dm2_runtime_recalc_dynamic_light(
      * SPX v4/v5 and DOS branches. Do not restrict the admitted edition to
      * FM Towns; source inputs and map descriptors still gate every caller. */
     if (!rt || !rt->boot || !rt->c_light_map_descriptor.valid ||
-        !rt->c_light_map_descriptor.dynamic_light ||
         !rt->source_party_valid || !rt->record_pools_valid ||
         !rt->source_weather_light_valid ||
         rt->source_party.heros_in_party < 0 ||
@@ -36646,6 +36699,21 @@ static int dm2_runtime_recalc_dynamic_light(
         !dm2_v1_1c9a_light_visibility_level_inputs(
             &rt->c_light_visibility, rt->dungeon_level,
             &v1e0974, &v1e0978, &visibility_hash)) return 0;
+
+    if (!rt->c_light_map_descriptor.dynamic_light) {
+        /* c_light.cpp:188-196: difficulty 0 means level one, one brighter
+         * while a flash is stronger than twelve. */
+        memset(&source, 0, sizeof(source));
+        source.valid = 1;
+        source.base_light = 1u;
+        source.darkness_offset = v1e0978 > 12 ? 1u : 0u;
+        source.source_state_hash =
+            rt->c_light_map_descriptor.descriptor_hash ^ visibility_hash;
+        if (!source.source_state_hash) source.source_state_hash = 1u;
+        return dm2_v1_c_light_m11_receipt_build_for_map(
+            &rt->gdat_scene_light_receipt, &rt->c_light_map_descriptor,
+            &source, &rt->c_light_receipt);
+    }
 
     memset(&query, 0, sizeof(query));
     query.rt = rt;
@@ -37124,7 +37192,8 @@ static int dm2_runtime_attack_creature_at(
     /* CMDSTR stores the full twenty-entry skill id.  The live hero record
      * stores the sixteen learned entries in groups 1..4; the aggregate row
      * is not the level source for attack-strength calculation. */
-    if (request.skill_type < 0 || request.skill_type >= 20) return 0;
+    request.skill_type = dm2_runtime_command_skill(request.skill_type);
+    if (request.skill_type < 0) return 0;
     /* COMPUTE_PLAYER_ATTACK_OR_THROW_STRENGTH consumes words 1, 5, 8 and 9;
      * CALC_PLAYER_ATTACK_DAMAGE separately reads word 13 for poison. Other
      * DB5 words remain optional and must not reject a valid WIELD. */
@@ -39730,6 +39799,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         if (receipt) receipt->fail_closed = 1;
         return 0;
     }
+    request.cmd.skill_type = dm2_runtime_command_skill(request.cmd.skill_type);
 #ifdef FIRESTAFF_DM2_RUNTIME_TESTING
     /* Seed a nonzero field 9 to exercise the live XP owner independently
      * of the retail map item's absent field. */
@@ -39946,73 +40016,6 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         (!is_wield_action || receipt->creature_attacked ||
          receipt->door_attacked) &&
         (!is_attack_action || queue.queued);
-    {
-        int active_hero = rt->source_party.curacthero - 1;
-        int hand = rt->source_party.curactmode;
-        int depleted = 0;
-        int consume_charge;
-        /* c_engage.cpp writes field 14 to v1e0adc[hero][hand].w2 after a
-         * successful command, and seeds w0/b4 only for a nonzero value.
-         * DOS R_30DEA and SPX v5 DM2_events_30DEA then consume on w2 == 0,
-         * or on RAND16(w0 + 1) == 0 when b4 is set. */
-        if (!result || action_postcondition) {
-        if (variant == DM2_V1_COMMAND_SLOT_SPX_V4) {
-            /* SPX v4 skgame.cpp::PROCEED_COMMAND_SLOT performs field-8
-             * charge processing unconditionally and has no v1e0adc field-14
-             * probability gate. */
-            consume_charge = 1;
-        } else {
-            /* A repeat leaves the command before this (c_engage.cpp:842) and
-             * then always rolls for the charge (startend.cpp:686-699). */
-            if (result && !repeated) {
-                rt->source_command_hand[active_hero][hand].remaining =
-                    (uint16_t)repeat_count;
-                if (repeat_count != 0) {
-                    rt->source_command_hand[active_hero][hand].random_range =
-                        (uint16_t)repeat_count;
-                    rt->source_command_hand[active_hero][hand].item_handle =
-                        item;
-                    rt->source_command_hand[active_hero][hand].command_slot =
-                        (int8_t)slot_index;
-                    rt->source_command_hand[active_hero][hand].consume_chance = 1u;
-                }
-            }
-            consume_charge = !repeated &&
-                rt->source_command_hand[active_hero][hand].remaining == 0u;
-            if (!consume_charge && (repeated ||
-                rt->source_command_hand[active_hero][hand].consume_chance)) {
-                uint16_t range = rt->source_command_hand[active_hero][hand]
-                                     .random_range;
-                consume_charge = dm2_v1_drops_rand16(
-                    &rt->session_rng, (uint16_t)(range + 1u)) == 0u;
-            }
-        }
-        /* Preserve the original item and charge when a successful source
-         * dispatch cannot be accepted by the runtime route. */
-        /* Food has already been deallocated and removed from the hand.
-         * Do not pass its freed record to the live-item charge owner. */
-        /* A thrown item has left the hand together with its charges. */
-        if (consume_charge && item != 0xffffu && !receipt->item_thrown &&
-            !(request.cmd.action_id == 16 &&
-                                receipt->consumed &&
-                                ((uint16_t)hero->item[hand] == 0xffffu ||
-                                 dm2_v1_record_handle_pool((int16_t)item) == 8))) {
-            if (!dm2_runtime_consume_hand_command_charge(
-                    rt, active_hero, hand, item, cls1, cls2,
-                    charge_type, &depleted)) {
-                receipt->fail_closed = 1;
-            } else if (depleted &&
-                       variant == DM2_V1_COMMAND_SLOT_DOS_SPX_V5) {
-                memset(&rt->source_command_hand[active_hero][hand], 0,
-                       sizeof(rt->source_command_hand[active_hero][hand]));
-            }
-        }
-        }
-        /* The source event keeps the magical-map hand bit only while a map
-         * flag is active; M11 redraw owns the corresponding panel refresh. */
-        if (rt->source_v1e0b62 != 0)
-            rt->source_v1e0b62 &= (int16_t)~0x0400;
-    }
     if (!result || !action_postcondition) {
         /* PROCEED_COMMAND_SLOT sets the flag before dispatch. The source
          * retains it on SET_MINION_DESTINATION's ordinary bounds failure. */
@@ -40086,6 +40089,75 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
             receipt->fail_closed = 1;
             return 0;
         }
+    }
+    /* c_events.cpp:2840-2870: the charge is rolled for and spent when the
+     * command has returned, after the draws of a new skill level. */
+    {
+        int active_hero = rt->source_party.curacthero - 1;
+        int hand = rt->source_party.curactmode;
+        int depleted = 0;
+        int consume_charge;
+        /* c_engage.cpp writes field 14 to v1e0adc[hero][hand].w2 after a
+         * successful command, and seeds w0/b4 only for a nonzero value.
+         * DOS R_30DEA and SPX v5 DM2_events_30DEA then consume on w2 == 0,
+         * or on RAND16(w0 + 1) == 0 when b4 is set. */
+        if (!result || action_postcondition) {
+        if (variant == DM2_V1_COMMAND_SLOT_SPX_V4) {
+            /* SPX v4 skgame.cpp::PROCEED_COMMAND_SLOT performs field-8
+             * charge processing unconditionally and has no v1e0adc field-14
+             * probability gate. */
+            consume_charge = 1;
+        } else {
+            /* A repeat leaves the command before this (c_engage.cpp:842) and
+             * then always rolls for the charge (startend.cpp:686-699). */
+            if (result && !repeated) {
+                rt->source_command_hand[active_hero][hand].remaining =
+                    (uint16_t)repeat_count;
+                if (repeat_count != 0) {
+                    rt->source_command_hand[active_hero][hand].random_range =
+                        (uint16_t)repeat_count;
+                    rt->source_command_hand[active_hero][hand].item_handle =
+                        item;
+                    rt->source_command_hand[active_hero][hand].command_slot =
+                        (int8_t)slot_index;
+                    rt->source_command_hand[active_hero][hand].consume_chance = 1u;
+                }
+            }
+            consume_charge = !repeated &&
+                rt->source_command_hand[active_hero][hand].remaining == 0u;
+            if (!consume_charge && (repeated ||
+                rt->source_command_hand[active_hero][hand].consume_chance)) {
+                uint16_t range = rt->source_command_hand[active_hero][hand]
+                                     .random_range;
+                consume_charge = dm2_v1_drops_rand16(
+                    &rt->session_rng, (uint16_t)(range + 1u)) == 0u;
+            }
+        }
+        /* Preserve the original item and charge when a successful source
+         * dispatch cannot be accepted by the runtime route. */
+        /* Food has already been deallocated and removed from the hand.
+         * Do not pass its freed record to the live-item charge owner. */
+        /* A thrown item has left the hand together with its charges. */
+        if (consume_charge && item != 0xffffu && !receipt->item_thrown &&
+            !(request.cmd.action_id == 16 &&
+                                receipt->consumed &&
+                                ((uint16_t)hero->item[hand] == 0xffffu ||
+                                 dm2_v1_record_handle_pool((int16_t)item) == 8))) {
+            if (!dm2_runtime_consume_hand_command_charge(
+                    rt, active_hero, hand, item, cls1, cls2,
+                    charge_type, &depleted)) {
+                receipt->fail_closed = 1;
+            } else if (depleted &&
+                       variant == DM2_V1_COMMAND_SLOT_DOS_SPX_V5) {
+                memset(&rt->source_command_hand[active_hero][hand], 0,
+                       sizeof(rt->source_command_hand[active_hero][hand]));
+            }
+        }
+        }
+        /* The source event keeps the magical-map hand bit only while a map
+         * flag is active; M11 redraw owns the corresponding panel refresh. */
+        if (rt->source_v1e0b62 != 0)
+            rt->source_v1e0b62 &= (int16_t)~0x0400;
     }
     /* SKULLWIN/c_engage.cpp::DM2_ENGAGE_COMMAND returns RG61l after its
      * common L_fin epilogue (lines 825-870). Preserve that result while still

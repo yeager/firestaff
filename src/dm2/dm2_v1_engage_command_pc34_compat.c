@@ -478,9 +478,13 @@ int dm2_v1_engage_command(
         };
         if (request->create_minion_cb) {
             int16_t dir = (int16_t)((request->party_dir + 2) & 0x3);
+            /* The skill level counts for the first only; the others take an
+             * eighth of CMDSTR field 5 (c_engage.cpp:663-683, 771-790). */
+            int16_t power = action_case == 46 ? request->minion_power
+                : (int16_t)(request->cmd.delay >> 3);
             int r = request->create_minion_cb(
                 request->create_minion_ctx,
-                minion_type_map[action_case], request->minion_power, dir,
+                minion_type_map[action_case], power, dir,
                 request->party_x, request->party_y,
                 request->party_map, request->item_handle,
                 (int8_t)(request->party_dir & 0xff));

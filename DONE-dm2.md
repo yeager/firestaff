@@ -1,3 +1,34 @@
+## Champions from the cells, flashes and summoners (2026-12)
+
+List 20 of the comparison with the DOS program. The diagnostic version agreed
+with more than 400 recordings to the last tick, 15 of them with champions taken
+out of cells; it is the code used here, apart from the third item below.
+
+- A champion taken out of a cell had ten times too much health, stamina and
+  mana, so a new game was far too easy. SKULLWIN `c_hero.cpp:1008` says `* 10`,
+  the DOS machine code copies the words as they are. The words are the same in
+  the Macintosh, Amiga and FM Towns files (Torham has 83 health); the code of
+  those programs has not been read.
+- The levels in the four classes were sums over all classes; each is the sum of
+  its own four skills (`c_hero.cpp:1036-1046`).
+- Three weapons of type 3 (DB5 records 6, 27 and 259) show their third command.
+  Its text names two skills and the original reads them as skill 186. There each
+  use also changes a letter in the next champion's name, which is not copied:
+  the experience goes to the first skill named. Not recorded.
+- A flash brightens maps with fixed light, such as the Hall of Champions
+  (`c_light.cpp:188-196`).
+- A creature pushed or pulled against the party hurts it (`c_move.cpp:726-737`).
+- The cell one picks a champion from sends its message (`c_events.cpp:3637`).
+- The time creatures stand still counts down after the tick's timers
+  (`startend.cpp:884-889`); a weapon's charge is spent after the blow's own
+  costs (`c_events.cpp:2840-2870`).
+- Three of the four summoning commands have their own strength
+  (`c_engage.cpp:663-683`), and a summoned creature with orders forgets the door
+  it was sent to when it moves (`c_moverec.cpp:312-353`). The variant that waits
+  (timer 0x3d) is still missing.
+- Missiles that land on a staircase going down end up below it
+  (`c_move.cpp:2735-2785`).
+
 ## Dodging, shoves, clouds and castle fights (2026-12)
 
 67 more fights of the DOS program, 40 of them on the castle's levels 25 to 37,

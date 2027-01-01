@@ -113,7 +113,7 @@ static int dm2_runtime_step_meets_creature(DM2_V1_RuntimeState *rt,
             dm2_runtime_push_pull_lift(rt, ai->Weight)) {
             if (solid) {
                 int heroes[2];
-                dm2_runtime_bump_party(rt, dir, x, y, heroes);
+                dm2_runtime_bump_party(rt, dir, dir + 2, x, y, heroes);
             }
             return dm2_runtime_shove_creature(rt, dungeon, map, creature, ai,
                                               x, y, dir)
@@ -123,7 +123,7 @@ static int dm2_runtime_step_meets_creature(DM2_V1_RuntimeState *rt,
             DM2_V1_CaiiAttackReceipt attack;
             if (solid) { /* c_move.cpp:509-542: the party is hurt first */
                 int heroes[2];
-                dm2_runtime_bump_party(rt, dir, x, y, heroes);
+                dm2_runtime_bump_party(rt, dir, dir + 2, x, y, heroes);
             }
             memset(&attack, 0, sizeof(attack));
             (void)dm2_v1_caii_attack_creature(

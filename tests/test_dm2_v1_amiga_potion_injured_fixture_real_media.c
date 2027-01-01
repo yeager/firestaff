@@ -103,7 +103,7 @@ static int check_case(const char *root, int missing_hp, int expect_clamp,
     live_dungeon = (DM2_V1_DungeonData *)launch.profile->dungeon_data;
     REQUIRE(candidate && live_dungeon && candidate->party.heros_in_party == 1 &&
         candidate->party.hero[0].curHP == candidate->party.hero[0].maxHP &&
-        candidate->party.hero[0].maxHP == 830 &&
+        candidate->party.hero[0].maxHP == 83 &&
         candidate->party.hero[0].maxHP > missing_hp &&
         candidate->party.hero[0].bodyflag == 0 &&
         candidate->leader_hand_record == -1 &&
@@ -193,8 +193,8 @@ int main(void)
     /* SKULLWIN c_hero.cpp:3249-3275 makes at least one draw in each of ten
      * passes. Seed 227 keeps bit 0 set through nine draws; the tenth clears
      * it. */
-    return check_case(root, 400, 0, 0, 0u, 0, 0u) &&
+    return check_case(root, 60, 0, 0, 0u, 0, 0u) &&
            check_case(root, 1, 1, 0, 0u, 0, 0u) &&
-           check_case(root, 400, 0, 1, 0u, 0, 11u) &&
-           check_case(root, 400, 0, 1, 227u, 0, 0x217b387du) ? 0 : 1;
+           check_case(root, 60, 0, 1, 0u, 0, 11u) &&
+           check_case(root, 60, 0, 1, 227u, 0, 0x217b387du) ? 0 : 1;
 }
