@@ -550,6 +550,10 @@ typedef struct {
     uint32_t summary_hash;
     uint32_t palette_hash;
     uint8_t light_distance; /* view distance plus one, 0 leaves light alone */
+    /* The picture passes through a buffer where the lit colour of the key is
+     * transparent, so other colours that darken to it are open too. */
+    uint8_t key_after_light;
+    uint16_t key_after_light_except; /* a colour that stays, 0 for none */
     DM2_V1_ViewportRect dst_rect;
     DM2_V1_ViewportRect src_rect;
     /* Size of the whole stretched picture (w, h) and the pixel of it at the
@@ -557,6 +561,22 @@ typedef struct {
      * all of src_rect. */
     DM2_V1_ViewportRect stretch;
 } DM2_V1_SourceImageRender;
+
+/* light_distance of a picture that takes the light of the party's own square
+ * wherever it stands. */
+#define DM2_V1_LIGHT_OF_THE_PARTY 0xffu
+
+/* A cloud or explosion in a view cell (SKULLWIN/c_gui_vp.cpp:1091). */
+#define DM2_V1_VIEWPORT_CLOUD_MAX 64
+typedef struct {
+    uint8_t type;
+    uint8_t field;         /* drawn as a field, like a teleporter */
+    uint8_t grain;         /* picture of the grain over the view, 0 for none */
+    int8_t source_pass;
+    int8_t source_cell;
+    int8_t display_index;  /* place in the cell's drawing order, -1 if none */
+    DM2_V1_SourceImageRender picture;
+} DM2_V1_ViewportCloud;
 
 /* DRAW_WALL_ORNATE without a picture number: the text board of a wall and,
  * from the front, its message in the letters of the graphics set. */
@@ -576,6 +596,9 @@ typedef struct {
     uint8_t beyond_count;
     DM2_V1_SourceImageRender frame;
     uint8_t weather_hole; /* rain falls in the hole (word 99 of the picture) */
+    /* A gate one sees through stands between the far and the near half of its
+     * square. Beside the middle column the far half is not shown at all. */
+    uint8_t gate;
 } DM2_V1_FloorPictureRender;
 
 #define DM2_MAX_TABLE_ITEMS 64
@@ -1357,6 +1380,7 @@ typedef struct {
  * anchor is QUERY_OBJECT_5x5_POS(rl, _4976_5aa0), i.e. the direction anchor
  * rotated into view space, so position_5x5/clip_rect_id/flip are derived from
  * (object_direction - view_dir) & 3. */
+int dm2_v1_viewport_static_object_kind(int category, int item_type);
 int dm2_v1_viewport_static_object_source_plan(int source_cell,
                                               int source_pass,
                                               int item_category,
@@ -1564,6 +1588,11 @@ typedef struct {
      * affects ordering only; DB4 F9 remains the artwork owner. */
     uint8_t  source_occupancy_5x5_valid;
     uint8_t  source_occupancy_5x5;
+    /* The view cell the creature is drawn with and its place there. They
+     * differ from its own on an edge between two squares. */
+    uint8_t  source_draw_cell_valid;
+    uint8_t  source_draw_cell;
+    uint8_t  source_draw_place;
     /* DB4 Creature::w8/w10 (sk1c9a02c3 iAnimSeq/iAnimInfo).  These are
      * source-owned cursor words even on the F9 map-chip route; a live CAII
      * owner is still required before they may select a V5 frame. */
@@ -1651,6 +1680,7 @@ typedef struct {
     int occupancy_display_index;
     /* table1d7029 draw pass of the creature's viewport cell, or -1. */
     int source_pass;
+    int draw_cell;      /* view cell it is drawn with, or -1 for its own */
 } DM2_V1_CreatureRender;
 
 typedef struct {
@@ -2231,6 +2261,10 @@ typedef struct {
     DM2_V1_FloorPictureRender floor_pictures[DM2_V1_FLOOR_PICTURE_CELLS];
     DM2_V1_WallSignRender wall_signs[DM2_V1_WALL_ORNAMENT_RENDER_MAX];
     int floor_picture_draw_count;
+    int gate_frame_pending; /* source cell, 0 when there is none */
+    DM2_V1_ViewportCloud clouds[DM2_V1_VIEWPORT_CLOUD_MAX];
+    int cloud_count;
+    int cloud_draw_count;
     uint8_t gdat_weather_renderer_graphicsset;
     uint32_t gdat_weather_renderer_consumed_hash;
     unsigned int gdat_weather_renderer_consumed_command_count;

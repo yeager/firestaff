@@ -81,6 +81,19 @@ as in the original (`c_events.cpp:734-945`).
   (`c_gui_vp.cpp:2963-2975`).
 - Loading a game while a sound was heard could crash: the voices' samples were
   freed while the audio thread still read them (found with AddressSanitizer).
+- List 26 (findings 189-201), from 3,409 pictures of random play in the DOS game:
+  clouds and explosions are drawn (`c_gui_vp.cpp:1057, 1091, 1322-1376`), things
+  straight left and right of the party too; creatures between squares come in
+  the original's order (`:3240-3455, 4239-4425`); lightning in flight is as
+  large as it should be (`:3571`); things behind a gate come before its frame
+  and far gates fade into the haze (`:4712, 4751-4790, 7063-7079`); things in
+  alcoves, bags, and things cut by the edge of the view have the right size
+  and place. 2,571 of the pictures are identical in the view; the rest differ
+  mostly by the pointer and by the random grain in clouds.
+  Of the 3,071 still poses, 2,343 are identical (2,289 before), among them all
+  80 of map 10, where the gate at 12,11 had looked different.
+- Things on a table at the far edge of the third square ahead had a size read
+  from beyond the end of a table (`table1d6b76`, entry 17).
 - A shop's glass case could write to freed memory when it restocked goods: the
   record pools were replaced while two pointers into them were kept
   (`dm2_runtime_shop_glass_transition`).

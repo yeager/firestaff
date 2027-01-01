@@ -379,6 +379,14 @@ int dm2_v1_viewport_static_object_cell_for_map(
     return 1;
 }
 
+/* DRAW_ITEM (c_gui_vp.cpp:2193-2206) treats only containers of type 0 to 7
+ * as chests, which can stand open and are mirrored.  A bag is like any other
+ * thing. */
+int dm2_v1_viewport_static_object_kind(int category, int item_type)
+{
+    return category == 0x14 && item_type >= 8 ? 0x15 : category;
+}
+
 int dm2_v1_viewport_static_object_source_plan(
     int source_cell, int source_pass, int item_category,
     int object_direction, int container_open, int draw_slot,
@@ -5964,8 +5972,9 @@ static int dm2_v1_draw_source_teleporter_effect(
 
     if (!s || !plan || !plan->valid || !s->framebuffer ||
         !s->source_rand24 || !s->source_randbit ||
-        plan->category != DM2_GDAT_CATEGORY_TELEPORTERS ||
-        plan->index != 0u ||
+        !((plan->category == DM2_GDAT_CATEGORY_TELEPORTERS &&
+           plan->index == 0u) ||
+          plan->category == DM2_GDAT_CATEGORY_SPELL_MISSILES) ||
         plan->source_x != 0 || plan->source_y != 0 ||
         s->fb_stride != DM2_GFX_BACKBUFFER_W ||
         !s->render_dungeon_backbuffer_only ||
@@ -6227,12 +6236,24 @@ static void dm2_v1_replay_same_pass_door_before_static(
     }
 }
 
-static int dm2_v1_player_door_static_slot_admitted(
+static int dm2_v1_static_slot_admitted(
     const DM2_V1_ViewportState *s, int source_pass, int display_index)
 {
     uint8_t order[25];
     int count;
-    if (!s || source_pass != 20 ||
+    if (!s) return 1;
+    if (source_pass >= 0 && source_pass < 20) {
+        /* c_gui_vp.cpp:7063-7079: with a gate in the square only the places
+         * 10..24 are drawn after it, and DRAW_EXTERNAL_TILE (:4712) draws
+         * 0..9 itself in the middle column alone. */
+        const int cell = s_dm2_draw_dungeon_tiles_cells[source_pass];
+        if (cell > 15 || !s->floor_pictures[cell].gate ||
+            s_dm2_source_lateral_by_cell[cell] == 0) return 1;
+        count = dm2_v1_viewport_static_object_display_order(cell, order);
+        return display_index < 0 || display_index >= count ||
+            order[display_index] >= 10;
+    }
+    if (source_pass != 20 ||
         !(s->squares[DM2_SQ_D0C].flags & DM2_SQF_HAS_DOOR))
         return 1;
     count = dm2_v1_viewport_static_object_display_order(0, order);
@@ -6609,6 +6630,7 @@ int dm2_v1_viewport_build_creature_render_plan(
          * DRAW_STATIC_OBJECT walk.  The runtime pass reorders by that index
          * only when every row is proven. */
         row->occupancy_5x5 = -1;
+        row->draw_cell = -1;
         row->occupancy_display_index = -1;
         row->source_pass = -1;
         if (src->source_kind == 2 && src->source_occupancy_5x5_valid &&
@@ -6623,6 +6645,16 @@ int dm2_v1_viewport_build_creature_render_plan(
                     dm2_v1_viewport_static_object_display_index(
                         occ_cell, row->occupancy_5x5);
                 row->source_pass = occ_pass;
+            }
+            if (src->source_draw_cell_valid) {
+                row->draw_cell = src->source_draw_cell;
+                row->occupancy_5x5 = src->source_draw_place;
+                row->occupancy_display_index =
+                    dm2_v1_viewport_static_object_display_index(
+                        row->draw_cell, row->occupancy_5x5);
+                row->source_pass = row->draw_cell == 0 ? 20 :
+                    dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
+                        row->draw_cell);
             }
         }
         if (src->source_kind != 0 &&
@@ -6932,7 +6964,9 @@ int dm2_v1_viewport_build_item_render_plan(
             if (dm2_v1_viewport_static_object_source_plan(
                     row->source_static_object_cell,
                     row->source_static_object_pass,
-                    row->item_category, row->direction,
+                    dm2_v1_viewport_static_object_kind(
+                        row->item_category, row->item_type),
+                    row->direction,
                     row->source_gdat_field == 4,
                     row->source_static_object_draw_slot,
                     s->party_dir,
@@ -6997,11 +7031,13 @@ static int dm2_v1_indoor_draw_order_before(
         return a->kind == DM2_V1_INDOOR_DRAW_ORDER_ITEM;
     }
     if (a->kind == DM2_V1_INDOOR_DRAW_ORDER_ITEM) {
-        if (a->source_draw_slot != b->source_draw_slot) {
-            return a->source_draw_slot < b->source_draw_slot;
-        }
+        /* DRAW_PUT_DOWN_ITEM walks the record list; its slot number only
+         * moves the picture and starts again at 0 after the sixteenth. */
         if (a->source_record_ordinal != b->source_record_ordinal) {
             return a->source_record_ordinal < b->source_record_ordinal;
+        }
+        if (a->source_draw_slot != b->source_draw_slot) {
+            return a->source_draw_slot < b->source_draw_slot;
         }
     }
     return a->plan_index < b->plan_index;
@@ -7030,7 +7066,8 @@ static int dm2_v1_indoor_item_draw_key(
     if (!dm2_v1_viewport_static_object_source_plan(
             item->source_static_object_cell,
             expected_pass,
-            item->item_category,
+            dm2_v1_viewport_static_object_kind(
+                item->item_category, item->item_type),
             item->direction,
             item->source_gdat_field == 4,
             item->source_static_object_draw_slot,
@@ -7064,10 +7101,15 @@ static int dm2_v1_indoor_creature_draw_key(
     if (!s || !creature || creature->source_pass < 0 ||
         !dm2_v1_viewport_static_object_cell_for_map(
             creature->map_x, creature->map_y, s->party_dir,
-            s->party_x, s->party_y, &cell, &pass) ||
-        pass != creature->source_pass) {
+            s->party_x, s->party_y, &cell, &pass)) {
         return 0;
     }
+    if (creature->draw_cell >= 0) {
+        cell = creature->draw_cell;
+        pass = cell == 0 ? 20 :
+            dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
+    }
+    if (pass != creature->source_pass) return 0;
     if (cell > 15) {
         /* SKULLWIN c_gui_vp.cpp:7101-7156: four squares ahead the creature is
          * all that is drawn on the square, so it has no display slot. */
@@ -8704,11 +8746,15 @@ static int dm2_v1_apply_wall_picture_light(
     DM2_V1_InterfaceActionTable table;
     const unsigned scene = (unsigned)s->gdat_c_light_level * 10u;
     unsigned darkness;
-    if (!s->gdat_c_light_receipt_ready || !profile || distance > 4 || distance < -4 ||
+    const int own = distance == (int)DM2_V1_LIGHT_OF_THE_PARTY - 1;
+    if (!s->gdat_c_light_receipt_ready || !profile ||
+        (!own && (distance > 4 || distance < -4)) ||
         (!dm2_v1_boot_lights_like_pc(profile))) return 1;
     if (scene > 64u || !dm2_v1_boot_interface_action_table(profile, &table))
         return 0;
-    if (dm2_v1_query_gdat_entry_if_loadable(
+    if (own) {
+        darkness = scene;
+    } else if (dm2_v1_query_gdat_entry_if_loadable(
             s->asset_loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
             s->gdat_scene_material_index, DM2_GDAT_ENTRY_TYPE_RAW7,
             dm2_v1_light_field(s, distance), &custom)) {
@@ -8720,6 +8766,10 @@ static int dm2_v1_apply_wall_picture_light(
         if (!map || size != 256u) return 0;
         for (unsigned i = 0; i < count; ++i) palette[i] = map[palette[i]];
         darkness = scene;
+        /* c_querydb.cpp:2477 DM2_query_0b36_037e keeps the 256 colours of a
+         * distance without noting the transparent colour they were made for.
+         * In practice that is one that leaves the other keys lit. */
+        if (count == 256u) colorkey = -1;
     } else {
         darkness = 64u -
             ((unsigned)((64 - dm2_v1_distance_light(s, distance)) *
@@ -8727,6 +8777,19 @@ static int dm2_v1_apply_wall_picture_light(
     }
     return dm2_v1_interface_action_table_remap_palette(
         &table, palette, count, (uint8_t)darkness, (int16_t)colorkey, -1);
+}
+
+/* DRAW_ITEM and its kin pass table1d6b15[cell], the number of squares ahead,
+ * as the light distance: the party's own row is distance 0. */
+static int dm2_v1_object_light_distance(const DM2_V1_ViewportState *s,
+                                        int map_x, int map_y, int depth)
+{
+    int cell, pass;
+    if (dm2_v1_viewport_static_object_cell_for_map(
+            map_x, map_y, s->party_dir, s->party_x, s->party_y,
+            &cell, &pass) && cell < 3)
+        return 0;
+    return depth + 1;
 }
 
 /* The same light for a picture drawn through the active local palette.
@@ -8824,6 +8887,13 @@ static int dm2_v1_draw_source_image(
                 (int)image->light_distance - 1, key)) {
             dm2_v1_asset_free_pixels((uint8_t *)pixels);
             return 0;
+        }
+        if (image->key_after_light && key >= 0 && key < (wide ? 256 : 16)) {
+            uint8_t *own = (uint8_t *)pixels;
+            for (int i = 0; i < width * height; ++i)
+                if (full[own[i]] == full[key] &&
+                    (own[i] != image->key_after_light_except || own[i] == 0u))
+                    own[i] = (uint8_t)key;
         }
         dm2_v1_blit_scaled_material_bitmap_region_mapped(
             s, s->framebuffer, s->fb_stride, dst->x, dst->y, dst->w, dst->h,
@@ -8961,8 +9031,12 @@ int dm2_v1_viewport_plan_indoor_live_missile_picst(
         base_scale = 0x40;
         scale = 0x40;
     } else {
-        int energy_scale =
-            ((((int)event->live.source.energy_remaining << 7) / 255) + 1) >> 1;
+        /* c_gui_vp.cpp:3571: a lightning bolt (0xff82) never looks weaker
+         * than half. */
+        const int energy = event->selector.missile_object == 0xff82u
+            ? event->live.source.energy_remaining / 2 + 0x80
+            : event->live.source.energy_remaining;
+        int energy_scale = (((energy << 7) / 255) + 1) >> 1;
         scale = dm2_v1_viewport_calc_stretched_size(
             energy_scale, base_scale);
         if (scale < 8) scale = 8;
@@ -11308,7 +11382,10 @@ static int dm2_v1_render_creature_row(DM2_V1_ViewportState *s,
                         blit.transparent_color,
                         blit.flip_mirror,
                         &s->gdat_sprite_palette_consumed_count,
-                        dm2_v1_lit_active_palette(s, c->depth + 1, blit.transparent_color, lit));
+                        dm2_v1_lit_active_palette(s,
+                            dm2_v1_object_light_distance(
+                                s, c->map_x, c->map_y, c->depth),
+                            blit.transparent_color, lit));
                     }
                     /* skevents.cpp:1345-1387 identifies the target as front
                      * view slot 3. Firestaff's projection depth is forward-1,
@@ -11610,6 +11687,10 @@ static void dm2_v1_render_item_row(DM2_V1_ViewportState *s,
                                                     &blit)) {
                     {
                     uint8_t lit[256];
+                    /* The whole picture is stretched first and cut after. */
+                    if (it->source_picture_state == 1u)
+                        dm2_v1_set_blit_stretch(
+                            s, &it->source_picture.stretch, src_w, src_h);
                     dm2_v1_blit_scaled_material_bitmap_region_mapped(
                         s, vp,
                         stride,
@@ -11626,7 +11707,10 @@ static void dm2_v1_render_item_row(DM2_V1_ViewportState *s,
                         blit.transparent_color,
                         blit.flip_mirror,
                         &s->gdat_sprite_palette_consumed_count,
-                        dm2_v1_lit_active_palette(s, it->depth + 1, blit.transparent_color, lit));
+                        dm2_v1_lit_active_palette(s,
+                            dm2_v1_object_light_distance(
+                                s, it->map_x, it->map_y, it->depth),
+                            blit.transparent_color, lit));
                     }
                     dm2_v1_viewport_append_source_floor_item_target(
                         s, it, &blit, pixels);
@@ -11679,6 +11763,11 @@ void dm2_v1_render_items(DM2_V1_ViewportState *s)
     }
 }
 
+static void dm2_v1_render_gate_frame_before(
+    DM2_V1_ViewportState *s, int pass, int display_index,
+    const DM2_V1_WallReplayPlan *replay, const uint8_t *pre_objects,
+    const DM2_V1_StairDoorReplay *door_replay);
+
 static void dm2_v1_replay_missile_occluders(
     DM2_V1_ViewportState *s, const DM2_V1_WallReplayPlan *replay,
     const uint8_t *pre_objects, const DM2_V1_StairDoorReplay *door_replay,
@@ -11705,9 +11794,11 @@ static void dm2_v1_render_live_missile_event(
     DM2_V1_IndoorLiveMissilePicstPlan picst;
     /* DRAW_STATIC_OBJECT applies the door masks to flying items as well
      * as to floor items and creatures. DRAW_DOOR_TILE(0) returns early. */
-    if (!dm2_v1_player_door_static_slot_admitted(
+    if (!dm2_v1_static_slot_admitted(
             s, missile->source_pass, missile->display_index))
         return;
+    dm2_v1_render_gate_frame_before(s, missile->source_pass,
+        missile->display_index, replay, pre_objects, door_replay);
     if (missile->selector.class1 != 0x0du ||
         !dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile, &picst) ||
         !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
@@ -11870,6 +11961,8 @@ static void dm2_v1_render_hole_rain(DM2_V1_ViewportState *s,
     for (int y = 0; y < r->h; ++y)
         memcpy(view + y * r->w, s->framebuffer + (r->y + y) * s->fb_stride +
                r->x, (size_t)r->w);
+    /* Only the colour of the hole differs between the two pictures. */
+    painted.key_after_light_except = frame->colorkey2;
     painted.colorkey2 = 0u;
     (void)dm2_v1_draw_source_image(s, &painted, -1);
     for (int y = 0; y < r->h; ++y) {
@@ -11892,8 +11985,11 @@ done:
     dm2_v1_asset_free_pixels(image);
 }
 
-/* c_gui_vp.cpp:4427-4800 DM2_DRAW_EXTERNAL_TILE. Returns 1 when drawn. */
-static int dm2_v1_render_floor_picture(DM2_V1_ViewportState *s, int cell)
+/* c_gui_vp.cpp:4427-4800 DM2_DRAW_EXTERNAL_TILE. Returns 1 when drawn. The
+ * frame of a gate in the middle column waits until the things in the far half
+ * of its square are drawn. */
+static int dm2_v1_render_floor_picture(DM2_V1_ViewportState *s, int cell,
+                                       int late_frame)
 {
     const DM2_V1_FloorPictureRender *picture;
     uint8_t saved_palette[16];
@@ -11907,16 +12003,44 @@ static int dm2_v1_render_floor_picture(DM2_V1_ViewportState *s, int cell)
     saved_hash = s->active_asset_palette_hash;
     saved_ready = s->active_asset_palette_ready;
     dm2_modern_tap_cell(DM2_MODERN_FLOOR, cell);
-    drawn |= dm2_v1_draw_source_image(s, &picture->behind, -1);
-    for (int i = 0; i < picture->beyond_count; ++i)
-        drawn |= dm2_v1_draw_source_image(s, &picture->beyond[i], -1);
-    drawn |= dm2_v1_draw_source_image(s, &picture->frame, -1);
-    if (picture->weather_hole) dm2_v1_render_hole_rain(s, &picture->frame);
+    if (!late_frame) {
+        drawn |= dm2_v1_draw_source_image(s, &picture->behind, -1);
+        for (int i = 0; i < picture->beyond_count; ++i)
+            drawn |= dm2_v1_draw_source_image(s, &picture->beyond[i], -1);
+    }
+    if (!late_frame && picture->gate && cell <= 15 &&
+        s_dm2_source_lateral_by_cell[cell] == 0) {
+        s->gate_frame_pending = cell;
+    } else {
+        drawn |= dm2_v1_draw_source_image(s, &picture->frame, -1);
+        if (picture->weather_hole) dm2_v1_render_hole_rain(s, &picture->frame);
+    }
     memcpy(s->active_asset_palette16, saved_palette, sizeof(saved_palette));
     s->active_asset_palette_hash = saved_hash;
     s->active_asset_palette_ready = saved_ready;
     s->floor_picture_draw_count += drawn;
     return drawn;
+}
+
+static void dm2_v1_render_gate_frame_before(
+    DM2_V1_ViewportState *s, int pass, int display_index,
+    const DM2_V1_WallReplayPlan *replay, const uint8_t *pre_objects,
+    const DM2_V1_StairDoorReplay *door_replay)
+{
+    uint8_t order[25];
+    const int cell = s->gate_frame_pending;
+
+    if (cell <= 0 || cell > 15 || pass < 0 || pass >= 20 ||
+        s_dm2_draw_dungeon_tiles_cells[pass] != cell) return;
+    if (display_index >= 0 && display_index <
+            dm2_v1_viewport_static_object_display_order(cell, order) &&
+        order[display_index] < 10) return;
+    s->gate_frame_pending = 0;
+    if (dm2_v1_render_floor_picture(s, cell, 1)) {
+        dm2_v1_replay_stair_doors(s, door_replay, pass);
+        dm2_v1_replay_nearer_walls_with_doors(s, replay, pre_objects,
+            pass, 0, door_replay);
+    }
 }
 
 static void dm2_v1_render_towns_stair_at_pass(
@@ -11934,7 +12058,7 @@ static void dm2_v1_render_towns_stair_at_pass(
             (void)dm2_v1_render_source_pit(s, 0, door_replay);
             (void)dm2_v1_render_towns_player_stair(s);
             (void)dm2_v1_render_source_pit_roof(s, 0, door_replay);
-            (void)dm2_v1_render_floor_picture(s, 0);
+            (void)dm2_v1_render_floor_picture(s, 0, 0);
         }
         return;
     }
@@ -11943,7 +12067,7 @@ static void dm2_v1_render_towns_stair_at_pass(
     cell = s_dm2_draw_dungeon_tiles_cells[pass];
     if (cell > 15) {
         *done |= UINT32_C(1) << pass;
-        if (dm2_v1_render_floor_picture(s, cell)) {
+        if (dm2_v1_render_floor_picture(s, cell, 0)) {
             dm2_v1_replay_stair_doors(s, door_replay, pass);
             dm2_v1_replay_nearer_walls_with_doors(s, replay, pre_objects,
             pass, 0, door_replay);
@@ -11956,7 +12080,7 @@ static void dm2_v1_render_towns_stair_at_pass(
         dm2_v1_replay_nearer_walls_with_doors(s, replay, pre_objects,
             pass, 0, door_replay);
     }
-    if (dm2_v1_render_floor_picture(s, cell)) {
+    if (dm2_v1_render_floor_picture(s, cell, 0)) {
         dm2_v1_replay_stair_doors(s, door_replay, pass);
         dm2_v1_replay_nearer_walls_with_doors(s, replay, pre_objects,
             pass, 0, door_replay);
@@ -11971,6 +12095,95 @@ static void dm2_v1_render_towns_stair_at_pass(
         dm2_v1_replay_nearer_walls_with_doors(s, replay, pre_objects,
             pass, 0, door_replay);
     }
+}
+
+/* The grain of a cloud in the party's own square, SKULLWIN/c_gui_vp.cpp:
+ * 1322-1376: the picture's pixels run over the whole view from a random place
+ * and leave those of colour 0 open. */
+static int dm2_v1_draw_cloud_grain(DM2_V1_ViewportState *s, int type,
+                                   int field)
+{
+    DM2_V1_BlitterState blitter;
+    DM2_V1_BlitCallbacks callbacks = {0};
+    DM2_V1_BlitRect rect;
+    int x = 0, y = 0, w = DM2_GFX_BACKBUFFER_W, h = DM2_GFX_BACKBUFFER_H;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16];
+    uint8_t *image, *packed = NULL;
+    uint32_t palette_hash = 0u;
+    int width = 0, height = 0, start, end, drawn = 0;
+    size_t count;
+
+    if (!s->source_rand24 || s->fb_stride != DM2_GFX_BACKBUFFER_W ||
+        !s->render_dungeon_backbuffer_only) return 0;
+    image = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_SPELL_MISSILES, type, field, &width, &height,
+        &format);
+    if (!image || width <= 0 || height <= 0 || (width & 1) ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_SPELL_MISSILES, type, field, palette,
+            &palette_hash) || !palette_hash ||
+        !dm2_v1_apply_wall_picture_light(s, palette, 16u,
+            (int)DM2_V1_LIGHT_OF_THE_PARTY - 1, 0)) goto done;
+    count = (size_t)width * (size_t)height;
+    if (count < 72u || count > 32767u || !(packed = malloc(count / 2u)))
+        goto done;
+    for (size_t i = 0; i < count; i += 2u) {
+        if (image[i] > 15u || image[i + 1u] > 15u) goto done;
+        packed[i / 2u] = (uint8_t)((image[i] << 4) | image[i + 1u]);
+    }
+    start = (int)((s->source_rand24(s->source_rand_user) & 0xffffu) %
+                  (count - 40u));
+    end = (int)count - 40 +
+          (int)(s->source_rand24(s->source_rand_user) & 0x1fu);
+    dm2_v1_cut_to_half_step(s, &x, &y, &w, &h);
+    rect = (DM2_V1_BlitRect){ (int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h };
+    callbacks.ctx = palette;
+    callbacks.update_blit_palette = dm2_v1_source_effect_palette_update;
+    callbacks.get_pal16to256 = dm2_v1_source_effect_palette_get;
+    dm2_v1_blit_init(&blitter, NULL, callbacks);
+    dm2_v1_blit_specialeffects(&blitter, packed, s->framebuffer, NULL,
+        &rect, (int16_t)end, (int16_t)start, (int16_t)s->fb_stride, 0, palette);
+    drawn = 1;
+done:
+    free(packed);
+    dm2_v1_asset_free_pixels(image);
+    return drawn;
+}
+
+/* The clouds of a cell come after everything else in it, and the walls and
+ * doors nearer to the party after them. */
+static int dm2_v1_render_clouds_at_pass(DM2_V1_ViewportState *s, int pass,
+    const DM2_V1_WallReplayPlan *replay, const uint8_t *pre_objects,
+    const DM2_V1_StairDoorReplay *door_replay)
+{
+    int drawn = 0;
+    if (!s || !s->asset_loader) return 0;
+    for (int i = 0; i < s->cloud_count; ++i) {
+        const DM2_V1_ViewportCloud *cloud = &s->clouds[i];
+        if (cloud->source_pass != pass) continue;
+        if (cloud->field) {
+            DM2_V1_ViewportTeleporterTilePlan plan;
+            drawn |= dm2_v1_viewport_plan_teleporter_tile(s,
+                    cloud->source_cell, DM2_GDAT_CATEGORY_SPELL_MISSILES,
+                    cloud->type, &plan) &&
+                dm2_v1_draw_source_teleporter_effect(s, &plan);
+            continue;
+        }
+        if (cloud->picture.valid) {
+            dm2_modern_tap_at(DM2_MODERN_MISSILE,
+                s_dm2_source_forward_by_cell[cloud->source_cell], 0);
+            if (dm2_v1_draw_source_image(s, &cloud->picture, -1)) {
+                drawn = 1;
+                dm2_v1_replay_missile_occluders(s, replay, pre_objects,
+                    door_replay, pass, cloud->display_index);
+            }
+        }
+        if (cloud->grain)
+            drawn |= dm2_v1_draw_cloud_grain(s, cloud->type, cloud->grain);
+    }
+    if (drawn) ++s->cloud_draw_count;
+    return drawn;
 }
 
 static void dm2_v1_render_indoor_items_and_creatures_with_replay(
@@ -11991,6 +12204,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
     if (!s) return;
     s->g1_pit_roof_drawn_mask = 0u;
     s->floor_picture_draw_count = 0;
+    s->gate_frame_pending = 0;
     memset(&live_missile_plan, 0, sizeof(live_missile_plan));
     memset(&current_missile_draws, 0, sizeof(current_missile_draws));
     memset(creature_draw_success, 0, sizeof(creature_draw_success));
@@ -12052,6 +12266,10 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
                 next_teleporter_pass,
                 DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
                 replay, pre_objects, door_replay, &current_missile_partial);
+            dm2_v1_render_gate_frame_before(s, next_teleporter_pass, -1,
+                replay, pre_objects, door_replay);
+            (void)dm2_v1_render_clouds_at_pass(s, next_teleporter_pass,
+                replay, pre_objects, door_replay);
             if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass)) {
                 dm2_v1_replay_stair_doors(s, door_replay,
                                           next_teleporter_pass);
@@ -12065,10 +12283,13 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
             dm2_v1_render_towns_stair_at_pass(s, next_teleporter_pass,
                 &towns_stair_pass_done, replay, pre_objects, door_replay);
         }
+        if (event->source_key_proven)
+            dm2_v1_render_gate_frame_before(s, event->source_pass,
+                event->display_index, replay, pre_objects, door_replay);
         if (event->source_key_proven &&
-            !dm2_v1_player_door_static_slot_admitted(
+            !dm2_v1_static_slot_admitted(
                 s, event->source_pass, event->display_index)) {
-            /* DRAW_DOOR_TILE(0) returns before its general post-door mask. */
+            /* Not drawn in this pass. */
         } else if (event->kind == DM2_V1_INDOOR_DRAW_ORDER_ITEM &&
             event->plan_index < item_plan.item_count) {
             dm2_v1_render_item_row(s, &item_plan.items[event->plan_index], i);
@@ -12123,6 +12344,10 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
                 next_teleporter_pass,
                 DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
                 replay, pre_objects, door_replay, &current_missile_partial);
+            dm2_v1_render_gate_frame_before(s, next_teleporter_pass, -1,
+                replay, pre_objects, door_replay);
+            (void)dm2_v1_render_clouds_at_pass(s, next_teleporter_pass,
+                replay, pre_objects, door_replay);
             if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass)) {
                 dm2_v1_replay_stair_doors(s, door_replay,
                                           next_teleporter_pass);
@@ -12140,6 +12365,10 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
             next_teleporter_pass,
             DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
             replay, pre_objects, door_replay, &current_missile_partial);
+        dm2_v1_render_gate_frame_before(s, next_teleporter_pass, -1,
+            replay, pre_objects, door_replay);
+        (void)dm2_v1_render_clouds_at_pass(s, next_teleporter_pass,
+            replay, pre_objects, door_replay);
         if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass)) {
             dm2_v1_replay_stair_doors(s, door_replay,
                                       next_teleporter_pass);
@@ -12222,6 +12451,10 @@ void dm2_v1_render_creature_possession_items(DM2_V1_ViewportState *s)
                                                     &blit)) {
                     {
                     uint8_t lit[256];
+                    /* The whole picture is stretched first and cut after. */
+                    if (it->source_picture_state == 1u)
+                        dm2_v1_set_blit_stretch(
+                            s, &it->source_picture.stretch, src_w, src_h);
                     dm2_v1_blit_scaled_material_bitmap_region_mapped(
                         s, vp,
                         stride,
@@ -12238,7 +12471,10 @@ void dm2_v1_render_creature_possession_items(DM2_V1_ViewportState *s)
                         blit.transparent_color,
                         blit.flip_mirror,
                         &s->gdat_sprite_palette_consumed_count,
-                        dm2_v1_lit_active_palette(s, it->depth + 1, blit.transparent_color, lit));
+                        dm2_v1_lit_active_palette(s,
+                            dm2_v1_object_light_distance(
+                                s, it->map_x, it->map_y, it->depth),
+                            blit.transparent_color, lit));
                     }
                     ++s->asset_creature_possession_item_drawn_count;
                     s->last_item_asset_blit_valid = 1;
@@ -12427,7 +12663,10 @@ void dm2_v1_render_projectiles(DM2_V1_ViewportState *s)
                         blit.transparent_color,
                         blit.flip_mirror,
                         &s->gdat_sprite_palette_consumed_count,
-                        dm2_v1_lit_active_palette(s, p->depth + 1, blit.transparent_color, lit));
+                        dm2_v1_lit_active_palette(s,
+                            dm2_v1_object_light_distance(
+                                s, p->source_map_x, p->source_map_y, p->depth),
+                            blit.transparent_color, lit));
                     }
                     ++s->asset_projectile_drawn_count;
                     if (s->projectile_material_drawn_count <

@@ -226,6 +226,131 @@ static void dm2_runtime_creature_seen(DM2_V1_RuntimeState *rt, int16_t handle)
     if (raw) memcpy(raw + 10, record + 10, 2u);
 }
 
+/* Squares ahead and to the right of each view cell, table1d6ad0. */
+static const int8_t s_dm2_creature_cell_place[21][2] = {
+    {0,0},{0,-1},{0,1},{1,0},{1,-1},{1,1},{2,0},{2,-1},{2,1},{2,-2},{2,2},
+    {3,0},{3,-1},{3,1},{3,-2},{3,2},{4,0},{4,-1},{4,1},{4,-2},{4,2}
+};
+
+/* A creature on the way through the view: its square, its place there and the
+ * sprite made for it. */
+typedef struct {
+    int present;
+    int pos;
+    int width;      /* c_aidef b_22 */
+    int sprite;     /* index in viewport->creatures, or -1 */
+    int16_t handle;
+} DM2_RuntimeCreatureSpot;
+
+/* SKULLWIN c_gui_vp.cpp:3240-3455 puts the creatures of all view squares on one
+ * fine grid, where neighbouring squares share their edge, and 32cb_4069 (1495)
+ * moves wide ones towards the party.  Every point belongs to one square, the
+ * last one summarized, and DM2_DRAW_STATIC_OBJECT (4239-4425) draws the
+ * creature when that square is drawn.  So a creature on an edge comes after
+ * the things of the nearer square, and one whose point belongs to no square
+ * that is drawn stays hidden. */
+static void dm2_runtime_order_creatures(
+    DM2_V1_RuntimeState *rt, DM2_V1_ViewportState *viewport,
+    const DM2_V1_DungeonData *dungeon, int dir, int party_x, int party_y,
+    const DM2_RuntimeCreatureSpot spots[21])
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    static const int8_t near_step[3] = { 1, 1, 2 };
+    static const int8_t near_both[3][8][2] = {
+        {{0,-1},{1,0},{1,0},{0,1},{0,1},{-1,0},{-1,0},{0,-1}},
+        {{1,-1},{1,-1},{1,1},{1,1},{-1,1},{-1,1},{-1,-1},{-1,-1}},
+        {{1,-2},{2,-1},{2,1},{1,2},{-1,2},{-2,1},{-2,1},{-1,-2}}
+    };
+    const int right = (dir + 1) & 3;
+    uint8_t owner[21][17];
+    uint8_t taken[21][17];
+    uint8_t hidden[DM2_MAX_CREATURES_PER_SQ] = {0};
+    int kept = 0;
+
+    memset(owner, 0, sizeof(owner));
+    memset(taken, 0, sizeof(taken));
+    for (int cell = 15; cell >= 0; --cell) {
+        const int f = s_dm2_creature_cell_place[cell][0];
+        const int l = s_dm2_creature_cell_place[cell][1];
+        const int x = party_x + dx[dir] * f + dx[right] * l;
+        const int y = party_y + dy[dir] * f + dy[right] * l;
+        if (dm2_v1_dungeon_get_square_type(dungeon, rt->dungeon_level,
+                                           x, y) <= 0) continue;
+        for (int i = 0; i < 5; ++i)
+            for (int j = 0; j < 4; ++j)
+                owner[8 + 4 * l + i][4 * f + j] = (uint8_t)cell;
+    }
+    for (int cell = 20; cell >= 0; --cell) {
+        const DM2_RuntimeCreatureSpot *spot = &spots[cell];
+        const int f = s_dm2_creature_cell_place[cell][0];
+        const int l = s_dm2_creature_cell_place[cell][1];
+        int u, v;
+        if (!spot->present) continue;
+        u = 4 * l + spot->pos % 5 - 2;          /* to the right */
+        v = 4 * f + 4 - spot->pos / 5;          /* ahead */
+        if (cell != 0 && spot->width != 0) {
+            const int n = (spot->width > 3 ? 3 : spot->width) - 1;
+            /* The party's place less the creature's, on the map. */
+            int cx = dir == 0 ? u : dir == 1 ? v : dir == 2 ? -u : -v;
+            int cy = dir == 0 ? -v : dir == 1 ? u : dir == 2 ? v : -u;
+            if (cx == 0) {
+                cy += 0 < cy ? -near_step[n] : near_step[n];
+            } else if (cy == 0) {
+                cx += 0 < cx ? -near_step[n] : near_step[n];
+            } else {
+                const int west = 0 < cx, north = 0 < cy;
+                const int same = west == north;
+                const int steep = abs(cx) < abs(cy);
+                const int row = (same == steep) | same << 1 | west << 2;
+                cx += near_both[n][row][0];
+                cy += near_both[n][row][1];
+            }
+            u = dir == 0 ? cx : dir == 1 ? cy : dir == 2 ? -cx : -cy;
+            v = dir == 0 ? -cy : dir == 1 ? cx : dir == 2 ? cy : -cx;
+        }
+        if (cell > 15) {
+            /* Four squares ahead DM2_DRAW_DUNGEON_TILES draws it itself. */
+            dm2_runtime_creature_seen(rt, spot->handle);
+            continue;
+        }
+        {
+            int place = -1, square = 0;
+            if (v < 17 && abs(u) < 10) {
+                while (v >= 0 && taken[u + 10][v]) --v;
+                if (v >= 0) {
+                    taken[u + 10][v] = 1;
+                    square = owner[u + 10][v];
+                    place = 5 * (4 * s_dm2_creature_cell_place[square][0] +
+                                 4 - v) +
+                        u + 2 - 4 * s_dm2_creature_cell_place[square][1];
+                    if (u + 2 < 4 * s_dm2_creature_cell_place[square][1] ||
+                        u - 2 > 4 * s_dm2_creature_cell_place[square][1] ||
+                        place < 0 || place > 24) place = -1;
+                }
+            }
+            if (place < 0 || square == 9 || square == 10 ||
+                (square == 0 && place > 14)) {
+                if (spot->sprite >= 0) hidden[spot->sprite] = 1;
+                continue;
+            }
+            dm2_runtime_creature_seen(rt, spot->handle);
+            if (spot->sprite >= 0) {
+                DM2_CreatureSprite *sprite = &viewport->creatures[spot->sprite];
+                sprite->source_draw_cell_valid = 1u;
+                sprite->source_draw_cell = (uint8_t)square;
+                sprite->source_draw_place = (uint8_t)place;
+            }
+        }
+    }
+    for (int i = 0; i < viewport->creature_count; ++i) {
+        if (i < DM2_MAX_CREATURES_PER_SQ && hidden[i]) continue;
+        if (kept != i) viewport->creatures[kept] = viewport->creatures[i];
+        ++kept;
+    }
+    viewport->creature_count = kept;
+}
+
 /* DM2_DRAW_STATIC_OBJECT draws the creature of every view cell up to three
  * tiles ahead, indoors and outdoors alike. DM2_DRAW_DUNGEON_TILES draws those
  * four tiles ahead (cells 16..20) itself, on open squares and in doorways
@@ -240,8 +365,10 @@ static void dm2_runtime_populate_creatures(
     const DM2_V1_AssetLoader *loader;
     const DM2_V1_DungeonData *dungeon;
     const int dir = party_dir & 3, right = (party_dir + 1) & 3;
+    DM2_RuntimeCreatureSpot spots[21];
 
     if (!rt || !viewport) return;
+    memset(spots, 0, sizeof(spots));
     memset(&rt->g1_creature_v5_runtime, 0,
            sizeof(rt->g1_creature_v5_runtime));
     receipt = &rt->g1_creature_map_chip_runtime;
@@ -269,7 +396,7 @@ static void dm2_runtime_populate_creatures(
 
             if (!dm2_v1_viewport_static_object_cell_for_map(
                     map_x, map_y, party_dir, party_x, party_y, &cell, &pass) ||
-                cell < 1 || cell > 20 ||
+                cell < 0 || cell > 20 ||
                 viewport->creature_count >= DM2_MAX_CREATURES_PER_SQ) continue;
             if (cell >= 16) {
                 const int tile = dm2_v1_dungeon_c_map_get_tile_value(
@@ -284,7 +411,15 @@ static void dm2_runtime_populate_creatures(
                                                       handle))) continue;
             found = dm2_runtime_creature_picture(rt, loader, handle, cell,
                 forward, party_dir, &picture, &pos, &loaded);
-            if (found) dm2_runtime_creature_seen(rt, handle);
+            if (found) {
+                const DM2_AIDefinition *spec = NULL;
+                spots[cell].present = 1;
+                spots[cell].pos = pos;
+                spots[cell].handle = handle;
+                spots[cell].sprite = -1;
+                if (dm2_v1_creature_ai_spec_def((int)record[4], &spec) && spec)
+                    spots[cell].width = ((const uint8_t *)spec)[0x22];
+            }
             if (found && !picture.valid) continue; /* outside its rectangle */
             for (int i = 0; receipt->valid && receipt->map == rt->dungeon_level &&
                      i < receipt->material_count; ++i)
@@ -328,6 +463,9 @@ static void dm2_runtime_populate_creatures(
             sprite->depth = (int16_t)(forward - 1);
             sprite->source_occupancy_5x5_valid = 1u;
             sprite->source_occupancy_5x5 = pos;
+            spots[cell].sprite = (int)(sprite - viewport->creatures);
         }
     }
+    dm2_runtime_order_creatures(rt, viewport, dungeon, dir, party_x, party_y,
+                                spots);
 }

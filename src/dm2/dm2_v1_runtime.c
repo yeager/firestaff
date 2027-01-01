@@ -8181,10 +8181,14 @@ static int dm2_runtime_project_static_item(
             (const DM2_V1_DungeonData *)rt->boot->dungeon_data,
             rt->dungeon_level, map_x, map_y) == 0)
         return 0;
-    if (map_x == party_x && map_y == party_y) {
+    if (abs(map_x - party_x) + abs(map_y - party_y) <= 1 &&
+        !dm2_v1_viewport_project_map_to_sprite(
+            map_x, map_y, party_dir, party_x, party_y, out)) {
         /* SKProject c_gui_vp.cpp:5416 calls DRAW_STATIC_OBJECT for cell 0
-         * after the distant cells. The source plan below owns final DRAW_ITEM
-         * placement; this seed only admits the sprite into that path. */
+         * after the distant cells, and the squares to the left and right
+         * (cells 1 and 2) are drawn too. The source plan below owns final
+         * DRAW_ITEM placement; this seed only admits the sprite into that
+         * path, and a square with no cell has no plan. */
         memset(out, 0, sizeof(*out));
         out->visible = 1;
         out->screen_x = 112;
@@ -8457,7 +8461,8 @@ static void dm2_runtime_populate_g1_static_object_materials(
                             ((((w4 & 7u) >> 1) * 8u) | (w4 >> 13)) :
                             (w2 & 0x7fu));
                     chain_image_field = (uint8_t)(
-                        record_type == 9u && (w4 & 1u) ? 4u : 0u);
+                        record_type == 9u && chain_item_type < 8u &&
+                            (w4 & 1u) ? 4u : 0u);
                 }
                 for (int n = 0; n + 1 < seen_count; ++n) {
                     int prior = seen[n];
@@ -8482,7 +8487,9 @@ static void dm2_runtime_populate_g1_static_object_materials(
                       chain_item_type, chain_image_field,
                       misc_offset, &selector)) ||
                 !dm2_v1_viewport_static_object_source_plan(cell, source_pass,
-                    selector.category, selector.direction, selector.container_open,
+                    dm2_v1_viewport_static_object_kind(
+                        selector.category, selector.item_type),
+                    selector.direction, selector.container_open,
                     draw_slot, party_dir, (uint16_t)chain_ordinal,
                     dm2_runtime_static_object_visibility_mask_5x5(
                         &weapons, &containers, dungeon, rt->dungeon_level,
@@ -8930,9 +8937,10 @@ static int dm2_runtime_place_table_item(
     int cell, int distance, int lateral, int slot, int part,
     DM2_V1_SourceImageRender *render)
 {
-    static const uint8_t stretch_table[17] = {
+    /* table1d6b76: the far edge of the third square ahead is entry 17. */
+    static const uint8_t stretch_table[19] = {
         0x60, 0x57, 0x4e, 0x47, 0x40, 0x3a, 0x34, 0x2f, 0x2b,
-        0x27, 0x23, 0x1f, 0x1c, 0x1a, 0x17, 0x15, 0x13
+        0x27, 0x23, 0x1f, 0x1c, 0x1a, 0x17, 0x15, 0x13, 0x11, 0x0f
     };
     /* table1d6b76 + 0x22 resolved through + 0x50, x only. */
     static const int8_t slot_x[16] = {
@@ -10630,6 +10638,7 @@ static int32_t dm2_runtime_ccm_door_command(
 
 #include "dm2_v1_runtime_tile_triggers.inc"
 #include "dm2_v1_runtime_floor_pictures.inc"
+#include "dm2_v1_runtime_clouds.inc"
 #include "dm2_v1_runtime_wall_signs.inc"
 #include "dm2_v1_runtime_flying_items.inc"
 #include "dm2_v1_runtime_creature_mind.inc"
@@ -21207,7 +21216,7 @@ static void dm2_runtime_release_wall_ornament_plan(
 static void dm2_runtime_bind_alcove_items(
     const DM2_V1_RuntimeState *rt, const DM2_V1_DungeonData *dungeon,
     const DM2_V1_AssetLoader *loader, const DM2_ViewSquare *surface,
-    int party_dir, int stretch_x, int stretch_y, int anchor_x, int anchor_y,
+    int party_dir, int anchor_x, int anchor_y,
     int light_distance, DM2_V1_WallOrnamentRender *entry)
 {
     /* SkWinCore.cpp DRAW_ITEM uses skval1.h _4976_41b0/41de for alcove
@@ -21225,6 +21234,12 @@ static void dm2_runtime_bind_alcove_items(
     uint8_t seen[16u * 1024u / 8u] = {0};
     uint16_t handle, wall_offset = 0u;
     int slot = 0;
+    /* DRAW_ITEM (c_gui_vp.cpp:2176-2343) has its own size for things in an
+     * alcove: table1d6b76[1 + 4 * distance], the row behind the last row of
+     * the floor.  The wall picture's size is not used. */
+    static const uint8_t alcove_size[5] = { 0x57, 0x3a, 0x27, 0x1a, 0x13 };
+    const int stretch = alcove_size[
+        light_distance < 0 ? 0 : light_distance > 4 ? 4 : light_distance];
     if (!rt || !dungeon || !loader || !surface || !entry ||
         !surface->wall_rendered_record_root_valid) return;
     entry->alcove_items_complete = 1u;
@@ -21239,6 +21254,7 @@ static void dm2_runtime_bind_alcove_items(
         uint8_t record_mask = (uint8_t)(1u << (record_address & 7u));
         uint8_t category, item, field;
         DM2_V1_QueryGdatSummaryImageReceipt image;
+        uint16_t kind_offset = 0u;
         DM2_V1_WallOrnamentBlitRect blit;
         DM2_V1_WallOrnamentBlitStatus blit_status;
         DM2_V1_SourceImageRender *render;
@@ -21287,17 +21303,23 @@ static void dm2_runtime_bind_alcove_items(
                     goto next_record;
                 }
             }
+            /* As on the floor, the kind's own shift is added (only potions
+             * have one in the DOS data). */
+            (void)dm2_v1_asset_load_image_offset(loader, category, 0xfeu,
+                                                 field, &kind_offset);
             ox = dm2_v1_viewport_calc_stretched_size(
                 image.metadata.query_offset_x + anchor_x +
                 (int8_t)(wall_offset >> 8) +
-                2 * displacement[slot][0], stretch_x);
+                (int8_t)(kind_offset >> 8) +
+                2 * displacement[slot][0], stretch);
             oy = dm2_v1_viewport_calc_stretched_size(
                 image.metadata.query_offset_y + anchor_y + (int8_t)wall_offset +
-                2 * displacement[slot][1], stretch_y);
+                (int8_t)kind_offset +
+                2 * displacement[slot][1], stretch);
             /* QUERY_GDAT_SUMMARY_IMAGE already includes the image's 0xfe
              * offset. The stack displacement is applied before stretching. */
-            width = ((int)image.metadata.width * stretch_x + (stretch_x >> 1)) >> 6;
-            height = ((int)image.metadata.height * stretch_y + (stretch_y >> 1)) >> 6;
+            width = ((int)image.metadata.width * stretch + (stretch >> 1)) >> 6;
+            height = ((int)image.metadata.height * stretch + (stretch >> 1)) >> 6;
             if (width <= 0 || height <= 0) {
                 entry->alcove_items_complete = 0u;
                 goto next_record;
@@ -22093,7 +22115,7 @@ shop_dispatch:
         if (receipt.alcove_type == 1u && lateral == 0 && !entry->overlay_valid) {
             entry->alcove_items_required = 1u;
             dm2_runtime_bind_alcove_items(rt, dungeon, loader, surface,
-                viewport->party_dir, stretch_x, stretch_y,
+                viewport->party_dir,
                 picture_offset_x, picture_offset_y, distance, entry);
         }
         for (uint32_t item = 0; item < entry->alcove_item_count; ++item) {
@@ -23659,6 +23681,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
      * only admitted creature route until that ownership bridge exists. */
     dm2_runtime_populate_creatures(rt, &viewport, party_dir, party_x, party_y);
     dm2_runtime_populate_floor_pictures(rt, &viewport, party_dir, party_x, party_y);
+    dm2_runtime_populate_clouds(rt, &viewport, party_dir, party_x, party_y);
     dm2_runtime_populate_g1_static_object_materials(rt, party_dir, party_x, party_y);
     dm2_runtime_populate_g1_weapon_map_chip_items(
         rt, &viewport, party_dir, party_x, party_y);
@@ -24093,7 +24116,15 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         const int side = ornament->view_square == DM2_SQ_D0L ? 0
             : ornament->view_square == DM2_SQ_D1C ? 1
             : ornament->view_square == DM2_SQ_D0R ? 2 : -1;
-        if (side >= 0) rt->wall_click_rects[side] =
+        uint16_t alcove_type = 0u;
+        /* SKULLWIN/c_gui_vp.cpp:6628-6643: an ornament of alcove type 3, such
+         * as a champion's cell, has no click zone when seen from the side. */
+        if (side == 0 || side == 2)
+            (void)dm2_v1_query_gdat_entry_data_index(
+                dm2_v1_boot_asset_loader(rt->boot), DM2_GDAT_CATEGORY_WALL_GFX,
+                viewport.squares[ornament->view_square].wall_ornate_gfx_index,
+                DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x0a, &alcove_type);
+        if (side >= 0 && alcove_type != 3u) rt->wall_click_rects[side] =
             ornament->cell_champion.valid ? ornament->cell_champion.dst_rect
                                           : ornament->dst_rect;
         if (side == 0 || side == 2) {

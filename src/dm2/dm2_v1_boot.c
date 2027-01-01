@@ -11618,7 +11618,14 @@ int dm2_v1_boot_g1_static_object_material_receipt(
             &gfx->loader, selector->category, selector->item_type,
             selector->image_field, out_receipt->local_palette16,
             &out_receipt->local_palette_hash) || !out_receipt->local_palette_hash ||
-        !dm2_v1_boot_query_expanded_rect_receipt(profile, clip_rect_id, &rect)) {
+        /* Places at the edge of the view have no area of their own.
+         * DRAW_ITEM still hangs the picture on them (c_gui_vp.cpp:2176), and
+         * the part that reaches the view shows, so the table's own identity
+         * is taken from the party's square. */
+        (!dm2_v1_boot_query_expanded_rect_receipt(profile, clip_rect_id,
+                                                  &rect) &&
+         (clip_rect_id < 5000u || clip_rect_id > 5399u ||
+          !dm2_v1_boot_query_expanded_rect_receipt(profile, 5008u, &rect)))) {
         memset(out_receipt, 0, sizeof(*out_receipt));
         return 0;
     }

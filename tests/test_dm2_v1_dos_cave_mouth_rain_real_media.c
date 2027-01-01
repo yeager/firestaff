@@ -47,15 +47,20 @@ int main(void)
         goto done;
 
     dm2_v1_runtime_set_position(18, 1, 6, 2);
-    for (int i = 0; i < 4; ++i) M11_GameView_AdvanceIdleTick(&view);
-    M11_GameView_Draw(&view, frame, 320, 200);
-    M11_GameView_Draw(&view, second, 320, 200);
-    for (int y = 0; y < 200; ++y)
-        for (int x = 0; x < 320; ++x)
-            if (frame[y * 320 + x] != second[y * 320 + x]) {
-                if (x >= 41 && x < 181 && y >= 53 && y < 159) ++inside;
-                else ++outside;
-            }
+    /* It rains now and then; wait for it. */
+    for (int wait = 0; wait < 400 && inside == 0; ++wait) {
+        for (int i = 0; i < 20; ++i) M11_GameView_AdvanceIdleTick(&view);
+        outside = 0;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        M11_GameView_Draw(&view, second, 320, 200);
+        for (int y = 0; y < 200; ++y)
+            for (int x = 0; x < 320; ++x)
+                if (frame[y * 320 + x] != second[y * 320 + x]) {
+                    if (x >= 41 && x < 181 && y >= 53 && y < 159) ++inside;
+                    else ++outside;
+                }
+        if (inside) printf("after %d ticks\n", (wait + 1) * 20);
+    }
     printf("rain points: %d in the cave mouth, %d elsewhere\n", inside, outside);
     passed = inside > 20 && outside == 0;
 

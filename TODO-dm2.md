@@ -65,8 +65,8 @@ differences are item 11. Most important first:
 10. Settled, see the same section.
 11. Viewport differences that are left against the original program: the
    light level of the first square after some map changes (maps 14, 17, 30, 38,
-   39, 41 and 42), another frame picture on the gate of map 10 at 12,11, and
-   black pixels in the wood behind the action icons, which are treated as
+   39, 41 and 42; probably from how the pictures were taken), and black
+   pixels in the wood behind the action icons, which are treated as
    transparent.
 12. The icons of worn, charged and filled things follow the source now
    (`DONE-dm2.md`, "Item icons"), but have not been compared picture by picture

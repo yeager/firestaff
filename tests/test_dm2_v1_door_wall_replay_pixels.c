@@ -86,11 +86,11 @@ int main(void)
         viewport.squares[DM2_SQ_D0C].flags = DM2_SQF_HAS_DOOR;
         viewport.squares[DM2_SQ_D0C].door_tile_head_valid = 1;
         viewport.squares[DM2_SQ_D0C].door_tile_head = 6;
-        assert(dm2_v1_player_door_static_slot_admitted(&viewport, 20, 1));
-        assert(!dm2_v1_player_door_static_slot_admitted(&viewport, 20, 10));
-        assert(dm2_v1_player_door_static_slot_admitted(&viewport, 20, 14));
+        assert(dm2_v1_static_slot_admitted(&viewport, 20, 1));
+        assert(!dm2_v1_static_slot_admitted(&viewport, 20, 10));
+        assert(dm2_v1_static_slot_admitted(&viewport, 20, 14));
         viewport.squares[DM2_SQ_D0C].door_tile_head = 5;
-        assert(!dm2_v1_player_door_static_slot_admitted(&viewport, 20, 14));
+        assert(!dm2_v1_static_slot_admitted(&viewport, 20, 14));
         passes[0] = 21;
         dm2_v1_replay_same_pass_door_before_static(&viewport, &doors, 20, 1);
         assert(frame[0] == 40);

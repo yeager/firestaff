@@ -60,7 +60,8 @@ static void dm2_runtime_floor_gate_items(
         if (out->beyond_count >= DM2_V1_FLOOR_PICTURE_BEYOND) return;
         if (!dm2_v1_viewport_static_object_source_plan(cell,
                 dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell),
-                category, handle >> 14, open, slot, dir, 0u, UINT32_MAX,
+                dm2_v1_viewport_static_object_kind(category, item),
+                handle >> 14, open, slot, dir, 0u, UINT32_MAX,
                 &plan)) return;
         slot = (slot + 1) & 15;
         memset(&image, 0, sizeof(image));
@@ -278,6 +279,7 @@ static void dm2_runtime_populate_floor_pictures(DM2_V1_RuntimeState *rt,
         if ((cell == 1 || cell == 2) && dm2_runtime_floor_picture_word(
                 loader, index, DM2_FLOOR_WORD_LARGE_BESIDE)) stretch = 0x60;
 
+        out->gate = (uint8_t)(is_gate && distance != 0);
         if (distance != 0 && (is_gate || dm2_runtime_floor_picture_word(
                 loader, index, DM2_FLOOR_WORD_WEATHER_HOLE))) {
             /* The picture has a hole. The view behind it comes first and the
@@ -326,6 +328,10 @@ static void dm2_runtime_populate_floor_pictures(DM2_V1_RuntimeState *rt,
                     twice ? 0 : flip, distance, &out->frame)) continue;
             out->frame.colorkey = colorkey;
             out->frame.colorkey2 = hole;
+            /* c_gui_vp.cpp:4751-4790 */
+            out->frame.key_after_light = distance != 0 && (is_gate ||
+                dm2_runtime_floor_picture_word(loader, index,
+                    DM2_FLOOR_WORD_WEATHER_HOLE) != 0u);
             out->weather_hole = distance != 0 &&
                 dm2_runtime_floor_picture_word(loader, index,
                                                DM2_FLOOR_WORD_WEATHER_HOLE) != 0u;
