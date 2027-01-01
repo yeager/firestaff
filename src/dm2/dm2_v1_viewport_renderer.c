@@ -11789,6 +11789,22 @@ static void dm2_v1_render_current_missiles_through(
     }
 }
 
+/* While a step waits, pictures are cut to the part of the view that is shown
+ * (c_rect.cpp:126, c_xrect.cpp:441). The rain runs on from one row of the cut
+ * picture to the next, so its streaks fall apart into dots. */
+static void dm2_v1_cut_to_half_step(const DM2_V1_ViewportState *s,
+                                    int *x, int *y, int *w, int *h)
+{
+    int right = *x + *w, bottom = *y + *h;
+    if (!s->half_step_light) return;
+    if (*x < 21) *x = 21;
+    if (*y < 8) *y = 8;
+    if (right > 21 + 182) right = 21 + 182;
+    if (bottom > 8 + 110) bottom = 8 + 110;
+    *w = right - *x;
+    *h = bottom - *y;
+}
+
 /* Rain in the hole of a floor picture (c_gui_vp.cpp:993-1053
  * DM2_guivp_32cb_0c7d). The source fills a buffer as large as the picture with
  * rain whose first colour is that of the hole, and draws the frame on it.
@@ -11805,17 +11821,21 @@ static void dm2_v1_render_hole_rain(DM2_V1_ViewportState *s,
     uint8_t *image, *packed = NULL, *rain = NULL, *view = NULL;
     uint32_t palette_hash = 0u;
     int width = 0, height = 0, start, end, count;
-    const int row = (r->w + 1) & ~1;
+    int cut_x = r->x, cut_y = r->y, cut_w = r->w, cut_h = r->h, row;
+
+    dm2_v1_cut_to_half_step(s, &cut_x, &cut_y, &cut_w, &cut_h);
+    row = (cut_w + 1) & ~1;
 
     if (!s->source_rain_valid || !s->source_rain_flag || !s->source_rand24 ||
-        !frame->valid || frame->colorkey2 == 0u || r->w <= 0 || r->h <= 0 ||
+        !frame->valid || frame->colorkey2 == 0u || cut_w <= 0 || cut_h <= 0 ||
         !dm2_v1_weather_query_rainfall_param_receipt(
             s->source_rain_flag, s->source_rain_wind,
             s->source_rain_party_direction, &rainfall)) return;
     image = dm2_v1_asset_load_image_field(s->asset_loader,
         DM2_GDAT_CATEGORY_ENVIRONMENT, s->source_rain_graphicsset,
         rainfall.image_field, &width, &height, &format);
-    count = row * height;
+    /* The width as it is, though its rows are even (c_gui_vp.cpp:1052). */
+    count = cut_w * height;
     if (!image || width <= 0 || height <= 0 || count <= 92 || count > 32767 ||
         !dm2_v1_asset_load_image_local_palette(s->asset_loader,
             DM2_GDAT_CATEGORY_ENVIRONMENT, s->source_rain_graphicsset,
@@ -11826,8 +11846,8 @@ static void dm2_v1_render_hole_rain(DM2_V1_ViewportState *s,
     end = count - 16 - (int)(s->source_rand24(s->source_rand_user) & 0x1fu);
     /* Modern mode lets its own rain fall. */
     if (start >= end || dm2_modern_tap_armed()) goto done;
-    packed = calloc((size_t)count / 2u, 1u);
-    rain = calloc((size_t)row * (size_t)r->h, 1u);
+    packed = calloc((size_t)row * (size_t)height / 2u, 1u);
+    rain = calloc((size_t)row * (size_t)cut_h, 1u);
     view = malloc((size_t)r->w * (size_t)r->h * 2u);
     if (!packed || !rain || !view) goto done;
     for (int y = 0; y < height; ++y)
@@ -11837,7 +11857,7 @@ static void dm2_v1_render_hole_rain(DM2_V1_ViewportState *s,
             packed[(y * row + x) / 2] |= (uint8_t)(x & 1 ? c : c << 4);
         }
     {
-        DM2_V1_BlitRect rect = {0, 0, (int16_t)r->w, (int16_t)r->h};
+        DM2_V1_BlitRect rect = {0, 0, (int16_t)cut_w, (int16_t)cut_h};
         DM2_V1_BlitterState blitter;
         DM2_V1_BlitCallbacks callbacks = {0};
         for (int i = 0; i < 16; ++i) identity[i] = (uint8_t)i;
@@ -11858,12 +11878,12 @@ static void dm2_v1_render_hole_rain(DM2_V1_ViewportState *s,
         memcpy(view + (r->h + y) * r->w, line, (size_t)r->w);
         memcpy(line, view + y * r->w, (size_t)r->w);
     }
-    for (int y = 0; y < r->h; ++y)
-        for (int x = 0; x < r->w; ++x) {
-            const int at = y * r->w + x;
+    for (int y = 0; y < cut_h; ++y)
+        for (int x = 0; x < cut_w; ++x) {
+            const int at = (cut_y - r->y + y) * r->w + cut_x - r->x + x;
             const uint8_t drop = rain[y * row + x];
             if (drop && view[at] != view[r->w * r->h + at])
-                s->framebuffer[(r->y + y) * s->fb_stride + r->x + x] =
+                s->framebuffer[(cut_y + y) * s->fb_stride + cut_x + x] =
                     palette[drop];
         }
 done:
@@ -12505,6 +12525,8 @@ void dm2_v1_render_source_rain(DM2_V1_ViewportState *s)
      * calls but defer an unrepresentable source span rather than read
      * outside the decoded image. */
     if (start >= end) goto done;
+    dm2_v1_cut_to_half_step(s, &source_rect.x, &source_rect.y,
+                            &source_rect.w, &source_rect.h);
     rect = (DM2_V1_BlitRect){(int16_t)source_rect.x, (int16_t)source_rect.y,
         (int16_t)source_rect.w, (int16_t)source_rect.h};
     callbacks.ctx = palette;

@@ -1,3 +1,22 @@
+## Rain compared with the original (2026-12)
+
+Pictures of the DOS program with known random numbers showed three faults in how
+rain is drawn:
+
+- Rain from the left and from the right leaned the same way. Only one side is
+  mirrored (`c_gui_vp.cpp:1038`, `2032`).
+- Rain in an opening with an odd width started at the wrong place; its length is
+  reckoned with the width as it is (`c_gui_vp.cpp:1052`).
+- While a step waits, the rain is cut to the part of the view that is shown, so
+  its streaks fall apart into dots (`c_rect.cpp:126`, `c_xrect.cpp:441`).
+
+Eight pictures of openings (18 at 1,6 and 11 at 3,9) are now equal point by
+point. For rain outside and in two half-way pictures on maps 15 and 17 the
+random numbers were not recorded; with the best of all possible ones nothing but
+the lightning differs. One picture was torn in the lower fifth and one had other
+clouds and puddles, since the storm was set up at another time; the rain itself
+is equal there too.
+
 ## Weapon blows, the final fight and its end (2026-12)
 
 Measured against the running DOS program by a tick-by-tick comparison, then
@@ -56,8 +75,7 @@ rain before it draws their frame (`c_gui_vp.cpp:993-1053`, `4735-4767`; word 99
 of the picture). These are the cave mouths and arches on maps 11, 18, 19, 22,
 23, 24, 28, 31, 32, 34 and 43, so rain is now seen from inside them. The two
 random numbers this takes are drawn in the order of the DOS program (machine
-code at 0x1d1a8a). Seen on DOS screenshots of Firestaff, not yet compared with
-the original. Modern mode does not show it.
+code at 0x1d1a8a). Modern mode does not show it.
 
 ## Three last differences in how creatures think (2026-12)
 

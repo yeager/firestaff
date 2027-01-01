@@ -1576,7 +1576,9 @@ int dm2_v1_weather_query_rainfall_param_receipt(
     out->party_turn = party_turn;
     out->turn_delta = delta;
     out->image_field = (uint8_t)(base + turn);
-    out->mirror_phase = (uint8_t)(delta == 1u || delta == 3u);
+    /* Rain from the side is mirrored from one side only
+     * (c_gui_vp.cpp:1038, 2032). */
+    out->mirror_phase = (uint8_t)(delta == 1u);
     hash = dm2_weather_hash_step(hash, rain_intensity);
     hash = dm2_weather_hash_step(hash, weather_turn);
     hash = dm2_weather_hash_step(hash, party_turn);

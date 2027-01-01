@@ -24,6 +24,20 @@ static void check(int condition, const char *name)
     }
 }
 
+/* Rain from the side falls one way from the left and the other way from the
+ * right; rain from before or behind is not mirrored (c_gui_vp.cpp:1038). */
+static int rain_leans_by_side(void)
+{
+    for (uint16_t wind = 0u; wind < 4u; ++wind) {
+        DM2_V1_RainfallParamReceipt rain;
+        if (!dm2_v1_weather_query_rainfall_param_receipt(0xd0u, wind, 0u,
+                                                         &rain) ||
+            rain.mirror_phase != (wind == 1u) ||
+            rain.image_field != ((wind & 1u) ? 0x70u : 0x74u)) return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     static const char *const source_text[9] = {
@@ -31,6 +45,7 @@ int main(void)
         "cd6000fw8", "cd6001fw2", "cd6002fw64",
         "cd6004fw32", "cd6005fw0", "cd6006fw8"
     };
+    if (!rain_leans_by_side()) return 90;
     uint8_t raw[512];
     uint32_t offsets[18];
     uint32_t sizes[18];
