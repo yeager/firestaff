@@ -1994,6 +1994,58 @@ static int dm1fd_map3_rockpile_kite(M11_GameViewState *s,
         s->world.party.champions[2].mana.current);
     return 0;
 }
+/* Play without help: a blow with IAIDO's weapon, then out of reach until the
+ * next one. The party saves each time the enemy has lost a good part. */
+static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
+                                 int map, int gi)
+{
+    const struct DungeonGroup_Compat *group = &s->world.things->groups[gi];
+    int saved = 1 << 20;
+    (void)dm1wt_front_formation(s, fb);
+    for (int turn = 0; turn < 3000 && group->health[0]; ++turn) {
+        unsigned char actions[3] = {255, 255, 255};
+        int gx = -1, gy = -1, x, y, w, h, row = -1, left = 0;
+        if (locate_group(s, gi, &gx, &gy, NULL) != map) break;
+        for (int i = 0; i <= group->count && i < 4; ++i) left += group->health[i];
+        if (left + 40 <= saved) {
+            saved = left;
+            (void)dm1retry_checkpoint(s, "in a fight", 6, 1);
+        }
+        if (s->actionDisabledTicks[1]) {
+            if (!dm1fd_wait_out_of_reach(s, map, gi)) return 0;
+            continue;
+        }
+        if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) {
+            (void)dm1fd_pursue_group_with_test_refill(s, map, gi);
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            if (locate_group(s, gi, &gx, &gy, NULL) != map ||
+                abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1)
+                continue;
+        }
+        (void)dm1fd_face_with_test_refill(s, gx > s->world.party.mapX ? 1 :
+            gx < s->world.party.mapX ? 3 : gy > s->world.party.mapY ? 2 : 0);
+        M11_GameView_Draw(s, fb, 320, 200);
+        if (M11_GameView_GetV1ActionIconCellZone(1, &x, &y, &w, &h) &&
+            dm1heal_click(s, fb, x + w / 2, y + h / 2) &&
+            M11_GameView_GetActingActionIndices(s, actions)) {
+            int best = -1;
+            for (int i = 0; i < 3; ++i) {
+                int score;
+                if (!dm1_v1_action_is_melee_contact_f0407_pc34(actions[i])) continue;
+                score = actions[i] == DM1_ACTION_MELEE ? 1000 :
+                    dm1_v1_graphic560_action_damage_factor_get_pc34(actions[i]);
+                if (score > best) { best = score; row = i; }
+            }
+        }
+        if (row < 0 || !M11_GameView_GetV1ActionMenuRowZone(row, &x, &y, &w, &h) ||
+            !dm1heal_click(s, fb, x + w / 2, y + h / 2)) {
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            continue;
+        }
+        if (!dm1wt_poison(s)) return 0;
+    }
+    return !group->health[0];
+}
 static int dm1fd_walk_with_native_route_combat_impl(M11_GameViewState *s,
                                                unsigned char *fb, int map,
                                                int x, int y)
@@ -2097,6 +2149,8 @@ static int dm1fd_walk_with_native_route_combat_impl(M11_GameViewState *s,
             dm1fd_kill_nonmaterial_with_native_des_ew(s, fb, map, blocker) :
             type == CREATURE_TYPE_WIZARD_EYE ?
                 dm1fd_kill_group_with_native_spell(s, fb, map, blocker, 1) :
+            getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") && map >= 8 ?
+                dm1fd_strike_and_step(s, fb, map, blocker) :
             ((type == CREATURE_TYPE_ANIMATED_ARMOUR &&
               getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) || tombFireImmune) ?
                 dm1fd_kill_group_with_native_melee(s, fb, map, blocker) :
@@ -2122,6 +2176,8 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
 {
     int previousActive = dm1fd_route_combat_active;
     int previousHunt = dm1fd_tomb_return_hunt;
+    if (!previousActive && map >= 8 && getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))
+        (void)dm1rest_checkpoint(s, "on the way", 4, 7);
     dm1fd_route_combat_active = 1;
     if ((map >= 8 && dm1fd_live_route_play()) ||
         (map >= 9 && (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ||

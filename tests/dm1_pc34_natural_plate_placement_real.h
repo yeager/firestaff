@@ -16,6 +16,25 @@
         } \
     } while (0)
 
+/* A plate at 18..20,3 or 4 fires a fireball west along its own row, from the
+ * wall at 22. Without help the party steps to the other row at once. */
+static int dm1fd_leave_fireball_row(M11_GameViewState *s, int y)
+{
+    const int x = s->world.party.mapX;
+    return dm1fd_input_with_test_refill(s, y == 3 ? M12_MENU_INPUT_STRAFE_RIGHT
+                                                 : M12_MENU_INPUT_STRAFE_LEFT) &&
+        pose(s, 8, x, 7 - y, 1);
+}
+static int dm1fd_plate_fireballs(const M11_GameViewState *s)
+{
+    int slot, count = 0;
+    for (slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot)
+        count += s->world.projectiles.entries[slot].reserved3 &&
+            s->world.projectiles.entries[slot].projectileSubtype ==
+                PROJECTILE_SUBTYPE_FIREBALL;
+    return count;
+}
+
 static int dm1fd_place_native_six_plate_items(
     M11_GameViewState *s, unsigned char *fb, unsigned short outItems[6])
 {
@@ -59,7 +78,12 @@ static int dm1fd_place_native_six_plate_items(
     DM1_NATIVE_PLATE_REQUIRE(s, selected == 6,
         "six distinct original carried weights remain available for the native plates");
 
-    for (int i = 0; i < 6; ++i) {
+    /* Column by column, so that the square beside the party is never an
+     * empty plate. */
+    static const int byColumn[6] = {0, 3, 1, 4, 2, 5};
+    const int careful = getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") != NULL;
+    for (int turn = 0; turn < 6; ++turn) {
+        const int i = careful ? byColumn[turn] : turn;
         const int x = target[i][0];
         const int y = target[i][1];
         unsigned short item;
@@ -70,7 +94,7 @@ static int dm1fd_place_native_six_plate_items(
         int newLauncher = 0;
         M11_Dm1FloorItemHostPresentationReceipt receipt;
 
-        if (i == 5 && !dm1fd_inventory_has_thing(s, sourceItems[i])) {
+        if (!careful && i == 5 && !dm1fd_inventory_has_thing(s, sourceItems[i])) {
             int floorX = -1, floorY = -1;
             DM1_NATIVE_PLATE_REQUIRE(s,
                 find_floor_thing(s, 8, sourceItems[i], &floorX, &floorY) &&
@@ -117,6 +141,10 @@ static int dm1fd_place_native_six_plate_items(
             dm1cavern_owners(s, item) == 1,
             "the cursor owns the same unique source object after retrieval");
         M11_GameView_Draw(s, fb, 320, 200);
+        while (careful && (s->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+                           s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0))
+            DM1_NATIVE_PLATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                "the party gets ready to step aside before it drops the weight");
         dropTick = s->world.gameTick;
         DM1_NATIVE_PLATE_REQUIRE(s,
             dm1heal_click(s, fb, 120, 133) &&
@@ -138,6 +166,9 @@ static int dm1fd_place_native_six_plate_items(
             receipt.destinationPixelsChanged && chain_has(s, 8, x, y, item),
             "the exact front floor retains the item and the current viewport has visible F0115 floor material");
 
+        if (careful)
+            DM1_NATIVE_PLATE_REQUIRE(s, dm1fd_leave_fireball_row(s, y),
+                "the party steps out of the fireball's row");
         for (int tick = 0; tick < 32 && !newLauncher; ++tick) {
             for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot) {
                 const struct ProjectileInstance_Compat *projectile =
@@ -156,6 +187,9 @@ static int dm1fd_place_native_six_plate_items(
                 dm1cavern_owners(s, item) == 1,
             "the newly activated plate produces a native fireball while retaining one real item owner");
 
+        for (int tick = 0; careful && tick < 64 && dm1fd_plate_fireballs(s); ++tick)
+            DM1_NATIVE_PLATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                "the fireball passes beside the party");
         outItems[i] = item;
         fprintf(stderr,
             "NATURAL_PLATE item%04x target%d,%d tick%u launcher%d floor%d,%d count%d receipt%dx%d\n",
