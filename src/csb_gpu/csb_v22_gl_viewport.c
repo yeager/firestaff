@@ -38,6 +38,7 @@
 #include "csb_v22_shared_chest.h"
 #include "csb_v22_item_lod.h"
 #include "csb_v22_gl_scan.h"
+#include "dm1_modern_fittings.h"
 #include "csb_v22_gl_sculpt.h"
 #include "csb_v22_gl_volume.h"
 #include "dm1_modern_creature_skin.h"
@@ -419,6 +420,22 @@ typedef struct CSB_V22_GLViewportState {
         float x, y, z, scale; /* Bottom centre on the wall plane. */
     } alcove_scans[CSB_V22_GL_MAX_ACTORS];
     int alcove_scan_count;
+    /* Wall fittings of this frame that have a model. Each keeps its decal
+     * until the model is in the scene. */
+    struct {
+        unsigned kind;
+        int decal, map_x, map_y;
+        float wall[3], normal[3]; /* The middle of the graphic on the wall. */
+        float size;               /* Height of the graphic. */
+        float along;              /* From the middle of the wall to the right. */
+    } wall_fittings[CSB_V22_GL_MAX_ACTORS];
+    int wall_fitting_count;
+    float fitting_shadows[CSB_V22_GL_MAX_STONE_FITTINGS][8];
+    int fitting_shadow_count;
+    CSB_V22_Scan fitting_scans[DM1_FITTING_TORCH + 1];
+    /* Where the picture of each kind lies on a wall, from its middle and the
+     * floor, and its height. Zero until measured in this graphics file. */
+    float fitting_place[DM1_FITTING_TORCH + 1][3];
     /* Rebirths in the front alcoves of this view. */
     struct { uint16_t handle; int step; float x, plane; } rebirths[4];
     int rebirth_count;
@@ -548,6 +565,8 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         free(state->scan_world[slot]);
     }
     for (slot = 0; slot < 27; ++slot) csb_v22_sculpt_free(&state->sculpts[slot]);
+    for (slot = 0; slot <= DM1_FITTING_TORCH; ++slot)
+        csb_v22_scan_free(&state->fitting_scans[slot]);
     for (slot = 0; slot < 86; ++slot) 
         for (int tone = 0; tone < CSB_V22_SCAN_TONES; ++tone)
             csb_v22_scan_free(&state->scans[slot][tone]);
@@ -5868,6 +5887,203 @@ static void close_wall_joint(uint8_t *rgba, int width, int height)
     }
 }
 
+/* Keep the place of a fitting that has a model. F0107 puts the front graphic
+ * on the wall straight ahead, and the same place on the other walls follows
+ * from that. */
+static void note_wall_fitting(CSB_V22_GLViewportState *state,
+    const CSB_V1_BootProfile *profile, const uint8_t *graphics, size_t graphics_size,
+    const CSB_V22_WideCell *cell, int global, const float normal[3], int decal)
+{
+    static const CSB_V22_WideCell ahead = {.depth = 1};
+    const unsigned kind = dm1_modern_fitting_kind(global);
+    if (!kind || !state->carved_stone || state->wall_fitting_count >= CSB_V22_GL_MAX_ACTORS ||
+        !csb_v22_scan_load_fitting(&state->fitting_scans[kind], kind)) return;
+    float *place = state->fitting_place[kind];
+    if (!(place[2] > 0.0f)) {
+        uint8_t indices[CSB_V22_FLOOR_DECAL_PIXELS];
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        CSB_V22_WallOrnamentWorld world;
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                (uint16_t)(260 + 2 * global), indices, sizeof(indices), &receipt) ||
+            !receipt.width || !receipt.height ||
+            receipt.pixel_count != (size_t)receipt.width * receipt.height ||
+            !csb_v22_wall_ornament_world_build(csb_v22_scene_layout(profile),
+                csb_v22_scene_layout_size(profile), wall_coordinate_set(profile, global),
+                &ahead, CSB_V22_WALL_ORNAMENT_FRONT, receipt.width, receipt.height, 0,
+                &world)) return;
+        int left = receipt.width, right = -1, top = receipt.height, bottom = -1;
+        for (int y = 0; y < receipt.height; ++y)
+            for (int x = 0; x < receipt.width; ++x) {
+                if (indices[y * receipt.width + x] == 10) continue;
+                if (x < left) left = x;
+                if (x > right) right = x;
+                if (y < top) top = y;
+                bottom = y;
+            }
+        if (right < left) return;
+        const float wide = (world.position[1][0] - world.position[0][0]) / receipt.width;
+        const float high = (world.position[0][1] - world.position[3][1]) / receipt.height;
+        place[0] = world.position[0][0] + 0.5f * wide * (float)(left + right + 1);
+        place[1] = world.position[0][1] - 0.5f * high * (float)(top + bottom + 1);
+        place[2] = high * (float)(bottom - top + 1);
+    }
+    const int item = state->wall_fitting_count++;
+    state->wall_fittings[item].kind = kind;
+    state->wall_fittings[item].decal = decal;
+    state->wall_fittings[item].along = place[0];
+    state->wall_fittings[item].map_x = cell->map_x;
+    state->wall_fittings[item].map_y = cell->map_y;
+    /* The manacles are as broad as in DM1 Modern, 0.8 of a wall. */
+    state->wall_fittings[item].size =
+        fminf(place[2], 0.40f / state->fitting_scans[kind].half_width);
+    memcpy(state->wall_fittings[item].normal, normal, 3 * sizeof(float));
+    /* Right along the wall is the normal turned a quarter. */
+    state->wall_fittings[item].wall[0] =
+        (float)cell->lateral + 0.5f * normal[0] + normal[2] * place[0];
+    state->wall_fittings[item].wall[1] = place[1];
+    state->wall_fittings[item].wall[2] =
+        -(float)cell->depth + 0.5f * normal[2] - normal[0] * place[0];
+}
+
+/* Leave out the Things that stand behind walls. A scene has room for 32
+ * models, and a few groups in the next room can fill it. A body may reach
+ * out of its square, so its surroundings count as well. */
+static int drop_hidden_things(CSB_V22_WideThings *things, const CSB_V22_WideCells *cells,
+                              const float eye[3])
+{
+    enum { SIDE = 16 };
+    uint8_t solid[CSB_V22_WIDE_MAX_DEPTH + 1][2 * SIDE + 1] = {{0}};
+    int kept = 0;
+    for (int i = 0; i < cells->count; ++i) {
+        const CSB_V22_WideCell *cell = &cells->cells[i];
+        const int type = (cell->raw_square >> 5) & 7;
+        if (cell->depth >= 0 && cell->depth <= CSB_V22_WIDE_MAX_DEPTH &&
+            abs(cell->lateral) <= SIDE)
+            solid[cell->depth][cell->lateral + SIDE] =
+                type == 0 || (type == 6 && !(cell->raw_square & 4));
+    }
+    for (int i = 0; i < things->count; ++i) {
+        const CSB_V22_WideCell *cell = &cells->cells[things->cell_indices[i]];
+        int seen = 0;
+        for (int sample = 0; sample < 49 && !seen; ++sample) {
+            const float x = (float)cell->lateral + 0.25f * (float)(sample % 7 - 3) - eye[0];
+            const float z = -(float)cell->depth + 0.25f * (float)(sample / 7 - 3) - eye[2];
+            const int steps = (int)(sqrtf(x * x + z * z) * 20.0f) + 1;
+            seen = 1;
+            for (int step = 1; step < steps && seen; ++step) {
+                const float part = (float)step / (float)steps;
+                const int depth = (int)lroundf(-(eye[2] + part * z));
+                const int lateral = (int)lroundf(eye[0] + part * x);
+                /* The sample itself may lie in the wall beside its square. */
+                if (depth == cell->depth && lateral == cell->lateral) break;
+                if (depth >= 0 && depth <= CSB_V22_WIDE_MAX_DEPTH && abs(lateral) <= SIDE)
+                    seen = !solid[depth][lateral + SIDE];
+            }
+        }
+        if (!seen) continue;
+        things->items[kept] = things->items[i];
+        things->cell_indices[kept++] = things->cell_indices[i];
+    }
+    const int dropped = things->count - kept;
+    things->count = kept;
+    return dropped;
+}
+
+/* The nearest fittings darken the wall behind them. */
+static void note_fitting_shadow(CSB_V22_GLViewportState *state, int item)
+{
+    const float *normal = state->wall_fittings[item].normal;
+    const float *wall = state->wall_fittings[item].wall;
+    const float along = state->wall_fittings[item].along;
+    /* Back from the middle of the graphic to the middle of the square. */
+    const float x = wall[0] - 0.5f * normal[0] - normal[2] * along;
+    const float z = wall[2] - 0.5f * normal[2] + normal[0] * along;
+    const float entry[8] = {roundf(x), roundf(z),
+        normal[2] > 0.5f ? 2.0f : normal[0] > 0.0f ? 1.0f : 3.0f,
+        (float)state->wall_fittings[item].kind, along, wall[1],
+        state->wall_fittings[item].size,
+        dm1_modern_fitting_mesh(state->wall_fittings[item].kind)->depth};
+    int at = state->fitting_shadow_count;
+    while (at > 0 && state->fitting_shadows[at - 1][0] * state->fitting_shadows[at - 1][0] +
+               state->fitting_shadows[at - 1][1] * state->fitting_shadows[at - 1][1] >
+           entry[0] * entry[0] + entry[1] * entry[1]) --at;
+    if (at == CSB_V22_GL_MAX_STONE_FITTINGS) return;
+    if (state->fitting_shadow_count < CSB_V22_GL_MAX_STONE_FITTINGS) ++state->fitting_shadow_count;
+    memmove(state->fitting_shadows[at + 1], state->fitting_shadows[at],
+            (size_t)(state->fitting_shadow_count - at - 1) * sizeof(entry));
+    memcpy(state->fitting_shadows[at], entry, sizeof(entry));
+}
+
+/* Add the models of the wall fittings and take away their decals. A decal
+ * stays when the scene has no room for the model. */
+static int append_wall_fittings(CSB_V22_GLViewportState *state,
+    const uint8_t active_palette_rgb6[16][3], CSB_V22_GLActorDraw *draws, int count,
+    CSB_V22_GLWallDecal *decals, int *decal_count)
+{
+    float white = 0.0f;
+    for (int c = 0; c < 3; ++c)
+        white = fmaxf(white, (float)active_palette_rgb6[15][c] / 63.0f);
+    /* From the last, so that the numbers of the other decals hold. */
+    for (int i = state->wall_fitting_count - 1; i >= 0 && count < CSB_V22_GL_MAX_ACTORS; --i) {
+        const unsigned kind = state->wall_fittings[i].kind;
+        const float *normal = state->wall_fittings[i].normal, *wall = state->wall_fittings[i].wall;
+        const float size = state->wall_fittings[i].size;
+        const int decal = state->wall_fittings[i].decal;
+        CSB_V22_Scan *scan = &state->fitting_scans[kind];
+        CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+        CSB_V22_GLActorDraw *draw = &draws[count];
+        float *world = packet->vertices;
+        if (!scan->texture_id) {
+            if (++state->next_texture_id == 0) return -1;
+            scan->texture_id = state->next_texture_id;
+        }
+        if (scan->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES) {
+            if (!state->scan_world[count])
+                state->scan_world[count] = malloc((size_t)CSB_V22_SCAN_MAX_VERTICES *
+                                                  8u * sizeof(float));
+            world = state->scan_world[count];
+            if (!world || scan->vertex_count > CSB_V22_SCAN_MAX_VERTICES) return -1;
+        }
+        memcpy(world, scan->vertices, (size_t)scan->vertex_count * 8u * sizeof(float));
+        for (int v = 0; v < scan->vertex_count; ++v) {
+            float *at = world + v * 8;
+            const float x = at[0] * size, z = at[2] * size, nx = at[5], nz = at[7];
+            at[0] = wall[0] + normal[2] * x + normal[0] * z;
+            at[1] = wall[1] + at[1] * size;
+            at[2] = wall[2] - normal[0] * x + normal[2] * z;
+            at[5] = normal[2] * nx + normal[0] * nz;
+            at[7] = normal[2] * nz - normal[0] * nx;
+        }
+        const unsigned face = normal[2] > 0.5f ? 0u : normal[0] > 0.0f ? 1u : 2u;
+        memset(draw, 0, sizeof(*draw));
+        packet->vertex_count = scan->vertex_count;
+        packet->extended_vertices = world == packet->vertices ? NULL : world;
+        packet->extended_shape_id = UINT32_C(0x57460000) + kind * 4u + face;
+        draw->packet = packet;
+        draw->rgba = scan->color;
+        draw->detail_rgba = scan->detail;
+        draw->rgba_size = draw->detail_size =
+            (size_t)scan->width * CSB_V22_SCAN_TEXTURE_SIZE * 4u;
+        draw->width = scan->width;
+        draw->height = CSB_V22_SCAN_TEXTURE_SIZE;
+        draw->texture_id = scan->texture_id;
+        draw->metallic_bands = scan->metallic_bands;
+        draw->sculpt_skin = 1;
+        draw->sculpt_light = viewport_linear(white);
+        draw->recessed = 1;
+        draw->actor_key = UINT32_C(0x80000000) | (uint32_t)state->wall_fittings[i].map_x << 16 |
+            (uint32_t)state->wall_fittings[i].map_y << 8 | kind << 3 | face << 1 | 1u;
+        ++count;
+        note_fitting_shadow(state, i);
+        memmove(decals + decal, decals + decal + 1,
+                (size_t)(*decal_count - decal - 1) * sizeof(*decals));
+        memmove(state->wall_clips + decal, state->wall_clips + decal + 1,
+                (size_t)(*decal_count - decal - 1) * sizeof(*state->wall_clips));
+        --*decal_count;
+    }
+    return count;
+}
+
 /* F0171/F0172 select the ornament independently for each wall face.
  * The existing inscription resolver includes the ordered C02/C03 overrides
  * and random face permissions. F0172 T0172010 treats closed fake walls
@@ -5885,6 +6101,7 @@ static int prepare_wide_wall_decals(
         state->wall_graphics_size != graphics_size ||
         memcmp(state->wall_palette, palette, sizeof(state->wall_palette))) {
         memset(state->wall_graphic, 0, sizeof(state->wall_graphic));
+        memset(state->fitting_place, 0, sizeof(state->fitting_place));
         state->inscription_font_variant = 0;
         state->wall_graphics = graphics;
         state->wall_graphics_size = graphics_size;
@@ -6065,6 +6282,8 @@ static int prepare_wide_wall_decals(
                 draws[count].rgba = state->wall_rgba[count];
                 draws[count].rgba_size = (size_t)width * height * 4u;
                 draws[count].width = width; draws[count].height = height;
+                note_wall_fitting(state, profile, graphics, graphics_size, cell, global,
+                                  state->wall_world[count].normal, count);
                 ++count;
             }
             /* F0107 returns alcove only to the front-wall caller. F0115
@@ -6718,6 +6937,8 @@ static int draw_wide_contents_internal(
             state->fluxcage_texture_valid=1;
         }
         state->alcove_scan_count = 0;
+        state->wall_fitting_count = 0;
+        state->fitting_shadow_count = 0;
         state->rebirth_count = 0;
         state->stone_room_count = 0;
         /* F0172 opens a flight of stairs along the axis of its square. */
@@ -6890,6 +7111,17 @@ static int draw_wide_contents_internal(
         state->volume_count = 0;
         count = floor_things.count ? prepare_scene_actors(state, profile, runtime,
             active_palette_rgb6, NULL, &floor_things, &scene->cells, draws) : 0;
+        if (count < 0 ? state->actors_full
+                      : count + state->wall_fitting_count > CSB_V22_GL_MAX_ACTORS) {
+            float eye[3] = {0.0f, 0.5f, 0.0f};
+            (void)csb_v22_projection_eye(view_projection, eye);
+            if (drop_hidden_things(&floor_things, &scene->cells, eye)) {
+                state->actors_full = 0;
+                state->volume_count = 0;
+                count = floor_things.count ? prepare_scene_actors(state, profile, runtime,
+                    active_palette_rgb6, NULL, &floor_things, &scene->cells, draws) : 0;
+            }
+        }
         /* A crowded hall can hold more than the scene has room for. Leave
          * out the farthest Things instead of refusing the whole view. */
         while (count < 0 && state->actors_full && floor_things.count > 1) {
@@ -6913,6 +7145,9 @@ static int draw_wide_contents_internal(
         }
         if (count >= 0)
             count = append_alcove_scans(state, active_palette_rgb6, draws, count);
+        if (count >= 0)
+            count = append_wall_fittings(state, active_palette_rgb6, draws, count,
+                                         wall_decals, &wall_count);
         for (int i = 0; count >= 0 && i < near_count; ++i) {
             uint8_t colors[256][3] = {{0}};
             float eye[3] = {0.0f, 0.5f, 0.0f};
@@ -6948,6 +7183,8 @@ static int draw_wide_contents_internal(
                                                runtime->party_dir)) ||
             !csb_v22_gl_renderer_set_stone_rooms(&state->renderer,
                 (const float (*)[4])state->stone_rooms, state->stone_room_count) ||
+            !csb_v22_gl_renderer_set_stone_fittings(&state->renderer,
+                (const float (*)[8])state->fitting_shadows, state->fitting_shadow_count) ||
             !csb_v22_gl_renderer_set_door_windows(&state->renderer,
                 (const float (*)[8])state->door_windows, state->door_window_count) ||
             !csb_v22_gl_renderer_set_horizontal_map_pose(&state->renderer,

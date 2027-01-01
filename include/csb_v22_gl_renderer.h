@@ -202,6 +202,12 @@ int csb_v22_gl_renderer_set_horizontal_source_flip(
 /* Anchor horizontal PBR detail to the source map. The source raster tint
  * remains view-relative. Coordinates are map squares and direction is
  * north/east/south/west (0–3). */
+/* The nearest modelled wall fittings, which darken the carved wall behind
+ * them: its square, the side of it (1 +X, 2 +Z, 3 -X) and the kind, then the
+ * middle along the wall and above the floor, the size and the depth. */
+enum { CSB_V22_GL_MAX_STONE_FITTINGS = 8 };
+int csb_v22_gl_renderer_set_stone_fittings(CSB_V22_GLRenderer *renderer,
+    const float (*fittings)[8], int count);
 /* Alcoves with real depth, for the carved stone: the wall square in party
  * space (x, z), the side that faces the room (0 -Z, 1 +X, 2 +Z, 3 -X) and the
  * kind of G0192 (1 square, 2 Vi altar, 3 arched). */

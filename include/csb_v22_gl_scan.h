@@ -20,7 +20,7 @@ typedef struct CSB_V22_Scan {
     uint8_t *color, *detail;
     float *vertices;     /* Position, uv and normal, resting on y = 0. */
     int vertex_count;
-    float height;
+    float height, half_width; /* The width of wall fittings only. */
     int width;           /* The size of a page, or twice that. */
     unsigned metallic_bands; /* Quarters of the page that hold metal. */
     const void *source;  /* DM1's model, once this scan has been tried. */
@@ -35,6 +35,9 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
 /* The same for one graphic's set of tones. Returns NULL when there is none. */
 CSB_V22_Scan *csb_v22_scan_tone(CSB_V22_Scan scans[CSB_V22_SCAN_TONES], int type,
                                 int subtype, int native_graphic);
+/* The modelled wall fitting of a kind from dm1_modern_fittings.h. It is as
+ * high as its graphic (1.0) around the middle, with the wall at z = 0. */
+int csb_v22_scan_load_fitting(CSB_V22_Scan *scan, unsigned kind);
 void csb_v22_scan_free(CSB_V22_Scan *scan);
 /* Mirrors a placed or unplaced copy about x and keeps the face order. */
 void csb_v22_scan_mirror(float *vertices, int vertex_count);

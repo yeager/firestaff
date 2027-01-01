@@ -115,7 +115,9 @@ weapons) is drawn in flight with its floor model, lifted and tipped toward the
 viewer. It used to turn the whole view back to the original pixels.
 
 The scene has room for 32 creatures and objects. In a hall with more, such as
-level 8 at 20,18, the farthest ones are left out.
+level 8 at 20,18, the farthest ones are left out. Those that
+stand behind walls go first (`drop_hidden_things`), so the farthest visible
+ones are only left out when the hall itself is that full.
 
 ## Known gaps
 

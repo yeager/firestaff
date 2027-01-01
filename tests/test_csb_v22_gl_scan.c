@@ -1,5 +1,6 @@
 /* DM1 Modern's scanned floor items in the CSB scene, without original media. */
 #include "csb_v22_gl_scan.h"
+#include "dm1_modern_fittings.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -124,6 +125,30 @@ int main(void)
     }
     CHECK(shiny > 1000 && green > 1000);
     csb_v22_scan_free(&flask);
+    /* The wall fittings are one graphic high, with their back on the wall. */
+    for (unsigned kind = 1; kind <= DM1_FITTING_TORCH; ++kind) {
+        CSB_V22_Scan fitting = {0};
+        graphic = -(int)kind;
+        CHECK(csb_v22_scan_load_fitting(&fitting, kind));
+        CHECK(csb_v22_scan_load_fitting(&fitting, kind)); /* Once is enough. */
+        CHECK(fitting.vertex_count > 0 && fitting.vertex_count % 3 == 0 &&
+              fitting.vertex_count <= CSB_V22_SCAN_MAX_VERTICES);
+        float low = 9.0f, high = -9.0f, back = 9.0f, front = -9.0f;
+        for (int i = 0; i < fitting.vertex_count; ++i) {
+            const float *v = fitting.vertices + i * 8;
+            low = fminf(low, v[1]);
+            high = fmaxf(high, v[1]);
+            back = fminf(back, v[2]);
+            front = fmaxf(front, v[2]);
+            CHECK(v[3] >= 0.0f && v[3] <= 1.0f && v[4] >= 0.0f && v[4] <= 1.0f);
+            CHECK(fabsf(v[0]) <= fitting.half_width);
+        }
+        CHECK(high - low > 0.9f && high - low < 1.75f && back > -0.125f && front > 0.1f);
+        CHECK(agreeing(fitting.vertices, fitting.vertex_count) > 0.95f);
+        csb_v22_scan_free(&fitting);
+    }
+    CHECK(!csb_v22_scan_load_fitting(&none, 0));
+    CHECK(!csb_v22_scan_load_fitting(&none, DM1_FITTING_TORCH + 1));
     graphic = -1;
     printf("%d shared models\n", models);
     CHECK(models == 83);

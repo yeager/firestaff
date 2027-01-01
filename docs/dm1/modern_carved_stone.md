@@ -117,7 +117,9 @@ is, through the camera of the stone. The wall goes on behind it, and the
 eight nearest ones darken it softly. The pulled lever is the same model turned
 over. `tools/import_dm1_wall_fitting.py` makes the meshes and, as items 900
 to 907, their fine maps. Without the carved stone and in the CPU renderer the
-original graphics remain. `test_dm1_modern_fittings` checks the models and
+original graphics remain. CSB Modern hangs the same models
+(`csb_v22_scan_load_fitting`), since its graphics have the same numbers, and
+keeps a broad one on its own square of wall. `test_dm1_modern_fittings` checks the models and
 `test_m11_dm1_modern_side_fill_real` a torch in the game.
 
 ## Door buttons

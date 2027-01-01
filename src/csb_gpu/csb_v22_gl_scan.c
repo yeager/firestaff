@@ -1,6 +1,7 @@
 #include "csb_v22_gl_scan.h"
 
 #include "dm1_modern_creature_skin.h"
+#include "dm1_modern_fittings.h"
 #include "dm1_modern_item_mesh.h"
 
 #include <math.h>
@@ -15,6 +16,8 @@
  * and a round shield that lies down is then about as deep as it is wide. */
 #define SCAN_RISE 0.68f
 #define SCAN_DEPTH 2.0f
+/* The light of this scene on the colours of DM1 Modern's wall fittings. */
+#define FITTING_GAIN 0.7f
 
 /* Two triangles share a cell: one with its right angle at the lower corner,
  * one at the upper corner. Whole cells fill each quarter of the page. */
@@ -357,6 +360,70 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
     }
     scan->vertex_count = (int)(faces * 3u);
     free(order);
+    free(owned);
+    fine_free(&fine);
+    return 1;
+}
+
+int csb_v22_scan_load_fitting(CSB_V22_Scan *scan, unsigned kind)
+{
+    const Dm1ModernFittingMesh *mesh = dm1_modern_fitting_mesh(kind);
+    Fine fine = {0};
+    unsigned metal = 0;
+    if (!scan || !mesh) return 0;
+    if (scan->source) return scan->source == mesh && scan->vertices;
+    scan->source = mesh;
+    const unsigned faces = mesh->indexCount / 3u;
+    if (faces > (unsigned)CAPACITY || !fine_load(&fine, mesh->skin, faces * 3u)) return 0;
+    for (unsigned i = 0; i < faces; ++i) {
+        unsigned metallic = 0;
+        for (unsigned k = 0; k < 3; ++k)
+            metallic += mesh->vertices[mesh->indices[i * 3u + k]].metallic;
+        metal += metallic > 382u;
+    }
+    const int mixed = metal * 20u >= faces && metal * 20u <= 19u * faces;
+    scan->width = CSB_V22_SCAN_TEXTURE_SIZE * (mixed ? 2 : 1);
+    scan->metallic_bands = mixed ? 12u : metal * 20u < faces ? 0u : 15u;
+    const size_t bytes = (size_t)scan->width * CSB_V22_SCAN_TEXTURE_SIZE * 4u;
+    scan->vertices = malloc((size_t)faces * 24u * sizeof(float));
+    scan->color = calloc(2, bytes);
+    uint8_t *owned = calloc(1, bytes / 4u);
+    if (!scan->vertices || !scan->color || !owned) {
+        free(owned);
+        fine_free(&fine);
+        csb_v22_scan_free(scan);
+        scan->source = mesh;
+        return 0;
+    }
+    scan->detail = scan->color + bytes;
+    const float turn = mesh->upsideDown ? -1.0f : 1.0f;
+    for (unsigned i = 0; i < faces; ++i) {
+        DM1ModernCreatureSurface surface[3] = {{0}};
+        const DM1ModernCreatureSurface *surfaces[3];
+        unsigned metallic = 0;
+        float uv[3][2];
+        for (unsigned k = 0; k < 3; ++k) {
+            const Dm1ModernFittingVertex *v = mesh->vertices + mesh->indices[i * 3u + k];
+            float *out = scan->vertices + (size_t)(i * 3u + k) * 8u;
+            for (int c = 0; c < 3; ++c) {
+                const float way = c < 2 ? turn : 1.0f;
+                out[c] = way * v->position[c] / DM1_MODERN_FITTING_UNIT;
+                out[5 + c] = way * v->normal[c] / 127.0f;
+                surface[k].baseColor[c] = FITTING_GAIN * mesh->gain *
+                    v->color[c] * v->color[c] / 65025.0f;
+            }
+            surface[k].roughness = v->roughness / 255.0f;
+            metallic += v->metallic;
+            surfaces[k] = &surface[k];
+        }
+        paint_fine(scan, &fine, owned, surfaces, fine.uv + i * 6u, metallic > 382u, uv);
+        for (unsigned k = 0; k < 3; ++k)
+            memcpy(scan->vertices + (size_t)(i * 3u + k) * 8u + 3, uv[k], sizeof(uv[k]));
+    }
+    scan->vertex_count = (int)(faces * 3u);
+    scan->height = 1.0f;
+    for (int i = 0; i < scan->vertex_count; ++i)
+        scan->half_width = fmaxf(scan->half_width, fabsf(scan->vertices[i * 8]));
     free(owned);
     fine_free(&fine);
     return 1;

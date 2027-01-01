@@ -1,3 +1,14 @@
+## Wall fittings as models in CSB Modern
+
+Fountains, torches, holders, manacles, skulls, iron rings and levers use the
+models of DM1 Modern, with a soft shadow on the stone. F0107 still decides
+which wall has which. A fitting keeps its drawing when the scene has no room
+for the model. To leave room, `drop_hidden_things` takes away monsters and
+things that stand behind walls when more than 32 models are in range. Before,
+the farthest ones went, seen or not. Looked at on FM Towns ahead, from the
+side, far away and at 32:9, and ahead on Atari ST 2.1 and Amiga 3.1 and 3.5.
+See [modelled wall fittings](docs/dm1/modern_carved_stone.md#modelled-wall-fittings).
+
 ## Sleep passes quickly
 
 While the party slept, CSB kept its waking pace. COMMAND.C F0380:2347 sets the

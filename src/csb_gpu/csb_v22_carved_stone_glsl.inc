@@ -56,6 +56,24 @@
 /* Carry the size of the pixel over to the surface inside. */
 "float slope=dot(face,ray);slope=slope<0.0?min(slope,-0.05):max(slope,0.05);float longer=(near+room.t)/near;"
 "px=(px-ray*(dot(face,px)/slope))*longer;py=(py-ray*(dot(face,py)/slope))*longer;return true;}\n"
+/* The shadow of the modelled fittings on their wall: the square and side of
+ * the wall as above and the kind, then the middle, size and depth. */
+"uniform int stone_fitting_count;uniform vec4 stone_fittings[8],stone_fitting_box[8];\n"
+#include "../engine/dm1_modern_fitting_shape_gl.inc"
+"float stone_fitting_shadow(vec3 p,vec3 face){"
+"vec2 inside=abs(face.x)>abs(face.z)?vec2(-sign(face.x),0.0):vec2(0.0,-sign(face.z));"
+"vec2 cell=floor(p.xz+inside*0.5+0.5),across=vec2(-inside.y,inside.x),middle=cell-inside*0.5;"
+"float side=inside.y>0.5?0.0:inside.x< -0.5?1.0:inside.y< -0.5?2.0:3.0,open=1.0;"
+"vec3 lamp=stone_lamp-p;vec2 way=vec2(dot(lamp.xz,across),lamp.y)/max(-dot(lamp.xz,inside),0.2*length(lamp));"
+"for(int i=0;i<stone_fitting_count;i++){vec4 b=stone_fitting_box[i];if(stone_fittings[i].xyz!=vec3(cell,side))continue;"
+"int kind=int(stone_fittings[i].w);vec2 q=(vec2(dot(p.xz-middle,across),p.y)-b.xy)/b.z;"
+"float contact=1.0-smoothstep(-0.02,0.10,fittingShape(kind,q));"
+"float thrown=1.0-smoothstep(-0.05-0.15*b.w,0.05+0.15*b.w,fittingShape(kind,q+way*b.w*0.4));"
+/* The graphics are larger than in DM1. A shadow fades out where the next
+ * square begins, which does not know of this fitting. */
+"thrown*=smoothstep(0.0,0.12,0.5-abs(dot(p.xz-middle,across)));"
+"open*=(1.0-0.45*contact)*(1.0-0.72*thrown);}"
+"return open;}\n"
 "void carved_stone(vec2 source_uv,int kind,vec3 px,vec3 py){"
 "vec3 stone_pos=world_pos;Room room;int part=-1,room_type=0;vec3 room_lamp=vec3(0.0);"
 "bool hidden_pit=kind==4;if(hidden_pit)kind=1;"
@@ -135,6 +153,7 @@
 "if(facing>0.0&&fade>0.0)seen*=mix(1.0,0.12+0.88*stoneShadow(uv,top,"
 "vec3(dot(to_lamp,t),dot(to_lamp,b),dot(to_lamp,n0)),layer,stoneLevel(gx,gy)),fade*smoothstep(0.05,0.30,dot(to_lamp,n0)));"
 "if(part>=0)seen*=roomLit(room_type,room.at,room_lamp);"
+"else if(kind==0&&stone_fitting_count>0&&side.y<0.5&&!shaft&&!above){float shade=stone_fitting_shadow(stone_pos,face);seen*=shade;open*=0.4+0.6*shade;}"
 "float level=stone_power*source_fog_light/(reach*reach+0.22),r4=rough*rough*rough*rough;"
 "float gloss=pow(max(dot(n,normalize(view+to_lamp)),0.0),2.0/r4)*(0.5/r4+0.25)*0.04;"
 "vec3 warm=stone_warm*level,cool=vec3(0.060,0.068,0.085)*mix(0.25,1.0,source_fog_light);"

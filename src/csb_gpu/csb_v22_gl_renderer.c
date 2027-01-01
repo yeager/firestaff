@@ -130,6 +130,8 @@ typedef struct CSB_V22_GLState {
     int horizontal_map_x, horizontal_map_y, horizontal_map_direction;
     float stone_rooms[CSB_V22_GL_MAX_STONE_ROOMS][4];
     int stone_room_count;
+    float stone_fittings[2][CSB_V22_GL_MAX_STONE_FITTINGS][4];
+    int stone_fitting_count;
     float door_windows[CSB_V22_GL_MAX_DOOR_WINDOWS][8];
     int door_window_count;
     float ceiling_source_mean[3], floor_source_mean[3];
@@ -2468,6 +2470,26 @@ int csb_v22_gl_renderer_set_stone_rooms(CSB_V22_GLRenderer *renderer,
     return 1;
 }
 
+int csb_v22_gl_renderer_set_stone_fittings(CSB_V22_GLRenderer *renderer,
+                                           const float (*fittings)[8], int count)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    float next[2][CSB_V22_GL_MAX_STONE_FITTINGS][4] = {{{0}}};
+    if (!state || count < 0 || count > CSB_V22_GL_MAX_STONE_FITTINGS || (count && !fittings))
+        return 0;
+    for (int i = 0; i < count; ++i)
+        for (int half = 0; half < 2; ++half)
+            memcpy(next[half][i], fittings[i] + 4 * half, sizeof(next[half][i]));
+    if (state->stone_fitting_count != count ||
+        memcmp(state->stone_fittings, next, sizeof(next))) {
+        state->stone_fitting_count = count;
+        memcpy(state->stone_fittings, next, sizeof(next));
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
+    return 1;
+}
+
 int csb_v22_gl_renderer_set_door_windows(CSB_V22_GLRenderer *renderer,
                                          const float (*windows)[8], int count)
 {
@@ -4454,6 +4476,14 @@ static int draw_internal(
     if (state->stone_maps && state->stone_room_count)
         glUniform4fv(glGetUniformLocation(program, "stone_rooms"),
                      state->stone_room_count, &state->stone_rooms[0][0]);
+    glUniform1i(glGetUniformLocation(program, "stone_fitting_count"),
+                state->stone_maps ? state->stone_fitting_count : 0);
+    if (state->stone_maps && state->stone_fitting_count) {
+        glUniform4fv(glGetUniformLocation(program, "stone_fittings"),
+                     state->stone_fitting_count, &state->stone_fittings[0][0][0]);
+        glUniform4fv(glGetUniformLocation(program, "stone_fitting_box"),
+                     state->stone_fitting_count, &state->stone_fittings[1][0][0]);
+    }
     glUniform1i(glGetUniformLocation(program, "door_window_count"), state->door_window_count);
     if (state->door_window_count)
         glUniform4fv(glGetUniformLocation(program, "door_windows"),
