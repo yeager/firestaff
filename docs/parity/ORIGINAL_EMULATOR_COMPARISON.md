@@ -94,15 +94,20 @@ stops at the first tick that differs.
   remaining known differences are listed in `TODO-csb.md`.
 - CSB, 2026-12-31: rest, all weapons, spells, food, clothes and throwing, each
   as its own run on map 7. Results in `DONE-csb.md`.
-- DM2 (DOS English): pictures, light and rules. About 500 recordings from all
+- DM2 (DOS English): pictures, light and rules. About 600 recordings from all
   levels and three saved games, with walking, clicks, fights, creatures
   against creatures, spells, potions, food, torches, chests, traps, launchers,
   every kind of weapon, champions taken out of their cells, magic maps,
   creatures that arrive where there is no room, and the final fight
-  with Dragoth's death. With diagnostic patches for the faults found, 465 are
-  identical in every tick. The others, some thirty, come from the recordings
-  themselves or from values the original reads from unset memory. Main at
-  51b794af holds items 1 to 145 of the findings; items 146 to 168 are listed in
-  the findings but not corrected there. The route from New Game to the ending
-  was not recorded.
+  with Dragoth's death. Some 380 of them are random play of 260 ticks or more.
+  With diagnostic patches for the faults found, 578 of the latest 597 are
+  identical in every tick. The other 19 come from the recordings themselves or
+  from values the original reads from unset or evicted memory. Main at
+  f6740183 holds items 1 to 201 of the findings; items 202 to 214 are listed
+  in the findings but not corrected there. The route from New Game to the
+  ending was not recorded.
+- DM2, whole screens: a picture at every fourth step of the random play, 3,713
+  in the last round. With the same patches the view is identical in 2,797. The
+  rest is mostly random grain, mirrored pictures chosen by chance, the mouse
+  pointer and single pixels of color. The Original view only, DOS English only.
 - One run per position is a sample. It does not prove a whole map.
