@@ -2732,6 +2732,24 @@ static int viewport_volumes_enabled(void)
     return !skins || skins[0];
 }
 
+/* A creature that burns or glows lights the dungeon near it, and more so
+ * when it strikes. The colors are those of its own fire, in linear light. */
+static void viewport_creature_light(CSB_V22_GLVolume *volume)
+{
+    static const struct { float color[3], rest, strike; } glow[4] = {
+        [CSB_V22_VOLUME_FLAME] = {{1.0f, 0.26f, 0.045f}, 0.60f, 0.35f},
+        [CSB_V22_VOLUME_SHROUD] = {{1.0f, 0.34f, 0.06f}, 0.16f, 0.24f},
+        [CSB_V22_VOLUME_RIFT] = {{0.60f, 0.72f, 1.0f}, 0.12f, 0.45f},
+        [CSB_V22_VOLUME_BREATH] = {{1.0f, 0.28f, 0.05f}, 0.0f, 1.10f},
+    };
+    const int kind = volume->kind;
+    float strike = volume->attack;
+    if (kind == CSB_V22_VOLUME_BREATH) strike = fmaxf(0.0f, (strike - 0.35f) / 0.65f);
+    memcpy(volume->color, glow[kind].color, sizeof(volume->color));
+    volume->light = (glow[kind].rest + glow[kind].strike * strike) *
+        (0.90f + 0.06f * sinf(volume->seconds * 11.0f) + 0.04f * sinf(volume->seconds * 23.0f));
+}
+
 /* The heights are those of the front graphics G608, G617 and G647, on the
  * scale of csb_v22_gl_sculpt.c. */
 static void viewport_volume_creature(CSB_V22_GLVolume *volume,
@@ -2753,6 +2771,7 @@ static void viewport_volume_creature(CSB_V22_GLVolume *volume,
     volume->strength = zytaz_offset == 1 ? 0.5f : 1.0f;
     /* This scene is exposed brighter than DM1's. Keep the flame black. */
     if (volume->kind == CSB_V22_VOLUME_FLAME) volume->strength = 0.5f;
+    viewport_creature_light(volume);
 }
 
 /* G599 breathes fire. It starts just under the tip of the nose, the point
@@ -2790,6 +2809,7 @@ static void viewport_hellhound_breath(CSB_V22_GLViewportState *state, int slot,
     volume->foot[2] = nose[2] - (delta == 2 ? 0.20f : 0.0f);
     volume->aim[0] = delta == 3 ? 0.42f : delta == 1 ? -0.42f : 0.02f;
     volume->aim[1] = delta == 2 ? -0.40f : -0.16f;
+    viewport_creature_light(volume);
 }
 
 /* A spell in flight (burst 0), an explosion (1) or one around the eye (2),

@@ -295,6 +295,28 @@ int main(int argc, char **argv)
             goto done;
         }
     }
+    /* The burning creatures light the dungeon around them: Black Flame red,
+     * Rive blue. A Screamer changes only its own place. */
+    {
+        static const int types[4]={6,11,8,19};
+        size_t lit[4]={0};
+        long tint[4]={0};
+        for (int k=0;k<4;++k) {
+            dungeon.raw_data[record_offset+4]=(uint8_t)types[k];
+            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,
+                    palette,projection,first,sizeof(first),W*4,&quads)) goto done;
+            for (size_t i=0;i<sizeof(first);i+=4) {
+                int red=(int)first[i]-second[i],green=(int)first[i+1]-second[i+1],
+                    blue=(int)first[i+2]-second[i+2];
+                if (red+green+blue<4) continue;
+                ++lit[k]; tint[k]+=red-blue;
+            }
+            printf("F31%s wide GPU: creature type %d lights %zu pixels, red over blue %ld\n",
+                   argv[4],types[k],lit[k],tint[k]);
+        }
+        /* Without their light these were 794, 864 and 2,325 pixels. */
+        if (lit[1]<2000 || lit[2]<1300 || lit[3]<2650 || tint[1]<=0 || tint[2]>=0) goto done;
+    }
     dungeon.raw_data[record_offset+4]=old_type;
     dungeon.raw_data[record_offset+14]=old_count;
     runtime->active_group_state_count=0; owner->valid=0;

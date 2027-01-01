@@ -1,3 +1,15 @@
+## Burning creatures light the dungeon in CSB Modern
+
+Black Flame, Rive, Zytaz and the fire of a Hellhound light the walls, floor
+and creatures near them (`viewport_creature_light`), stronger while they
+strike. The original draws no such light; spells and torches already had one
+in Modern. Spells keep their place among the 16 lights, and at most six
+creatures within four squares add theirs. Looked at in FM Towns on levels 1 and
+2 in full light, weak light and darkness, with software OpenGL. Rive and Zytaz
+were put in place of other creatures, since the campaign starts without them.
+`csb_v22_wide_creature_gl_original` tests the light. The capture tool can now
+list the creatures and show them striking or as another type.
+
 ## Projectiles leave stairs through a teleporter
 
 A fireball cast on stairs in front of a teleporter that leads to other stairs

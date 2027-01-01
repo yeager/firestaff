@@ -76,13 +76,14 @@ int main(int argc,char **argv)
     int failed=0;
     if(argc<6 || !receipt || !startup){
         fprintf(stderr,"Usage: %s [EDITION=]MEDIA_DIR OUTPUT_DIR WIDTH HEIGHT "
-                "NAME:LEVEL:X:Y:DIR:PALETTE[:s|e|f|tHEX:STEPS]...\n"
+                "NAME:LEVEL:X:Y:DIR:PALETTE[:s|e|f|t|a|cHEX:STEPS]...\n"
                 "EDITION is fmtowns-en (default), fmtowns-prison, fmtowns-ja, amiga31-en, amiga31-multi,\n"
                 "amiga35-en, amiga35-multi or st.\n"
                 "s80 is a fireball in flight, e0 its explosion, STEPS ahead.\n"
                 "s1400 is the first weapon record in flight, f1400 lies on the floor.\n"
                 "t1:0 is Thieves' Eye, which opens a hole in the wall or door ahead.\n"
-                "Add 'map' as a case to print the open squares.\n",argv[0]);
+                "a1:0 shows every creature as it strikes, cHEX:0 as creature type HEX (cHEX:1 strikes too).\n"
+                "Add 'map' as a case to print the open squares, 'groups' for the creatures.\n",argv[0]);
         return 2;
     }
     const int width=atoi(argv[3]),height=atoi(argv[4]);
@@ -170,6 +171,21 @@ int main(int argc,char **argv)
             }
             continue;
         }
+        if(!strcmp(argv[i],"groups")){
+            for(int l=0;l<dungeon->level_count;l++){
+                (void)csb_v1_runtime_f0194_remove_all_active_groups_pc34(runtime);
+                runtime->current_level=l;
+                csb_v1_runtime_f0195_group_add_all_active_groups(runtime);
+                for(int g=0;g<CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;g++){
+                    const CSB_V1_RuntimeActiveGroupState *group=&runtime->active_group_state[g];
+                    const int at=dungeon->thing_data_bases[4]+(group->group_thing&0x3ff)*16;
+                    if(group->valid && at>=0 && at+16<=spare)
+                        printf("group %d:%d:%d type %d\n",l,group->map_x,group->map_y,
+                               dungeon->raw_data[at+4]);
+                }
+            }
+            continue;
+        }
         if(sscanf(argv[i],"%63[^:]:%d:%d:%d:%d:%d:%c%x:%d",name,&level,&x,&y,&direction,&light,
                   &effect,&what,&steps)<6 ||
            level<0 || level>=dungeon->level_count || x<0 || y<0 ||
@@ -190,7 +206,17 @@ int main(int argc,char **argv)
         const int counts[2]={dungeon->thing_type_counts[14],dungeon->thing_type_counts[15]};
         memcpy(saved,dungeon->raw_data,(size_t)spare+16u);
         runtime->party_state.Event73CountThievesEye=effect=='t';
-        if(effect && effect!='t'){
+        uint8_t aspects[CSB_V1_RUNTIME_ACTIVE_GROUP_CAP][4];
+        for(int g=0;g<CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;g++){
+            memcpy(aspects[g],runtime->active_group_state[g].aspect,4u);
+            for(int m=0;m<4 && (effect=='a' || (effect=='c' && steps));m++)
+                runtime->active_group_state[g].aspect[m]|=0x80u;
+            const int at=dungeon->thing_data_bases[4]+
+                (runtime->active_group_state[g].group_thing&0x3ff)*16;
+            if(effect=='c' && runtime->active_group_state[g].valid && at>=0 && at+16<=spare)
+                dungeon->raw_data[at+4]=(uint8_t)what;
+        }
+        if(effect=='s' || effect=='e' || effect=='f'){
             static const int ahead[4][2]={{0,-1},{1,0},{0,1},{-1,0}};
             const int ex=x+ahead[direction&3][0]*steps,ey=y+ahead[direction&3][1]*steps;
             if(ex<0 || ey<0 || ex>=dungeon->level_widths[level] ||
@@ -207,6 +233,8 @@ int main(int argc,char **argv)
             csb_v22_gl_viewport_draw_wide_contents(&viewport,launch.profile,runtime,palette,
                projection,pixels,bytes,width*4,&quads);
         memcpy(dungeon->raw_data,saved,(size_t)spare+16u);
+        for(int g=0;g<CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;g++)
+            memcpy(runtime->active_group_state[g].aspect,aspects[g],4u);
         for(int k=0;k<2;k++){
             dungeon->thing_data_bases[14+k]=bases[k];
             dungeon->thing_type_counts[14+k]=counts[k];

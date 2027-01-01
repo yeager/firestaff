@@ -46,8 +46,7 @@ random seeds and editions have not been tried.
 
 ## CSB Modern creature bodies
 
-Rive, Black Flame, Zytaz and the Hellhound's fire do not light the walls
-near them. Play-test the bodies on a real graphics card.
+Play-test the bodies on a real graphics card.
 
 ## CSB Modern on Windows, macOS, Atari ST and Amiga
 

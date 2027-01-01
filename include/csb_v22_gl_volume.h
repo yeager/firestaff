@@ -27,8 +27,8 @@ typedef struct CSB_V22_GLVolume {
     /* Breath only: height of the jaws, and the way across and down the view
      * that the fire blows, all in body heights. */
     float mouth, aim[2];
-    /* Spells and explosions only: their linear color, and the strength of
-     * the light that they throw on the dungeon. Zero throws none. */
+    /* The strength and linear color of the light thrown on the dungeon, zero
+     * for none. Spells and explosions are drawn in this color too. */
     float color[3], light;
 } CSB_V22_GLVolume;
 

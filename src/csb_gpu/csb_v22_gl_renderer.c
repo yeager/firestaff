@@ -4265,22 +4265,33 @@ static int draw_internal(
         if (!actor->actor_key) keyed = 0;
     }
     /* The camera key also needs body bounds without local flames. */
-    /* A burning spell lights the dungeon around it, like a torch. */
-    int volume_lights = 0;
-    for (i = 0; i < state->volume_count; ++i) {
-        const CSB_V22_GLVolume *volume = &state->volumes[i];
-        if (!(volume->light > 0.0f) || torch_light_count >= CSB_V22_TORCH_MASK_LIGHTS)
+    /* A burning spell or creature lights the dungeon around it, like a torch. */
+    int volume_lights = 0, creature_lights = 0;
+    for (i = 0; i < 2 * state->volume_count; ++i) {
+        const CSB_V22_GLVolume *volume = &state->volumes[i % state->volume_count];
+        /* Spells first. Creatures share what is left, and only those near
+         * enough to be seen light anything. */
+        const int creature = volume->kind <= CSB_V22_VOLUME_BREATH;
+        if (creature != (i >= state->volume_count) || !(volume->light > 0.0f) ||
+            (creature && (volume->foot[2] < -4.5f || creature_lights >= 6)) ||
+            torch_light_count >= CSB_V22_TORCH_MASK_LIGHTS)
             continue;
+        creature_lights += creature;
         float *light = &torch_lights[torch_light_count * 4];
         light[0] = volume->foot[0];
         light[1] = volume->foot[1] + 0.5f * volume->height;
         light[2] = volume->foot[2];
+        if (volume->kind == CSB_V22_VOLUME_BREATH) {
+            /* In the fire ahead of the jaws, and still in the square of the creature. */
+            light[0] += 0.35f * volume->aim[0] * volume->height;
+            light[1] = volume->foot[1] + (volume->mouth + 0.35f * volume->aim[1]) * volume->height;
+        }
         light[3] = fminf(volume->light, 4.0f);
         /* Paler than the spell itself, or stone and moss lose their colors. */
         for (int c = 0; c < 3; ++c)
             torch_colors[torch_light_count * 3 + c] =
-                volume->kind == CSB_V22_VOLUME_FIRE ? volume->color[c]
-                                                    : 0.4f + 0.6f * volume->color[c];
+                creature || volume->kind == CSB_V22_VOLUME_FIRE ? volume->color[c]
+                                                                : 0.4f + 0.6f * volume->color[c];
         ++torch_light_count;
         ++volume_lights;
     }
