@@ -45,6 +45,7 @@ typedef struct CSB_V22_GLActorDraw {
     uint64_t texture_id;
     /* Optional four-band material mask for textures laid out in quarters.
      * Zero keeps the uniform metallic value for the entire actor. */
+    /* Bits 0 to 3 mark quarters of the page as bare metal. Bit 4 dulls them. */
     unsigned metallic_bands;
     /* Optional emissive material bands in the same UV quarters.
      * Strength is linear HDR radiance relative to the albedo. */

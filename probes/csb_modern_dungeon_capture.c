@@ -16,7 +16,8 @@ static unsigned read16(const uint8_t *p){return p[0]|((unsigned)p[1]<<8);}
 static void write16(uint8_t *p,unsigned v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
 
 /* Put a spell in flight (0x80 to 0x87) or an explosion (type 0 to 40) on a
- * square, in the spare record at the end of raw_data. */
+ * square, in the spare record at the end of raw_data. With spell -1, put a
+ * thing of the dungeon on the floor. */
 static int add_effect(CSB_V1_DungeonData *d,int record,int level,int x,int y,
                       int spell,int what,int cell)
 {
@@ -44,6 +45,15 @@ static int add_effect(CSB_V1_DungeonData *d,int record,int level,int x,int y,
         for(int c=column+1;c<columns;c++)write16(counts+c*2,read16(counts+c*2)+1u);
         d->raw_data[square]|=0x10;
     }
+    if(spell<0){
+        /* A thing of the dungeon lies here instead of where it was. */
+        uint8_t *thing=(uint8_t *)(uintptr_t)csb_v1_dungeon_get_thing_record(d,
+            (uint16_t)what,NULL,NULL,NULL);
+        if(!thing)return 0;
+        write16(link,((unsigned)what&0x3fffu)|(unsigned)cell<<14);
+        write16(thing,0xfffeu);
+        return 1;
+    }
     write16(link,(unsigned)type<<10|(unsigned)cell<<14);
     d->thing_data_bases[type]=record;
     d->thing_type_counts[type]=1;
@@ -65,11 +75,11 @@ int main(int argc,char **argv)
     int failed=0;
     if(argc<6 || !receipt || !startup){
         fprintf(stderr,"Usage: %s [EDITION=]MEDIA_DIR OUTPUT_DIR WIDTH HEIGHT "
-                "NAME:LEVEL:X:Y:DIR:PALETTE[:s|e:HEX:STEPS]...\n"
+                "NAME:LEVEL:X:Y:DIR:PALETTE[:s|e|f:HEX:STEPS]...\n"
                 "EDITION is fmtowns-en (default), fmtowns-prison, fmtowns-ja, amiga31-en, amiga31-multi,\n"
                 "amiga35-en, amiga35-multi or st.\n"
                 "s80 is a fireball in flight, e0 its explosion, STEPS ahead.\n"
-                "s1400 is the first weapon record in flight.\n"
+                "s1400 is the first weapon record in flight, f1400 lies on the floor.\n"
                 "Add 'map' as a case to print the open squares.\n",argv[0]);
         return 2;
     }
@@ -179,9 +189,9 @@ int main(int argc,char **argv)
             const int ex=x+ahead[direction&3][0]*steps,ey=y+ahead[direction&3][1]*steps;
             if(ex<0 || ey<0 || ex>=dungeon->level_widths[level] ||
                ey>=dungeon->level_heights[level] ||
-               !add_effect(dungeon,spare,level,ex,ey,effect=='s',(int)what,
+               !add_effect(dungeon,spare,level,ex,ey,effect=='s'?1:effect=='f'?-1:0,(int)what,
                    /* A rebirth lies in the alcove that faces the party. */
-                   effect!='s' && what>=100?(direction+2)&3:0))
+                   effect=='f' || (effect!='s' && what>=100)?(direction+2)&3:0))
                 fprintf(stderr,"%s: effect not added\n",name);
         }
         csb_v22_gl_viewport_close(&viewport);

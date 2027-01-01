@@ -600,7 +600,7 @@ static const char scene_fragment_source[] =
     "vec4 detail=texture(detail_atlas,uv);float normal_length=actor_detail_mips!=0?filtered_normal_length(detail.rgb):1.0;\n"
     "float metal=material_metallic,ao=1.0;"
     "if(metallic_bands!=0){int band=clamp(int(uv.x*4.0),0,3);"
-    "metal=(metallic_bands & (1<<band))!=0?0.9:0.0;}"
+    "metal=(metallic_bands & (1<<band))!=0?(metallic_bands>15?0.4:0.9):0.0;}"
     /* Fittings on a door: 6 gold, 7 iron, 8 timber, 9 black panels. The cutout and the
      * shades of the source picture give their edges and rivets relief. */
     "\n#ifdef CSB_STONE\nif(decal_mode>=6||(decal_mode==1&&abs(world_normal.y)<0.5)){"
@@ -3900,7 +3900,7 @@ static int draw_internal(
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         if (!actor->packet || !actor->rgba || !isfinite(actor->metallic) ||
-            actor->metallic < 0 || actor->metallic > 1 || actor->metallic_bands > 15u ||
+            actor->metallic < 0 || actor->metallic > 1 || actor->metallic_bands > 31u ||
             (actor->chest_wood != 0 && actor->chest_wood != 1) ||
             (actor->sculpt_skin && (!actor->detail_rgba || !actor->texture_id ||
                 !(actor->sculpt_light >= 0.0f && actor->sculpt_light <= 1.0f))) ||

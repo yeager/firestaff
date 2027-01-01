@@ -2647,7 +2647,7 @@ static int viewport_scan_object(CSB_V22_GLViewportState *state, int slot,
     draw->width = scan->width;
     draw->height = CSB_V22_SCAN_TEXTURE_SIZE;
     draw->texture_id = scan->texture_id;
-    draw->metallic_bands = scan->metallic_bands;
+    draw->metallic_bands = scan->metallic_bands ? scan->metallic_bands | 16u : 0u;
     draw->sculpt_skin = 1;
     for (int c = 0; c < 3; ++c)
         white = fmaxf(white, (float)active_palette_rgb6[15][c] / 63.0f);
@@ -6067,7 +6067,7 @@ static int append_wall_fittings(CSB_V22_GLViewportState *state,
         draw->width = scan->width;
         draw->height = CSB_V22_SCAN_TEXTURE_SIZE;
         draw->texture_id = scan->texture_id;
-        draw->metallic_bands = scan->metallic_bands;
+        draw->metallic_bands = scan->metallic_bands ? scan->metallic_bands | 16u : 0u;
         draw->sculpt_skin = 1;
         draw->sculpt_light = viewport_linear(white);
         draw->recessed = 1;
