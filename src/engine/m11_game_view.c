@@ -73186,14 +73186,16 @@ static int m11_dm1_media009_blit(
 }
 
 /* 16 and up marks the picture of a fitting that has a model in Modern, and
- * 3 another one on a side wall. The side and front graphics of ornament n are
- * G259+2n and G260+2n (DUNVIEW.C F0107). */
-static uint8_t m11_dm1_modern_fitting_mark(unsigned graphic)
+ * 3 another one that Modern draws from its front graphic. The side and front
+ * graphics of ornament n are G259+2n and G260+2n (DUNVIEW.C F0107). Ahead is
+ * set for view wall D1C. */
+static uint8_t m11_dm1_modern_fitting_mark(unsigned graphic, int ahead)
 {
     const int global = graphic < 259u ? 0 : (int)(graphic - 259u) / 2;
     const unsigned kind = dm1_modern_fitting_kind(global);
     if (kind) return (uint8_t)(16u + kind);
-    return (graphic & 1u) && dm1_modern_fitting_turns(global) ? 3u : 0u;
+    return dm1_modern_fitting_turns(global) &&
+        !(ahead && global == DM1_FITTING_MIRROR) ? 3u : 0u;
 }
 
 static int m11_wall_fitting_supported(const M11_AssetSlot *slot);
@@ -73230,8 +73232,7 @@ static void m11_dm1_media009_modern_ornament(const M11_GameViewState* state,
                 s_m11_dm1_surface_notes[at] = M11_DM1_NOTE_FAR_TEXT;
             s_m11_dm1_modern_wall_ornaments.amalgam[at] =
                 pc34.graphicIndex >= 371u && pc34.graphicIndex <= 376u ? 1u :
-                pc34.graphicIndex == 284u || pc34.graphicIndex == 326u ? 2u :
-                m11_dm1_modern_fitting_mark(pc34.graphicIndex);
+                m11_dm1_modern_fitting_mark(pc34.graphicIndex, view == 12);
             if (view >= 10) {
                 s_m11_dm1_modern_wall_ornaments.fittingOnWall[at] = bare[at] &&
                     m11_wall_fitting_supported(&pc34);
@@ -77712,8 +77713,8 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                     s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel+1u);
                     s_m11_dm1_modern_wall_ornaments.amalgam[at] =
                         r->slot->graphicIndex >= 371u && r->slot->graphicIndex <= 376u ? 1u :
-                        r->slot->graphicIndex == 284u || r->slot->graphicIndex == 326u ? 2u :
-                        m11_dm1_modern_fitting_mark(r->slot->graphicIndex);
+                        m11_dm1_modern_fitting_mark(r->slot->graphicIndex,
+                            r->width == r->slot->width && r->height == r->slot->height);
                     s_m11_dm1_modern_wall_ornaments.bevel[at] =
                         r->slot->graphicIndex == 262u &&
                         (r->width != 90 || r->height != 56) ? 255u :
@@ -116580,7 +116581,7 @@ int M11_GameView_CopyDm1ModernAmalgam(
     for (size_t i = 0; i < 224u * 136u; ++i) {
         mask[i] = s_m11_dm1_modern_wall_ornaments.pixels[i] ?
             s_m11_dm1_modern_wall_ornaments.amalgam[i] : 0u;
-        if (mask[i] >= 3u) mask[i] = 0u;
+        if (mask[i] != 1u) mask[i] = 0u;
         found |= mask[i];
     }
     return found;

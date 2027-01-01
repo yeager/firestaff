@@ -123,15 +123,22 @@ original graphics remain. CSB Modern hangs the same models
 keeps a broad one on its own square of wall. `test_dm1_modern_fittings` checks the models and
 `test_m11_dm1_modern_side_fill_real` a torch in the game.
 
-## Fittings on side walls
+## Fittings on side walls and further ahead
 
 F0107 has a second, narrow graphic of each ornament for side walls, with only
-a few pixels. The carved stone hangs the front graphic there instead, turned
-with the wall. `modern_collect_texts` gives each such face a page with the
+a few pixels, and it shrinks the front graphic for walls two and three squares
+ahead. The carved stone hangs the whole front graphic on every wall instead,
+turned with it. `modern_collect_texts` gives each such face a page with the
 colors of the graphic, and the shader votes on its pixels in perspective
 (`stoneFace`). `dm1_modern_fitting_turns` leaves out alcoves, the amalgam and
-fittings with a model. The side bands at 32:9 and the CPU renderer do not use
-these pages.
+fittings with a model. The mirror straight ahead can hold a champion and keeps
+its own path. The side bands at 32:9 and the CPU renderer do not use these
+pages.
+
+The stone locks and slots (ornaments 22, 28, 49 and 54) have edges of white
+dashes that blend into the painted wall of the original.
+`dm1_modern_mend_plate` gives each edge one tone and removes the cracks above
+the locks. CSB Modern uses it too.
 
 ## Door buttons
 

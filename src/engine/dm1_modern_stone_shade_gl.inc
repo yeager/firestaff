@@ -152,7 +152,7 @@
   * page of 136 rows and show the wall face ahead (ReDMCSB DUNVIEW.C F0107).
   * Returns the depth of the cut and the light on its lower edge. */
  "uniform int stoneTextCount;uniform vec4 stoneTexts[16];\n"
- /* A code above 0 in w marks the colors of a fitting on a side wall. */
+ /* A code above 0 in w marks the colors of a wall fitting. */
  /* A quadratic spline over 3 x 3 pixels rounds the steps of the letters. */
  "vec2 stoneTextAt(int page,vec2 at){ivec2 b=ivec2(floor(at));vec2 f=fract(at)-0.5,sum=vec2(0);\n"
  " vec3 wx=vec3(0.5*(0.5-f.x)*(0.5-f.x),0.75-f.x*f.x,0.5*(0.5+f.x)*(0.5+f.x)),wy=vec3(0.5*(0.5-f.y)*(0.5-f.y),0.75-f.y*f.y,0.5*(0.5+f.y)*(0.5+f.y));\n"

@@ -108,6 +108,54 @@ static inline void dm1_modern_close_joint(uint8_t *art,uint8_t *closed)
     for(int i=0;i<WIDTH*HEIGHT;i++)if(closed[i])art[i*4+3]=255;
 }
 
+/* The stone plates (wall ornaments 22, 28, 49 and 54) have edges of white
+ * dashes with gaps, which blend into the painted wall of the source. Against
+ * the carved stone they look broken. Give each such line one tone, and drop
+ * the cracks of the painted wall above the locks. The art is RGBA. */
+static inline void dm1_modern_mend_plate(uint8_t *art,int width,int height,int global)
+{
+    if(global!=22 && global!=28 && global!=49 && global!=54)return;
+    int left=width,right=-1;
+    for(int i=0;i<width*height;i++)if(art[i*4+3]){
+        if(i%width<left)left=i%width;
+        if(i%width>right)right=i%width;
+    }
+    if(global==22 || global==28)for(int y=0;y<height;y++){
+        uint8_t *row=art+y*width*4;
+        int count=0;
+        for(int x=left;x<=right;x++)count+=row[x*4+3]!=0;
+        if(count*10<(right-left+1)*9){memset(row,0,(size_t)width*4u);continue;}
+        /* The feet of the cracks stand in the upper edge itself. */
+        for(int x=left+1;x<right;x++)if(row[x*4]>=224u)memcpy(row+x*4,row+x*4-4,4u);
+        break;
+    }
+    for(int way=0;way<2;way++){
+        const int lines=way?width:height,length=way?height:width;
+        for(int line=0;line<lines;line++)for(int from=0;from<length;from++){
+            unsigned sum=0,count=0,white=0;
+            int end=from,gap=0;
+            /* Upright lines further in belong to a keyhole. */
+            if(way && line>left+2 && line<right-2)break;
+            if(!art[(way?from*width+line:line*width+from)*4+3])continue;
+            for(int at=from;at<length && gap<6;at++){
+                const uint8_t *c=art+(way?at*width+line:line*width+at)*4;
+                if(!c[3]){gap++;continue;}
+                if(c[0]!=c[1] || c[1]!=c[2] || c[0]<48u)break;
+                sum+=c[0];count++;white+=c[0]>=224u;gap=0;end=at+1;
+            }
+            if(end-from<8 || white*5u<(unsigned)(end-from)){
+                if(end>from)from=end-1;
+                continue;
+            }
+            for(int at=from;at<end;at++){
+                uint8_t *c=art+(way?at*width+line:line*width+at)*4;
+                c[0]=c[1]=c[2]=(uint8_t)(sum/count);c[3]=255u;
+            }
+            from=end-1;
+        }
+    }
+}
+
 /* The page holds 224 x 136 source pixels. The view starts at originX and
  * originY of the RGBA canvas and each source pixel covers scale squared.
  * Optional material IDs cover the view only. They keep meshes in front. */

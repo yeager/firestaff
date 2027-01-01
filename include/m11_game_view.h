@@ -4103,8 +4103,8 @@ int M11_GameView_CopyDm1ModernMarks(const M11_GameViewState *state,
  * the wall ahead. Returns zero when there are none. */
 int M11_GameView_CopyDm1ModernFarText(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
-/* Sets the pixels of fittings on side walls that Modern draws from their
- * front graphic instead. Returns zero when there are none. */
+/* Sets the pixels of fittings that Modern draws from their whole front
+ * graphic instead. Returns zero when there are none. */
 int M11_GameView_CopyDm1ModernSideFittings(
     const M11_GameViewState *state,uint8_t *mask,size_t capacity);
 

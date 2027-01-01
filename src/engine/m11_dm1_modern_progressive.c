@@ -1722,8 +1722,8 @@ static void progressive_olive(uint8_t *c)
 }
 
 /* List the texts that the stone camera can see in the view, except the one on
- * the wall ahead, which F0107 writes itself (dm1_modern_marks.h). Fittings on
- * side walls get a page too, with the front graphic in its colors. */
+ * the wall ahead, which F0107 writes itself (dm1_modern_marks.h). Fittings get
+ * a page too, with the front graphic in its colors. */
 static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const uint8_t (*palette)[3])
 {
@@ -1744,7 +1744,8 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
         float depth,along;
         SideFace hit;
         if(!lateral_stone_ray(view,scene,camera,&none,2,LATERAL_CENTER_X+0.5f*px+0.25f,
-               &depth,&along,&hit) || (hit.forward==1 && !hit.side && !hit.face))continue;
+               &depth,&along,&hit))continue;
+        const int ahead=hit.forward==1 && !hit.side && !hit.face;
         const int face=(direction+hit.face+2)&3;
         /* Neighbouring columns mostly show the same face. */
         if(hit.x==lastX && hit.z==lastZ && face==lastFace)continue;
@@ -1755,9 +1756,10 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
         if(at<scene->textCount)continue;
         if(at==DM1_MODERN_TEXTS)break;
         const unsigned key=M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,NULL);
-        const int fitting=hit.face && key && key<DM1_MODERN_FACE_TEXT &&
-            dm1_modern_fitting_turns((int)(key&0xfffu)-1);
-        if((!fitting && key<DM1_MODERN_FACE_TEXT) || key>=DM1_MODERN_FACE_STAIRS ||
+        const int fitting=key && key<DM1_MODERN_FACE_TEXT &&
+            dm1_modern_fitting_turns((int)(key&0xfffu)-1) &&
+            !(ahead && (key&0xfffu)==DM1_FITTING_MIRROR+1u);
+        if((ahead && !fitting) || (!fitting && key<DM1_MODERN_FACE_TEXT) || key>=DM1_MODERN_FACE_STAIRS ||
            !M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,page))continue;
         uint8_t *out=pages+(size_t)at*PAGE;
         memset(out,0,PAGE);
@@ -1774,6 +1776,7 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
             dm1_modern_close_joint(art,closed);
             dm1_modern_joint_covers(art,cover);
             for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(cover[i])memset(art+i*4,0,4u);
+            dm1_modern_mend_plate(art,SOURCE_W,SOURCE_H,global);
             for(int y=0;y<DM1_MODERN_TEXT_H;y++)
                 memcpy(out+(size_t)y*SOURCE_W*4,art+((size_t)(TOP+y)*SOURCE_W+LEFT)*4,DM1_MODERN_TEXT_W*4);
             scene->text[at].code=(uint8_t)(view->world.party.mapIndex?FIXTURE_WALL:FIXTURE_MIRROR);
@@ -5672,7 +5675,6 @@ static void progressive_amalgam(const M11_GameViewState *view,uint8_t *paint,uin
     for(int i=0;i<SOURCE_W*SOURCE_H;i++){
         const uint8_t *c=paint+i*4;
         if(!c[3] || bevel[i]<FIXTURE_WALL || bevel[i]>=FIXTURE_ROOM)mask[i]=0;
-        if(mask[i]==2u){progressive_olive(paint+i*4);mask[i]=0;}
         /* The gray rim is the broken wall around the hole. */
         if(mask[i] && c[0]>=24u && c[0]<c[2]*2u)mask[i]=2u;
         high[i]=mask[i]==1u && c[0]>=24u?99.0f:0.0f;

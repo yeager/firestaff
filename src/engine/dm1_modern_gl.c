@@ -676,7 +676,7 @@ static const char fragment_shader[]=
  "#ifdef CARVED_STONE\n"
  " bool portrait=false;float fixtureHeight=0.0,fixtureHalo=0.0;vec2 fixtureRise=vec2(0);\n"
  " vec2 voteAt=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
- /* A fitting on a side wall has its front graphic in a page of its own, which
+ /* A wall fitting can have its front graphic in a page of its own, which
   * lies on the wall in perspective. Neighbours are further apart where one
   * output pixel covers several of the page. */
  " bool turned=false;ivec2 origin=ivec2(0),limit=ivec2(223,135),stride=ivec2(1);float turnedCode=0.0;\n"

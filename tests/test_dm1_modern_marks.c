@@ -64,6 +64,21 @@ int main(void)
     dm1_modern_close_joint(art,closed);
     if(!closed[80*224+80] || art[(80*224+80)*4]!=126 || art[(79*224+80)*4]!=113 || art[(80*224+80)*4+3]!=255 ||
        closed[80*224+62] || closed[60*224+80] || closed[41*224+111]){fprintf(stderr,"gap in the mask\n");bad=1;}
+    /* A stone lock: cracks over its upper edge, dashes down its left side. */
+    memset(art,0,sizeof(art));
+    for(int x=60;x<90;x++){
+        uint8_t *p=art+(40*224+x)*4;p[0]=p[1]=p[2]=x==70?255:136;p[3]=255;
+        if(x==70)memcpy(p-224*4,p,4);
+    }
+    for(int y=41;y<60;y++)if(y%4){
+        uint8_t *p=art+(y*224+60)*4;p[0]=p[1]=p[2]=y%4==1?136:255;p[3]=255;}
+    memcpy(cover,art,sizeof(cover));
+    dm1_modern_mend_plate(art,224,136,24);
+    if(memcmp(cover,art,sizeof(cover))){fprintf(stderr,"other fitting mended\n");bad=1;}
+    dm1_modern_mend_plate(art,224,136,22);
+    if(art[(39*224+70)*4+3] || art[(40*224+70)*4]!=136){fprintf(stderr,"cracks stay\n");bad=1;}
+    if(!art[(44*224+60)*4+3] || art[(44*224+60)*4]!=art[(46*224+60)*4] || art[(39*224+60)*4+3] ||
+       art[(60*224+60)*4+3]){fprintf(stderr,"side of the lock\n");bad=1;}
     if(!bad)puts("modern marks: ok");
     return bad;
 }

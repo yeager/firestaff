@@ -25906,6 +25906,8 @@ dark blobs. It now hangs the sharp front graphic there in true perspective, at
 the place it has on the wall ahead (`turn_front_ornament`). Alcoves and texts
 have their own code, and Original is unchanged. Looked at on FM Towns (18 kinds
 of ornament from the side), and a few kinds on Atari ST 2.1 and Amiga 3.1.
+The stone locks and slots have even edges instead of broken white dashes
+(`dm1_modern_mend_plate`, looked at on FM Towns).
 
 ## Weak light, Thieves' Eye and a full sweep in CSB's 3D view (2027-01-01)
 

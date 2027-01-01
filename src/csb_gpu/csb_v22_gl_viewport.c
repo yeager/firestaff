@@ -39,6 +39,7 @@
 #include "csb_v22_item_lod.h"
 #include "csb_v22_gl_scan.h"
 #include "dm1_modern_fittings.h"
+#include "dm1_modern_marks.h"
 #include "csb_v22_gl_sculpt.h"
 #include "csb_v22_gl_volume.h"
 #include "dm1_modern_creature_skin.h"
@@ -6293,8 +6294,12 @@ static int prepare_wide_wall_decals(
                     }
                     rgba[3] = index == 10 ? 0 : 255;
                 }
-                if (state->carved_stone)
+                if (state->carved_stone) {
                     close_wall_joint(state->wall_rgba[count], receipt.width, receipt.height);
+                    /* G260+2n is the front graphic. */
+                    if (!(graphic & 1)) dm1_modern_mend_plate(state->wall_rgba[count],
+                        receipt.width, receipt.height, global);
+                }
                 if (portrait >= 0 && !wide_wall_portrait(profile, palette,
                         graphics, graphics_size, portrait,
                         1004 + 15 * wall_coordinate_set(profile, global) + slot,

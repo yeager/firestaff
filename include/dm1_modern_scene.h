@@ -231,7 +231,7 @@ typedef struct Dm1ModernScene {
     /* Texts cut into wall faces, with faces as above. Each has a page of 224
      * x DM1_MODERN_TEXT_H RGBA pixels, one after the other: red is the depth
      * of the cut and green its lit edge. Hash tells the pages apart.
-     * A code above 0 marks the colors of a fitting on a side wall instead,
+     * A code above 0 marks the colors of a wall fitting instead,
      * with the material code of its pixels. */
     int textCount;
     struct { uint8_t x,z,face,code; uint32_t hash; } text[DM1_MODERN_TEXTS];
