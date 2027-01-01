@@ -8,6 +8,7 @@ typedef void (*Dm2Shape)(const void *shape, float a, float b, float out[3]);
 static const Dm2Paint s_paintStone = { {0.98f, 1.02f, 0.88f}, 0 };
 static const Dm2Paint s_paintRock = { {1.55f, 0.76f, 0.30f}, 0 };
 static const Dm2Paint s_paintOak = { {0.68f, 0.36f, 0.13f}, 0 };
+static const Dm2Paint s_paintPlank = { {0.92f, 0.54f, 0.19f}, 0 };
 static const Dm2Paint s_paintBark = { {0.95f, 0.72f, 0.46f}, 0 };
 static const Dm2Paint s_paintIron = { {0.34f, 0.34f, 0.36f}, 1 };
 static const Dm2Paint s_paintBronze = { {2.0f, 1.05f, 0.36f}, 1 };
@@ -217,31 +218,61 @@ static void add_slab(const Dm2Frame *frame, float x, float z, float half, float 
                                 : (float[2]){ 2 * tall, thick }, paint, slab.face < 2 ? 1.0f : 0);
 }
 
-static void add_table(const Dm2Frame *frame, float x, float z)
+/* 59 and 60 stand on lion's feet. The others have a fluted post on a star. */
+static void add_table(const Dm2Frame *frame, float x, float z, int lion)
 {
-    static const float leg[][2] = { {0.19f, 0}, {0.20f, 0.018f}, {0.10f, 0.055f},
-        {0.070f, 0.08f}, {0.060f, 0.15f}, {0.085f, 0.27f}, {0.10f, 0.325f} };
-    static const float rim[][2] = { {0.395f, 0.318f}, {0.43f, 0.324f}, {0.435f, 0.350f},
-        {0.425f, 0.357f} };
-    enum { PLANKS = 7 };
+    static const float leg[][2] = { {0.085f, 0.035f}, {0.10f, 0.05f}, {0.10f, 0.085f}, {0.075f, 0.10f},
+        {0.065f, 0.12f}, {0.080f, 0.17f}, {0.088f, 0.20f}, {0.070f, 0.235f}, {0.095f, 0.25f}, {0.095f, 0.265f},
+        {0.13f, 0.29f}, {0.20f, 0.305f} };
+    static const float rim[][2] = { {0.30f, 0.300f}, {0.47f, 0.305f}, {0.494f, 0.311f}, {0.498f, 0.348f},
+        {0.488f, 0.356f} };
+    static const Dm2Paint foot = { {0.58f, 0.34f, 0.12f}, 0 };
+    static const Dm2Paint edge = { {0.36f, 0.21f, 0.08f}, 0 };
+    static const Dm2Paint claw = { {1.15f, 1.10f, 0.95f}, 0 };
+    enum { PLANKS = 9 };
     const float base = -DM2_SCENE_GROUND;
-    add_turned(frame, x, z, base, leg, SDL_arraysize(leg), 24, 4, &s_paintOak, 0);
-    add_turned(frame, x, z, base, rim, SDL_arraysize(rim), 48, 4, &s_paintOak, 0);
-    for (int i = 0; i < 4; ++i) {
-        const float a = 0.7854f + 1.5708f * (float)i;
+    if (lion) add_turned(frame, x, z, base, leg, SDL_arraysize(leg), 24, 4, &foot, 0);
+    add_turned(frame, x, z, base, rim, SDL_arraysize(rim), 48, 4, &edge, 0);
+    for (int i = 0; i < 12 && !lion; ++i) {
+        static const Dm2Paint dark = { {0.26f, 0.17f, 0.10f}, 0 };
+        const float a = 0.5236f * (float)i, cx = cosf(a), cy = sinf(a), reach = i & 1 ? 0.20f : 0.235f;
         float from[3], to[3];
-        beside(frame, x, z, 0.10f * cosf(a), 0.10f * sinf(a), base + 0.075f, from);
-        beside(frame, x, z, 0.27f * cosf(a), 0.27f * sinf(a), base + 0.022f, to);
-        add_bar(from, to, 0.042f, 0.026f, 4, &s_paintOak);
+        beside(frame, x, z, 0.055f * cx, 0.055f * cy, base + 0.06f, from);
+        beside(frame, x, z, 0.100f * cx, 0.100f * cy, base + 0.31f, to);
+        add_bar(from, to, 0.021f, 0.034f, 4, &dark);
+        beside(frame, x, z, 0.03f * cx, 0.03f * cy, base + 0.075f, from);
+        beside(frame, x, z, 0.62f * reach * cx, 0.62f * reach * cy, base + 0.050f, to);
+        add_bar(from, to, 0.030f, 0.034f, 4, &s_paintPlank);
+        memcpy(from, to, sizeof(from));
+        beside(frame, x, z, reach * cx, reach * cy, base + 0.010f, to);
+        add_bar(from, to, 0.034f, 0.008f, 4, &s_paintPlank);
+    }
+    for (int i = 0; i < 4 && lion; ++i) {
+        /* Lion's feet with pale claws. */
+        static const float way[6][3] = { {0.07f, 0.13f, 0.034f}, {0.13f, 0.125f, 0.040f}, {0.185f, 0.095f, 0.036f},
+            {0.215f, 0.055f, 0.030f}, {0.245f, 0.030f, 0.032f}, {0.270f, 0.022f, 0.022f} };
+        const float a = 0.7854f + 1.5708f * (float)i, cx = cosf(a), cy = sinf(a);
+        float from[3], to[3];
+        for (int k = 0; k < 5; ++k) {
+            beside(frame, x, z, way[k][0] * cx, way[k][0] * cy, base + way[k][1], from);
+            beside(frame, x, z, way[k + 1][0] * cx, way[k + 1][0] * cy, base + way[k + 1][1], to);
+            add_bar(from, to, way[k][2], way[k + 1][2], 4, &foot);
+        }
+        for (int k = -1; k <= 1; ++k) {
+            const float side = 0.022f * (float)k;
+            beside(frame, x, z, 0.250f * cx - side * cy, 0.250f * cy + side * cx, base + 0.036f, from);
+            beside(frame, x, z, 0.305f * cx - 1.4f * side * cy, 0.305f * cy + 1.4f * side * cx, base + 0.006f, to);
+            add_bar(from, to, 0.013f, 0.003f, 3, &claw);
+        }
     }
     /* The boards run along one axis of the map. */
     for (int i = 0; i < PLANKS; ++i) {
         enum { CUTS = 6 };
-        const float r = 0.426f, gap = 0.0016f;
+        const float r = 0.489f, gap = 0.0030f;
         const float lo = -r + 2 * r * (float)i / PLANKS + gap;
         const float hi = -r + 2 * r * (float)(i + 1) / PLANKS - gap;
-        const float tone = 0.85f + 0.32f * hash3(i, 3, 7, 95);
-        Dm2Paint paint = s_paintOak;
+        const float tone = 0.62f + 0.42f * hash3(i, 3, 7, 95);
+        Dm2Paint paint = s_paintPlank;
         for (int k = 0; k < 3; ++k) paint.color[k] *= tone;
         for (int c = 0; c < CUTS; ++c) {
             static const int spot[6][2] = { {0,0}, {1,0}, {1,1}, {0,0}, {1,1}, {0,1} };
@@ -317,20 +348,42 @@ static void add_barrel(const Dm2Frame *frame, float x, float z)
 
 static void add_bowl_of_fire(const Dm2Frame *frame, float x, float z)
 {
-    static const float body[][2] = { {0.165f, 0}, {0.168f, 0.012f}, {0.10f, 0.04f},
-        {0.045f, 0.065f}, {0.026f, 0.09f}, {0.022f, 0.25f}, {0.034f, 0.275f},
-        {0.030f, 0.295f}, {0.085f, 0.345f}, {0.135f, 0.40f}, {0.165f, 0.465f},
-        {0.170f, 0.485f}, {0.155f, 0.485f}, {0.140f, 0.455f}, {0.0f, 0.43f} };
+    static const Dm2Paint dark = { {0.95f, 0.52f, 0.15f}, 1 };
+    static const Dm2Paint inner = { {0.55f, 0.29f, 0.09f}, 3 };
+    static const float foot[][2] = { {0.180f, 0}, {0.185f, 0.012f}, {0.175f, 0.020f}, {0.11f, 0.038f},
+        {0.060f, 0.058f}, {0.042f, 0.085f} };
+    static const float cup[][2] = { {0.030f, 0.255f}, {0.055f, 0.275f}, {0.095f, 0.320f}, {0.145f, 0.385f},
+        {0.178f, 0.450f}, {0.188f, 0.490f} };
+    static const float lip[][2] = { {0.188f, 0.487f}, {0.198f, 0.494f}, {0.196f, 0.506f}, {0.178f, 0.506f},
+        {0.165f, 0.475f}, {0.0f, 0.45f} };
+    static const float loop[7][2] = { {0.030f, 0.245f}, {0.085f, 0.270f}, {0.150f, 0.325f}, {0.205f, 0.400f},
+        {0.232f, 0.455f}, {0.228f, 0.490f}, {0.192f, 0.500f} };
     const float base = -DM2_SCENE_GROUND;
-    add_turned(frame, x, z, base, body, SDL_arraysize(body), 30, 3, &s_paintBronze, 0);
-    for (int i = 0; i < 4; ++i) {
-        const float mx = cosf(0.785f + 1.5708f * (float)i), my = sinf(0.785f + 1.5708f * (float)i);
-        float at[4][3];
-        beside(frame, x, z, 0.03f * mx, 0.03f * my, base + 0.28f, at[0]);
-        beside(frame, x, z, 0.13f * mx, 0.13f * my, base + 0.33f, at[1]);
-        beside(frame, x, z, 0.205f * mx, 0.205f * my, base + 0.445f, at[2]);
-        beside(frame, x, z, 0.165f * mx, 0.165f * my, base + 0.482f, at[3]);
-        for (int k = 0; k < 3; ++k) add_bar(at[k], at[k + 1], 0.011f, 0.011f, 3, &s_paintBronze);
+    add_turned(frame, x, z, base, foot, SDL_arraysize(foot), 30, 3, &dark, 0);
+    /* The stem is a pile of rings. */
+    for (int i = 0; i < 8; ++i) {
+        const float y = 0.083f + 0.022f * (float)i, r = i == 0 || i == 7 ? 0.040f : 0.030f;
+        const float ring[4][2] = { {r - 0.008f, y}, {r, y + 0.006f}, {r, y + 0.015f}, {r - 0.008f, y + 0.022f} };
+        add_turned(frame, x, z, base, ring, 4, 18, 3, &dark, 0);
+    }
+    add_turned(frame, x, z, base, cup, SDL_arraysize(cup), 30, 3, &inner, 0);
+    add_turned(frame, x, z, base, lip, SDL_arraysize(lip), 30, 3, &dark, 0);
+    for (int i = 0; i < 6; ++i) {
+        const float a = 0.5236f + 1.0472f * (float)i, mx = cosf(a), my = sinf(a);
+        for (int k = 0; k < 6; ++k) {
+            float from[3], to[3];
+            beside(frame, x, z, loop[k][0] * mx, loop[k][0] * my, base + loop[k][1], from);
+            beside(frame, x, z, loop[k + 1][0] * mx, loop[k + 1][0] * my, base + loop[k + 1][1], to);
+            add_bar(from, to, 0.0115f, 0.0115f, 3, &dark);
+        }
+        /* A band lies on the cup between the loops. */
+        for (int k = 1; k < 5; ++k) {
+            const float turn = a + 0.5236f;
+            float from[3], to[3];
+            beside(frame, x, z, cup[k][0] * cosf(turn), cup[k][0] * sinf(turn), base + cup[k][1], from);
+            beside(frame, x, z, cup[k + 1][0] * cosf(turn), cup[k + 1][0] * sinf(turn), base + cup[k + 1][1], to);
+            add_bar(from, to, 0.008f, 0.008f, 3, &dark);
+        }
     }
 }
 
@@ -539,9 +592,9 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     /* The heights of a pillar stretch to the ceiling. */
     static const float drum[][2] = { {0.315f, 0}, {0.318f, 0.11f}, {0.300f, 0.125f},
-        {0.268f, 0.30f}, {0.262f, 0.305f}, {0.225f, 0.315f}, {0.225f, 0.335f},
-        {0.265f, 0.345f}, {0.272f, 0.36f}, {0.272f, 0.42f}, {0.245f, 0.445f},
-        {0.250f, 0.46f}, {0.292f, 0.565f}, {0.250f, 0.572f}, {0.250f, 0.592f},
+        {0.268f, 0.245f}, {0.262f, 0.25f}, {0.225f, 0.26f}, {0.225f, 0.28f},
+        {0.265f, 0.29f}, {0.272f, 0.305f}, {0.272f, 0.385f}, {0.245f, 0.41f},
+        {0.250f, 0.425f}, {0.285f, 0.568f}, {0.250f, 0.575f}, {0.250f, 0.592f},
         {0.318f, 0.600f}, {0.318f, 0.72f} };
     static const Dm2Paint dull = { {0.66f, 0.68f, 0.60f}, 0 };
     static const float pipe[][2] = { {0.158f, 0}, {0.158f, 0.035f}, {0.130f, 0.045f},
@@ -575,6 +628,7 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     switch (f->type) {
     case 5: case 8:
         add_turned(frame, x, z, base, drum, SDL_arraysize(drum), 40, 3, &dull, 0);
+        if (f->type == 8) stand_mark(frame, f);
         break;
     case 39:
         add_turned(frame, x, z, base, pipe, SDL_arraysize(pipe), 32, 3, &s_paintStone, 0);
@@ -603,7 +657,7 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         else add_turned(frame, x, z, base, boulder, SDL_arraysize(boulder), 64, 3, &s_paintRock, 0.13f);
         break;
     case 25: case 59: case 60:
-        add_table(frame, x, z);
+        add_table(frame, x, z, f->type != 25);
         break;
     case 4:
         if (f->figure) add_crown(frame, f);
@@ -622,14 +676,13 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     case 77:
         add_turned(frame, x, z, base, well, SDL_arraysize(well), 44, 3, &s_paintStone, 0.02f);
         break;
-    case 19: case 37: {
+    case 19: {
         const float pool[2][2] = { {0.386f, 0.118f}, {0.0f, 0.118f} };
         const float upper[2][2] = { {0.176f, 0.185f}, {0.0f, 0.185f} };
-        const Dm2Paint *liquid = f->type == 19 ? &s_paintWater : &s_paintBlood;
         add_turned(frame, x, z, base, basin, SDL_arraysize(basin), 44, 3, &s_paintStone, 0.01f);
         add_turned(frame, x, z, base, inner, SDL_arraysize(inner), 36, 3, &s_paintStone, 0.01f);
-        add_turned(frame, x, z, base, pool, 2, 44, 3, liquid, 0);
-        add_turned(frame, x, z, base, upper, 2, 36, 3, liquid, 0);
+        add_turned(frame, x, z, base, pool, 2, 44, 3, &s_paintWater, 0);
+        add_turned(frame, x, z, base, upper, 2, 36, 3, &s_paintWater, 0);
         add_turned(frame, x, z, base, spout, SDL_arraysize(spout), 14, 3, &s_paintBronze, 0);
         break;
     }
@@ -637,19 +690,22 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         static const Dm2Paint pale = { {1.32f, 1.32f, 1.18f}, 0 };
         /* Two stones side by side, across the way they face, and the coffin
          * behind them. */
-        static const float step[4][4] = { /* half its length, how high, half its depth, how tall */
-            {0.300f, 0.000f, 0.260f, 0.055f}, {0.265f, 0.055f, 0.225f, 0.030f},
-            {0.235f, 0.085f, 0.195f, 0.195f}, {0.215f, 0.280f, 0.175f, 0.045f} };
+        static const float step[7][4] = { /* half its length, how high, half its depth, how tall */
+            {0.300f, 0.000f, 0.260f, 0.050f}, {0.275f, 0.050f, 0.235f, 0.022f},
+            {0.245f, 0.072f, 0.205f, 0.022f}, {0.218f, 0.094f, 0.178f, 0.150f},
+            {0.238f, 0.244f, 0.198f, 0.020f}, {0.262f, 0.264f, 0.222f, 0.045f},
+            {0.225f, 0.309f, 0.185f, 0.016f} };
         for (int side = -1; side <= 1; side += 2) {
             static const float turn[4][2] = { {1, 0}, {0, 1}, {-1, 0}, {0, -1} };
             float at[3];
-            const float across = 0.30f * (float)side, depth = -0.36f;
+            const float across = 0.285f * (float)side, depth = -0.40f;
             const int d = f->heading & 3;
             beside(frame, x, z, across * turn[d][0] - depth * turn[d][1],
                    across * turn[d][1] + depth * turn[d][0], 0, at);
-            add_slab(frame, at[0], at[2], 0.21f, 0.42f, 0.10f, d, &pale);
+            add_slab(frame, at[0], at[2], 0.19f, 0.36f, 0.10f, d, &pale);
         }
-        for (int i = 0; i < 4; ++i) add_plinth(frame, x, z, 0.03f, step[i], f->heading, &pale);
+        for (int i = 0; i < 7; ++i) add_plinth(frame, x, z, 0.03f, step[i], f->heading, &pale);
+        stand_grave_signs(frame, f);
         break;
     }
     default:

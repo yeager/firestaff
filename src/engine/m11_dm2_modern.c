@@ -623,9 +623,9 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     /* What floats has a fainter shadow. */
     add_blob(scene, f->x, f->z, spiked_ball(p->type) ? 0.2f : 0.36f, spiked_ball(p->type) ? 0.4f : 0.7f);
     add_figure(scene, f);
-    if (p->type == 22) add_effect(scene, 1, f->x, f->z, 0.43f, 0.80f, 0.32f, 1.0f);
-    if (p->type == 19 || p->type == 37)
-        add_effect(scene, p->type == 19 ? 2 : 3, f->x, f->z, 0.13f, 0.72f, 0.78f, 0.7f);
+    if (p->type == 22) add_effect(scene, 1, f->x, f->z, 0.45f, 0.76f, 0.46f, 1.0f);
+    if (p->type == 19) add_effect(scene, 2, f->x, f->z, 0.13f, 0.72f, 0.78f, 0.7f);
+    if (p->type == 37) add_effect(scene, 3, f->x, f->z, 0.10f, 0.66f, 0.98f, 1.0f);
     return 1;
 }
 
@@ -799,12 +799,14 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     }
     if (p->type == 66) {
         /* The gate stands just before its wall. */
-        static const float blue[3] = { 0.15f, 0.60f, 1.0f };
+        /* It fades with the distance, as in the Original. */
+        const float dim = fminf(1.0f, fmaxf(0.15f, 1.45f - 0.45f * hypotf(f->x, f->z)));
+        const float blue[3] = { 0.15f * dim, 0.60f * dim, 1.0f * dim };
         const float away = out + 0.03f;
         const float x = f->x + (f->wall == 2 ? -away : f->wall == 3 ? away : 0);
         const float z = f->z - (f->wall == 1 ? away : 0);
         /* Seen along its wall it is narrow. */
-        add_effect(scene, 8, x, z, 0.02f, 0.70f, beside ? 0.28f : 0.72f, 1.0f);
+        add_effect(scene, 8, x, z, 0.02f, 0.70f, beside ? 0.28f : 0.72f, dim);
         add_lamp(scene, x, 0.36f - DM2_SCENE_GROUND, z - 0.1f, 0.5f, blue);
     }
     if (p->type == 129) {
@@ -1070,6 +1072,9 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
     const float middle = (float)p->x + 0.5f * (float)p->w - DM2_SCENE_CENTER_X;
     const float foot = (float)(p->y + p->h) - DM2_SCENE_HORIZON;
     const int flies = p->kind == DM2_MODERN_MISSILE;
+    /* DM2 draws what lies about smaller than its picture, by this much at any
+     * distance: 0.81 of it in the near row of the next square. */
+    const float part = flies ? 1.0f : 0.74f;
     int laid = 0, wide;
     if (p->category < 16 || p->category > 21 || (p->field > 1 && !flies) || !s_known ||
         scene->body_count >= DM2_SCENE_BODY_MAX) return 0;
@@ -1083,12 +1088,12 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
     body.graphic = twin->graphic;
     body.size = 1;
     wide = twin->width ? twin->width : p->source_w;
-    body.width = (float)((p->flip & 1 ? -twin->mirror : twin->mirror) * wide);
+    body.width = part * (float)((p->flip & 1 ? -twin->mirror : twin->mirror) * wide);
     memcpy(body.tint, twin->tint, sizeof(body.tint));
     if (!twin->item) {
         body.kind = 0;
         body.model = twin->graphic;
-        body.size = (float)wide;
+        body.size = part * (float)wide;
         body.turn = twin->subtype && (p->flip & 1) ? 0.0f : 3.1415927f;
     }
     if (twin == &crafted) {
@@ -1096,6 +1101,8 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
         body.item = p->category;
         body.subtype = p->type;
         body.size = (float)p->source_h;
+        body.width /= part;
+        body.part = part;
         body.turn = 0;
         body.model = 0;
         if (!s_known(&body)) return 0;
@@ -1118,6 +1125,8 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
             /* The crafted ones lean back into the alcove from its sill. */
             body.z = (float)p->forward - (body.kind == 2 ? 0.47f : 0.40f);
             body.y = n->low;
+            /* Flat things lean on the back, as in their picture. */
+            if (body.kind == 1 && p->category != 19) body.lean = 0.45f;
             if (scene->style) {
                 /* On the rough lip of the hole, where it can be seen. */
                 body.z -= 0.10f;
@@ -1131,8 +1140,15 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
             const DM2_ModernFixture *f = &scene->fixtures[i];
             if (fabsf(f->x - (float)p->side) > 0.5f ||
                 fabsf(f->z - (float)p->forward) > 0.5f) continue;
-            body.z = f->z - 0.05f;
-            body.y = -foot * (body.z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+            if (f->type == 25 || f->type == 59 || f->type == 60) {
+                /* On the top of the table, as near as its picture stands low. */
+                body.y = 0.360f - DM2_SCENE_GROUND;
+                body.z = -body.y * DM2_SCENE_FOCAL / fmaxf(foot, 1.0f) - DM2_SCENE_EYE;
+                body.z = fminf(f->z + 0.25f, fmaxf(f->z - 0.22f, body.z));
+            } else {
+                body.z = f->z - 0.05f;
+                body.y = -foot * (body.z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+            }
             laid = 1;
         }
         if (!laid) return 0;
@@ -1152,9 +1168,28 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
         body.y += 0.015f * (float)under;
         body.z -= 0.04f * (float)under;
     }
-    scene->bodies[scene->body_count++] = body;
+    /* What lies in brush lies on its twigs. */
+    for (int i = 0; i < scene->fixture_count && !laid; ++i) {
+        const DM2_ModernFixture *f = &scene->fixtures[i];
+        if (f->wall == 5 && (f->type == 5 || f->type == 58) && fabsf(f->x - body.x) < 0.5f &&
+            fabsf(f->z - body.z) < 0.5f) {
+            body.y += 0.085f;
+            break;
+        }
+    }
+    if (p->category == 20 && !p->type && !flies && scene->fixture_count < DM2_SCENE_FIXTURE_MAX) {
+        /* The chest is built like the one that floats (15/84). */
+        DM2_ModernFixture *f = &scene->fixtures[scene->fixture_count++];
+        memset(f, 0, sizeof(*f));
+        f->type = 84;
+        f->heading = (scene->direction + 2) & 3;
+        f->x = body.x;
+        f->z = body.z;
+        f->out = body.y + DM2_SCENE_GROUND;
+        f->state = 1;
+    } else scene->bodies[scene->body_count++] = body;
     if (!laid) add_blob(scene, body.x, body.z,
-                        0.42f * (float)wide / 125.4f + 0.02f, 0.6f);
+                        0.42f * part * (float)wide / 125.4f + 0.02f, 0.6f);
     return 1;
 }
 
@@ -1578,7 +1613,8 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     if (hollow) {
         /* No ceiling cuts off the tall creature there. */
         scene->sky = 1;
-        scene->day = 0;
+        /* Creatures are as bright far away as near. The stone is black. */
+        scene->day = 0.20f;
     }
     expect_creatures(scene, map);
     return 1;

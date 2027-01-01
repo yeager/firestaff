@@ -1112,6 +1112,7 @@ static int place_crafts(const DM2_ModernScene *scene)
         const DM2_ModernBody *body = &scene->bodies[i];
         const Dm2Craft *craft;
         const float mirror = body->width < 0 ? -1.0f : 1.0f;
+        const float part = body->part > 0 ? body->part : 1.0f;
         const int housed = in_alcove(scene, body);
         if (body->kind != 2) continue;
         craft = find_craft(body);
@@ -1126,9 +1127,9 @@ static int place_crafts(const DM2_ModernScene *scene)
         for (int n = 0; n < craft->count; ++n) {
             Dm2Vertex *v = &s_crafts.moved[total++];
             *v = craft->vertices[n];
-            v->at[0] = body->x + mirror * v->at[0];
-            v->at[1] += body->y;
-            v->at[2] += body->z;
+            v->at[0] = body->x + mirror * part * v->at[0];
+            v->at[1] = body->y + part * v->at[1];
+            v->at[2] = body->z + part * v->at[2];
             v->normal[0] *= mirror;
             v->across[0] *= mirror;
             v->along[0] *= mirror;

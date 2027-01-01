@@ -596,9 +596,15 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     }
     case 99: case 100: {
         /* Light behind eight small panes in a wooden frame. */
-        static const Dm2Paint glow = { {0.46f, 0.21f, 0.01f}, 2 };
-        static const Dm2Paint core = { {0.95f, 0.80f, 0.10f}, 2 };
+        Dm2Paint glow = { {0.46f, 0.21f, 0.01f}, 2 };
+        Dm2Paint core = { {0.95f, 0.80f, 0.10f}, 2 };
         static const Dm2Paint frame_wood = { {0.36f, 0.17f, 0.04f}, 4 };
+        /* The Original leaves it dark in the distance. */
+        const float dim = fminf(1.0f, fmaxf(0.06f, 1.55f - 0.45f * hypotf(f->x, f->z)));
+        for (int k = 0; k < 3; ++k) {
+            glow.color[k] *= dim;
+            core.color[k] *= dim;
+        }
         wall_box(f, 103, 27, 118, 44, 2.4f, &glow);
         for (int i = 0; i < 3; ++i) {
             const float y = 29.4f + 4.0f * (float)i;

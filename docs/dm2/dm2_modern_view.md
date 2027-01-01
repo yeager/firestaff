@@ -125,7 +125,7 @@ its square is, and depth only decides what hides what.
 - The champion in a mirror is an ornament of its own (category 22), recorded
   before the machine around it. `cut_portrait` puts it on the machine's glass.
 - Graphics set 5 is the marsh. Its ground pictures fade into the gray of the
-  sky, so `mist` hides everything about four squares away, low things first.
+  sky, so `mist` hides everything about five squares away, low things first.
   `before_tone` turns the color of the sky picture into the light that the
   shaders show as that color.
 - The hovering skeleton (type 73) waits unseen as picture 0x0C and fades in and
@@ -138,6 +138,18 @@ its square is, and depth only decides what hides what.
 - The button beside a door would hang behind a hedge or rough rock.
   `before_the_hedge` moves it to their surface, at the same place in the view,
   so the click area fits.
+- The blood fountain (15/37), the signs on the graves (15/57) and the beetle on
+  pillar 15/8 show on every side they can be seen from, as the
+  Original draws the same picture all around. The chest item (20/0) is built by
+  `stand_chest`, like the chest that floats (15/84).
+- What lies on a table (15/25, 59 and 60) stands on its top. The height of the
+  item's picture decides how near it lies. What lies in brush is lifted onto it.
+- Loose items are 0.74 of the size of their pictures, as DM2 scales them on the
+  floor and in alcoves. What flies keeps its full size.
+- Small windows (9/99 and 100) and the blue whirl (9/66) fade with the distance,
+  as their pictures do.
+- Type 23 is Lord Dragoth. `dragoth` in `tools/edit_dm1_creature.py` gives him
+  his colors. His level has no walls, so `day` there only lights the creatures.
 - Brush (FLOOR_GFX 5 and 58) is built before the grass, which stays away from
   its squares, because grass and hedges may use all vertices.
 - Map 38 has a ceiling and floor of one black row. The scene is then `hollow`:

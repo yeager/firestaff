@@ -405,8 +405,8 @@ RIGS[109] = dict(
     relax=10,
     walk=lambda t: slime_pose(t, sink=0.05 + 0.05 * wave(2 * t)),
     strike=lambda u: slime_pose(0.1, **between_two(dict(bow=-26, surge=-0.14, sink=-0.10, wild=0.6), dict(bow=50, surge=0.34, sink=0.16, wild=0.6))(u)),
-    stretch=(1.2, 0.62, 1.2),
-    glow=lambda c: 0.8 * np.clip((c[..., 0] - 1.7 * c[..., 2] - 0.12) * 5, 0, 1),
+    stretch=(1.1, 0.84, 1.1),
+    glow=lambda c: np.clip((c[..., 0] - 1.7 * c[..., 2] - 0.12) * 5, 0, 1),
     **tall(83),
 )
 
@@ -656,7 +656,7 @@ RIGS[166] = dict(
 )
 
 
-# Horned warrior: Tripo text-to-model.
+# Lord Dragoth: Tripo text-to-model.
 HORNED = dict(
     crown=(0, 1.75, 0.10),
     pelvis=(0, 0.96, 0.0),
@@ -700,13 +700,14 @@ HORNED_BLOW = stance(
     left_foot=(0, 0, 0.24), right_foot=(0, 0, -0.14), toes=(0, 22),
 )
 RIGS[123] = dict(
-    name="Horned warrior",
+    name="Dragoth",
     sha256="5a4231f25c51cc69fd796738858c674123f41d98f11736a62f3d2612ff67a46f",
     joints=biped(HORNED, dict(pelvis=0.22, spine=0.24, chest=0.27, head=0.19, upper=0.17, fore=0.13, hand=0.12, thigh=0.17, shin=0.15, foot=0.13)),
     limits=horned_limits(),
     walk=lambda t: swagger(HORNED, t, HORNED_LOW, mirrored(HORNED_LOW)),
     strike=lambda u: biped_pose(HORNED, between_two(HORNED_READY, HORNED_BLOW)(u)),
     grade=bright(1.35),
+    glow=lambda c: np.clip((c[..., 0] - 4.0 * np.maximum(c[..., 1], c[..., 2]) - 0.35) * 8, 0, 1),
     **tall(102),
 )
 

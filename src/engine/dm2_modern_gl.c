@@ -173,11 +173,11 @@ static const char s_bakeFragment[] =
  * turn to the right. It is 0, 0, 0, 1 except on the way between two squares. */
 #define DM2_CAMERA_GLSL \
     "uniform vec4 cam;uniform float mist;\n" \
-    /* Haze takes the color of the distance. Mist hides all that is four \
+    /* Haze takes the color of the distance. Mist hides all that is five \
      * squares away, and first what is low. */ \
     "vec3 distant(vec3 c,vec3 fog,float far,float high,float thin){\n" \
     " c=mix(c,fog,0.6*(1.0-exp(-max(far-2.0,0.0)*thin)));\n" \
-    " return mix(c,fog,mist*smoothstep(2.0,4.6,far+0.7*(1.0-smoothstep(-0.5,0.15,high))));}\n" \
+    " return mix(c,fog,mist*smoothstep(2.0,5.6,far+0.7*(1.0-smoothstep(-0.5,0.15,high))));}\n" \
     "vec3 seen_from(vec3 at){vec2 p=at.xz-cam.xy;\n" \
     " return vec3(p.x*cam.w-p.y*cam.z,at.y,p.x*cam.z+p.y*cam.w);}\n" \
     "vec3 carried(vec3 p){return vec3(cam.x+p.x*cam.w+p.z*cam.z,p.y,cam.y+p.z*cam.w-p.x*cam.z);}\n" \
@@ -363,7 +363,9 @@ static const char s_meshFragment[] =
     " vec3 r=reflect(-toward,n);float floorward=smoothstep(0.5,-0.6,r.y);\n"
     " vec3 around=albedo*(1.0-metal)+f0*mix(0.6,2.2,floorward)*(1.0-0.6*rough);\n"
     " result+=around*bounce*fire*0.14*ao/(1.0+0.30*d2)*mix(0.7,1.2,n.y*0.5+0.5);\n"
-    " result+=around*(bounce*vec3(0.022,0.026,0.032)*(0.6+0.4*light)+zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
+    /* The daylight on bodies is stronger than on the ground, or they are
+     * dark shapes in the distance. */
+    " result+=around*(bounce*vec3(0.022,0.026,0.032)*(0.6+0.4*light)+1.9*zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
     " result+=around*lamplight(vAt,n,mix(vAt.xz,stand,0.5));\n"
     " result*=mix(0.6,1.0,ao);result+=albedo*glow;\n"
     " float far=seen_from(vAt).z+eye;result=distant(result,fog,far,vAt.y,0.16);\n"
@@ -438,7 +440,7 @@ static const char s_spriteFragment[] =
     "vec4 flames(){float x=2.0*uv.x-1.0,y=1.0-uv.y;\n"
     " x+=(smoke(vec2(3.0*uv.x+9.0,2.5*y-1.7*seconds))-0.5)*0.9*y;\n"
     " float n=smoke(vec2(4.2*uv.x+31.0,2.4*y-2.6*seconds));\n"
-    " float heat=1.35*n+0.55-1.25*y-1.15*x*x;heat*=smoothstep(0.0,0.14,y)*smoothstep(1.0,0.62,abs(2.0*uv.x-1.0));\n"
+    " float heat=1.35*n+0.55-1.25*y-1.15*x*x;heat*=smoothstep(0.0,0.14,y)*smoothstep(1.0,0.80,y+0.25*abs(n-0.5))*smoothstep(1.0,0.62,abs(2.0*uv.x-1.0));\n"
     " float a=smoothstep(0.18,0.42,heat);\n"
     " vec3 c=mix(vec3(0.75,0.10,0.01),vec3(1.0,0.45,0.04),smoothstep(0.2,0.5,heat));\n"
     " c=mix(c,vec3(1.0,0.85,0.30),smoothstep(0.45,0.80,heat));\n"
@@ -455,6 +457,14 @@ static const char s_spriteFragment[] =
     "  float drops=0.35+0.65*smoothstep(0.35,0.75,cloud(vec2(14.0*t-9.0*seconds,float(i)*7.0)));\n"
     "  if(x/w>=0.0&&t<1.0&&path>0.0)a=max(a,smoothstep(0.016,0.003,thin)*drops*(1.0-0.45*t));}\n"
     " return vec4(tone,a*0.8);}\n"
+    /* Blood that is thrown up from a spike and falls as single drops. */
+    "vec4 drizzle(){vec2 p=vec2(2.0*uv.x-1.0,1.0-uv.y);float a=0.0,tone=0.0;\n"
+    " for(int i=0;i<90;i++){float k=float(i),w=2.0*pick(vec2(k,3.0))-1.0,t=fract(0.55*seconds+pick(vec2(k,17.0)));\n"
+    "  float v=1.45+0.75*pick(vec2(k,29.0)),r=0.007+0.009*pick(vec2(k,41.0));\n"
+    "  vec2 q=p-vec2(0.96*w*t,0.56+v*t-(v+0.56)*t*t);q.y*=1.14;\n"
+    "  float c=smoothstep(r,0.45*r,length(q*vec2(1.0,0.75)));if(c>a){a=c;tone=pick(vec2(k,53.0));}}\n"
+    " float jet=smoothstep(0.035,0.012,abs(p.x+0.02*sin(30.0*p.y-9.0*seconds)))*smoothstep(0.54,0.58,p.y)*smoothstep(0.90,0.62,p.y);\n"
+    " a=max(a,jet);return vec4(mix(vec3(0.95,0.02,0.02),vec3(0.50,0.0,0.01),tone),a);}\n"
     /* A boiling ball with a shine around it. */
     "vec4 ball(vec3 rim,vec3 mid,vec3 core){vec2 p=2.0*uv-1.0;float r=length(p);\n"
     " vec2 q=p*(1.0+0.6*r);float n=smoke(q*2.6+vec2(1.3*seconds,7.0))*0.6+smoke(q*5.5-vec2(3.0,2.1*seconds))*0.4;\n"
@@ -512,7 +522,7 @@ static const char s_spriteFragment[] =
     "  return vec4(c*(1.0-hole),max(hole,smoothstep(0.12,0.45,heat)*smoothstep(1.0,0.8,r)));}\n"
     " if(effect==9)return whirl();if(effect>=10)return blaze(effect==10);\n"
     " if(effect==7){float r=length(2.0*uv-1.0);return vec4(0.45,0.80,1.0,0.5*exp(-4.0*r*r)*smoothstep(1.0,0.6,r));}\n"
-    " return spray(effect==2?vec3(0.55,0.80,0.98):vec3(0.55,0.02,0.02));}\n"
+    " return effect==3?drizzle():spray(vec3(0.55,0.80,0.98));}\n"
     "void main(){if(vStands.z<50.0&&hidden(vStands,eye))discard;if(effect!=0){color=special();\n"
     " color.rgb*=shade;if(color.a<0.004)discard;return;}\n"
     " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
@@ -520,7 +530,7 @@ static const char s_spriteFragment[] =
     " c.rgb=mix(c.rgb,c.rgb*vec3(1.07,0.98,0.84),relight);\n"
     " c.rgb*=shade;\n"
     /* Only the sky is beyond the mist. */
-    " if(mist>0.0&&vStands.z<20.0)c.rgb=mix(c.rgb,fog,mist*smoothstep(2.0,4.6,seen_from(vStands).z+eye+0.3));\n"
+    " if(mist>0.0&&vStands.z<20.0)c.rgb=mix(c.rgb,fog,mist*smoothstep(2.0,5.6,seen_from(vStands).z+eye+0.3));\n"
     " color=c;}\n";
 
 static GLuint compile_stage(const Dm2Gl *g, GLenum type, const char *source)
@@ -1792,7 +1802,8 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform1f(uniform(program, "light"), buffer == s_dm2gl.craftVbo
                  ? 1.35f * (0.09f + 0.91f * scene->light) : scene->light);
     g->Uniform1f(uniform(program, "hedge"), scene->style == 2 ? 1.0f : 0.0f);
-    g->Uniform1f(uniform(program, "sky"), scene->sky ? scene->day : 0.0f);
+    g->Uniform1f(uniform(program, "sky"), !scene->sky ? 0.0f : buffer == s_dm2gl.craftVbo
+                 ? 1.9f * scene->day : scene->day);
     g->Uniform3fv(uniform(program, "tint"), 3, tint);
     g->Uniform3fv(uniform(program, "fog"), 1, scene->fog);
     g->Uniform1iv(uniform(program, "grid"), DM2_SCENE_ROWS, grid);

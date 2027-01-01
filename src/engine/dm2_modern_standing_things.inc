@@ -458,33 +458,48 @@ static void stand_thorns(const Dm2Frame *frame, const DM2_ModernFixture *f)
     }
 }
 
+/* With f->state the chest lies somewhere, with its foot f->out above the
+ * floor. Without it, it is the one that floats. */
 static void stand_chest(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint wood = { {1.15f, 0.58f, 0.24f}, 0 };
-    const float x0 = 95, x1 = 129, top = 31, foot = 54, deep = 12;
-    stand_box(f, x0, 39, -deep, x1, foot, deep, 4, &wood);
+    static const Dm2Paint wood = { {1.20f, 0.66f, 0.20f}, 0 };
+    static const Dm2Paint band = { {1.75f, 1.55f, 1.15f}, 3 };
+    static const Dm2Paint lock = { {1.35f, 1.35f, 1.25f}, 1 };
+    const float foot = f->state ? STAND_FLOOR - 1 - 125 * f->out : 54, lid = foot - 11.5f, high = 5.8f;
+    const float x0 = 98.5f, x1 = 125.5f, deep = 9.5f;
+    stand_box(f, x0, lid, -deep, x1, foot, deep, 4, &wood);
     /* The round lid. */
     for (int i = 0; i < 8; ++i) {
         const float a = 3.1416f * (float)i / 8, b = 3.1416f * (float)(i + 1) / 8;
-        const float at[4][3] = { {x0, 39 - 8 * sinf(a), deep * cosf(a)}, {x1, 39 - 8 * sinf(a), deep * cosf(a)},
-                                 {x1, 39 - 8 * sinf(b), deep * cosf(b)}, {x0, 39 - 8 * sinf(b), deep * cosf(b)} };
-        wall_sheet(f, at, (float[3]){ 112, 42, 0 }, 4, &wood);
-        for (int side = 0; side < 3; ++side) {
-            const float x = side == 2 ? 112 : side ? x1 : x0;
-            const float cap[4][3] = { {x, 39 - 8 * sinf(a), deep * cosf(a)}, {x, 39, 0}, {x, 39, 0},
-                                      {x, 39 - 8 * sinf(b), deep * cosf(b)} };
-            wall_bar(f, x, 39 - 8 * sinf(a), deep * cosf(a), x, 39 - 8 * sinf(b), deep * cosf(b), 1, 1, 3, &s_paintGold);
-            if (side < 2) wall_sheet(f, cap, (float[3]){ 112, 42, 0 }, 4, &wood);
+        const float at[4][3] = { {x0, lid - high * sinf(a), deep * cosf(a)}, {x1, lid - high * sinf(a), deep * cosf(a)},
+                                 {x1, lid - high * sinf(b), deep * cosf(b)}, {x0, lid - high * sinf(b), deep * cosf(b)} };
+        wall_sheet(f, at, (float[3]){ 112, lid + 3, 0 }, 4, &wood);
+        for (int side = 0; side < 2; ++side) {
+            const float x = side ? x1 : x0;
+            const float cap[4][3] = { {x, lid - high * sinf(a), deep * cosf(a)}, {x, lid, 0}, {x, lid, 0},
+                                      {x, lid - high * sinf(b), deep * cosf(b)} };
+            wall_bar(f, x, lid - high * sinf(a), deep * cosf(a), x, lid - high * sinf(b), deep * cosf(b), 1.1f, 1.1f, 3,
+                     &band);
+            wall_sheet(f, cap, (float[3]){ 112, lid + 3, 0 }, 4, &wood);
         }
     }
     for (int i = 0; i < 4; ++i) {
         const float x = i & 1 ? x1 : x0, out = i & 2 ? deep : -deep;
-        wall_bar(f, x, 39, out, x, foot, out, 1.1f, 1.1f, 3, &s_paintGold);
-        wall_bar(f, x0, i & 1 ? foot : 39, out, x1, i & 1 ? foot : 39, out, 1.1f, 1.1f, 3, &s_paintGold);
-        wall_bar(f, x, i & 2 ? foot : 39, -deep, x, i & 2 ? foot : 39, deep, 1.1f, 1.1f, 3, &s_paintGold);
+        wall_bar(f, x, lid, out, x, foot, out, 1.1f, 1.1f, 3, &band);
+        wall_bar(f, x0, foot, out, x1, foot, out, 0.9f, 0.9f, 3, &band);
+        wall_bar(f, x, foot, -deep, x, foot, deep, 0.9f, 0.9f, 3, &band);
+        wall_bar(f, x, lid, -deep, x, lid, deep, 1.0f, 1.0f, 3, &band);
+        wall_ball(f, x, foot, out, 1.9f, 1.9f, 1.9f, &band);
+        wall_ball(f, x, lid + 1, out, 1.7f, 1.7f, 1.7f, &band);
     }
-    stand_box(f, 109.5f, top + 5, deep, 114.5f, 45, deep + 1.6f, 3, &s_paintGold);
-    wall_keyhole(f, 112, 41, 0.9f, deep + 1.6f);
+    for (int i = 0; i < 2; ++i) {
+        const float out = i ? deep : -deep - 1.0f;
+        stand_box(f, x0, lid - 1.6f, out, x1, lid + 1.6f, out + 1.0f, 3, &band);
+        for (int k = 0; k < 7; ++k)
+            wall_ball(f, x0 + 2.1f + 3.8f * (float)k, lid, i ? out + 1.0f : out, 0.6f, 0.6f, 0.5f, &lock);
+    }
+    stand_box(f, 109.8f, lid - 2.8f, deep, 114.2f, lid + 4.2f, deep + 1.9f, 3, &lock);
+    wall_keyhole(f, 112, lid + 1.2f, 0.75f, deep + 1.9f);
 }
 
 /* The balls with spikes that guards send out, and the living orb. */
@@ -576,6 +591,145 @@ static void stand_rockfall(const Dm2Frame *frame, const DM2_ModernFixture *f)
         }
 }
 
+/* A bowl of bone on a low foot with claws around it. A spine rises from the
+ * blood and carries a horned skull that looks to all four sides, because the
+ * Original shows its face from everywhere. */
+static void stand_blood_fountain(const Dm2Frame *frame, const DM2_ModernFixture *f)
+{
+    static const Dm2Paint bone = { {1.75f, 1.75f, 1.50f}, 0 };
+    static const Dm2Paint old = { {1.25f, 1.22f, 1.00f}, 0 };
+    static const Dm2Paint blood = { {1.60f, 0.03f, 0.03f}, 1 };
+    static const Dm2Paint eye = { {1.3f, 0.85f, 0.05f}, 2 };
+    static const float foot[][2] = { {0.12f, 0}, {0.11f, 0.02f}, {0.06f, 0.035f}, {0.055f, 0.055f} };
+    static const float bowl[][2] = { {0.055f, 0.05f}, {0.15f, 0.07f}, {0.24f, 0.115f}, {0.295f, 0.165f},
+        {0.318f, 0.190f}, {0.322f, 0.200f}, {0.305f, 0.200f}, {0.285f, 0.170f}, {0.20f, 0.11f} };
+    static const float pool[][2] = { {0.292f, 0.178f}, {0, 0.178f} };
+    const float base = -DM2_SCENE_GROUND;
+    add_turned(frame, f->x, f->z, base, foot, SDL_arraysize(foot), 20, 3, &old, 0.02f);
+    add_turned(frame, f->x, f->z, base, bowl, SDL_arraysize(bowl), 40, 3, &bone, 0.012f);
+    add_turned(frame, f->x, f->z, base, pool, 2, 40, 3, &blood, 0);
+    for (int i = 0; i < 18; ++i) {
+        /* Ribs under the bowl. They end in knuckles on the rim. */
+        const float a = 0.349066f * (float)i, cx = cosf(a), cz = sinf(a);
+        static const float rib[5][3] = { {8, 97, 1.0f}, {19.5f, 94.0f, 1.4f}, {30.6f, 88.4f, 1.6f},
+                                         {37.6f, 82.2f, 1.6f}, {40.4f, 78.6f, 1.3f} };
+        float limb[5][4];
+        for (int k = 0; k < 5; ++k) {
+            limb[k][0] = 112 + rib[k][0] * cx;
+            limb[k][1] = rib[k][1];
+            limb[k][2] = rib[k][0] * cz;
+            limb[k][3] = rib[k][2];
+        }
+        wall_limb(f, limb, 5, &bone);
+        wall_ball(f, 112 + 40 * cx, 78, 40 * cz, 1.9f, 1.5f, 1.9f, &bone);
+    }
+    for (int i = 0; i < 5; ++i) {
+        const float a = 1.2566f * (float)i + 1.5708f, cx = cosf(a), cz = sinf(a);
+        static const float claw[6][3] = { {44, 104, 2.8f}, {48, 101, 3.2f}, {50.5f, 97.5f, 2.8f}, {51, 94, 2.1f},
+                                          {49.5f, 91, 1.2f}, {46.5f, 88.6f, 0.3f} };
+        float limb[6][4];
+        for (int k = 0; k < 6; ++k) {
+            limb[k][0] = 112 + claw[k][0] * cx;
+            limb[k][1] = claw[k][1];
+            limb[k][2] = claw[k][0] * cz;
+            limb[k][3] = claw[k][2];
+        }
+        wall_limb(f, limb, 6, &bone);
+    }
+    /* The spine, the skull and the spike that the blood comes from. */
+    for (int i = 0; i < 7; ++i) {
+        const float y = 84.0f - 2.5f * (float)i;
+        wall_ball(f, 112, y, 0, 3.0f, 1.5f, 3.0f, i & 1 ? &old : &bone);
+    }
+    wall_ball(f, 112, 63.5f, 0, 5.0f, 4.0f, 5.0f, &bone);
+    wall_bar(f, 112, 61, 0, 112, 52, 0, 2.2f, 0.7f, 3, &bone);
+    for (int i = 0; i < 3; ++i) wall_ball(f, 112, 59.0f - 2.2f * (float)i, 0, 2.3f - 0.4f * (float)i, 0.8f, 2.3f - 0.4f * (float)i, &old);
+    for (int side = 0; side < 4; ++side) {
+        const float horn[5][4] = { {115, 62, 3, 1.5f}, {118, 60.4f, 6, 1.5f}, {119.4f, 57, 7.4f, 1.2f},
+                                   {119, 53.6f, 7, 0.8f}, {117.6f, 51, 5.6f, 0.15f} };
+        const float run[4][4] = { {112, 71, 6, 0.7f}, {112, 75, 5.6f, 1.0f}, {112.3f, 80, 5.2f, 1.1f}, {112, 84, 5.6f, 1.7f} };
+        const float spill[4][4] = { {115, 78, 40.2f, 1.3f}, {115.6f, 84, 37.6f, 1.1f}, {114.6f, 90, 29.5f, 0.9f},
+                                    {114.8f, 94, 21, 0.3f} };
+        stand_way(frame, f->heading + side);
+        wall_limb(f, horn, 5, &old);
+        wall_ball(f, 112, 67.4f, 3.6f, 2.6f, 3.4f, 3.0f, &bone);
+        wall_ball(f, 112, 70.6f, 4.6f, 1.6f, 0.9f, 1.4f, &s_paintDark);
+        for (int i = 0; i < 2; ++i) {
+            const float s = i ? 1.0f : -1.0f;
+            wall_bar(f, 112 + 0.8f * s, 63.8f, 5.3f, 112 + 4.2f * s, 61.2f, 3.8f, 0.9f, 0.7f, 3, &old);
+            wall_ball(f, 112 + 2.1f * s, 64.6f, 4.6f, 1.2f, 0.8f, 0.7f, &eye);
+            wall_ball(f, 112 + 0.9f * s, 68.2f, 6.3f, 0.5f, 0.6f, 0.4f, &s_paintDark);
+        }
+        wall_limb(f, run, 4, &blood);
+        wall_limb(f, spill, 4, &blood);
+    }
+}
+
+/* Signs and cracks on the two gravestones, and stains that the rain left. */
+static void stand_grave_signs(const Dm2Frame *frame, const DM2_ModernFixture *place)
+{
+    static const Dm2Paint cut = { {0.16f, 0.16f, 0.14f}, 0 };
+    static const Dm2Paint lit = { {1.75f, 1.75f, 1.55f}, 0 };
+    static const Dm2Paint rust = { {0.95f, 0.62f, 0.30f}, 0 };
+    static const float sign[6][5][2] = {
+        { {-3, -4}, {-3, 0}, {2, -1}, {3, -4}, {3, 4} }, { {3, -4}, {-3, -4}, {-3, -1}, {3, 0}, {-2, 4} },
+        { {-3, -4}, {3, -4}, {-2, 0}, {-2, 4}, {3, 4} }, { {-3, -3}, {0, -4}, {3, -2}, {-1, 1}, {-3, 4} },
+        { {3, -4}, {-3, -3}, {2, 0}, {3, 3}, {-3, 4} }, { {-3, -4}, {-2, 1}, {3, 1}, {3, -4}, {2, 4} } };
+    static const float crack[2][7][2] = {
+        { {-21, 19}, {-15, 22}, {-13, 27}, {-8, 30}, {-6, 36}, {-1, 39}, {1, 44} },
+        { {21, 17}, {16, 22}, {18, 27}, {12, 30}, {11, 36}, {5, 39}, {6, 44} } };
+    DM2_ModernFixture loose = *place;
+    const DM2_ModernFixture *f = &loose;
+    loose.wall = 4;
+    for (int face = 0; face < 2; ++face) {
+        const float o = face ? -43.6f : 56.4f;
+        stand_way(frame, place->heading + 2 * face);
+        for (int i = 0; i < 2; ++i) {
+            const float x = i ? 147.6f : 76.4f;
+            for (int n = 0; n < 3 && !face; ++n)
+                for (int k = 0; k < 4; ++k) {
+                    const float (*p)[2] = &sign[3 * i + n][k];
+                    const float cx = x - 10 + 10 * (float)n;
+                    /* A lit edge under the cut makes it look carved. */
+                    wall_bar(f, cx + p[0][0] + 0.4f, 74.6f + p[0][1], o - 0.25f, cx + p[1][0] + 0.4f, 74.6f + p[1][1],
+                             o - 0.25f, 0.85f, 0.75f, 3, &lit);
+                    wall_bar(f, cx + p[0][0], 74 + p[0][1], o, cx + p[1][0], 74 + p[1][1], o, 0.8f, 0.7f, 3, &cut);
+                }
+            for (int k = 0; k < 6; ++k)
+                wall_bar(f, x + crack[i][k][0], 59 + crack[i][k][1], o, x + crack[i][k + 1][0],
+                         59 + crack[i][k + 1][1], o, 0.4f, 0.3f, 3, &cut);
+            wall_bar(f, x + (i ? 6.0f : 5.0f), 60, o - 0.5f, x + 5, 68, o - 0.5f, 1.2f, 0.4f, 3, &rust);
+        }
+    }
+}
+
+/* The mark of a beetle on the neck of a pillar: a body, a round shield and
+ * legs that curl down, cut into the stone on all four sides. */
+static void stand_mark(const Dm2Frame *frame, const DM2_ModernFixture *place)
+{
+    static const Dm2Paint cut = { {0.13f, 0.13f, 0.11f}, 0 };
+    static const float line[9][5][2] = {
+        { {0, -9}, {3, -8}, {5, -5}, {4.5f, -2}, {2, 0} }, { {0, -6}, {1.6f, -5}, {1.6f, -3}, {0, -2}, {0, 0} },
+        { {2, 0}, {5, -1}, {8, 1}, {8.5f, 5}, {7, 8} }, { {2, 2}, {4.5f, 2}, {6, 4.5f}, {5.5f, 8}, {4, 10} },
+        { {0, 0}, {1.8f, 2}, {1.8f, 5}, {1, 8}, {0, 10} }, { {5, -5}, {8, -7}, {9.5f, -5}, {9, -2}, {7.5f, -1} },
+        { {3, -8}, {5, -10}, {7, -10}, {8, -9}, {8, -8} }, { {0, 3}, {0.8f, 4}, {0.8f, 5}, {0.4f, 6}, {0, 7} },
+        { {7, 8}, {8.5f, 9}, {9.5f, 8}, {9, 7}, {8.5f, 7} } };
+    DM2_ModernFixture loose = *place;
+    loose.wall = 4;
+    for (int side = 0; side < 4; ++side) {
+        stand_way(frame, place->heading + side);
+        for (int i = 0; i < 9; ++i)
+            for (int k = 0; k < 8; ++k) {
+                const float s = k & 1 ? 1.0f : -1.0f;
+                const float *p = line[i][k / 2], *q = line[i][k / 2 + 1];
+                /* The neck gets narrower downwards. */
+                const float r = 33.9f - 0.21f * p[1], t = 33.9f - 0.21f * q[1];
+                wall_bar(&loose, 112 + s * p[0], 41 + 0.85f * p[1], sqrtf(r * r - p[0] * p[0]),
+                         112 + s * q[0], 41 + 0.85f * q[1], sqrtf(t * t - q[0] * q[0]), 0.9f, 0.9f, 3, &cut);
+            }
+    }
+}
+
 static int add_standing(const Dm2Frame *frame, const DM2_ModernFixture *place)
 {
     DM2_ModernFixture loose = *place;
@@ -586,6 +740,7 @@ static int add_standing(const Dm2Frame *frame, const DM2_ModernFixture *place)
     case 17: stand_ore(frame, f); break;
     case 24: stand_rockfall(frame, f); break;
     case 26: stand_cauldron(frame, f); break;
+    case 37: stand_blood_fountain(frame, f); break;
     case 41: stand_reactor(frame, f); break;
     case 46: stand_case(frame, f); break;
     case 47: stand_boiler(frame, f); break;

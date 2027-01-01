@@ -590,11 +590,48 @@ def ooze(model):
     colour = model.maps["colour"][at]
     purple = np.clip(6 * (colour[:, 2] - 1.08 * colour[:, 1]), 0, 1)[:, None]
     light = colour.mean(1, keepdims=True)
+    eyes = np.clip(6 * (colour[:, 0] - 1.7 * colour[:, 2] - 0.10), 0, 1)[:, None]
     colour = colour * (1 - purple) + purple * light * (1.10, 0.62, 1.55)
+    colour = colour * (1 - eyes) + eyes * np.clip(light * (3.6, 1.75, 0.10), 0, (1.0, 0.62, 0.06))
     model.maps["colour"][at] = colour * (1 + 0.10 * stains(p, 0.12, 0.05))[:, None]
     rough = model.maps["surface"][at]
     rough[:, 1] *= 0.35
     model.maps["surface"][at] = rough
+
+
+def dragoth(model):
+    """DM2: blue skin, a blood-red harness, gold on belt, wrists and horns, and red eyes."""
+    p, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    light = colour.mean(1, keepdims=True)
+    r, g, b = colour.T
+    skin = np.clip(14 * (b / np.maximum(r, 0.02) - 1.05), 0, 1) * np.clip(9 * (light[:, 0] - 0.05), 0, 1)
+    red = np.clip(8 * (r / np.maximum(g, 0.02) - 1.18), 0, 1)
+    x = np.abs(p[:, 0])
+    # The face is grey in places, but all of it is skin.
+    horns = (x > 0.072) & (x < 0.24) & (p[:, 1] > 1.66)
+    head = ~horns & (x < 0.115) & (p[:, 1] > 1.49) & (p[:, 2] > 0.05) & (light[:, 0] < 0.55)
+    skin, red = np.maximum(skin * ~horns, 0.9 * head), red * ~head
+    pale = np.clip(6 * (light[:, 0] - 0.42), 0, 1) * (1 - red) * (1 - skin)
+    wrists = (x > 0.40) & (p[:, 1] > 0.80) & (p[:, 1] < 1.16)
+    belt = (x < 0.22) & (p[:, 1] > 0.90) & (p[:, 1] < 1.10)
+    horns = horns | ((x > 0.10) & (x < 0.24) & (p[:, 1] > 1.60))
+    tips = ramp((p[:, 1] - 1.70) / 0.08)
+    horns = horns * (1 - 0.85 * tips)
+
+    def dye(share, tint):
+        colour[:] = colour * (1 - share[:, None]) + share[:, None] * np.clip(light * tint, 0, 1)
+
+    dye(0.9 * skin, (0.40, 0.80, 1.50))
+    dye(0.9 * red, (1.75, 0.20, 0.17))
+    dye(pale * np.maximum(wrists, np.maximum(belt, horns)), (1.12, 0.74, 0.27))
+    dye(pale * (1 - np.maximum(wrists, np.maximum(belt, horns))), (0.98, 1.02, 1.10))
+    for side in (-1, 1):
+        d = np.linalg.norm((p - (side * EYES[0], EYES[1], EYES[2])) / (1.2, 0.6, 3.0), axis=1)
+        share = np.clip((0.014 - d) / 0.004, 0, 1)[:, None]
+        colour[:] = colour * (1 - share) + share * (1.0, 0.13, 0.02)
+    model.maps["colour"][at] = colour
+    fur(model, lambda q, tint: 0.6 * skin, lambda q: np.ones_like(q), length=0.005, shade=0.07, relief=0.5)
 
 
 def lion_man(model):
@@ -685,11 +722,12 @@ def twisted_tree(model):
     p[:, 0], p[:, 2] = np.cos(a) * x + np.sin(a) * z, np.cos(a) * z - np.sin(a) * x
 
 
+EYES = (0.034, 1.631, 0.20)  # Dragoth's
 EYE = (0.055, 0.82, 0.40)
 EDITS = {
     0: scorpion, 1: swamp_slime, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl,
     17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man,
-    109: ooze, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 219: twisted_tree, 115: cave_crawler, 118: tree_gorgon,
+    109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 219: twisted_tree, 115: cave_crawler, 118: tree_gorgon,
 }
 
 if __name__ == "__main__":

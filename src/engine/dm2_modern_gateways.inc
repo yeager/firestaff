@@ -297,7 +297,7 @@ static void gate_brush(const Dm2Frame *frame, const DM2_ModernFixture *f)
     static const Dm2Paint dead = { {0.62f, 0.44f, 0.34f}, 0 };
     const int mx = (int)lroundf(frame->x + f->x * frame->right[0] + f->z * frame->ahead[0]);
     const int my = (int)lroundf(frame->y + f->x * frame->right[1] + f->z * frame->ahead[1]);
-    const int leafy = f->type == 58, count = (leafy ? 110 : 170) * (f->z < 1.5f ? 3 : 2);
+    const int leafy = f->type == 58, count = (leafy ? 130 : 170) * (f->z < 1.5f ? 3 : 2);
     static const Dm2Paint mold = { {0.36f, 0.25f, 0.16f}, 0 };
     static const float heap[][2] = { {0.60f, -0.004f}, {0.45f, 0.012f}, {0.25f, 0.022f}, {0, 0.026f} };
     if (s_dm2gl.count > s_dm2gl.limit) return;
@@ -306,7 +306,7 @@ static void gate_brush(const Dm2Frame *frame, const DM2_ModernFixture *f)
         const float x = 0.98f * (hash3(mx, my, i, 131) - 0.5f), y = 0.90f * (hash3(mx, my, i, 132) - 0.5f);
         const float a = 6.2831853f * hash3(mx, my, i, 133), size = 0.08f + 0.13f * hash3(mx, my, i, 134);
         const float bulk = 1 - 1.6f * (x * x + y * y);
-        const float rise = (0.03f + 0.17f * hash3(mx, my, i, 135)) * bulk;
+        const float rise = (0.02f + 0.10f * hash3(mx, my, i, 135)) * bulk;
         float from[3], mid[3], to[3];
         beside(frame, f->x, f->z, x, y, -DM2_SCENE_GROUND + 0.35f * rise * hash3(mx, my, i, 136), from);
         beside(frame, f->x, f->z, x + 0.55f * size * cosf(a), y + 0.55f * size * sinf(a), -DM2_SCENE_GROUND + rise, mid);
@@ -314,7 +314,8 @@ static void gate_brush(const Dm2Frame *frame, const DM2_ModernFixture *f)
                -DM2_SCENE_GROUND + rise * (0.4f + 1.1f * hash3(mx, my, i, 137)), to);
         add_twig(from, mid, 0.010f, 0.007f, &dead);
         add_twig(mid, to, 0.007f, 0.0015f, &dead);
-        if (leafy) add_leaf_ball(frame, mx, my, 400 + i, mid, 0.05f, f->z < 2.0f ? 26 : 12, f->z < 2.0f ? 0.9f : 1.3f);
+        /* The leaves are fallen or few. */
+        if (leafy && i % 5 < 1) add_leaf_ball(frame, mx, my, 400 + i, mid, 0.05f, f->z < 2.0f ? 26 : 12, f->z < 2.0f ? 0.9f : 1.3f);
     }
 }
 
