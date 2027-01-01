@@ -952,7 +952,7 @@ int main(void) {
                       "PC34 export preserves party map");
                 check(importedParty.mapX == 18 && importedParty.mapY == 20,
                       "PC34 export preserves party coordinates");
-                check(memcmp(importedParty.champions[0].name, "HALK    ",
+                check(memcmp(importedParty.champions[0].name, "HALK\0\0\0\0",
                              CHAMPION_NAME_LENGTH) == 0,
                       "PC34 export preserves champion name");
                 check(importedParty.champions[0].hp.current == 91,

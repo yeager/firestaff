@@ -1103,7 +1103,7 @@ int main(void) {
                     importedParty.mapX == 14 &&
                     importedParty.mapY == 16,
                     "M12 quick Resume PC34 export should preserve party pose")) return 1;
-        if (!expect(memcmp(importedParty.champions[0].name, "HALK    ",
+        if (!expect(memcmp(importedParty.champions[0].name, "HALK\0\0\0\0",
                            CHAMPION_NAME_LENGTH) == 0,
                     "M12 quick Resume PC34 export should preserve champion name")) return 1;
         {
@@ -1690,7 +1690,7 @@ int main(void) {
                     importedParty.mapX == 9 &&
                     importedParty.mapY == 11,
                     "save browser PC34 export should preserve party pose")) return 1;
-        if (!expect(memcmp(importedParty.champions[0].name, "TIGGY   ",
+        if (!expect(memcmp(importedParty.champions[0].name, "TIGGY\0\0\0",
                            CHAMPION_NAME_LENGTH) == 0,
                     "save browser PC34 export should preserve selected champion")) return 1;
         {

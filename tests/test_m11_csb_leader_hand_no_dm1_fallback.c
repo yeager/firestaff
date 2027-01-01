@@ -2921,8 +2921,8 @@ int main(void)
         write_u16(raw + 18, ven_potion);
         check(M11_GameView_GetV1InventorySlotIconIndex(
                   &state,
-                  CHAMPION_SLOT_ACTION_HAND) == 144,
-              "CSB non-empty chest keeps container icon from CONTAINER.Type, not Slot");
+                  CHAMPION_SLOT_ACTION_HAND) == 145,
+              "CSB F0291 shows a chest in the action hand open, from CONTAINER.Type, not Slot");
         check(M11_GameView_GetV1InventorySourceSlotBoxZone(
                   9, &sx, &sy, &sw, &sh),
               "C508 action-hand slot zone is available for CSB inventory click");
