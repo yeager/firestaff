@@ -212,15 +212,17 @@ int F0713_SENSOR_ListSerialize_Compat(
     unsigned char* outBuf,
     int outBufSize)
 {
-    int i;
+    int i, count;
     if (list == 0 || outBuf == 0) return 0;
     if (outBufSize < SENSOR_EFFECT_LIST_SERIALIZED_SIZE) return 0;
 
     memset(outBuf, 0, SENSOR_EFFECT_LIST_SERIALIZED_SIZE);
-    write_i32_le(outBuf, list->count);
-    for (i = 0; i < SENSOR_EFFECT_LIST_MAX_COUNT; i++) {
+    count = list->count;
+    if (count > SENSOR_EFFECT_LIST_SERIALIZED_COUNT) count = SENSOR_EFFECT_LIST_SERIALIZED_COUNT;
+    write_i32_le(outBuf, count);
+    for (i = 0; i < SENSOR_EFFECT_LIST_SERIALIZED_COUNT; i++) {
         unsigned char* slot = outBuf + 4 + (i * SENSOR_EFFECT_SERIALIZED_SIZE);
-        if (i < list->count) {
+        if (i < count) {
             F0711_SENSOR_EffectSerialize_Compat(&list->effects[i], slot, SENSOR_EFFECT_SERIALIZED_SIZE);
         }
         /* Unused slots stay zero-filled. */
@@ -1096,8 +1098,8 @@ int F0714_SENSOR_ListDeserialize_Compat(
 
     memset(list, 0, sizeof(*list));
     list->count = read_i32_le(buf);
-    if (list->count < 0 || list->count > SENSOR_EFFECT_LIST_MAX_COUNT) return 0;
-    for (i = 0; i < SENSOR_EFFECT_LIST_MAX_COUNT; i++) {
+    if (list->count < 0 || list->count > SENSOR_EFFECT_LIST_SERIALIZED_COUNT) return 0;
+    for (i = 0; i < SENSOR_EFFECT_LIST_SERIALIZED_COUNT; i++) {
         const unsigned char* slot = buf + 4 + (i * SENSOR_EFFECT_SERIALIZED_SIZE);
         if (i < list->count) {
             F0712_SENSOR_EffectDeserialize_Compat(&list->effects[i], slot, SENSOR_EFFECT_SERIALIZED_SIZE);

@@ -228,7 +228,7 @@ struct SensorTriggerResult_Compat {
     int endGameDelayTicks;
 };
 
-#define SENSOR_TRIGGER_RESULT_MAX 16
+#define SENSOR_TRIGGER_RESULT_MAX 32
 
 struct SensorTriggerResultList_Compat {
     int count;

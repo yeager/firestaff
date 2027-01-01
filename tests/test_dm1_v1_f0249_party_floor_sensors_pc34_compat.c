@@ -478,6 +478,38 @@ static void party_remote_native_capacity(int eventType, int twoSources)
     }
 }
 
+/* Theron's Quest dungeon 5, level 3, square (4,10) holds ten plates.  Every
+ * one of them fires (MOVESENS.C F0276 walks the whole list). */
+static void many_plates_on_one_square(void)
+{
+    struct DungeonSensor_Compat plates[20];
+    unsigned char rawPlates[20*8];
+    struct SensorOnSquare_Compat found[SENSOR_ENUM_CAPACITY];
+    struct SensorEffectList_Compat effects, loaded;
+    unsigned char saved[SENSOR_EFFECT_LIST_SERIALIZED_SIZE];
+    setup(2,0); memset(plates,0,sizeof(plates)); memset(rawPlates,0,sizeof(rawPlates));
+    for(int i=0;i<20;++i) {
+        plates[i]=sensors[1];
+        plates[i].next=i==19?THING_ENDOFLIST:(unsigned short)((THING_TYPE_SENSOR<<10)|(i+1));
+        plates[i].targetMapX=i;
+        word(rawPlates+i*8,plates[i].next); word(rawPlates+i*8+2,3);
+        word(rawPlates+i*8+4,(DM1_EFFECT_SET<<3)|(3<<7));
+        word(rawPlates+i*8+6,(2<<4)|(i<<6)|(1<<11));
+    }
+    things.sensors=plates; things.sensorCount=things.thingCounts[THING_TYPE_SENSOR]=20;
+    things.rawThingData[THING_TYPE_SENSOR]=rawPlates;
+    dungeon.header.thingCounts[THING_TYPE_SENSOR]=20; heads[1]=THING_TYPE_SENSOR<<10;
+    assert(F0717_SENSOR_EnumerateOnSquare_Compat(&dungeon,&things,0,1,0,found)==20);
+    assert(F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(&dungeon,&things,0,1,0,
+        SENSOR_EVENT_WALK_ON,0,&world.party,THING_NONE,&effects));
+    assert(effects.count==20);
+    for(int i=0;i<20;++i)assert(effects.effects[i].destMapX==i);
+    /* A saved game has room for the first eight and still loads. */
+    assert(F0713_SENSOR_ListSerialize_Compat(&effects,saved,sizeof(saved)));
+    assert(F0714_SENSOR_ListDeserialize_Compat(&loaded,saved,sizeof(saved)));
+    assert(loaded.count==SENSOR_EFFECT_LIST_SERIALIZED_COUNT && loaded.effects[7].destMapX==7);
+}
+
 int main(void)
 {
     setup(2,0); activate();
@@ -508,6 +540,7 @@ int main(void)
     party_remote_native_capacity(DM1_EVENT_CORRIDOR,1);
     party_remote_native_capacity(DM1_EVENT_WALL,1);
     party_remote_native_capacity(DM1_EVENT_FAKEWALL,1);
+    many_plates_on_one_square();
     same_map_once_and_sound();
     full_presentation_ledger_keeps_resident_move();
     native_audible_hops();

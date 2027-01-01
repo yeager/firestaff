@@ -48,7 +48,9 @@ struct SensorTriggerResultList_Compat;
 #define SENSOR_EXEC_EFFECT_GENERATOR 14 /* Generator: spawn creature (textIndex = sensorIndex) */
 
 /* ---- Bounds ---- */
-#define SENSOR_EFFECT_LIST_MAX_COUNT 8
+/* F0270/F0276 walk a square's whole thing list.  Theron's Quest dungeon 5 has
+ * ten plates on one square and twenty switches on one wall. */
+#define SENSOR_EFFECT_LIST_MAX_COUNT 32
 
 /* ---- Effect payload ---- */
 struct SensorEffect_Compat {
@@ -78,7 +80,10 @@ struct SensorEffectList_Compat {
 
 /* ---- Serialized sizes (bit-identical round-trip) ---- */
 #define SENSOR_EFFECT_SERIALIZED_SIZE      28  /* 7 ints; runtime receipts are transient */
-#define SENSOR_EFFECT_LIST_SERIALIZED_SIZE (4 + (SENSOR_EFFECT_LIST_MAX_COUNT * SENSOR_EFFECT_SERIALIZED_SIZE))
+/* Saved games keep the first eight.  The saved list only repeats what was
+ * shown; the timeline holds the events themselves. */
+#define SENSOR_EFFECT_LIST_SERIALIZED_COUNT 8
+#define SENSOR_EFFECT_LIST_SERIALIZED_SIZE (4 + (SENSOR_EFFECT_LIST_SERIALIZED_COUNT * SENSOR_EFFECT_SERIALIZED_SIZE))
 
 /*
  * Execute a sensor given its identification (from F0703) and an event.
@@ -119,7 +124,7 @@ int F0712_SENSOR_EffectDeserialize_Compat(
 
 /*
  * Serialize an entire effect list: 4 bytes count (int32-LE) followed by
- * SENSOR_EFFECT_LIST_MAX_COUNT fixed-size effect slots.  Total size is
+ * SENSOR_EFFECT_LIST_SERIALIZED_COUNT fixed-size effect slots.  Total size is
  * SENSOR_EFFECT_LIST_SERIALIZED_SIZE.  Unused slots are zero-filled.
  */
 int F0713_SENSOR_ListSerialize_Compat(
@@ -134,7 +139,7 @@ int F0714_SENSOR_ListDeserialize_Compat(
 
 /* ---- Pass 32: multi-sensor enumeration + party enter/leave processing ---- */
 
-#define SENSOR_ENUM_CAPACITY 8
+#define SENSOR_ENUM_CAPACITY 32
 
 /*
  * Enumerate up to SENSOR_ENUM_CAPACITY sensors on a square, walking the

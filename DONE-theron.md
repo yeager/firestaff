@@ -1,5 +1,28 @@
 ## 2026-12-30 — Native input and scene ownership
 
+## 2027-01-01 — plates, buttons, locks and alcoves against the original
+
+Every floor square with a plate (437), every wall with a button, lock, alcove
+or mirror (294) and every lock or alcove that wants a certain thing (53) was
+tried in the original program and in Firestaff. The party was placed beside
+each one, then took a real step or made a real click; the squares that changed
+in the whole dungeon during the next 30 ticks were compared. Monsters were
+taken out of both first. Each lock was tried with the right thing, with a wrong
+one and with an empty hand, and 399 of the plates also by dropping a thing on
+them. Then 56 random mixes, about 920 steps, ran without a reset between steps.
+
+- Fixed: a square or wall with more than eight sensors lost the ones after the
+  eighth (`SENSOR_ENUM_CAPACITY`, `SENSOR_EFFECT_LIST_MAX_COUNT`). In dungeon 5,
+  level 3, the plate square (4,10) has ten, and its hidden wall at (8,4) never
+  opened. `test_dm1_v1_f0249_party_floor_sensors` covers twenty.
+- Everything else opened, closed and moved the same squares, and the moving
+  floors of dungeon 4 and the sweeping fields of dungeon 5 ran tick by tick
+  like the original's. All eight alcoves that take a dungeon's treasure end the
+  dungeon in both.
+- What was seen to differ comes from the measuring: devices that were already
+  running when the original's saved state was made, and the original stopping
+  when it is handed a thing that still lies in the dungeon.
+
 ## 2027-01-01 — the Japanese edition in Japanese, and the panels
 
 Each page below was held against the original program in the development-only

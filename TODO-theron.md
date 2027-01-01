@@ -11,7 +11,9 @@ and `src/engine/m11_theron_campaign.inc`.
    of the US edition have been played as one campaign, from a new game, but by a
    scripted player (`theron_dm1_playthrough_dungeon_*`). It uses only the
    game's own input calls, but it knows the maps and follows a fixed route.
-   The optional rooms have not been played. The same scripted player also
+   The optional rooms have not been walked through, but every floor plate,
+   button, lock and alcove in all seven dungeons has been tried in the original
+   program and in Firestaff (see DONE-theron.md). The same scripted player also
    plays the Japanese edition (`theron_dm1_playthrough_jp_dungeon_*`).
 2. Verify the Japanese letters. Their places were compared with the original
    program (see DONE-theron.md), but the letters come from a built-in public
@@ -39,6 +41,8 @@ and `src/engine/m11_theron_campaign.inc`.
    shape of the CD fade, which is the console BIOS's and here a straight line.
    The original also shows a hole in the ceiling of dungeon 1, level 2 at (5,0)
    and (5,1) because it reads outside the level above; that is not copied.
+   An empty hand takes a thing out of an alcove wherever the alcove is clicked;
+   the original wants the click on the thing itself.
 5. The instruction-by-instruction machine remains available behind
    `FIRESTAFF_THERON_MACHINE=1` for diagnostic replay. Its strict replay
    frontiers do not establish full interactive parity. An ordinary start never
