@@ -49,6 +49,9 @@ Work order:
 
 8. Done: saving and loading, and continuing from a whole backup memory image.
    Open: saving has not been tried on Windows or macOS.
+9. Done: gamepad and touch, tried with simulated ones on Linux. Open: a real
+   gamepad and a real touch screen, and touch for the inventory and the spell
+   letters.
 
 Known deliberate differences: a few original collision routines read leftover
 registers or stack values when a feeler touches nothing. The port uses defined

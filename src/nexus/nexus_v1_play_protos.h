@@ -942,5 +942,7 @@ void nx_title_end(void);
 void nx_title_sprite(s32 texture, u32 flip, u32 at);
 void nx_title_draw(s32 ticks);
 void nx_title_key(s32 key);
+u32 nx_title_picks(void);
+void nx_title_pick(s32 x, s32 y);
 void nx_options_key(s32 key);
 void nx_title_run(s32 ticks);

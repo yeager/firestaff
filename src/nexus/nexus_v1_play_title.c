@@ -250,6 +250,38 @@ static void title_walk(s32 ticks)
     w32(STEP, r32(STEP) ^ 1u);
 }
 
+/* Not in the original, which has no pointer here: the menu or the options are
+ * open for a click. */
+u32 nx_title_picks(void)
+{
+    s32 state = r32s(STATE);
+    return r32(SHOWN) && r16u(0x06082d20u) && nx_events_running() && (state == MENU || state == OPTIONS_OPEN);
+}
+
+/* A click at x, y: the row there, chosen as the keys do. The places are those
+ * the rows are drawn at. */
+void nx_title_pick(s32 x, s32 y)
+{
+    s32 i;
+    if (!nx_title_picks()) return;
+    if (r32(STATE) == MENU) {
+        for (i = 0; i < 3; i++) {
+            u32 at = 0x0604bc50u + (u32)i * 18u;
+            s32 top = r16s(at + 4u) - 2;
+            if (y < top || y >= top + 12 || x < r16s(at + 10u) || x >= r16s(at + 14u) + 16) continue;
+            w32(CHOICE, (u32)i);
+            nx_title_key(0);
+        }
+        return;
+    }
+    for (i = 0; i < 5; i++) {
+        s32 top = r16s(0x0604bc86u + (u32)i * 0x14u + 2u) - 2;
+        if (y < top || y >= top + 20) continue;
+        w16(OPTION, (u32)i);
+        nx_options_key(0);
+    }
+}
+
 static void title_menu(s32 ticks)
 {
     if ((s32)add32(TIME, (u32)ticks) > 0x708) { w32(NEXT, 8); return; }

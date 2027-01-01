@@ -27,6 +27,10 @@ typedef struct Host {
     int quit, leave;
     Uint64 due;                  /* nanoseconds: the next interval */
     SDL_Gamepad *gamepad;
+    int flicked;                 /* the right stick has turned and is not back yet */
+    SDL_FingerID finger;         /* the first finger down, in parts of the window */
+    float from_x, from_y, at_x, at_y;
+    int fingers, most, dragged;
     long autotest_frames;
     SDL_AudioStream *speaker;
     float gain;
@@ -111,10 +115,11 @@ static uint16_t controller(SDL_Gamepad *g)
 /* What a click does where the original has no pointer: accept or go back. */
 static void click(Host *h, const Nexus_V1_PlayState *now, int right)
 {
-    if (now->menu) { if (right) tap(h, NEXUS_V1_PLAY_B); else h->pick = 1; }
+    if (now->film) tap(h, NEXUS_V1_PLAY_START);
+    else if (now->menu) { if (right) tap(h, NEXUS_V1_PLAY_B); else h->pick = 1; }
     else if (now->pointer) tap(h, now->panel ? (right ? NEXUS_V1_PLAY_B : NEXUS_V1_PLAY_A)
                                              : (right ? NEXUS_V1_PLAY_Z : NEXUS_V1_PLAY_C));
-    else if (now->title) tap(h, right ? NEXUS_V1_PLAY_B : NEXUS_V1_PLAY_A);
+    else if (now->title) tap(h, right ? NEXUS_V1_PLAY_B : NEXUS_V1_PLAY_START | NEXUS_V1_PLAY_A);
     else if (now->choosing || now->magic || now->panel) tap(h, right ? NEXUS_V1_PLAY_B : NEXUS_V1_PLAY_A);
     else if (right) tap(h, NEXUS_V1_PLAY_A);
     else { tap(h, NEXUS_V1_PLAY_Z); h->click = 30; }
@@ -138,10 +143,79 @@ static void mouse_at(Host *h, float wx, float wy)
     h->point = 1; h->x = x; h->y = y;
 }
 
+/* A finger: a tap is a click, with two fingers a right click and with three
+ * Escape. The original has no buttons to touch for walking, so a finger that
+ * is drawn up, down or to a side and held there is its direction pad. */
+enum { DRAG = 6 };               /* hundredths of the window height */
+
+static int drag_x(const Host *h)
+{
+    int w = 0, hh = 0;
+    SDL_GetWindowSize(M11_Render_GetWindow(), &w, &hh);
+    return hh > 0 ? (int)((h->at_x - h->from_x) * 100.0f * (float)w / (float)hh) : 0;
+}
+
+static int drag_y(const Host *h) { return (int)((h->at_y - h->from_y) * 100.0f); }
+
+static void finger_at(Host *h, const SDL_TouchFingerEvent *f)
+{
+    int w = 0, hh = 0;
+    SDL_GetWindowSize(M11_Render_GetWindow(), &w, &hh);
+    h->at_x = f->x; h->at_y = f->y;
+    mouse_at(h, f->x * (float)w, f->y * (float)hh);
+}
+
+static void finger(Host *h, const Nexus_V1_PlayState *now, Uint32 type, const SDL_TouchFingerEvent *f)
+{
+    if (type == SDL_EVENT_FINGER_DOWN) {
+        if (!h->fingers++) {
+            h->finger = f->fingerID; h->most = 1; h->dragged = 0;
+            h->from_x = f->x; h->from_y = f->y;
+            finger_at(h, f);
+        }
+        if (h->fingers > h->most) h->most = h->fingers;
+    } else if (type == SDL_EVENT_FINGER_MOTION) {
+        if (!h->fingers || f->fingerID != h->finger) return;
+        finger_at(h, f);
+        if (h->dragged || h->most > 1 || (abs(drag_x(h)) < DRAG && abs(drag_y(h)) < DRAG)) return;
+        h->dragged = 1;
+        if (now->pointer && !now->panel) tap(h, NEXUS_V1_PLAY_Z); /* put the pointer away and walk */
+    } else if (h->fingers && !--h->fingers && type == SDL_EVENT_FINGER_UP && !h->dragged) {
+        if (h->most > 2) escape(h, now);
+        else click(h, now, h->most == 2);
+    }
+}
+
+static uint16_t finger_pad(const Host *h, const Nexus_V1_PlayState *now)
+{
+    uint16_t all = 0;
+    int x, y;
+    if (!h->fingers || !h->dragged || now->pointer || now->title || now->menu) return 0;
+    x = drag_x(h); y = drag_y(h);
+    if (abs(x) >= DRAG && abs(x) * 2 > abs(y)) all |= x < 0 ? NEXUS_V1_PLAY_LEFT : NEXUS_V1_PLAY_RIGHT;
+    if (abs(y) >= DRAG && abs(y) * 2 > abs(x)) all |= y < 0 ? NEXUS_V1_PLAY_UP : NEXUS_V1_PLAY_DOWN;
+    return all;
+}
+
+/* The right stick makes the quarter turns that Q and E make. */
+static void flick(Host *h)
+{
+    int x = h->gamepad ? SDL_GetGamepadAxis(h->gamepad, SDL_GAMEPAD_AXIS_RIGHTX) : 0;
+    if (abs(x) < 12000) h->flicked = 0;
+    else if (abs(x) > 20000 && !h->flicked) { h->flicked = 1; h->quarter = x < 0 ? -1 : 1; }
+}
+
+static void open_gamepad(Host *h)
+{
+    int count = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    if (ids && count > 0) h->gamepad = SDL_OpenGamepad(ids[0]);
+    SDL_free(ids);
+}
+
 static void events(Host *h, const Nexus_V1_PlayState *now)
 {
     SDL_Event e;
-    int w = 0, hh = 0;
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
         case SDL_EVENT_QUIT: h->quit = 1; break;
@@ -162,7 +236,9 @@ static void events(Host *h, const Nexus_V1_PlayState *now)
             default: break;
             }
             break;
-        case SDL_EVENT_MOUSE_MOTION: mouse_at(h, e.motion.x, e.motion.y); break;
+        case SDL_EVENT_MOUSE_MOTION:
+            if (e.motion.which == SDL_TOUCH_MOUSEID) break;
+            mouse_at(h, e.motion.x, e.motion.y); break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
             if (e.button.which == SDL_TOUCH_MOUSEID) break;
             mouse_at(h, e.button.x, e.button.y);
@@ -173,10 +249,9 @@ static void events(Host *h, const Nexus_V1_PlayState *now)
             if (e.wheel.y > 0) tap(h, NEXUS_V1_PLAY_UP);
             else if (e.wheel.y < 0) tap(h, NEXUS_V1_PLAY_DOWN);
             break;
-        case SDL_EVENT_FINGER_DOWN:
-            SDL_GetWindowSize(M11_Render_GetWindow(), &w, &hh);
-            mouse_at(h, e.tfinger.x * (float)w, e.tfinger.y * (float)hh);
-            click(h, now, 0);
+        case SDL_EVENT_FINGER_DOWN: case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP: case SDL_EVENT_FINGER_CANCELED:
+            finger(h, now, e.type, &e.tfinger);
             break;
         case SDL_EVENT_GAMEPAD_ADDED:
             if (!h->gamepad) h->gamepad = SDL_OpenGamepad(e.gdevice.which);
@@ -185,6 +260,7 @@ static void events(Host *h, const Nexus_V1_PlayState *now)
             if (h->gamepad && SDL_GetGamepadID(h->gamepad) == e.gdevice.which) {
                 SDL_CloseGamepad(h->gamepad);
                 h->gamepad = NULL;
+                open_gamepad(h);
             }
             break;
         default: break;
@@ -215,7 +291,8 @@ static int interval(void *user, const Nexus_V1_PlayVideo *video, const Nexus_V1_
     if (h->quit || h->leave) return 1;
 
     in->held = SDL_GetKeyboardFocus() ? keyboard() : 0;
-    in->held |= controller(h->gamepad);
+    in->held |= controller(h->gamepad) | finger_pad(h, now);
+    flick(h);
     if (h->quick_left) { h->quick_left--; in->held |= h->quick; }
     if (h->tap_count) {
         if (h->taps[0].frames > 0) { h->taps[0].frames--; in->held |= h->taps[0].buttons; }
@@ -273,12 +350,7 @@ M11_NexusPlayResult M11_NexusPlay_Run(const char *path, int master, int music, i
     h->rgba = malloc((size_t)NEXUS_V1_PLAY_MAX_W * NEXUS_V1_PLAY_MAX_H * 4u);
     if (!h->rgba) { free(h); return M11_NEXUS_PLAY_NOT_STARTED; }
     if (frames) h->autotest_frames = atol(frames);
-    {
-        int count = 0;
-        SDL_JoystickID *ids = SDL_GetGamepads(&count);
-        if (ids && count > 0) h->gamepad = SDL_OpenGamepad(ids[0]);
-        SDL_free(ids);
-    }
+    open_gamepad(h);
     host.user = h; host.interval = interval;
     h->gain = (float)master / 128.0f;
     if (master > 0 && (music > 0 || effects > 0)) open_speaker(h);

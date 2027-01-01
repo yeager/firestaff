@@ -6,6 +6,12 @@
 - Both kinds are read: one byte after the other, and with 0xFF between the bytes as Yabause keeps it.
 - Checked with an image that the original wrote in Yabause (development only): the game read from it has the same bytes as the one taken out by hand before, and it was loaded in Firestaff's window on Linux and played on. `test_nexus_v1_play_session` makes an image of each kind from a kept game and continues from it.
 
+## 2027-01-02 — Gamepad, touch and clicks on the title
+
+- A simulated gamepad was played in Firestaff's own window on Linux with the Japanese disc: title, New Game, Continue with a party of four, walking and turning with the D-pad and the stick, side steps, the pointer, the spell ring, the inventory, change of leader, pause, and the gamepad pulled out and put in again. No real gamepad has been tried. New: the right stick makes the quarter turns of Q and E.
+- Found that way and fixed: a click did not get past "Press start button", and a click anywhere in the title's menu chose New Game, also on Continue. A click now chooses the row it hits, in the menu and in the options (`nx_title_pick`; the original has no pointer there).
+- Touch, with simulated fingers: a tap clicks, a finger drawn to a side and held walks or turns, two fingers go back, three pause. Before this a finger could not walk. No real touch screen has been tried.
+
 ## 2027-01-01 — From New Game to the ending without help in fights
 
 - In one unbroken run from New Game to the ending film, 7.2 million frames and about 35 minutes, the automatic party won every fight by the normal rules. It lost 197 tries on the way, each time going back to an earlier moment of the same run. No internal check failed. Food, water and magic doors were helped as told below.
@@ -85,7 +91,7 @@
 - Emulator comparison: the same button script was run in the port and in the original program (Yabause, development only). Title, New Game, walking, turning, a champion mirror, joining, pause, inventory, spell menu and one attack gave the same pictures apart from dither edges, a blinking cursor and random food values.
 - Routine comparison: every routine of the level programs `SLEV00.BIN` to `SLEV15.BIN` was run against the original code on the same memory with varied input, without a difference.
 - Original-media test: `nexus_v1_play_session` with `FIRESTAFF_NEXUS_PLAY_DATA` set to a disc starts New Game, walks and turns. Without the disc it only checks that unusable media is refused.
-- In Firestaff itself, title, New Game, walking, quarter turns, the mouse pointer and leaving the game were tried with the Japanese disc on Linux. Windows, macOS, touch and gamepad have not been tried.
+- In Firestaff itself, title, New Game, walking, quarter turns, the mouse pointer and leaving the game were tried with the Japanese disc on Linux. Windows and macOS have not been tried.
 - Older scene viewer: a remapped face material now takes its second word from bytes 10 and 11 of the table entry, as at 0608F262, instead of the flags in bytes 8 and 9. `nexus_v1_scene_face_material` and `nexus_v1_scene_face_candidate` pass again; they still expected a direct material of zero to drop the face, which the original does only for a remapped one (0608F234, 0608F27A).
 - No BIOS and no emulator: a system call trace of `firestaff --game nexus` with an empty home folder, from start to the first level, shows that only the CUE sheet and its tracks are read as game data and that no other program is started. Leftover code for starting Mednafen, which no option could reach, is removed.
 - Films: `nexus_v1_play_film.c` reads `DMV0.AVI`, `DMV1.AVI` and `DMV2.AVI` from the disc with the code tables of the disc's own player `TM.BIN`. Sampled pictures of all three (82 pictures) are identical to FFmpeg's TrueMotion 1 decoder in 15 bits per pixel, and all sound samples are identical to its DK4 decoder. The port was played from New Game to level 14, given that level's middle film event (0x06064634 code 3), and went on at level 14 with the same party. The ending event of level 15 (code 5) plays the ending and returns to the title. Both events were sent directly, not reached by solving the levels.

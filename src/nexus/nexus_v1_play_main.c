@@ -237,7 +237,7 @@ static u32 event(u32 type, u32 a, u32 b, s32 *speed, u32 *turned, u32 *leave)
     case 0x23: nx_leader_next(a); break;
     case 0x27: nx_menu_key((s32)a); break;
     case 0x28: nx_window_key(a, b); break;
-    case NX_EVENT_PICK: nx_menu_pick((s32)a, (s32)b); break;
+    case NX_EVENT_PICK: if (nx_title_picks()) nx_title_pick((s32)a, (s32)b); else nx_menu_pick((s32)a, (s32)b); break;
     case 0x29: nx_order_click(a); break;
     case 0x2a: nx_hand_mode_end(); break;
     case 0x2c: if (nx_slot_exchange(r32(PARTY + 12u), a)) nx_play_sound(15, NX_NONE, NX_NONE, 0x7f); break;

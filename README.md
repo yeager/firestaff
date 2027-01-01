@@ -233,19 +233,25 @@ A gamepad works too, in Dungeon Master, Chaos Strikes Back and Theron's Quest:
 | A | Choose in menus, and enter the dungeon |
 | B | Close a champion's page, otherwise ask to leave the game |
 
-Nexus was made for a gamepad and has its own keys:
+Nexus was made for a gamepad and has its own controls:
 
-| Key | What it does |
-|---|---|
-| Arrow keys, or W and S | Walk and turn |
-| A and D | Step sideways |
-| Q and E | Quarter turn |
-| Space or Enter | Attack, or choose in a menu |
-| M | Spell letters: choose with the arrow keys and Space, cast with the left one |
-| V or left click | Pointer for doors, switches and items. C or left click uses it, V puts it away |
-| Right click | Attack, or go back in a menu |
-| I or Backspace | Inventory, or go back |
-| P or Esc | Pause |
+| Key | Gamepad | What it does |
+|---|---|---|
+| Arrow keys, or W and S | D-pad or left stick | Walk and turn |
+| A and D | X held, with left or right | Step sideways |
+| Q and E | Right stick | Quarter turn |
+| Space or Enter | A | Attack, or choose in a menu |
+| M | Y | Spell letters: choose with the arrow keys and Space, cast with the left one |
+| V or left click | Left shoulder | Pointer for doors, switches and items. C, the right shoulder or a left click uses it, V puts it away |
+| Right click | B | Go back in a menu. In the dungeon a right click attacks |
+| I or Backspace | B | Inventory, or go back |
+| 1 and 2 | Triggers | Change the leader |
+| P or Esc | Start | Pause |
+
+On a touch screen, a tap is a left click and a tap with two fingers a right
+click. Draw a finger up, down or to a side and hold it there to walk and turn.
+Three fingers pause. The inventory and the spell letters still need a key or a
+gamepad.
 
 ## Building from source
 

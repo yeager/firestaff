@@ -256,7 +256,7 @@ static void state(Nexus_V1_PlayState *p)
     p->panel = r32(OPEN) != 0;
     p->choosing = r32(SCREEN) == 4u || r32(SCREEN) == 5u;
     p->magic = mode != 0 && mode != 7u && !p->title;
-    p->menu = (mode == 5u || mode == 6u) && !p->title;
+    p->menu = p->title ? nx_title_picks() != 0 : mode == 5u || mode == 6u;
     p->level = r8u(0x06064570u);
     p->champions = r16u(0x06080090u);
 }
