@@ -2449,12 +2449,12 @@ msgid "WAKE UP"
 msgstr "ПРОСЫПАЙТЕСЬ"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:113623
+#: src/engine/m11_game_view.c:113614
 msgid "RESTART THIS GAME"
 msgstr "ПЕРЕЗАПУСТИТЬ ЭТУ ИГРУ"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:113624
+#: src/engine/m11_game_view.c:113615
 msgid "QUIT GAME"
 msgstr "ВЫЙТИ ИЗ ИГРЫ"
 
