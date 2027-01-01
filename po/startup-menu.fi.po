@@ -49,20 +49,20 @@ msgstr "TYRMÄN LATAUS EPÄONNISTUI"
 msgid "CHECK DUNGEON.DAT"
 msgstr "TARKISTA DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:760 src/engine/main_loop_m11.c:15630
-#: src/engine/main_loop_m11.c:15653 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:760 src/engine/main_loop_m11.c:15680
+#: src/engine/main_loop_m11.c:15703 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
-#: src/engine/main_loop_m11.c:15626 src/engine/main_loop_m11.c:15649
+#: src/engine/main_loop_m11.c:15676 src/engine/main_loop_m11.c:15699
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB-TYÖKALULEVY EI OLE VALMIS"
 
-#: src/engine/main_loop_m11.c:15628
+#: src/engine/main_loop_m11.c:15678
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "TARVITAAN VARMENNETUT CSB-TIEDOSTOT (FM TOWNS)"
 
-#: src/engine/main_loop_m11.c:15651
+#: src/engine/main_loop_m11.c:15701
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "TARVITAAN ATARI R1: HCSB.HTC, HCSB.DAT JA MINI.DAT"
 

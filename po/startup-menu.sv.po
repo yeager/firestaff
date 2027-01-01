@@ -49,20 +49,20 @@ msgstr "GROTTAN KUNDE INTE LADDAS"
 msgid "CHECK DUNGEON.DAT"
 msgstr "KONTROLLERA DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:760 src/engine/main_loop_m11.c:15630
-#: src/engine/main_loop_m11.c:15653 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:760 src/engine/main_loop_m11.c:15680
+#: src/engine/main_loop_m11.c:15703 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC ÅTERGÅR TILL MENYN"
 
-#: src/engine/main_loop_m11.c:15626 src/engine/main_loop_m11.c:15649
+#: src/engine/main_loop_m11.c:15676 src/engine/main_loop_m11.c:15699
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB:S VERKTYGSDISK SAKNAS"
 
-#: src/engine/main_loop_m11.c:15628
+#: src/engine/main_loop_m11.c:15678
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "KRÄVER VERIFIERADE CSB-FILER FÖR FM TOWNS"
 
-#: src/engine/main_loop_m11.c:15651
+#: src/engine/main_loop_m11.c:15701
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "KRÄVER ATARI R1: HCSB.HTC, HCSB.DAT OCH MINI.DAT"
 
