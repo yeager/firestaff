@@ -3,8 +3,8 @@
  * square ahead, where a square is FOCAL / (0.5 + EYE) = 160 pixels wide and
  * the floor is at row 121, and as the distance out from the wall in pixels. */
 
-static const Dm2Paint s_paintSteel = { {0.95f, 0.97f, 1.0f}, 1 };
-static const Dm2Paint s_paintPlate = { {0.80f, 0.80f, 0.77f}, 1 };
+static const Dm2Paint s_paintSteel = { {0.72f, 0.74f, 0.77f}, 1 };
+static const Dm2Paint s_paintPlate = { {0.52f, 0.53f, 0.50f}, 1 };
 static const Dm2Paint s_paintGray = { {1.20f, 1.18f, 1.05f}, 0 };
 static const Dm2Paint s_paintRust = { {0.95f, 0.38f, 0.08f}, 0 };
 static const Dm2Paint s_paintBrass = { {1.55f, 0.90f, 0.22f}, 1 };

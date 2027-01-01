@@ -98,7 +98,7 @@ static void stand_boiler(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     static const float tank[][2] = { {0, 0.665f}, {0.12f, 0.66f}, {0.20f, 0.640f}, {0.218f, 0.60f},
         {0.250f, 0.47f}, {0.290f, 0.32f}, {0.300f, 0.25f}, {0.270f, 0.16f}, {0.200f, 0.11f}, {0, 0.10f} };
-    static const Dm2Paint plate = { {0.95f, 1.00f, 0.90f}, 3 };
+    static const Dm2Paint plate = { {0.66f, 0.74f, 0.70f}, 3 };
     static const float way[12][3] = { {109, 23, 0}, {103, 14, 0}, {94, 12, 0}, {86, 20, 0}, {82, 34, 0},
         {77, 46, 0}, {70, 58, 0}, {70, 72, 0}, {78, 87, 0}, {90, 96, 0}, {101, 97, 0}, {107, 103, 0} };
     add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, tank, SDL_arraysize(tank), 44, 3, &plate, 0);
@@ -132,7 +132,7 @@ static void stand_boiler(const Dm2Frame *frame, const DM2_ModernFixture *f)
             hose[i][0] = side ? 224 - way[i][0] : way[i][0];
             hose[i][1] = way[i][1];
             hose[i][2] = way[i][2];
-            hose[i][3] = 5.6f;
+            hose[i][3] = 6.8f;
         }
         wall_limb(f, hose, 12, &s_paintPlate);
         for (int foot = 0; foot < 2; ++foot)
@@ -146,23 +146,35 @@ static void stand_boiler(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* The ore on its glowing stand. */
 static void stand_ore(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint ore = { {1.75f, 0.72f, 0.16f}, 0 };
+    static const Dm2Paint ore = { {1.50f, 0.72f, 0.17f}, 0 };
     static const Dm2Paint green = { {0.22f, 0.95f, 0.45f}, 1 };
     static const Dm2Paint lit = { {0.9f, 0.75f, 0.05f}, 2 };
     static const float cone[][2] = { {0.27f, 0}, {0.27f, 0.02f}, {0.175f, 0.145f}, {0.0f, 0.15f} };
     static const float ring[][2] = { {0.180f, 0.135f}, {0.190f, 0.145f}, {0.180f, 0.158f}, {0.15f, 0.158f} };
-    /* A fan of splinters that meet in the tip, over a rough heart. */
-    for (int ring = 0; ring < 3; ++ring)
-        for (int i = 0; i < 11 - 2 * ring; ++i) {
-            const float a = 6.2831853f * ((float)i + 0.4f * (float)ring) / (float)(11 - 2 * ring);
-            const float r = 27.0f - 7.0f * (float)ring, foot = 62 - 9 * (float)ring + 5 * sinf(1.7f * (float)i);
-            const float tip = 7 + 5 * fabsf(sinf(2.3f * (float)i)) - (ring == 2 ? 5.0f : 0.0f);
-            const float cx = cosf(a), cz = sinf(a);
-            wall_bar(f, 112 + 0.45f * r * cx, 86, 0.45f * r * cz, 112 + r * cx, foot, r * cz, 7, 10, 3, &ore);
-            wall_bar(f, 112 + r * cx, foot, r * cz, 112 + 0.12f * r * cx, tip, 0.12f * r * cz, 10, 0.8f, 3, &ore);
+    /* A peak of crystal with deep, uneven grooves from top to foot. */
+    static const float rings[7][2] = { {12, 88}, {28, 80}, {33, 70}, {23, 52}, {14, 36}, {6, 21}, {0.5f, 7} };
+    enum { SIDES = 14 };
+    float at[7][SIDES][3], heart[3];
+    wall_at(f, 112, 60, 0, heart);
+    for (int k = 0; k < 7; ++k)
+        for (int i = 0; i < SIDES; ++i) {
+            const float a = 6.2831853f * ((float)i + 0.3f * (float)(k & 1) + 0.45f * (hash3(k, i, 1, 184) - 0.5f)) / SIDES;
+            const float r = rings[k][0] * ((i & 1 ? 0.74f : 1.0f) + 0.20f * hash3(k, i, 2, 185));
+            const float y = rings[k][1] + (k && k < 6 ? 11.0f * (hash3(k, i, 3, 186) - 0.5f) : 0.0f);
+            wall_at(f, 112 + r * cosf(a), y, r * sinf(a), at[k][i]);
         }
-    wall_bar(f, 112, 88, 0, 112, 60, 0, 14, 24, 3, &ore);
-    wall_bar(f, 112, 60, 0, 112, 4, 0, 24, 1, 3, &ore);
+    for (int k = 0; k < 6; ++k)
+        for (int i = 0; i < SIDES; ++i) {
+            const int n = (i + 1) % SIDES;
+            for (int half = 0; half < 2; ++half) {
+                const float tone = 0.72f + 0.56f * hash3(k, 2 * i + half, 4, 187);
+                Dm2Paint paint = ore;
+                for (int c = 0; c < 3; ++c) paint.color[c] *= tone;
+                if (k & 1) add_facet(half ? at[k][n] : at[k][i], half ? at[k + 1][n] : at[k][n], half ? at[k][i] : at[k + 1][n], heart, &paint);
+                else add_facet(half ? at[k][n] : at[k][i], half ? at[k + 1][n] : at[k][n], half ? at[k + 1][i] : at[k + 1][i], heart, &paint);
+                if (k & 1 && half) add_facet(at[k][i], at[k + 1][n], at[k + 1][i], heart, &paint);
+            }
+        }
     add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, cone, SDL_arraysize(cone), 8, 3, &green, 0);
     add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, ring, SDL_arraysize(ring), 32, 3, &s_paintBrass, 0);
     for (int i = 0; i < 4; ++i) {
@@ -182,21 +194,23 @@ static void stand_ore(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* The skull that decorates the cauldron. */
 static void stand_mask(const DM2_ModernFixture *f, const Dm2Paint *paint)
 {
+    static const Dm2Paint socket = { {0.20f, 0.08f, 0.02f}, 3 };
+    static const Dm2Paint tooth = { {1.7f, 1.05f, 0.45f}, 1 };
     wall_ball(f, 112, 71, 46, 13, 11, 13, paint);
     wall_ball(f, 112, 82, 52, 9, 6, 8, paint);
     wall_ball(f, 112, 91, 51, 8, 5, 7, paint);
     for (int i = 0; i < 2; ++i) {
         const float s = i ? 1.0f : -1.0f;
-        wall_ball(f, 112 + 4.6f * s, 76, 57.5f, 4.0f, 3.4f, 3.0f, &s_paintDark);
+        wall_ball(f, 112 + 4.6f * s, 76, 57.0f, 3.2f, 2.9f, 2.6f, &socket);
         wall_bar(f, 112 + 5 * s, 80, 55, 112 + 10 * s, 76, 49, 2, 1.6f, 3, paint);
         for (int k = 0; k < 4; ++k)
             wall_petal(f, (const float[3][3]){ {112 + 16 * s, 72.0f + 4 * (float)k, 48},
                        {112 + 26 * s, 68.0f + 4 * (float)k, 48}, {112 + 32 * s, 80.0f + 5 * (float)k, 40} }, 3,
                        paint);
     }
-    wall_ball(f, 112, 82.5f, 59, 1.5f, 2.0f, 1.4f, &s_paintDark);
+    wall_ball(f, 112, 82.5f, 58.6f, 1.2f, 1.7f, 1.2f, &socket);
     for (int i = 0; i < 6; ++i)
-        wall_bar(f, 107.5f + 1.8f * (float)i, 86.5f, 57.5f, 107.5f + 1.8f * (float)i, 92, 57, 1.0f, 1.0f, 3, &s_paintBone);
+        wall_bar(f, 107.5f + 1.8f * (float)i, 86.5f, 57.5f, 107.5f + 1.8f * (float)i, 92, 57, 0.9f, 0.8f, 3, &tooth);
 }
 
 static void stand_cauldron(const Dm2Frame *frame, const DM2_ModernFixture *f)
@@ -268,7 +282,7 @@ static void stand_reactor(const Dm2Frame *frame, const DM2_ModernFixture *f)
 static void stand_case(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     static const Dm2Paint blue = { {0.05f, 0.55f, 1.4f}, 2 };
-    static const Dm2Paint shard = { {1.5f, 1.35f, 0.05f}, 2 };
+    static const Dm2Paint shard = { {0.95f, 0.82f, 0.04f}, 2 };
     static const Dm2Paint jade = { {0.18f, 0.75f, 0.42f}, 1 };
     static const float edge[7][2] = { {68, 88}, {82, 90}, {92, 84}, {104, 80}, {120, 80}, {134, 87}, {156, 78} };
     for (int side = 0; side < 4; ++side) {
@@ -282,13 +296,21 @@ static void stand_case(const Dm2Frame *frame, const DM2_ModernFixture *f)
             wall_sheet(f, glass, (float[3]){ 112, 90, 0 }, 3, &s_paintPlate);
             wall_bar(f, a[0], a[1], 40, b[0], b[1], 40, 0.9f, 0.9f, 3, &blue);
         }
-        for (int i = 0; i < 7; ++i) {
-            /* Splinters of light. */
-            const float x = 74.0f + 11.0f * (float)i, y = 38 + 34 * fabsf(sinf(2.1f * (float)i + (float)side));
-            const float out = 22 + 12 * sinf(3.7f * (float)i), size = 7 + 4 * sinf(1.9f * (float)i);
-            wall_bar(f, x, y, out, x + 0.7f * size, y - 0.6f * size, out, 0.2f, 1.5f, 3, &shard);
-            wall_bar(f, x + 0.7f * size, y - 0.6f * size, out, x + 1.3f * size, y - size, out, 1.5f, 0.1f, 3, &shard);
-            wall_bar(f, x + 0.7f * size, y - 0.6f * size, out, x + 0.8f * size, y + 2, out, 1.2f, 0.1f, 3, &shard);
+        for (int i = 0; i < (side & 1 ? 0 : 34); ++i) {
+            /* Thin splinters of light that all lean the same way in the map. */
+            const float way = side == 2 ? -1.0f : 1.0f;
+            const float x = 112 + way * (74 * hash3(side, i, 1, 191) - 40), y = 82 - 56 * hash3(side, i, 2, 192);
+            const float out = 8 + 28 * hash3(side, i, 3, 193), size = 5 + 13 * hash3(side, i, 4, 194);
+            const float wide = 0.4f + 0.9f * hash3(side, i, 5, 195), lean = way * (0.6f + 0.5f * hash3(side, i, 6, 196));
+            float at[4][3], back[3];
+            if (fabsf(x + lean * size - 112) > 40) continue;
+            wall_at(f, x, y, out, at[0]);
+            wall_at(f, x + 0.45f * lean * size - wide, y - 0.5f * size, out, at[1]);
+            wall_at(f, x + 0.55f * lean * size + wide, y - 0.5f * size, out, at[2]);
+            wall_at(f, x + lean * size, y - size, out, at[3]);
+            wall_at(f, x, y, out - 20, back);
+            add_facet(at[0], at[1], at[2], back, &shard);
+            add_facet(at[3], at[1], at[2], back, &shard);
         }
     }
     stand_way(frame, f->heading);
@@ -315,26 +337,30 @@ static void stand_figure(const Dm2Frame *frame, const DM2_ModernFixture *f)
         { {-4, -9, 4, -9}, {4, -9, -3, 0}, {-3, 0, 4, 0}, {4, 0, -4, 6}, {0, 0, 0, 0}, {0, 0, 0, 0} } };
     add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, plinth, SDL_arraysize(plinth), 4, 3, &pale, 0);
     add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, plinth, SDL_arraysize(plinth), 24, 3, &pale, 0);
-    wall_ball(f, 112, 62, -4, 24, 13, 21, &dark);
-    wall_ball(f, 112, 48, -5, 18, 22, 15, &dark);
-    wall_ball(f, 112, 33, -5, 20, 12, 13, &dark);
-    wall_ball(f, 112, 18, 2, 9.5f, 11.5f, 11, &dark);
-    wall_ball(f, 112, 25, 7, 7.5f, 6, 7, &dark);
-    wall_bar(f, 112, 15, 12, 112, 21, 16, 1.4f, 2.4f, 3, &dark);
-    wall_bar(f, 108, 27, 13.4f, 116, 27, 13.4f, 0.6f, 0.6f, 3, &s_paintDark);
+    if (!f->figure) {
+        wall_ball(f, 112, 62, -4, 24, 13, 21, &dark);
+        wall_ball(f, 112, 48, -5, 18, 22, 15, &dark);
+        wall_ball(f, 112, 33, -5, 20, 12, 13, &dark);
+        wall_ball(f, 112, 18, 2, 9.5f, 11.5f, 11, &dark);
+        wall_ball(f, 112, 25, 7, 7.5f, 6, 7, &dark);
+        wall_bar(f, 112, 15, 12, 112, 21, 16, 1.4f, 2.4f, 3, &dark);
+        wall_bar(f, 108, 27, 13.4f, 116, 27, 13.4f, 0.6f, 0.6f, 3, &s_paintDark);
+    }
     for (int i = 0; i < 2; ++i) {
         const float s = i ? 1.0f : -1.0f;
         const float arm[4][4] = { {112 + 18 * s, 32, -4, 8}, {112 + 25 * s, 46, 2, 7}, {112 + 17 * s, 53, 13, 5.5f},
                                   {112 + 12 * s, 54, 17, 4.5f} };
         const float leg[3][4] = { {112 + 14 * s, 64, 4, 9}, {112 + 23 * s, 66, 14, 8}, {112 + 6 * s, 69, 20, 5.5f} };
-        wall_limb(f, arm, 4, &dark);
-        wall_limb(f, leg, 3, &dark);
-        wall_bar(f, 112 + 8 * s, 14, 1, 112 + 18 * s, 4, 0, 3.4f, 0.4f, 3, &dark);
-        wall_bar(f, 112 + 1.5f * s, 14, 12, 112 + 7 * s, 11.5f, 10.5f, 1.4f, 1.2f, 3, &dark);
-        wall_ball(f, 112 + 4.2f * s, 16.5f, 11.6f, 1.8f, 1.1f, 1.2f, &s_paintDark);
-        for (int k = 0; k < 4; ++k)
-            wall_bar(f, 112 + 11 * s + 2 * (float)k - 3, 53, 19, 112 + 11 * s + 2 * (float)k - 3, 57, 20, 1.2f, 0.9f, 3,
-                     &dark);
+        if (!f->figure) {
+            wall_limb(f, arm, 4, &dark);
+            wall_limb(f, leg, 3, &dark);
+            wall_bar(f, 112 + 8 * s, 14, 1, 112 + 18 * s, 4, 0, 3.4f, 0.4f, 3, &dark);
+            wall_bar(f, 112 + 1.5f * s, 14, 12, 112 + 7 * s, 11.5f, 10.5f, 1.4f, 1.2f, 3, &dark);
+            wall_ball(f, 112 + 4.2f * s, 16.5f, 11.6f, 1.8f, 1.1f, 1.2f, &s_paintDark);
+            for (int k = 0; k < 4; ++k)
+                wall_bar(f, 112 + 11 * s + 2 * (float)k - 3, 53, 19, 112 + 11 * s + 2 * (float)k - 3, 57, 20, 1.2f, 0.9f, 3,
+                         &dark);
+        }
         /* The tablets have straight sides and a round head. */
         {
             float slab[14][2];
@@ -407,7 +433,7 @@ static void stand_portal(const DM2_ModernFixture *f)
 /* The pump: a boxer of two flywheels that drives a bellows. */
 static void stand_pump(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint wheel = { {1.35f, 1.12f, 0.75f}, 1 };
+    static const Dm2Paint wheel = { {0.44f, 0.40f, 0.27f}, 1 };
     stand_box(f, 58, 88, -34, 156, 103, 34, 4, &s_paintOak);
     stand_box(f, 57, 86, -35, 157, 88.5f, 35, 3, &s_paintPlate);
     for (int i = 0; i < 2; ++i) {
@@ -436,7 +462,7 @@ static void stand_pump(const DM2_ModernFixture *f)
         const float t = (float)i / 14, a = 1.5708f * fminf(1, t / 0.45f), back = fmaxf(0, t - 0.45f);
         const float x = 141 + 12 * sinf(a), y = 71 - 12 * cosf(a) + 7 * fminf(1, back * 4);
         const float out = 24 - 90 * back;
-        wall_ball(f, x, y, out, 6.4f, 7.4f, back > 0 ? 3.6f : 7.0f, i & 1 ? &s_paintPlate : &s_paintSteel);
+        wall_ball(f, x, y, out, 6.4f, 7.4f, back > 0 ? 3.6f : 7.0f, i & 1 ? &s_paintMachine : &s_paintFence);
     }
 }
 

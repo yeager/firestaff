@@ -346,7 +346,8 @@ static const char s_meshFragment[] =
     "   if(dot(t,t)>1e-12){t=normalize(t);vec3 e=cross(n,t);if(dot(e,b)<0.0)e=-e;\n"
     "    vec2 s=d.rg*2.0-254.0/255.0;n=normalize(t*s.x+e*s.y+n*sqrt(max(0.04,1.0-dot(s,s))));}}}\n"
     " if(dot(n,toward)<0.0&&skinned==0)n=-n;\n"
-    " albedo*=tint;\n"
+    /* A negative tint makes a statue of the creature. */
+    " if(tint.x<0.0){albedo=-tint*(0.22+0.95*sqrt(dot(albedo,vec3(0.3,0.5,0.2))));rough=1.0;glow=0.0;}else albedo*=tint;\n"
     " vec3 lamp=carried(vec3(0.16,0.02,0.10)),to=lamp-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
     /* The square where the body stands is lit or not as a whole. */
     " float lit=0.0;for(int i=0;i<4;i++){float a=float(i)*1.5708+0.6;\n"
@@ -448,23 +449,14 @@ static const char s_spriteFragment[] =
     " vec2 cell=vec2(uv.x*9.0+0.6*sin(3.0*y+seconds),y*7.0-1.9*seconds),q=fract(cell)-0.5;\n"
     " float spark=pick(floor(cell))>0.86?smoothstep(0.12,0.02,length(q))*(1.0-y):0.0;\n"
     " return vec4(mix(c,vec3(1.0,0.6,0.15),spark*(1.0-a)),max(a,spark));}\n"
-    /* Arcs of drops from the top of a spout. */
-    "vec4 spray(vec3 tone){float x=2.0*uv.x-1.0,y=1.0-uv.y,a=0.0;\n"
-    " for(int i=0;i<9;i++){float w=(float(i)-4.0)*0.21+0.03*sin(5.0*float(i));if(i==4)w=0.02;\n"
-    "  float t=clamp(x/w,0.0,1.4),high=0.42+0.50*fract(float(i)*0.37+0.2);\n"
-    "  float path=0.40+2.6*high*0.5*t-(1.3*high+0.40)*t*t;\n"
-    "  float thin=abs(y-path)/(1.0+abs((1.3*high-2.0*(1.3*high+0.40)*t)/w)*0.5);\n"
-    "  float drops=0.35+0.65*smoothstep(0.35,0.75,cloud(vec2(14.0*t-9.0*seconds,float(i)*7.0)));\n"
-    "  if(x/w>=0.0&&t<1.0&&path>0.0)a=max(a,smoothstep(0.016,0.003,thin)*drops*(1.0-0.45*t));}\n"
-    " return vec4(tone,a*0.8);}\n"
-    /* Blood that is thrown up from a spike and falls as single drops. */
-    "vec4 drizzle(){vec2 p=vec2(2.0*uv.x-1.0,1.0-uv.y);float a=0.0,tone=0.0;\n"
+    /* Blood or water that is thrown up from a spike and falls as single drops. */
+    "vec4 drizzle(vec3 pale,vec3 deep){vec2 p=vec2(2.0*uv.x-1.0,1.0-uv.y);float a=0.0,tone=0.0;\n"
     " for(int i=0;i<90;i++){float k=float(i),w=2.0*pick(vec2(k,3.0))-1.0,t=fract(0.55*seconds+pick(vec2(k,17.0)));\n"
     "  float v=1.45+0.75*pick(vec2(k,29.0)),r=0.007+0.009*pick(vec2(k,41.0));\n"
     "  vec2 q=p-vec2(0.96*w*t,0.56+v*t-(v+0.56)*t*t);q.y*=1.14;\n"
     "  float c=smoothstep(r,0.45*r,length(q*vec2(1.0,0.75)));if(c>a){a=c;tone=pick(vec2(k,53.0));}}\n"
     " float jet=smoothstep(0.035,0.012,abs(p.x+0.02*sin(30.0*p.y-9.0*seconds)))*smoothstep(0.54,0.58,p.y)*smoothstep(0.90,0.62,p.y);\n"
-    " a=max(a,jet);return vec4(mix(vec3(0.95,0.02,0.02),vec3(0.50,0.0,0.01),tone),a);}\n"
+    " a=max(a,jet);return vec4(mix(pale,deep,tone),a);}\n"
     /* A boiling ball with a shine around it. */
     "vec4 ball(vec3 rim,vec3 mid,vec3 core){vec2 p=2.0*uv-1.0;float r=length(p);\n"
     " vec2 q=p*(1.0+0.6*r);float n=smoke(q*2.6+vec2(1.3*seconds,7.0))*0.6+smoke(q*5.5-vec2(3.0,2.1*seconds))*0.4;\n"
@@ -522,7 +514,7 @@ static const char s_spriteFragment[] =
     "  return vec4(c*(1.0-hole),max(hole,smoothstep(0.12,0.45,heat)*smoothstep(1.0,0.8,r)));}\n"
     " if(effect==9)return whirl();if(effect>=10)return blaze(effect==10);\n"
     " if(effect==7){float r=length(2.0*uv-1.0);return vec4(0.45,0.80,1.0,0.5*exp(-4.0*r*r)*smoothstep(1.0,0.6,r));}\n"
-    " return effect==3?drizzle():spray(vec3(0.55,0.80,0.98));}\n"
+    " return effect==3?drizzle(vec3(0.95,0.02,0.02),vec3(0.50,0.0,0.01)):drizzle(vec3(0.45,0.85,1.0),vec3(0.05,0.45,0.95));}\n"
     "void main(){if(vStands.z<50.0&&hidden(vStands,eye))discard;if(effect!=0){color=special();\n"
     " color.rgb*=shade;if(color.a<0.004)discard;return;}\n"
     " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"

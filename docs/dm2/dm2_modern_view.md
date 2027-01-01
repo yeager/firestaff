@@ -142,6 +142,10 @@ its square is, and depth only decides what hides what.
   pillar 15/8 show on every side they can be seen from, as the
   Original draws the same picture all around. The chest item (20/0) is built by
   `stand_chest`, like the chest that floats (15/84).
+- The boiler, the pump, the glass case and the floating chest (15/47, 71, 46 and
+  84) turn their front to the party's place, as Original has one picture of them.
+- The statue on the grave (15/58) is a still figure. A negative tint in
+  `s_figures` tells the mesh shader to draw it in plain stone.
 - What lies on a table (15/25, 59 and 60) stands on its top. The height of the
   item's picture decides how near it lies. What lies in brush is lifted onto it.
 - Loose items are 0.74 of the size of their pictures, as DM2 scales them on the

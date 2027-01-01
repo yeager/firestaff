@@ -549,7 +549,8 @@ static const Figure s_figures[] = {
     { 1, 69, 218, 115.0f, 124.0f, 1.0f, 31.0f, {1.0f, 1.0f, 1.0f} },  /* toadstools */
     { 1, 70, 218, 115.0f, 124.0f, 1.0f, 31.0f, {0.50f, 0.72f, 0.66f} },
     { 0, 4, 219, 0, 0, 0, 82.0f, {1.0f, 1.0f, 1.0f} },   /* entwined tree */
-    { 0, 20, 213, 0, 0, 0, 100.0f, {1.0f, 1.0f, 1.0f} } }; /* oak */
+    { 0, 20, 213, 0, 0, 0, 100.0f, {1.0f, 1.0f, 1.0f} }, /* oak */
+    { 0, 58, 134, 0, 0, 0, 0.85f, {-0.46f, -0.47f, -0.43f} } }; /* merchant in stone */
 
 /* The body for a fixture, when its files are there. */
 static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
@@ -580,6 +581,16 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
         body.y = -DM2_SCENE_GROUND;
         body.z = f->z;
         body.size = made->wide;
+        if (f->type == 58) {
+            /* It stands on its plinth and looks over the tablets. */
+            body.y += 0.25f;
+            body.turn = 1.5707963f * (float)((f->heading - scene->direction) & 3);
+            body.tint[0] = made->tint[0];
+            if (!s_known(&body)) return;
+            f->figure = 1;
+            scene->bodies[scene->body_count++] = body;
+            return;
+        }
         /* Each tree has a way of its own, which the leaves in add_tree need. */
         f->out = 0.7f * (float)((7 * mx + 13 * my) & 15) -
             1.5707963f * (float)scene->direction;
@@ -608,6 +619,12 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     f->type = p->type;
     f->heading = (p->heading + scene->direction) & 3;
     creature_place(p, &f->x, &f->z);
+    if (p->type == 46 || p->type == 47 || p->type == 71 || p->type == 84) {
+        /* The Original shows their front from everywhere, so they turn it to
+         * the party's place. A turn of the party leaves them as they are. */
+        const int ahead = fabsf(f->z) + 0.01f > fabsf(f->x);
+        f->heading = (scene->direction + (ahead ? (f->z > 0 ? 2 : 0) : f->x > 0 ? 3 : 1)) & 3;
+    }
     if (p->type == 24) {
         f->out = (float)p->field;
         return 1;
@@ -624,7 +641,7 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     add_blob(scene, f->x, f->z, spiked_ball(p->type) ? 0.2f : 0.36f, spiked_ball(p->type) ? 0.4f : 0.7f);
     add_figure(scene, f);
     if (p->type == 22) add_effect(scene, 1, f->x, f->z, 0.45f, 0.76f, 0.46f, 1.0f);
-    if (p->type == 19) add_effect(scene, 2, f->x, f->z, 0.13f, 0.72f, 0.78f, 0.7f);
+    if (p->type == 19) add_effect(scene, 2, f->x, f->z, 0.16f, 0.78f, 0.98f, 1.0f);
     if (p->type == 37) add_effect(scene, 3, f->x, f->z, 0.10f, 0.66f, 0.98f, 1.0f);
     return 1;
 }
@@ -1140,9 +1157,9 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
             const DM2_ModernFixture *f = &scene->fixtures[i];
             if (fabsf(f->x - (float)p->side) > 0.5f ||
                 fabsf(f->z - (float)p->forward) > 0.5f) continue;
-            if (f->type == 25 || f->type == 59 || f->type == 60) {
-                /* On the top of the table, as near as its picture stands low. */
-                body.y = 0.360f - DM2_SCENE_GROUND;
+            if (f->type == 25 || f->type == 59 || f->type == 60 || f->type == 77) {
+                /* On the top of the table or the well, as near as its picture stands low. */
+                body.y = (f->type == 77 ? 0.302f : 0.360f) - DM2_SCENE_GROUND;
                 body.z = -body.y * DM2_SCENE_FOCAL / fmaxf(foot, 1.0f) - DM2_SCENE_EYE;
                 body.z = fminf(f->z + 0.25f, fmaxf(f->z - 0.22f, body.z));
             } else {

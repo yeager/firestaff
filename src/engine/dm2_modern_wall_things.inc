@@ -8,7 +8,6 @@ static const Dm2Paint s_paintBone = { {1.75f, 1.62f, 1.28f}, 3 };
 static const Dm2Paint s_paintWhite = { {2.0f, 2.0f, 1.95f}, 3 };
 static const Dm2Paint s_paintBlack = { {0.10f, 0.10f, 0.11f}, 1 };
 static const Dm2Paint s_paintMachine = { {0.72f, 0.76f, 0.83f}, 1 };
-static const Dm2Paint s_paintBasalt = { {0.40f, 0.43f, 0.50f}, 0 };
 static const Dm2Paint s_paintCarved = { {1.02f, 1.05f, 1.00f}, 3 };
 static const Dm2Paint s_paintLeaf = { {0.10f, 0.62f, 0.16f}, 3 };
 static const Dm2Paint s_paintRope = { {1.35f, 0.62f, 0.18f}, 0 };
@@ -279,12 +278,13 @@ static void wall_obelisk(const DM2_ModernFixture *place)
                                          {0.96f, 0.42f}, {1, 0} };
     static const float level[4][3] = { {126, 29.5f, 27}, {86, 27.6f, 25}, {45, 25.5f, 22},
                                        {17, 1.0f, 7} };
-    static const Dm2Paint pale = { {1.05f, 1.08f, 1.15f}, 0 };
+    static const Dm2Paint pale = { {1.75f, 1.78f, 1.78f}, 0 };
     static const float bolt[2][4][2] = { { {119, 68}, {106, 89}, {114, 88}, {117, 80} },
                                          { {106.5f, 107}, {121, 84}, {112, 85}, {109.5f, 93} } };
+    static const Dm2Paint sign = { {2.3f, 1.45f, 0.30f}, 1 };
     static const Dm2Paint amber = { {2.0f, 0.95f, 0.18f}, 1 };
     const float x = 110, front = 25.2f;
-    const Dm2Paint *stone = f->type == 124 ? &pale : &s_paintBasalt;
+    const Dm2Paint *stone = &pale;
     sunk.out -= 0.05f;
     for (int j = 0; j < 3; ++j)
         for (int i = 0; i < 5; ++i) {
@@ -305,14 +305,14 @@ static void wall_obelisk(const DM2_ModernFixture *place)
                 {108 + 10 * cx - 3.2f * cy, 86 + 10 * cy + 3.2f * cx}, {108 + 14.5f * cx, 86 + 14.5f * cy},
                 {108 + 10 * cx + 3.2f * cy, 86 + 10 * cy - 3.2f * cx},
                 {108 + 3 * cx + 2 * cy, 86 + 3 * cy - 2 * cx} };
-            wall_plate(f, petal, 5, front - 6, front - 1, 1.2f, 3, 0, &s_paintGold);
+            wall_plate(f, petal, 5, front - 6, front - 1, 1.2f, 3, 0, &sign);
         }
-        wall_ball(f, 108, 86, front - 3, 5, 5, 3, &s_paintGold);
+        wall_ball(f, 108, 86, front - 3, 5, 5, 3, &sign);
         wall_keyhole(f, 108, 85, 1.5f, front + 0.1f);
     } else if (f->type == 112) {
         static const float plate[][2] = { {96, 90}, {97, 86}, {101, 82}, {108, 80}, {115, 82},
                                           {119, 86}, {120, 90} };
-        wall_plate(f, plate, 7, front - 6, front - 1, 1, 4, 0, &s_paintBronze);
+        wall_plate(f, plate, 7, front - 6, front - 1, 1, 4, 0, &sign);
         wall_keyhole(f, 108, 84, 1.3f, front - 0.8f);
     } else if (f->type == 123) {
         /* A crescent of short pieces between two arcs. */
@@ -322,7 +322,7 @@ static void wall_obelisk(const DM2_ModernFixture *place)
                 { 117 - 14 * cosf(a), 87 + 16.5f * sinf(a) }, { 117 - 14 * cosf(b), 87 + 16.5f * sinf(b) },
                 { 115 - 5.6f * cosf(b), 87 + 16.2f * sinf(b) },
                 { 115 - 5.6f * cosf(a), 87 + 16.2f * sinf(a) } };
-            wall_plate(f, piece, 4, front - 6, front - 1, 0.02f, 3, 0, &s_paintGold);
+            wall_plate(f, piece, 4, front - 6, front - 1, 0.02f, 3, 0, &sign);
         }
         wall_keyhole(f, 106, 85, 1.0f, front - 0.8f);
     } else if (f->type == 124) {
@@ -671,14 +671,14 @@ static void wall_pump(const DM2_ModernFixture *f)
         const float x = i ? 151.0f : 76.0f, neck = i ? 131.0f : 96.0f;
         wall_bar(f, x, 0, o, x, 30, o, 4.6f, 4.6f, 3, &s_paintPlate);
         wall_bar(f, x, 28, o, x, 36, o, 6, 6, 3, &s_paintPlate);
-        wall_bar(f, neck - 1.5f, 49, o, neck + 1.5f, 49, o, 5, 5, 3, &s_paintSteel);
+        wall_bar(f, neck - 1.5f, 49, o, neck + 1.5f, 49, o, 5, 5, 3, &s_paintPlate);
     }
     wall_ball(f, 114, 43, o, 14, 5, 13, &s_paintPlate);
     wall_bar(f, 114, 43, o, 114, 55, o, 14, 14, 3, &s_paintPlate);
-    wall_bar(f, 114, 54, o, 114, 57, o, 16, 16, 3, &s_paintSteel);
+    wall_bar(f, 114, 54, o, 114, 57, o, 16, 16, 3, &s_paintPlate);
     wall_ball(f, 114, 57, o, 15, 7, 14, &s_paintPlate);
-    wall_bar(f, 114, 62, o, 114, 68, o, 4, 3.4f, 3, &s_paintSteel);
-    wall_bar(f, 114, 66, o, 114, 112, o, 2.2f, 2.0f, 3, &s_paintSteel);
+    wall_bar(f, 114, 62, o, 114, 68, o, 4, 3.4f, 3, &s_paintPlate);
+    wall_bar(f, 114, 66, o, 114, 112, o, 2.2f, 2.0f, 3, &s_paintPlate);
     for (int i = 0; i < 11; ++i)
         wall_ball(f, 92.0f + 4.3f * (float)i, 118.0f - 4 * sinf(0.3f * (float)i), o + 5 * sinf(2.1f * (float)i),
                   5.5f, 4, 5, &s_paintBlack);
@@ -702,14 +702,14 @@ static void wall_drum(const DM2_ModernFixture *f)
                0, NULL);
     wall_bar(f, 111, 28, o, 111, 68, o, 3.2f, 3.2f, 3, &s_paintSteel);
     wall_ball(f, 111, 42, o, 9, 7, 9, &s_paintSteel);
-    wall_ball(f, 111, 69, o, 26, 2.4f, 24, &s_paintOak);
-    wall_bar(f, 111, 68.5f, o, 111, 72, o, 26, 25, 4, &s_paintOak);
+    wall_ball(f, 111, 69, o, 31, 2.4f, 25, &s_paintOak);
+    wall_bar(f, 111, 68.5f, o, 111, 72, o, 31, 30, 4, &s_paintOak);
     for (int i = 0; i < 9; ++i) {
         const float y = 74.0f + 4.4f * (float)i;
-        wall_ball(f, 111, y, o, 21, 3.2f, 20, &s_paintBlack);
+        wall_ball(f, 111, y, o, 26, 3.2f, 23, &s_paintBlack);
     }
-    wall_bar(f, 111, 113, o, 111, 117, o, 25, 26, 4, &s_paintOak);
-    wall_ball(f, 111, 113, o, 25, 2, 23, &s_paintOak);
+    wall_bar(f, 111, 113, o, 111, 117, o, 30, 31, 4, &s_paintOak);
+    wall_ball(f, 111, 113, o, 30, 2, 25, &s_paintOak);
 }
 
 /* The skeleton of a miner in the rock, with a pick. */
