@@ -503,10 +503,11 @@ static void run_track02_startup_overlay_regression(void) {
     spec.verifiedAssetMd5 = "f23601102138f87c33025877767ebf76";
     spec.theronTrack02LoaderReceipt = &bad_loader_receipt;
     M11_GameView_Init(&view);
-    expect_true(!M11_GameView_Start(&view, &spec) &&
-                    strcmp(view.lastOutcome,
-                           "TRACK02 CUE LOADER RECEIPT INVALID") == 0,
-                "M11 rejects an invalid scanner Track02 CUE loader receipt before boot");
+    /* The campaign and the console model authenticate the disc themselves;
+     * neither starts from a scanner's receipt, so nothing may be active. */
+    expect_true(!M11_GameView_Start(&view, &spec) && !view.active &&
+                    !view.theronCampaign && !view.theronNativeFrontend,
+                "M11 starts nothing from an invalid scanner Track02 CUE loader receipt");
     M11_GameView_Shutdown(&view);
 
     /* MODE1/2048 CUE media has an authenticated payload path but no raw

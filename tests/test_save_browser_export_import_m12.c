@@ -760,28 +760,16 @@ int main(void) {
                                      (int)sizeof(outPath)) == -1,
           "invalid Theron SRM import rejected before copy");
     check(write_theron_srm_save(badPath),
-          "wrote valid Theron SRM import fixture");
+          "wrote Firestaff-only Theron SRM envelope fixture");
+    /* The body is Firestaff's own readiness envelope, not a file that any
+     * original wrote. The program left it behind in September 2026 (DONE-theron.md,
+     * production M12), so only its rejection is checked. */
     check(M12_SaveBrowser_ImportFile(dataDir, badPath, outPath,
-                                     (int)sizeof(outPath)) == 0,
-          "valid Theron SRM import accepted");
-    check(strstr(outPath, "/data/slot2.srm") != NULL,
-          "Theron SRM import reports data-dir destination");
-    check(M12_SaveBrowser_Scan(&state, dataDir) >= 1,
-          "scan runs after Theron SRM import");
-    {
-        const M12_SaveBrowserEntry* importedTheronSrm =
-            find_entry(&state, "slot2.srm");
-        check(importedTheronSrm != NULL,
-              "imported Theron SRM entry present");
-        if (importedTheronSrm) {
-            check(importedTheronSrm->valid == 1,
-                  "imported Theron SRM entry is loadable");
-            check(strcmp(importedTheronSrm->gameId, "theron") == 0,
-                  "imported Theron SRM entry is classified as Theron");
-        }
-    }
-    check(unlink(outPath) == 0,
-          "removed imported Theron SRM before manifest scan");
+                                     (int)sizeof(outPath)) == -1,
+          "Firestaff-only Theron SRM envelope rejected before copy");
+    check(M12_SaveBrowser_Scan(&state, dataDir) >= 0 &&
+              find_entry(&state, "slot2.srm") == NULL,
+          "rejected Theron SRM envelope leaves no entry");
     check(M12_SaveBrowser_ExportSelected(NULL, backupDir, outPath, (int)sizeof(outPath)) == -1,
           "NULL export state rejected");
 
@@ -1033,11 +1021,10 @@ int main(void) {
         if (nestedSuppress) {
             check(strcmp(nestedSuppress->gameId, "dm2") == 0,
                   "sibling DM2 SUPPRESS SKSave keeps game id");
-            check(nestedSuppress->valid == 1 &&
-                      nestedSuppress->mapLevel == 8,
-                  "sibling DM2 SUPPRESS SKSave is loadable with saved level");
-            check(strstr(nestedSuppress->champions, "TORHAM") != NULL,
-                  "sibling DM2 SUPPRESS SKSave exposes champion name");
+            /* dm2_v1_session_load_slot never takes a D2RS body: it is a
+             * decoder fixture, not an original SKSave stream. */
+            check(nestedSuppress->valid == 0,
+                  "Firestaff-only D2RS body is listed but not loadable");
             check(strstr(nestedSuppress->fullPath,
                          "/saves/dm2/SKSave08.dat") != NULL,
                   "sibling DM2 SUPPRESS SKSave records actual save-root path");
