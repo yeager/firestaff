@@ -18,6 +18,7 @@
 - On the Amiga, CSB now describes weapons and torches when you hold them to the eye. The panel was empty. CSB Modern's HUD there also has the same brightness as in Original.
 - In CSB Modern, the inventory stays visible with a chest or a scroll in the action hand. The dungeon covered it before. Disabled arrows on the Atari ST are now dimmed instead of dotted.
 - In CSB Modern on 16:10 and wider screens, the dungeon has the same size and position in the HUD's opening as in Original. It was too large and off centre.
+- The Vi altar in DM1 and CSB Modern has its two contacts on the side walls again, and the lightning that brings a champion back jumps between them.
 - On wide screens in DM1 Modern, creatures in the side views have their full size and stand on the floor. They were too small and sank into it. Creatures and things right beside the party show as well.
 - On 32:9 screens in DM1 and CSB Modern, the walls beside the party go on to the edge of the picture. Dark slabs of stone could cover the sides before. In DM1, the corners are no longer empty at the edge of a map.
 - In DM1 Modern, a large monster close to the party costs less graphics time. Only the parts of it that show are drawn in full.

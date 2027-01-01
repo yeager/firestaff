@@ -14947,7 +14947,7 @@ the scores and gaps.
 ## Rebirth effects and effects behind a free slot
 
 DM1 draws C100 and C101 in the altar ahead, from item 696 and the scales of
-F0115, in Original and Modern. PC 3.4 only: the other editions still skip them.
+F0115, in Original and Modern.
 Lists of projectiles and explosions reuse free slots. Several loops stopped at
 the number of live records, so an effect in a later slot vanished when an
 earlier one ended. They now look at every slot.
@@ -15104,3 +15104,13 @@ white dashes. Looked at from the side in 51 captures of 28 kinds of ornament,
 ahead in 54, and in a few each on Atari ST 1.2, Amiga 2.0 and at 32:9.
 Original and the CPU renderer are unchanged.
 See [fittings on side walls](docs/dm1/modern_carved_stone.md#fittings-on-side-walls-and-further-ahead).
+
+## Contacts and lightning of the Vi altar in Modern
+
+Modern showed two upright torches in the altar, where the original has a
+contact on each side wall, and the lightning of a rebirth was a star in the
+middle. DM1 and CSB Modern now have bronze arms with hot contacts, and the
+lightning jumps from one to the other, as in graphic 464. Looked at one and two
+squares ahead and beside the party at 32:9 on PC 3.4, one square ahead on Atari
+ST 1.2, Amiga 2.0 and 3.6, and one square ahead on FM Towns CSB, also in the dark.
+The two steps of a rebirth show in all of these DM1 editions, not only PC 3.4.

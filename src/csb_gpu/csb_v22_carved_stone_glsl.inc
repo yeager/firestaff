@@ -124,7 +124,7 @@
 "float ring=0.5+0.5*sin(60.0*uv.x+34.0*bend);"
 "skin.rgb=mix(vec3(0.34,0.22,0.135),vec3(0.60,0.42,0.27),clamp(0.25+0.55*(1.0-ring*ring)+0.9*(fibre-0.5),0.0,1.0));"
 "form=vec4(0.0,0.0,0.62,1.0);open=1.0;n=n0;}"
-"if(part==7){skin.rgb=vec3(0.34,0.42,0.28);form=vec4(0.0,0.0,0.55,1.0);open=1.0;n=n0;}"
+"if(part==7){skin.rgb=vec3(0.40,0.45,0.27);form=vec4(0.0,0.0,0.36,1.0);open=1.0;n=n0;}"
 "vec3 base=pow(skin.rgb,vec3(2.2))*(kind==3&&part<0?0.80:1.0);"
 "if(part>=0){base*=room.base;open*=room.open;}"
 /* A step is dark where it meets the next one and worn bright at its nose. */
@@ -170,7 +170,7 @@
 "lit+=base*torch_colors[i]*(torch_lights[i].w*visible*(1.0-smoothstep(0.81,2.25,d2))/max(d2,0.04)*"
 "(max(dot(n,ray),0.0)*mix(0.55,1.0,open)+0.10*open)/pi);}}"
 "if(part>=0)lit+=base*room.fire;"
-"if(part==6)lit=mix(vec3(0.62,0.36,0.07),vec3(0.50,0.11,0.01),smoothstep(0.25,0.95,room.row));"
+"if(part==6)lit=mix(vec3(0.42,0.07,0.008),vec3(0.80,0.47,0.12),smoothstep(0.30,0.95,0.25*room.row-room.n.z*0.85));"
 "lit=mix(stone_dark,lit,stone_far(far))*(1.0-smoothstep(3.6,5.2,far));"
 "lit+=torch_inscatter(scene_eye,stone_pos,length(scene_eye-stone_pos),shaft);"
 "if(actor_contact_strength>0.0&&actor_contact_count>0&&abs(stone_pos.y)<0.015&&face.y>0.85){float shade=0.0;"

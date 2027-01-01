@@ -114,6 +114,10 @@ static const char spell_source[] =
     "vec2 streak(vec2 p,float a,float seed){float c=cos(a),s=sin(a);vec2 q=vec2(c*p.x+s*p.y,c*p.y-s*p.x);"
     "float bend=(noise(vec3(q.x*9.0,seed,seed*3.1))-0.5)*0.30+(noise(vec3(q.x*27.0,seed+5.0,seed))-0.5)*0.12;"
     "return vec2(abs(q.y-bend*smoothstep(0.0,0.16,q.x)),q.x);}\n"
+    /* The height of a strand between the contacts of the Vi altar, which lie at
+     * 0.8 of the rim. The same as arc_height of dm1_modern_effects.c. */
+    "float arc(float x,float seed){float u=x/0.8;return sqrt(max(1.0-u*u,0.0))*((noise(vec3(x*3.2+9.0,seed,1.0))-0.5)*0.42"
+    "+(noise(vec3(x*9.0+9.0,seed,4.0))-0.5)*0.28+(noise(vec3(x*27.0+9.0,seed,7.0))-0.5)*0.12);}\n"
     "void main(){float t=seconds,attack=min(power,1.0),around=max(power-1.0,0.0);vec2 p=(local-vec2(0.0,0.5))*2.0;float r=length(p);vec2 way=p/max(r,0.001);"
     "vec3 light=vec3(0.0);float cover=0.0;\n"
     " if(kind==4){"
@@ -128,6 +132,18 @@ static const char spell_source[] =
     "for(int i=0;i<16;i++){float run=t*(0.9+hash(ivec3(i,1,6)))+hash(ivec3(i,2,6)),life=fract(run);int turn=int(floor(run));"
     "float a=6.2832*hash(ivec3(i,turn,7));vec2 q=p-vec2(cos(a),sin(a))*(0.25+0.65*life)-vec2(0.0,0.14*life);"
     "light+=vec3(1.0,0.42,0.07)*2.4*(1.0-life)*exp(-dot(q,q)/(0.00035*(1.0-0.93*around)));}\n"
+    " }else if(kind==5&&power>0.5){"
+    /* The lightning of a rebirth: strands from contact to contact. */
+    "int beat=int(floor(t*13.0));float flash=0.65+0.35*hash(ivec3(beat,3,9)),on=1.0-smoothstep(0.78,0.81,abs(p.x));"
+    "for(int i=0;i<3;i++){float off=abs(p.y-arc(p.x,hash(ivec3(i,beat,11))*50.0)),share=on*(i>0?0.38:1.0),wide=i>0?0.013:0.021;"
+    "light+=share*(vec3(0.95,0.95,0.80)*3.4*exp(-off*off/(wide*wide))+tint*1.1*exp(-off/0.06));}"
+    "for(int i=0;i<7;i++){float seed=hash(ivec3(i,beat,11))*50.0,a=(0.5+0.8*hash(ivec3(i,beat,4)))*(hash(ivec3(i,beat,6))<0.5?-1.0:1.0);"
+    "vec2 b=vec2(cos(a)*(hash(ivec3(i,beat,7))<0.5?-1.0:1.0),sin(a));float x=0.8*(-0.85+1.7*(float(i)+hash(ivec3(i,beat,12)))/7.0);"
+    "vec2 q=p-vec2(x,arc(x,hash(ivec3(0,beat,11))*50.0));float along=dot(b,q),far=0.10+0.20*hash(ivec3(i,beat,5)),left=along<0.0?0.0:max(1.0-along/far,0.0);"
+    "float off=abs(b.x*q.y-b.y*q.x-(noise(vec3(along*27.0,seed+5.0,seed))-0.5)*0.14*smoothstep(0.0,0.05,along));"
+    "light+=left*(vec3(0.95,0.90,0.60)*2.4*exp(-off*off/0.00012)+tint*0.45*exp(-off/0.045));}"
+    "vec2 end=vec2(abs(p.x)-0.8,p.y);float e=dot(end,end);"
+    "light=light*flash+vec3(1.0,0.9,0.6)*1.5*exp(-e/0.0035)+tint*(0.60*exp(-e/0.045)+0.30*on*exp(-p.y*p.y/0.05));\n"
     " }else if(kind==5){"
     /* Lightning: branches that jump several times a second. */
     "float beat=floor(t*13.0),flash=0.65+0.35*hash(ivec3(int(beat),3,9));"
@@ -159,7 +175,7 @@ static const char spell_source[] =
     "float up=layers(vec3((p+vec2(0.10,0.13))*2.4+vec2(0.15*sin(t*0.5),-t*0.28),t*0.33)),shade=clamp(0.42+2.6*(puff-up),0.06,1.0);"
     "light=cover*tint*vec3(1.0,0.84,0.62)*(0.22+1.15*shade)*(0.65+0.7*fine);"
     "if(kind==9)light+=tint*0.10*cover*pow(fine,2.0);}\n"
-    " float fade=smoothstep(1.0,0.80,r);color=vec4(light*level*fade,cover*fade);}\n";
+    " float fade=smoothstep(1.0,kind==5&&power>0.5?0.88:0.80,r);color=vec4(light*level*fade,cover*fade);}\n";
 
 /* The temporal pass must not carry an old flame along with the wall. */
 static const char motion_line[] =

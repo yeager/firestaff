@@ -151,6 +151,34 @@ int main(int argc,char **argv)
         printf("cut burst: %.2f apart, %d of %d lit\n",apart/(3.0*count),lit,count);
         if(apart/(3.0*count)>3.0 || lit<count/10){fputs("a cut burst changes\n",stderr);bad=1;}
     }
+    /* The lightning of an altar reaches both contacts at the ends of its box
+     * and crosses every column between them, but goes no further. */
+    {
+        const Dm1ModernCage box[2]={{0.0f,0.0f,0.0f,0.0f},{84.0f,66.0f,56.0f,10.0f}};
+        const uint8_t kinds[2]={0,DM1_EFFECT_ARC};
+        int dark=0,past=0;
+        memset(owners,0,sizeof(owners));
+        for(int y=66;y<76;y++)for(int x=84;x<140;x++){
+            uint8_t *c=colors[y*WIDTH+x];
+            owners[y*WIDTH+x]=1;c[0]=c[1]=240;c[2]=20;
+        }
+        memset(canvas,40,sizeof(canvas));
+        dm1_modern_effects_draw(canvas,WIDTH*4*4,4,owners,kinds,1,
+            (const uint8_t (*)[3])colors,112.0f,0,0,1.0f,box,NULL);
+        for(int x=84;x<140;x++){
+            int most=0;
+            for(int y=50*4;y<92*4;y++){
+                const int green=canvas[((size_t)y*WIDTH*4+x*4)*4+1];
+                if(green>most)most=green;
+            }
+            dark+=most<180;
+        }
+        for(int y=50*4;y<92*4;y++)for(int side=0;side<2;side++)
+            past+=canvas[((size_t)y*WIDTH*4+(side?152:72)*4)*4+1]>120;
+        if(dark || past || at(4,84,71)[0]<200 || at(4,139,71)[0]<200){
+            fprintf(stderr,"altar lightning: %d dark columns, %d past the contacts\n",dark,past);bad=1;
+        }
+    }
     memset(owners,0,sizeof(owners));
     draw(4,DM1_EFFECT_FIRE,1.0f);
     for(size_t i=0;i<sizeof(first);i++)if(canvas[i]!=40){fputs("scene changed\n",stderr);return 1;}

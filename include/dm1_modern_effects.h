@@ -7,6 +7,7 @@
 typedef enum {
     DM1_EFFECT_FIRE=1,  /* Fireball and fire explosion. */
     DM1_EFFECT_BOLT,    /* Lightning bolt. */
+    DM1_EFFECT_ARC,     /* Lightning between the contacts of the Vi altar. */
     DM1_EFFECT_MAGIC,   /* Other spells and their explosions. */
     DM1_EFFECT_SPARKS,  /* Spell explosion. The caller draws its sparks. */
     DM1_EFFECT_SLIME,   /* A dense body without light of its own. */

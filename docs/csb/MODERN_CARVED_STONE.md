@@ -104,7 +104,7 @@ F0115.
 `csb_modern_dungeon_capture` can add one to a view: `NAME:LEVEL:X:Y:DIR:PALETTE:s80:1`
 is a fireball one step ahead and `e0:0` is a fire explosion around the party.
 
-A rebirth at the altar is lightning inside the niche (type 100) and then a
+A rebirth at the altar is lightning between its two contacts (type 100) and then a
 burst of fire (type 101). F0115 draws them only in an alcove ahead, on the cell
 that faces the party. Their height follows zones C3006 and C3013, and their
 size follows scales 32 and 24. Until 2026-12-31 the whole view went back to

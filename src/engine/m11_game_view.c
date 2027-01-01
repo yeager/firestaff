@@ -67028,6 +67028,16 @@ static Dm1ModernCage m11_dm1_modern_cage(float across,float z,float center,
     return cage;
 }
 
+/* The line between the two contacts of an altar in the wall ahead, as roomTrace
+ * has them: 0.193 square to each side, 0.415 high and 0.15 square inside. */
+static Dm1ModernCage m11_dm1_modern_arc_box(int forward,int across,float center,
+    float focal,float horizon)
+{
+    const float scale=focal/(forward+0.9625f),middle=horizon+0.2307f*scale;
+    return (Dm1ModernCage){center+(across-0.193f)*scale,middle-0.03f*scale,
+        0.386f*scale,0.06f*scale};
+}
+
 /* The color of the bare wall, floor or ceiling below an effect that still
  * shows here, or -1. */
 static int m11_dm1_modern_effect_under(const M11_GameViewState *state,size_t at,
@@ -76151,8 +76161,14 @@ static int m11_draw_dm1_alcove_rebirth(const M11_GameViewState *state,
             m11_dm1_modern_static_object_pixel(state, x, y);
             frame[(M11_VIEWPORT_Y + y) * stride + M11_VIEWPORT_X + x] = color;
         }
-        if (effect) m11_dm1_modern_effect_end(frame, stride, height,
-            step ? DM1_EFFECT_FIRE : DM1_EFFECT_BOLT);
+        if (effect) {
+            const int number = s_m11_dm1_modern_effects.count + 1;
+            m11_dm1_modern_effect_end(frame, stride, height,
+                step ? DM1_EFFECT_FIRE : DM1_EFFECT_ARC);
+            if (!step && s_m11_dm1_modern_effects.count == number)
+                s_m11_dm1_modern_effects.cages[number] =
+                    m11_dm1_modern_arc_box(forward, side, 112.0f, 290.0f, 37.1f);
+        }
         ++drawn;
     }
     return drawn;
@@ -117730,11 +117746,16 @@ int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
                 const float size=(0.45f+side->back)/face;
                 const float width=slot->width*size*(step?0.75f:1.0f);
                 const float high=slot->height*size*(step?0.75f:1.0f);
-                m11_dm1_modern_side_bitmap(out,step?DM1_EFFECT_FIRE:DM1_EFFECT_BOLT,slot,
+                const int before=out->count;
+                m11_dm1_modern_side_bitmap(out,step?DM1_EFFECT_FIRE:DM1_EFFECT_ARC,slot,
                     (int)(world->gameTick&3u),
                     side->center+(order[n].across-0.25f)*side->focal/face-0.5f*width-side->left,
                     side->horizon+((step?76.0f:70.0f)-side->horizon)*size-0.5f*high,
                     width,high,face,depth,face-0.1f,things);
+                if(!step && out->count>before)
+                    out->cages[out->count]=m11_dm1_modern_arc_box(
+                        (int)lroundf(z-side->back+0.25f),(int)lroundf(order[n].across-0.25f),
+                        side->center-side->left,side->focal,side->horizon);
                 continue;
             }
             if(aspect<0 || aspect>DM1_EXPLOSION_ASPECT_SMOKE)continue;

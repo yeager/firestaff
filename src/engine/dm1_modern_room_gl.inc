@@ -8,7 +8,7 @@
  "const float roomTall=0.7145,roomDeep=0.36,roomFrame=0.028;\n"
  "struct Room{float t;vec3 at,n;int part;float open,base,row;vec3 fire;};\n"
  /* Parts: 0 smooth wall, 1 tread or shelf, 2 riser, 3 timber, 4 sloping roof,
-  * 5 dressed stone, 6 a flame, 7 bronze, -1 plain wall beside the room. */
+  * 5 dressed stone, 6 a hot contact, 7 bronze, -1 plain wall beside the room. */
  /* Distance outside the opening, negative inside. */
  "float roomEdge(int kind,vec2 p){p.x=abs(p.x-0.5);\n"
  " if(kind>=4)return p.x-0.44;\n"
@@ -28,7 +28,7 @@
  "void roomBall(inout Room r,vec3 o,vec3 d,vec3 middle,vec3 size,int part){vec3 p=(o-middle)/size,q=d/size;\n"
  " float a=dot(q,q),b=dot(p,q),c=dot(p,p)-1.0,root=b*b-a*c;if(root<0.0)return;float t=(-b-sqrt(root))/a;if(t<0.0||t>=r.t)return;\n"
  " r.t=t;r.part=part;vec3 at=p+q*t;r.n=normalize(at/(size*vec3(1,roomTall,1)));r.row=0.5+0.5*at.y;r.open=1.0;}\n"
- /* The Vi altar has a stone tablet with its rune and two small torches. */
+ /* The Vi altar has a stone tablet with its rune. */
  "bool roomTablet(inout Room r,vec2 p){float y=(p.y-0.62)/0.137,x=abs(p.x-0.5),edge=min(min(y,1.0-y)*0.137,mix(0.094,0.122,y)-x);\n"
  " if(edge<0.0)return false;r.t=0.0;r.part=5;r.base=mix(0.62,1.12,smoothstep(0.004,0.012,edge));\n"
  " float wave=0.007*sin((p.x-0.5)*85.0),line=min(abs(p.y-0.704-wave),abs(p.y-0.674-wave));\n"
@@ -51,9 +51,12 @@
  "    vec2 q=vec2(o.x-0.5,(o.y-0.53)*1.15),v=vec2(d.x,d.y*1.15);float a=dot(v,v),b=dot(q,v),c=dot(q,q)-0.262*0.262;\n"
  "    r.t=(-b+sqrt(max(b*b-a*c,0.0)))/max(a,0.000001);p=o+d*r.t;r.part=4;\n"
  "    r.n=-normalize(vec3(p.x-0.5,(p.y-0.53)*1.3225/roomTall,0));}}\n"
- "  if(kind==2)for(int side=-1;side<=1;side+=2){vec3 c=vec3(0.5+0.215*float(side),0.415,0.15);\n"
- "   roomBall(r,o,d,c,vec3(0.010,0.046,0.010),7);roomBall(r,o,d,c+vec3(0,0.068,0),vec3(0.011,0.036,0.011),6);\n"
- "   vec3 away=(o+d*r.t-c-vec3(0,0.09,0))*vec3(1,roomTall,1);r.fire+=vec3(1.0,0.46,0.13)*0.0026/(dot(away,away)+0.004);}\n"
+ /* Two bronze arms reach in from the sides with a hot contact at each end.
+  * The lightning of a rebirth jumps between them. */
+ "  if(kind==2)for(int side=-1;side<=1;side+=2){vec3 c=vec3(0.5+0.193*float(side),0.415,0.15),arm=vec3(float(side),0,0);\n"
+ "   roomBall(r,o,d,c+0.072*arm,vec3(0.010,0.040,0.028),7);roomBall(r,o,d,c+0.040*arm,vec3(0.040,0.0140,0.0100),7);\n"
+ "   roomBall(r,o,d,c+0.016*arm,vec3(0.006,0.0245,0.0175),7);roomBall(r,o,d,c,vec3(0.0155,0.0217,0.0155),6);\n"
+ "   vec3 away=(o+d*r.t-c)*vec3(1,roomTall,1);r.fire+=vec3(1.0,0.46,0.13)*0.0026/(dot(away,away)+0.004);}\n"
  "  r.at=o+d*r.t;if(r.part>5){return r;}\n"
  "  float near=-roomEdge(kind,r.at.xy),back=roomDeep-r.at.z;\n"
  "  float corner=abs(r.n.z)>0.5?near:min(back,r.part==1?0.281-abs(r.at.x-0.5):min(r.at.y-0.262,1.0));\n"

@@ -182,7 +182,20 @@ typedef struct {
     float burst,seconds,tint[3];      /* tint is linear. */
     float spark[SPARKS][3],flash;     /* Place and strength. */
     float branch[BRANCHES][4];        /* Cosine, sine, reach and seed. */
+    float root[BRANCHES][2];          /* Where a twig leaves the arc. */
 } Volume;
+
+/* The contacts of the altar lie at this share of the radius. */
+static const float ARC_END=0.8f;
+
+/* The height of a strand between the contacts. */
+static float arc_height(float x,float seed)
+{
+    const float u=x/ARC_END,free=1.0f-u*u;
+    if(free<=0.0f)return 0.0f;
+    return sqrtf(free)*((noise(x*3.2f+9.0f,seed,1.0f)-0.5f)*0.42f+
+        (noise(x*9.0f+9.0f,seed,4.0f)-0.5f)*0.28f+(noise(x*27.0f+9.0f,seed,7.0f)-0.5f)*0.12f);
+}
 
 static void volume_prepare(Volume *v,int kind,int burst,int around,const float tint[3],float seconds)
 {
@@ -201,10 +214,22 @@ static void volume_prepare(Volume *v,int kind,int burst,int around,const float t
         v->spark[i][1]=sinf(a)*way+(fire?0.14f*life:0.0f);
         v->spark[i][2]=fire?2.4f*(1.0f-life):2.8f*sinf(3.1416f*life);
     }
-    if(kind!=DM1_EFFECT_BOLT)return;
+    if(kind!=DM1_EFFECT_BOLT && kind!=DM1_EFFECT_ARC)return;
     /* The branches jump several times a second. */
     const int beat=(int)floorf(seconds*13.0f);
     v->flash=0.65f+0.35f*hash(beat,3,9);
+    if(kind==DM1_EFFECT_ARC){
+        /* Twigs leave the strongest strand to either side. */
+        for(int i=0;i<BRANCHES;i++){
+            const float a=(0.5f+0.8f*hash(i,beat,4))*(hash(i,beat,6)<0.5f?-1.0f:1.0f);
+            v->branch[i][0]=cosf(a)*(hash(i,beat,7)<0.5f?-1.0f:1.0f);v->branch[i][1]=sinf(a);
+            v->branch[i][2]=0.10f+0.20f*hash(i,beat,5);
+            v->branch[i][3]=hash(i,beat,11)*50.0f;
+            v->root[i][0]=ARC_END*(-0.85f+1.7f*(i+hash(i,beat,12))/BRANCHES);
+            v->root[i][1]=arc_height(v->root[i][0],v->branch[0][3]);
+        }
+        return;
+    }
     for(int i=0;i<BRANCHES;i++){
         const float a=6.2832f*(i+0.8f*hash(i,beat,4))/BRANCHES;
         v->branch[i][0]=cosf(a);v->branch[i][1]=sinf(a);
@@ -256,6 +281,35 @@ static float volume_light(const Volume *v,float x,float y,float light[3])
         light[0]=light[0]*v->flash+0.8f*heart+v->tint[0]*around;
         light[1]=light[1]*v->flash+0.9f*heart+v->tint[1]*around;
         light[2]=light[2]*v->flash+heart+v->tint[2]*around;
+    }else if(v->kind==DM1_EFFECT_ARC){
+        const float on=1.0f-ramp(ARC_END-0.02f,ARC_END+0.01f,fabsf(x));
+        for(int i=0;i<3 && on>0.0f;i++){
+            const float off=fabsf(y-arc_height(x,v->branch[i][3])),share=on*(i?0.38f:1.0f);
+            const float wide=i?0.012f:0.018f,white=3.4f*share*expf(-off*off/(wide*wide));
+            const float halo=0.55f*share*expf(-off/0.06f);
+            light[0]+=0.95f*white+v->tint[0]*halo;
+            light[1]+=0.95f*white+v->tint[1]*halo;
+            light[2]+=0.80f*white+v->tint[2]*halo;
+        }
+        for(int i=0;i<BRANCHES;i++){
+            const float *b=v->branch[i],dx=x-v->root[i][0],dy=y-v->root[i][1];
+            const float along=b[0]*dx+b[1]*dy;
+            if(along<0.0f || along>b[2])continue;
+            const float bend=(noise(along*27.0f,b[3]+5.0f,b[3])-0.5f)*0.14f;
+            const float off=fabsf(b[0]*dy-b[1]*dx-bend*ramp(0.0f,0.05f,along));
+            const float left=1.0f-along/b[2],white=2.4f*left*expf(-off*off/0.00017f);
+            const float halo=0.45f*left*expf(-off/0.045f);
+            light[0]+=0.95f*white+v->tint[0]*halo;
+            light[1]+=0.90f*white+v->tint[1]*halo;
+            light[2]+=0.60f*white+v->tint[2]*halo;
+        }
+        /* Both contacts glow, and so does the air between them. */
+        const float ex=fabsf(x)-ARC_END,end=ex*ex+y*y;
+        const float flare=1.5f*expf(-end/0.0035f),around=0.30f*expf(-end/0.045f)+
+            0.16f*on*expf(-y*y/0.05f);
+        light[0]=light[0]*v->flash+flare+v->tint[0]*around;
+        light[1]=light[1]*v->flash+0.9f*flare+v->tint[1]*around;
+        light[2]=light[2]*v->flash+0.6f*flare+v->tint[2]*around;
     }else if(v->kind==DM1_EFFECT_MAGIC){
         /* A bright heart with wisps. */
         const float curl=layers(x*3.2f+sinf(t*0.9f),y*3.2f+cosf(t*0.8f),t*1.3f);
@@ -306,7 +360,7 @@ static float volume_light(const Volume *v,float x,float y,float light[3])
             light[2]+=g*(fire?0.07f:0.45f*v->tint[2]+0.55f);
         }
     }
-    const float fade=v->around?1.0f:1.0f-ramp(0.70f,1.0f,r);
+    const float fade=v->around?1.0f:1.0f-ramp(v->kind==DM1_EFFECT_ARC?0.88f:0.70f,1.0f,r);
     for(int c=0;c<3;c++)light[c]*=fade;
     return cover*fade;
 }
@@ -364,9 +418,11 @@ static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owne
     const float size=(float)(wide<high?wide:high);
     /* On the party's own square the bitmap covers the view (F0115). */
     const int around=!cage && fills_view(e);
-    const int burst=kind!=DM1_EFFECT_BOLT && kind!=DM1_EFFECT_MAGIC &&
+    const int bolt=kind==DM1_EFFECT_BOLT || kind==DM1_EFFECT_ARC;
+    const int burst=!bolt && kind!=DM1_EFFECT_MAGIC &&
         kind!=DM1_EFFECT_SLIME && size>24.0f;
-    const float radius=around?138.0f:kind==DM1_EFFECT_BOLT?(1.55f*high>0.36f*wide?1.55f*high:0.36f*wide):
+    const float radius=around?138.0f:kind==DM1_EFFECT_ARC?0.5f*wide/ARC_END:
+        kind==DM1_EFFECT_BOLT?(1.55f*high>0.36f*wide?1.55f*high:0.36f*wide):
         kind==DM1_EFFECT_SMOKE || kind==DM1_EFFECT_POISON?0.66f*high:
         burst?0.72f*high:kind==DM1_EFFECT_MAGIC?1.3f*size:0.95f*size;
     /* A bitmap that the page cuts off keeps its middle. The bitmap of a burst
@@ -376,7 +432,7 @@ static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owne
     if(around)midX=middle;
     else if(burst && e->left==0 && e->right<WIDTH-1 && midX>e->right-half)midX=e->right-half;
     if(!around && burst && e->right==WIDTH-1 && e->left>0 && midX<e->left+half)midX=e->left+half;
-    float most=0.0f,sigma=radius/(kind==DM1_EFFECT_BOLT?4.0f:7.0f);
+    float most=0.0f,sigma=radius/(bolt?4.0f:7.0f);
     sigma=sigma<1.0f?1.0f:sigma>15.0f?15.0f:sigma;
     for(int i=0;i<CELLS;i++)shown[i]=around || owners[i]==number;
     if(!around && !cage)blur(shown,WIDTH,HEIGHT,sigma);
@@ -392,7 +448,7 @@ static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owne
     volume_prepare(&volume,kind,burst,around,tint,seconds);
     /* Large flames are soft enough for fewer samples. */
     int fine=around && kind!=DM1_EFFECT_FIRE?1:radius>44.0f?2:radius>24.0f?3:FINE;
-    if(kind==DM1_EFFECT_BOLT)fine=radius>44.0f?3:FINE;
+    if(bolt)fine=radius>44.0f?3:FINE;
     if(fine>scale)fine=scale;
     int left=(int)floorf(midX-radius),right=(int)ceilf(midX+radius)+1;
     int top=(int)floorf(midY-radius),bottom=(int)ceilf(midY+radius)+1;
@@ -433,7 +489,7 @@ static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owne
                 float *t=texture[k][i],light[3];
                 t[0]=t[1]=t[2]=t[3]=0.0f;
                 const float there=cage?sample(shown,sx,sy):
-                    ramp(0.02f,kind==DM1_EFFECT_BOLT?0.12f:0.22f,sample(shown,sx,sy)/most);
+                    ramp(0.02f,bolt?0.12f:0.22f,sample(shown,sx,sy)/most);
                 if(there<=0.0f)continue;
                 t[3]=there*(cage?
                     cage_light((sx+0.5f-cage->left)/cage->width,(sy+0.5f-cage->top)/cage->height,

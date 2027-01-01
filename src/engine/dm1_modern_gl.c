@@ -771,7 +771,7 @@ static const char fragment_shader[]=
  "   vec4 fibre=textureGrad(stoneMaps,vec3(fine,6.0),place.gx*3.8,place.gy*3.8);float ring=0.5+0.5*sin(60.0*place.uv.x+34.0*bend);\n"
  "   stoneSkin.rgb=mix(vec3(0.34,0.22,0.135),vec3(0.60,0.42,0.27),clamp(0.25+0.55*(1.0-ring*ring)+0.9*(fibre.a-0.5),0.0,1.0));\n"
  "   stoneForm=vec4(0.0,0.0,0.62,1.0);}\n"
- "  if(roomPart==7){stoneSkin.rgb=vec3(0.34,0.42,0.28);stoneForm=vec4(0.0,0.0,0.55,1.0);}\n"
+ "  if(roomPart==7){stoneSkin.rgb=vec3(0.40,0.45,0.27);stoneForm=vec4(0.0,0.0,0.36,1.0);}\n"
  /* Close surfaces add the plain rock at a finer scale. One level is enough
   * for this grain and avoids two anisotropic lookups on most of the view. */
  "  float close=1.0-smoothstep(1.4,3.4,place.far);\n"
@@ -1336,7 +1336,7 @@ static const char fragment_shader[]=
  "   shaded+=vec3(1.0,0.68,0.40)*fixtureWet*level*pow(1.0-clamp(eye.y,0.0,1.0),3.0)*(0.012+0.05*smoothstep(0.0,0.16,swell));}\n"
  "  shaded+=vec3(0.55,0.030,0.012)*fixtureGlow;\n"
  "  if(roomPart>=0)shaded+=base*roomHit.fire;\n"
- "  if(roomPart==6)shaded=mix(vec3(0.62,0.36,0.07),vec3(0.50,0.11,0.01),smoothstep(0.25,0.95,roomHit.row));\n"
+ "  if(roomPart==6)shaded=mix(vec3(0.42,0.07,0.008),vec3(0.80,0.47,0.12),smoothstep(0.30,0.95,0.25*roomHit.row-roomHit.n.z*0.85));\n"
  "  shaded*=roomScale;}\n"
  /* A door leaf in a side band takes the same light. Its tint is dark. */
  " else if(stoneMapsReady==2&&sourceMaterial==2.0){\n"

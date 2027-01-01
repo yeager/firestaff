@@ -2846,7 +2846,10 @@ static int viewport_spell_volume(CSB_V22_GLViewportState *state, int kind,
     volume->foot[0] = x;
     volume->foot[1] = y - 0.5f * size;
     volume->foot[2] = z;
-    if (kind <= CSB_V22_VOLUME_SPARKS)
+    /* The lightning in an altar lies close to the stone around it. */
+    if (kind == CSB_V22_VOLUME_BOLT && burst)
+        volume->light = 0.16f * (0.8f + 0.2f * sinf(volume->seconds * 23.0f));
+    else if (kind <= CSB_V22_VOLUME_SPARKS)
         volume->light = (kind == CSB_V22_VOLUME_FIRE ? 1.5f : 0.6f) *
             (burst ? 1.5f : 1.0f) *
             (0.93f + 0.07f * sinf(volume->seconds * 23.0f));
@@ -7231,14 +7234,15 @@ static int draw_wide_once(
             /* DUNVIEW.C F0115: item 696 centers step 1, the lightning, at
              * C3006 (112,70) and step 2, the fire, at C3013 (112,76) with
              * scales 32 and 24. The D1C wall is 160 x 111 pixels from row 9.
-             * Fire breaks out of the alcove. The lightning stays inside. */
+             * Fire breaks out of the alcove. The lightning runs between
+             * the two contacts of roomTrace. Burst 1 asks for that. */
             const int step = state->rebirths[i].step;
             (void)viewport_spell_volume(state,
                 step ? CSB_V22_VOLUME_FIRE : CSB_V22_VOLUME_BOLT, NULL,
-                state->rebirths[i].handle, step, state->rebirths[i].x,
-                step ? 0.40f : 0.45f,
-                state->rebirths[i].plane + (step ? 0.05f : -0.06f),
-                step ? 0.75f : 0.55f, runtime);
+                state->rebirths[i].handle, 1, state->rebirths[i].x,
+                step ? 0.40f : 0.415f,
+                state->rebirths[i].plane + (step ? 0.05f : -0.15f),
+                step ? 0.75f : 0.4825f, runtime);
         }
         if (count < 0 ||
             !csb_v22_gl_renderer_set_source_specular_light(&state->renderer,
