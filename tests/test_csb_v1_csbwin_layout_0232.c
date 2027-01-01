@@ -1572,8 +1572,9 @@ static void check_wall_projection_blit(
         &source, projection, 1, destination, 224, 136, 224));
     CHECK(destination[(size_t)projection->y1 * 224u + projection->x1] ==
           source_pixels[(size_t)projection->source_y * 48u +
-                        projection->source_x +
-                        (projection->x2 - projection->x1)]);
+                        /* F0105 flips the whole bitmap, not the part. */
+                        projection->source_stride * 2u - 1u -
+                        projection->source_x]);
     /* F0118/F0121/F0124 center stone walls use F0765 without a
      * transparency key. The side-wall copy above still preserves the
      * destination at color 10. */

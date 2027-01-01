@@ -10243,7 +10243,11 @@ static int csb_v1_runtime_f0198_square_blocks_smell(
     memset(&sight, 0, sizeof(sight));
     sight.elementType = type;
     sight.fakeWallOpen = (*square & 0x04) != 0;
-    sight.fakeWallImaginary = (*square & 0x01) != 0;
+    /* GROUP.C F0198: only MEDIA720 smells through an imaginary fake wall.
+     * MEDIA020 (Atari ST, F20) tests MASK0x0004_FAKEWALL_OPEN alone. */
+    sight.fakeWallImaginary = (*square & 0x01) != 0 &&
+        csb_v1_runtime_variant_uses_media720_attack_ticks(
+            context->profile->variant_id);
     return F0817e_DM1_GROUP_IsSmellPartyBlocked_Compat(&sight);
 }
 
@@ -26440,6 +26444,26 @@ int csb_v1_runtime_add_action_defense_pc34(
     defense = dm1_v1_graphic560_action_defense_get_pc34(action_index);
     champion = &profile->party_state.Champions[champion_index];
     champion->ActionDefense = (uint16_t)(champion->ActionDefense + defense);
+    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+    return 1;
+}
+
+/* MENU.C F0391:832-840 for a champion who died with the menu open: F0407
+ * returns at its health check, so no C11 follows that would take the
+ * modifier away again. */
+int csb_v1_runtime_refuse_dead_champion_action_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int action_index)
+{
+    CSB_V1_Champion *champion;
+    if (!profile || !profile->party_state_valid || champion_index < 0 ||
+        champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        action_index < 0 || action_index >= 44) return 0;
+    champion = &profile->party_state.Champions[champion_index];
+    if (champion->CurrentHealth > 0) return 0;
+    champion->ActionDefense = (uint16_t)(champion->ActionDefense +
+        dm1_v1_graphic560_action_defense_get_pc34(action_index));
+    champion->ActionIndex = (uint8_t)action_index;
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
     return 1;
 }

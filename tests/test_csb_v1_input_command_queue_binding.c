@@ -1244,10 +1244,11 @@ static void test_pit_fall_uses_shared_random_stream(void)
               &profile, &queue, 0, 0, 0, &result) == 1 &&
           result.pit_fall_applied && result.pit_fall_damaged_champion_count == 1,
           "seeded pit damages only the non-candidate champion");
-    /* Seed 0x12345678 advances five times: candidate attack, active
-     * attack (17 + 3), leg and foot defense, then wound threshold.
-     * The threshold is 45, above the scaled attack of 40. */
-    CHECK(profile.csbwin_random_seed == UINT32_C(0x6538a3d7) &&
+    /* Seed 0x12345678 advances six times: the step itself (F0267 calls
+     * F0266, which calls F0228), candidate attack, active attack (17 + 3),
+     * leg and foot defense, then wound threshold. The threshold is 118,
+     * above the scaled attack of 40. */
+    CHECK(profile.csbwin_random_seed == UINT32_C(0xb0e7f6d6) &&
           profile.champion_pending_damage[1] == 40 &&
           profile.champion_pending_wounds[1] == 0,
           "F0324/F0321 publish the source G0349 stream and damage");
@@ -1261,7 +1262,7 @@ static void test_pit_fall_uses_shared_random_stream(void)
     queue_forward_or_fail(&queue, "PC-34 forward key queues victorious pit move");
     CHECK(csb_v1_runtime_process_input_queue(&profile, &queue, 0, 0, 0, &result) == 1 &&
           result.pit_fall_applied && result.pit_fall_damaged_champion_count == 0 &&
-          profile.csbwin_random_seed == UINT32_C(0x9c78ff32),
+          profile.csbwin_random_seed == UINT32_C(0x890bc7d5),
           "F0324 draws for each slot even when F0321 rejects a victorious party");
     CHECK(profile.audio_runtime.totalImmediatePlays == 0,
           "a pit without damaged champions does not request a scream");
@@ -1294,9 +1295,9 @@ static void test_pit_fall_hand_shield(void)
               &profile, &queue, 0, 0, 0, &result) == 1 &&
           result.pit_fall_applied && result.pit_fall_damaged_champion_count == 1,
           "shielded pit applies F0324 damage");
-    /* Two F0312 hand-shield rolls precede F0313 vitality rolls
+    /* F0228 draws for the step first. Two F0312 hand-shield rolls precede F0313 vitality rolls
      * for legs and feet. The candidate still consumes its F0324 roll. */
-    CHECK(profile.csbwin_random_seed == UINT32_C(0x880aa7a9) &&
+    CHECK(profile.csbwin_random_seed == UINT32_C(0xd9c14ec0) &&
           profile.champion_pending_damage[1] == 40 &&
           profile.champion_pending_wounds[1] == 0,
           "F0324 shielded fall consumes source F0312/F0313 RNG in order");

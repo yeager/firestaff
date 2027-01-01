@@ -69469,11 +69469,9 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
         m11_set_status(state, "THROW",
                        throwSide ? "THROWN RIGHT" : "THROWN LEFT");
-        /* ReDMCSB CLIKVIEW.C F0375 lines 243-285: accepted leader-hand
-         * throws consume the waiting input frame after F0329/F0328 creates
-         * the projectile.  Keep CSB runtime throws on the same C080 boundary
-         * without routing through DM1 GameWorld projectile storage. */
-        (void)m11_apply_tick(state, CMD_NONE, "THROW");
+        /* CLIKVIEW.C F0375:243-285 only creates the projectile. Time
+         * passes in GAMELOOP.C:150-155, so the four ticks of G0311 that
+         * F0328 sets last until the fourth game tick after the throw. */
         m11_set_status(state, "THROW",
                        throwSide ? "THROWN RIGHT" : "THROWN LEFT");
         m11_refresh_hash(state);
@@ -86065,7 +86063,8 @@ int M11_GameView_GetActingActionIndices(const M11_GameViewState* state,
         idx = csb_profile->runtime.acting_champion_ordinal - 1;
         if (!csb_profile->runtime.party_state_valid || idx < 0 || idx >= 4 ||
             idx >= csb_profile->runtime.party_state.ChampionCount ||
-            !csb_profile->runtime.party_state.Champions[idx].CurrentHealth ||
+            /* Before MEDIA485, CHAMPION.C F0319 leaves the menu of a champion
+             * who dies open until the next click on it. */
             state->dm1ActingActionListOwnerOrdinal != (unsigned int)(idx + 1) ||
             state->dm1ActingActionCount < 1 || state->dm1ActingActionCount > 3) return 0;
         memcpy(outIndices, state->dm1ActingActionList.actionIndices, 3);
@@ -92537,6 +92536,21 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
         return 0;
     }
     champ = &state->world.party.champions[championIndex];
+    if (champ->present && champ->hp.current == 0 &&
+        m11_csb_is_atari_st_action_owner(state)) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        /* MENU.C F0391:831-842 has no health check of its own: a click in the
+         * menu a dead champion left open adds the G0495 defense, F0407 then
+         * refuses the action, and ActionIndex and F0388 still follow. */
+        if (M11_GameView_GetActingActionIndices(state, actions)) {
+            chosen = actions[actionListIndex];
+            if (chosen == 0xFF) return 0;
+            (void)csb_v1_runtime_refuse_dead_champion_action_pc34(
+                &profile->runtime, championIndex, chosen);
+        }
+        M11_GameView_ClearActingChampion(state);
+        return 0;
+    }
     if (!champ->present || champ->hp.current == 0) {
         return 0;
     }

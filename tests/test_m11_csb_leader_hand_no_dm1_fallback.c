@@ -3125,11 +3125,12 @@ int main(void)
                   "CSB left viewport throw preserves F0329 side-zero cell");
             check(state.world.projectiles.count == 0,
                   "CSB leader-hand throw does not allocate DM1 projectiles");
-            /* The accepted click consumes one source tick after F0328. */
-            check(state.world.projectileDisabledMovementTicks == 3 &&
+            /* CLIKVIEW.C F0375 passes no time itself: G0311 is still four
+             * when GAMELOOP.C:150-155 ends the tick of the throw. */
+            check(state.world.projectileDisabledMovementTicks == 4 &&
                       state.world.lastProjectileDisabledMovementDirection ==
                           profile.runtime.party_dir,
-                  "CSB F0329/F0328 leader throw publishes and ages the source movement gate");
+                  "CSB F0329/F0328 leader throw publishes the source movement gate");
 
             projectile_count_before_m11 = profile.runtime.projectiles.count;
             check(M11_GameView_SetV1LeaderHandObject(&state, chest),

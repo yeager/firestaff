@@ -403,6 +403,13 @@ beside them.
 - A group killed by its fall through an opening pit leaves no events on its old
   square (MOVESENS.C F0267:654). On the Atari ST the smoke falls after it
   (TIMELINE.C F0249); on the later editions explosions stay above a pit.
+- After throwing something from the hand, the party must wait the full four
+  ticks before it may step in the direction of the throw (G0311, GAMELOOP.C:150).
+  It could step one tick too early.
+- Atari ST: the action menu of a champion who dies stays open until the next
+  click on it, which still counts as a defense (MENU.C F0391:831, G0495).
+- Atari ST: creatures no longer smell the party through imaginary fake walls
+  (GROUP.C F0198). The later editions let them.
 
 ## CSB creature rules and Atari ST colours after the emulator comparison
 

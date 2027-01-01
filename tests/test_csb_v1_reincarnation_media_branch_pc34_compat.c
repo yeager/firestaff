@@ -14,13 +14,20 @@ static int failures;
 
 static void expected_increments(uint32_t seed, unsigned int out[CSB_V1_STAT_COUNT])
 {
+    /* REVIVE.C:831-835 draws in the DEFS.H order, which starts with Luck.
+     * Firestaff keeps Luck last. */
+    static const int native[CSB_V1_STAT_COUNT] = {
+        CSB_V1_STAT_LUCK, CSB_V1_STAT_STR, CSB_V1_STAT_DEX,
+        CSB_V1_STAT_WIS, CSB_V1_STAT_VIT, CSB_V1_STAT_ANTIMAGIC,
+        CSB_V1_STAT_ANTIFIRE
+    };
     int i;
     memset(out, 0, sizeof(unsigned int) * CSB_V1_STAT_COUNT);
     for (i = 0; i < 12; ++i) {
         uint16_t raw;
         seed = seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
         raw = (uint16_t)(seed >> 8);
-        ++out[raw % CSB_V1_STAT_COUNT];
+        ++out[native[raw % CSB_V1_STAT_COUNT]];
     }
 }
 

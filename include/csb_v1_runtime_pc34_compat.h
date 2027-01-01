@@ -3139,6 +3139,9 @@ int csb_v1_runtime_spawn_champion_projectile(
  * Each operation returns 1 on success and 0 without mutation on failure. */
 int csb_v1_runtime_add_action_defense_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index, int action_index);
+/* F0391 for a champion who died with the menu open (Atari ST). */
+int csb_v1_runtime_refuse_dead_champion_action_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int action_index);
 int csb_v1_runtime_schedule_enable_action_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index, int ticks);
 int csb_v1_runtime_mark_enable_action_slot_pc34(

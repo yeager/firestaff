@@ -1013,6 +1013,18 @@ static void test_csb_f0330_c11_lifecycle(void)
     CHECK(csb_v1_runtime_add_action_defense_pc34(&p, 0, DM1_ACTION_PUNCH) &&
           (int16_t)c->ActionDefense == 10,
           "F0391 adds signed G0495 action defense");
+    CHECK(!csb_v1_runtime_refuse_dead_champion_action_pc34(
+              &p, 0, DM1_ACTION_PUNCH) && (int16_t)c->ActionDefense == 10,
+          "a living champion takes the ordinary F0391 path");
+    c->CurrentHealth = 0;
+    c->ActionIndex = CSB_V1_ACTION_NONE;
+    CHECK(csb_v1_runtime_refuse_dead_champion_action_pc34(
+              &p, 0, DM1_ACTION_PUNCH) && (int16_t)c->ActionDefense == 0 &&
+          c->ActionIndex == DM1_ACTION_PUNCH &&
+          c->EnableActionEventIndex == -1,
+          "F0391 keeps the defense of an action a dead champion is refused");
+    c->CurrentHealth = 100;
+    c->ActionDefense = 10;
     CHECK(csb_v1_runtime_schedule_enable_action_pc34(&p, 0, 4),
           "F0330 creates C11");
     event_index = c->EnableActionEventIndex;
@@ -8248,6 +8260,80 @@ static void test_c37_st21_wander_smells_current_party(void)
               (int)(4u << 10),
           "Atari wander follows the current party without a historical scent");
     }
+}
+
+/* GROUP.C F0198: MEDIA020 tests only FAKEWALL_OPEN, so an imaginary fake
+ * wall stops the smell on Atari ST. MEDIA720 (F31) lets it through: the group
+ * then always sidesteps east, as F0202 refuses the step through the wall. */
+static void test_c37_smell_through_imaginary_fake_wall(
+    CSB_V1_VariantId variant, int smells)
+{
+    int turned_away = 0;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[144];
+    struct DM1_Event_V1 ev;
+
+    for (uint32_t seed = 0; seed < 32; ++seed) {
+    printf("\n-- CSB C37 F0198 imaginary fake wall --\n");
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[4] = 84;
+    dungeon.thing_type_counts[4] = 1;
+    raw[1] = 0xc1u;
+    raw[2] |= 0x10u;
+    test_put_le16(raw, 60, 0u);
+    test_put_le16(raw, 62, 1u);
+    test_put_le16(raw, 64, 1u);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 68, 0xffffu);
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[88] = 2u; /* C02 has smell range 3 and cannot see invisible. */
+    raw[89] = 0xffu;
+    test_put_le16(raw, 90, 40u);
+    test_put_le16(raw, 98, (uint16_t)(1u << 5));
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.variant_id = variant;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = seed * UINT32_C(0x1234567);
+    profile.party_x = 0;
+    profile.party_y = 0;
+    profile.champion_count = 1;
+    profile.dungeon_view_palette_index = 14u;
+    profile.csbwin_character_tail_invisible = 1u;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 0;
+    profile.active_group_state[0].map_y = 2;
+    profile.active_group_state[0].last_move_time = (uint32_t)-127;
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    ev.priority = 234u;
+    ev.b_mapX = 0;
+    ev.b_mapY = 2;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "scent fixture queues C37");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "scent fixture dispatches C37");
+    /* The fake wall is north and the only open side is east. */
+    turned_away += (profile.active_group_state[0].directions & 3) != 1;
+    }
+    CHECK(smells ? turned_away == 0 : turned_away > 0,
+          "an imaginary fake wall stops the smell only before MEDIA720");
 }
 
 static void test_c37_back_facing_party_does_not_trigger_attack(void)
@@ -35163,6 +35249,8 @@ int main(int argc, char **argv)
     test_c37_stale_party_block_enters_attack();
     test_simultaneous_projectile_events_keep_their_order();
     test_c37_st21_wander_smells_current_party();
+    test_c37_smell_through_imaginary_fake_wall(CSB_V1_VARIANT_ST21_EN, 0);
+    test_c37_smell_through_imaginary_fake_wall(CSB_V1_VARIANT_FMTOWNS_EN, 1);
     test_c37_wander_follows_fresh_party_scent();
     test_c37_fmtowns_follows_fresh_party_scent();
     test_c37_back_facing_party_does_not_trigger_attack();
