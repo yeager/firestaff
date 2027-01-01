@@ -40,6 +40,7 @@ Original game files (GRAPHICS.DAT, DUNGEON.DAT, etc.)
 | `tests/` | Test sources |
 | `probes/` | Headless verification probes (Phase A = CI, others = local) |
 | `verification-screens/` | Local, ignored verification output; it may contain copyrighted game imagery and must never be committed |
+| `docs/images/readme/` | The README's Original and Modern comparison pictures. The project owner approved these on 2027-01-01 as the one place for captures with original artwork. Real Firestaff captures only, no Theron's Quest pictures before its [promotion gate](../parity-evidence/theron_v1_runtime_screenshot_promotion_gate.md) allows them |
 | `docs/compare/` | Public comparison documentation only; it must not contain game captures or extracted game assets |
 
 ### Key Files

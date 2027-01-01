@@ -4287,7 +4287,7 @@ profile hashes are unchanged. The build reuses retained runtime archives and
 rebuilds the core, M11 and test translation units. Raw log SHA256:
 `65b6be5303c2791bc3c9eff2b6c19e9088de8e491ff59857ec12264cbe233b27`.
 The [two-key profile](tests/profiles/dm1_pc34_native_first_map_probe.json) and
-[README command](README.md#native-i34e-startup-probe) reproduce this bounded
+[README command](docs/dm1/dm1_pc34_native_probes.md#native-i34e-startup-probe) reproduce this bounded
 scope. Ordinary native startup, full native campaign, custom dungeons,
 capacity 2916 and remaining editions are not established.
 
