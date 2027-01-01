@@ -1,3 +1,19 @@
+## Creatures that fall onto somebody
+
+A creature that falls through a pit is hurt on the square it leaves (F0191),
+before F0267 asks who stands below. Firestaff asked first, so a creature that
+had to wait because the party or another group was there came down unhurt. Only
+the square where the way ends has to be free; squares in the middle of a chain
+of pits, stairs and teleporters are no longer looked at.
+
+What a creature leaves behind when it dies on its way to the party's level lies
+in the corner F0145 gives there: it takes the creature's cells for the number of
+an ACTIVE_GROUP and returns the cells of that one, in use or not. Above the last
+one the Atari ST program reads 0 (seen in every memory image that was checked).
+
+Found by opening pits under creatures in both programs at the same moment.
+Test: `csb_v1_f0249_open_square_group_receipt_pc34_compat`.
+
 ## Pictures of carried items
 
 Hands, backpack, chest and pointer show a rendered picture of each object in

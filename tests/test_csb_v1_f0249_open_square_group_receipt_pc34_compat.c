@@ -263,10 +263,15 @@ static void test_group_returned_by_teleporter_turns(void)
  * one, where F0145 returns the record's byte: the active group number. So three
  * of four dropped pieces lie in cell 2, and only the fourth in a drawn cell.
  * way 1: the C05 leads into a wall, as 9(21,24) and 9(25,3) of the original do.
- * way 2: a pit opens under the worm instead, and it survives the fall. */
+ * way 2: a pit opens under the worm instead, and it survives the fall.
+ * way 3: the same pit, but the party is below. The worm is not active, and F0145
+ * takes its cells (2) for an ACTIVE_GROUP number: a freed one that held 1.
+ * way 4: the map below admits the worm, but the party stands in the way. The
+ * fall hurts it all the same (F0191 comes first), and it waits as C60. */
 static void test_refused_active_group_drops_by_its_number(int way)
 {
-    int seed, i, drops = 0, in_cell = 0, removed = 0;
+    const int want = way == 3 ? 1 : 2;
+    int seed, i, drops = 0, in_cell = 0, removed = 0, hurt = 0, waits = 0;
 
     for (seed = 1; seed <= 24; ++seed) {
         CSB_V1_RuntimeProfile profile;
@@ -303,8 +308,8 @@ static void test_refused_active_group_drops_by_its_number(int way)
         raw[1] = 0xb8u;
         raw[9] = 15u;            /* Map 0 admits worms, */
         raw[11] = way == 1 ? 0x00u : 0x20u;
-        if (way == 2) raw[0] = 0x50u; /* Closed C02. */
-        raw[12] = 2u;            /* map 1 only type 2. */
+        if (way >= 2) raw[0] = 0x50u; /* Closed C02. */
+        raw[12] = way == 4 ? 15u : 2u; /* map 1 only type 2. */
         for (i = 0; i < 10; ++i) put_le16(raw, 76 + 2 * i, i > 1 ? 2 : i);
         put_le16(raw, 100, group);
         put_le16(raw, 102, (unsigned short)(THING_TYPE_TELEPORTER << 10));
@@ -330,28 +335,47 @@ static void test_refused_active_group_drops_by_its_number(int way)
         profile.csbwin_random_seed = (uint32_t)seed * 7919u;
         memset(&event, 0, sizeof(event));
         event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
-        event.type = way == 2 ? DM1_EVENT_PIT : DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
-        event.c_effect = way == 2 ? DM1_EFFECT_SET : 0;
+        event.type = way >= 2 ? DM1_EVENT_PIT : DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        event.c_effect = way >= 2 ? DM1_EFFECT_SET : 0;
         profile.active_group_state[2].valid = 1;
         profile.active_group_state[2].group_thing = group;
         profile.active_group_state[2].cells = 0xffu;
         profile.active_group_state[2].directions = 1u;
         profile.active_group_state[2].target_map_x = 3;
+        if (way >= 3) {
+            memset(&profile.active_group_state[2], 0,
+                   sizeof(profile.active_group_state[2]));
+            profile.freed_active_group_cells[2] = 1u;
+            profile.current_level = 1;
+            profile.party_x = 0;
+            profile.party_y = 0;
+            raw[125] = 2u;
+        }
         (void)csb_v1_runtime_add_timeline_event(&profile, &event);
         (void)csb_v1_runtime_tick_v1(&profile);
         removed += read_le16(raw + 120) == THING_NONE;
+        hurt += read_le16(raw + 126) < 100u;
+        for (i = 0; i < DM1_EVENT_MAX_COUNT; ++i)
+            waits += profile.timeline_queue.events[i].type ==
+                DM1_EVENT_MOVE_GROUP_SILENT;
         thing = raw[11] & 0x10u ? read_le16(raw + 102 +
             (raw[0] & 0x10u ? 2 : 0)) : THING_ENDOFLIST;
         for (i = 0; i < 4 && thing != THING_ENDOFLIST; ++i) {
             ++drops;
-            in_cell += thing >> 14 == 2;
+            in_cell += thing >> 14 == want;
             thing = read_le16(raw + 140 + 4 * (thing & 0x3ffu));
         }
+    }
+    if (way == 4) {
+        CHECK(!removed && hurt >= 20 && waits == 24,
+              "a worm that falls onto the party is hurt and waits");
+        if (hurt < 20 || waits != 24)
+            printf("  %d removed, %d hurt, %d wait\n", removed, hurt, waits);
+        return;
     }
     CHECK(removed == 24, "a map that refuses worms removes the group");
     CHECK(drops >= 24 && in_cell * 10 >= drops * 7,
           "F0188 drops in the cell of the active group number");
-    printf("  way %d: %d removed, %d drops, %d in cell 2\n", way, removed, drops, in_cell);
 }
 
 /* A native C15/C25 pair follows a single open C05. A stale owner
@@ -691,6 +715,8 @@ int main(void)
     test_refused_active_group_drops_by_its_number(0);
     test_refused_active_group_drops_by_its_number(1);
     test_refused_active_group_drops_by_its_number(2);
+    test_refused_active_group_drops_by_its_number(3);
+    test_refused_active_group_drops_by_its_number(4);
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
     CSB_V1_F0175GroupThingReceiptPc34 group_receipt;

@@ -904,6 +904,8 @@ typedef struct {
     uint8_t f0165_last_discarded_group_map; /* F0165 C04 search cursor */
     uint32_t native_level_load_time; /* no C22 event before this */
     uint16_t g0380_group_thing; /* the last F0209 group on the party's map */
+    /* F0184 leaves Cells in an ACTIVE_GROUP that it frees; F0188 can read it. */
+    uint8_t freed_active_group_cells[CSB_V1_RUNTIME_ACTIVE_GROUP_CAP];
     uint16_t f0267_returning_group; /* group a teleporter sends back, + 1 */
     uint32_t f0267_returning_time; /* game time of that move */
     uint16_t f0267_returning_previous; /* thing before it on its square */

@@ -9301,7 +9301,8 @@ static int csb_v1_runtime_apply_group_fall_damage(
     uint16_t group_thing,
     int map_index,
     int map_x,
-    int map_y, int source_level, int source_x, int source_y);
+    int map_y, int source_level, int source_x, int source_y,
+    int drop_level, int drop_x, int drop_y);
 static void csb_v1_runtime_sync_active_group_state_from_record(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
@@ -9449,34 +9450,46 @@ static int csb_v1_runtime_f0267_remove_refused_group(
     int link_level, int link_x, int link_y,
     int target_level, int target_x, int target_y);
 
-static uint8_t csb_v1_runtime_f0188_moving_group_cells(
-    const CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
-    int source_level, int target_level, uint8_t cells);
-
-/* MOVESENS.C F0267 after the chain: also a group that came through a pit or by
- * stairs is removed when F0139 refuses its type on the map where it rests. */
-static int csb_v1_runtime_f0267_refuse_group_after_step(
+/* MOVESENS.C F0267 after the chain of teleporters, pits and stairs: a group is
+ * removed when F0139 refuses its type on the map where it comes to rest, and
+ * waits as C60/C61 when the party or another group stands there. Squares in the
+ * middle of the chain are not looked at. Returns 0 when it may go on. */
+static int csb_v1_runtime_f0267_group_cannot_rest(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
-    uint16_t group_thing, const struct CreatureBehaviorProfile_Compat *creature,
-    uint8_t active_number, /* 0xff: not active */
-    int source_level, int source_x, int source_y,
-    int level, int map_x, int map_y)
+    uint16_t group_thing, int source_level, int source_x, int source_y,
+    int link_level, int link_x, int link_y,
+    int level, int map_x, int map_y, int *out_group_alive,
+    int *out_move_deferred)
 {
     const uint8_t *group;
     int type = -1, size = 0;
 
-    if (level == source_level || !csb_v1_runtime_f0267_group_rests_at(
-            dungeon, creature, level, map_x, map_y)) return 0;
     group = csb_v1_dungeon_get_thing_record(
         dungeon, group_thing, &type, NULL, &size);
     if (!group || type != THING_TYPE_GROUP || size < 16 ||
-        csb_v1_runtime_creature_is_allowed_on_map(dungeon, group[4], level))
-        return 0;
-    return csb_v1_runtime_f0267_remove_refused_group(
-        profile, dungeon, group_thing,
-        active_number != 0xffu ? active_number : group[5],
-        source_level, source_x, source_y,
-        level, map_x, map_y, level, map_x, map_y);
+        !csb_v1_runtime_f0267_group_rests_at(
+            dungeon, CREATURE_GetProfile_Compat(group[4]),
+            level, map_x, map_y)) return 0;
+    if (level != source_level &&
+        !csb_v1_runtime_creature_is_allowed_on_map(dungeon, group[4], level) &&
+        csb_v1_runtime_f0267_remove_refused_group(
+            profile, dungeon, group_thing, group[5],
+            source_level, source_x, source_y,
+            link_level, link_x, link_y, level, map_x, map_y)) {
+        if (out_group_alive) *out_group_alive = 0;
+        return 1;
+    }
+    if (!csb_v1_runtime_group_destination_has_party_or_group(
+            profile, level, map_x, map_y)) return 0;
+    /* F0267:831-843 deletes the group's events (F0181) before F0265 adds C60,
+     * which then takes a freed slot. */
+    if (source_x >= 0)
+        csb_v1_runtime_delete_group_events_at_square(
+            profile, source_level, source_x, source_y);
+    csb_v1_runtime_schedule_move_group_event(
+        profile, group_thing, level, map_x, map_y, 0);
+    if (out_move_deferred) *out_move_deferred = 1;
+    return 1;
 }
 
 static int csb_v1_runtime_apply_group_consequences_at_square_internal(
@@ -9546,7 +9559,6 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         }
         square_type = (raw_square >> 5) & 0x07;
         if (square_type == 2) {
-            uint8_t active_number;
             int target_map_index;
             int target_x = *inout_map_x;
             int target_y = *inout_map_y;
@@ -9571,26 +9583,29 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                     &target_map_index)) {
                 break;
             }
-            if (csb_v1_runtime_group_destination_has_party_or_group(
-                    profile,
-                    target_map_index,
-                    target_x,
-                    target_y)) {
-                /* MOVESENS.C F0267:831-843 deletes the group's events (F0181)
-                 * before F0265 adds C60, which then takes a freed slot. */
-                if (source_x >= 0)
-                    csb_v1_runtime_delete_group_events_at_square(
-                        profile, source_level, source_x, source_y);
-                csb_v1_runtime_schedule_move_group_event(
+            /* F0191 hurts the creatures on the square they came from, before
+             * anybody asks who stands below. Their things drop below. */
+            if (csb_v1_runtime_apply_group_fall_damage(
                     profile,
                     group_thing,
-                    target_map_index,
-                    target_x,
-                    target_y,
-                    0);
-                if (out_move_deferred) *out_move_deferred = 1;
+                    current_map_index,
+                    *inout_map_x,
+                    *inout_map_y, source_level, source_x, source_y,
+                    target_map_index, target_x, target_y) == 2) {
+                /* MOVESENS.C F0267:654-663: F0189 deletes the group on the
+                 * square it came from, so its events there go as well. */
+                if (source_level >= 0)
+                    csb_v1_runtime_delete_group_events_at_square(
+                        profile, source_level, source_x, source_y);
+                if (out_group_alive) *out_group_alive = 0;
                 break;
             }
+            if (csb_v1_runtime_f0267_group_cannot_rest(
+                    profile, dungeon, group_thing,
+                    source_level, source_x, source_y,
+                    current_map_index, *inout_map_x, *inout_map_y,
+                    target_map_index, target_x, target_y,
+                    out_group_alive, out_move_deferred)) break;
             if (!csb_v1_runtime_move_group_thing_to_square_inner(
                     profile, dungeon,
                     group_thing,
@@ -9606,30 +9621,6 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
             *inout_map_x = target_x;
             *inout_map_y = target_y;
             moved_count++;
-            /* F0191's bridge lets go of the ACTIVE_GROUP that F0188 needs. */
-            active_number = csb_v1_runtime_f0188_moving_group_cells(
-                profile, group_thing, source_level, target_map_index, 0xffu);
-            if (csb_v1_runtime_apply_group_fall_damage(
-                    profile,
-                    group_thing,
-                    target_map_index,
-                    target_x,
-                    target_y, source_level, source_x, source_y) == 2) {
-                /* MOVESENS.C F0267:654-663: F0189 deletes the group on the
-                 * square it came from, so its events there go as well. */
-                if (source_level >= 0)
-                    csb_v1_runtime_delete_group_events_at_square(
-                        profile, source_level, source_x, source_y);
-                if (out_group_alive) *out_group_alive = 0;
-                break;
-            }
-            if (csb_v1_runtime_f0267_refuse_group_after_step(
-                    profile, dungeon, group_thing, creature_profile, active_number,
-                    source_level, source_x, source_y,
-                    *inout_map_index, *inout_map_x, *inout_map_y)) {
-                if (out_group_alive) *out_group_alive = 0;
-                break;
-            }
             continue;
         }
         if (square_type == 3) {
@@ -9662,6 +9653,12 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 group_thing);
             cell = (((cell - exit_direction + 1) & 2) >> 1) +
                    exit_direction;
+            if (csb_v1_runtime_f0267_group_cannot_rest(
+                    profile, dungeon, group_thing,
+                    source_level, source_x, source_y,
+                    current_map_index, *inout_map_x, *inout_map_y,
+                    target_map_index, target_x, target_y,
+                    out_group_alive, out_move_deferred)) break;
             group_thing = csb_v1_teleporter_rotation_thing_with_cell_pc34_compat(
                 group_thing, cell);
             if (!csb_v1_runtime_move_group_thing_to_square_inner(
@@ -9695,20 +9692,6 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
             *inout_map_x = target_x;
             *inout_map_y = target_y;
             moved_count++;
-            group_record = csb_v1_runtime_mutable_thing_record(
-                dungeon, group_thing, &thing_type, &thing_size);
-            if (!group_record || thing_type != 4 || thing_size < 16) break;
-            creature_profile = CREATURE_GetProfile_Compat(group_record[4]);
-            if (csb_v1_runtime_f0267_refuse_group_after_step(
-                    profile, dungeon, group_thing, creature_profile,
-                    csb_v1_runtime_f0188_moving_group_cells(
-                        profile, group_thing, source_level,
-                        target_map_index, 0xffu),
-                    source_level, source_x, source_y,
-                    *inout_map_index, *inout_map_x, *inout_map_y)) {
-                if (out_group_alive) *out_group_alive = 0;
-                break;
-            }
             continue;
         }
         if (square_type != 5 || (raw_square & 0x08) == 0) break;
@@ -9747,12 +9730,6 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         if (csb_v1_dungeon_get_raw_square(
                 dungeon, teleporter.target_map_index,
                 teleporter.target_map_x, teleporter.target_map_y) < 0) break;
-        target_occupied = !self_target &&
-            csb_v1_runtime_group_destination_has_party_or_group(
-                profile,
-                teleporter.target_map_index,
-                teleporter.target_map_x,
-                teleporter.target_map_y);
         group_record = csb_v1_runtime_mutable_thing_record(
             dungeon,
             group_thing,
@@ -9762,6 +9739,16 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
 
         creature_type = (int)group_record[4];
         creature_profile = CREATURE_GetProfile_Compat(creature_type);
+        /* Only the square where the chain ends has to be free. */
+        target_occupied = !self_target &&
+            csb_v1_runtime_f0267_group_rests_at(
+                dungeon, creature_profile, teleporter.target_map_index,
+                teleporter.target_map_x, teleporter.target_map_y) &&
+            csb_v1_runtime_group_destination_has_party_or_group(
+                profile,
+                teleporter.target_map_index,
+                teleporter.target_map_x,
+                teleporter.target_map_y);
         flags = csb_v1_runtime_read_u16(group_record + 14);
         direction = (int)((flags >> 8) & 0x03u);
 
@@ -15769,6 +15756,8 @@ static void csb_v1_runtime_clear_active_group_state(
      * not through its square. A teleporter or pit may have moved it. */
     if (!state) state = csb_v1_runtime_active_group_state_for_thing(profile, group_thing);
     if (!state) return;
+    profile->freed_active_group_cells[state - profile->active_group_state] =
+        state->cells;
     memset(state, 0, sizeof(*state));
     if (profile->active_group_state_count > 0u) {
         --profile->active_group_state_count;
@@ -16776,14 +16765,23 @@ rollback:
 /* MOVESENS.C F0267 calls F0188 with the destination as the current map, while
  * the group is still active on the party's map. F0145 then does not look in
  * ActiveGroups but returns the byte of the record, and that holds the group's
- * ACTIVE_GROUP number, not its cells. */
+ * ACTIVE_GROUP number, not its cells. For a group from another map to the
+ * party's map it is the other way round: F0145 takes the cells of the record
+ * for an ACTIVE_GROUP number and returns what it finds there, also in a freed
+ * one. Above the last one lie unused events, where the original reads 0. */
 static uint8_t csb_v1_runtime_f0188_moving_group_cells(
     const CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
     int source_level, int target_level, uint8_t cells)
 {
     int i;
-    if (source_level != profile->current_level ||
-        target_level == profile->current_level) return cells;
+    if (target_level == profile->current_level) {
+        if (source_level == profile->current_level) return cells;
+        if (cells >= CSB_V1_RUNTIME_ACTIVE_GROUP_CAP) return 0;
+        return profile->active_group_state[cells].valid
+            ? profile->active_group_state[cells].cells
+            : profile->freed_active_group_cells[cells];
+    }
+    if (source_level != profile->current_level) return cells;
     for (i = 0; i < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP; ++i)
         if (profile->active_group_state[i].valid &&
             ((profile->active_group_state[i].group_thing ^ group_thing) &
@@ -16844,17 +16842,22 @@ rollback:
 
 /* G0391/G0392: cells of creatures a fall killed, until F0187 drops what
  * they leave behind. */
-typedef struct { int count; int cells[4]; } CSB_V1_FallDropCells;
+typedef struct {
+    int count;
+    int cells[4];
+    int level, map_x, map_y; /* where the fall ends and things drop */
+} CSB_V1_FallDropCells;
 
 static int csb_v1_runtime_f0187_drop_fall_cells(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
-    CSB_V1_FallDropCells *falling, int creature_type, int level,
-    int map_x, int map_y, struct RngState_Compat *rng)
+    CSB_V1_FallDropCells *falling, int creature_type,
+    struct RngState_Compat *rng)
 {
     while (falling->count > 0)
         if (!csb_v1_runtime_drop_creature_fixed_possessions(
                 profile, dungeon, creature_type,
-                falling->cells[--falling->count], level, map_x, map_y, rng,
+                falling->cells[--falling->count], falling->level,
+                falling->map_x, falling->map_y, rng,
                 CSB_V1_MODE_PLAY_ONE_TICK_LATER)) return 0;
     return 1;
 }
@@ -16921,15 +16924,19 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
                 profile, creature_type, killed_cell, smoke_level, smoke_x, smoke_y);
             if (!csb_v1_runtime_f0187_drop_fall_cells(
                     profile, dungeon, falling, creature_type,
-                    level, map_x, map_y, rng)) goto rollback;
+                    rng)) goto rollback;
             drop_cell = csb_v1_runtime_f0188_moving_group_cells(
-                profile, group_thing, smoke_level, level, (uint8_t)cells);
+                profile, group_thing, smoke_level, falling->level,
+                (uint8_t)cells);
             drop_cell = drop_cell == 0xFF ? EXPLOSION_CELL_CENTERED
                                           : drop_cell & 3;
         }
         if (!csb_v1_runtime_drop_creature_fixed_possessions(
-                profile, dungeon, creature_type, drop_cell, level,
-                map_x, map_y, rng, CSB_V1_MODE_PLAY_ONE_TICK_LATER))
+                profile, dungeon, creature_type, drop_cell,
+                falling ? falling->level : level,
+                falling ? falling->map_x : map_x,
+                falling ? falling->map_y : map_y, rng,
+                CSB_V1_MODE_PLAY_ONE_TICK_LATER))
             goto rollback;
     }
 
@@ -16945,9 +16952,10 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
             profile,
             dungeon,
             group_record,
-            level,
-            map_x,
-            map_y, rng, CSB_V1_MODE_PLAY_ONE_TICK_LATER)) {
+            falling ? falling->level : level,
+            falling ? falling->map_x : map_x,
+            falling ? falling->map_y : map_y,
+            rng, CSB_V1_MODE_PLAY_ONE_TICK_LATER)) {
             goto rollback;
         }
         if (!csb_v1_runtime_f0189_group_delete_receipt_pc34(
@@ -16957,17 +16965,11 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
                 delete_receipt.group_record_fnv1a) {
             goto rollback;
         }
+        /* F0189 works on the square the group came from. */
         csb_v1_runtime_delete_group_events_at_square(
-            profile,
-            level,
-            map_x,
-            map_y);
+            profile, smoke_level, smoke_x, smoke_y);
         csb_v1_runtime_clear_active_group_state(
-            profile,
-            group_thing,
-            level,
-            map_x,
-            map_y);
+            profile, group_thing, smoke_level, smoke_x, smoke_y);
         if (!csb_v1_runtime_unlink_square_thing_f0164_pc34(
                 dungeon, group_thing, level, map_x, map_y)) goto rollback;
         {
@@ -16995,11 +16997,7 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
 
     if ((flags & 0x000fu) == 6u) {
         csb_v1_runtime_rewrite_group_events_after_creature_death(
-            profile,
-            level,
-            map_x,
-            map_y,
-            creature_index);
+            profile, smoke_level, smoke_x, smoke_y, creature_index);
         csb_v1_runtime_apply_f0190_fear_after_partial_kill(
             profile,
             group_record,
@@ -17007,9 +17005,7 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
             &flags,
             creature_type,
             creature_count,
-            level,
-            map_x,
-            map_y,
+            smoke_level, smoke_x, smoke_y,
             rng);
     }
 
@@ -17020,9 +17016,7 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
     csb_v1_runtime_compact_active_group_state_after_kill(
         profile,
         group_thing,
-        level,
-        map_x,
-        map_y,
+        smoke_level, smoke_x, smoke_y,
         creature_index,
         creature_count);
     for (i = creature_index; i < creature_count - 1; ++i) {
@@ -17065,7 +17059,8 @@ static int csb_v1_runtime_apply_group_fall_damage(
     uint16_t group_thing,
     int map_index,
     int map_x,
-    int map_y, int source_level, int source_x, int source_y)
+    int map_y, int source_level, int source_x, int source_y,
+    int drop_level, int drop_x, int drop_y)
 {
     CSB_V1_DungeonData *dungeon;
     uint8_t *group_record;
@@ -17079,7 +17074,7 @@ static int csb_v1_runtime_apply_group_fall_damage(
     int result;
     int i;
     CSB_V1_F0191GroupFallReceiptPc34 fall_receipt;
-    CSB_V1_FallDropCells falling = {0};
+    CSB_V1_FallDropCells falling = {0, {0}, drop_level, drop_x, drop_y};
 
     if (!profile || !profile->dungeon_handle) return 0;
     dungeon = profile->dungeon_handle;
@@ -17183,10 +17178,7 @@ static int csb_v1_runtime_apply_group_fall_damage(
         goto finish;
     }
     (void)csb_v1_runtime_f0187_drop_fall_cells(
-        profile, dungeon, &falling, group_record[4], map_index, map_x, map_y, &rng);
-    csb_v1_runtime_sync_active_group_state_from_record(
-        profile, group_thing, group_record,
-        map_index, map_x, map_y, 1, 1);
+        profile, dungeon, &falling, group_record[4], &rng);
     result = killed_some ? 1 : 0;
 finish:
     /* ReDMCSB MOVESENS.C F0267 -> GROUP.C F0191 uses the shared
@@ -24960,6 +24952,11 @@ int csb_v1_runtime_f0194_remove_all_active_groups_pc34(
                            (uint16_t)receipt->behavior_after);
         csb_v1_runtime_write_u16(group_record + 14, flags);
     }
+    for (active_index = 0; active_index < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;
+         ++active_index)
+        if (profile->active_group_state[active_index].valid)
+            profile->freed_active_group_cells[active_index] =
+                profile->active_group_state[active_index].cells;
     memset(profile->active_group_state, 0, sizeof(profile->active_group_state));
     profile->active_group_state_count = 0u;
     profile->half_square_direction_debounce_valid = 0;
