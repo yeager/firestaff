@@ -1,4 +1,6 @@
-/* Seed a STEP_FORWARD command on authentic DOS dungeon squares. */
+/* The rope's command on authentic DOS dungeon squares: it moves the party onto
+ * a pit and nothing else (SKULLWIN/c_engage.cpp:354-384), and the climb costs
+ * stamina, not health (c_move.cpp:2489-2519). */
 #include "dm2_v1_boot.h"
 #include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_runtime.h"
@@ -62,9 +64,53 @@ int main(void)
     request.cmd.action_id = 10;
     request.cmd.power_base = 12;
     request.cmd.skill_exp = 8;
+    /* Plain floor takes no rope. */
     REQUIRE(dm2_v1_runtime_engage_command(&request, &receipt) &&
-            receipt.stepped_forward && !receipt.fail_closed);
-    REQUIRE(dm2_v1_runtime_get_party_x() == x && dm2_v1_runtime_get_party_y() == y-1);
+            !receipt.stepped_forward && !receipt.fail_closed);
+    REQUIRE(dm2_v1_runtime_get_party_x() == x && dm2_v1_runtime_get_party_y() == y);
+    {
+        int before[4][6], after[4][6], map, xx, yy, dir;
+        int level = -1, px = -1, py = -1;
+        /* An open pit with free floor to the south and no pit under it. */
+        for (int map = 0; map < candidate->dungeon.level_count && level < 0; ++map) {
+            const DM2_V1_DungeonData *dungeon = &candidate->dungeon;
+            for (int xx = 1; xx < dungeon->level_widths[map] - 1 && level < 0; ++xx)
+                for (int yy = 1; yy < dungeon->level_heights[map] - 1; ++yy) {
+                    int tx, ty, under, tile;
+                    if ((dm2_v1_dungeon_get_tile_raw(dungeon, map, xx, yy) & 0xf8) != 0x48 ||
+                        (dm2_v1_dungeon_get_tile_raw(dungeon, map, xx, yy+1) & 0xf0) != 0x20 ||
+                        dm2_v1_get_creature_at(&candidate->record_pools, dungeon,
+                                               map, xx, yy) != DM2_V1_RECORD_HANDLE_NULL)
+                        continue;
+                    for (under = 0; under < dungeon->level_count; ++under) {
+                        if (dungeon->map_level_number[under] !=
+                            dungeon->map_level_number[map] + 1) continue;
+                        tx = xx + dungeon->map_offset_x[map] - dungeon->map_offset_x[under];
+                        ty = yy + dungeon->map_offset_y[map] - dungeon->map_offset_y[under];
+                        if (tx < 0 || ty < 0 || tx >= dungeon->level_widths[under] ||
+                            ty >= dungeon->level_heights[under]) continue;
+                        tile = dm2_v1_dungeon_get_tile_raw(dungeon, under, tx, ty);
+                        if ((tile >> 5) != 1) continue;
+                        level = map; px = xx; py = yy;
+                        break;
+                    }
+                    if (level >= 0) break;
+                }
+        }
+        REQUIRE(level >= 0);
+        dm2_v1_runtime_set_position(level, px, py + 1, 0);
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(dm2_v1_runtime_get_hero_vitals(i, before[i]));
+        REQUIRE(dm2_v1_runtime_engage_command(&request, &receipt) &&
+                receipt.stepped_forward && !receipt.fail_closed);
+        REQUIRE(dm2_v1_runtime_get_party_pose(&map, &xx, &yy, &dir) &&
+                map != level);
+        for (int i = 0; i < 4; ++i) {
+            REQUIRE(dm2_v1_runtime_get_hero_vitals(i, after[i]));
+            REQUIRE(after[i][0] == before[i][0]);
+            REQUIRE(before[i][0] == 0 || after[i][2] < before[i][2]);
+        }
+    }
     /* Facing the same tile from one square behind is tested separately by
      * placing the party immediately south of the first non-floor tile. */
     x = -1; y = -1;
@@ -128,6 +174,15 @@ int main(void)
                 before, before_ids, DM2_V1_SOURCE_TIMER_MAX);
             size_t n_after;
             int new_sensor_timers = 0;
+            /* A closed pit takes the party like a floor. */
+            {
+                DM2_V1_DungeonData *live = (DM2_V1_DungeonData *)dungeon;
+                const int ty = sy - !arriving;
+                const int raw = dm2_v1_dungeon_get_tile_raw(live, 3, sx, ty);
+                REQUIRE(raw >= 0);
+                (void)dm2_v1_dungeon_set_tile_raw(live, 3, sx, ty,
+                                                  (raw & 0x10) | 0x40);
+            }
             REQUIRE(dm2_v1_runtime_engage_command(&request, &receipt) &&
                     receipt.stepped_forward && !receipt.fail_closed);
             REQUIRE(dm2_v1_runtime_get_party_x() == sx &&
@@ -148,7 +203,7 @@ int main(void)
             REQUIRE(new_sensor_timers == 1);
         }
     }
-    puts("PASS: live STEP_FORWARD floor, blocked wall and seeded sensor transitions");
+    puts("PASS: the rope climbs down a pit unhurt, not floor or wall, and works sensors");
     ok = 1;
 done:
     dm2_v1_boot_startup_launch_cleanup(&launch);

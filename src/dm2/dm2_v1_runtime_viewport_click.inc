@@ -50,6 +50,25 @@ static void dm2_runtime_hero_stamina(DM2_V1_RuntimeState *rt, int index,
     hero->heroflag = (int16_t)stamina.hero_state.hero_flag;
 }
 
+/* Climbing down a rope tires every living champion by what they carry and
+ * hurts nobody (SKULLWIN/c_move.cpp:2489-2519).  get_player_weight counts the
+ * thing on the pointer for the leader. */
+static void dm2_runtime_party_climb_down(DM2_V1_RuntimeState *rt)
+{
+    const uint32_t held = (uint32_t)rt->leader_hand_object;
+    for (int i = 0; i < rt->source_party.heros_in_party &&
+                    i < DM2_MAX_HEROES; ++i) {
+        DM2_V1_Hero *hero = &rt->source_party.hero[i];
+        int weight = hero->weight;
+        int16_t max_load;
+        if (hero->curHP == 0) continue;
+        if (i == rt->source_event_hero_index && held != 0u && held < 0xfffeu)
+            weight += dm2_runtime_item_weight(rt, (uint16_t)held);
+        if (!dm2_runtime_source_hero_max_load(rt, hero, &max_load)) continue;
+        dm2_runtime_hero_stamina(rt, i, weight * 25 / max_load + 1);
+    }
+}
+
 /* GET_PLAYER_ABILITY for the current value, skchamp.cpp:568. */
 static int dm2_runtime_hero_ability(DM2_V1_RuntimeState *rt,
                                     const DM2_V1_Hero *hero, int ability)

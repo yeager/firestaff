@@ -304,6 +304,9 @@ struct DM2_V1_RuntimeState {
     /* A timer that moves the party to another level leaves the arrival to the
      * main loop (SKULLWIN/startend.cpp:783-805). */
     uint8_t level_arrival_waits;
+    /* The rope command is moving the party: the next pit is climbed down, not
+     * fallen through (ddat.v1e102e, SKULLWIN/c_engage.cpp:379). */
+    uint8_t rope_descent;
     /* The level whose walls or floors a timer works on, plus one. */
     int actuated_level_plus_one;
     uint8_t last_step_used_gate;
@@ -14339,6 +14342,8 @@ static void dm2_runtime_party_pit_fall_damage(DM2_V1_RuntimeState *rt,
     }
 }
 
+static void dm2_runtime_party_climb_down(DM2_V1_RuntimeState *rt);
+
 /* Follows chained teleporters and pits from the party's tile, as many steps
  * as the source loop (SKULLWIN/c_move.cpp:2269-2280).
  * fell says that the step here already went through a pit. */
@@ -14372,6 +14377,13 @@ static void dm2_runtime_party_follow_tiles(DM2_V1_RuntimeState *rt,
         dm2_runtime_refresh_map_transition_context(rt);
         dm2_runtime_refresh_source_weather_zone(rt);
         if (!dm2_runtime_map_is_void(rt, dungeon, map)) ++storeys;
+        /* The rope reaches one storey; a pit under it is a fall
+         * (SKULLWIN/c_move.cpp:2443-2522). */
+        if (rt->rope_descent) {
+            rt->rope_descent = 0;
+            dm2_runtime_party_climb_down(rt);
+            continue;
+        }
         dm2_runtime_party_pit_fall_damage(rt, storeys);
         fell = 1;
     }
@@ -38766,8 +38778,10 @@ static int dm2_runtime_engage_step(void *context, int16_t sx, int16_t sy,
         !rt->source_party_valid || !rt->record_pools_valid) return 0;
     game = rt->boot->dm2_state;
     if (game->party_x != sx || game->party_y != sy) return 0;
+    rt->rope_descent = 1;
     dm2_runtime_transfer_party(rt, rt->boot->dungeon_data,
         game->current_level, dx, dy, game->party_dir);
+    rt->rope_descent = 0;
     return 1;
 }
 
@@ -39598,7 +39612,7 @@ int dm2_v1_runtime_engage_command(
         static const int dy[4] = {-1, 0, 1, 0};
         DM2_V1_GameState *game;
         DM2_V1_DungeonData *dungeon;
-        int tx, ty, raw, square;
+        int tx, ty, raw;
         int16_t target;
         if (!rt->source_party_valid || !rt->boot || !rt->boot->dm2_state ||
             !rt->boot->dungeon_data || !rt->record_pools_valid) {
@@ -39611,13 +39625,12 @@ int dm2_v1_runtime_engage_command(
         tx = game->party_x + dx[game->party_dir & 3];
         ty = game->party_y + dy[game->party_dir & 3];
         raw = dm2_v1_dungeon_get_tile_raw(dungeon, game->current_level, tx, ty);
-        square = raw < 0 ? -1 : dm2_runtime_normalize_square_type_for_dungeon(
-            dungeon, dm2_runtime_square_type_at(dungeon, game->current_level,
-                                               tx, ty, raw), raw);
         patched.party_x = (int16_t)game->party_x;
         patched.party_y = (int16_t)game->party_y;
         patched.party_map = (int16_t)game->current_level;
-        patched.step_tile_type = square == DM2_SQUARE_FLOOR ? 2 : 0;
+        /* Only a pit takes the rope: GET_TILE_VALUE >> 5 == 2
+         * (SKULLWIN/c_engage.cpp:376). */
+        patched.step_tile_type = raw < 0 ? 0 : (uint8_t)(raw >> 5);
         patched.step_target_x = (int16_t)tx;
         patched.step_target_y = (int16_t)ty;
         patched.step_creature_flags = -1;

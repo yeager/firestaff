@@ -18,6 +18,17 @@ ticks. Thieves stole a shield and a magic sword. No fault in the game was found.
 Things on the far half of a stone table cannot be reached; one walks round it,
 as in the original (`c_events.cpp:734-945`).
 
+## The rope (2027-01)
+
+- The rope's command looked for plain floor instead of a pit, so it did nothing
+  where it is needed and pushed the party a step on floor. It now takes only a
+  pit in front (`SKULLWIN/c_engage.cpp:354-384`), and the climb costs each
+  champion `weight * 25 / max load + 1` stamina and no health
+  (`c_move.cpp:2443-2522`). The rope reaches one storey: a second open pit under
+  the first is a fall, and a fall through two storeys hurts twice as much.
+- Found by playing: the key that falls into the pit on castle level 3.
+  `test_dm2_v1_dos_engage_step_real_media` had locked in the wrong square type.
+
 ## The launcher's save list (2027-01)
 
 - DM2 games were missing from the launcher's save list: it looked only in
