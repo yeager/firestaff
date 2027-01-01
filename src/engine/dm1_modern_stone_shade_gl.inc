@@ -170,6 +170,31 @@
  " vec2 sum=vec2(0);int n=int(clamp(ceil(step_.x),1.0,4.0));\n"
  " for(int i=0;i<n;i++)sum+=stoneTextAt(page,at+vec2(((float(i)+0.5)/float(n)-0.5)*step_.x,0));\n"
  " return sum/float(n);}\n"
+ /* The shadow that the modelled fittings cast on the wall that they hang on.
+  * Two or three rounded boxes stand for each outline. Lengths are in heights
+  * of the graphic, as in dm1_modern_fittings.h. */
+ "uniform int stoneFittingCount;uniform vec4 stoneFittings[8],stoneFittingBox[8];\n"
+ "float fittingBox(vec2 p,vec2 size,float corner){vec2 q=abs(p)-size+corner;\n"
+ " return length(max(q,vec2(0)))+min(max(q.x,q.y),0.0)-corner;}\n"
+ "float fittingShape(int kind,vec2 p){\n"
+ " if(kind==1)return min(fittingBox(p-vec2(0,0.25),vec2(0.34,0.28),0.27),abs(fittingBox(p+vec2(0,0.18),vec2(0.34),0.34))-0.05);\n"
+ " if(kind==2)return fittingBox(p,vec2(0.46-0.10*clamp(-p.y,0.0,0.7),0.72),0.40);\n"
+ " if(kind==3)return fittingBox(p,vec2(0.50,0.53),0.34);\n"
+ " if(kind==4)return min(fittingBox(p-vec2(0,0.58),vec2(1.30,0.22),0.03),min(fittingBox(vec2(abs(p.x)-0.86,p.y+0.05),vec2(0.07,0.55),0.07),fittingBox(vec2(abs(p.x)-0.95,p.y+0.58),vec2(0.33,0.20),0.10)));\n"
+ " if(kind==5)return fittingBox(p,vec2(0.58,0.57),0.25);\n"
+ " if(kind>=7&&kind<=8)return fittingBox(p,vec2(0.20,0.53),0.03);\n"
+ " return min(fittingBox(p-vec2(0,0.02),vec2(0.13-0.06*abs(p.y),0.60),0.05),fittingBox(p+vec2(0,0.05),vec2(0.12,0.20),0.04));}\n"
+ "float fittingShadow(StonePlace s,vec3 toLamp){\n"
+ " if(s.kind!=0||stoneFittingCount==0)return 1.0;\n"
+ " vec2 inside=-s.n.xz,cell=floor(s.at.xz+inside*0.5);int face=s.n.z<-0.5?0:s.n.x>0.5?1:s.n.z>0.5?2:3;float open=1.0;\n"
+ " for(int i=0;i<stoneFittingCount;i++){vec4 q=stoneFittings[i],b=stoneFittingBox[i];if(q.xy!=cell||int(q.z)!=face)continue;\n"
+ "  vec2 across=vec2(-inside.y,inside.x),middle=cell+0.5-inside*0.5;int kind=int(q.w);\n"
+ "  vec2 p=(vec2(dot(s.at.xz-middle,across),s.at.y)-b.xy)/b.z;\n"
+ "  vec2 way=vec2(dot(toLamp.xz,across),toLamp.y)/max(dot(toLamp,s.n),0.2);\n"
+ "  float contact=1.0-smoothstep(-0.02,0.10,fittingShape(kind,p));\n"
+ "  float thrown=1.0-smoothstep(-0.05-0.15*b.w,0.05+0.15*b.w,fittingShape(kind,p+way*b.w*0.6));\n"
+ "  open*=(1.0-0.45*contact)*(1.0-0.72*thrown);}\n"
+ " return open;}\n"
  /* The party stands on stairs and looks out (F0127 D0C, G0114, G0121 and
   * G0125). A handrail along each wall is level where the flight ends. Behind
   * the knee it climbs with stairs up (1) or drops with stairs down (-1). */

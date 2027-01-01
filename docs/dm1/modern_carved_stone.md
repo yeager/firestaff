@@ -108,6 +108,20 @@ would add to the falloff of the torch. These doors therefore get one
 common middle tone, and fittings gain some light with distance. Floor
 plates without a color of their own become stone slabs.
 
+## Modelled wall fittings
+
+The two fountains, the torch, its empty holder, the manacles, the skull, the
+iron ring and the lever are models (`dm1_modern_fittings.h` has the ornament
+numbers). The original graphic decides where each one hangs and how high it
+is, through the camera of the stone. The wall goes on behind it, and the
+eight nearest ones darken it softly. The pulled lever is the same model turned
+over. `tools/import_dm1_wall_fitting.py` makes the meshes and, as items 900
+to 907, their fine maps. Without the carved stone and in the CPU renderer the
+original graphics remain. `test_dm1_modern_fittings` checks the models and
+`test_m11_dm1_modern_side_fill_real` a torch in the game.
+
+## Door buttons
+
 Colored parts of door buttons keep the original pixels, so they
 stay easy to see. Invisible pits stay hidden, also in the side views.
 The CPU renderer keeps the original pixels for all of these.

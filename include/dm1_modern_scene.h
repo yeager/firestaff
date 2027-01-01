@@ -158,7 +158,7 @@ typedef struct Dm1ModernPrimitive {
 } Dm1ModernPrimitive;
 
 /* Source metadata only. Door renderers remain gated pending art validation. */
-enum { DM1_MODERN_ROOMS=48 };
+enum { DM1_MODERN_ROOMS=48, DM1_MODERN_FITTINGS=32 };
 /* The texts that a view can show, and the size of the wall ahead (G0163 D1C). */
 enum { DM1_MODERN_TEXTS=8, DM1_MODERN_TEXT_W=160, DM1_MODERN_TEXT_H=111 };
 
@@ -234,6 +234,10 @@ typedef struct Dm1ModernScene {
     int textCount;
     struct { uint8_t x,z,face,unused; uint32_t hash; } text[DM1_MODERN_TEXTS];
     const uint8_t *textPages;
+    /* Modelled wall fittings (dm1_modern_fittings.h), with faces as above and
+     * the rectangle of the graphic in the picture of a wall one square ahead. */
+    int fittingCount;
+    struct { uint8_t x,z,face,kind; float left,top,width,height; } fitting[DM1_MODERN_FITTINGS];
     Dm1ModernSourceDoor sourceDoor[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
     float srgbToLinear[256];

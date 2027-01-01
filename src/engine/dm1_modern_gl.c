@@ -13,6 +13,7 @@
 #include "dm1_modern_skin_detail.h"
 #include "dm1_modern_caban.h"
 #include "dm1_modern_creature_skin.h"
+#include "dm1_modern_fittings.h"
 #include "dm1_modern_creature_sculpt.h"
 
 #include <SDL3/SDL.h>
@@ -929,6 +930,7 @@ static const char fragment_shader[]=
  "  (vSpriteLayer== -1.0&&(sourceMaterial==6.0||sourceMaterial==13.0)));\n"
  "#ifdef CARVED_STONE\n"
  " bool detailed=sourceMesh&&!skinned&&vUv.x>=8.0;\n"
+ " bool fitted=stoneMapsReady!=0&&vTint< -2.28&&vTint> -2.34;\n"
  "#else\n"
  " const bool detailed=false;\n"
  "#endif\n"
@@ -1087,7 +1089,7 @@ static const char fragment_shader[]=
  "  itemFine=vec4(4.0*itemFine.rgb*itemFine.rgb,itemFine.a-127.0/255.0);\n"
  "  vec2 slope=texture(creatureSkins,vec3(at,page+1.0)).rg*2.0-254.0/255.0;\n"
  "  vec2 ux=dFdx(at),uy=dFdy(at);float det=ux.x*uy.y-ux.y*uy.x;\n"
- "  if(abs(det)>0.000000000001){vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
+ "  if(abs(det)>0.000000000001){vec3 world=fitted?vModelPosition:vWorldPosition,px=dFdx(world),py=dFdy(world);\n"
  "   vec3 t=(px*uy.y-py*ux.y)*sign(det),b=(py*ux.x-px*uy.x)*sign(det);\n"
  "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
  "   if(dot(t,t)>0.0&&dot(b,b)>0.0)\n"
@@ -1305,6 +1307,7 @@ static const char fragment_shader[]=
  "  if(facing>0.0&&stoneFade>0.0)seen*=mix(1.0,0.12+0.88*stoneShadow(stoneUv,stoneTop,\n"
  "   vec3(dot(toLamp,place.t),dot(toLamp,place.b),dot(toLamp,place.n)),stoneLayer,stoneLevel(place.gx,place.gy)),stoneFade*smoothstep(0.05,0.30,dot(toLamp,place.n)));\n"
  "  if(roomPart>=0)seen*=roomLit(roomKind,roomHit.at,roomLamp);\n"
+ "  else if(carved){float shade=fittingShadow(place,toLamp);seen*=shade;stoneOpen*=0.4+0.6*shade;}\n"
  "  float level=stoneLamp.w/(reach*reach+0.22);\n"
  "  float gloss=pow(max(dot(n,mid),0.0),2.0/(rough*rough*rough*rough))*(0.5/(rough*rough*rough*rough)+0.25)*0.04*fixtureGloss;\n"
  "  vec3 warm=vec3(1.0,0.60,0.29)*level,cool=vec3(0.060,0.068,0.085);\n"
@@ -1326,6 +1329,23 @@ static const char fragment_shader[]=
  "  vec3 toLamp=vec3(ground.x,stoneLamp.z,ground.y)-vec3(vWorldPosition.x,vWorldPosition.y*0.71-0.16,vWorldPosition.z);\n"
  "  float reach=length(toLamp),haze=exp(-max(reach-0.5,0.0)*0.16);\n"
  "  shaded=3.0*base*(vec3(1.0,0.60,0.29)*stoneLamp.w/(reach*reach+0.22)*(max(dot(n,toLamp/reach),0.0)+0.10)+vec3(0.060,0.068,0.085))*haze*roomScale;}\n"
+ /* A modelled fitting hangs on the wall and takes the light of the wall. Its
+  * place in the room travels in modelPosition, with the drawn place only
+  * putting it in front of the stone. */
+ " else if(fitted){vec3 at=vModelPosition;\n"
+ "  vec2 side=vec2(-cameraForward.y,cameraForward.x),ground=cameraXZ+cameraForward*stoneLamp.x+side*stoneLamp.y;\n"
+ "  vec2 back=cameraXZ-cameraForward*stoneBack;float away=dot(at.xz-back,cameraForward);\n"
+ "  vec3 toLamp=vec3(ground.x,stoneLamp.z,ground.y)-at;float reach=length(toLamp);toLamp/=reach;\n"
+ "  vec3 eye=normalize(vec3(back.x,0.0,back.y)-at),mid=normalize(eye+toLamp);\n"
+ "  float facing=max(dot(n,toLamp),0.0),level=stoneLamp.w/(reach*reach+0.22),seen=1.0,sheen=max(rough,0.45);\n"
+ "  if(meshShadows!=0&&pointIntensity>0.0){vec3 d=vWorldPosition-pointPosition;float far=length(d);\n"
+ "   if(far>0.001&&far<16.0)seen=mix(0.25,1.0,meshVisibility(d/far,far));}\n"
+ "  float a=sheen*sheen*sheen*sheen,gloss=pow(max(dot(n,mid),0.0),2.0/a)*(0.35/a+0.25);\n"
+ "  vec3 warm=vec3(1.0,0.60,0.29)*level,cool=vec3(0.060,0.068,0.085),shine=mix(vec3(0.04),max(base,vec3(0.16)),min(1.6*metal,1.0));\n"
+ "  shaded=base*warm*seen*(facing+0.10)+warm*seen*facing*gloss*shine;\n"
+ "  shaded+=base*(cool+warm*0.05)*(0.75+0.25*n.y);\n"
+ "  float haze=1.0-exp(-max(away-1.8,0.0)*0.16);\n"
+ "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-smoothstep(4.6,9.0,away))*roomScale;}\n"
  "else\n"
  "#endif\n"
  " if(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0){\n"
@@ -2304,6 +2324,37 @@ static void stone_warp_uniform(const GlState *s,const Dm1ModernScene *scene,GLui
  s->gl.Uniform4fv(s->gl.GetUniformLocation(program,"stoneWarp"),1,stone_side_view(s,scene)?side:none);
 }
 
+/* The eight nearest fittings darken the wall behind them. */
+static void fitting_shadow_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm1ModernCamera *camera){
+ enum { MOST=8 };
+ float face[MOST][4]={{0}},box[MOST][4]={{0}},far2[MOST];
+ int count=0;
+ for(int i=0;i<scene->fittingCount&&i<DM1_MODERN_FITTINGS;i++){
+  const Dm1ModernFittingMesh *mesh=dm1_modern_fitting_mesh(scene->fitting[i].kind);
+  const float dx=scene->fitting[i].x+0.5f-camera->x,dz=scene->fitting[i].z+0.5f-camera->z;
+  const float distance=dx*dx+dz*dz;
+  int at=count<MOST?count:MOST;
+  if(!mesh)continue;
+  while(at>0&&far2[at-1]>distance)at--;
+  if(at==MOST)continue;
+  if(count<MOST)count++;
+  for(int k=count-1;k>at;k--){
+   memcpy(face[k],face[k-1],sizeof(face[k]));memcpy(box[k],box[k-1],sizeof(box[k]));far2[k]=far2[k-1];
+  }
+  far2[at]=distance;
+  face[at][0]=scene->fitting[i].x;face[at][1]=scene->fitting[i].z;
+  face[at][2]=scene->fitting[i].face;face[at][3]=scene->fitting[i].kind;
+  const float center=scene->fitting[i].top+0.5f*scene->fitting[i].height;
+  box[at][0]=(scene->fitting[i].left+0.5f*scene->fitting[i].width-112.0f)/160.0f;
+  box[at][1]=(40.4f-3.3f*fminf(fmaxf((center-9.0f)/111.0f,0.0f),1.0f)-center)/160.0f;
+  box[at][2]=scene->fitting[i].height/160.0f;box[at][3]=mesh->depth;
+ }
+ uniform_integer(&s->gl,s->program,"stoneFittingCount",count);
+ if(!count)return;
+ s->gl.Uniform4fv(s->gl.GetUniformLocation(s->program,"stoneFittings"),MOST,&face[0][0]);
+ s->gl.Uniform4fv(s->gl.GetUniformLocation(s->program,"stoneFittingBox"),MOST,&box[0][0]);
+}
+
 static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm1ModernCamera *camera){
  const GlApi *g=&s->gl;
  float cells[DM1_MODERN_GRID_SIZE][4]={{0}},pits[DM1_MODERN_GRID_SIZE][4]={{0}};
@@ -2333,6 +2384,7 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
   g->Uniform4fv(g->GetUniformLocation(s->program,"stoneTexts"),DM1_MODERN_TEXTS,&faces[0][0]);
  }
  uniform_integer(g,s->program,"stoneTextCount",texts);
+ fitting_shadow_uniforms(s,scene,camera);
  uniform_integer(g,s->program,"stoneRail",scene->stairRail);
  uniform_integer(g,s->program,"stoneMapsReady",!stone_maps_active(s,scene)?0:
      scene->sourceSurfaceOwner?1:scene->worldBoundaryWalls?2:0);
@@ -2541,7 +2593,7 @@ typedef struct VertexList {
  Dm1ModernFlaskRect flask;
  MeshCaster casters[DM1_MODERN_PRIMITIVE_CAPACITY];
  int casterCount;
- MeshRange meshes[DM1_MODERN_PRIMITIVE_CAPACITY];
+ MeshRange meshes[DM1_MODERN_PRIMITIVE_CAPACITY+DM1_MODERN_FITTINGS];
  int meshCount;
  Veil veils[DM1_MODERN_PRIMITIVE_CAPACITY];
  int veilCount;
@@ -3328,6 +3380,103 @@ static void add_caster(const GlState *s,const Dm1ModernScene *scene,
 
 #include "dm1_modern_creature_volume_gl.inc"
 
+/* The stone camera of dm1_modern_stone_shade_gl.inc. */
+#define STONE_BACK 1.3125f
+#define STONE_FOCAL 290.0f
+
+/* How far ahead of the physical camera the first wall is for a point that it
+ * shows side units to the right of the axis at one unit ahead. */
+static float wall_ahead(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float side){
+ const float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+ const float dx=fx-fz*side,dz=fz+fx*side;
+ int x=(int)floorf(camera->x),z=(int)floorf(camera->z);
+ const float stepX=fabsf(dx)>1.0e-5f?fabsf(1.0f/dx):1.0e30f,stepZ=fabsf(dz)>1.0e-5f?fabsf(1.0f/dz):1.0e30f;
+ float edgeX=(dx>0.0f?x+1.0f-camera->x:camera->x-x)*stepX,edgeZ=(dz>0.0f?z+1.0f-camera->z:camera->z-z)*stepZ;
+ for(int step=0;step<2*DM1_MODERN_GRID_SIZE;step++){
+  const float at=fminf(edgeX,edgeZ);
+  if(edgeX<edgeZ){x+=dx>0.0f?1:-1;edgeX+=stepX;}
+  else{z+=dz>0.0f?1:-1;edgeZ+=stepZ;}
+  if(x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE||
+     (scene->solid[z][x]&&scene->sourceClass[z][x]!=4))return at;
+ }
+ return 64.0f;
+}
+
+/* A modelled fitting on a wall face. The stone camera decides where each of
+ * its points shows. Its depth is that of the wall behind the point, less the
+ * share that the point stands out, so that it covers the wall and nothing
+ * that stands in front of the wall. */
+static int append_fitting(GlState *state,const Dm1ModernScene *scene,
+                          const Dm1ModernCamera *camera,int number,VertexList *list){
+ static const float normalX[4]={0,1,0,-1},normalZ[4]={-1,0,1,0};
+ const Dm1ModernFittingMesh *mesh=dm1_modern_fitting_mesh(scene->fitting[number].kind);
+ const float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+ const float focal=112.0f/tanf(1.10f*0.5f);
+ const int face=scene->fitting[number].face&3,flat=stone_side_view(state,scene);
+ const float outX=normalX[face],outZ=normalZ[face],alongX=-normalX[(face+1)&3],alongZ=-normalZ[(face+1)&3];
+ const float middle=scene->fitting[number].left+0.5f*scene->fitting[number].width-112.0f;
+ const float center=scene->fitting[number].top+0.5f*scene->fitting[number].height;
+ const float size=scene->fitting[number].height/160.0f;
+ const float baseX=scene->fitting[number].x+0.5f+0.5f*outX+alongX*middle/160.0f-camera->x;
+ const float baseZ=scene->fitting[number].z+0.5f+0.5f*outZ+alongZ*middle/160.0f-camera->z;
+ const float facing=-(outX*fx+outZ*fz);
+ const float wallAhead=baseX*fx+baseZ*fz,wallSide=baseZ*fx-baseX*fz;
+ if(!mesh)return 0;
+ if(mesh->indexCount>(unsigned)(list->capacity-list->count)||
+    mesh->indexCount>(unsigned)(list->capacity-list->vertexCount))return 0;
+ if(wallAhead+STONE_BACK<0.35f)return 1;
+ GlVertex *points=malloc(mesh->vertexCount*sizeof(*points));
+ if(!points)return 0;
+ const float turn=mesh->upsideDown?-1.0f:1.0f,gain=mesh->gain;
+ for(unsigned i=0;i<mesh->vertexCount;i++){
+  const Dm1ModernFittingVertex *from=mesh->vertices+i;
+  const float unit=size/DM1_MODERN_FITTING_UNIT;
+  const float along=from->position[0]*turn*unit,up=from->position[1]*turn*unit,out=from->position[2]*unit;
+  const float x=baseX+alongX*along+outX*out,z=baseZ+alongZ*along+outZ*out;
+  const float ahead=fmaxf(x*fx+z*fz+STONE_BACK,0.2f),side=z*fx-x*fz;
+  /* The top and the foot of a wall converge to rows 40.4 and 37.1. */
+  const float row=center-160.0f*up,part=fminf(fmaxf((row-9.0f)/111.0f,0.0f),1.0f);
+  const float horizon=40.4f-3.3f*part;
+  const float column=STONE_FOCAL*side/ahead;
+  const float shown=horizon+(row-horizon)*1.8125f/ahead;
+  /* Where the same ray meets the plane of the wall. */
+  float wall=facing>0.5f?wallAhead+STONE_BACK:
+             fabsf(side)>0.01f?ahead*fabsf(wallSide/side):ahead;
+  const float share=fminf(fmaxf(ahead/fmaxf(wall,0.2f),0.4f),1.05f);
+  wall*=focal/STONE_FOCAL;
+  if(!flat)wall=fminf(wall,wall_ahead(scene,camera,column/focal));
+  const float depth=wall*share*0.985f;
+  const float nx=from->normal[0]*turn/127.0f,ny=from->normal[1]*turn/127.0f,nz=from->normal[2]/127.0f;
+  const float right=column*depth/focal;
+  GlVertex v=vertex(scene,6,camera->x+fx*depth-fz*right,(68.0f-shown)*depth/focal,
+                    camera->z+fz*depth+fx*right,
+                    alongX*nx+outX*nz,ny,alongZ*nx+outZ*nz);
+  v.r=gain*from->color[0]*from->color[0]/65025.0f;
+  v.g=gain*from->color[1]*from->color[1]/65025.0f;
+  v.b=gain*from->color[2]*from->color[2]/65025.0f;
+  v.roughness=from->roughness/255.0f;
+  v.metallic=from->metallic/255.0f;
+  v.emissiveR=v.emissiveG=v.emissiveB=0.0f;
+  /* -2.3125 takes the light of the stone at its place in the room. */
+  v.tint=-2.3125f;v.u=v.v=0.0f;
+  v.modelX=camera->x+x;v.modelY=up+(horizon-center)/160.0f;v.modelZ=camera->z+z;
+  points[i]=v;
+ }
+ const ItemSkin *fine=item_skin(state,mesh->skin,mesh->indexCount);
+ const int start=list->count;
+ for(unsigned i=0;i<mesh->indexCount;i++){
+  GlVertex v=points[mesh->indices[i]];
+  if(fine){
+   v.u=ITEM_SKIN_U+2.0f*fine->slot+0.5f*(fine->part%2)+fine->uv[2u*i]/131070.0f;
+   v.v=0.5f*(fine->part/2)+fine->uv[2u*i+1u]/131070.0f;
+  }
+  emit(list,v);
+ }
+ free(points);
+ list->meshes[list->meshCount++]=(MeshRange){start,list->count-start};
+ return 1;
+}
+
 static int build_primitives(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,VertexList *list,
                             GlState *state){
@@ -3397,6 +3546,8 @@ static int build_primitives(const Dm1ModernScene *scene,
   d.previousZ=a.previousZ;
   if(!quad(list,a,b,c,d))return 0;
  }
+ if(stone_maps_active(state,scene))for(i=0;i<scene->fittingCount&&i<DM1_MODERN_FITTINGS;i++)
+  if(!append_fitting(state,scene,camera,i,list))return 0;
  return 1;
 }
 
@@ -4197,6 +4348,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   /* Imported floor items also expand to triangle streams. Reserve their
    * indices before building the frame, including repeated food items. */
   list.capacity+=(int)mesh->indexCount;
+ }
+ for(int i=0;i<scene->fittingCount&&i<DM1_MODERN_FITTINGS;i++){
+  const Dm1ModernFittingMesh *mesh=dm1_modern_fitting_mesh(scene->fitting[i].kind);
+  if(mesh)list.capacity+=(int)mesh->indexCount;
  }
  /* Keep the storage between frames. Fresh pages cost more than filling them. */
  if(state->listCapacity<list.capacity){

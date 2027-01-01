@@ -263,6 +263,7 @@ static M11_GameInputResult m11_theron_campaign_advance(M11_GameViewState* state,
 #include "dm1_v1_fountain_interaction_pc34_compat.h"
 #include "firestaff/dm1/v1/G0202_pc34_compat.h"
 #include "firestaff/dm1/v1/G0193_pc34_compat.h"
+#include "dm1_modern_fittings.h"
 #include "firestaff/dm1/v1/f0035_object_clear_leader_hand_object_name_isolated_c91f_pc34_compat.h"
 #include "dm1_v1_dungeon_weapon_info_pc34_compat.h"
 #include "dm1_v1_chest_admission_f0333_f0334_pc34_compat.h"
@@ -73104,6 +73105,15 @@ static int m11_dm1_media009_blit(
         framebuffer, fbW, fbH);
 }
 
+/* 16 and up marks the picture of a fitting that has a model in Modern. The
+ * front and side graphics of ornament n are G259+2n and G260+2n. */
+static uint8_t m11_dm1_modern_fitting_mark(unsigned graphic)
+{
+    const unsigned kind = graphic < 259u ? 0u :
+        dm1_modern_fitting_kind((int)(graphic - 259u) / 2);
+    return kind ? (uint8_t)(16u + kind) : 0u;
+}
+
 static int m11_wall_fitting_supported(const M11_AssetSlot *slot);
 static uint8_t m11_wall_fitting_bevel(const M11_AssetSlot *slot, int x, int y,
                                       uint16_t flip);
@@ -73139,7 +73149,8 @@ static void m11_dm1_media009_modern_ornament(const M11_GameViewState* state,
             s_m11_dm1_modern_wall_ornaments.amalgam[at] =
                 pc34.graphicIndex >= 371u && pc34.graphicIndex <= 376u ? 1u :
                 pc34.graphicIndex == 283u || pc34.graphicIndex == 284u ||
-                pc34.graphicIndex == 325u || pc34.graphicIndex == 326u ? 2u : 0u;
+                pc34.graphicIndex == 325u || pc34.graphicIndex == 326u ? 2u :
+                m11_dm1_modern_fitting_mark(pc34.graphicIndex);
             if (view >= 10) {
                 s_m11_dm1_modern_wall_ornaments.fittingOnWall[at] = bare[at] &&
                     m11_wall_fitting_supported(&pc34);
@@ -77621,7 +77632,8 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                     s_m11_dm1_modern_wall_ornaments.amalgam[at] =
                         r->slot->graphicIndex >= 371u && r->slot->graphicIndex <= 376u ? 1u :
                         r->slot->graphicIndex == 283u || r->slot->graphicIndex == 284u ||
-                        r->slot->graphicIndex == 325u || r->slot->graphicIndex == 326u ? 2u : 0u;
+                        r->slot->graphicIndex == 325u || r->slot->graphicIndex == 326u ? 2u :
+                        m11_dm1_modern_fitting_mark(r->slot->graphicIndex);
                     s_m11_dm1_modern_wall_ornaments.bevel[at] =
                         r->slot->graphicIndex == 262u &&
                         (r->width != 90 || r->height != 56) ? 255u :
@@ -116424,6 +116436,23 @@ int M11_GameView_CopyDm1ModernAmalgam(
     for (size_t i = 0; i < 224u * 136u; ++i) {
         mask[i] = s_m11_dm1_modern_wall_ornaments.pixels[i] ?
             s_m11_dm1_modern_wall_ornaments.amalgam[i] : 0u;
+        found |= mask[i];
+    }
+    return found;
+}
+
+int M11_GameView_CopyDm1ModernFittings(
+    const M11_GameViewState *state, uint8_t *mask, size_t capacity)
+{
+    int found = 0;
+    if (!mask || capacity < 224u * 136u) return 0;
+    memset(mask, 0, 224u * 136u);
+    if (!m11_dm1_modern_static_page_current(state) ||
+        s_m11_dm1_modern_wall_ornaments.owner != state ||
+        s_m11_dm1_modern_wall_ornaments.invalid) return 0;
+    for (size_t i = 0; i < 224u * 136u; ++i) {
+        mask[i] = s_m11_dm1_modern_wall_ornaments.pixels[i] &&
+            s_m11_dm1_modern_wall_ornaments.amalgam[i] >= 16u;
         found |= mask[i];
     }
     return found;

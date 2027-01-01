@@ -23,6 +23,7 @@
 #include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
+#include "dm1_modern_fittings.h"
 #include "dm1_modern_marks.h"
 #include "dm1_modern_effects.h"
 #include "dm1_modern_side_marks.h"
@@ -1657,6 +1658,53 @@ static void modern_collect_rooms(const M11_GameViewState *view,Dm1ModernScene *s
     }
 }
 
+/* The kind of model that replaces the fitting of a wall face, or 0. */
+static unsigned modern_fitting_kind(unsigned key)
+{
+    return key && key<DM1_MODERN_FACE_TEXT?dm1_modern_fitting_kind((int)(key&0xfffu)-1):0u;
+}
+
+/* List the modelled fittings (dm1_modern_fittings.h) that the stone camera
+ * can see in the view and in the side bands. */
+static void modern_collect_fittings(const M11_GameViewState *view,Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera)
+{
+    static LateralFill none;
+    static uint8_t page[SOURCE_W*SOURCE_H];
+    const int direction=view->world.party.direction&3;
+    int lastX=-1,lastZ=-1,lastFace=-1;
+    scene->fittingCount=0;
+    memset(scene->fitting,0,sizeof(scene->fitting));
+    for(int px=0;px<2*LATERAL_W && scene->fittingCount<DM1_MODERN_FITTINGS;px++){
+        float depth,along;
+        SideFace hit;
+        if(!lateral_stone_ray(view,scene,camera,&none,2,0.5f*px+0.25f,&depth,&along,&hit))continue;
+        const int face=(direction+hit.face+2)&3;
+        if(hit.x==lastX && hit.z==lastZ && face==lastFace)continue;
+        lastX=hit.x;lastZ=hit.z;lastFace=face;
+        const unsigned kind=modern_fitting_kind(
+            M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,NULL));
+        int at=0,left=SOURCE_W,right=-1,top=SOURCE_H,bottom=-1;
+        if(!kind)continue;
+        while(at<scene->fittingCount && (scene->fitting[at].x!=hit.x ||
+              scene->fitting[at].z!=hit.z || scene->fitting[at].face!=face))at++;
+        if(at<scene->fittingCount ||
+           !M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,page))continue;
+        for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++)if(page[y*SOURCE_W+x]!=255u){
+            if(x<left)left=x;
+            if(x>right)right=x;
+            if(y<top)top=y;
+            if(y>bottom)bottom=y;
+        }
+        if(right<left)continue;
+        scene->fitting[at].x=(uint8_t)hit.x;scene->fitting[at].z=(uint8_t)hit.z;
+        scene->fitting[at].face=(uint8_t)face;scene->fitting[at].kind=(uint8_t)kind;
+        scene->fitting[at].left=(float)left;scene->fitting[at].width=(float)(right-left+1);
+        scene->fitting[at].top=(float)top;scene->fitting[at].height=(float)(bottom-top+1);
+        scene->fittingCount++;
+    }
+}
+
 /* List the texts that the stone camera can see in the view, except the one on
  * the wall ahead, which F0107 writes itself (dm1_modern_marks.h). */
 static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *scene,
@@ -1756,7 +1804,8 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
     const int width=LATERAL_W*scale;
     int any=0;
     const int rooms=scene->roomCount>0;
-    for(int i=0;i<faces->count;i++)if(faces->face[i].key)
+    for(int i=0;i<faces->count;i++)if(faces->face[i].key &&
+        !(scene->fittingCount && modern_fitting_kind(faces->face[i].key)))
         any|=rooms && modern_room_kind(faces->face[i].key)?
             M11_GameView_DrawDm1ModernAlcoveItems(view,faces->face[i].forward,
                 faces->face[i].side,faces->face[i].face,pages[i])!=0:
@@ -1819,7 +1868,9 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
             }
             if(!wall)continue;
             const int face=lateral_face_index(faces,&hit);
-            if(face>=0 && faces->face[face].key)columns[x].page=face;
+            if(face>=0 && faces->face[face].key &&
+               !(scene->fittingCount && modern_fitting_kind(faces->face[face].key)))
+                columns[x].page=face;
         }
         uint16_t *half=linear?linear->pixels:NULL;
         const float gain=linear?linear->brightness*0.01f:1.0f;
@@ -1963,7 +2014,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
     HASH_FIELD(sourceSmoothSurfaces);HASH_FIELD(sourceRoomWhite);
-    HASH_FIELD(carvedStone);HASH_FIELD(roomCount);HASH_FIELD(room);HASH_FIELD(stairRail);HASH_FIELD(ceilingPit);
+    HASH_FIELD(carvedStone);HASH_FIELD(roomCount);HASH_FIELD(room);HASH_FIELD(fittingCount);HASH_FIELD(fitting);HASH_FIELD(stairRail);HASH_FIELD(ceilingPit);
     HASH_FIELD(creatureMeshDetailStrength);
     HASH_FIELD(materials);HASH_FIELD(lightDirection);HASH_FIELD(lightColor);
     HASH_FIELD(lightIntensity);HASH_FIELD(sourceCeilingBounce);
@@ -6330,9 +6381,18 @@ static int progressive_compose(const M11_GameViewState *view,
     }
     /* Cut texts further away into the stone. F0107 shows a scribble there. */
     static uint8_t farText[SOURCE_W*SOURCE_H];
+    static uint8_t modelled[SOURCE_W*SOURCE_H];
     int texts=0;
-    scene.textCount=0;
+    scene.textCount=scene.fittingCount=0;
+    memset(modelled,0,sizeof(modelled));
     if(scene.carvedStone && havePigment){
+        /* A model replaces some fittings. The wall goes on behind it. */
+        modern_collect_fittings(view,&scene,&camera);
+        if(scene.fittingCount && M11_GameView_CopyDm1ModernFittings(view,modelled,sizeof(modelled)))
+            for(unsigned i=0;i<sizeof(modelled);i++){
+                modelled[i]=modelled[i] && !owner[i];
+                if(modelled[i])owner[i]=1u;
+            }
         modern_collect_texts(view,&scene,&camera,(const uint8_t (*)[3])pigment);
         if(M11_GameView_CopyDm1ModernFarText(view,farText,sizeof(farText)))
             for(unsigned i=0;i<sizeof(farText);i++){
@@ -6497,7 +6557,8 @@ static int progressive_compose(const M11_GameViewState *view,
     if(scale>4 && !gpuPresented)return 0;
     if(!gpuPresented){
         if(texts)for(unsigned i=0;i<sizeof(farText);i++)if(farText[i])owner[i]=0;
-        scene.textCount=0;
+        for(unsigned i=0;i<sizeof(modelled);i++)if(modelled[i])owner[i]=0;
+        scene.textCount=scene.fittingCount=0;
         if(fixtures){
             fixtures=0;
             for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(framePaint[i*4+3] && !frameOwners[i]){

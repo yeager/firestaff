@@ -188,6 +188,42 @@ static int beside_party(void)
     return good;
 }
 
+/* A model replaces the torch on the wall ahead at map 0, 4 14. It looks
+ * neither like the original graphic, which stays without the carved stone,
+ * nor like the bare wall on both sides of it. */
+static int wall_torch(int canvasX,int canvasW)
+{
+    static uint8_t mask[224*136];
+    const int light=view.world.magic.magicalLightAmount;
+    place(0,4,14,3);
+    view.world.magic.magicalLightAmount=99;
+    SDL_Surface *model=frame();
+    const int marked=M11_GameView_CopyDm1ModernFittings(&view,mask,sizeof(mask));
+    SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_STONE","0",1);
+    SDL_Surface *painted=frame();
+    SDL_unsetenv_unsafe("FIRESTAFF_DM1_MODERN_STONE");
+    view.world.magic.magicalLightAmount=light;
+    double other=0,wall=0;
+    int count=0;
+    for(int y=0;model && painted && marked && y<136;y++)for(int x=30;x<194;x++)if(mask[y*224+x]){
+        /* The view begins 33 rows down in the 320 x 200 page. */
+        const int px=canvasX+(2*x+1)*canvasW/640,py=(2*(y+33)+1)*model->h/400;
+        const int beside=canvasX+(2*(x+30)+1)*canvasW/640;
+        const uint8_t *row=(const uint8_t *)model->pixels+(size_t)py*(size_t)model->pitch;
+        const uint8_t *old=(const uint8_t *)painted->pixels+(size_t)py*(size_t)painted->pitch;
+        for(int c=0;c<3;c++){
+            other+=abs(row[px*4+c]-old[px*4+c])/3.0;
+            wall+=abs(row[px*4+c]-row[beside*4+c])/3.0;
+        }
+        count++;
+    }
+    const int good=count>100 && other/count>12 && wall/count>12;
+    printf("wall torch: %d pixels, %.1f from the graphic, %.1f from the wall\n",
+           count,count?other/count:0,count?wall/count:0);
+    SDL_DestroySurface(model);SDL_DestroySurface(painted);
+    return good;
+}
+
 static int same_canvas(const SDL_Surface *a,const SDL_Surface *b,int x,int w)
 {
     for(int y=0;y<a->h;y++)
@@ -308,7 +344,8 @@ int main(void)
     if(!open_window(W,H,M11_DISPLAY_ASPECT_32_9))return 1;
     backend(1);
     if(dump)view.world.magic.magicalLightAmount=99; /* Lit pictures for review. */
-    const int doors=side_doors(),edges=map_edges(),beside=beside_party();
+    const int doors=side_doors(),edges=map_edges(),beside=beside_party(),
+        torch=wall_torch(canvasX,canvasW);
     int poses=0,filled=0,failed=0,changed=0,compared=0,strict=0,at=0;
     for(int m=0;m<view.world.dungeon->header.mapCount;m++){
         const struct DungeonMapDesc_Compat *map=&view.world.dungeon->maps[m];
@@ -371,5 +408,5 @@ int main(void)
     backend(0);
     M11_Render_Shutdown();
     M11_GameView_Shutdown(&view);
-    return doors && edges && beside && poses && filled==poses && !changed && !failed ? 0 : 1;
+    return doors && edges && beside && torch && poses && filled==poses && !changed && !failed ? 0 : 1;
 }

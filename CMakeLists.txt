@@ -84827,6 +84827,7 @@ add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_box.c
     src/engine/dm1_modern_bob_floor_items.c
     src/engine/dm1_modern_weapons.c
+    src/engine/dm1_modern_fittings.c
     src/engine/dm1_modern_weathering.c
     src/engine/dm1_modern_amulet.c
     src/engine/dm1_modern_boots.c
@@ -85401,6 +85402,13 @@ if(BUILD_TESTING)
         target_link_libraries(test_dm1_modern_item_skins PRIVATE
             firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
         add_test(NAME dm1_modern_item_skins COMMAND test_dm1_modern_item_skins)
+        add_executable(test_dm1_modern_fittings tests/test_dm1_modern_fittings.c)
+        target_link_libraries(test_dm1_modern_fittings PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
+        if(NOT WIN32)
+            target_link_libraries(test_dm1_modern_fittings PRIVATE m)
+        endif()
+        add_test(NAME dm1_modern_fittings COMMAND test_dm1_modern_fittings)
         file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/creature-sculpt-test")
         add_executable(test_dm1_modern_creature_sculpt tests/test_dm1_modern_creature_sculpt.c)
         target_link_libraries(test_dm1_modern_creature_sculpt PRIVATE

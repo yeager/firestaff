@@ -22,6 +22,10 @@ play on a real graphics card. Consider sharing the stone with CSB Modern.
 
 White specks show in the wall of map 1, square 28,21, facing north.
 
+The [modelled fountains](docs/dm1/modern_carved_stone.md#modelled-wall-fittings)
+show no water; the original has some blue-green pixels in the basin. CSB Modern
+still draws its wall fittings from the original graphics.
+
 ## Modern jointed creatures
 
 The [creature bodies](docs/dm1/modern-creature-skins.md) need a play test on

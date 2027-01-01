@@ -15039,3 +15039,12 @@ Walls, creatures, a door and a teleporter were captured at light amounts
 255, 80, 60, 30, 10 and 0 on PC 3.4. Modern gets darker in the same six steps
 as the palettes of Original. In complete darkness it keeps about a sixth of
 the brightness, so a near wall stays just visible; Original shows specks only.
+
+## Wall fittings as models in Modern
+
+The Medusa and demon fountains, wall torches, empty holders, manacles, skulls,
+iron rings and levers were flat drawings. They are now models that take the
+torchlight and cast a soft shadow on the stone. Looked at ahead, from the side
+and at 32:9 in 70 captures of PC 3.4, in three each of Atari ST 1.2, Amiga 2.0
+and 3.6, and behind Mummies and Screamers that were placed there.
+See [modelled wall fittings](docs/dm1/modern_carved_stone.md#modelled-wall-fittings).
