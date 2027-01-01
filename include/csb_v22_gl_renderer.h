@@ -482,6 +482,18 @@ int csb_v22_gl_renderer_draw_wide_with_field_layers(
     int wall_count, const CSB_V22_WideTeleporters *fields,
     const uint8_t *tele_rgba, const uint8_t *flux_rgba, unsigned tick,
     const float projection[16], uint8_t *rgba, size_t size, int stride);
+/* DUNVIEW.C F0124 C00, Thieves' Eye: frames drawn between begin and end are
+ * kept aside. open_hole then shows them inside the mask, over the last frame.
+ * The mask has the opening in red, the shade of the wall's inside in green
+ * and the glow around it in blue. */
+int csb_v22_gl_renderer_begin_behind(CSB_V22_GLRenderer *renderer);
+int csb_v22_gl_renderer_end_behind(CSB_V22_GLRenderer *renderer);
+int csb_v22_gl_renderer_open_hole(CSB_V22_GLRenderer *renderer,
+    const uint8_t *mask_rgba, int mask_width, int mask_height, uint64_t mask_id,
+    const float glow[3], const float view_projection[16], const float box[4], float plane);
+int csb_v22_gl_renderer_read_display(CSB_V22_GLRenderer *renderer,
+                                     uint8_t *rgba, size_t size, int stride);
+
 unsigned int csb_v22_gl_renderer_draw_wide_shared_with_field_layers(
     CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
     const CSB_V22_GLActorDraw *actors, int actor_count,

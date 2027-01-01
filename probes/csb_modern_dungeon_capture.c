@@ -75,11 +75,12 @@ int main(int argc,char **argv)
     int failed=0;
     if(argc<6 || !receipt || !startup){
         fprintf(stderr,"Usage: %s [EDITION=]MEDIA_DIR OUTPUT_DIR WIDTH HEIGHT "
-                "NAME:LEVEL:X:Y:DIR:PALETTE[:s|e|f:HEX:STEPS]...\n"
+                "NAME:LEVEL:X:Y:DIR:PALETTE[:s|e|f|tHEX:STEPS]...\n"
                 "EDITION is fmtowns-en (default), fmtowns-prison, fmtowns-ja, amiga31-en, amiga31-multi,\n"
                 "amiga35-en, amiga35-multi or st.\n"
                 "s80 is a fireball in flight, e0 its explosion, STEPS ahead.\n"
                 "s1400 is the first weapon record in flight, f1400 lies on the floor.\n"
+                "t1:0 is Thieves' Eye, which opens a hole in the wall or door ahead.\n"
                 "Add 'map' as a case to print the open squares.\n",argv[0]);
         return 2;
     }
@@ -184,7 +185,8 @@ int main(int argc,char **argv)
         const int bases[2]={dungeon->thing_data_bases[14],dungeon->thing_data_bases[15]};
         const int counts[2]={dungeon->thing_type_counts[14],dungeon->thing_type_counts[15]};
         memcpy(saved,dungeon->raw_data,(size_t)spare+16u);
-        if(effect){
+        runtime->party_state.Event73CountThievesEye=effect=='t';
+        if(effect && effect!='t'){
             static const int ahead[4][2]={{0,-1},{1,0},{0,1},{-1,0}};
             const int ex=x+ahead[direction&3][0]*steps,ey=y+ahead[direction&3][1]*steps;
             if(ex<0 || ey<0 || ex>=dungeon->level_widths[level] ||

@@ -195,6 +195,10 @@ typedef struct CSB_V22_GLState {
     GLint hdr_filter;
     GLuint temporal_fbo, temporal_color[2], history_depth;
     GLuint display_fbo, display_color, bloom_fbo, bloom_color;
+    /* The view behind a wall that Thieves' Eye opens, and its mask. */
+    GLuint behind_color, behind_used, hole_mask, hole_program;
+    uint64_t hole_mask_id;
+    int behind_hdr;
     GLuint bloom_resolve_fbo, bloom_resolve_color, contact_fbo, contact_color;
     GLuint focus_program, focus_fbo, focus_color;
     uint8_t *readback;
@@ -1715,6 +1719,9 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
             glDeleteTextures(1, &state->temporal_color[i]);
     if (state->hdr_display_color) glDeleteTextures(1, &state->hdr_display_color);
     if (state->display_color) glDeleteTextures(1, &state->display_color);
+    if (state->behind_color) glDeleteTextures(1, &state->behind_color);
+    if (state->hole_mask) glDeleteTextures(1, &state->hole_mask);
+    if (state->hole_program) glDeleteProgram(state->hole_program);
     if (state->bloom_color) glDeleteTextures(1, &state->bloom_color);
     if (state->bloom_resolve_color) glDeleteTextures(1, &state->bloom_resolve_color);
     if (state->contact_color) glDeleteTextures(1, &state->contact_color);
@@ -2934,6 +2941,211 @@ static int read_hdr(CSB_V22_GLRenderer *renderer, void *rgba, size_t count, GLen
     glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)buffer);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)fbo);
     return ok;
+}
+
+/* Attach one color texture to the display framebuffer. */
+static int attach_display(CSB_V22_GLState *state, GLuint texture)
+{
+    GLint draw_fbo, read_fbo;
+    int ok;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, texture, 0);
+    ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_fbo);
+    return ok && glGetError() == GL_NO_ERROR;
+}
+
+static GLuint display_texture(const CSB_V22_GLState *state)
+{
+    return state->hdr_output_headroom > 0.0f
+        ? state->hdr_display_color : state->display_color;
+}
+
+/* DUNVIEW.C F0124 C00 puts the view behind the wall aside before it draws
+ * the wall. Between begin and end, frames go to a texture of their own. */
+int csb_v22_gl_renderer_begin_behind(CSB_V22_GLRenderer *renderer)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    const int hdr = state && state->hdr_output_headroom > 0.0f;
+    if (!state || state->behind_used) return 0;
+    if (!state->behind_color || state->behind_hdr != hdr) {
+        GLint texture, unpack;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+        if (!state->behind_color) glGenTextures(1, &state->behind_color);
+        glBindTexture(GL_TEXTURE_2D, state->behind_color);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glTexImage2D(GL_TEXTURE_2D, 0, hdr ? GL_RGBA16F : GL_RGBA8,
+                     state->width, state->height, 0, GL_RGBA,
+                     hdr ? GL_FLOAT : GL_UNSIGNED_BYTE, NULL);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindTexture(GL_TEXTURE_2D, (GLuint)texture);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack);
+        if (glGetError() != GL_NO_ERROR) return 0;
+        state->behind_hdr = hdr;
+    }
+    if (!attach_display(state, state->behind_color)) {
+        (void)attach_display(state, display_texture(state));
+        return 0;
+    }
+    state->behind_used = 1;
+    state->history_valid = 0;
+    return 1;
+}
+
+int csb_v22_gl_renderer_end_behind(CSB_V22_GLRenderer *renderer)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || !state->behind_used) return 0;
+    state->behind_used = 0;
+    state->history_valid = 0;
+    return attach_display(state, display_texture(state));
+}
+
+static const char hole_vertex_source[] =
+    "#version 330 core\n"
+    "uniform mat4 view_projection;uniform vec4 hole_box;uniform float hole_plane;out vec2 hole_uv;\n"
+    /* The display framebuffer holds the top row first. */
+    "void main(){hole_uv=vec2(gl_VertexID&1,gl_VertexID>>1);"
+    "gl_Position=view_projection*vec4(mix(hole_box.x,hole_box.z,hole_uv.x),"
+    "mix(hole_box.y,hole_box.w,hole_uv.y),hole_plane,1.0);"
+    "gl_Position.y=-gl_Position.y;gl_Position.z=0.0;}\n";
+static const char hole_fragment_source[] =
+    "#version 330 core\n"
+    "uniform sampler2D behind,hole_mask;uniform vec3 glow;in vec2 hole_uv;out vec4 color;\n"
+    "void main(){vec3 mask=texture(hole_mask,hole_uv).rgb;"
+    "color=vec4(texelFetch(behind,ivec2(gl_FragCoord.xy),0).rgb*mask.r+glow*(0.55*mask.b*(1.0-mask.r)),(1.0-mask.r)*mask.g);}\n";
+
+/* F0124 C00 then brings that view back over the finished wall, inside C041.
+ * mask holds the opening in red, the shade of the wall's inside in green and
+ * the glow around it in blue, top row first. box is left, top, right and bottom on the wall plane. */
+int csb_v22_gl_renderer_open_hole(CSB_V22_GLRenderer *renderer,
+    const uint8_t *mask_rgba, int mask_width, int mask_height, uint64_t mask_id,
+    const float glow[3], const float view_projection[16], const float box[4], float plane)
+{
+    static const GLenum caps[] = {GL_SCISSOR_TEST, GL_DEPTH_TEST, GL_CULL_FACE,
+        GL_STENCIL_TEST, GL_RASTERIZER_DISCARD, GL_FRAMEBUFFER_SRGB, GL_BLEND};
+    enum { CAPS = (int)(sizeof(caps) / sizeof(caps[0])) };
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    CSB_V22_GLHostBindings host;
+    GLint draw_fbo, read_fbo, viewport[4], blend[4], unpack, row_length, skip_rows,
+        skip_pixels, alignment;
+    GLboolean color_mask[4], enabled[CAPS];
+    int ok;
+    if (!state || !state->behind_color || state->behind_used || !mask_rgba ||
+        mask_width <= 0 || mask_height <= 0 || !mask_id || !glow || !view_projection || !box) return 0;
+    if (!state->hole_program &&
+        !(state->hole_program = link_program(hole_vertex_source, hole_fragment_source)))
+        return 0;
+    capture_host_bindings(&host);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glGetIntegerv(GL_BLEND_SRC_RGB, &blend[0]);
+    glGetIntegerv(GL_BLEND_DST_RGB, &blend[1]);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &blend[2]);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &blend[3]);
+    glGetBooleanv(GL_COLOR_WRITEMASK, color_mask);
+    for (int i = 0; i < CAPS; ++i) {
+        enabled[i] = glIsEnabled(caps[i]);
+        glDisable(caps[i]);
+    }
+    glActiveTexture(GL_TEXTURE1);
+    glBindSampler(1, 0);
+    if (state->hole_mask_id != mask_id) {
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
+        glGetIntegerv(GL_UNPACK_ROW_LENGTH, &row_length);
+        glGetIntegerv(GL_UNPACK_SKIP_ROWS, &skip_rows);
+        glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &skip_pixels);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+        if (!state->hole_mask) glGenTextures(1, &state->hole_mask);
+        upload_texture(state->hole_mask, GL_RGBA8, mask_width, mask_height,
+                       GL_RGBA, GL_UNSIGNED_BYTE, mask_rgba, GL_LINEAR, GL_CLAMP_TO_EDGE);
+        state->hole_mask_id = mask_id;
+        glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, row_length);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, skip_rows);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, skip_pixels);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack);
+    }
+    glBindTexture(GL_TEXTURE_2D, state->hole_mask);
+    glActiveTexture(GL_TEXTURE0);
+    glBindSampler(0, 0);
+    glBindTexture(GL_TEXTURE_2D, state->behind_color);
+    glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
+    glViewport(0, 0, state->width, state->height);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+    glEnable(GL_BLEND);
+    glBlendFuncSeparate(GL_ONE, GL_SRC_ALPHA, GL_ZERO, GL_ONE);
+    glBindVertexArray(state->vao);
+    glUseProgram(state->hole_program);
+    glUniform1i(glGetUniformLocation(state->hole_program, "behind"), 0);
+    glUniform1i(glGetUniformLocation(state->hole_program, "hole_mask"), 1);
+    glUniformMatrix4fv(glGetUniformLocation(state->hole_program, "view_projection"),
+                       1, GL_FALSE, view_projection);
+    glUniform3fv(glGetUniformLocation(state->hole_program, "glow"), 1, glow);
+    glUniform4fv(glGetUniformLocation(state->hole_program, "hole_box"), 1, box);
+    glUniform1f(glGetUniformLocation(state->hole_program, "hole_plane"), plane);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    ok = glGetError() == GL_NO_ERROR;
+    for (int i = 0; i < CAPS; ++i)
+        if (enabled[i]) glEnable(caps[i]); else glDisable(caps[i]);
+    glBlendFuncSeparate((GLenum)blend[0], (GLenum)blend[1], (GLenum)blend[2], (GLenum)blend[3]);
+    glColorMask(color_mask[0], color_mask[1], color_mask[2], color_mask[3]);
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_fbo);
+    restore_host_bindings(&host);
+    return ok;
+}
+
+/* Read the finished display frame, top row first. */
+int csb_v22_gl_renderer_read_display(CSB_V22_GLRenderer *renderer,
+                                     uint8_t *rgba, size_t size, int stride)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    GLint fbo, buffer, alignment, row_length, skip_rows, skip_pixels;
+    size_t row;
+    if (!state || !rgba) return 0;
+    row = (size_t)state->width * 4u;
+    if (stride < 0 || (size_t)stride < row || size < row ||
+        (size - row) / (size_t)stride < (size_t)(state->height - 1)) return 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &fbo);
+    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &buffer);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &alignment);
+    glGetIntegerv(GL_PACK_ROW_LENGTH, &row_length);
+    glGetIntegerv(GL_PACK_SKIP_ROWS, &skip_rows);
+    glGetIntegerv(GL_PACK_SKIP_PIXELS, &skip_pixels);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, state->display_fbo);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+    if ((size_t)stride == row)
+        glReadPixels(0, 0, state->width, state->height, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    else for (int y = 0; y < state->height; ++y)
+        glReadPixels(0, y, state->width, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                     rgba + (size_t)y * (size_t)stride);
+    glPixelStorei(GL_PACK_ALIGNMENT, alignment);
+    glPixelStorei(GL_PACK_ROW_LENGTH, row_length);
+    glPixelStorei(GL_PACK_SKIP_ROWS, skip_rows);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, skip_pixels);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)buffer);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)fbo);
+    return glGetError() == GL_NO_ERROR;
 }
 
 int csb_v22_gl_renderer_read_hdr(CSB_V22_GLRenderer *renderer, float *rgba, size_t count)

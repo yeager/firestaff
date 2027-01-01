@@ -443,6 +443,16 @@ typedef struct CSB_V22_GLViewportState {
     int stone_room_count;
     float door_windows[CSB_V22_GL_MAX_DOOR_WINDOWS][8];
     int door_window_count;
+    /* Thieves' Eye: a copy of the game where the square ahead is open, and
+     * the masks of the hole in a wall (0) and in a door (1). */
+    CSB_V1_BootProfile *eye_profile;
+    CSB_V1_DungeonData eye_dungeon;
+    size_t eye_raw_size;
+    const uint8_t *eye_graphics;
+    uint8_t *eye_mask[2];
+    uint64_t eye_mask_id[2];
+    int eye_width[2], eye_height[2];
+    int eye_open; /* The wall ahead gets the hole in this drawing. */
     int carved_stone;
     int torch_fire[CSB_V22_GL_MAX_ACTORS]; /* 1 + the volume of a burning torch. */
     float *sculpt_world[CSB_V22_GL_MAX_ACTORS];
@@ -574,6 +584,10 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             free(state->creature_aspects[slot]);
     free(state->creature_aspects);
+    free(state->eye_profile);
+    free(state->eye_dungeon.raw_data);
+    free(state->eye_mask[0]);
+    free(state->eye_mask[1]);
     free(state);
     viewport->state = NULL;
 }
@@ -6309,6 +6323,11 @@ static int prepare_wide_wall_decals(
                 room[2] = face == CSB_V22_WALL_ORNAMENT_FRONT ? 2.0f :
                           face == CSB_V22_WALL_ORNAMENT_RIGHT ? 1.0f : 3.0f;
                 room[3] = (float)global;
+            } else if (state->eye_open && slot == 14 && !cell->lateral &&
+                       cell->depth == 1 && dm1_modern_fitting_kind(global)) {
+                /* F0124 puts C041 over the ornament. A fountain or torch lies
+                 * inside the ring, and must not stand out of the tunnel. */
+                continue;
             } else {
                 draws[count].world = &state->wall_world[count];
                 draws[count].rgba = state->wall_rgba[count];
@@ -6912,7 +6931,7 @@ static const float viewport_source_light[6] = {
     1.0f, 75.0f / 99.0f, 50.0f / 99.0f, 25.0f / 99.0f, 10.0f / 99.0f, 0.0f
 };
 
-static int draw_wide_contents_internal(
+static int draw_wide_once(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
     const float view_projection[16], uint8_t *output_rgba,
@@ -7252,6 +7271,214 @@ static int draw_wide_contents_internal(
     return 1;
 }
 
+enum { EYE_SCALE = 4, EYE_WALL_X = 64, EYE_WALL_Y = 19, EYE_MAX = 96 * 96 };
+
+/* C041 (wall) and C016's mask (door, item 440) are drawn in the 224x136
+ * view. Flesh (10) is the opening and gold (9) is untouched. In C041 the
+ * greys are the inside of the wall, dark above and lit below, and cyan (4)
+ * glows around them. Enlarge all three smoothly for Modern. */
+static int eye_mask_build(CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
+    const uint8_t *graphics, size_t graphics_size, int door)
+{
+    uint8_t indices[EYE_MAX], palette[256][3], *rgba;
+    float field[3][EYE_MAX], soft[3][EYE_MAX], light[16];
+    CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
+    int width, height;
+    if (state->eye_graphics != graphics) {
+        state->eye_mask_id[0] = state->eye_mask_id[1] = 0;
+        state->eye_graphics = graphics;
+    }
+    if (state->eye_mask_id[door]) return 1;
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            door ? 440u : 41u, indices, sizeof(indices), &receipt) ||
+        !csb_v22_scene_base_palette_rgb6(profile, 0, palette)) return 0;
+    width = receipt.width; height = receipt.height;
+    if (width < 8 || height < 8 || width > 96 || height > 96) return 0;
+    for (int c = 0; c < 16; ++c) {
+        /* Light grey (2) is the brightest part of the tunnel. It lies
+         * deeper than the wall face and so stays darker than that. */
+        const float top = (float)(palette[2][0] + palette[2][1] + palette[2][2]) + 1.0f;
+        const float part = (float)(palette[c][0] + palette[c][1] + palette[c][2]) / top;
+        light[c] = fminf(0.8f, 0.8f * part * part);
+    }
+    for (int i = 0; i < width * height; ++i) {
+        const int c = indices[i] & 15;
+        field[0][i] = c == 10 ? 1.0f : 0.0f;
+        /* Under the opening the tunnel goes on as dark as it ends. */
+        field[1][i] = door || c == 9 || c == 4 ? 1.0f : c == 10 ? light[12] : light[c];
+        field[2][i] = !door && c == 4 ? 1.0f : 0.0f;
+    }
+    for (int pass = 0; pass < 2; ++pass) {
+        for (int k = 0; k < 3; ++k)
+            for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+                static const float weights[3][5] = {
+                    {0.1f, 0.24f, 0.32f, 0.24f, 0.1f}, {0.0f, 0.25f, 0.5f, 0.25f, 0.0f},
+                    {0.1f, 0.24f, 0.32f, 0.24f, 0.1f}};
+                const float *weight = weights[k];
+                float sum = 0.0f;
+                for (int t = -2; t <= 2; ++t) {
+                    const int px = pass ? x : x + t < 0 ? 0 : x + t >= width ? width - 1 : x + t;
+                    const int py = !pass ? y : y + t < 0 ? 0 : y + t >= height ? height - 1 : y + t;
+                    sum += weight[t + 2] * field[k][py * width + px];
+                }
+                soft[k][y * width + x] = sum;
+            }
+        memcpy(field, soft, sizeof(field));
+    }
+    rgba = malloc((size_t)width * height * EYE_SCALE * EYE_SCALE * 4u);
+    if (!rgba) return 0;
+    for (int y = 0; y < height * EYE_SCALE; ++y) for (int x = 0; x < width * EYE_SCALE; ++x) {
+        const float sx = fmaxf(0.0f, ((float)x + 0.5f) / EYE_SCALE - 0.5f);
+        const float sy = fmaxf(0.0f, ((float)y + 0.5f) / EYE_SCALE - 0.5f);
+        const int x0 = (int)sx, y0 = (int)sy;
+        const int x1 = x0 + 1 < width ? x0 + 1 : x0, y1 = y0 + 1 < height ? y0 + 1 : y0;
+        const float fx = sx - (float)x0, fy = sy - (float)y0;
+        uint8_t *out = rgba + ((size_t)y * width * EYE_SCALE + x) * 4u;
+        float value[3];
+        for (int k = 0; k < 3; ++k)
+            value[k] = (field[k][y0 * width + x0] * (1.0f - fx) + field[k][y0 * width + x1] * fx) * (1.0f - fy) +
+                       (field[k][y1 * width + x0] * (1.0f - fx) + field[k][y1 * width + x1] * fx) * fy;
+        value[0] = fminf(1.0f, fmaxf(0.0f, (value[0] - 0.42f) / 0.16f));
+        value[0] = value[0] * value[0] * (3.0f - 2.0f * value[0]);
+        out[0] = (uint8_t)(value[0] * 255.0f + 0.5f);
+        out[1] = (uint8_t)(value[1] * 255.0f + 0.5f);
+        out[2] = (uint8_t)(value[2] * 255.0f + 0.5f);
+        out[3] = 255;
+    }
+    free(state->eye_mask[door]);
+    state->eye_mask[door] = rgba;
+    state->eye_width[door] = width * EYE_SCALE;
+    state->eye_height[door] = height * EYE_SCALE;
+    if (++state->next_texture_id == 0) return 0;
+    state->eye_mask_id[door] = state->next_texture_id;
+    return 1;
+}
+
+/* The game as it would be with an open square ahead: F0124 draws the hole in
+ * a wall (element 0, or a closed false wall), F0111 the one in a closed door.
+ * Returns 0 when there is no hole, 1 for a wall and 2 for a door. */
+static int eye_scene(CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
+                     const CSB_V1_RuntimeProfile *runtime)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    const CSB_V1_DungeonData *d = runtime->dungeon_handle;
+    const int level = runtime->current_level, turn = runtime->party_dir & 3;
+    const int x = runtime->party_x + dx[turn], y = runtime->party_y + dy[turn];
+    int square, raw, door;
+    if (!runtime->party_state.Event73CountThievesEye || !d || d->square_bytes != 1 ||
+        level < 0 || level >= d->level_count || x < 0 || y < 0 ||
+        x >= d->level_widths[level] || y >= d->level_heights[level] || d->raw_size <= 0) return 0;
+    square = d->level_offsets[level] + x * d->level_heights[level] + y;
+    if (square < 0 || square >= d->raw_size) return 0;
+    raw = d->raw_data[square];
+    door = (raw >> 5) == 4;
+    if (door ? (raw & 7) != 4 : (raw >> 5) != 0 && ((raw >> 5) != 6 || (raw & 4))) return 0;
+    if (!state->eye_profile && !(state->eye_profile = malloc(sizeof(*state->eye_profile)))) return 0;
+    if (state->eye_raw_size < (size_t)d->raw_size) {
+        uint8_t *grown = realloc(state->eye_dungeon.raw_data, (size_t)d->raw_size);
+        if (!grown) return 0;
+        state->eye_dungeon.raw_data = grown;
+        state->eye_raw_size = (size_t)d->raw_size;
+    }
+    {
+        uint8_t *copy = state->eye_dungeon.raw_data;
+        memcpy(copy, d->raw_data, (size_t)d->raw_size);
+        state->eye_dungeon = *d;
+        state->eye_dungeon.raw_data = copy;
+    }
+    /* The floor marks read the runtime that belongs to the profile. */
+    *state->eye_profile = *profile;
+    if (runtime != &profile->runtime) state->eye_profile->runtime = *runtime;
+    state->eye_profile->runtime.dungeon_handle = &state->eye_dungeon;
+    if (door) {
+        state->eye_dungeon.raw_data[square] = (uint8_t)(raw & ~7);
+        return 2;
+    }
+    state->eye_dungeon.raw_data[square] = (uint8_t)(0x20 | (raw & 0x10));
+    if (raw & 0x10) {
+        /* The ornaments and alcove things of the wall belong to the wall.
+         * DUNGEON.C F0160 and F0161 find the first Thing of a square; end
+         * the list there, so that the lists of other squares stay put. */
+        int column = x, at;
+        for (int l = 0; l < level; ++l) column += d->level_widths[l];
+        at = 44 + d->level_count * 16 + column * 2;
+        if (at + 2 > d->raw_size) return 0;
+        at = d->raw_data[at] | d->raw_data[at + 1] << 8;
+        for (int row = 0; row < y; ++row) at += (d->raw_data[square - y + row] & 0x10) != 0;
+        at = d->square_first_thing_base + at * 2;
+        if (at < 0 || at + 2 > d->raw_size) return 0;
+        state->eye_dungeon.raw_data[at] = 0xfe;
+        state->eye_dungeon.raw_data[at + 1] = 0xff;
+    }
+    return 1;
+}
+
+static int draw_wide_contents_internal(
+    CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride, int *out_quads, unsigned int *texture)
+{
+    CSB_V22_GLViewportState *state = viewport ? viewport->state : NULL;
+    unsigned int seen = 0;
+    int eye = 0, quads = 0;
+    if (state && state->healthy && profile && runtime && active_palette_rgb6 &&
+        view_projection && out_quads &&
+        (texture || (output_rgba && !state->shared_output)) &&
+        (eye = eye_scene(state, profile, runtime)) != 0) {
+        size_t size = 0;
+        const uint8_t *graphics = csb_v22_scene_graphics(profile, &size);
+        eye = graphics && eye_mask_build(state, profile, graphics, size, eye - 1) ? eye : 0;
+    }
+    /* First the view behind the wall, in a picture of its own. */
+    if (eye) {
+        if (!csb_v22_gl_renderer_begin_behind(&state->renderer)) eye = 0;
+        else {
+            const int drawn = draw_wide_once(viewport, state->eye_profile,
+                &state->eye_profile->runtime,
+                active_palette_rgb6, view_projection, NULL, 0, 0, &quads, &seen);
+            if (!csb_v22_gl_renderer_end_behind(&state->renderer)) return 0;
+            if (!drawn) eye = 0;
+        }
+    }
+    if (!eye) return draw_wide_once(viewport, profile, runtime, active_palette_rgb6,
+        view_projection, output_rgba, output_size, output_stride, out_quads, texture);
+    state->eye_open = eye == 1;
+    {
+        const int drawn = draw_wide_once(viewport, profile, runtime, active_palette_rgb6,
+            view_projection, NULL, 0, 0, out_quads, texture ? texture : &seen);
+        state->eye_open = 0;
+        if (!drawn) return 0;
+    }
+    {
+        /* The front wall ahead is 160x111 pixels from (32,9) and one square
+         * wide, half a square ahead of the party. The door panel starts at
+         * C3790 (64,17) and has the mask in its middle. */
+        const int door = eye - 1;
+        const int w = state->eye_width[door] / EYE_SCALE, h = state->eye_height[door] / EYE_SCALE;
+        int x = EYE_WALL_X, y = EYE_WALL_Y;
+        /* The glow has the active color 4, and dims with the light. */
+        const float glow[3] = {(float)active_palette_rgb6[4][0] / 63.0f,
+            (float)active_palette_rgb6[4][1] / 63.0f, (float)active_palette_rgb6[4][2] / 63.0f};
+        float box[4];
+        if (door) {
+            x = 64; y = 17;
+            if (csb_v22_scene_layout(profile))
+                (void)csb_v22_wide_door_d1_panel_origin(csb_v22_scene_layout(profile),
+                    csb_v22_scene_layout_size(profile), &x, &y);
+            x += (96 - w) / 2; y += (88 - h) / 2;
+        }
+        box[0] = (float)(x - 32) / 160.0f - 0.5f;
+        box[1] = 1.0f - (float)(y - 9) / 111.0f;
+        box[2] = (float)(x + w - 32) / 160.0f - 0.5f;
+        box[3] = 1.0f - (float)(y + h - 9) / 111.0f;
+        if (!csb_v22_gl_renderer_open_hole(&state->renderer, state->eye_mask[door],
+                state->eye_width[door], state->eye_height[door], state->eye_mask_id[door],
+                glow, view_projection, box, -0.5f)) return 0;
+    }
+    return texture || csb_v22_gl_renderer_read_display(&state->renderer, output_rgba,
+                                                       output_size, output_stride);
+}
 
 int csb_v22_gl_viewport_draw_wide_contents(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,

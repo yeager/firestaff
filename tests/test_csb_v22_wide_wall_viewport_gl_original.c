@@ -284,6 +284,55 @@ int main(int argc, char **argv)
             light[4]/light[0],light[5]/light[0]);
         if (light[4]<light[0]*0.12 || light[4]>light[0]*0.30) FAIL();
     }
+    /* F0124 C00: Thieves' Eye opens C041 in the wall straight ahead. The
+     * picture changes inside that box only, shows what is behind the wall,
+     * leaves the dungeon alone, and closes again without a trace. */
+    {
+        static uint8_t eye[sizeof(plain)];
+        const int step=dungeon.level_offsets[level]+x*dungeon.level_heights[level];
+        const uint8_t behind=dungeon.raw_data[step+wall_y-1];
+        uint8_t *before=malloc((size_t)dungeon.raw_size);
+        /* C041 covers (64,19) to (159,113) of 224x136. The picture is wider
+         * than that, with the original view in the middle at full height. */
+        const float half=(float)W/2, unit=(float)H/136;
+        const int left=(int)(half-49*unit), right=(int)(half+49*unit);
+        int eye_quads, outside=0, inside=0, seen=0;
+        if (!before) FAIL();
+        runtime->party_y=wall_y+1;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,plain,sizeof(plain),W*4,&quads)) { free(before); FAIL(); }
+        runtime->party_state.Event73CountThievesEye=1;
+        memcpy(before,dungeon.raw_data,(size_t)dungeon.raw_size);
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,eye,sizeof(eye),W*4,&eye_quads) || eye_quads!=quads ||
+            memcmp(before,dungeon.raw_data,(size_t)dungeon.raw_size)) { free(before); FAIL(); }
+        free(before);
+        for (int i=0;i<W*H;++i) if (memcmp(eye+4*i,plain+4*i,3)) {
+            const int px=i%W, py=i/W;
+            if (px<left || px>right || py<(int)(18*unit) || py>(int)(115*unit)) ++outside;
+            else ++inside;
+        }
+        if (outside || inside<2000) FAIL();
+        texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+            &viewport,&profile,runtime,palette,projection,&shared_quads);
+        if (!texture || shared_quads!=quads) FAIL();
+        glBindTexture(GL_TEXTURE_2D,texture);
+        glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+        if (glGetError()!=GL_NO_ERROR || memcmp(eye,shared,sizeof(shared))) FAIL();
+        dungeon.raw_data[step+wall_y-1]=0; /* a second wall behind the first */
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&eye_quads)) FAIL();
+        for (int i=0;i<W*H;++i) seen+=memcmp(decorated+4*i,eye+4*i,3)!=0;
+        if (seen<1000) FAIL();
+        dungeon.raw_data[step+wall_y-1]=behind;
+        runtime->party_state.Event73CountThievesEye=0;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&eye_quads) ||
+            memcmp(decorated,plain,sizeof(plain))) FAIL();
+        runtime->party_y=y;
+        printf("F31%s Thieves' Eye: %d pixels open, %d follow the square behind\n",
+            argv[4],inside,seen);
+    }
     /* F0172 skips random F0171 decoration on closed fake walls. Explicit
      * C03 still selects the ornament on the matching face. */
     /* Bit 1 would allow the selected random ordinary-wall ornament. */
