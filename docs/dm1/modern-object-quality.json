@@ -166,15 +166,15 @@
       },
       "detail": {
         "score": 13,
-        "evidence": "Separate blade, guard, grip and pommel. The edge facets show."
+        "evidence": "Straight guard, wrapped grip, round pommel and a fullered blade."
       },
       "reference": {
-        "score": 10,
-        "evidence": "PC34 G511. The bright blade, gold guard and pommel and brown grip follow the source. The guard is smaller. The fitted outline overlaps the native graphic by 81% (intersection over union)."
+        "score": 11,
+        "evidence": "PC34 G511. The bright blade, gold guard and pommel and brown grip follow the source. The source guard is slanted. The fitted outline overlaps the native graphic by 77% (intersection over union)."
       },
       "photorealism": {
-        "score": 8,
-        "evidence": "Baked colour, roughness and relief read as real materials at game size. Fine texture is lost close up and only one light setup was reviewed."
+        "score": 11,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-05-05-floor"
@@ -3146,11 +3146,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G498 for Thing bindings 9/0 display, 9/0 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G498 for Thing bindings 9/0 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 13,
@@ -3168,6 +3168,42 @@
     "geometry_owner": "object-09-00-display"
   },
   {
+    "id": "object-09-00-floor",
+    "name": "Chest, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G498 for Thing bindings 9/0 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 14,
+        "evidence": "Brass bands with rivets, a padlock, hinges, side rings and wood grain."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G498. Gold edging, brown wood and central lock follow the source. The wood is redder and the lid rounder. The fitted outline overlaps the native graphic by 88% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 12,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+      }
+    },
+    "geometry_owner": "object-09-00-floor"
+  },
+  {
     "id": "object-10-00-display",
     "name": "Compass",
     "kind": "object",
@@ -3182,11 +3218,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Only the displayed needle moved on a direction change. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Only the displayed needle moved on a direction change. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G533 for Thing bindings 10/0 display, 10/0 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G533 for Thing bindings 10/0 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 11,
@@ -3202,6 +3238,42 @@
       }
     },
     "geometry_owner": "object-10-00-display"
+  },
+  {
+    "id": "object-10-00-floor",
+    "name": "Compass, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 4,
+        "evidence": "1/1 pose lookups matched. 0/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G533 for Thing bindings 10/0 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Rim, glass face, needle and ring."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G533. The blue face and the yellow ring at left follow the source. The rim is brass instead of blue. The fitted outline overlaps the native graphic by 65% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 10,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-00-floor"
   },
   {
     "id": "object-10-01-display",
@@ -3290,11 +3362,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "6/6 pose lookups matched. 6/6 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G514 for Thing bindings 10/2 display, 10/2 floor, 10/3 display, 10/3 floor, 10/37 floor, 10/38 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G514 for Thing bindings 10/2 display, 10/3 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 12,
@@ -3312,13 +3384,49 @@
     "geometry_owner": "object-10-02-display"
   },
   {
+    "id": "object-10-02-floor",
+    "name": "Gold necklace, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "4/4 pose lookups matched. 4/4 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G514 for Thing bindings 10/2 floor, 10/3 floor, 10/37 floor, 10/38 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Separate links, a pendant rim and a cut red stone."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G514. The gold chain and red stone at lower right follow the source. The loop is open and deeper than the folded source chain."
+      },
+      "photorealism": {
+        "score": 10,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-02-floor"
+  },
+  {
     "id": "object-10-04-floor",
     "name": "Ashes",
     "kind": "object",
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "1456 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -3334,15 +3442,15 @@
       },
       "detail": {
         "score": 10,
-        "evidence": "Twin ridges, irregular slopes and scattered fragments. Fine ash grains are absent."
+        "evidence": "Ragged flakes and a low crown. Single grains are absent."
       },
       "reference": {
-        "score": 12,
-        "evidence": "G539 has the same broad double crest. The projected mask overlaps 86.2%, with steeper slopes on the mesh."
+        "score": 9,
+        "evidence": "PC34 G539. The broad low grey heap follows the source. The double crest is missing. The fitted outline overlaps the native graphic by 75% (intersection over union)."
       },
       "photorealism": {
-        "score": 4,
-        "evidence": "Deep shadows on angular slopes make the pile look like solid rock."
+        "score": 7,
+        "evidence": "The flaky edge looks like felt or fur from above. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-10-04-floor"
@@ -3398,11 +3506,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G503 for Thing bindings 10/6 display, 10/6 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G503 for Thing bindings 10/6 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 8,
@@ -3420,6 +3528,42 @@
     "geometry_owner": "object-10-06-display"
   },
   {
+    "id": "object-10-06-floor",
+    "name": "SAR coin, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G503 for Thing bindings 10/6 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Raised rim and a worn relief. The motif is unreadable."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G503. A flat round coin of the right size. The source shows copper in the same yellow as gold. The fitted outline overlaps the native graphic by 83% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 8,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-06-floor"
+  },
+  {
     "id": "object-10-07-display",
     "name": "Silver coin",
     "kind": "object",
@@ -3434,11 +3578,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G582 for Thing bindings 10/7 display, 10/7 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G582 for Thing bindings 10/7 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 8,
@@ -3456,6 +3600,42 @@
     "geometry_owner": "object-10-06-display"
   },
   {
+    "id": "object-10-07-floor",
+    "name": "Silver coin, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G582 for Thing bindings 10/7 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Raised rim and a worn relief. The motif is unreadable."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G582. A flat round silver coin of the right size."
+      },
+      "photorealism": {
+        "score": 8,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-07-floor"
+  },
+  {
     "id": "object-10-08-display",
     "name": "Gold coin",
     "kind": "object",
@@ -3470,11 +3650,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G503 for Thing bindings 10/8 display, 10/8 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G503 for Thing bindings 10/8 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 8,
@@ -3492,13 +3672,49 @@
     "geometry_owner": "object-10-06-display"
   },
   {
+    "id": "object-10-08-floor",
+    "name": "Gold coin, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G503 for Thing bindings 10/8 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Raised rim and a worn relief. The motif is unreadable."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G503. A flat round yellow coin of the right size. The fitted outline overlaps the native graphic by 83% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 8,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-08-floor"
+  },
+  {
     "id": "object-10-09-floor",
     "name": "Pale key",
     "kind": "object",
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "5240 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -3513,16 +3729,16 @@
         "evidence": "PC34 G0237/G0209 matches G517 for Thing bindings 10/9 floor, 10/10 floor, 10/11 floor, 10/12 floor, 10/13 floor, 10/14 floor, 10/15 floor, 10/16 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 9,
-        "evidence": "Open ring, tapered shaft and stepped bit. Baked wear follows the edges and creases."
+        "score": 11,
+        "evidence": "Round bow, collar, shaft and a cut bit."
       },
       "reference": {
         "score": 11,
-        "evidence": "PC34 G517, base icon 176. Pale shaft and two teeth agree with the icon."
+        "evidence": "PC34 G517. The pale shaft with the bow at left and the teeth at right follows the source. The fitted outline overlaps the native graphic by 58% (intersection over union)."
       },
       "photorealism": {
-        "score": 5,
-        "evidence": "The metal is brighter and slightly uneven. At 13 pixels little wear is visible."
+        "score": 9,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-10-09-floor"
@@ -3534,7 +3750,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "5240 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -3549,19 +3765,19 @@
         "evidence": "PC34 G0237/G0209 matches G561 for Thing bindings 10/17 floor, 10/18 floor, 10/19 floor, 10/20 floor, 10/21 floor, 10/22 floor, 10/23 floor, 10/24 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 9,
-        "evidence": "Gold ring, recessed centre and stepped teeth. Baked wear follows the edges and creases."
+        "score": 12,
+        "evidence": "Pierced trefoil bow, collars and a cut bit."
       },
       "reference": {
-        "score": 9,
-        "evidence": "PC34 G561, base icon 184. Gold bit matches, icon has a square bow."
+        "score": 12,
+        "evidence": "PC34 G561. The golden shaft, ornate bow at left and teeth at right follow the source. The fitted outline overlaps the native graphic by 69% (intersection over union)."
       },
       "photorealism": {
-        "score": 5,
-        "evidence": "The metal is brighter and slightly uneven. At 13 pixels little wear is visible."
+        "score": 10,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
-    "geometry_owner": "object-10-09-floor"
+    "geometry_owner": "object-10-17-floor"
   },
   {
     "id": "object-10-25-display",
@@ -3578,11 +3794,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G575 for Thing bindings 10/25 display, 10/25 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G575 for Thing bindings 10/25 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 12,
@@ -3598,6 +3814,42 @@
       }
     },
     "geometry_owner": "object-10-25-display"
+  },
+  {
+    "id": "object-10-25-floor",
+    "name": "Boulder, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G575 for Thing bindings 10/25 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Pits, lichen and uneven faces."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G575. A rounded grey rock of the right size. The source leans more to the right. The fitted outline overlaps the native graphic by 69% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 11,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-25-floor"
   },
   {
     "id": "object-10-26-display",
@@ -4046,11 +4298,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G525 for Thing bindings 10/32 display, 10/32 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G525 for Thing bindings 10/32 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 8,
@@ -4066,6 +4318,42 @@
       }
     },
     "geometry_owner": "object-10-32-display"
+  },
+  {
+    "id": "object-10-32-floor",
+    "name": "Cheese, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G525 for Thing bindings 10/32 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Rind with cracks and a pressed edge."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G525. A round brown wheel of the right size. The source wax is redder in bright light. The fitted outline overlaps the native graphic by 94% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 10,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-32-floor"
   },
   {
     "id": "object-10-33-display",
@@ -4398,7 +4686,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "5452 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -4413,16 +4701,16 @@
         "evidence": "PC34 G0237/G0209 matches G557 for Thing bindings 10/39 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 10,
-        "evidence": "Folded necklace and framed green inset."
+        "score": 12,
+        "evidence": "Separate links and a set rectangular stone."
       },
       "reference": {
-        "score": 12,
-        "evidence": "PC34 G557, base icon 122. White cord and bright rectangular stone match."
+        "score": 9,
+        "evidence": "PC34 G557. The pale chain and the green stone at lower left follow the source. The stone is paler and the chain not folded."
       },
       "photorealism": {
-        "score": 5,
-        "evidence": "The chain and frame reflect the torch and no longer glow. Cord thickness varies abruptly."
+        "score": 9,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-10-39-floor"
@@ -4470,7 +4758,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "5448 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -4486,15 +4774,15 @@
       },
       "detail": {
         "score": 10,
-        "evidence": "Looped dark cord with red oval setting."
+        "evidence": "Braided cord, binding and a curved claw."
       },
       "reference": {
-        "score": 11,
-        "evidence": "PC34 G558, base icon 123. Overlapping loops and red spot match floor cues."
+        "score": 8,
+        "evidence": "PC34 G558. The dark cord with its pendant at upper right follows the source. The claw is pale instead of red and the cord is not knotted."
       },
       "photorealism": {
-        "score": 5,
-        "evidence": "The red stone is polished and no longer glows. The cord shows little weave."
+        "score": 9,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-10-40-floor"
@@ -4722,7 +5010,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -4737,16 +5025,16 @@
         "evidence": "PC34 G0237/G0209 matches G563 for Thing bindings 10/44 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 10,
-        "evidence": "Raised rim and shaped handle."
+        "score": 12,
+        "evidence": "Ornate rim, glass and shaped handle."
       },
       "reference": {
-        "score": 12,
-        "evidence": "PC34 G563. The blue oval back and slim handle follow the source. The fitted outline overlaps the native graphic by 76% (intersection over union)."
+        "score": 11,
+        "evidence": "PC34 G563. The blue frame, head at left and handle at lower right follow the source. The glass is grey instead of blue. The fitted outline overlaps the native graphic by 69% (intersection over union)."
       },
       "photorealism": {
-        "score": 7,
-        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+        "score": 10,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-10-44-floor"
@@ -4824,7 +5112,7 @@
     "geometry_owner": "object-10-45-floor"
   },
   {
-    "id": "object-10-46-floor",
+    "id": "object-10-46-display",
     "name": "Rabbit's foot",
     "kind": "object",
     "criteria": {
@@ -4838,11 +5126,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G572 for Thing bindings 10/46 display, 10/46 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G572 for Thing bindings 10/46 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 11,
@@ -4855,6 +5143,42 @@
       "photorealism": {
         "score": 4,
         "evidence": "Foot volume is clear but fur is missing."
+      }
+    },
+    "geometry_owner": "object-10-46-display"
+  },
+  {
+    "id": "object-10-46-floor",
+    "name": "Rabbit's foot, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G572 for Thing bindings 10/46 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Toes, fur and a cap with a ring."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G572. White fur and a yellow cap at upper right follow the source. The fitted outline overlaps the native graphic by 75% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 10,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-10-46-floor"
@@ -4902,7 +5226,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3500 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -4918,21 +5242,21 @@
       },
       "detail": {
         "score": 12,
-        "evidence": "Crackled facets and crystal flecks."
+        "evidence": "Dense crystal points."
       },
       "reference": {
         "score": 11,
-        "evidence": "PC34 G573. The red stone with yellow flecks follows the source. The blue rays are missing. The fitted outline overlaps the native graphic by 91% (intersection over union)."
+        "evidence": "PC34 G573. The red and yellow lump follows the source. The blue rays are missing. The fitted outline overlaps the native graphic by 88% (intersection over union)."
       },
       "photorealism": {
         "score": 9,
-        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-10-47-floor"
   },
   {
-    "id": "object-10-48-floor",
+    "id": "object-10-48-display",
     "name": "Choker",
     "kind": "object",
     "criteria": {
@@ -4946,11 +5270,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G574 for Thing bindings 10/48 display, 10/48 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G574 for Thing bindings 10/48 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 12,
@@ -4963,6 +5287,42 @@
       "photorealism": {
         "score": 5,
         "evidence": "Rounded edges catch small highlights, but the blue stone lacks optical depth."
+      }
+    },
+    "geometry_owner": "object-10-48-display"
+  },
+  {
+    "id": "object-10-48-floor",
+    "name": "Choker, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G574 for Thing bindings 10/48 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Metal edges, a dark band, buckle and a blue stone."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G574. The dark band with a blue stone at the front follows the source. The stone is small and hard to see at game size. The fitted outline overlaps the native graphic by 59% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 9,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-10-48-floor"
@@ -5010,7 +5370,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "5234 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -5026,15 +5386,15 @@
       },
       "detail": {
         "score": 11,
-        "evidence": "Raised bezel, stepped handle and blue lens stripe. Baked wear follows the edges and creases."
+        "evidence": "Rim, glass and a turned handle."
       },
       "reference": {
-        "score": 10,
-        "evidence": "PC34 G577, base icon 193. Grey handle and blue lens agree, rim appears thick."
+        "score": 11,
+        "evidence": "PC34 G577. The glass at upper right and pale handle at lower left follow the source. The glass is paler blue. The fitted outline overlaps the native graphic by 79% (intersection over union)."
       },
       "photorealism": {
-        "score": 5,
-        "evidence": "The handle reads as worn metal and the lens stays polished. The highlight is still painted."
+        "score": 9,
+        "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
       }
     },
     "geometry_owner": "object-10-50-floor"

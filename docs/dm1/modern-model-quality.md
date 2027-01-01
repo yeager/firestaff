@@ -48,7 +48,7 @@ for each score in the assessment files.
 
 ## Assessments
 
-This report covers 27 creature meshes and 141 static object imports. 168 assessments have no pending criteria. 0 have earned 100 points.
+This report covers 27 creature meshes and 151 static object imports. 178 assessments have no pending criteria. 0 have earned 100 points.
 The [object inventory](modern-object-quality.md) lists unmodeled source
 identities and procedural scene paths outside the import catalogue.
 
@@ -86,7 +86,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-05-02-floor Torch | object | 12 | 9 | 8 | 8 | 13 | 11 | 9 | 70 |
 | object-05-03-floor Flamitt | object | 12 | 9 | 8 | 8 | 15 | 10 | 9 | 71 |
 | object-05-04-floor Staff | object | 12 | 9 | 8 | 8 | 11 | 12 | 9 | 69 |
-| object-05-05-floor Sword | object | 12 | 9 | 8 | 8 | 13 | 10 | 8 | 68 |
+| object-05-05-floor Sword | object | 12 | 9 | 8 | 8 | 13 | 11 | 11 | 72 |
 | object-05-07-floor Firestaff | object | 12 | 9 | 8 | 8 | 14 | 9 | 8 | 68 |
 | object-05-08-floor Dagger | object | 12 | 9 | 8 | 8 | 13 | 10 | 9 | 69 |
 | object-05-16-floor Vorpal Blade | object | 12 | 9 | 8 | 8 | 13 | 10 | 9 | 69 |
@@ -170,18 +170,25 @@ identities and procedural scene paths outside the import catalogue.
 | object-08-20-display Empty flask | object | 12 | 9 | 8 | 8 | 9 | 10 | 3 | 59 |
 | object-08-20-floor Empty flask, floor | object | 12 | 9 | 8 | 8 | 10 | 9 | 6 | 62 |
 | object-09-00-display Chest | object | 12 | 9 | 8 | 8 | 13 | 12 | 8 | 70 |
+| object-09-00-floor Chest, floor | object | 12 | 9 | 8 | 8 | 14 | 12 | 12 | 75 |
 | object-10-00-display Compass | object | 12 | 9 | 8 | 8 | 11 | 7 | 5 | 60 |
+| object-10-00-floor Compass, floor | object | 12 | 9 | 4 | 8 | 12 | 11 | 10 | 66 |
 | object-10-01-display Waterskin | object | 12 | 9 | 8 | 8 | 12 | 9 | 5 | 63 |
 | object-10-01-floor Waterskin, floor | object | 12 | 9 | 8 | 8 | 14 | 12 | 10 | 73 |
 | object-10-02-display Amulet | object | 12 | 9 | 8 | 8 | 12 | 9 | 4 | 62 |
-| object-10-04-floor Ashes | object | 12 | 9 | 8 | 8 | 10 | 12 | 4 | 63 |
+| object-10-02-floor Gold necklace, floor | object | 12 | 9 | 8 | 8 | 13 | 9 | 10 | 69 |
+| object-10-04-floor Ashes | object | 12 | 9 | 8 | 8 | 10 | 9 | 7 | 63 |
 | object-10-05-floor Bones | object | 12 | 9 | 8 | 8 | 15 | 10 | 10 | 72 |
 | object-10-06-display SAR coin | object | 12 | 9 | 8 | 8 | 8 | 8 | 5 | 58 |
+| object-10-06-floor SAR coin, floor | object | 12 | 9 | 8 | 8 | 9 | 10 | 8 | 64 |
 | object-10-07-display Silver coin | object | 12 | 9 | 8 | 8 | 8 | 9 | 5 | 59 |
+| object-10-07-floor Silver coin, floor | object | 12 | 9 | 8 | 8 | 9 | 11 | 8 | 65 |
 | object-10-08-display Gold coin | object | 12 | 9 | 8 | 8 | 8 | 9 | 5 | 59 |
-| object-10-09-floor Pale key | object | 12 | 9 | 8 | 8 | 9 | 11 | 5 | 62 |
-| object-10-17-floor Gold key | object | 12 | 9 | 8 | 8 | 9 | 9 | 5 | 60 |
+| object-10-08-floor Gold coin, floor | object | 12 | 9 | 8 | 8 | 9 | 12 | 8 | 66 |
+| object-10-09-floor Pale key | object | 12 | 9 | 8 | 8 | 11 | 11 | 9 | 68 |
+| object-10-17-floor Gold key | object | 12 | 9 | 8 | 8 | 12 | 12 | 10 | 71 |
 | object-10-25-display Boulder | object | 12 | 9 | 8 | 8 | 12 | 13 | 6 | 68 |
+| object-10-25-floor Boulder, floor | object | 12 | 9 | 8 | 8 | 12 | 11 | 11 | 71 |
 | object-10-26-display Blue gem | object | 12 | 9 | 8 | 8 | 12 | 13 | 5 | 67 |
 | object-10-26-floor Blue gem, floor | object | 12 | 9 | 8 | 8 | 10 | 10 | 7 | 64 |
 | object-10-27-display Orange gem | object | 12 | 9 | 8 | 8 | 12 | 13 | 5 | 67 |
@@ -195,6 +202,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-31-display Bread | object | 12 | 7 | 8 | 8 | 11 | 9 | 5 | 60 |
 | object-10-31-floor Bread, floor | object | 12 | 9 | 8 | 8 | 11 | 12 | 8 | 68 |
 | object-10-32-display Cheese | object | 12 | 9 | 8 | 8 | 8 | 8 | 5 | 58 |
+| object-10-32-floor Cheese, floor | object | 12 | 9 | 8 | 8 | 11 | 11 | 10 | 69 |
 | object-10-33-display Screamer slice | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-10-33-floor Screamer Slice, floor | object | 12 | 9 | 8 | 8 | 11 | 11 | 8 | 67 |
 | object-10-34-display Worm round | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
@@ -204,24 +212,26 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-36-display Dragon steak | object | 12 | 9 | 8 | 8 | 12 | 11 | 5 | 65 |
 | object-10-36-floor Dragon Steak, floor | object | 12 | 9 | 8 | 8 | 12 | 11 | 9 | 69 |
 | object-10-39-display Moonstone, display | object | 12 | 9 | 8 | 8 | 8 | 10 | 3 | 58 |
-| object-10-39-floor Moonstone, folded | object | 12 | 9 | 8 | 8 | 10 | 12 | 5 | 64 |
+| object-10-39-floor Moonstone, folded | object | 12 | 9 | 8 | 8 | 12 | 9 | 9 | 67 |
 | object-10-40-display Hellion | object | 12 | 9 | 8 | 8 | 8 | 10 | 3 | 58 |
-| object-10-40-floor Red pendant | object | 12 | 9 | 8 | 8 | 10 | 11 | 5 | 63 |
+| object-10-40-floor Red pendant | object | 12 | 9 | 8 | 8 | 10 | 8 | 9 | 64 |
 | object-10-41-display Pendant Feral | object | 12 | 9 | 8 | 8 | 9 | 11 | 3 | 60 |
 | object-10-42-display Blue magic box, display | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-10-42-floor Blue magic box | object | 12 | 9 | 8 | 8 | 11 | 10 | 7 | 65 |
 | object-10-43-display Green magic box, display | object | 12 | 9 | 8 | 8 | 11 | 8 | 4 | 60 |
 | object-10-43-floor Green magic box, floor | object | 12 | 9 | 8 | 8 | 11 | 11 | 7 | 66 |
 | object-10-44-display Mirror of Dawn, face | object | 12 | 6 | 8 | 8 | 13 | 12 | 5 | 64 |
-| object-10-44-floor Mirror of Dawn, back | object | 12 | 9 | 8 | 8 | 10 | 12 | 7 | 66 |
+| object-10-44-floor Mirror of Dawn, back | object | 12 | 9 | 8 | 8 | 12 | 11 | 10 | 70 |
 | object-10-45-display Rope, display | object | 12 | 9 | 8 | 8 | 10 | 8 | 3 | 58 |
 | object-10-45-floor Rope, floor | object | 12 | 9 | 8 | 8 | 13 | 12 | 9 | 71 |
-| object-10-46-floor Rabbit's foot | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
+| object-10-46-display Rabbit's foot | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
+| object-10-46-floor Rabbit's foot, floor | object | 12 | 9 | 8 | 8 | 11 | 12 | 10 | 70 |
 | object-10-47-display Corbamite | object | 12 | 9 | 8 | 8 | 10 | 10 | 2 | 59 |
 | object-10-47-floor Corbamite, floor | object | 12 | 9 | 8 | 8 | 12 | 11 | 9 | 69 |
-| object-10-48-floor Choker | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
+| object-10-48-display Choker | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
+| object-10-48-floor Choker, floor | object | 12 | 9 | 8 | 8 | 11 | 9 | 9 | 66 |
 | object-10-49-floor Lock Picks | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |
-| object-10-50-floor Magnifier | object | 12 | 9 | 8 | 8 | 11 | 10 | 5 | 63 |
+| object-10-50-floor Magnifier | object | 12 | 9 | 8 | 8 | 11 | 11 | 9 | 68 |
 
 ## Evidence
 

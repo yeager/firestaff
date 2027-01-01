@@ -105,18 +105,25 @@ MANIFEST = """\
 8 20 display 579 Empty flask
 8 20 floor 579 Empty flask, floor
 9 0 display 498 Chest
+9 0 floor 498 Chest, floor
 10 0 display 533 Compass
+10 0 floor 533 Compass, floor
 10 1 display 505 Waterskin
 10 1 floor 505 Waterskin, floor
 10 2 display 514 Amulet
+10 2 floor 514 Gold necklace, floor
 10 4 floor 539 Ashes
 10 5 floor 540 Bones
 10 6 display 503 SAR coin
+10 6 floor 503 SAR coin, floor
 10 7 display 582 Silver coin
+10 7 floor 582 Silver coin, floor
 10 8 display 503 Gold coin
+10 8 floor 503 Gold coin, floor
 10 9 floor 517 Pale key
 10 17 floor 561 Gold key
 10 25 display 575 Boulder
+10 25 floor 575 Boulder, floor
 10 26 display 502 Blue gem
 10 26 floor 502 Blue gem, floor
 10 27 display 559 Orange gem
@@ -130,6 +137,7 @@ MANIFEST = """\
 10 31 display 524 Bread
 10 31 floor 524 Bread, floor
 10 32 display 525 Cheese
+10 32 floor 525 Cheese, floor
 10 33 display 570 Screamer slice
 10 33 floor 570 Screamer Slice, floor
 10 34 display 569 Worm round
@@ -151,10 +159,12 @@ MANIFEST = """\
 10 44 floor 563 Mirror of Dawn, back
 10 45 display 571 Rope, display
 10 45 floor 571 Rope, floor
-10 46 floor 572 Rabbit's foot
+10 46 display 572 Rabbit's foot
+10 46 floor 572 Rabbit's foot, floor
 10 47 display 573 Corbamite
 10 47 floor 573 Corbamite, floor
-10 48 floor 574 Choker
+10 48 display 574 Choker
+10 48 floor 574 Choker, floor
 10 49 floor 576 Lock Picks
 10 50 floor 577 Magnifier
 0 0 wall 272 Wall ring
@@ -228,7 +238,7 @@ def build(lines):
     expected_missing = set()
     covered = {(t, sub) for t, sub, role in by_binding if role != "wall"}
     if (missing != expected_missing or len(covered) != 180 or missing & covered or
-            len(by_binding) != 267 or len({a["geometry"] for a in assets.values()}) != 122):
+            len(by_binding) != 267 or len({a["geometry"] for a in assets.values()}) != 133):
         raise ValueError("Object coverage changed. Review the manifest and coverage notes.")
     records = []
     ids = {}

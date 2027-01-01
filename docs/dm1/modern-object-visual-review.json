@@ -729,30 +729,30 @@
   },
   "object-10-09-floor": {
     "detail": {
-      "score": 9,
-      "evidence": "Open ring, tapered shaft and stepped bit. Baked wear follows the edges and creases."
+      "score": 11,
+      "evidence": "Round bow, collar, shaft and a cut bit."
     },
     "reference": {
       "score": 11,
-      "evidence": "PC34 G517, base icon 176. Pale shaft and two teeth agree with the icon."
+      "evidence": "PC34 G517. The pale shaft with the bow at left and the teeth at right follows the source. The fitted outline overlaps the native graphic by 58% (intersection over union)."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "The metal is brighter and slightly uneven. At 13 pixels little wear is visible."
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
     }
   },
   "object-10-17-floor": {
     "detail": {
-      "score": 9,
-      "evidence": "Gold ring, recessed centre and stepped teeth. Baked wear follows the edges and creases."
+      "score": 12,
+      "evidence": "Pierced trefoil bow, collars and a cut bit."
     },
     "reference": {
-      "score": 9,
-      "evidence": "PC34 G561, base icon 184. Gold bit matches, icon has a square bow."
+      "score": 12,
+      "evidence": "PC34 G561. The golden shaft, ornate bow at left and teeth at right follow the source. The fitted outline overlaps the native graphic by 69% (intersection over union)."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "The metal is brighter and slightly uneven. At 13 pixels little wear is visible."
+      "score": 10,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
     }
   },
   "object-10-25-display": {
@@ -939,16 +939,16 @@
   },
   "object-10-39-floor": {
     "detail": {
-      "score": 10,
-      "evidence": "Folded necklace and framed green inset."
+      "score": 12,
+      "evidence": "Separate links and a set rectangular stone."
     },
     "reference": {
-      "score": 12,
-      "evidence": "PC34 G557, base icon 122. White cord and bright rectangular stone match."
+      "score": 9,
+      "evidence": "PC34 G557. The pale chain and the green stone at lower left follow the source. The stone is paler and the chain not folded."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "The chain and frame reflect the torch and no longer glow. Cord thickness varies abruptly."
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
     }
   },
   "object-10-40-display": {
@@ -968,15 +968,15 @@
   "object-10-40-floor": {
     "detail": {
       "score": 10,
-      "evidence": "Looped dark cord with red oval setting."
+      "evidence": "Braided cord, binding and a curved claw."
     },
     "reference": {
-      "score": 11,
-      "evidence": "PC34 G558, base icon 123. Overlapping loops and red spot match floor cues."
+      "score": 8,
+      "evidence": "PC34 G558. The dark cord with its pendant at upper right follows the source. The claw is pale instead of red and the cord is not knotted."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "The red stone is polished and no longer glows. The cord shows little weave."
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
     }
   },
   "object-10-41-display": {
@@ -1065,16 +1065,16 @@
   },
   "object-10-44-floor": {
     "detail": {
-      "score": 10,
-      "evidence": "Raised rim and shaped handle."
+      "score": 12,
+      "evidence": "Ornate rim, glass and shaped handle."
     },
     "reference": {
-      "score": 12,
-      "evidence": "PC34 G563. The blue oval back and slim handle follow the source. The fitted outline overlaps the native graphic by 76% (intersection over union)."
+      "score": 11,
+      "evidence": "PC34 G563. The blue frame, head at left and handle at lower right follow the source. The glass is grey instead of blue. The fitted outline overlaps the native graphic by 69% (intersection over union)."
     },
     "photorealism": {
-      "score": 7,
-      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+      "score": 10,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
     }
   },
   "object-10-45-display": {
@@ -1105,20 +1105,6 @@
       "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
-  "object-10-46-floor": {
-    "detail": {
-      "score": 11,
-      "evidence": "Individual toes, cuff and hanging loop."
-    },
-    "reference": {
-      "score": 11,
-      "evidence": "PC34 G572, base icon 137. White paw and gold cap match, toes spread wider."
-    },
-    "photorealism": {
-      "score": 4,
-      "evidence": "Foot volume is clear but fur is missing."
-    }
-  },
   "object-10-47-display": {
     "detail": {
       "score": 10,
@@ -1136,15 +1122,15 @@
   "object-10-50-floor": {
     "detail": {
       "score": 11,
-      "evidence": "Raised bezel, stepped handle and blue lens stripe. Baked wear follows the edges and creases."
+      "evidence": "Rim, glass and a turned handle."
     },
     "reference": {
-      "score": 10,
-      "evidence": "PC34 G577, base icon 193. Grey handle and blue lens agree, rim appears thick."
+      "score": 11,
+      "evidence": "PC34 G577. The glass at upper right and pale handle at lower left follow the source. The glass is paler blue. The fitted outline overlaps the native graphic by 79% (intersection over union)."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "The handle reads as worn metal and the lens stays polished. The highlight is still painted."
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
     }
   },
   "object-00-00-wall": {
@@ -1164,15 +1150,15 @@
   "object-10-04-floor": {
     "detail": {
       "score": 10,
-      "evidence": "Twin ridges, irregular slopes and scattered fragments. Fine ash grains are absent."
+      "evidence": "Ragged flakes and a low crown. Single grains are absent."
     },
     "reference": {
-      "score": 12,
-      "evidence": "G539 has the same broad double crest. The projected mask overlaps 86.2%, with steeper slopes on the mesh."
+      "score": 9,
+      "evidence": "PC34 G539. The broad low grey heap follows the source. The double crest is missing. The fitted outline overlaps the native graphic by 75% (intersection over union)."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Deep shadows on angular slopes make the pile look like solid rock."
+      "score": 7,
+      "evidence": "The flaky edge looks like felt or fur from above. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
     }
   },
   "object-10-05-floor": {
@@ -1187,20 +1173,6 @@
     "photorealism": {
       "score": 10,
       "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
-    }
-  },
-  "object-10-48-floor": {
-    "detail": {
-      "score": 12,
-      "evidence": "Curved band sections, paired side bars and a beveled stone."
-    },
-    "reference": {
-      "score": 10,
-      "evidence": "The open black loop follows G574 at 73.9% mask overlap. The blue stone and white edging lose prominence in the room."
-    },
-    "photorealism": {
-      "score": 5,
-      "evidence": "Rounded edges catch small highlights, but the blue stone lacks optical depth."
     }
   },
   "object-10-49-floor": {
@@ -1304,15 +1276,15 @@
   "object-05-05-floor": {
     "detail": {
       "score": 13,
-      "evidence": "Separate blade, guard, grip and pommel. The edge facets show."
+      "evidence": "Straight guard, wrapped grip, round pommel and a fullered blade."
     },
     "reference": {
-      "score": 10,
-      "evidence": "PC34 G511. The bright blade, gold guard and pommel and brown grip follow the source. The guard is smaller. The fitted outline overlaps the native graphic by 81% (intersection over union)."
+      "score": 11,
+      "evidence": "PC34 G511. The bright blade, gold guard and pommel and brown grip follow the source. The source guard is slanted. The fitted outline overlaps the native graphic by 77% (intersection over union)."
     },
     "photorealism": {
-      "score": 8,
-      "evidence": "Baked colour, roughness and relief read as real materials at game size. Fine texture is lost close up and only one light setup was reviewed."
+      "score": 11,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
     }
   },
   "object-05-07-floor": {
@@ -1962,15 +1934,183 @@
   "object-10-47-floor": {
     "detail": {
       "score": 12,
-      "evidence": "Crackled facets and crystal flecks."
+      "evidence": "Dense crystal points."
     },
     "reference": {
       "score": 11,
-      "evidence": "PC34 G573. The red stone with yellow flecks follows the source. The blue rays are missing. The fitted outline overlaps the native graphic by 91% (intersection over union)."
+      "evidence": "PC34 G573. The red and yellow lump follows the source. The blue rays are missing. The fitted outline overlaps the native graphic by 88% (intersection over union)."
     },
     "photorealism": {
       "score": 9,
-      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+    }
+  },
+  "object-10-46-display": {
+    "detail": {
+      "score": 11,
+      "evidence": "Individual toes, cuff and hanging loop."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G572, base icon 137. White paw and gold cap match, toes spread wider."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Foot volume is clear but fur is missing."
+    }
+  },
+  "object-10-48-display": {
+    "detail": {
+      "score": 12,
+      "evidence": "Curved band sections, paired side bars and a beveled stone."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "The open black loop follows G574 at 73.9% mask overlap. The blue stone and white edging lose prominence in the room."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Rounded edges catch small highlights, but the blue stone lacks optical depth."
+    }
+  },
+  "object-09-00-floor": {
+    "detail": {
+      "score": 14,
+      "evidence": "Brass bands with rivets, a padlock, hinges, side rings and wood grain."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G498. Gold edging, brown wood and central lock follow the source. The wood is redder and the lid rounder. The fitted outline overlaps the native graphic by 88% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 12,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+    }
+  },
+  "object-10-00-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Rim, glass face, needle and ring."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G533. The blue face and the yellow ring at left follow the source. The rim is brass instead of blue. The fitted outline overlaps the native graphic by 65% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 10,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+    }
+  },
+  "object-10-02-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Separate links, a pendant rim and a cut red stone."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G514. The gold chain and red stone at lower right follow the source. The loop is open and deeper than the folded source chain."
+    },
+    "photorealism": {
+      "score": 10,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+    }
+  },
+  "object-10-06-floor": {
+    "detail": {
+      "score": 9,
+      "evidence": "Raised rim and a worn relief. The motif is unreadable."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G503. A flat round coin of the right size. The source shows copper in the same yellow as gold. The fitted outline overlaps the native graphic by 83% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 8,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+    }
+  },
+  "object-10-07-floor": {
+    "detail": {
+      "score": 9,
+      "evidence": "Raised rim and a worn relief. The motif is unreadable."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G582. A flat round silver coin of the right size."
+    },
+    "photorealism": {
+      "score": 8,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+    }
+  },
+  "object-10-08-floor": {
+    "detail": {
+      "score": 9,
+      "evidence": "Raised rim and a worn relief. The motif is unreadable."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G503. A flat round yellow coin of the right size. The fitted outline overlaps the native graphic by 83% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 8,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+    }
+  },
+  "object-10-25-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Pits, lichen and uneven faces."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G575. A rounded grey rock of the right size. The source leans more to the right. The fitted outline overlaps the native graphic by 69% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 11,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+    }
+  },
+  "object-10-32-floor": {
+    "detail": {
+      "score": 11,
+      "evidence": "Rind with cracks and a pressed edge."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G525. A round brown wheel of the right size. The source wax is redder in bright light. The fitted outline overlaps the native graphic by 94% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 10,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+    }
+  },
+  "object-10-46-floor": {
+    "detail": {
+      "score": 11,
+      "evidence": "Toes, fur and a cap with a ring."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G572. White fur and a yellow cap at upper right follow the source. The fitted outline overlaps the native graphic by 75% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 10,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
+    }
+  },
+  "object-10-48-floor": {
+    "detail": {
+      "score": 11,
+      "evidence": "Metal edges, a dark band, buckle and a blue stone."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G574. The dark band with a blue stone at the front follows the source. The stone is small and hard to see at game size. The fitted outline overlaps the native graphic by 59% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view beside Original, unmirrored."
     }
   }
 }

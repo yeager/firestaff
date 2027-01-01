@@ -5,8 +5,8 @@ import returned by the native object catalog, including
 floor-only models, display variants and the masked G272 wall ring.
 Measurements include the revised G570 Screamer Slice, G569 Worm Round
 and G565 Dragon Steak. A model here is a mesh plus its material and
-corner data. There are **141
-imports using 122 rest-mesh buffers**. Shared geometry does not necessarily
+corner data. There are **151
+imports using 133 rest-mesh buffers**. Shared geometry does not necessarily
 mean shared appearance. For example, the three gems share one floor cut and
 a separate [inventory cut](modern-object-visual-review.md#gem-display-revision) with three finishes. The `geometry_owner` field identifies the first catalog
 entry sharing the same native rest buffer. A display role records catalog
@@ -54,7 +54,9 @@ the PC34 Thing 0x2807. A 25° camera orbit centres the blue stone between
 the two bright fittings within the icon’s 10×5 footprint. At 4× the backpack mask
 overlaps 473 of 734 union samples (64.4%). The band is more diagonal
 than the source icon. Status hand and F0702 pointer tests check the
-same display pose separately from G574. Ashes,
+same display pose separately from G574. On the open floor, scans of Tripo models
+have replaced Ashes, Bones, Choker, Rabbit’s Foot and 14 more, see
+[the import notes](tripo-item-import.md). Ashes,
 both Bones identities and Lock Picks keep their original icons.
 
 The Rabbit’s Foot uses the existing [Bob paw](../../tools/bob/dm1_rabbit_foot.pipe)
