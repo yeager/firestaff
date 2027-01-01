@@ -304,7 +304,7 @@ int dm2_modern_body_build(const DM2_ModernBody *body, DM2_ModernMeshVertex *out,
 {
     const float turn[4] = { sinf(body->turn), cosf(body->turn), sinf(body->lean), cosf(body->lean) };
     const Body *known;
-    float size, mirror, stretch;
+    float size, mirror, stretch, tall;
     if (body->kind) return build_item(body, turn, out, capacity);
     known = load_body(body->model);
     if (!known || known->sculpt.indexCount > (unsigned)capacity ||
@@ -313,12 +313,13 @@ int dm2_modern_body_build(const DM2_ModernBody *body, DM2_ModernMeshVertex *out,
     size = known->scale * body->size;
     mirror = body->width < 0 ? -1.0f : 1.0f;
     stretch = body->part > 0 ? body->part : 1.0f;
+    tall = body->tall > 0 ? body->tall : 1.0f;
     for (unsigned i = 0; i < known->sculpt.indexCount; ++i) {
         const unsigned vertex = known->sculpt.indices[i];
         const float *from = known->pose[vertex];
-        const float p[3] = { mirror * from[0] * size, from[1] * size,
+        const float p[3] = { mirror * from[0] * size, from[1] * size * tall,
                              from[2] * size * stretch };
-        const float n[3] = { mirror * from[3], from[4], from[5] / stretch };
+        const float n[3] = { mirror * from[3], from[4] / tall, from[5] / stretch };
         memset(&out[i], 0, sizeof(out[i]));
         place(body, turn, p, n, &out[i]);
         memcpy(out[i].uv, known->sculpt.vertices[vertex].uv, sizeof(out[i].uv));

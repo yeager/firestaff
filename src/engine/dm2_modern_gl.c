@@ -306,7 +306,7 @@ static const char s_stoneFragment[] =
     " result+=albedo*(vec3(0.022,0.026,0.032)*(0.6+0.4*light)+zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
     " result+=albedo*lamplight(vAt,n,vLevel.xz);\n"
     " result*=mix(0.55,1.0,ao);\n"
-    " if(vPaint.a>0.2&&vPaint.a<0.3)result+=vPaint.rgb*0.9*min(0.25+1.6*light,1.0);\n"
+    " if(vPaint.a>0.2&&vPaint.a<0.3)result+=vPaint.rgb*0.9*min(0.25+1.6*light,1.0)*mix(1.0,0.16,smoothstep(1.7,4.9,seen_from(vAt).z+eye));\n"
     /* Little light gets into an alcove. */
     " if(vCorners.y>1.2)result*=0.62;\n"
     /* Shafts above and below fade into the dark. */
@@ -374,7 +374,9 @@ static const char s_meshFragment[] =
      * dark shapes in the distance. */
     " result+=around*(bounce*vec3(0.022,0.026,0.032)*(0.6+0.4*light)+1.9*zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
     " result+=around*lamplight(vAt,n,mix(vAt.xz,stand,0.5));\n"
-    " result*=mix(0.6,1.0,ao);result+=albedo*glow;\n"
+    " result*=mix(0.6,1.0,ao);\n"
+    /* The weak glow of a drink is light that it gathers, so it needs some. */
+    " result+=albedo*glow*(skinned!=1&&glow<0.11?min(1.2*light,1.0):1.0);\n"
     " float far=seen_from(vAt).z+eye;result=distant(result,fog,far,vAt.y,0.16);\n"
     " color=vec4(tone(result),1.0);}\n";
 

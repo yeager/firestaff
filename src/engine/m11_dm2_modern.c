@@ -625,7 +625,7 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     f->type = p->type;
     f->heading = (p->heading + scene->direction) & 3;
     creature_place(p, &f->x, &f->z);
-    if (p->type == 46 || p->type == 47 || p->type == 71 || p->type == 84) {
+    if (p->type == 46 || p->type == 47 || p->type == 84) {
         /* The Original shows their front from everywhere, so they turn it to
          * the party's place. A turn of the party leaves them as they are. */
         const int ahead = fabsf(f->z) + 0.01f > fabsf(f->x);
@@ -941,6 +941,12 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         body.y -= 0.68f * (1.0f - fminf(1.0f, (float)p->source_h / 94.0f));
     body.turn = 1.5707963f * (float)p->heading;
     body.size = twin->size;
+    /* The slime stands up before the party, and from the side it lies as a
+     * puddle: pictures 0x0D to 0x10 against 0x2C and 0x2D. */
+    if (p->type == 9) {
+        body.size *= p->heading & 1 ? 1.12f : 1.0f;
+        body.tall = p->heading & 1 ? 0.55f : 0.85f;
+    }
     memcpy(body.tint, twin->tint, sizeof(body.tint));
     /* The walk repeats after 4.8 seconds. */
     body.phase = (float)(6.283185307 * fmod(seconds / 4.833 + 0.23 * (double)(p->object & 63u), 1.0));
@@ -992,13 +998,13 @@ static const ItemTwin s_items[] = {
     { 16, 23, 23, 5, 23, -1, 542, PLAIN, 0 }, /* club */
     { 16, 24, 24, 0, 1, 1, 204, PLAIN, 0 },  /* spiked club */
     { 16, 38, 38, 0, 1, 1, 206, PLAIN, 0 },  /* dragon staff */
-    { 16, 25, 25, 5, 25, 1, 513, PLAIN, 0 },  /* bow */
+    { 16, 25, 25, 5, 25, 1, 513, {1.9f, 2.1f, 2.6f}, 0 },  /* bow */
     { 16, 44, 44, 5, 26, 1, 544, PLAIN, 0 },  /* crossbow */
     { 16, 27, 27, 5, 27, -1, 515, PLAIN, 0 }, /* arrow */
-    { 16, 30, 30, 10, 25, 1, 575, PLAIN, 12 }, /* rock */
+    { 16, 30, 30, 10, 25, 1, 575, {1.5f, 1.6f, 1.8f}, 12 }, /* rock */
     { 16, 31, 31, 5, 31, -1, 547, {1.6f, 0.35f, 0.3f}, 0 }, /* dart */
     { 16, 32, 32, 5, 32, 1, 548, PLAIN, 0 },  /* throwing star */
-    { 16, 34, 34, 5, 33, 1, 549, PLAIN, 0 },  /* sticks */
+    { 16, 34, 34, 5, 33, 1, 549, {2.2f, 1.6f, 1.1f}, 0 },  /* sticks */
     { 16, 45, 45, 5, 5, -1, 511, PLAIN, 0 },
     { 17, 2, 2, 6, 9, 1, 568, PLAIN, 0 },     /* blue cloth */
     { 17, 12, 12, 6, 9, 1, 568, {0.4f, 0.4f, 1.0f}, 0 },
@@ -1017,12 +1023,12 @@ static const ItemTwin s_items[] = {
     { 17, 26, 27, 0, 0, 1, 202, PLAIN, 18 },
     { 17, 36, 36, 0, 0, 1, 202, PLAIN, 20 },
     { 17, 25, 25, 0, 0, 1, 203, PLAIN, 27 },  /* horned helmet */
-    { 17, 38, 38, 6, 38, 1, 551, PLAIN, 0 },  /* plate armor */
-    { 17, 39, 39, 6, 39, 1, 519, PLAIN, 0 },
+    { 17, 38, 38, 6, 38, 1, 551, {1.15f, 1.25f, 1.45f}, 0 },  /* plate armor */
+    { 17, 39, 39, 6, 39, 1, 519, {1.0f, 1.1f, 1.3f}, 0 },
     { 17, 49, 49, 6, 39, 1, 519, PLAIN, 0 },
-    { 17, 40, 40, 6, 40, 1, 521, PLAIN, 0 },
+    { 17, 40, 40, 6, 40, 1, 521, {1.5f, 1.7f, 2.1f}, 0 },
     { 17, 50, 50, 6, 40, 1, 521, PLAIN, 0 },
-    { 17, 41, 41, 6, 41, 1, 555, PLAIN, 0 },
+    { 17, 41, 41, 6, 41, 1, 555, {1.3f, 1.5f, 1.8f}, 0 },
     { 17, 53, 53, 6, 38, 1, 551, {1.1f, 0.07f, 0.05f}, 0 }, /* red plate */
     { 17, 54, 54, 6, 39, 1, 519, {1.1f, 0.07f, 0.05f}, 0 },
     { 17, 55, 55, 6, 40, 1, 521, {1.1f, 0.07f, 0.05f}, 0 },
@@ -1030,10 +1036,10 @@ static const ItemTwin s_items[] = {
     { 18, 0, 0, 7, 0, 1, 500, PLAIN, 0 },     /* scroll */
     { 19, 3, 3, 8, 0, 1, 566, {0.02f, 0.45f, 0.03f}, 11 },   /* flasks */
     { 19, 6, 6, 8, 6, 1, 501, {0.02f, 0.45f, 0.03f}, 11 },
-    { 19, 7, 7, 8, 6, 1, 501, {0.55f, 0.02f, 0.02f}, 11 },
+    { 19, 7, 7, 8, 6, 1, 501, {0.34f, 0.01f, 0.01f}, 11 },
     { 19, 8, 8, 8, 6, 1, 501, {0.03f, 0.45f, 0.50f}, 11 },
     { 19, 9, 9, 8, 20, 1, 579, PLAIN, 11 },
-    { 19, 10, 10, 8, 6, 1, 501, {0.02f, 0.45f, 0.03f}, 11 },
+    { 19, 10, 10, 8, 6, 1, 501, {0.02f, 0.26f, 0.11f}, 11 },
     { 19, 11, 11, 8, 6, 1, 501, {0.24f, 0.10f, 0.03f}, 11 },
     { 19, 12, 12, 8, 6, 1, 501, {0.60f, 0.20f, 0.02f}, 11 },
     { 19, 13, 13, 8, 6, 1, 501, {0.55f, 0.45f, 0.03f}, 11 },
@@ -1687,6 +1693,14 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     brightness = stone_tint(&floor, usual[1], scene->floor);
     stone_tint(&ceiling, usual[1], scene->ceiling);
     stone_tint(&wall, usual[0], scene->wall);
+    if (scene->style == 1)
+        /* Orange rock as light as gray stone goes yellow in the torchlight. */
+        for (int i = 0; i < 3; ++i) {
+            const float dark = i == 1 ? 0.69f : 0.59f;
+            scene->wall[i] *= dark;
+            scene->floor[i] *= dark;
+            scene->ceiling[i] *= dark;
+        }
     if (scene->style == 2)
         /* The palettes have few greens, so the pictures only lean the hue. */
         for (int i = 0; i < 3; ++i) {

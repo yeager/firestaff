@@ -151,8 +151,13 @@ its square is, and depth only decides what hides what.
   pillar 15/8 show on every side they can be seen from, as the
   Original draws the same picture all around. The chest item (20/0) is built by
   `stand_chest`, like the chest that floats (15/84).
-- The boiler, the pump, the glass case and the floating chest (15/47, 71, 46 and
-  84) turn their front to the party's place, as Original has one picture of them.
+- The boiler, the glass case and the floating chest (15/47, 46 and 84) turn
+  their front to the party's place, as Original has one picture of them. The
+  pump (15/71) has a picture for each side and stands still.
+- The slime (15/9) is lower when it is seen from the side, as its pictures are.
+- The cobweb (9/128) hangs flat on its wall and also across the corner below
+  the ceiling, which is how Original draws it from the side.
+- Cave rock is darker than masonry, or orange turns yellow in the torchlight.
 - The statue on the grave (15/58) is a still figure. A negative tint in
   `s_figures` tells the mesh shader to draw it in plain stone.
 - What lies on a table (15/25, 59 and 60) stands on its top. The height of the
@@ -176,7 +181,7 @@ its square is, and depth only decides what hides what.
 - Map 38 has a ceiling and floor of one black row. The scene is then `hollow`:
   no walls, only the glowing floor and what stands on it.
 - What shines by itself and the sparks of a teleporter get fainter in the dark,
-  as the palette does in Original.
+  as the palette does in Original. Glowing parts also fade with the distance.
 - Messages and the pointer are the pixels that differ between the finished
   frame and the recorded view.
 

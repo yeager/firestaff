@@ -1018,6 +1018,22 @@ static void wall_web(const DM2_ModernFixture *f)
                      b[0] + (b[4] - b[0]) * t * 0.9f, b[1] + (b[5] - b[1]) * t + 1, 5, 0.4f, 0.4f, 3,
                      &silk);
         }
+    /* The Original also draws it from the side, where it hangs across the
+     * corner between the wall and the ceiling. */
+    for (int i = 0; i < 7; ++i) {
+        static const float end[7][2] = { {45, 7}, {37, 19}, {30, 27}, {22, 35}, {15, 42}, {8, 52}, {1.5f, 64} };
+        static const float knot[5] = { 0.20f, 0.38f, 0.56f, 0.74f, 0.91f };
+        const float *a = end[i], *b = end[i < 6 ? i + 1 : 6];
+        wall_bar(f, 111, 6, 0.5f, 111, a[1], a[0], 0.55f, 0.45f, 3, &silk);
+        for (int ring = 0; ring < 5 && i < 6; ++ring) {
+            /* The threads sag towards the corner. */
+            const float p = knot[ring], q = 0.47f * p;
+            const float out = q * (a[0] + b[0]), y = 6 + q * (a[1] + b[1] - 12);
+            if (ring == 4 && (i == 1 || i == 4)) continue;
+            wall_bar(f, 111, 6 + p * (a[1] - 6), p * a[0], 111, y, out, 0.4f, 0.4f, 3, &silk);
+            wall_bar(f, 111, y, out, 111, 6 + p * (b[1] - 6), p * b[0], 0.4f, 0.4f, 3, &silk);
+        }
+    }
 }
 
 /* Plates, rings, handles and pictures. */
