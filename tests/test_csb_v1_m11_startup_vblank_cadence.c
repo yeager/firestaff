@@ -446,13 +446,16 @@ int main(void) {
                         "Atari ST Entrance keeps the source cadence at every game speed");
         view.csbState.startup_entrance_opening_active = 1;
         view.csbState.startup_entrance_opening_step = 1;
-        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 160u,
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 260u,
                         "Atari ST door copy uses the measured ST 2.1 step interval");
-        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 400), 160u,
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 400), 260u,
                         "Atari ST door opening ignores gameplay speed");
         profile.variant_id = CSB_V1_VARIANT_ST21_EN;
-        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 160u,
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 260u,
                         "Atari ST 2.1 uses the same opening presentation interval");
+        view.csbState.startup_entrance_opening_step = 31;
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 140u,
+                        "Atari ST doors go faster as less of them is left");
         view.csbState.startup_entrance_opening_active = 0;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 20u,
                         "Atari ST returns to PAL VBlank after door opening");

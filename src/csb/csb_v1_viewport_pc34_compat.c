@@ -35,6 +35,7 @@
 #include "csb_v1_fmtowns_f0115_scale.h"
 #include "dm1_v1_combat_pc34_compat.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
+#include "firestaff/dm1/v1/G0192_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_side_door_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
@@ -5558,6 +5559,16 @@ static int csb_v1_viewport_media720(const CSB_V1_RuntimeProfile *runtime)
          runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA);
 }
 
+/* F0149 on what the aspect callback returns: the number in GRAPHICS.DAT plus
+ * one, not the place in the map's own list that DM1's G0267 holds. */
+static int csb_v1_viewport_aspect_is_alcove(int ordinal)
+{
+    int i;
+    for (i = 0; i < dm1_v1_g0192_size_pc34(); ++i)
+        if (ordinal - 1 == dm1_v1_g0192_get_pc34(i)) return 1;
+    return 0;
+}
+
 static void csb_v1_viewport_draw_runtime_explosion_overlays(
     CSB_V1_ViewportConfig *cfg,
     int party_dir,
@@ -5680,14 +5691,16 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
                     : (placement.forward == 2 ? CSB_V1_VIEW_WALL_D2C_FRONT
                                               : 5 /* M578_VIEW_WALL_D3C_FRONT */) +
                       placement.side;
-                if (!dm1_v1_wall_ornament_is_alcove_local_ordinal_pc34(
+                if (!csb_v1_viewport_aspect_is_alcove(
                         cfg->wall_aspect_callback(cfg->wall_aspect_user_data,
                             explosion->mapX, explosion->mapY, wall, &lines)))
                     continue;
             }
         }
         if (csb_v1_viewport_media720(cfg->runtime_profile) &&
-            (placement.forward >= 1 && placement.forward <= 3) && placement.side == 0 &&
+            (placement.forward >= 1 && placement.forward <= 3) &&
+            placement.side >= -1 && placement.side <= 1 &&
+            (placement.forward > 1 || placement.side == 0) &&
             (explosion->explosionType == C100_EXPLOSION_REBIRTH_STEP1 ||
              explosion->explosionType == C101_EXPLOSION_REBIRTH_STEP2) &&
             cfg->runtime_profile->dungeon_handle && cfg->wall_aspect_callback &&
@@ -5698,17 +5711,24 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
             int lines = 0;
             int ordinal = cfg->wall_aspect_callback(cfg->wall_aspect_user_data,
                 explosion->mapX, explosion->mapY,
-                placement.forward == 1 ? CSB_V1_VIEW_WALL_D1C_FRONT :
-                placement.forward == 2 ? CSB_V1_VIEW_WALL_D2C_FRONT :
-                                          5, &lines); /* M578_VIEW_WALL_D3C_FRONT */
-            if (!dm1_v1_wall_ornament_is_alcove_local_ordinal_pc34(ordinal) ||
+                (placement.forward == 1 ? CSB_V1_VIEW_WALL_D1C_FRONT :
+                 placement.forward == 2 ? CSB_V1_VIEW_WALL_D2C_FRONT :
+                                          5) /* M578_VIEW_WALL_D3C_FRONT */
+                    + placement.side, &lines);
+            if (!csb_v1_viewport_aspect_is_alcove(ordinal) ||
                 explosion->cell != ((party_dir + 2) & 3)) continue;
             f31_center_rebirth = explosion->explosionType == C100_EXPLOSION_REBIRTH_STEP1 ? 1 : 2;
-            placement.source_zone_row = (3 - placement.forward) * 3;
+            /* G2029: C, L, R of D3 and D2, then D1C. */
+            placement.source_zone_row = (3 - placement.forward) * 3 +
+                (placement.side < 0 ? 1 : placement.side > 0 ? 2 : 0);
             placement.source_zone = (f31_center_rebirth == 1 ? 3000 : 3007) +
                                     placement.source_zone_row;
             placement.used_source_zone = 1;
         }
+        /* F0115 skips a rebirth that is not in an alcove it draws. */
+        if (csb_v1_viewport_media720(cfg->runtime_profile) &&
+            explosion->explosionType >= C100_EXPLOSION_REBIRTH_STEP1 &&
+            !f31_center_rebirth) continue;
         if (f31_center_rebirth == 1) {
             /* F0115:5967-5999 selects the lightning projectile's back
              * bitmap. The common sprite binder rejects rebirth step 1. */

@@ -32062,8 +32062,12 @@ static void csb_v1_runtime_apply_explosion_timeline_record(
 
     /* PROJEXPL.C F0220 retires C101 after its single frame. The
      * CSB C25 is ownerless in the shared adapter, whose legacy C101
-     * behavior otherwise leaves this instance permanently active. */
+     * behavior otherwise leaves this instance permanently active.
+     * F0220 rolls the attack of every explosion but C007 before it looks at
+     * the type, so this last event still takes one random number. */
     if (explosion->explosionType == C101_EXPLOSION_REBIRTH_STEP2) {
+        if (profile->csbwin_random_seed_valid)
+            (void)csb_v1_runtime_main_random16(profile);
         (void)F0824_EXPLOSION_Despawn_Compat(&profile->explosions, slot);
         return;
     }

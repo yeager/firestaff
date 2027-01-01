@@ -26288,11 +26288,36 @@ and the title for 29 (disk). Firestaff now keeps them 1.5, 2 and 3 seconds; a
 key or a click ends the last two at once. Boot probes do not wait.
 
 The 31 steps of the entrance doors, the pointer and the way to the credits page
-and back have the same pixels too. The doors open in 248 VBlanks here and in
-about 300 in the original, whose processor draws the first, large steps slower.
+and back have the same pixels too. The doors opened a little too fast and at an
+even pace. A step takes 13 VBlanks at first and 7 at the end in the original,
+300 in all, and now does here (`M11_GameView_IdleTickIntervalMs`).
 
 The last act was played in both programs with the party put beside the pit: the
 four Corbum pieces are thrown in and the game ends on the same tick. The
 victory page has the same pixels for three parties with different skills, and
 so has the credits page after the whole party has died.
 Test: `csb_atari_title_entrance_fade`.
+
+## A champion raised at a Vi Altar
+
+On the Atari ST the lightning and the fire (C100, C101) were not drawn in the
+altar: the alcove loop compared the cell of the blast with the cells of an open
+square. F0115 draws them whenever the objects of an alcove are drawn, and so
+does `m11_csb_atari_st_draw_explosions_for_square` now, also at a distance and
+to the side (G2029). The Amiga and FM Towns lacked the views to the side.
+
+On the Amiga and FM Towns nothing was drawn in a real game: the test for an
+alcove asked DM1's list of the map's ornaments (G0267), which CSB never fills.
+It now compares the graphic's number with G0192 (`csb_v1_viewport_aspect_is_alcove`).
+The same test hid the blast of a fuse put into an alcove. All three editions
+were looked at from one, two and three squares away and from both sides.
+
+F0220 rolls the attack of every explosion except the poison cloud before it
+looks at the type. Firestaff skipped that roll for C101, so every random number
+after the champion's return was another one than in the original.
+
+Checked against ST 2.1 in Hatari at four altars (levels 5, 7 and 8) with the
+party next to the altar: a champion dies, the bones are put in by clicks, and
+the whole dungeon, the events, the sounds and the pictures stay alike to the
+end of each round. The views from a distance follow the source and a test only.
+Test: `test_csb_v1_viewport_phase3_rendering` (`explosion.rebirth.side`).

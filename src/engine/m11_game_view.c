@@ -6040,9 +6040,8 @@ static int m11_csb_viewport_explosion_sprite_drawer(
         screen_stride <= 0 || !ctx->state->assetsAvailable) {
         return 0;
     }
-    if ((blit->forward == 1 && (blit->source_zone == 3006 || blit->source_zone == 3013)) ||
-        (blit->forward == 2 && (blit->source_zone == 3003 || blit->source_zone == 3010)) ||
-        (blit->forward == 3 && (blit->source_zone == 3000 || blit->source_zone == 3007)) ||
+    if ((blit->source_zone >= 3000 && blit->source_zone <= 3013 &&
+         blit->forward == 3 - (blit->source_zone - 3000) % 7 / 3) ||
         (blit->forward == 4 &&
          ((blit->source_zone >= 3014 && blit->source_zone <= 3016) ||
           (blit->source_zone >= 3031 && blit->source_zone <= 3036))) ||
@@ -9901,6 +9900,8 @@ static int m11_csb_atari_st_draw_explosions_for_square(
         return -1;
     if (decoded_order.count > 0u)
         last_view_cell = decoded_order.view_cell[decoded_order.count - 1u];
+    else if (cell_order == 0u)
+        last_view_cell = 2; /* C0x0000, alcove: the cell that faces the party */
 
     map_x = runtime->party_x +
         (int[]){0,1,0,-1}[runtime->party_dir & 3] * forward +

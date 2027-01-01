@@ -4245,9 +4245,7 @@ static void test_native_d2c_explosion_zones(void)
         }
     }
     {
-        const int wall_globals[] = {1};
-        int ordinal = 1;
-        dm1_v1_wall_ornament_wire_current_map_alcove_list_pc34(0, wall_globals, 1);
+        int ordinal = 2; /* graphic 1, the alcove of G0192 */
         cfg.wall_aspect_callback = test_rebirth_wall_aspect;
         cfg.wall_aspect_user_data = &ordinal;
         for (int dir = 0; dir < 4; ++dir) {
@@ -4285,27 +4283,24 @@ static void test_native_d2c_explosion_zones(void)
             explosions.entries[0].explosionType = DM1_EXPLOSION_HARM_NON_MATERIAL;
             explosions.entries[0].centered = 1;
             explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
-            for (ordinal = 0; ordinal < 2; ++ordinal) {
+            for (ordinal = 0; ordinal <= 2; ordinal += 2) {
                 random_state = UINT32_C(12345);
                 memset(&receipt, 0, sizeof(receipt));
                 csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
-                check_int("explosion.fuse.d1c.calls", receipt.calls, ordinal);
+                check_int("explosion.fuse.d1c.calls", receipt.calls, ordinal != 0);
                 check_true("explosion.fuse.d1c.rng",
                     (random_state == UINT32_C(12345)) == (ordinal == 0));
                 if (ordinal) check_int("explosion.fuse.d1c.zone", receipt.source_zone, 3014 + 11);
             }
-            ordinal = 1;
+            ordinal = 2;
             raw[offset] = 0x20;
         }
         cfg.wall_aspect_callback = NULL;
         cfg.wall_aspect_user_data = NULL;
-        dm1_v1_wall_ornament_clear_current_map_alcove_list_pc34();
         explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
     }
     {
-        const int wall_globals[] = {1};
-        int ordinal = 1;
-        dm1_v1_wall_ornament_wire_current_map_alcove_list_pc34(0, wall_globals, 1);
+        int ordinal = 2;
         cfg.wall_aspect_callback = test_rebirth_wall_aspect;
         cfg.wall_aspect_user_data = &ordinal;
         for (int dir = 0; dir < 4; ++dir) {
@@ -4338,18 +4333,15 @@ static void test_native_d2c_explosion_zones(void)
             memset(&receipt, 0, sizeof(receipt));
             csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
             check_int("explosion.rebirth.d2c.no_alcove", receipt.calls, 0);
-            ordinal = 1;
+            ordinal = 2;
             raw[offset] = 0x20;
         }
         cfg.wall_aspect_callback = NULL;
         cfg.wall_aspect_user_data = NULL;
-        dm1_v1_wall_ornament_clear_current_map_alcove_list_pc34();
         explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
     }
     {
-        const int wall_globals[] = {1};
-        int ordinal = 1;
-        dm1_v1_wall_ornament_wire_current_map_alcove_list_pc34(0, wall_globals, 1);
+        int ordinal = 2;
         cfg.wall_aspect_callback = test_rebirth_wall_aspect;
         cfg.wall_aspect_user_data = &ordinal;
         for (int dir = 0; dir < 4; ++dir) {
@@ -4382,23 +4374,24 @@ static void test_native_d2c_explosion_zones(void)
             memset(&receipt, 0, sizeof(receipt));
             csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
             check_int("explosion.rebirth.d1c.no_alcove", receipt.calls, 0);
-            ordinal = 1;
+            ordinal = 2;
             raw[offset] = 0x20;
         }
         cfg.wall_aspect_callback = NULL;
         cfg.wall_aspect_user_data = NULL;
-        dm1_v1_wall_ornament_clear_current_map_alcove_list_pc34();
         explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
     }
     {
-        const int wall_globals[] = {1};
-        int ordinal = 1;
-        dm1_v1_wall_ornament_wire_current_map_alcove_list_pc34(0, wall_globals, 1);
+        int ordinal = 2;
         cfg.wall_aspect_callback = test_rebirth_wall_aspect;
         cfg.wall_aspect_user_data = &ordinal;
+        /* G2029: an alcove beside the middle column has its own place. */
+        for (int depth = 2; depth <= 3; ++depth)
+        for (int side = -1; side <= 1; ++side)
         for (int dir = 0; dir < 4; ++dir) {
+            const int row = (3 - depth) * 3 + (side < 0 ? 1 : side > 0 ? 2 : 0);
             runtime.party_dir = dir;
-            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, 3, 0,
+            csb_v1_viewport_runtime_map_from_relative(dir, 3, 3, depth, side,
                 &explosions.entries[0].mapX, &explosions.entries[0].mapY);
             int offset = 240 + explosions.entries[0].mapX * 7 + explosions.entries[0].mapY;
             raw[offset] = 0;
@@ -4413,25 +4406,25 @@ static void test_native_d2c_explosion_zones(void)
                 if (cell == 2) expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
                 memset(&receipt, 0, sizeof(receipt));
                 csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
-                check_int("explosion.rebirth.d3c.calls", receipt.calls, cell == 2);
+                check_int("explosion.rebirth.side.calls", receipt.calls, cell == 2);
                 if (cell == 2) {
-                    check_int("explosion.rebirth.d3c.zone", receipt.source_zone, step == 1 ? 3000 : 3007);
-                    check_int("explosion.rebirth.d3c.scale", receipt.f31_native_scale, step == 1 ? 15 : 12);
-                    check_int("explosion.rebirth.d3c.graphic", receipt.graphic_index, step == 1 ? 464 : 486);
+                    check_int("explosion.rebirth.side.zone", receipt.source_zone, step == 1 ? 3000 + row : 3007 + row);
+                    check_int("explosion.rebirth.side.scale", receipt.f31_native_scale,
+                              step == 1 ? (depth == 3 ? 15 : 20) : (depth == 3 ? 12 : 16));
+                    check_int("explosion.rebirth.side.graphic", receipt.graphic_index, step == 1 ? 464 : 486);
                 }
-                check_true("explosion.rebirth.d3c.rng", random_state == expected);
+                check_true("explosion.rebirth.side.rng", random_state == expected);
             }
             }
             ordinal = 0;
             memset(&receipt, 0, sizeof(receipt));
             csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
-            check_int("explosion.rebirth.d3c.no_alcove", receipt.calls, 0);
-            ordinal = 1;
+            check_int("explosion.rebirth.side.no_alcove", receipt.calls, 0);
+            ordinal = 2;
             raw[offset] = 0x20;
         }
         cfg.wall_aspect_callback = NULL;
         cfg.wall_aspect_user_data = NULL;
-        dm1_v1_wall_ornament_clear_current_map_alcove_list_pc34();
         explosions.entries[0].explosionType = C040_EXPLOSION_SMOKE;
     }
     /* F0115 G2034 maps D4C/L/R to rows 0/1/2; G0216[D4]=9.
