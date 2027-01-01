@@ -2176,10 +2176,10 @@ static int dm1fd_walk_with_native_route_combat_impl(M11_GameViewState *s,
         int defeated = (type == CREATURE_TYPE_MATERIALIZER ||
                         type == CREATURE_TYPE_WATER_ELEMENTAL || tombNonmaterial) ?
             dm1fd_kill_nonmaterial_with_native_des_ew(s, fb, map, blocker) :
-            type == CREATURE_TYPE_WIZARD_EYE ?
-                dm1fd_kill_group_with_native_spell(s, fb, map, blocker, 1) :
             getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") && map >= 8 ?
                 dm1fd_strike_and_step(s, fb, map, blocker) :
+            type == CREATURE_TYPE_WIZARD_EYE ?
+                dm1fd_kill_group_with_native_spell(s, fb, map, blocker, 1) :
             ((type == CREATURE_TYPE_ANIMATED_ARMOUR &&
               getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) || tombFireImmune) ?
                 dm1fd_kill_group_with_native_melee(s, fb, map, blocker) :

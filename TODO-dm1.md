@@ -54,11 +54,12 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
 
 1. Play it with normal resources. The scripted run now goes from New Game to
    THE END on the event list that the menu starts, but it tops up health,
-   stamina and mana. Without help the script, which may
-   save and reload like a player, passed map 3 once and reached map 4. Most
-   runs stop at the Worm pairs and the groups on map 3; the best reached map 8.
+   stamina and mana. Without help the script, which may save and reload like
+   a player, reaches map 9 (Level 10), where four Wizard Eyes stop it. It
+   sleeps when hurt, shares the food and throws fireballs while there is mana.
    It needs a better party or tactic, not a game change. With help it also
-   plays Atari ST 1.2, Amiga 2.0 and Amiga 3.6 until Lord Chaos is fused. No person has played the whole game in Firestaff yet.
+   plays Atari ST 1.2, Amiga 2.0 and Amiga 3.6 until Lord Chaos is fused. No
+   person has played the whole game in Firestaff yet.
 2. Find events that the game rejects (`pc34NativeTimelineFault`). The safety
    net steps back a few seconds, and stderr then says "DM1 stopped at tick".
    Each such line is a fault to fix. Random play
@@ -80,6 +81,8 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    Apple IIgs. Resume at the IIgs entrance does nothing.
 7. Show the Thieves Eye's hole through walls in Modern mode, and compare the
    darker light levels with the original.
+8. Show each level for a moment while the party falls through several pits
+   in a row, as MOVESENS.C F0267 does. Firestaff shows only the last one.
 
 ## Source audit follow-up (2026-12-30)
 
