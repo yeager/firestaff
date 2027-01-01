@@ -170,6 +170,16 @@ static int dm2_pictures(void)
         fputs("DM2 pictures are mixed up\n", stderr);
         return 1;
     }
+    /* What only Theron's Quest has. */
+    static const int theron[8] = { 41, 110, 124, 140, 141, 142, 146, 194 };
+    for (int i = 0; i < 8; ++i) {
+        const uint8_t *own = m11_modern_item_picture(M11_MODERN_THERON_ITEM + theron[i]);
+        if (!own || own == m11_modern_item_picture(theron[i])) {
+            fprintf(stderr, "no picture of Theron's thing %d\n", theron[i]);
+            return 1;
+        }
+    }
+    if (m11_modern_item_picture(M11_MODERN_THERON_ITEM)) return 1;
     for (int i = 0; i < 256; ++i) ground[i] = (uint8_t)(i / 16 < 8 ? 3 : 4);
     memset(palette[3], 10, 3);
     memset(palette[4], 50, 3);

@@ -1487,13 +1487,14 @@ static struct {
 static int s_m11_theron_icon_count;
 
 /* The program draws nearly every thing as Dungeon Master does. These numbers it
- * gives to things of its own, which have no picture: the Retaliator, the
- * Shield Defiant, the Soul Cage, the four pieces of the Taza armour and
- * Sarmon's bones. They keep their icon. */
-static int m11_theron_own_thing(int icon)
+ * gives to things of its own, which have their own pictures: the Retaliator,
+ * the Shield Defiant, the Soul Cage, the four pieces of the Taza armour and
+ * Sarmon's bones. */
+static int m11_theron_picture_number(int icon)
 {
-    return icon == 41 || icon == 110 || icon == 124 || icon == 140 || icon == 141 ||
-           icon == 142 || icon == 146 || icon == 194;
+    const int own = icon == 41 || icon == 110 || icon == 124 || icon == 140 || icon == 141 ||
+                    icon == 142 || icon == 146 || icon == 194;
+    return own ? icon + M11_MODERN_THERON_ITEM : icon;
 }
 
 static void m11_theron_note_icon(const M11_GameViewState* state, const unsigned char* page,
@@ -1502,11 +1503,10 @@ static void m11_theron_note_icon(const M11_GameViewState* state, const unsigned 
     int row;
     /* Numbers from 200 on are empty hands and slots. */
     if (state->presentationMode != M12_PRESENTATION_V22_MODERN || icon < 0 || icon >= 200 ||
-        m11_theron_own_thing(icon) ||
         width != 320 || height != 200 || x < 0 || y < 0 || x > 304 || y > 184 ||
         s_m11_theron_icon_count == (int)(sizeof(s_m11_theron_icons) /
                                          sizeof(s_m11_theron_icons[0]))) return;
-    s_m11_theron_icons[s_m11_theron_icon_count].icon = icon;
+    s_m11_theron_icons[s_m11_theron_icon_count].icon = m11_theron_picture_number(icon);
     s_m11_theron_icons[s_m11_theron_icon_count].x = x;
     s_m11_theron_icons[s_m11_theron_icon_count].y = y;
     for (row = 0; row < 16; ++row)

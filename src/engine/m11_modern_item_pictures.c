@@ -128,6 +128,20 @@ static const uint8_t *dm2_picture(int number)
     return NULL;
 }
 
+/* What only Theron's Quest has, under the number of its icon. */
+static const uint8_t *theron_picture(int icon)
+{
+    static uint8_t *pictures[M11_MODERN_ITEM_PICTURES];
+    static uint8_t tried[M11_MODERN_ITEM_PICTURES];
+    if (!tried[icon]) {
+        char name[16];
+        tried[icon] = 1;
+        (void)snprintf(name, sizeof(name), "theron-%03d", icon);
+        pictures[icon] = find(name);
+    }
+    return pictures[icon];
+}
+
 const uint8_t *m11_modern_item_picture(int icon)
 {
     static uint8_t *pictures[M11_MODERN_ITEM_PICTURES];
@@ -140,6 +154,8 @@ const uint8_t *m11_modern_item_picture(int icon)
         const uint8_t *rgba = name ? m11_modern_page_picture(name, &width, &height) : NULL;
         return rgba && width == M11_MODERN_ICON_SIDE && height == M11_MODERN_ICON_SIDE ? rgba : NULL;
     }
+    if (icon >= M11_MODERN_THERON_ITEM && icon < M11_MODERN_THERON_ITEM + M11_MODERN_ITEM_PICTURES)
+        return theron_picture(icon - M11_MODERN_THERON_ITEM);
     if (icon < 0 || icon >= M11_MODERN_ITEM_PICTURES) return NULL;
     if (!tried[icon]) {
         char name[16];

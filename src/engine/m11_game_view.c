@@ -247,7 +247,7 @@ static int m11_theron_campaign_game_won(M11_GameViewState* state);
 static int m11_theron_campaign_party_dead(M11_GameViewState* state);
 static void m11_theron_note_icon(const M11_GameViewState* state, const unsigned char* page,
                                  int width, int height, int icon, int x, int y);
-static int m11_theron_own_thing(int icon);
+static int m11_theron_picture_number(int icon);
 static M11_GameInputResult m11_theron_campaign_input(M11_GameViewState* state,
                                                      M12_MenuInput input);
 static M11_GameInputResult m11_theron_campaign_click(M11_GameViewState* state,
@@ -95100,7 +95100,7 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
         uint8_t pixels[16*16];
         for(int i=0;i<16*16;i++)pixels[i]=(i&1)?objectBitmap[i/2]&15u:objectBitmap[i/2]>>4;
         M11_CsbModernCursorNoteObject(
-            state->theronCampaign && m11_theron_own_thing(iconIndex) ? -1 : iconIndex,pixels);
+            state->theronCampaign ? m11_theron_picture_number(iconIndex) : iconIndex,pixels);
     }
     if (state->presentationMode==M12_PRESENTATION_V22_MODERN &&
         M11_GameView_Dm1ModernEdition(state) && state->world.things &&
