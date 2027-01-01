@@ -828,3 +828,34 @@ still apply. The relief map holds the slopes and the change in roughness.
 
 `dm1_modern_item_skins` checks that every file fits its mesh. The maps were
 baked and reviewed by Claude Opus 5.6.
+
+## Pictures of carried items
+
+Hands, backpack, chest and the pointer show a picture of each object in DM1 and
+CSB Modern. There are 192, one per 16x16 object icon that the games use, named
+by icon number in `assets-v2/items/pictures`. Both games share the numbers.
+Each is 192x192 with a clear background.
+
+[render_dm1_item_pictures.py](../../tools/render_dm1_item_pictures.py) renders
+them with Blender's Cycles (`pip install bpy`) from the Tripo models. Keys,
+rings, gems and the sling are shaped in the script. The `PICTURES` table gives
+each icon its model, view, turn and the box it fills in the original icon, so
+things keep the place and lean that players know. States that the original
+tells apart look different here too: a torch burns down, a charged weapon
+glows, a flask shows its rune and the compass needle points the right way.
+
+    python tools/render_dm1_item_pictures.py GLB_DIR OUT_DIR [ICON...]
+
+Eighteen of the models (shirts, trousers, boots, helmets, a shield and a
+scroll) were ordered for these pictures. The floor still uses the earlier ones.
+
+- [m11_modern_item_pictures.c](../../src/engine/m11_modern_item_pictures.c)
+  loads a picture when it is first shown. Without the file, the lit original
+  icon from [m11_modern_icon.c](../../src/engine/m11_modern_icon.c) is used.
+- An empty `FIRESTAFF_ITEM_PICTURES` turns them off, and another value names a
+  directory to try new files.
+- `m11_modern_icon` checks that every icon has its own picture and that the CSB
+  page and pointer show it. `m11_dm1_modern_hud_real` and
+  `m11_csb_modern_hud_real` draw the real pages and need the original games.
+- The poses were judged by eye, original icon beside picture. They have no
+  silhouette score.

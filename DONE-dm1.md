@@ -1,3 +1,12 @@
+## Pictures of carried items
+
+Hands, backpack, chest and pointer show a rendered picture of each object in
+DM1 Modern. 192 pictures, one per object icon, shared by DM1 and
+CSB and looked up by icon number. Without a file the lit original icon is
+shown, as before. See
+[the import notes](docs/dm1/tripo-item-import.md#pictures-of-carried-items).
+Looked at on the champion page with all 192 in turn (PC 3.4).
+
 ## Doors in the side bands, and walls at the edge of a map
 
 Doors in the side bands were blurred, with pure yellow fittings. Now their

@@ -1,3 +1,13 @@
+## Pictures of carried items
+
+Hands, backpack, chest and pointer show a rendered picture of each object in
+CSB Modern. 192 pictures, one per object icon, shared by DM1 and
+CSB and looked up by icon number. Without a file the lit original icon is
+shown, as before. See
+[the import notes](docs/dm1/tripo-item-import.md#pictures-of-carried-items).
+Looked at on the FM Towns champion page and pointer, with the things in the
+prison. Atari ST and Amiga use the same code but were not looked at.
+
 ## One key press, one turn
 
 Outside Original mode a turn or step key that was down a little longer than one

@@ -3,6 +3,7 @@
 #include "dm1_modern_soft_pixels.h"
 #include "m11_modern_hud_scaler.h"
 #include "m11_modern_icon.h"
+#include "m11_modern_item_pictures.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -11,10 +12,11 @@
 enum { SIDE = M11_CSB_CURSOR_SIDE };
 
 static uint8_t carried[16 * 16];
-static int carried_known;
+static int carried_known, carried_number;
 
-void M11_CsbModernCursorNoteObject(const uint8_t icon[16 * 16])
+void M11_CsbModernCursorNoteObject(int number, const uint8_t icon[16 * 16])
 {
+    carried_number = number;
     carried_known = icon != NULL;
     if (icon) memcpy(carried, icon, sizeof(carried));
 }
@@ -29,28 +31,49 @@ static int shows_carried(const uint8_t pixels[SIDE * SIDE])
     return 1;
 }
 
-/* Lay the lit object over its enlarged shadow. */
+/* Average the samples of a picture that fall on one pixel. Returns the sum of
+ * their opacities, out of n * n * 255. */
+static int sample(const uint8_t *picture, int x, int y, int side, int n, int sum[3])
+{
+    enum { N = M11_MODERN_ICON_SIDE };
+    int alpha = 0;
+    sum[0] = sum[1] = sum[2] = 0;
+    for (int k = 0; k < n * n; ++k) {
+        const int sx = (2 * n * x + 2 * (k % n) + 1) * N / (2 * n * side);
+        const int sy = (2 * n * y + 2 * (k / n) + 1) * N / (2 * n * side);
+        const uint8_t *from = picture + 4 * (sy * N + sx);
+        for (int c = 0; c < 3; ++c) sum[c] += from[c] * from[3];
+        alpha += from[3];
+    }
+    return alpha;
+}
+
+/* Lay the lit object over its enlarged shadow. A rendered picture throws the
+ * shadow of its own outline, with half the light, two icon pixels away. */
 static int add_lit_object(uint8_t *image, const uint8_t colors[256][3], int scale)
 {
     enum { N = M11_MODERN_ICON_SIDE };
-    const int side = 16 * scale;
-    uint8_t *lit = malloc(N * N * 4);
-    if (!lit || !m11_modern_icon_draw(carried, 12, colors, lit)) { free(lit); return 0; }
+    const int side = 16 * scale, n = scale < 6 ? 12 / (scale < 2 ? 2 : scale) : 2;
+    const uint8_t *picture = m11_modern_item_picture(carried_number);
+    uint8_t *lit = picture ? NULL : malloc(N * N * 4);
+    int sum[3];
+    if (picture) {
+        memset(image, 0, (size_t)SIDE * SIDE * scale * scale * 4u);
+        for (int y = 0; y < side; ++y) for (int x = 0; x < side; ++x)
+            image[(((size_t)(y + 2 * scale) * SIDE * scale) + x + 2 * scale) * 4u + 3] =
+                (uint8_t)(sample(picture, x, y, side, n, sum) / (2 * n * n));
+    } else {
+        if (!lit || !m11_modern_icon_draw(carried, 12, colors, lit)) { free(lit); return 0; }
+        picture = lit;
+    }
     for (int y = 0; y < side; ++y) for (int x = 0; x < side; ++x) {
         uint8_t *to = image + ((size_t)y * SIDE * scale + x) * 4u;
-        int sum[3] = {0}, alpha = 0;
-        for (int k = 0; k < 4; ++k) {
-            const int sx = (4 * x + 2 * (k & 1) + 1) * N / (4 * side);
-            const int sy = (4 * y + 2 * (k >> 1) + 1) * N / (4 * side);
-            const uint8_t *from = lit + 4 * (sy * N + sx);
-            for (int c = 0; c < 3; ++c) sum[c] += from[c] * from[3];
-            alpha += from[3];
-        }
+        const int alpha = sample(picture, x, y, side, n, sum);
         /* The shadow is black, so only its opacity counts. */
-        const int all = alpha * 255 + (4 * 255 - alpha) * to[3];
+        const int all = alpha * 255 + (n * n * 255 - alpha) * to[3];
         if (!all) continue;
         for (int c = 0; c < 3; ++c) to[c] = (uint8_t)(sum[c] * 255 / all);
-        to[3] = (uint8_t)(all / (4 * 255));
+        to[3] = (uint8_t)(all / (n * n * 255));
     }
     free(lit);
     return 1;
@@ -60,10 +83,10 @@ const uint8_t *M11_CsbModernCursorImage(const uint8_t pixels[SIDE * SIDE],
     const uint8_t palette[256][3], int scale)
 {
     static uint8_t *image, last[SIDE * SIDE], colors[256][3];
-    static int last_scale;
+    static int last_scale, last_number;
     uint8_t rgba[SIDE * SIDE][4];
     if (!pixels || !palette || scale < 1 || scale > M11_CSB_CURSOR_MAX_SCALE) return NULL;
-    if (image && last_scale == scale && !memcmp(last, pixels, sizeof(last)) &&
+    if (image && last_scale == scale && last_number == carried_number && !memcmp(last, pixels, sizeof(last)) &&
         !memcmp(colors, palette, sizeof(colors))) return image;
     uint8_t *next = realloc(image, (size_t)SIDE * SIDE * scale * scale * 4u);
     if (!next) return NULL;
@@ -90,6 +113,7 @@ const uint8_t *M11_CsbModernCursorImage(const uint8_t pixels[SIDE * SIDE],
         if (!add_lit_object(image, (const uint8_t (*)[3])wide, scale)) return NULL;
     }
     last_scale = scale;
+    last_number = carried_number;
     memcpy(last, pixels, sizeof(last));
     memcpy(colors, palette, sizeof(colors));
     return image;

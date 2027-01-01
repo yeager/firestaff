@@ -13,7 +13,7 @@
 /* Tell which 16 x 16 icon the pointer carries, as color indices with 12 for
  * empty. A cursor built from it then gets the same lit icon as the inventory.
  * NULL forgets it. */
-void M11_CsbModernCursorNoteObject(const uint8_t icon[16 * 16]);
+void M11_CsbModernCursorNoteObject(int number, const uint8_t icon[16 * 16]);
 
 /* Enlarge the icon as DM1 Modern does, to 18*scale pixels in width and
  * height. Returns RGBA with straight alpha, or NULL.

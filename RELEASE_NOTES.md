@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 and CSB Modern, everything you carry has a new, detailed picture in the hands, the backpack, the chest and under the pointer. Torches burn down, charged weapons glow and flasks show their runes. They were enlarged original icons.
 - The launcher looks new: smooth lettering, big game pictures, the torch-lit dungeon from the intro behind everything, and one clear gold mark on what you have selected. The footer shows which keys work where you are, and the lettering stays even in smaller windows.
 - Nexus and Theron's Quest have pictures on their launcher cards, and a card says plainly if the game is ready or its files were not found.
 - Saved games and the change log open in the launcher again. They only showed the main menu.

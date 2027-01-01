@@ -8,6 +8,9 @@
  * starting with "half" shows the door ahead half open. "prints" anywhere in
  * the name shows footprints ahead.
  *
+ * "pack60" opens the first champion's page, filled with objects whose icons
+ * are 60 and up.
+ *
  * This places the party. It proves neither movement nor reachability.
  * Outputs contain derived game imagery. Keep them outside Git. */
 #include "asset_find_by_hash.h"
@@ -284,6 +287,28 @@ int main(int argc,char **argv)
                 }
                 (void)F0821_EXPLOSION_Create_Compat(&in,&view.world.explosions,&slot,&event);
             }
+        }
+        /* "pack60" fills the first champion's thirty places with objects whose
+         * icons are 60 and up, and opens the champion's page. */
+        const char *pack=strstr(name,"pack");
+        view.inventoryPanelActive=0;
+        if(pack && view.world.party.championCount<1)
+            (void)M11_GameView_RecruitChampionByMirrorOrdinal(&view,1);
+        if(pack && view.world.party.championCount>0){
+            const struct DungeonThings_Compat *t=view.world.things;
+            const int kinds[6][2]={{THING_TYPE_WEAPON,t->weaponCount},{THING_TYPE_ARMOUR,t->armourCount},
+                {THING_TYPE_SCROLL,t->scrollCount},{THING_TYPE_POTION,t->potionCount},
+                {THING_TYPE_CONTAINER,t->containerCount},{THING_TYPE_JUNK,t->junkCount}};
+            int icon=atoi(pack+4),slot=0;
+            for(;slot<CHAMPION_SLOT_COUNT;slot++)view.world.party.champions[0].inventory[slot]=THING_NONE;
+            for(slot=0;slot<CHAMPION_SLOT_COUNT && icon<200;icon++)
+                for(int k=0,found=0;k<6&&!found;k++)for(int n=0;n<kinds[k][1]&&!found;n++){
+                    unsigned short thing=(unsigned short)(kinds[k][0]<<10|n);
+                    if(dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,dir&3)!=icon)continue;
+                    view.world.party.champions[0].inventory[slot++]=thing;
+                    found=1;
+                }
+            view.inventoryPanelActive=1;
         }
         view.presentationMode=strncmp(name,"orig",4)?M12_PRESENTATION_V22_MODERN:
                                                     M12_PRESENTATION_V1_ORIGINAL;

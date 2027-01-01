@@ -2,6 +2,7 @@
 #include "m11_csb_modern_cursor.h"
 #include "m11_csb_modern_hud.h"
 #include "m11_modern_icon.h"
+#include "m11_modern_item_pictures.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -34,7 +35,7 @@ static int csb_page(const uint8_t icon[256])
         memset(page, 12, sizeof(page));
         for (int y = 0; y < 16; ++y) memcpy(page + (Y + y) * 320 + X, icon + y * 16, 16);
         M11_CsbModernForgetIcons();
-        M11_CsbModernNoteIcon(page, 320, 200, X, Y);
+        M11_CsbModernNoteIcon(page, 320, 200, -1, X, Y);
         for (int i = 0; i < 320 * 200; ++i) page[i] = (uint8_t)(page[i] + bank);
         if (!M11_CsbModernDrawHud(page, colors, 0, 33, 0, S, lit)) return 1;
         M11_CsbModernForgetIcons();
@@ -49,7 +50,7 @@ static int csb_page(const uint8_t icon[256])
             failed = 1;
         }
         /* Something else now covers a part of the icon: an old note is void. */
-        M11_CsbModernNoteIcon(page, 320, 200, X, Y);
+        M11_CsbModernNoteIcon(page, 320, 200, -1, X, Y);
         page[(Y + 8) * 320 + X + 4] ^= 3;
         if (!M11_CsbModernDrawHud(page, colors, 0, 33, 0, S, lit)) return 1;
         M11_CsbModernForgetIcons();
@@ -76,7 +77,7 @@ static int csb_pointer(const uint8_t icon[256])
     for (int pass = 2; pass >= 0; pass -= 2)
         for (int i = 0; i < 256; ++i) if (icon[i] != 12)
             cursor[(i / 16 + pass) * 18 + i % 16 + pass] = pass ? 0 : icon[i];
-    M11_CsbModernCursorNoteObject(icon);
+    M11_CsbModernCursorNoteObject(-1, icon);
     image = M11_CsbModernCursorImage(cursor, (const uint8_t (*)[3])palette, S);
     if (!image) return 1;
     memcpy(lit, image, sizeof(lit));
@@ -89,11 +90,63 @@ static int csb_pointer(const uint8_t icon[256])
             return 1;
         }
     }
-    M11_CsbModernCursorNoteObject(NULL);
+    M11_CsbModernCursorNoteObject(-1, NULL);
     cursor[17] = 1; /* Another picture, or the kept image comes back. */
     image = M11_CsbModernCursorImage(cursor, (const uint8_t (*)[3])palette, S);
     if (!image || !memcmp(image, lit, sizeof(lit))) return 1;
     return 0;
+}
+
+/* Every object has a picture of its own, which the page and the pointer show
+ * in the place of the lit icon. */
+static int item_pictures(const uint8_t icon[256])
+{
+    enum { S = 4, X = 40, Y = 80, LINE = 320 * S * 4 };
+    static uint8_t page[320 * 200], lit[2][200 * S * LINE], palette[256][3];
+    uint8_t cursor[18 * 18];
+    int failed = 0;
+    for (int i = 0; i < M11_MODERN_ITEM_PICTURES; ++i) {
+        const int unused = i == 29 || (i >= 148 && i <= 150) || (i >= 164 && i <= 166) || i == 199;
+        const uint8_t *picture = m11_modern_item_picture(i);
+        int solid = 0;
+        for (int k = 0; picture && k < N * N; ++k) solid += picture[4 * k + 3] > 200;
+        if (unused ? picture != NULL : !picture || solid < N * N / 100) {
+            fprintf(stderr, "picture %d: %d opaque pixels\n", i, solid);
+            failed = 1;
+        }
+        for (int j = 0; picture && j < i; ++j) {
+            const uint8_t *other = m11_modern_item_picture(j);
+            /* Both kinds of bones share one icon. */
+            if (other && !(j == 147 && i == 198) && !memcmp(other, picture, N * N * 4)) {
+                fprintf(stderr, "pictures %d and %d are the same\n", j, i);
+                failed = 1;
+            }
+        }
+    }
+    memset(page, 12, sizeof(page));
+    memset(palette[2], 40, 3);
+    for (int y = 0; y < 16; ++y) memcpy(page + (Y + y) * 320 + X, icon + y * 16, 16);
+    memset(cursor, M11_CSB_CURSOR_CLEAR, sizeof(cursor));
+    for (int pass = 2; pass >= 0; pass -= 2)
+        for (int i = 0; i < 256; ++i) if (icon[i] != 12)
+            cursor[(i / 16 + pass) * 18 + i % 16 + pass] = pass ? 0 : icon[i];
+    static uint8_t held[2][18 * S * 18 * S * 4];
+    for (int k = 0; k < 2; ++k) {
+        M11_CsbModernForgetIcons();
+        M11_CsbModernNoteIcon(page, 320, 200, k ? 33 : -1, X, Y);
+        if (!M11_CsbModernDrawHud(page, (const uint8_t (*)[3])palette, 0, 33, 0, S, lit[k])) return 1;
+        M11_CsbModernCursorNoteObject(k ? 33 : -1, icon);
+        const uint8_t *image = M11_CsbModernCursorImage(cursor, (const uint8_t (*)[3])palette, S);
+        if (!image) return 1;
+        memcpy(held[k], image, sizeof(held[k]));
+    }
+    if (!memcmp(lit[0], lit[1], sizeof(lit[0])) || !memcmp(held[0], held[1], sizeof(held[0]))) {
+        fputs("the picture is not shown\n", stderr);
+        failed = 1;
+    }
+    M11_CsbModernForgetIcons();
+    M11_CsbModernCursorNoteObject(-1, NULL);
+    return failed;
 }
 
 int main(void)
@@ -136,5 +189,6 @@ int main(void)
     }
     failed |= csb_page(icon);
     failed |= csb_pointer(icon);
+    failed |= item_pictures(icon);
     return failed;
 }

@@ -3,6 +3,7 @@
 #include "m11_dm1_modern_progressive.h"
 #include "m11_modern_hud_scaler.h"
 #include "m11_modern_icon.h"
+#include "m11_modern_item_pictures.h"
 #include "m11_dm1_single_pose.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_vexirk_palette.h"
@@ -5338,24 +5339,27 @@ failed:
     return NULL;
 }
 
-/* Light the original icon of an object without a model of its own. An icon is redrawn
- * only when its pixels or colors change. */
-static const InventoryModel *lit_icon(const uint8_t pixels[256],const uint8_t palette[256][3])
+/* The rendered picture of an object, or else its original icon, lit. It is
+ * made again only when the pixels or colors of the icon change. */
+static const InventoryModel *lit_icon(int icon,const uint8_t pixels[256],const uint8_t palette[256][3])
 {
-    typedef struct { InventoryModel model; uint8_t pixels[256],colors[16][3]; int ready; } LitIcon;
+    typedef struct { InventoryModel model; uint8_t pixels[256],colors[16][3]; int icon,ready; } LitIcon;
     static LitIcon *cache[48];
     static unsigned cursor;
     _Static_assert((int)ICON_SIDE==(int)M11_MODERN_ICON_SIDE,"icon size");
     if(!m11_modern_hud_smooth_enabled())return NULL;
     for(unsigned i=0;i<48;i++)
-        if(cache[i]&&cache[i]->ready&&!memcmp(cache[i]->pixels,pixels,256)&&
+        if(cache[i]&&cache[i]->ready&&cache[i]->icon==icon&&!memcmp(cache[i]->pixels,pixels,256)&&
            !memcmp(cache[i]->colors,palette,sizeof(cache[i]->colors)))return &cache[i]->model;
     LitIcon **slot=&cache[cursor++%48];
     if(!*slot)*slot=(LitIcon *)calloc(1,sizeof(**slot));
     if(!*slot)return NULL;
     memcpy((*slot)->pixels,pixels,256);
     memcpy((*slot)->colors,palette,sizeof((*slot)->colors));
-    (*slot)->ready=m11_modern_icon_draw(pixels,12,palette,(*slot)->model.rgba);
+    (*slot)->icon=icon;
+    const uint8_t *picture=m11_modern_item_picture(icon);
+    if(picture)memcpy((*slot)->model.rgba,picture,sizeof((*slot)->model.rgba));
+    (*slot)->ready=picture||m11_modern_icon_draw(pixels,12,palette,(*slot)->model.rgba);
     return (*slot)->ready?&(*slot)->model:NULL;
 }
 
@@ -5387,12 +5391,13 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
             l=2;r=11;t=5;
         }
         if(l>=r||t>=b)continue;
-        const InventoryModel *model=inventory_model(type,sub,
+        const int icon=M11_GameView_Dm1ModernSlotBoxObject(box);
+        const InventoryModel *model=m11_modern_item_picture(icon)?NULL:inventory_model(type,sub,
             (unsigned)view->world.party.direction&3u,scene,storage,ids,viewport);
         if(!model){
             uint8_t pixels[256];
             for(int y=0;y<16;y++)memcpy(pixels+y*16,indexed+(top+y)*320+left,16);
-            model=lit_icon(pixels,(const uint8_t (*)[3])palette);
+            model=lit_icon(icon,pixels,(const uint8_t (*)[3])palette);
             if(!model)continue;
             gem=0;l=t=0;r=b=15;
         }
@@ -5409,7 +5414,7 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
             }
             memcpy(dst,palette[12],3);dst[3]=255;
             if(dx<0||dy<0||dx>=w||dy>=h)continue;
-            int samples=scale<8||!model->asset?2:1,amount=0,sum[3]={0};
+            int samples=model->asset?(scale<8?2:1):scale<6?12/scale:2,amount=0,sum[3]={0};
             for(int v=0;v<samples;v++)for(int u=0;u<samples;u++){
                 int sx=((dx*samples+u)*2+1)*ICON_SIDE/(2*w*samples);
                 int sy=((dy*samples+v)*2+1)*ICON_SIDE/(2*h*samples);
@@ -5481,9 +5486,10 @@ static void progressive_cursor(const InventoryModel *model,uint8_t *rgba,int sca
                 }
             }
             unsigned sum[3]={0},count=0;
-            for(int sy=0;sy<2;sy++)for(int sx=0;sx<2;sx++){
-                int u=((4*mx+2*sx+1)*ICON_SIDE)/(4*mw);
-                int v=((4*my+2*sy+1)*ICON_SIDE)/(4*mh);
+            const int n=model->asset||scale>=6?2:12/scale;
+            for(int sy=0;sy<n;sy++)for(int sx=0;sx<n;sx++){
+                int u=((2*n*mx+2*sx+1)*ICON_SIDE)/(2*n*mw);
+                int v=((2*n*my+2*sy+1)*ICON_SIDE)/(2*n*mh);
                 const uint8_t *p=model->rgba+4*(v*ICON_SIDE+u);
                 count+=p[3];
                 for(int c=0;c<3;c++)sum[c]+=(unsigned)p[c]*p[3];
@@ -5492,7 +5498,7 @@ static void progressive_cursor(const InventoryModel *model,uint8_t *rgba,int sca
             uint8_t *dst=rgba+4*((size_t)dy*stride+dx);
             for(int c=0;c<3;c++){
                 unsigned opacity=shadow?count:count*2u;
-                unsigned denominator=8u*255u;
+                unsigned denominator=2u*(unsigned)(n*n)*255u;
                 unsigned color=shadow?0u:sum[c]*2u;
                 dst[c]=(uint8_t)((color+(denominator-opacity)*dst[c])/denominator);
             }
@@ -6182,7 +6188,8 @@ static int progressive_compose(const M11_GameViewState *view,
        M11_GameView_Dm1ModernLeaderCursorFrame(view,indexed,restored,
            &cursorLeft,&cursorTop,&cursorWidth,&cursorHeight,&cursorType,&cursorSubtype);
     if(carried){
-        const DM1ModernItemImport *asset=cursorType==THING_TYPE_WEAPON?NULL:
+        const DM1ModernItemImport *asset=cursorType==THING_TYPE_WEAPON||
+            m11_modern_item_picture(M11_GameView_Dm1ModernLeaderCursorObject(view))?NULL:
             dm1_modern_item_import_checked(cursorType,cursorSubtype);
         if(cursorType==THING_TYPE_JUNK&&cursorSubtype>=26&&cursorSubtype<=28){
             if(gem_cursor_glints(view,cursorSubtype,cursorWidth,cursorHeight,&glintData))
@@ -6211,7 +6218,7 @@ static int progressive_compose(const M11_GameViewState *view,
         uint8_t colors[256][3];
         if(icon&&M11_Render_CopyIndexedPaletteRgb8(colors)){
             /* The lit icon is the full box, including the glints of a gem. */
-            cursorModel=lit_icon(icon,(const uint8_t (*)[3])colors);
+            cursorModel=lit_icon(M11_GameView_Dm1ModernLeaderCursorObject(view),icon,(const uint8_t (*)[3])colors);
             if(cursorModel){
                 glints=NULL;indexed=restored;
                 cursorLeft=view->pointerX-8;cursorTop=view->pointerY-8;

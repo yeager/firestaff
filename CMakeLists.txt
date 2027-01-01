@@ -9743,6 +9743,7 @@ set(M11_SOURCES
     src/engine/m11_dm1_modern_progressive.c
     src/engine/m11_modern_hud_scaler.c
     src/engine/m11_modern_icon.c
+    src/engine/m11_modern_item_pictures.c
     src/engine/m11_neural_net.c
     src/engine/m11_neural_view.c
     src/engine/dm1_modern_soft_pixels.c
@@ -9941,7 +9942,8 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         COMPILE_OPTIONS "-O3;-ffp-contract=fast"
         OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/engine/m11_neural_kernels.inc")
 endif()
-set_source_files_properties(src/engine/m11_neural_view.c PROPERTIES
+set_source_files_properties(src/engine/m11_neural_view.c
+    src/engine/m11_modern_item_pictures.c PROPERTIES
     COMPILE_DEFINITIONS "FIRESTAFF_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
 target_compile_definitions(firestaff_m11 PRIVATE FIRESTAFF_DM1_PARALLEL_SCENE=1)
 target_include_directories(firestaff_m11 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -16534,8 +16536,10 @@ if(BUILD_TESTING)
     add_executable(test_m11_modern_icon tests/test_m11_modern_icon.c
         src/engine/m11_modern_icon.c src/engine/m11_modern_hud_scaler.c
         src/engine/m11_csb_modern_hud.c src/engine/m11_csb_modern_cursor.c
-        src/engine/dm1_modern_soft_pixels.c)
+        src/engine/m11_modern_item_pictures.c src/engine/dm1_modern_soft_pixels.c)
     target_include_directories(test_m11_modern_icon PRIVATE include)
+    target_compile_definitions(test_m11_modern_icon PRIVATE FIRESTAFF_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_link_libraries(test_m11_modern_icon PRIVATE SDL3::SDL3)
     if(UNIX)
         target_link_libraries(test_m11_modern_icon PRIVATE m)
     endif()
@@ -43547,6 +43551,9 @@ if(TARGET firestaff_csb_v22_gpu)
     install(DIRECTORY assets-v2/items/skins/
         DESTINATION share/firestaff/items/skins
         FILES_MATCHING PATTERN "*.jpg" PATTERN "*.uv")
+    install(DIRECTORY assets-v2/items/pictures/
+        DESTINATION share/firestaff/items/pictures
+        FILES_MATCHING PATTERN "*.png")
     install(FILES docs/MODERN_ASSETS_NOTICE.md DESTINATION share/firestaff/licenses)
     install(FILES LICENSE DESTINATION share/firestaff/licenses RENAME Firestaff-LICENSE.txt)
 endif()
@@ -85634,10 +85641,12 @@ if(BUILD_TESTING AND TARGET firestaff_csb_v22_gpu AND NOT WIN32)
     add_executable(test_m11_csb_v22_present_retry
         tests/test_m11_csb_v22_present_retry.c src/engine/m11_csb_v22_present.c
         src/engine/m11_csb_modern_cursor.c src/engine/dm1_modern_soft_pixels.c
-        src/engine/m11_modern_hud_scaler.c src/engine/m11_modern_icon.c)
+        src/engine/m11_modern_hud_scaler.c src/engine/m11_modern_icon.c
+        src/engine/m11_modern_item_pictures.c)
     if(NOT MSVC)
         target_link_libraries(test_m11_csb_v22_present_retry PRIVATE m)
     endif()
+    target_link_libraries(test_m11_csb_v22_present_retry PRIVATE SDL3::SDL3)
     target_include_directories(test_m11_csb_v22_present_retry PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
     add_test(NAME m11_csb_v22_present_retry COMMAND test_m11_csb_v22_present_retry)

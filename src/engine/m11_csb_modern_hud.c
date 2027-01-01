@@ -1,5 +1,6 @@
 #include "m11_csb_modern_hud.h"
 #include "m11_modern_icon.h"
+#include "m11_modern_item_pictures.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -8,11 +9,11 @@ enum { ICON = 16, CLEAR = 12, NOTES = 64, PICTURES = 48 };
 
 /* Where the game last drew object icons. A note counts only while the page
  * still shows exactly its pixels, so old notes do no harm. */
-typedef struct { int x, y; uint8_t pixels[ICON * ICON]; } IconNote;
+typedef struct { int icon, x, y; uint8_t pixels[ICON * ICON]; } IconNote;
 static IconNote notes[NOTES];
 static unsigned note_count, note_cursor;
 
-void M11_CsbModernNoteIcon(const uint8_t *page, int width, int height, int x, int y)
+void M11_CsbModernNoteIcon(const uint8_t *page, int width, int height, int icon, int x, int y)
 {
     unsigned i = 0;
     if (!page || width != 320 || height != 200 || x < 0 || y < 0 ||
@@ -22,6 +23,7 @@ void M11_CsbModernNoteIcon(const uint8_t *page, int width, int height, int x, in
         if (note_count < NOTES) ++note_count;
         else i = note_cursor++ % NOTES;
     }
+    notes[i].icon = icon;
     notes[i].x = x;
     notes[i].y = y;
     for (int row = 0; row < ICON; ++row)
@@ -69,7 +71,8 @@ static void draw_icons(const uint8_t *page, const uint8_t colors[256][3],
     int viewportX, int viewportY, int skipViewport, int scale, uint8_t *rgba,
     uint8_t *covered)
 {
-    const int side = ICON * scale;
+    /* Enough samples that the picture does not glitter on a small screen. */
+    const int side = ICON * scale, n = scale < 6 ? 12 / (scale < 2 ? 2 : scale) : 2;
     const size_t stride = (size_t)320 * (size_t)scale * 4u;
     uint8_t upper[256][3] = {{0}};
     memcpy(upper, colors + 16, 16 * 3);
@@ -82,21 +85,22 @@ static void draw_icons(const uint8_t *page, const uint8_t colors[256][3],
         if (bank) shades = (const uint8_t (*)[3])upper;
         if ((skipViewport && note->x + ICON > viewportX && note->x < viewportX + 224 &&
              note->y + ICON > viewportY && note->y < viewportY + 136) ||
-            !(picture = lit_picture(note->pixels, shades))) continue;
+            (!(picture = m11_modern_item_picture(note->icon)) &&
+             !(picture = lit_picture(note->pixels, shades)))) continue;
         for (int y = 0; y < side; ++y) {
             uint8_t *to = rgba + (size_t)(note->y * scale + y) * stride +
                 (size_t)note->x * (size_t)scale * 4u;
             for (int x = 0; x < side; ++x, to += 4) {
                 int sum[3] = {0}, alpha = 0;
-                for (int k = 0; k < 4; ++k) {
-                    const int sx = (4 * x + 2 * (k & 1) + 1) * M11_MODERN_ICON_SIDE / (4 * side);
-                    const int sy = (4 * y + 2 * (k >> 1) + 1) * M11_MODERN_ICON_SIDE / (4 * side);
+                for (int k = 0; k < n * n; ++k) {
+                    const int sx = (2 * n * x + 2 * (k % n) + 1) * M11_MODERN_ICON_SIDE / (2 * n * side);
+                    const int sy = (2 * n * y + 2 * (k / n) + 1) * M11_MODERN_ICON_SIDE / (2 * n * side);
                     const uint8_t *from = picture + 4 * (sy * M11_MODERN_ICON_SIDE + sx);
                     for (int c = 0; c < 3; ++c) sum[c] += from[c] * from[3];
                     alpha += from[3];
                 }
                 for (int c = 0; c < 3; ++c)
-                    to[c] = (uint8_t)((sum[c] + (4 * 255 - alpha) * shades[CLEAR][c]) / (4 * 255));
+                    to[c] = (uint8_t)((sum[c] + (n * n * 255 - alpha) * shades[CLEAR][c]) / (n * n * 255));
                 to[3] = 255;
             }
         }

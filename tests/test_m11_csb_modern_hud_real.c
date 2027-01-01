@@ -195,6 +195,26 @@ static int neural(const char *name, int dungeon)
     return ok;
 }
 
+/* One object of each kind in the thirty places: every one has its picture. */
+static void fill_backpack(void)
+{
+    static const int kinds[] = { THING_TYPE_WEAPON, THING_TYPE_ARMOUR, THING_TYPE_POTION, THING_TYPE_JUNK };
+    unsigned short *slots = profile->runtime.party_state.Champions[0].Slots;
+    uint8_t seen[200] = {0};
+    int slot = 0;
+    for (size_t k = 0; k < sizeof(kinds) / sizeof(kinds[0]); ++k)
+        for (int n = 0, kept = 0; n < 256 && kept < 9 && slot < CSB_V1_SLOT_COUNT; ++n) {
+            const unsigned short thing = (unsigned short)(kinds[k] << 10 | n);
+            const int icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, thing);
+            if (slot == CSB_V1_SLOT_ACTION_HAND) ++slot;
+            if (icon < 0 || icon >= 200 || seen[icon]) continue;
+            seen[icon] = 1;
+            ++kept;
+            view.world.party.champions[0].inventory[slot] = slots[slot] = thing;
+            ++slot;
+        }
+}
+
 static int left(int x, int y)
 {
     return M11_GameView_HandlePointerButton(&view, x, y, 2) == M11_GAME_INPUT_REDRAW;
@@ -280,6 +300,8 @@ int main(int argc, char **argv)
             .Slots[CSB_V1_SLOT_ACTION_HAND] = (unsigned short)(THING_TYPE_SCROLL << 10);
     STEP(left(50, 10) && view.inventoryPanelActive && !view.v1FoodWaterPanelActive);
     STEP(page("scroll", 1, 0, 1));
+    fill_backpack();
+    STEP(page("filled", 1, 0, 1));
     view.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
     view.presentationWidth = 1280;
     view.presentationHeight = 800;

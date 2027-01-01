@@ -4132,6 +4132,10 @@ int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
     unsigned *type,unsigned *subtype);
 /* The 16x16 icon of that cursor, with color 12 for empty pixels. */
 const uint8_t *M11_GameView_Dm1ModernLeaderCursorIcon(const M11_GameViewState *state);
+/* The numbers of those icons, the second for the box of the last successful
+ * M11_GameView_Dm1ModernSlotBoxIcon call. */
+int M11_GameView_Dm1ModernLeaderCursorObject(const M11_GameViewState *state);
+int M11_GameView_Dm1ModernSlotBoxObject(int box);
 /* Lift the cursor off a CSB Modern page: the carried object, or the Atari ST
  * arrow or hand. Reports its 18x18 icon, with M11_CSB_CURSOR_CLEAR for empty
  * pixels, and its corner. Fails without a cursor or when an overlay hid it. */

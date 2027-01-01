@@ -7067,7 +7067,7 @@ static void m11_csb_note_object_icon(const M11_GameViewState *state,
 {
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && icon >= 0 && icon < 200 &&
         state->presentationMode == M12_PRESENTATION_V22_MODERN)
-        M11_CsbModernNoteIcon(page, width, height, x, y);
+        M11_CsbModernNoteIcon(page, width, height, icon, x, y);
 }
 
 static int m11_csb_compose_csbwin_chest(
@@ -94866,7 +94866,7 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
     if (state->sourceKind==M11_GAME_SOURCE_CSB_BOOT) {
         uint8_t pixels[16*16];
         for(int i=0;i<16*16;i++)pixels[i]=(i&1)?objectBitmap[i/2]&15u:objectBitmap[i/2]>>4;
-        M11_CsbModernCursorNoteObject(pixels);
+        M11_CsbModernCursorNoteObject(iconIndex,pixels);
     }
     if (state->presentationMode==M12_PRESENTATION_V22_MODERN &&
         M11_GameView_Dm1ModernEdition(state) && state->world.things &&
@@ -94976,6 +94976,11 @@ const uint8_t *M11_GameView_Dm1ModernLeaderCursorIcon(const M11_GameViewState *s
 {
     return state && s_dm1ModernCursor.owner==state &&
         s_dm1ModernCursor.tick==state->world.gameTick?s_dm1ModernCursor.pixels:NULL;
+}
+
+int M11_GameView_Dm1ModernLeaderCursorObject(const M11_GameViewState *state)
+{
+    return M11_GameView_Dm1ModernLeaderCursorIcon(state)?s_dm1ModernCursor.icon:-1;
 }
 
 /* Whether a carried object may cover pixels of this page near the pointer. */
@@ -108315,6 +108320,11 @@ int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,
         if(memcmp(indexed+(top+row)*320+left,draw->pixels+row*16,16))return 0;
     *x=left;*y=top;*type=THING_GET_TYPE(thing);*subtype=(unsigned)sub;
     return 1;
+}
+
+int M11_GameView_Dm1ModernSlotBoxObject(int box)
+{
+    return box<0||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT?-1:s_dm1InventoryIcons[box].icon;
 }
 
 int M11_GameView_Dm1ModernInventoryIcon(const M11_GameViewState *state,

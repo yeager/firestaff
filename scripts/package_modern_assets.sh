@@ -12,7 +12,7 @@ SKINS="$ROOT/assets-v2/creatures/skins"
 ITEMS="$ROOT/assets-v2/items/skins"
 ENVIRONMENT="$ROOT/assets-v2/environment"
 
-mkdir -p "$SHARE/creatures/skins" "$SHARE/items/skins" "$SHARE/csb/shared-dungeon-pbr-v1/maps" \
+mkdir -p "$SHARE/creatures/skins" "$SHARE/items/skins" "$SHARE/items/pictures" "$SHARE/csb/shared-dungeon-pbr-v1/maps" \
   "$SHARE/csb/shared-dungeon-hdri-v1" "$SHARE/upscale" "$2"
 bodies=0
 for body in "$SKINS"/*_body.mesh; do
@@ -27,6 +27,7 @@ for corners in "$ITEMS"/*_corners.uv; do
   cp "$corners" "${prefix}_color.jpg" "${prefix}_relief.jpg" "$SHARE/items/skins/"
   items=$((items + 1))
 done
+cp "$ROOT"/assets-v2/items/pictures/*.png "$SHARE/items/pictures/"
 if [ "$bodies" -eq 0 ] || [ "$items" -eq 0 ]; then
   echo "Modern creatures or items are missing" >&2
   exit 1
