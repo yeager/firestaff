@@ -43,8 +43,7 @@ Work order:
    14 and 15.
 7. Assisted playthrough done, see [DONE-nexus.md](DONE-nexus.md). Open: play by a
    person with normal health and normal creatures, so that fights, food, water,
-   levels gained and the balance of the game are tried as well; the two creatures
-   that level 8 wants in its cells, lured there instead of placed.
+   levels gained and the balance of the game are tried as well.
 
 Not planned here: save games, which are deferred for the whole project.
 
