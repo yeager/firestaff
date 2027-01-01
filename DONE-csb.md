@@ -25567,6 +25567,17 @@ and everything carried after every tick. Found and fixed:
   the waiting event is added (MOVESENS.C F0267, F0181, F0265). Firestaff did it
   the other way round. The waiting event then took another slot, and slots
   decide the order of everything that happens in the same tick.
+- A backward step from a corridor onto a stair spent stamina twice. F0366 looks
+  at the square under the party before the step, Firestaff looked after it.
+- Walking off a stair tested for flying objects on the stair square and drew a
+  random number. F0366 gives F0267 no source there, so F0266 does not run.
+  Walking onto a stair tests the square the party leaves, and climbing down a
+  pit with the rope tests both squares; both were missing.
+- The party's scent trail: in Atari ST 2.0 and 2.1 F0317 gives every scent the
+  strength counted from the newest, because its comparison has no effect. This
+  was read back from the running program. Creatures follow the trail longer.
+- Scents in an Atari ST saved game have MapX in the low bits. Firestaff read
+  and wrote them the other way round. The Amiga order is unmeasured and kept.
 
 Checks: `csb_v1_keyboard_commands_pc34_compat` and
 `csb_v1_runtime_tick_accumulator`.

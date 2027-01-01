@@ -19291,6 +19291,41 @@ static void test_csb_map_handoff_discards_input(void)
     }
 }
 
+/* F0366 tests the square under the party before the step. A backward step
+ * from a corridor onto a stair spends stamina once, like any other step. */
+static void test_input_backward_step_onto_stairs_costs_one_step(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    CSB_V1_InputCommandRuntimeResult result;
+    uint8_t raw[128];
+
+    make_two_level_current_stairs_fixture(&profile, &dungeon, raw, sizeof(raw));
+    raw[dungeon.level_offsets[0] + real_format_square_offset(1, 2)] =
+        (uint8_t)(1u << 5);
+    profile.party_y = 2;
+    profile.party_dir = CSB_V1_DIR_SOUTH;
+    profile.party_state_valid = 1;
+    profile.champion_count = profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].CurrentStamina = 100;
+    profile.party_state.Champions[0].MaximumStamina = 100;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+              &queue, DM1_V1_COMMAND_MOVE_BACKWARD, 0, 0) == 1 &&
+              csb_v1_runtime_process_input_queue(
+                  &profile, &queue, 0, 0, 0, &result) == 1,
+          "a backward step onto a stair is consumed");
+    CHECK(profile.current_level == 1 && profile.party_x == 1 &&
+              profile.party_y == 1 && result.movement_step_applied == 1,
+          "a backward step onto a stair takes the stair");
+    CHECK(profile.party_state.Champions[0].CurrentStamina == 99,
+          "a backward step onto a stair spends stamina once");
+    profile.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&profile);
+}
+
 static void test_input_current_stairs_turn_and_back_take_stairs(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -22430,7 +22465,8 @@ static void test_native_scent_word_bit_order(void)
     };
     unsigned i;
     for (i = 0u; i < 3u; ++i) {
-        uint16_t expected = i < 2u
+        /* Atari ST measured in the running program: low bits first. */
+        uint16_t expected = i == 1u
             ? (uint16_t)((17u << 11) | (9u << 6) | 4u)
             : (uint16_t)(17u | (9u << 5) | (4u << 10));
         csb_v1_runtime_init(&profile, NULL);
@@ -31189,8 +31225,8 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
                 (scenario >= 25 ? 0x80u : 0xc4u));
         }
         if (source_stairs) {
-            /* F0366 takes the stairs immediately only on a backward
-             * command. Forward movement calls F0267 from the stair square. */
+            /* F0366 passes source -1 to F0267 when the party walks off a
+             * stair, so F0266 tests no projectile and draws nothing. */
             int offset=d.level_offsets[level]+x*d.level_heights[level]+y;
             d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0x60u|
                 (scenario == 45 ? 4u : 0u));
@@ -31358,7 +31394,8 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
             goto next_crossing;
         }
         uint32_t quiet_seed = 0x216u;
-        (void)test_source_random(&quiet_seed, 2); /* F0266 calls F0228. */
+        if (!source_stairs)
+            (void)test_source_random(&quiet_seed, 2); /* F0266 calls F0228. */
         DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
         if (!DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
                 &queue,scenario == 46 ? DM1_V1_COMMAND_MOVE_RIGHT :
@@ -31367,8 +31404,8 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
             !result.movement_step_applied ||
             (teleporter_case ? !result.teleporter_transition_applied || p.party_x != x || p.party_y != y :
              open_pit ? !result.pit_fall_applied || p.current_level == level : p.party_x != x+1) ||
-            p.projectiles.count != (grace || invalid_power || rear_only ? 1 : 0) ||
-            (invalid_power || rear_only || (!bomb && spell == 3) ?
+            p.projectiles.count != (grace || invalid_power || rear_only || source_stairs ? 1 : 0) ||
+            (invalid_power || rear_only || source_stairs || (!bomb && spell == 3) ?
                 p.champion_pending_damage[0] != 0 : p.champion_pending_damage[0] == 0) ||
             (invalid_power && (p.explosions.count != 0 ||
              count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE) != 1 ||
@@ -31397,7 +31434,7 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
             (grace && count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) != 1) ||
             (pair && !same_square && p.champion_pending_damage[1] == 0) ||
             (rear_destination && p.champion_pending_damage[1] != 0) ||
-            ((invalid_power || rear_only || (!bomb && spell == 3)) ?
+            ((invalid_power || rear_only || source_stairs || (!bomb && spell == 3)) ?
                 p.csbwin_random_seed != quiet_seed : p.csbwin_random_seed == quiet_seed)) {
             fprintf(stderr,"cross result applied %d x %d count %d damage %u seed %u\n",
                 result.movement_step_applied,p.party_x,p.projectiles.count,p.champion_pending_damage[0],p.csbwin_random_seed);
@@ -35081,6 +35118,7 @@ int main(int argc, char **argv)
     test_csb_wall_collision_rejected_damage();
     test_csb_blocked_input_variant_policy();
     test_csb_map_handoff_discards_input();
+    test_input_backward_step_onto_stairs_costs_one_step();
     test_input_current_stairs_turn_and_back_take_stairs();
     test_csb_stairs_sensor_source_versions();
     test_floor_version_checker_edition_thresholds();

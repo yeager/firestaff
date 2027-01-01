@@ -1332,6 +1332,17 @@ static int csb_v1_runtime_native_words_are_big_endian(CSB_V1_VariantId variant)
            variant == CSB_V1_VARIANT_AMIGA35_MULTI;
 }
 
+/* G0407's SCENT bitfield. In the running Atari ST 2.1 program MapX is in the
+ * five low bits, as in a dungeon teleporter. The Amiga 3.x compiler fills a
+ * word from its high bit; those words have not been read from a program. */
+static int csb_v1_runtime_scent_words_are_high_first(CSB_V1_VariantId variant)
+{
+    return variant == CSB_V1_VARIANT_AMIGA31_EN ||
+           variant == CSB_V1_VARIANT_AMIGA31_MULTI ||
+           variant == CSB_V1_VARIANT_AMIGA35_EN ||
+           variant == CSB_V1_VARIANT_AMIGA35_MULTI;
+}
+
 int csb_v1_runtime_request_source_sound(
     CSB_V1_RuntimeProfile *profile,
     CsbV1AudioRequest *request);
@@ -35520,11 +35531,11 @@ void csb_v1_runtime_restore_native_party_scents(
     if (!profile || !party || !party->ScentStateValid) return;
     profile->csbwin_character_tail_magic_footprints_active =
         party->Event79CountFootprints;
-    if (csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
+    if (csb_v1_runtime_scent_words_are_high_first(profile->variant_id)) {
         uint16_t canonical[24];
         unsigned i;
         /* DEFS.H SCENT has the same 5/5/6 bitfield layout as the native
-         * MagicMapLocationPriestSpell. Normalize the 68k high-first word
+         * MagicMapLocationPriestSpell. Normalize Amiga's high-first word
          * to CSBWin's low-first representation at the native boundary. */
         for (i = 0u; i < 24u; ++i) {
             uint16_t word = party->ScentWords[i];
@@ -35551,7 +35562,7 @@ void csb_v1_runtime_export_native_party_scents(
     party->FirstScentIndex = (uint8_t)profile->pc34_party_scents.firstScentIndex;
     party->LastScentIndex = (uint8_t)profile->pc34_party_scents.lastScentIndex;
     csb_v1_runtime_export_scent_words(profile, party->ScentWords, party->ScentStrengths);
-    if (csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
+    if (csb_v1_runtime_scent_words_are_high_first(profile->variant_id)) {
         unsigned i;
         for (i = 0u; i < 24u; ++i) {
             uint16_t word = party->ScentWords[i];
@@ -47236,19 +47247,23 @@ int csb_v1_runtime_rotate_party(CSB_V1_RuntimeProfile *profile,
  * Preserve that ordering, including when a location occurs more than once.
  * The shared DM1 helper deliberately has a different index policy. */
 static void csb_v1_runtime_add_scent_strength_f0317(
-    DM1_V1_NeedsScentListPc34Compat *scents,
+    int variant_id, DM1_V1_NeedsScentListPc34Compat *scents,
     uint16_t map_index, uint16_t x, uint16_t y, uint16_t cycles)
 {
     uint16_t i, strength = 0;
     int defined = 0;
+    /* MEDIA007 (Atari ST 2.0 and 2.1): the comparison's result is unused, so
+     * every scent takes the strength computed from the newest one. */
+    const int every = variant_id == CSB_V1_VARIANT_ST20_EN ||
+                      variant_id == CSB_V1_VARIANT_ST21_EN;
     int merge = (cycles & DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34) != 0;
     if (!scents || scents->count > DM1_V1_NEEDS_SCENT_CAPACITY) return;
     cycles &= (uint16_t)~DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34;
     for (i = 0; i < scents->count; ++i) {
         const DM1_V1_NeedsScentPc34Compat *location = &scents->entries[i];
         uint16_t index = (uint16_t)(scents->count - 1u - i);
-        if (location->mapIndex != map_index ||
-            location->mapX != x || location->mapY != y) continue;
+        if (!every && (location->mapIndex != map_index ||
+            location->mapX != x || location->mapY != y)) continue;
         if (!defined) {
             uint32_t value = merge
                 ? (scents->entries[index].strength > cycles
@@ -47299,7 +47314,7 @@ static void csb_v1_runtime_record_party_scent(
         elapsed = (uint16_t)(profile->game_time -
                             profile->csbwin_last_party_move_time);
         csb_v1_runtime_add_scent_strength_f0317(
-            scents, (uint16_t)source_level, (uint16_t)(source_x & 31),
+            profile->variant_id, scents, (uint16_t)source_level, (uint16_t)(source_x & 31),
             (uint16_t)(source_y & 31), elapsed);
     }
     profile->csbwin_last_party_move_time = profile->game_time;
@@ -47312,7 +47327,7 @@ static void csb_v1_runtime_record_party_scent(
         scents->lastScentIndex = scents->count;
     }
     csb_v1_runtime_add_scent_strength_f0317(
-        scents, (uint16_t)source_level, (uint16_t)destination_x,
+        profile->variant_id, scents, (uint16_t)source_level, (uint16_t)destination_x,
         (uint16_t)destination_y,
         DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34 | 24u);
 }
@@ -47471,16 +47486,27 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
     int targets[PROJECTILE_LIST_CAPACITY], has_thing[PROJECTILE_LIST_CAPACITY];
     int linked[2] = {0, 0};
     int i, count = 0, same_square;
+    /* F0366 passes destination -1 when the next square is a stair:
+     * F0266 then scans only the source, without its F0228 draw. */
+    const int leaving = nx < 0;
 
     if (!profile || !profile->party_state_valid ||
         !profile->csbwin_random_seed_valid || !(d = profile->dungeon_handle))
         return;
     x = profile->party_x; y = profile->party_y; level = profile->current_level;
+    if (leaving) { nx = x; ny = y; }
     same_square = nx == x && ny == y;
     if (!same_square && abs(nx - x) + abs(ny - y) != 1) return;
+    /* CLIKMENU.C F0366 passes source -1 when the party walks off a stair,
+     * and F0267 calls F0266 only for a source on the map: no scan, no draw. */
+    if (!same_square) {
+        const int from = csb_v1_dungeon_get_raw_square(d, level, x, y);
+        if (from >= 0 && (d->square_bytes == 1
+                ? ((from >> 5) & 7) : (from & 31)) == 3) return;
+    }
     /* F0266 calls F0228 (one draw) for a step to the next square. */
     if (!same_square) (void)csb_v1_runtime_main_random16(profile);
-    {
+    if (!leaving) {
         int a = csb_v1_dungeon_get_raw_square(d, level, x, y);
         int b = csb_v1_dungeon_get_raw_square(d, level, nx, ny);
         /* MOVESENS.C F0267:433-435 calls F0266 before resolving the
@@ -47493,10 +47519,8 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
              * F0266 scans the source even without an adjacent destination. */
         } else if (same_square || d->square_bytes != 1 || a < 0 || b < 0 ||
             !(((a >> 5) & 7) == 1 || (((a >> 5) & 7) == 2 && !(a & 8)) ||
-              /* F0366 takes stairs immediately only for a backward
-               * command. Other exits call F0267 with this source.
-               * A teleporter source is not tested for transit by F0267. */
-              ((a >> 5) & 7) == 3 || ((a >> 5) & 7) == 5 ||
+              /* A teleporter source is not tested for transit by F0267. */
+              ((a >> 5) & 7) == 5 ||
               (((a >> 5) & 7) == 4 &&
                ((a & 7) == 0 || (a & 7) == 1 || (a & 7) == 5)) ||
               (((a >> 5) & 7) == 6 && (a & 5))) ||
@@ -47718,8 +47742,12 @@ static int csb_v1_runtime_movement_probe_f0366(
         int raw = csb_v1_dungeon_get_raw_square(
             dungeon, profile->current_level, x, y);
         if (raw >= 0 && ((dungeon->square_bytes == 1)
-                ? ((raw >> 5) & 7) : (raw & 31)) == 3)
+                ? ((raw >> 5) & 7) : (raw & 31)) == 3) {
+            /* F0366 first removes the party from its source square, which
+             * makes F0266 test the projectiles there. */
+            csb_v1_runtime_party_crossing_projectile_f0266(mutable_profile, -1, 0);
             return 0;
+        }
     }
     if (csb_v1_runtime_party_destination_is_blocked(profile, x, y, NULL))
         return 1;
@@ -47893,12 +47921,13 @@ int csb_v1_runtime_process_input_queue(
     case DM1_V1_COMMAND_MOVE_LEFT:
         {
             CSB_V1_MovementCommandStepRuntimeResultPc34Compat step_result = {0};
-            int step_status =
-                (local_result.queue_result.command ==
-                     DM1_V1_COMMAND_MOVE_BACKWARD &&
-                 csb_v1_runtime_current_square_is_stairs(profile, NULL, NULL))
-                    ? 0
-                    :
+            /* F0366 looks at the square the party stands on before the step.
+             * A backward step onto a stair is an ordinary step. */
+            const int back_on_stairs =
+                local_result.queue_result.command ==
+                    DM1_V1_COMMAND_MOVE_BACKWARD &&
+                csb_v1_runtime_current_square_is_stairs(profile, NULL, NULL);
+            int step_status = back_on_stairs ? 0 :
                 csb_v1_movement_command_step_runtime_apply_pc34_compat(
                     profile,
                     local_result.queue_result.command,
@@ -47908,9 +47937,7 @@ int csb_v1_runtime_process_input_queue(
             if (step_status < 0) {
                 return -1;
             }
-            if (local_result.queue_result.command ==
-                    DM1_V1_COMMAND_MOVE_BACKWARD &&
-                csb_v1_runtime_current_square_is_stairs(profile, NULL, NULL)) {
+            if (back_on_stairs) {
                 local_result.movement_command_handled = 1;
                 local_result.movement_step_attempted = 1;
                 /* F0366 charges stamina before the backward-on-stairs
@@ -48038,8 +48065,12 @@ int csb_v1_runtime_process_input_queue(
         (local_result.movement_step_applied ||
          local_result.teleporter_transition_applied ||
          local_result.pit_fall_applied)) {
+        const int outside = csb_v1_runtime_stair_departure_has_no_source(
+            profile, &local_result);
         csb_v1_runtime_record_party_scent(
-            profile, local_result.old_party_level, local_result.old_party_x, local_result.old_party_y,
+            profile, local_result.old_party_level,
+            outside ? -1 : local_result.old_party_x,
+            outside ? 0 : local_result.old_party_y,
             profile->current_level, profile->party_x, profile->party_y);
     }
 
@@ -48115,6 +48146,9 @@ int csb_v1_runtime_perform_climb_down_action(
      * G0402_B_UseRopeToClimbDownPit.  In particular it does not pass through
      * CLIKMENU.C F0366, which would consume a second movement stamina/timing
      * transaction.  The runtime owns the resulting source dungeon state. */
+    /* F0267 calls F0266 first, as for a step. */
+    csb_v1_runtime_party_crossing_projectile_f0266(
+        profile, destination_x, destination_y);
     profile->party_x = destination_x;
     profile->party_y = destination_y;
     profile->party_state.PartyMapX = destination_x;
