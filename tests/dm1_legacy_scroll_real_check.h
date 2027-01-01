@@ -1268,6 +1268,13 @@ static int check_legacy_scroll_raster(M11_GameViewState *state)
 {
     int checked = 0;
     if (!state->world.things || !M11_Font_IsLoaded(&state->originalFont)) return 0;
+    /* Atari ST and Amiga 2.x pad this 39-pixel bitmap to 48 pixels. */
+    unsigned short pictureWidth, pictureHeight;
+    if (!M11_GameView_GetDm1ObjectPictureSize(state, 500u, &pictureWidth, &pictureHeight) ||
+        pictureWidth != 39 || pictureHeight != 8) {
+        fprintf(stderr, "scroll picture %ux%u\n", pictureWidth, pictureHeight);
+        return 0;
+    }
     F0600_CHAMPION_InitEmpty_Compat(&state->world.party.champions[0]);
     state->world.party.championCount = 1;
     state->world.party.activeChampionIndex = 0;

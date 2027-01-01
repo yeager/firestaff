@@ -1,3 +1,23 @@
+## Things beside the view at 32:9, and their size on Atari ST and Amiga 2.0
+
+In the side bands of DM1 Modern, things in a pile now stand in front of each
+other too. A coin or a key at the edge of the middle view was cut in two, since
+the original draws nothing of it there. It now lies a little farther out, whole.
+A post of wall, two pixels wide, stood alone at the left edge of the middle view
+where the wall three squares ahead ends. It is gone.
+
+Atari ST and Amiga 2.0 store object bitmaps with empty columns up to a multiple
+of 16 pixels. The side bands took that width, so an apple was as wide as a
+cushion, and small things such as coins were missing. They now use
+`M11_GameView_GetDm1ObjectPictureSize`, with the same table as the middle view.
+
+Looked at with software OpenGL: 88 views of piles and 24 of the wall on PC 3.4,
+and 6 on Atari ST 1.2, Amiga 2.0 and 3.6. `m11_dm1_modern_side_fill_real`, its
+GPU variant and `dm1_atari_names_real` (bitmap size on original media) pass.
+`dm1_amiga_names_real` rejected the Amiga 2.0 archive at hand before its checks.
+Known limit: three squares ahead the middle view shows black beside that wall,
+while the band shows the wall behind it.
+
 ## Piles of things, shadows in alcoves, empty flasks and green gems
 
 Things that lie on the same spot grew into each other in DM1 Modern: an apple

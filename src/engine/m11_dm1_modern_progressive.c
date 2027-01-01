@@ -251,7 +251,7 @@ static int lateral_floor_model(const M11_GameViewState *view,unsigned short thin
     unsigned short w,h;
     if(!dm1_modern_item_identity(things,thing,graphic,&type,&subtype) ||
        subtype!=(unsigned)raw ||
-       !M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&w,&h))return 0;
+       !M11_GameView_GetDm1ObjectPictureSize(view,graphic,&w,&h))return 0;
 
     /* Use the physical body without the sprite's cast shadow. The
      * quarter-cell anchor is already its centre, so the compensating
@@ -588,7 +588,13 @@ static int lateral_stone_mesh(const Dm1ModernCamera *camera,Dm1ModernPrimitive *
          * farther out instead of cutting it at the edge of that view. */
         float half=0.52f*p->width*size*STONE_FOCAL/z;
         float over=side<0?center+half-LATERAL_CENTER_X:LATERAL_CENTER_X+320-(center-half);
-        if(over>0.0f)side+=(side<0?-1.0f:1.0f)*fminf(0.25f,over*z/STONE_FOCAL);
+        /* One that lies at the near side of its square has room for more. */
+        float across=fabsf(side)+0.5f;across-=floorf(across);
+        float room=fmaxf(0.25f,0.85f-across);
+        if(over>0.0f)side+=(side<0?-1.0f:1.0f)*fminf(room,over*z/STONE_FOCAL);
+        /* Leave it out when only a sliver would show. */
+        center=LATERAL_VIEW_CENTER+side*STONE_FOCAL/z;
+        if(center>=LATERAL_CENTER_X+0.5f*half && center<=LATERAL_CENTER_X+320-0.5f*half)return 0;
     }
     float lift=p->y+0.5f,floorY=(68.0f-37.1f)*z/STONE_FOCAL-0.518f;
     p->x=p->previousX=camera->x+fx*depth-fz*side;
@@ -1074,7 +1080,7 @@ static int lateral_item_model(const M11_GameViewState *view,unsigned short thing
     memset(p,0,sizeof(*p));
     /* The scans lie as they do in the central view. */
     if(dm1_modern_item_identity(things,thing,graphic,&type,&subtype) &&
-       M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&w,&h) && w && h){
+       M11_GameView_GetDm1ObjectPictureSize(view,graphic,&w,&h) && w && h){
         if(type==THING_TYPE_ARMOUR)subtype=dm1_modern_folded_twin((int)graphic,subtype);
         p->kind=DM1_MODERN_ITEM;p->materialId=13;
         p->sourceItemMesh=1;p->sourceItemType=(uint8_t)type;
@@ -1088,7 +1094,7 @@ static int lateral_item_model(const M11_GameViewState *view,unsigned short thing
     if(!lateral_floor_model(view,thing,focal,p)){
         if(!dm1_modern_item_identity(things,thing,graphic,&type,&subtype) ||
            !dm1_modern_floor_item_import_checked(type,subtype) ||
-           !M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&w,&h) ||
+           !M11_GameView_GetDm1ObjectPictureSize(view,graphic,&w,&h) ||
            !w || !h || w>96 || h>64)return 0;
         *p=(Dm1ModernPrimitive){0};
         p->kind=DM1_MODERN_ITEM;p->materialId=13;
@@ -1100,9 +1106,9 @@ static int lateral_item_model(const M11_GameViewState *view,unsigned short thing
     return 1;
 }
 
-static void lateral_fill_item(const M11_GameViewState *view,const Dm1ModernCamera *camera,
-    unsigned short thing,int x,int z,int pile,float fx,float fz,float focal,float nearest,
-    LateralFill *fill)
+static void lateral_fill_item(const M11_GameViewState *view,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,unsigned short thing,int x,int z,int pile,int first,
+    float fx,float fz,float focal,float nearest,LateralFill *fill)
 {
     Dm1ModernPrimitive p;
     if(!lateral_item_model(view,thing,focal,&p))return;
@@ -1111,7 +1117,20 @@ static void lateral_fill_item(const M11_GameViewState *view,const Dm1ModernCamer
     static const float shift[5][2]={{0,0},{0.06f,0.04f},{-0.06f,0.05f},{0.05f,-0.05f},{-0.05f,-0.04f}};
     p.x=x+((cell==1||cell==2)?0.75f:0.25f)+shift[pile%5][0];
     p.z=z+(cell<2?0.25f:0.75f)+shift[pile%5][1];
-    if(lateral_depth(camera,fx,fz,p.x,p.z)<nearest)return;
+    /* Stand in front of the things of the pile that it covers, as in
+     * progressive_bind_items. */
+    const float from=lateral_depth(camera,fx,fz,p.x,p.z),unit=1.0f+STONE_BACK;
+    float depth=from;
+    for(int k=first;scene->carvedStone && k<fill->count;k++){
+        const Dm1ModernPrimitive *under=&fill->mesh[k];
+        const float side=(p.z-under->z)*fx-(p.x-under->x)*fz;
+        if(fabsf(side)>=0.5f*unit*(p.width+under->width))continue;
+        depth=fminf(depth,lateral_depth(camera,fx,fz,under->x,under->z)-
+                          0.5f*unit*fminf(under->width,under->height));
+    }
+    const float move=fminf(0.30f,from-depth);
+    p.x-=move*fx;p.z-=move*fz;
+    if(from-move<nearest)return;
     p.y=-0.5f+p.height*0.5f;
     lateral_fill_add(fill,&p);
 }
@@ -1305,6 +1324,7 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
            x>=map->width || z>=map->height || !(fill->seen[z]>>x&1u))continue;
         unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
         int pile[4]={0};
+        const int first=fill->count;
         for(int guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
             int type=THING_GET_TYPE(thing),index=THING_GET_INDEX(thing),central=0;
             for(unsigned n=0;n<drawnCount && !central;n++)central=drawn[n]==thing;
@@ -1316,8 +1336,8 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
             }else if(type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK){
                 int raw=dm1_v1_dungeon_get_object_subtype_pc34(things,thing);
                 if(!(central && lateral_fill_covered(scene,camera,0,type,raw,x,z,fx,fz)))
-                    lateral_fill_item(view,camera,thing,x,z,pile[THING_GET_CELL(thing)]++,
-                                      fx,fz,focal,nearest,fill);
+                    lateral_fill_item(view,scene,camera,thing,x,z,pile[THING_GET_CELL(thing)]++,
+                                      first,fx,fz,focal,nearest,fill);
             }
             thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
         }
@@ -1514,6 +1534,24 @@ static void lateral_fill_terrain(const M11_GameViewState *view,const Dm1ModernSc
             workspace->sourceDoor[z][x].rawSquare=scene->sourceDoor[z][x].rawSquare;
         }
         if(fill->open[z]>>x&1u){
+            workspace->solid[z][x]=0;
+            workspace->sourceClass[z][x]=1;
+        }
+    }
+    /* DUNVIEW.C draws the end of the wall D3L a few pixels inside the view.
+     * In perspective it ends two pixels outside, which left a thin post in the
+     * left band beside the gap of the view. Nothing else of that square shows
+     * there. */
+    if(scene->carvedStone){
+        static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+        const int ahead=view->world.party.direction&3,left=(ahead+3)&3;
+        const int x=view->world.party.mapX+3*dx[ahead]+dx[left];
+        const int z=view->world.party.mapY+3*dy[ahead]+dy[left];
+        const int nx=x+dx[left],nz=z+dy[left];
+        if(x>=0 && z>=0 && x<map->width && z<map->height &&
+           nx>=0 && nz>=0 && nx<map->width && nz<map->height &&
+           workspace->solid[z][x] && workspace->sourceClass[z][x]!=4 &&
+           !workspace->solid[nz][nx]){
             workspace->solid[z][x]=0;
             workspace->sourceClass[z][x]=1;
         }

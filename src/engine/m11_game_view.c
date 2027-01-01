@@ -80966,6 +80966,19 @@ static int m11_dm1_media009_projectile_visible(const M11_GameViewState* state,
         state->dm1NativeObjectCoordinates[(square*5+cell)*2] != 0;
 }
 
+/* Empty columns before the PC 3.4 bitmap, and its width. */
+static const uint8_t s_m11_dm1_media009_trims[86][2] = {
+    {0,47}, {3,43}, {4,39}, {0,16}, {2,11}, {2,10}, {0,32}, {4,40}, {0,64}, {4,74},
+    {0,32}, {6,70}, {0,64}, {4,72}, {0,64}, {0,80}, {0,32}, {2,46}, {3,26}, {0,16},
+    {3,59}, {3,59}, {0,64}, {5,55}, {0,64}, {0,64}, {4,27}, {3,29}, {8,19}, {3,27},
+    {4,74}, {4,73}, {8,22}, {10,49}, {2,77}, {0,16}, {2,61}, {4,40}, {4,24}, {4,6},
+    {5,71}, {0,48}, {0,80}, {0,80}, {0,64}, {1,63}, {5,73}, {1,47}, {2,13}, {0,32},
+    {0,15}, {4,60}, {0,64}, {14,34}, {6,23}, {6,57}, {3,44}, {0,64}, {0,48}, {0,16},
+    {0,16}, {2,11}, {2,11}, {0,16}, {1,15}, {1,30}, {0,32}, {4,25}, {0,16}, {0,16},
+    {3,61}, {1,30}, {7,21}, {0,32}, {0,16}, {0,16}, {1,15}, {6,23}, {1,15}, {8,17},
+    {1,15}, {0,16}, {0,48}, {4,73}, {4,9}, {4,55}
+};
+
 /* The object bitmaps of Atari ST and Amiga 2.x are those of PC 3.4 with
  * empty columns around them, up to a multiple of 16 pixels. Modern fits its
  * models to the PC 3.4 size, so give it that part of the drawn bitmap. */
@@ -80973,23 +80986,11 @@ static void m11_dm1_media009_trim_item(
     M11_Dm1FloorItemHostPresentationReceipt* receipt, int bitmap,
     int drawnWidth, int sourceX, int left, int originX, int flip)
 {
-    /* Empty columns before the PC 3.4 bitmap, and its width. */
-    static const uint8_t trims[86][2] = {
-        {0,47}, {3,43}, {4,39}, {0,16}, {2,11}, {2,10}, {0,32}, {4,40}, {0,64}, {4,74},
-        {0,32}, {6,70}, {0,64}, {4,72}, {0,64}, {0,80}, {0,32}, {2,46}, {3,26}, {0,16},
-        {3,59}, {3,59}, {0,64}, {5,55}, {0,64}, {0,64}, {4,27}, {3,29}, {8,19}, {3,27},
-        {4,74}, {4,73}, {8,22}, {10,49}, {2,77}, {0,16}, {2,61}, {4,40}, {4,24}, {4,6},
-        {5,71}, {0,48}, {0,80}, {0,80}, {0,64}, {1,63}, {5,73}, {1,47}, {2,13}, {0,32},
-        {0,15}, {4,60}, {0,64}, {14,34}, {6,23}, {6,57}, {3,44}, {0,64}, {0,48}, {0,16},
-        {0,16}, {2,11}, {2,11}, {0,16}, {1,15}, {1,30}, {0,32}, {4,25}, {0,16}, {0,16},
-        {3,61}, {1,30}, {7,21}, {0,32}, {0,16}, {0,16}, {1,15}, {6,23}, {1,15}, {8,17},
-        {1,15}, {0,16}, {0,48}, {4,73}, {4,9}, {4,55}
-    };
     int first, width, rowWidth;
     if (bitmap < 0 || bitmap >= 86) return;
-    first = (trims[bitmap][0] * drawnWidth + receipt->assetWidth / 2) /
+    first = (s_m11_dm1_media009_trims[bitmap][0] * drawnWidth + receipt->assetWidth / 2) /
         receipt->assetWidth;
-    width = (trims[bitmap][1] * drawnWidth + receipt->assetWidth / 2) /
+    width = (s_m11_dm1_media009_trims[bitmap][1] * drawnWidth + receipt->assetWidth / 2) /
         receipt->assetWidth;
     if (flip) {
         rowWidth = ((drawnWidth / 2 + 7) & ~7) * 2;
@@ -81000,7 +81001,7 @@ static void m11_dm1_media009_trim_item(
      * would make the model small instead of letting the edge cut it. */
     receipt->destinationX = first + originX + left - sourceX;
     receipt->destinationW = width;
-    receipt->assetWidth = trims[bitmap][1];
+    receipt->assetWidth = s_m11_dm1_media009_trims[bitmap][1];
     if (bitmap == 33 && receipt->assetHeight == 5) {
         /* Its first row holds two stray pixels that PC 3.4 left out. */
         receipt->assetHeight = 4;
@@ -81009,6 +81010,21 @@ static void m11_dm1_media009_trim_item(
             receipt->destinationH = 4;
         }
     }
+}
+
+/* The size of the bitmap of an object, by its PC 3.4 number, without the empty
+ * columns. Returns 0 if there is none. */
+int M11_GameView_GetDm1ObjectPictureSize(const M11_GameViewState* state,
+    unsigned graphic, unsigned short* width, unsigned short* height)
+{
+    if (!state || !width || !height ||
+        !M11_AssetLoader_QuerySize(&state->assetLoader, graphic, width, height) ||
+        !*width || !*height) return 0;
+    if (graphic >= 498u && graphic < 584u && m11_is_dm1_media009(state)) {
+        *width = s_m11_dm1_media009_trims[graphic - 498u][1];
+        if (graphic == 531u && *height == 5) *height = 4;
+    }
+    return 1;
 }
 
 static int m11_draw_dm1_media009_object(

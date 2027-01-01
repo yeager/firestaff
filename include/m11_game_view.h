@@ -4000,6 +4000,10 @@ int M11_GameView_CopyDm1FloorItemProjectedRgba(
  * projected RGBA before later compositor passes; the caller owns it. */
 unsigned int M11_GameView_GetDm1FloorItemDrawCount(void);
 
+/* Without the empty columns that Atari ST and Amiga 2.x store beside it. */
+int M11_GameView_GetDm1ObjectPictureSize(const M11_GameViewState *state,
+    unsigned graphic,unsigned short *width,unsigned short *height);
+
 /* Test-gated same-frame PC34 F0098/F0128 ownership at authenticated poses.
  * Values are 0 source object, 1 wall, 2 floor, 3 ceiling. */
 int M11_GameView_CopyDm1ModernStaticOwnership(
