@@ -210,9 +210,24 @@ within five squares of the party, seen or not, are listed in `expected`, and
 skins go to the graphics card while the view stands still, so the picture does
 not stop when a creature comes into view.
 
-On a Ryzen 9 9950X3D's integrated graphics (Mesa 26.2.4), with other programs
-running and before views were kept, a frame took 21 to 29 ms of graphics time
-at 1080p and 50 to 55 ms at 4K.
+`find_seen` marks the squares that the eye can see between the rock, now and
+on its way to the new place. The others get no walls, floor, grass or spikes,
+which saves up to three quarters of the vertices while the party turns.
+Outdoors with low walls everything is kept.
+
+Graphics time per frame on a Ryzen 9 9950X3D's integrated graphics (Mesa
+26.2.4) on 2027-01-01, before `find_seen`, with a game using 70 to 80 % of the
+card:
+
+| Size | Standing still | Turning |
+| --- | --- | --- |
+| 1080p | 6 to 8 ms | 11 to 28 ms |
+| 1440p | 9 to 11 ms | 18 to 41 ms |
+| 4K | 16 to 19 ms | 28 to 56 ms |
+
+Before still views were kept, standing still took 21 to 30 ms at 1080p and 50
+to 63 ms at 4K. The time between whole frames was not measured, because the
+other game decided it.
 
 ## Side views at 21:9 and 32:9
 

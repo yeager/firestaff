@@ -1516,6 +1516,52 @@ static int is_brush(const DM2_ModernFixture *f)
     return f->wall == 5 && (f->type == 5 || f->type == 58);
 }
 
+/* Marks the squares that the eye can see between the rock, now and on its way
+ * here. Hedges and rock reach above the eye, so what is behind them is never
+ * seen. Rays fan out from the eye. To be on the safe side the rock is a little
+ * smaller here, each ray is a little wide, and rock near the eye does not
+ * count, because `hidden` in the shader leaves out some of it. */
+static void find_seen(const DM2_ModernScene *scene, uint8_t seen[DM2_SCENE_ROWS][DM2_SCENE_COLUMNS])
+{
+    const float wide = (scene->reach > 0 ? scene->reach : DM2_SCENE_CENTER_X) / DM2_SCENE_FOCAL + 0.12f;
+    const float stride = 0.10f, thick = 0.12f, shrink = 0.08f, blind = 2.05f;
+    const float way = 1.4f * fabsf(scene->start[2]) + fabsf(scene->start[0]) + fabsf(scene->start[1]);
+    const int poses = 1 + (int)ceilf(way / 0.12f);
+    const float far_ = hypotf(DM2_SCENE_ROWS + 1.0f, DM2_SCENE_COLUMNS * 0.5f + 1.0f);
+    const int rays = 1 + (int)ceilf(2.0f * atanf(wide) * far_ / stride);
+    if (scene->sky && scene->top < 0.05f) { /* low walls hide little */
+        memset(seen, 1, DM2_SCENE_ROWS * sizeof(seen[0]));
+        return;
+    }
+    memset(seen, 0, DM2_SCENE_ROWS * sizeof(seen[0]));
+    for (int i = 0; i < poses; ++i) {
+        const float part = poses > 1 ? (float)i / (float)(poses - 1) : 0;
+        const float turn = scene->start[2] * part;
+        const float ex = scene->start[0] * part - DM2_SCENE_EYE * sinf(turn);
+        const float ez = scene->start[1] * part - DM2_SCENE_EYE * cosf(turn);
+        for (int r = 0; r < rays; ++r) {
+            const float a = turn + atanf(wide) * (2.0f * (float)r / (float)(rays - 1) - 1.0f);
+            const float dx = sinf(a), dz = cosf(a);
+            for (float d = 0; d < far_ + 2.0f; d += stride) {
+                /* In squares from the corner of the grid. */
+                const float x = ex + dx * d + DM2_SCENE_ASIDE + 0.5f, z = ez + dz * d + DM2_SCENE_BEHIND + 0.5f;
+                const int column = (int)floorf(x), row = (int)floorf(z);
+                if (d > blind) {
+                    const float u = x - (float)column, v = z - (float)row;
+                    if (row >= DM2_SCENE_ROWS || column < 0 || column >= DM2_SCENE_COLUMNS) break;
+                    if (!is_open(scene, row, column) && row >= 0 &&
+                        u > shrink && u < 1 - shrink && v > shrink && v < 1 - shrink) break;
+                }
+                for (int k = 0; k < 4; ++k) {
+                    const int c = (int)floorf(x + (k & 1 ? thick : -thick));
+                    const int w = (int)floorf(z + (k & 2 ? thick : -thick));
+                    if (w >= 0 && w < DM2_SCENE_ROWS && c >= 0 && c < DM2_SCENE_COLUMNS) seen[w][c] = 1;
+                }
+            }
+        }
+    }
+}
+
 static int under_brush(const DM2_ModernScene *scene, float x, float z)
 {
     for (int i = 0; i < scene->fixture_count; ++i)
@@ -1530,8 +1576,10 @@ static int build_geometry(const DM2_ModernScene *scene)
     const float top = scene->sky ? scene->top : roof;
     const float open = (float)!scene->sky;
     float laid[DM2_LAID][3];
+    uint8_t seen[DM2_SCENE_ROWS][DM2_SCENE_COLUMNS];
     Dm2Frame frame;
     find_laid(scene, laid);
+    find_seen(scene, seen);
     s_dm2gl.count = 0;
     s_dm2gl.mask_count = 0;
     s_dm2gl.failed = 0;
@@ -1554,7 +1602,8 @@ static int build_geometry(const DM2_ModernScene *scene)
             float hatch[4];
             const float nearEnd = (float)!joins(scene, row, column, 2);
             const float farEnd = (float)!joins(scene, row, column, 0);
-            if (!is_open(scene, row, column) || !in_view(scene, x + 0.5f, z + 0.5f)) continue;
+            if (!is_open(scene, row, column) || !seen[row][column] ||
+                !in_view(scene, x + 0.5f, z + 0.5f)) continue;
             if (scene->cells[row][column] & DM2_SCENE_STAIRS) {
                 add_stairs(&frame, x + 0.5f, z + 0.5f,
                     (scene->cells[row][column] >> DM2_SCENE_ENTRANCE_SHIFT) & 3,
