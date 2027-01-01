@@ -209,6 +209,7 @@ static void test_layout_contract(void) {
                        layout.choiceY < layout.boxY + layout.boxH);
         check_int("choice width is half box", layout.choiceW,
                   layout.boxW / 2);
+        M11_GameView_Shutdown(&state);
     }
 }
 
@@ -265,6 +266,7 @@ static void test_text_raster_inside_layout(void) {
                      "scale=%d line=%d bottom inside box", scale, i);
             check_true(label, maxY <= layout.boxY + layout.boxH - 1);
         }
+        M11_GameView_Shutdown(&state);
     }
 }
 
@@ -300,6 +302,8 @@ static void test_draw_path_pixel_containment(void) {
                  "return confirm scale=%d changed pixels stay inside box",
                  scale);
         check_int(label, outside, 0);
+        M11_GameView_Shutdown(&baseState);
+        M11_GameView_Shutdown(&modalState);
     }
 }
 
@@ -322,6 +326,7 @@ static void test_pointer_hit_layout_reuse(void) {
                  "scale=%d left choice returns to menu", scale);
         check_int(label, result, M11_GAME_INPUT_RETURN_TO_MENU);
 
+        M11_GameView_Shutdown(&state);
         setup_return_confirm_state(&state, scale, 1);
         M11_GameView_GetReturnConfirmDialogLayout(
             &state, M11_FB_WIDTH, M11_FB_HEIGHT, &layout);
@@ -334,6 +339,7 @@ static void test_pointer_hit_layout_reuse(void) {
                  "scale=%d right choice cancels modal", scale);
         check_int(label, result, M11_GAME_INPUT_REDRAW);
         check_int("cancel clears modal", state.dialogOverlayActive, 0);
+        M11_GameView_Shutdown(&state);
     }
 }
 
