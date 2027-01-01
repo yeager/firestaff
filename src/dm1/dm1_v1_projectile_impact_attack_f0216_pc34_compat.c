@@ -68,7 +68,8 @@ int dm1_v1_projectile_get_impact_attack_f0216_from_source_for_profile_pc34(
     int poison = 0, attackType = COMBAT_ATTACK_BLUNT;
     if (!outReceipt) return 0;
     memset(outReceipt, 0, sizeof(*outReceipt));
-    if ((profile != DM1_F0216_SOURCE_PC34 && profile != DM1_F0216_SOURCE_LEGACY) ||
+    if ((profile != DM1_F0216_SOURCE_PC34 && profile != DM1_F0216_SOURCE_LEGACY &&
+         profile != DM1_F0216_SOURCE_THERON) ||
         !things || !things->loaded || !things->projectiles || !sourceProjectile ||
         !rng || !things->rawThingData[THING_TYPE_PROJECTILE] ||
         things->projectileCount < 0 ||
@@ -136,7 +137,9 @@ int dm1_v1_projectile_get_impact_attack_f0216_from_source_for_profile_pc34(
         attack += profile == DM1_F0216_SOURCE_PC34 ? weight : weight >> 1;
     }
     /* PROJEXPL.C:344-347: common postlude, in written RNG order. */
-    attack = ((attack + sourceProjectile->kineticEnergy) >> 4) + 1;
+    attack += sourceProjectile->kineticEnergy;
+    if (profile == DM1_F0216_SOURCE_THERON) attack &= 0xff;
+    attack = (attack >> 4) + 1;
     attack += F0732_COMBAT_RngRandom_Compat(rng, (attack >> 1) + 1);
     attack += F0732_COMBAT_RngRandom_Compat(rng, 4);
     {

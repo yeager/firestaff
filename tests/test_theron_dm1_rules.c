@@ -2,6 +2,8 @@
  * The numbers come from calling the routines of dungeon 1 in a development-only
  * player; "file offset" is an offset in that dungeon's block. */
 #include "dm1_v1_champion_needs_pc34_compat.h"
+#include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include <assert.h>
@@ -39,6 +41,83 @@ static const int needs[][20] = {
 
 /* 0x41CD: palette with no torch lit, magical light from 0 to 15 steps. */
 static const unsigned char palettes[16] = {5,5,5,4,4,3,2,1,1,1,1,1,0,0,0,0};
+
+static int clear_square(int x, int y, void* user)
+{
+    (void)user; (void)x; (void)y;
+    return 0;
+}
+
+/* 0xF811: how far a monster sees.  Read from the program, not called. */
+static int sees(int range, int palette, int distance, int invisible)
+{
+    struct DM1GroupBehaviorContext_Compat ctx;
+    struct DM1ActiveGroup_Compat group;
+    struct RngState_Compat rng = {1};
+    int out = 0;
+    memset(&ctx, 0, sizeof ctx);
+    memset(&group, 0, sizeof group);
+    ctx.theronRules = 1;
+    ctx.creatureInfo.ranges = (uint16_t)range;
+    ctx.dungeonViewPaletteIndex = palette;
+    ctx.partyInvisibilityEventCount = invisible;
+    ctx.currentGroupMapY = distance;      /* looking north */
+    ctx.currentGroupDistanceToParty = distance;
+    ctx.isViewSquareBlocked = clear_square;
+    F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(&ctx, &group, 0, &rng, &out);
+    assert(rng.seed == 1);                /* no dice, unlike Dungeon Master */
+    return out;
+}
+
+static int smells(int range, int strength, uint32_t seed)
+{
+    struct DM1GroupBehaviorContext_Compat ctx;
+    struct DM1GroupScent_Compat scent;
+    struct DM1GroupSmellDirectionPlan_Compat plan;
+    struct RngState_Compat rng;
+    memset(&ctx, 0, sizeof ctx);
+    memset(&scent, 0, sizeof scent);
+    rng.seed = seed;
+    ctx.theronRules = 1;
+    ctx.creatureInfo.ranges = (uint16_t)(range << 8);
+    ctx.currentGroupDistanceToParty = 20;
+    scent.present = 1;
+    scent.strength = strength;
+    scent.mapX = 3;
+    assert(F0819b_DM1_GROUP_BuildSmelledPartyDirectionPlan_Compat(&ctx, 0, &scent, &rng, &plan));
+    return plan.usedStoredScent;
+}
+
+/* 0xC60C: the blow of a lightning bolt, its sum kept in one byte. */
+static void lightning(void)
+{
+    struct DungeonThings_Compat things;
+    struct DungeonProjectile_Compat bolt;
+    unsigned char raw[8] = {0xfe, 0xff, 0x82, 0xff, 250, 255, 0, 0};
+    memset(&things, 0, sizeof things);
+    memset(&bolt, 0, sizeof bolt);
+    bolt.next = THING_ENDOFLIST;
+    bolt.slot = 0xff82u;
+    bolt.kineticEnergy = 250;
+    bolt.attack = 255;
+    things.loaded = 1;
+    things.projectiles = &bolt;
+    things.projectileCount = 1;
+    things.thingCounts[THING_TYPE_PROJECTILE] = 1;
+    things.rawThingData[THING_TYPE_PROJECTILE] = raw;
+    for (uint32_t seed = 1; seed < 200; seed++) {
+        struct RngState_Compat a = {seed}, b = {seed};
+        DM1_F0216ImpactReceiptPc34 hit;
+        int sum = (F0732_COMBAT_RngRandom_Compat(&b, 16));
+        sum = (sum + F0732_COMBAT_RngRandom_Compat(&b, 16) + 10) * 5;
+        sum = (((sum + 250) & 0xff) >> 4) + 1;
+        sum += F0732_COMBAT_RngRandom_Compat(&b, (sum >> 1) + 1);
+        sum += F0732_COMBAT_RngRandom_Compat(&b, 4);
+        assert(dm1_v1_projectile_get_impact_attack_f0216_from_source_for_profile_pc34(
+            &things, &bolt, DM1_F0216_SOURCE_THERON, &a, &hit));
+        assert(hit.impactAttack == (sum - 1 > sum / 2 ? sum - 1 : sum / 2));
+    }
+}
 
 int main(void)
 {
@@ -98,6 +177,17 @@ int main(void)
         assert(light.paletteIndex == palettes[magic]);
     }
     free(world);
+
+    assert(sees(5, 0, 5, 0) == 5 && !sees(5, 0, 6, 0));
+    assert(sees(5, 5, 3, 0) == 3 && !sees(5, 5, 4, 0));
+    assert(sees(2, 5, 1, 0) == 1 && !sees(2, 5, 2, 0));
+    assert(!sees(1, 5, 1, 0));            /* the range wraps to nothing */
+    assert(!sees(5, 0, 1, 1) && sees(5, 0, 1, 1) == 0);
+    for (uint32_t seed = 1; seed < 50; seed++) {
+        assert(!smells(8, 23, seed));     /* needs 27 with at most 3 added */
+        assert(smells(8, 27, seed));
+    }
+    lightning();
     puts("PASS theron_dm1_rules");
     return 0;
 }

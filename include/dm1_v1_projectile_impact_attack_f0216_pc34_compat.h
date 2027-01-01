@@ -23,7 +23,10 @@ typedef struct {
 typedef enum DM1_F0216SourceProfilePc34 {
     DM1_F0216_SOURCE_PC34 = 0,
     DM1_F0216_SOURCE_LEGACY = 1,
-    DM1_F0216_SOURCE_IIGS = DM1_F0216_SOURCE_LEGACY
+    DM1_F0216_SOURCE_IIGS = DM1_F0216_SOURCE_LEGACY,
+    /* Theron's Quest: the older rules with the sum kept in one byte, but keys
+     * already stop at a door (the program's 0x860c and 0x83c7). */
+    DM1_F0216_SOURCE_THERON = 2
 } DM1_F0216SourceProfilePc34;
 
 /* Exact GRAPHICS.DAT MD5 admission from asset_status_m12.c g_dm1Versions.

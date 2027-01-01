@@ -43,8 +43,8 @@ and `src/engine/m11_theron_campaign.inc`.
    and (5,1) because it reads outside the level above; that is not copied.
    An empty hand takes a thing out of an alcove wherever the alcove is clicked;
    the original wants the click on the thing itself.
-   Of the rules for fights and magic, lightning and thrown things when they
-   hit, and how monsters choose their next step, have not been compared.
+   How monsters choose their steps, and what lightning and thrown things do
+   when they hit, were read in the original and not measured.
 5. The instruction-by-instruction machine remains available behind
    `FIRESTAFF_THERON_MACHINE=1` for diagnostic replay. Its strict replay
    frontiers do not establish full interactive parity. An ordinary start never

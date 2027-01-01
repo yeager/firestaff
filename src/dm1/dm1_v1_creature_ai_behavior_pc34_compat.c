@@ -1533,6 +1533,8 @@ int F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
         return 0;
     }
     *outDistance = 0;
+    if (ctx->theronRules && ctx->partyInvisibilityEventCount &&
+        !(ctx->creatureInfo.attributes & 0x0800)) return 0;
 
     if (ctx->creatureInfo.attributes & 0x0004) {
         viewDirections[viewDirectionCount++] = 0;
@@ -1565,6 +1567,18 @@ int F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
             continue;
         }
         sightRange = DM1_SIGHT_RANGE(ctx->creatureInfo.ranges);
+        if (ctx->theronRules) {
+            /* Theron's Quest 0xf811-0xf847: no guessing beside the party,
+             * and a range kept in one byte. */
+            if (!(ctx->creatureInfo.attributes & 0x1000))
+                sightRange = (sightRange - (ctx->dungeonViewPaletteIndex >> 1)) & 0xff;
+            if (!sightRange) sightRange = 1;
+            if (ctx->currentGroupDistanceToParty >= ((sightRange + 1) & 0xff)) return 0;
+            *outDistance = F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
+                ctx->currentGroupMapX, ctx->currentGroupMapY, ctx->partyMapX,
+                ctx->partyMapY, ctx->isViewSquareBlocked, ctx->viewBlockerContext);
+            return *outDistance > 0;
+        }
         if (ctx->partyInvisibilityEventCount &&
             !(ctx->creatureInfo.attributes & 0x0800)) {
             sightRange = -10;
@@ -1693,7 +1707,8 @@ int F0819b_DM1_GROUP_BuildSmelledPartyDirectionPlan_Compat(
      * failed. The strict comparison and M004_RANDOM(4) are source order. */
     if (!scent || !scent->present || !rng ||
         scent->strength + F0732_COMBAT_RngRandom_Compat(rng, 4) <=
-            30 - (smellRange << 1)) {
+            /* Theron's Quest 0xf886-0xf896 halves the range instead. */
+            (ctx->theronRules ? (60 - smellRange) >> 1 : 30 - (smellRange << 1))) {
         return 1;
     }
 

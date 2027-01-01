@@ -14108,7 +14108,8 @@ static int orch_projectile_source_impact_f0216_compat(
         impact->mapY != before->mapY || impact->direction != before->direction ||
         before->stepEnergy < 0 ||
         (context->profile != DM1_F0216_SOURCE_PC34 &&
-         context->profile != DM1_F0216_SOURCE_LEGACY)) return 0;
+         context->profile != DM1_F0216_SOURCE_LEGACY &&
+         context->profile != DM1_F0216_SOURCE_THERON)) return 0;
     if (F0729_TIMELINE_IsNativePC34_Compat(&context->world->timeline) &&
         !orch_current_projectile_checkpoint_matches_pc34(context->world, index)) return 0;
     source = &context->world->things->projectiles[index];
@@ -14208,7 +14209,7 @@ static int orch_process_native_f0266_impact_compat(
         !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, projectileIndex)) return -1;
     native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
     if (native && (!runtimeContext->projectileSourceProfileBound ||
-        runtimeContext->projectileSourceProfile != DM1_F0216_SOURCE_PC34)) return -1;
+        runtimeContext->projectileSourceProfile == DM1_F0216_SOURCE_LEGACY)) return -1;
     creatureIndex = group ? orch_group_creature_index_for_cell_f0176_compat(
         world, group, world->partyMapIndex, sourceCell)
         : orch_living_champion_in_cell_f0285_compat(world, sourceCell);
@@ -14272,7 +14273,7 @@ static int orch_process_native_f0266_impact_compat(
     if (!F0820_PROJECTILE_ResolveCollisionForSource_Compat(
             &projectile, &digest, group ? PROJECTILE_RESULT_HIT_CREATURE
                                         : PROJECTILE_RESULT_HIT_CHAMPION,
-            world->gameTick, source.profile == DM1_F0216_SOURCE_PC34,
+            world->gameTick, source.profile != DM1_F0216_SOURCE_LEGACY,
             &world->masterRng, &impact,
             orch_projectile_source_impact_f0216_compat, &source)) goto queued_failure;
     if (!impact.despawn) {
@@ -14580,7 +14581,7 @@ static int orch_handle_projectile_move_event_compat(
             runtimeContext->projectileSourceProfile;
         advanced = F0219_PROJECTILE_ProcessEvents48To49ForSource_Compat(
             &projectileForAdvance, &digest, world->gameTick, world->partyMapIndex,
-            sourceImpact.profile == DM1_F0216_SOURCE_PC34,
+            sourceImpact.profile != DM1_F0216_SOURCE_LEGACY,
             &world->masterRng, &newState, &tickResult,
             orch_projectile_source_impact_f0216_compat, &sourceImpact);
     } else advanced = F0219_PROJECTILE_ProcessEvents48To49_Compat(
@@ -21835,7 +21836,8 @@ static int orch_f0209_begin_attack_compat(
         struct TimelineEvent_Compat next;
         uint32_t time = world->gameTick + 1u;
         if (((staged.directions >> (i * 2)) & 3) != ctx->currentGroupPrimaryDirToParty &&
-            !(i && F0732_COMBAT_RngRandom_Compat(&rng, 2))) {
+            !(ctx->theronRules ? i & F0732_COMBAT_RngRandom_Compat(&rng, 2)
+              : i && F0732_COMBAT_RngRandom_Compat(&rng, 2))) {
             /* GROUP.C F0205:1606-1620 suppresses repeated pair turns at
              * the same game time. All calls in this fanout share a tick.
              * F0209 still draws the turn delay after a suppressed call. */
@@ -21975,6 +21977,7 @@ static int orch_f0193_steal_i34e_pc34(
     struct CombatantChampionSnapshot_Compat luck;
     int owner=orch_native_active_directions_owner_pc34_compat(world,ev->aux0,ev->mapIndex);
     int derived,percentage,counter,stolen=0;
+    const int theron=world->dm1MeleeEdition==DM1_MELEE_EDITION_THERON;
     if(owner<0||!orch_c04_floor_owner_matches_pc34(world,
             orch_make_thing_ref_compat(THING_TYPE_GROUP,ev->aux0),
             ev->mapIndex,ev->mapX,ev->mapY)||
@@ -22006,7 +22009,8 @@ static int orch_f0193_steal_i34e_pc34(
         luck.statisticLuckMin=minimum<128u?(int)minimum:(int)minimum-256;
         luck.statisticLuckMax=maximum<128u?(int)maximum:(int)maximum-256;
         luck.useLegacyF0308LuckRange=0;
-        if(!F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(&luck,&world->masterRng,
+        /* Theron's Quest 0xf4b2-0xf567 asks no luck and looks elsewhere. */
+        if(!theron&&!F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(&luck,&world->masterRng,
                percentage,&lucky))return 0;
         /* F0308 writes the resulting signed-char bit pattern, not the
          * unrelated F0231 planner's negative-to-zero Luck clamp. */
@@ -22016,6 +22020,11 @@ static int orch_f0193_steal_i34e_pc34(
         /* Original program table {ACTION1,READY0,READY0,READY0,
          * READY0,READY0,READY0,READY0}; no backpack sample. */
         int sourceSlot=counter==0?1:0;
+        if(theron){
+            static const unsigned char slots[8]={10,11,13,12,10,13,6,13};
+            sourceSlot=slots[counter];
+            if(sourceSlot==13)sourceSlot+=F0732_COMBAT_RngRandom_Compat(&world->masterRng,17);
+        }
         int hostSlot=dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(sourceSlot+8);
         if(hostSlot<0||hostSlot>=CHAMPION_SLOT_COUNT)return 0;
         unsigned short thing=champion->inventory[hostSlot];
@@ -22029,8 +22038,10 @@ static int orch_f0193_steal_i34e_pc34(
             /* Known original BUG0_12 is not repaired: an empty possession
              * chain cannot honestly admit a stale inventory Next tail. */
             if(group->slot==THING_ENDOFLIST&&r_u16(raw)!=THING_ENDOFLIST)return 0;
-            if(!service->removeFromSlot(service->user,world,championIndex,sourceSlot,
-                    thing,&removed)||removed!=thing||champion->inventory[hostSlot]!=THING_NONE)return 0;
+            int taken=service->removeFromSlot(service->user,world,championIndex,sourceSlot,
+                    thing,&removed);
+            if(!taken&&theron)goto next;
+            if(!taken||removed!=thing||champion->inventory[hostSlot]!=THING_NONE)return 0;
             stolen=1;
             if(group->slot==THING_ENDOFLIST)group->slot=removed;
             else if(!F0514_DUNGEON_LinkThingToList_Compat(world->dungeon,world->things,
@@ -22039,9 +22050,12 @@ static int orch_f0193_steal_i34e_pc34(
             if(!orch_f0193_group_chain_valid_pc34(world,group->slot,THING_NONE)||
                !service->drawState(service->user,world,championIndex))return 0;
         }
+next:
         counter=(counter+1)&7;percentage-=20;
     }
-    if(!F0732_COMBAT_RngRandom_Compat(&world->masterRng,8)||
+    if(theron?F0732_COMBAT_RngRandom_Compat(&world->masterRng,2)&&
+              (!F0732_COMBAT_RngRandom_Compat(&world->masterRng,8)||stolen):
+       !F0732_COMBAT_RngRandom_Compat(&world->masterRng,8)||
        (stolen&&F0732_COMBAT_RngRandom_Compat(&world->masterRng,2))){
         active->delayFleeingFromTarget=F0732_COMBAT_RngRandom_Compat(&world->masterRng,64)+20;
         group->behavior=DM1_BEHAVIOR_FLEE;
@@ -23179,8 +23193,10 @@ static int orch_f0209_set_behavior_attack_compat(struct OrchF0209Run_Compat* run
         uint32_t aspectTime;
         memset(&plan, 0, sizeof(plan));
         plan.nextEventFireAtTick = world->gameTick + 1u;
+        /* Theron's Quest 0xe2f9 has `random & i`: the third one always turns. */
         if (((active->directions >> (i * 2)) & 3) != direction &&
-            !(i && F0732_COMBAT_RngRandom_Compat(rng, 2))) {
+            !(run->ctx->theronRules ? i & F0732_COMBAT_RngRandom_Compat(rng, 2)
+              : i && F0732_COMBAT_RngRandom_Compat(rng, 2))) {
             if (!orch_apply_f0205_active_creature_direction_compat(world, run->ai,
                     run->group, active, direction, i, run->ctx->creatureSize)) goto failed;
             if (run->activeIndex < world->pc34ActiveGroupSourceCount)
@@ -23249,6 +23265,8 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
     int nextType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
     int nextX = ev->mapX, nextY = ev->mapY;
     int creatureIndex, targetX, targetY, reference;
+    /* Where Theron's Quest (program offsets 0xe000-0xe7cb) differs. */
+    const int theron = ctx->theronRules;
     uint32_t nextTime = world->gameTick, aspectTime = 0;
 
     if (eventType == DM1_EVENT_REACTION_HIT_BY_PROJECTILE) {
@@ -23345,11 +23363,13 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
             }
         }
     }
-    if (visible && ((info->attributes & DM1_ATTR_SIDE_ATTACK) ||
+    /* 0xe64d: one that faces the party charges even if it sees nothing. */
+    if ((visible || theron) &&
+        ((visible && (info->attributes & DM1_ATTR_SIDE_ATTACK)) ||
             ((active->directions >> (creatureIndex * 2)) & 3) == primary)) {
-        if (visible <= attackRange &&
+        if (visible && visible <= attackRange &&
             (!distanceX || !distanceY ||
-             (attackRange > 1 && !F0732_COMBAT_RngRandom_Compat(rng, 8))) &&
+             (!theron && attackRange > 1 && !F0732_COMBAT_RngRandom_Compat(rng, 8))) &&
             attackRange <= F0732_COMBAT_RngRandom_Compat(rng, 16) + 1) {
             struct DM1BehaviorResult_Compat attack;
             int attacking = 0, cell;
@@ -23361,7 +23381,8 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
                 active->cells != DM1_SINGLE_CENTERED_CREATURE_CELL &&
                 (cell = (active->cells >> (creatureIndex * 2)) & 3) != primary &&
                 cell != ((primary + 1) & 3)) {
-                if (!run->group->count && F0732_COMBAT_RngRandom_Compat(rng, 2)) {
+                if (!run->group->count &&
+                    (theron || F0732_COMBAT_RngRandom_Compat(rng, 2))) {
                     active->cells = DM1_SINGLE_CENTERED_CREATURE_CELL;
                 } else {
                     cell = (cell + ((primary & 1) == (cell & 1) ? -1 : 1)) & 3;
@@ -23396,7 +23417,7 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
                 return 0;
             if (attack.deferF0193Continuation) {
                 nextTime += (uint32_t)(DM1_NEXT_BEHAVIOR_TICKS(info->animationTicks) +
-                    F0732_COMBAT_RngRandom_Compat(rng, 2));
+                    (theron ? 0 : F0732_COMBAT_RngRandom_Compat(rng, 2)));
             } else {
                 nextTime += (uint32_t)attack.nextEventDelayTicks;
                 nextType = attack.nextEventType;
@@ -23475,7 +23496,9 @@ flee_from_target:
             rng, &primary, &secondary)) return 0;
     primary = (primary + 2) & 3;
     secondary = (secondary + 2) & 3;
-    movementTicks -= movementTicks >> 2;
+    /* 0xe586 keeps the quarter itself: they run four times as fast. */
+    if (theron) movementTicks >>= 2;
+    else movementTicks -= movementTicks >> 2;
 
 single_square_move:
     if (orch_f0209_movement_possible_compat(run, direction = primary, allowImaginary) ||
@@ -23583,7 +23606,7 @@ after_direction:
 schedule_behavior:
     {
         int delay = F0732_COMBAT_RngRandom_Compat(rng, 4) + movementTicks - 1;
-        nextTime += (uint32_t)(delay < 1 ? 1 : delay);
+        nextTime += (uint32_t)(delay < (theron ? 0 : 1) ? 1 : delay);
     }
 
 set_event_37:
@@ -23717,6 +23740,7 @@ static int orch_handle_creature_reaction_event_compat(
     ctx.creatureType = group->creatureType;
     ctx.groupBehavior = orch_ai_state_to_dm1_behavior_compat(ai->stateKind);
     ctx.creatureCount = group->count;
+    ctx.theronRules = world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON;
     if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(world, group->creatureType,
                                                  &ctx.creatureInfo)) {
         return 0;
@@ -23812,6 +23836,11 @@ static int orch_handle_creature_reaction_event_compat(
     if (F0209_DM1_GROUP_ReadHistory_Compat(world, groupIndex, &activeGroup)) {
         ctx.ticksSinceLastMove = (int)((world->gameTick -
             (uint32_t)activeGroup.lastMoveTime) & 0xffu);
+        /* Theron's Quest 0xe0c3-0xe0cd keeps the borrow as a high byte: once
+         * the clock's low byte has turned, the group need not wait. */
+        if (ctx.theronRules && (world->gameTick & 0xffu) <
+                ((uint32_t)activeGroup.lastMoveTime & 0xffu))
+            ctx.ticksSinceLastMove += 256;
     }
     ctx.currentTickLow = (int)world->gameTick;
     ctx.eventType = ev->aux2;
@@ -25928,7 +25957,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             }
             if (peek.kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
                 (!context || !context->projectileSourceProfileBound ||
-                 context->projectileSourceProfile != DM1_F0216_SOURCE_PC34)) break;
+                 context->projectileSourceProfile == DM1_F0216_SOURCE_LEGACY)) break;
             if (!world->gameWon && source.type == DM1_EVENT_REMOVE_FLUXCAGE &&
                 peek.aux0 >= 0 && peek.aux0 < EXPLOSION_LIST_CAPACITY &&
                 world->pc34MovedFluxcages[peek.aux0].active) {

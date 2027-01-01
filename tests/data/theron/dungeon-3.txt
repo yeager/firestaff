@@ -193,16 +193,16 @@ go 8 10
 wait 3
 go 8 8
 go 8 7
-wait 100
+wait 70
 go 8 8
 go 8 7
-wait 100
+wait 70
 go 8 8
 go 8 7
-wait 100
+wait 70
 go 8 8
 go 8 7
-callgroups 9 5 10 6 3 20
+callgroups 9 5 10 6 4 40
 go 6 8 0
 until 6 7 0x08 0 300
 until 6 7 0x08 8 300
@@ -210,15 +210,13 @@ until 6 7 0x08 0 300
 go 6 6
 go 8 5 0
 dofight 0
-hold 3 8 4 0x07 0 700
+# A monster on the plate at (9,6) holds the door open.
+through 3 8 4 8 3 1200
 go 8 3
 dofight 1
-chase 300
 go 10 3 0
 touch
 stow
-go 8 3 3
-chase 60
 go 8 3 3
 wait 8
 touch

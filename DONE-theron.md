@@ -31,6 +31,22 @@ later), and the light at every magical strength and with up to three torches.
 The blow of a monster, a hero's blow, fear, and the wounds were read, not
 measured. `theron_dm1_rules` keeps a sample of the original's numbers.
 
+How monsters choose their steps (program offsets 0xE000-0xF9F8) was read line by
+line against the DM1 routine that Firestaff runs. Most of it is the same. These
+differ and now follow the original; none of them was measured:
+
+- A monster that flees waits a quarter of its usual time between steps, where
+  DM1 only takes a quarter off.
+- One that shoots does so only along a row or column, a blow is never followed
+  by an extra tick of rest, and a lone small monster always steps to the middle
+  of its square. One that faces the party charges even if it cannot see it.
+- It sees as far as its range and the light allow, without DM1's guesses, and it
+  needs a fresher scent to follow the party.
+- A thief searches the neck, pouches, quiver and backpack rather than the hands,
+  asks for no luck, and runs off less often when it found nothing.
+- Something thrown, or a bolt, hits by the older DM1 rules (half the weight of
+  the object), with the sum kept in one byte. Lightning can therefore be weak.
+
 ## 2027-01-01 — plates, buttons, locks and alcoves against the original
 
 Every floor square with a plate (437), every wall with a button, lock, alcove

@@ -133,11 +133,6 @@ static int m11_theron_campaign_sound_reach(const M11_GameViewState* state, int s
                                   soundIndex == DM1_SND_WEAK_EXPLOSION);
 }
 
-/* The scenes run on every host tick; a dungeon only hands over once it has
- * ended.  While it runs, the background track follows the opening theme. */
-static void m11_theron_campaign_bind_creatures(M11_GameViewState* state,
-                                               const M11_TheronCampaign* c);
-
 /* One step of the CD fade that the program asks the BIOS for (function $0C
  * at $43F3 and $4499): 150 frames, two and a half seconds.  1 once silent. */
 static int m11_theron_campaign_fade(M11_GameViewState* state, M11_TheronCampaign* c)
@@ -184,10 +179,12 @@ static void m11_theron_campaign_theme_plate(M11_GameViewState* state, M11_Theron
     }
 }
 
+/* The scenes run on every host tick; a dungeon only hands over once it has
+ * ended.  While it runs, the background track follows the opening theme. */
 static int m11_theron_campaign_wants_tick(M11_GameViewState* state)
 {
     M11_TheronCampaign* c = m11_theron_campaign(state);
-    if (c && c->phase == M11_THERON_PHASE_DUNGEON) m11_theron_campaign_bind_creatures(state, c);
+    if (c && c->phase == M11_THERON_PHASE_DUNGEON) (void)m11_theron_campaign_bind_rules(state);
     if (c && c->phase == M11_THERON_PHASE_DUNGEON && !c->ambience &&
         !M11_Audio_CddaSounding(&state->audioState)) {
         c->ambience = 1;
@@ -690,7 +687,7 @@ static int m11_theron_campaign_enter(M11_GameViewState* state, int dungeon)
         m11_theron_campaign_import(state, theron_dm1_shell_save(c->shell) +
                                           c->slot * THERON_DM1_SAVE_SLOT_SIZE);
     c->screenReady = theron_dm1_build_screen(&c->disc, dungeon, &c->screen);
-    m11_theron_campaign_bind_creatures(state, c);
+    (void)m11_theron_campaign_bind_rules(state);
     c->ambience = 0;
     c->fadeMs = 0;
     c->plateMap = -1;
@@ -699,16 +696,19 @@ static int m11_theron_campaign_enter(M11_GameViewState* state, int dungeon)
     return 1;
 }
 
-/* The monsters' own numbers.  A save may have replaced the world since. */
-static void m11_theron_campaign_bind_creatures(M11_GameViewState* state,
-                                               const M11_TheronCampaign* c)
+/* The campaign's rules and the monsters' own numbers, wherever the engine binds
+ * an edition's.  A save may have replaced the world since. */
+static int m11_theron_campaign_bind_rules(M11_GameViewState* state)
 {
+    const M11_TheronCampaign* c = m11_theron_campaign(state);
+    if (!c) return 0;
     DM1_BindMeleeEdition_Compat(&state->world, DM1_MELEE_EDITION_THERON);
-    if (!c->screenReady) return;
+    if (!c->screenReady) return 1;
     memcpy(state->world.editionCreatureRanges, c->screen.creatureRanges,
            sizeof(state->world.editionCreatureRanges));
     memcpy(state->world.editionCreatureProperties, c->screen.creatureProperties,
            sizeof(state->world.editionCreatureProperties));
+    return 1;
 }
 
 static void m11_theron_campaign_leave(M11_GameViewState* state)

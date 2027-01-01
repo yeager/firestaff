@@ -229,6 +229,7 @@ static void m11_theron_campaign_say_failure(M11_GameViewState* state, int reason
 static void m11_theron_campaign_say_coin(M11_GameViewState* state, int heads);
 static void m11_theron_campaign_say_level(M11_GameViewState* state, int hero, int skill);
 static void m11_theron_campaign_say_resurrected(M11_GameViewState* state, int hero);
+static int m11_theron_campaign_bind_rules(M11_GameViewState* state);
 static int m11_theron_campaign_rune_cost(const M11_GameViewState* state, int step,
     int symbol, int manaCost);
 static int m11_theron_campaign_lacks_spell(const M11_GameViewState* state,
@@ -1371,6 +1372,7 @@ static int m11_is_dm1_media009(const M11_GameViewState* state);
 static void m11_dm1_bind_melee_edition(M11_GameViewState *state)
 {
     if (strcmp(state->sourceId, "dm1") != 0) return;
+    if (m11_theron_campaign_bind_rules(state)) return;
     DM1_BindMeleeEdition_Compat(&state->world,
         state->assetLoader.dm1Fmtowns ? DM1_MELEE_EDITION_FMTOWNS
         : m11_is_dm1_media009(state) ? DM1_MELEE_EDITION_ATARI_AMIGA2
@@ -52415,6 +52417,8 @@ static void m11_source_runtime_context(M11_GameViewState* state,
             context->projectileSourceProfileBound = 1;
             context->projectileSourceProfile = profile;
         }
+        if (state->theronCampaign)
+            context->projectileSourceProfile = DM1_F0216_SOURCE_THERON;
     }
     /* F0230/F0311 compiler order is independently authenticated I34E,
      * not the broader projectile policy or merely a native backend. */
@@ -52424,7 +52428,7 @@ static void m11_source_runtime_context(M11_GameViewState* state,
     context->DM1_PC34_C13ProfileBound =
         strcmp(state->sourceId, "dm1") == 0 &&
         context->projectileSourceProfileBound &&
-        context->projectileSourceProfile == DM1_F0216_SOURCE_PC34 &&
+        context->projectileSourceProfile != DM1_F0216_SOURCE_LEGACY &&
         DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5) &&
         state->world.dm1RebirthBonesPolicy == DM1_REBIRTH_BONES_RECLAIM;
     context->user = state;
@@ -55149,7 +55153,8 @@ static int m11_source_remove_hand_f0300_pc34(M11_GameViewState* state,
     if (removedThing) *removedThing = THING_NONE;
     if (!state || !removedThing ||
         world != &state->world || champion < 0 || champion >= world->party.championCount ||
-        champion >= CHAMPION_MAX_PARTY || sourceSlot < 0 || sourceSlot > 1 ||
+        champion >= CHAMPION_MAX_PARTY || sourceSlot < 0 ||
+        sourceSlot > (state->theronCampaign ? 29 : 1) ||
         !world->party.champions[champion].present ||
         !world->party.champions[champion].hp.current) return 0;
     slot = dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(sourceSlot + 8);

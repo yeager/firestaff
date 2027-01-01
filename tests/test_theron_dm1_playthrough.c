@@ -350,6 +350,9 @@ static int fwd(void) {
     for (i = 0;
          i < 8 && (sq(tx, ty) >> 5) == 4 && (sq(tx, ty) & 7) != 0 && (sq(tx, ty) & 7) != 5; i++)
         tick(1);
+    /* whoever waited behind the door may stand in it now */
+    if (!ended && dofight && group(tx, ty) >= 0) fight(400);
+    if (ended) return 0;
     in(1);
     tick(1);
     for (i = 0; i < 8 && !ended && P.mapIndex == m && P.mapX == x && P.mapY == y; i++)
@@ -765,6 +768,17 @@ static int hold(int d, int x, int y, int mask, int v, int n) {
             fight(100);
         else
             tick(1);
+    }
+    return 0;
+}
+/* hold this square until the door opens, then run through it to a square; a
+ * monster keeps the door open, and it may step off again before the party is in */
+static int through(int d, int x, int y, int tx, int ty, int n) {
+    int e = (int)st.world.gameTick + n, hx = P.mapX, hy = P.mapY;
+    while (!ended && (int)st.world.gameTick < e) {
+        if (!hold(d, x, y, 7, 0, e - (int)st.world.gameTick)) return 0;
+        if (go(tx, ty, 6) && P.mapX == tx && P.mapY == ty) return 1;
+        if (ended || ((P.mapX != hx || P.mapY != hy) && !go(hx, hy, 200))) return 0;
     }
     return 0;
 }
@@ -1353,6 +1367,11 @@ static int script(FILE *file) {
                  callgroups(x, y, x1, y1, n, z);
         } else if (sscanf(l, "hold %d %d %d %i %i %d", &d, &x, &y, &z, &v, &n) == 6)
             ok = hold(d, x, y, z, v, n);
+        else if (!strncmp(l, "through ", 8)) {
+            int x1, y1;
+            ok = sscanf(l, "through %d %d %d %d %d %d", &d, &x, &y, &x1, &y1, &n) == 6 &&
+                 through(d, x, y, x1, y1, n);
+        }
         else if (sscanf(l, "track %d", &x) == 1)
             track(x);
         else if (!strcmp(l, "maps")) {

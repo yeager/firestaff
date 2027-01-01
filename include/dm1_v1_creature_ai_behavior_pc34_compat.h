@@ -309,6 +309,7 @@ struct DM1GroupMovementFacts_Compat {
  * ========================================================== */
 
 struct DM1GroupBehaviorContext_Compat {
+    int theronRules; /* Theron's Quest: simpler sight, weaker nose */
     int currentGroupMapX;
     int currentGroupMapY;
     int currentGroupDistanceToParty;
