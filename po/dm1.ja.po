@@ -2439,17 +2439,18 @@ msgstr "真実を学び、均衡の道を求めたからこそ、 ファイア�
 msgid "GAME FROZEN"
 msgstr "ゲーム一時停止中"
 
+#. M11_DM1_PRESENTED: ReDMCSB COMMAND.C F0379 C145 resting page label.
 #. M11_DM1_PRESENTED: Theron's Quest sleep screen; ReDMCSB COMMAND.C F0379.
 msgid "WAKE UP"
 msgstr "目を覚ましてください"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:113487
+#: src/engine/m11_game_view.c:113508
 msgid "RESTART THIS GAME"
 msgstr "このゲームを再スタート"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:113488
+#: src/engine/m11_game_view.c:113509
 msgid "QUIT GAME"
 msgstr "ゲームを終了"
 
@@ -2460,7 +2461,3 @@ msgstr "とどかない"
 #. M11_DM1_PRESENTED: MENUS.C F0385 action area, at most 14 letters.
 msgid "NEED AMMO"
 msgstr "弾切れ"
-
-#. M11_DM1_PRESENTED: ReDMCSB COMMAND.C F0379 C145 resting page label.
-msgid "WAKE UP"
-msgstr "起きる"
