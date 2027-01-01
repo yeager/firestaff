@@ -551,6 +551,7 @@ static void p_201140(void)
 static u32 p_2011b2(u32 p1, s32 p2)
 {
     u32 pb1;
+    p1 &= 0xffu; /* 002011CC: EXTU.B, item kinds above 0x7f are in the lists too */
     pb1 = 0x20297cu;
     if ((p2 != 0) && (pb1 = 0x2029c4u, p2 == 1)) { pb1 = 0x202983u; }
     for (;;) {

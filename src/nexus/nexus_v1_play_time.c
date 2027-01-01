@@ -81,7 +81,7 @@ void nx_later_glow(u32 e)
     u32 model = r32(e + 4u), node = nx_node_find(r32(model + 4u), (u32)r8s(e + 1u));
     if (!node) return;
     nx_glow_start(model, node, 1);
-    nx_later(0x80, r32(e + 4u), (u32)(r8s(e + 1u) + 1), 0);
+    nx_later(0x80, r32(e + 4u), (u32)(r8s(e + 1u) + 1), 7); /* 0602DBEE */
 }
 
 /* 0602D6BC: time passes. */

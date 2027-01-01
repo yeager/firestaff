@@ -1,5 +1,14 @@
 # Firestaff DONE — Nexus
 
+## 2027-01-01 — Parts that no comparison had reached
+
+- Line coverage of the port was measured during the comparisons with the original code, and comparisons were written for the lines that had never run: items in the hand, filled alcoves, pressed switches, items on the floor, the party in the way of moving pieces, doors that close on somebody, returning to a level already visited, and the pages of the menus. Three faults came out of that:
+- Level 8, the three alcoves at (26,21) to (28,21): items numbered 0x80 and up were not recognized, so the right items could set off the trap. The original reads the number as an unsigned byte (002011CC in `SLEV08.BIN`). An earlier comparison had shown this difference, and it had been taken for a meaningless one.
+- Level 15: a piece that hits the party throws it one cell, not two (00201E52 in `SLEV15.BIN`).
+- The glow over a creature that dies or turns to stone climbs from part to part every seven ticks. In the port all parts started together (0602DBEE).
+- After the corrections the level programs of levels 1 to 15 (about 160,000 calls with varied input) and the state kept for a level already visited agree with the original. The differences left are return values that no caller reads, and bytes the original leaves unset in the timer that closes a blocked door (06021AC4).
+- The automatic player went through the whole Japanese game again with these corrections, with the same help as before: 4,035,377 frames to the ending film, no failed internal check. The English edition was not replayed after them.
+
 ## 2027-01-01 — The one who leads casts the spell
 
 - Spells were always cast by the first champion. The original takes the champion who leads the party (06010822 passes the long at 0608009C to 0602C5A4). Every event of the main loop (060100FA, 35 kinds that buttons, menus and timers send) is now compared with the original on random parties with any champion leading; that is how this was found. The earlier checks had always let the first living champion lead.
