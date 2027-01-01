@@ -10,6 +10,7 @@
  *
  * This places the party. It proves neither movement nor reachability.
  * Outputs contain derived game imagery. Keep them outside Git. */
+#include "asset_find_by_hash.h"
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_gl_adapter.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
@@ -50,6 +51,23 @@ static void backends(int enabled)
                                         enabled?&side:NULL);
 }
 
+static int start_edition(M11_GameViewState *view,const char *archive,const char *md5)
+{
+    static char graphics[ASSET_PATH_MAX];
+    M11_GameLaunchSpec spec;
+    if(!asset_find_by_md5(archive,md5,graphics,(int)sizeof(graphics),8))return 0;
+    memset(&spec,0,sizeof(spec));
+    spec.title="DUNGEON MASTER";
+    spec.gameId=spec.sourceId="dm1";
+    spec.dataDir=archive;
+    spec.rendererBackend=M12_RENDERER_BACKEND_AUTO;
+    spec.sourceKind=M11_GAME_SOURCE_BUILTIN_CATALOG;
+    spec.presentationMode=M12_PRESENTATION_V22_MODERN;
+    spec.verifiedAssetMd5=md5;
+    spec.verifiedAssetPath=graphics;
+    return M11_GameView_Start(view,&spec);
+}
+
 int main(int argc,char **argv)
 {
     static M11_GameViewState view;
@@ -61,7 +79,11 @@ int main(int argc,char **argv)
     }
     width=atoi(argv[3]);height=atoi(argv[4]);
     M11_GameView_Init(&view);
-    if(!M11_GameView_StartDm1(&view,argv[1])){fprintf(stderr,"Original media rejected\n");return 1;}
+    /* FIRESTAFF_TEST_DM1_GRAPHICS_MD5 picks an edition other than PC 3.4. */
+    const char *md5=getenv("FIRESTAFF_TEST_DM1_GRAPHICS_MD5");
+    if(!(md5?start_edition(&view,argv[1],md5):M11_GameView_StartDm1(&view,argv[1]))){
+        fprintf(stderr,"Original media rejected\n");return 1;
+    }
     if(M11_Render_Init(width,height,M11_SCALE_FIT)!=M11_RENDER_OK)return 1;
     if(width*9>=height*21)(void)M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9);
     view.presentationMode=M12_PRESENTATION_V22_MODERN;

@@ -72,6 +72,99 @@ int dm1_v1_field_render_plan_for_relative_pc34(
     return 0;
 }
 
+/* Atari ST and Amiga 2.x: ReDMCSB Release 2 DUNVIEW.C F113/F128 with the
+ * G163 wall boxes and the G188 field aspects of their graphic 558. These
+ * editions have neither outer D3 nor outer D2 squares. */
+int dm1_v1_field_render_plan_media009(
+    int relForward,
+    int relSide,
+    int fluxcage,
+    DM1_FieldRenderPlanMedia009* outPlan)
+{
+    /* Box x, y, width, height; last unit, mask, mask flip, first column. */
+    static const uint8_t rows[12][8] = {
+        {74, 25, 76, 51, 63, 0xff, 0, 0},   /* D3C */
+        {0, 25, 84, 51, 63, 0, 1, 11},      /* D3L */
+        {139, 25, 85, 51, 63, 0, 0, 0},     /* D3R */
+        {60, 20, 104, 71, 60, 0xff, 0, 0},  /* D2C */
+        {0, 20, 75, 71, 63, 1, 1, 5},       /* D2L */
+        {149, 20, 75, 71, 63, 1, 0, 0},     /* D2R */
+        {32, 9, 160, 111, 61, 0xff, 0, 0},  /* D1C */
+        {0, 9, 64, 111, 63, 2, 1, 0},       /* D1L */
+        {160, 9, 64, 111, 63, 2, 0, 0},     /* D1R */
+        {0, 0, 224, 136, 59, 0xff, 0, 0},   /* D0C */
+        {0, 0, 32, 136, 63, 3, 1, 0},       /* D0L */
+        {192, 0, 32, 136, 63, 3, 0, 0}      /* D0R */
+    };
+    const uint8_t* row;
+    if (!outPlan || relForward < 0 || relForward > 3 ||
+        relSide < -1 || relSide > 1) {
+        return 0;
+    }
+    /* F115 keeps a fluxcage only from D3L onwards. */
+    if (fluxcage && relForward == 3 && relSide == 0) return 0;
+    row = rows[(3 - relForward) * 3 +
+               (relSide == 0 ? 0 : relSide < 0 ? 1 : 2)];
+    outPlan->dstX = row[0];
+    outPlan->dstY = row[1];
+    outPlan->dstW = row[2];
+    outPlan->dstH = row[3];
+    outPlan->baseStartUnit = row[4];
+    outPlan->fieldGraphicIndex = fluxcage ? 74 : 73;
+    outPlan->maskGraphicIndex = row[5] == 0xff ? -1 : 69 + row[5];
+    outPlan->maskFlip = row[6];
+    outPlan->sourceX = row[7];
+    return 1;
+}
+
+/* VIDEO.C F133 fills rows of whole 16-pixel units from one continuous
+ * stream of field units, clears the units' pixels where the mask is zero,
+ * and blits the box from sourceX with C10 transparent. */
+int dm1_v1_field_bitmap_pixel_media009(
+    const DM1_FieldRenderPlanMedia009* plan,
+    int lastUnitDelta,
+    int firstUnit,
+    int localX,
+    int localY,
+    const uint8_t* fieldPixels,
+    int fieldWidth,
+    int fieldHeight,
+    const uint8_t* maskPixels,
+    int maskWidth,
+    int maskHeight,
+    int* outMaskOpen,
+    uint8_t* outPixel)
+{
+    int column;
+    int unitsPerRow;
+    int source;
+    int sourceX;
+    if (outMaskOpen) *outMaskOpen = 0;
+    if (!plan || !fieldPixels || !outPixel || fieldWidth < 16 ||
+        (fieldWidth & 15) != 0 || fieldHeight <= 0 ||
+        localX < 0 || localY < 0 ||
+        localX >= plan->dstW || localY >= plan->dstH) {
+        return 0;
+    }
+    column = plan->sourceX + localX;
+    unitsPerRow = (plan->dstW + 15) / 16;
+    if (plan->maskGraphicIndex >= 0) {
+        if (!maskPixels || localY >= maskHeight || column >= maskWidth ||
+            !maskPixels[localY * maskWidth +
+                (plan->maskFlip ? maskWidth - 1 - column : column)]) {
+            return 0;
+        }
+    }
+    if (outMaskOpen) *outMaskOpen = 1;
+    source = (firstUnit + localY * unitsPerRow + column / 16) %
+        (plan->baseStartUnit + lastUnitDelta);
+    sourceX = source % (fieldWidth / 16) * 16 + column % 16;
+    source /= fieldWidth / 16;
+    if (source >= fieldHeight) return 0;
+    *outPixel = fieldPixels[source * fieldWidth + sourceX];
+    return *outPixel != 10;
+}
+
 int dm1_v1_field_graphic_index_pc34(void)
 {
     /* ReDMCSB: DEFS.H C076_GRAPHIC_FIELD_TELEPORTER. */

@@ -597,13 +597,117 @@ static int check_thieves_eye_modern(void)
     game.world.party = party;
     game.world.newPartyMapIndex = map;
     game.presentationMode = mode;
-    if (!copied) return 1; /* This edition has no Modern view here. */
+    if (!copied) {
+        fputs("FAIL: Modern has no page of picture owners\n", stderr);
+        return 0;
+    }
     closed = owner[0][66 * 224 + 112];
     open = owner[1][66 * 224 + 112];
     outside = owner[1][30 * 224 + 50];
     if (closed == 1 && open == 0 && outside == 1) return 1;
     fprintf(stderr, "FAIL: Thieves Eye in Modern, wall %d hole %d outside %d\n",
             closed, open, outside);
+    return 0;
+}
+
+/* ReDMCSB DUNVIEW.C F0107 writes the text of the wall ahead with M648, which
+ * is G120 on Atari ST and Amiga 2.x and G258 on PC 3.4 and Amiga 3.x. The
+ * text on level 2 reads THIS FOUNTAIN ACCEPTS ONE WISH. */
+static int check_wall_text(const char *edition)
+{
+    static uint8_t owner[224 * 136], rgba[224 * 136 * 4];
+    const int legacy = strcmp(edition, "fa6b1aa29e191418713bf2cda93d962e") &&
+        strcmp(edition, "f934d97e43e1ba6e5159839acbcd0611") &&
+        strcmp(edition, "7f9458e4a3972d06e649a6fa85a7f34b");
+    const struct PartyState_Compat party = game.world.party;
+    const int mode = game.presentationMode, map = game.world.newPartyMapIndex;
+    M11_Dm1InscriptionHostPresentationReceipt text[2];
+    M11_Dm1FloorItemHostPresentationReceipt item;
+    unsigned int width = 0, height = 0;
+    int modern, items, page, left, above;
+    if (game.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&game);
+    game.world.party.mapIndex = game.world.newPartyMapIndex = 1;
+    game.world.party.mapX = 18;
+    game.world.party.mapY = 26;
+    game.world.party.direction = 2;
+    for (modern = 0; modern < 2; ++modern) {
+        game.presentationMode = modern ? M12_PRESENTATION_V22_MODERN :
+            M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(&game, frame, 320, 200);
+        M11_GameView_GetDm1InscriptionHostPresentationReceipt(&text[modern]);
+    }
+    /* The key (G561) on the floor of the first level, for the same page. */
+    game.world.party.mapX = 1;
+    game.world.party.mapY = 2;
+    game.world.party.direction = 3;
+    M11_GameView_Draw(&game, frame, 320, 200);
+    page = M11_GameView_CopyDm1ModernProgressiveOwnership(&game, owner, sizeof(owner));
+    items = (int)M11_GameView_GetDm1FloorItemDrawCount();
+    memset(&item, 0, sizeof(item));
+    (void)M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+        &game, 0, &item, rgba, sizeof(rgba), &width, &height);
+    left = owner[60 * 224 + 4];
+    above = owner[10 * 224 + 112];
+    game.world.party = party;
+    game.world.newPartyMapIndex = map;
+    game.presentationMode = mode;
+    if (text[0].valid && text[1].valid && text[0].glyphCellCount > 10 &&
+        text[0].opaqueGlyphPixelCount > 100 &&
+        text[0].fontGraphicIndex == (legacy ? 120 : 258) &&
+        page && left == 1 && above == 3 && items == 1 &&
+        item.graphicsId == 561 && width && height) return 1;
+    fprintf(stderr, "FAIL: wall text %d %d cells %d pixels %d font %d, "
+            "Modern page %d wall %d ceiling %d items %d graphic %d size %ux%u\n",
+            text[0].valid, text[1].valid, text[0].glyphCellCount,
+            text[0].opaqueGlyphPixelCount, text[0].fontGraphicIndex,
+            page, left, above, items, item.graphicsId, width, height);
+    return 0;
+}
+
+/* A teleporter one square ahead is drawn as sparks over the view, and not as
+ * the bitmap that the other editions keep under the same number. A food item
+ * has the size of the PC 3.4 bitmap in every edition, for its Modern model. */
+static int check_teleporter_and_food(void)
+{
+    static uint8_t rgba[224 * 136 * 4];
+    const struct PartyState_Compat party = game.world.party;
+    const int mode = game.presentationMode, map = game.world.newPartyMapIndex;
+    M11_Dm1FloorItemHostPresentationReceipt item;
+    unsigned int width = 0, height = 0;
+    int count[2][16] = {{0}}, modern, notes;
+    if (game.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&game);
+    game.world.party.mapIndex = game.world.newPartyMapIndex = 7;
+    game.world.party.mapX = 27;
+    game.world.party.mapY = 16;
+    game.world.party.direction = 2;
+    for (modern = 0; modern < 2; ++modern) {
+        game.presentationMode = modern ? M12_PRESENTATION_V22_MODERN :
+            M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(&game, frame, 320, 200);
+        for (int y = 9; y < 120; ++y)
+            for (int x = 32; x < 192; ++x)
+                ++count[modern][frame[(33 + y) * 320 + x] & 15];
+    }
+    notes = M11_GameView_CopyDm1ModernProgressiveOwnership(&game, rgba, sizeof(rgba));
+    game.world.party.mapIndex = game.world.newPartyMapIndex = 0;
+    game.world.party.mapX = 4;
+    game.world.party.mapY = 9;
+    game.world.party.direction = 3;
+    M11_GameView_Draw(&game, frame, 320, 200);
+    memset(&item, 0, sizeof(item));
+    (void)M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+        &game, 0, &item, rgba, sizeof(rgba), &width, &height);
+    game.world.party = party;
+    game.world.newPartyMapIndex = map;
+    game.presentationMode = mode;
+    if (notes && count[0][4] > 300 && count[1][4] > 300 &&
+        count[0][14] > 150 && count[1][14] > 150 && count[0][0] > 2500 &&
+        item.graphicsId == 526 && item.assetWidth == 19 &&
+        item.assetHeight == 13 && width == 19 && height == 13) return 1;
+    fprintf(stderr, "FAIL: teleporter colors %d %d, %d %d, black %d, Modern %d, "
+            "food %d %dx%d %ux%u\n", count[0][4], count[1][4], count[0][14],
+            count[1][14], count[0][0], notes, item.graphicsId, item.assetWidth,
+            item.assetHeight, width, height);
     return 0;
 }
 
@@ -626,7 +730,8 @@ int main(int argc, char **argv)
         ok = check_panels() && check_fireball() && check_inventory() && check_food_labels() &&
             check_bones(argv[1]) &&
             check_potion() && check_meal() && check_damage() && check_no_damage_text(argv[1]) &&
-            check_alcove() && check_front_wall() && check_thieves_eye_modern();
+            check_alcove() && check_front_wall() && check_thieves_eye_modern() &&
+            check_wall_text(argv[1]) && check_teleporter_and_food();
     }
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS: DM1 panels");

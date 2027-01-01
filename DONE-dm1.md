@@ -1,3 +1,27 @@
+## Walls and Modern mode on Atari ST and Amiga
+
+Compared on original media with PC 3.4 English: 560 random places and the 43
+wall decorations in Original mode, and the decorations, doors, stairs, pits,
+texts, teleporters and floor items in Modern mode. Editions: Atari ST 1.2,
+Amiga 2.0 and Amiga 3.6. Fixed:
+
+- Readable wall texts were missing on Atari ST and Amiga 2.x. Their letters
+  are graphic 120, and the empty wall behind them is graphic 86 of the wall
+  set (F0107).
+- Teleporters were grey noise on Atari ST and Amiga 2.x. Their sparks are
+  graphic 73, the masks 69 to 72 and the fluxcage 74, in boxes of their own
+  (G163, G188). Graphic 76, used before, is the ceiling there.
+- Modern mode showed the original picture on these editions. It now draws the
+  same stone, doors, stairs, items and creatures as on PC 3.4. Their item
+  pictures have empty columns at the sides, which would stretch the models;
+  Modern leaves them out.
+
+`m11_dm1_*_panels_real` cover the texts, a teleporter, the Modern surfaces and
+an item. Random play in Modern mode on levels 2 to 14 presented all 406
+pictures on each edition, with no failure. Differences left as in the
+originals: PC 3.4 and Amiga 3.6 show two more far walls at the sides, and
+random decorations follow each edition's own dungeon file.
+
 ## Combat rules of the older DM1 editions
 
 Atari ST, Amiga and FM Towns used simplified PC rules. The source and the

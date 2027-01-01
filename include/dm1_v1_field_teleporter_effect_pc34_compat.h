@@ -69,6 +69,19 @@ typedef struct DM1_FieldRenderPlanPc34 {
     int maskIndexAndFlip;
 } DM1_FieldRenderPlanPc34;
 
+/* Field of one view square on Atari ST and Amiga 2.x. */
+typedef struct DM1_FieldRenderPlanMedia009 {
+    int dstX;
+    int dstY;
+    int dstW;
+    int dstH;
+    int baseStartUnit;
+    int fieldGraphicIndex;
+    int maskGraphicIndex;   /* -1 without a mask */
+    int maskFlip;
+    int sourceX;
+} DM1_FieldRenderPlanMedia009;
+
 typedef struct DM1_FieldBitmapSamplePc34 {
     int fieldX;
     int fieldY;
@@ -113,6 +126,25 @@ int dm1_v1_field_render_plan_for_relative_pc34(
     int relSide,
     DM1_FieldRenderPlanPc34* outPlan);
 
+int dm1_v1_field_render_plan_media009(
+    int relForward,
+    int relSide,
+    int fluxcage,
+    DM1_FieldRenderPlanMedia009* outPlan);
+int dm1_v1_field_bitmap_pixel_media009(
+    const DM1_FieldRenderPlanMedia009* plan,
+    int lastUnitDelta,
+    int firstUnit,
+    int localX,
+    int localY,
+    const uint8_t* fieldPixels,
+    int fieldWidth,
+    int fieldHeight,
+    const uint8_t* maskPixels,
+    int maskWidth,
+    int maskHeight,
+    int* outMaskOpen,
+    uint8_t* outPixel);
 int dm1_v1_field_graphic_index_pc34(void);
 
 int dm1_v1_field_mask_graphic_index_pc34(int maskIndex);

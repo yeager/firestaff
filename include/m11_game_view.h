@@ -3911,6 +3911,8 @@ typedef struct M11_Dm1FloorItemHostPresentationReceipt {
     unsigned int destinationBeforeFNV1a;
     unsigned int destinationAfterFNV1a;
     int destinationPixelsChanged;
+    /* Atari ST and Amiga 2.x in Modern: 1 + the page with the drawn pixels. */
+    int modernPage;
 } M11_Dm1FloorItemHostPresentationReceipt;
 
 /* Isolated F0108 material from the selected MEDIA009 original graphics. */

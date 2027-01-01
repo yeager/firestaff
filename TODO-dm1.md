@@ -55,7 +55,7 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
 1. Play it with normal resources. The scripted run now goes from New Game to
    THE END on the event list that the menu starts, but it tops up health,
    stamina and mana. Without help the script, which may save and reload like
-   a player, reaches map 9 (Level 10), where four Wizard Eyes stop it. It
+   a player, reaches map 10 (Level 11), where it loses to two Trolins. It
    sleeps when hurt, shares the food and throws fireballs while there is mana.
    It needs a better party or tactic, not a game change. With help it also
    plays Atari ST 1.2, Amiga 2.0 and Amiga 3.6 until Lord Chaos is fused. No
@@ -79,6 +79,7 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    the older queue of waiting steps, so fast keys do not speed up the game.
    The original's screens when the party dies are missing on FM Towns and
    Apple IIgs. Resume at the IIgs entrance does nothing.
+   Modern mode still shows the original picture on those two editions.
 7. Compare the darker light levels in Modern mode with the original.
 8. Show each level for a moment while the party falls through several pits
    in a row, as MOVESENS.C F0267 does. Firestaff shows only the last one.
