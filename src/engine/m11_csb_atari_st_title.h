@@ -13,8 +13,21 @@ enum {
     M11_CSB_ST_TITLE_ZOOM_COUNT = 18,
     M11_CSB_ST_TITLE_STRIKES_START = 52,
     M11_CSB_ST_TITLE_FADE_OUT = 61,
-    M11_CSB_ST_TITLE_TICKS = 69
+    M11_CSB_ST_TITLE_TICKS = 69,
+    M11_CSB_ST_TITLE_PRESENTS_SHOWN = 15,
+    M11_CSB_ST_TITLE_SHOWN = 60
 };
+
+/* How long a finished page stays, in VBlanks. An 8 MHz ST kept "Presents"
+ * for about 340 while F0129 built the 18 title sizes, and the title for
+ * about 1460 while the entrance and the dungeon came off the disk (measured
+ * with ST 2.1 in Hatari). Firestaff has no such work to wait for; these are
+ * long enough to read the pages. */
+static inline unsigned m11_csb_st_title_hold(unsigned frame)
+{
+    return frame == M11_CSB_ST_TITLE_PRESENTS_SHOWN ? 100u
+         : frame == M11_CSB_ST_TITLE_SHOWN ? 150u : 0u;
+}
 
 static inline uint16_t m11_csb_st_title_toward(uint16_t from, uint16_t to,
                                                unsigned ticks)

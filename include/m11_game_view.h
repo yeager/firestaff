@@ -2387,6 +2387,11 @@ typedef struct M11_GameViewState {
     /* F0439 fades the ANIM title to black before drawing C004. */
     int csbAtariStTitleEntranceFadePhase;
     unsigned int csbAtariStTitleEntranceFadeStep;
+    /* The ST built its title pictures while "Presents" stood on the screen,
+     * and read its data while the finished title did. The main loop sets
+     * this so that both can be seen; a key or click goes on at once. */
+    int csbAtariStTitleHoldEnabled;
+    unsigned int csbAtariStTitleHoldVbl;
     int csbFmtownsSwitchPageVisible;
     /* F31 source-frame receipt, retained alongside the mutually exclusive
      * Atari/F31 viewport page. Appended to preserve existing field offsets. */
@@ -2490,6 +2495,11 @@ int M11_GameView_NormalizeDm1BigEndianDungeon(uint8_t** bytes, size_t* size);
 int M11_GameView_ResolveNexusRuntimeDataDir(const M11_GameLaunchSpec* spec,
                                             char* outPath,
                                             int outPathSize);
+/* The last SWOOSH.IMG picture and its 16 colours (ST 0RGB, 3 bits each), for
+ * TITLE.C F0437's first fade, which starts from that picture. NULL forgets it. */
+void M11_GameView_SetCsbAtariStSwooshPage(const uint8_t *pixels320x200,
+                                          const uint16_t palette[16]);
+
 int M11_GameView_OpenSelectedMenuEntry(M11_GameViewState* state,
                                        const M12_StartupMenuState* menuState);
 int M11_GameView_ApplyDm1StartupRuntimeHandoff(

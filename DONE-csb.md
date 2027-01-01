@@ -26241,3 +26241,28 @@ from English in 18 views, all of them wall texts or the poses of creatures. The
 Modern pictures of the Japanese edition, 429 of 429 drawn, differ from the
 English ones in the same way, apart from the view area two lines higher on the
 screen. Software OpenGL only. Test: `csb_v22_inscription_viewport_gl_original_J`.
+
+## The Atari ST intro and endings against the original
+
+ST 2.1 was started from its disk image in Hatari 2.4.1 and every picture of the
+first 98 seconds was compared with what Firestaff shows in its window after a
+cold start: the FTL logo, "Presents", the 18 sizes of CHAOS, STRIKES BACK, all
+palette fades and the entrance. One thing differed. F0437 fades to dark blue
+before it clears the screen, so the FTL logo stays visible during that fade;
+Firestaff faded from a black screen. The fade now starts from the last picture
+and the last colours of `SWOOSH.IMG`.
+
+The finished pages went by in less than a tenth of a second. The original keeps
+the logo for 30 seconds (disk), "Presents" for 7 (F0129 builds the title sizes)
+and the title for 29 (disk). Firestaff now keeps them 1.5, 2 and 3 seconds; a
+key or a click ends the last two at once. Boot probes do not wait.
+
+The 31 steps of the entrance doors, the pointer and the way to the credits page
+and back have the same pixels too. The doors open in 248 VBlanks here and in
+about 300 in the original, whose processor draws the first, large steps slower.
+
+The last act was played in both programs with the party put beside the pit: the
+four Corbum pieces are thrown in and the game ends on the same tick. The
+victory page has the same pixels for three parties with different skills, and
+so has the credits page after the whole party has died.
+Test: `csb_atari_title_entrance_fade`.

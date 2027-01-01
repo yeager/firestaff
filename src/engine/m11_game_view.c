@@ -25916,6 +25916,31 @@ static void m11_csb_advance_fmtowns_title(M11_GameViewState *state,
  * ordinary PC34 startup path remains the fallback for every other variant. */
 /* The native ST title is owned by TITLE.C MEDIA009, rather than the
  * Amiga-compatible PC34 title plan. The verified session still owns C001. */
+static uint8_t s_csb_st_swoosh_page[320u * 200u];
+static uint16_t s_csb_st_swoosh_palette[16];
+static int s_csb_st_swoosh_page_valid;
+
+void M11_GameView_SetCsbAtariStSwooshPage(const uint8_t *pixels320x200,
+                                          const uint16_t palette[16])
+{
+    s_csb_st_swoosh_page_valid = pixels320x200 && palette;
+    if (!s_csb_st_swoosh_page_valid) return;
+    memcpy(s_csb_st_swoosh_page, pixels320x200, sizeof(s_csb_st_swoosh_page));
+    memcpy(s_csb_st_swoosh_palette, palette, sizeof(s_csb_st_swoosh_palette));
+}
+
+/* A key or click ends the hold on the title page that is shown. */
+static int m11_csb_atari_st_title_hold_ended(M11_GameViewState *state)
+{
+    const unsigned hold = m11_csb_st_title_hold(
+        (unsigned)state->csbState.startup_title_frame);
+    if (!state->csbAtariStTitleHoldEnabled ||
+        !state->csbState.startup_title_active ||
+        state->csbAtariStTitleHoldVbl >= hold) return 0;
+    state->csbAtariStTitleHoldVbl = hold;
+    return 1;
+}
+
 static int m11_csb_present_atari_st_game_title(M11_GameViewState *state,
     unsigned char *framebuffer, int width, int height)
 {
@@ -25925,6 +25950,7 @@ static int m11_csb_present_atari_st_game_title(M11_GameViewState *state,
     uint8_t rgb6[256][3];
     uint8_t raster[320u * 200u];
     unsigned frame;
+    int swoosh_fade;
     if (!state || !framebuffer || !state->csbBootProfile ||
         !state->csbState.startup_title_active) return 0;
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
@@ -25940,15 +25966,24 @@ static int m11_csb_present_atari_st_game_title(M11_GameViewState *state,
         title->width != 320 || title->height != 200 ||
         !title->decode_receipt.valid) return 0;
     frame = (unsigned)state->csbState.startup_title_frame;
+    /* F0437 fades every colour to dark blue before it clears the screen, so
+     * the FTL logo stays until it has the colour of its background. */
+    swoosh_fade = s_csb_st_swoosh_page_valid &&
+                  profile->variant_id == CSB_V1_VARIANT_ST21_EN &&
+                  frame < M11_CSB_ST_TITLE_FADE;
     for (unsigned i = 0; i < 256; ++i) {
-        uint16_t color = m11_csb_st_title_color(frame, i & 15u);
+        uint16_t color = swoosh_fade
+            ? m11_csb_st_title_toward(s_csb_st_swoosh_palette[i & 15u],
+                                      0x002, frame + 1u)
+            : m11_csb_st_title_color(frame, i & 15u);
         rgb6[i][0] = (uint8_t)(((color >> 8) & 7u) * 9u);
         rgb6[i][1] = (uint8_t)(((color >> 4) & 7u) * 9u);
         rgb6[i][2] = (uint8_t)((color & 7u) * 9u);
     }
     if (!m11_csb_atari_st_set_palette(rgb6)) return 0;
-    m11_csb_st_title_raster(frame, title->pixels, raster);
-    m11_csb_present_startup_raster(raster, framebuffer, width, height);
+    if (!swoosh_fade) m11_csb_st_title_raster(frame, title->pixels, raster);
+    m11_csb_present_startup_raster(swoosh_fade ? s_csb_st_swoosh_page : raster,
+                                   framebuffer, width, height);
     return 1;
 }
 
@@ -51509,6 +51544,13 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 /* The ST title's F0436 and 18 zoom frames own the clock.
                  * Only the terminal handoff enters the shared startup
                  * receipt, which transfers ownership to ENTRANCE.C. */
+                if (state->csbAtariStTitleHoldEnabled &&
+                    state->csbAtariStTitleHoldVbl < m11_csb_st_title_hold(
+                        (unsigned)state->csbState.startup_title_frame)) {
+                    ++state->csbAtariStTitleHoldVbl;
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                state->csbAtariStTitleHoldVbl = 0u;
                 if (state->csbState.startup_title_frame + 1 <
                     M11_CSB_ST_TITLE_TICKS) {
                     ++state->csbState.startup_title_frame;
@@ -58187,8 +58229,11 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
              * ANIMATE.SCR sequence. Besides preserving its full source
              * VBlank duration, this prevents a held/repeated key from
              * entering gameplay before FTLCODE. Deterministic boot probes
-             * may still use their explicit fast-forward input. */
-            return M11_GAME_INPUT_IGNORED;
+             * may still use their explicit fast-forward input. A key only
+             * ends the time a finished title page is kept to be read. */
+            return input != M12_MENU_INPUT_NONE &&
+                    m11_csb_atari_st_title_hold_ended(state)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
     }
     if (state->dm1IigsActive) {
@@ -63158,6 +63203,11 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         const CSB_V1_BootProfile *csb_profile =
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         CSB_V1_BootStartupHostInputDispatchReceipt_PC34 dispatch_receipt;
+        if (csb_profile && buttonMask != 0 &&
+            (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+            m11_csb_atari_st_title_hold_ended(state))
+            return M11_GAME_INPUT_REDRAW;
         if (csb_profile &&
             (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&

@@ -11398,6 +11398,7 @@ static int m11_play_csb_st21_swoosh(const char *graphicsPath,
     unsigned char palette[16][3] = {{0}};
     M11_AudioState audio;
     Uint64 deadline;
+    uint16_t stPalette[16] = {0};
     int index, dirty = 0, ok = 1, audioReady = 0, quitRequested = 0;
     uint16_t value;
 
@@ -11437,6 +11438,7 @@ static int m11_play_csb_st21_swoosh(const char *graphicsPath,
             break;
         }
         if (index >= 0) {
+            stPalette[index] = value;
             palette[index][0] = (unsigned char)(((value >> 8) & 7u) * 34u);
             palette[index][1] = (unsigned char)(((value >> 4) & 7u) * 34u);
             palette[index][2] = (unsigned char)((value & 7u) * 34u);
@@ -11463,6 +11465,17 @@ static int m11_play_csb_st21_swoosh(const char *graphicsPath,
     if (ok && dirty) {
         m11_swsh_indexed_to_rgba(pixels, rgba, palette);
         ok = M11_Render_PresentRGBA(rgba, 320, 200) == M11_RENDER_OK;
+    }
+    if (ok) {
+        /* SWSH.C leaves the finished logo on the screen and its Dosound
+         * playing while START.PRG loads, about 30 seconds from a floppy
+         * disk. Show it long enough to be seen and heard to the end. */
+        M11_GameView_SetCsbAtariStSwooshPage(pixels, stPalette);
+        if (m11_wait_for_intro_active_tick(deadline + 1500u, &quitRequested) &&
+            quitRequested) {
+            g_m11_startup_intro_quit_requested = 1;
+            ok = 0;
+        }
     }
     if (audioReady) {
         g_m11_intro_local_audio = NULL;
@@ -14986,6 +14999,9 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
          * prelude does not apply to this launch path. */
     }
     if (M11_GameView_OpenSelectedMenuEntry(gameView, menuState)) {
+        gameView->csbAtariStTitleHoldEnabled = !bootProbe &&
+            !g_m11_intro_delay_fast_forward &&
+            !getenv("FIRESTAFF_EXIT_AFTER_LAUNCH");
         const int nexusResult = m11_play_nexus(gameView, menuState, launchEntry,
                                                bootProbe);
         if (nexusResult >= 0) return nexusResult;

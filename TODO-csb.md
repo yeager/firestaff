@@ -1,8 +1,3 @@
-## Creatures beside the corridor
-
-- The Atari ST change has a unit test, but has not been run on original Atari
-  ST media.
-
 ## CSB from New Game to the ending: order of work
 
 Found while walking the whole route with the original media, highest
@@ -514,8 +509,9 @@ into original UTILJ text.
 ## CSB archenemy victory verification
 
 Compare the natural Chaos encounter and victory transition against the
-original. Controlled tests cover C29 and C31 reaction guards after
-victory, including substituted groups in F31E/J dungeon data.
+original on the Amiga and FM Towns. On the Atari ST the last act has been
+compared, see `DONE-csb.md`.
+
 
 ## CSB F31 outer-square verification
 
@@ -3810,13 +3806,6 @@ The missing- and damaged-save F31E/J dialogs and the Amiga
 F1226-to-APPB host handoff are implemented. Compare the dialogs and the
 Amiga restart against matched original interactive captures. A31E retains
 the final image; A31M/A35M and A35E return to APPB.
-
-## CSB Atari title follow-up
-
-Compare the ST20/ST21 title zoom and intermediate fades with matching
-Hatari frames. The initial palette, CPU-dependent bitmap preparation and
-separate FTL boot logo remain unverified.
-
 
 ## CSB zero-damage wake-up follow-up
 
