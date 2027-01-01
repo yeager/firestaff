@@ -300,3 +300,17 @@ Its output holds original graphics. Keep it out of Git.
   start. They have only been looked at in made-up scenes, not in a game.
 - The machine in WALL_GFX 92, the roots in 105 and the shop sign 114 keep
   their picture.
+
+## Carried things
+
+Modern shows a rendered picture of each object in the hands beside the
+portraits, on the champion's page, in an open chest, under the eye and at the
+pointer. The game draws its own icon first; `m11_dm2_note_item_before` and
+`_after` tell Modern which object it was, where, and what lay under it, and the
+picture is laid on the smoothed page when the page still shows that icon. How
+the pictures are made: [Pictures of carried items](../dm1/tripo-item-import.md#pictures-of-carried-items).
+The dark wooden hand buttons are commands, not things, and keep their drawings.
+
+The object in the leader's hand follows the pointer in every presentation
+([m11_dm2_held_item.inc](../../src/engine/m11_dm2_held_item.inc)). Modern lifts
+it off the page before the 3D view is drawn and lays its picture on top.

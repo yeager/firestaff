@@ -22,6 +22,13 @@ const uint8_t *M11_CsbModernCursorImage(
     const uint8_t pixels[M11_CSB_CURSOR_SIDE * M11_CSB_CURSOR_SIDE],
     const uint8_t palette_rgb6[256][3], int scale);
 
+/* The same for an object whose number in m11_modern_item_pictures.h is known.
+ * Without a picture it enlarges the pixels that `drawn` marks. */
+const uint8_t *M11_ModernPointerPicture(int number,
+    const uint8_t pixels[M11_CSB_CURSOR_SIDE * M11_CSB_CURSOR_SIDE],
+    const uint8_t drawn[M11_CSB_CURSOR_SIDE * M11_CSB_CURSOR_SIDE],
+    const uint8_t palette_rgb6[256][3], int scale);
+
 /* Draw the image over a finished picture. Parts outside it are cut. Strides
  * count elements. The HDR forms hold linear light. */
 void M11_CsbModernCursorBlend(const uint8_t *image, int side, int left, int top,

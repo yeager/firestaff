@@ -149,6 +149,55 @@ static int item_pictures(const uint8_t icon[256])
     return failed;
 }
 
+/* Dungeon Master II: what looks as in Dungeon Master shares its picture, a
+ * frame without a picture shows the one before it, and the ground round the
+ * object keeps its own colours. */
+static int dm2_pictures(void)
+{
+    enum { S = 4, LINE = 320 * S * 4, X = 30, Y = 60 };
+    static uint8_t page[320 * 200], shown[200 * S * LINE], palette[256][3];
+    static uint8_t pointer[18 * S * 18 * S * 4];
+    uint8_t ground[256], mask[18 * 18] = { [40] = 1 }, pixels[18 * 18] = { [40] = 255 };
+    const int axe = m11_modern_dm2_item_number(16, 19, 24), map = m11_modern_dm2_item_number(20, 11, 24);
+    const uint8_t *picture = m11_modern_item_picture(axe), *image;
+    int failed = 0, same = 1;
+    if (!picture || !m11_modern_item_picture(map) ||
+        m11_modern_dm2_item_number(15, 0, 24) != -1 || m11_modern_dm2_item_number(22, 0, 24) != -1 ||
+        m11_modern_dm2_item_number(16, 0, 23) != -1 ||
+        m11_modern_item_picture(m11_modern_dm2_item_number(16, 34, 24)) != m11_modern_item_picture(58) ||
+        m11_modern_item_picture(m11_modern_dm2_item_number(16, 19, 29)) != picture ||
+        m11_modern_item_picture(m11_modern_dm2_item_number(21, 42, 24))) {
+        fputs("DM2 pictures are mixed up\n", stderr);
+        return 1;
+    }
+    for (int i = 0; i < 256; ++i) ground[i] = (uint8_t)(i / 16 < 8 ? 3 : 4);
+    memset(palette[3], 10, 3);
+    memset(palette[4], 50, 3);
+    for (int y = 0; y < 16; ++y) memset(page + (Y + y) * 320 + X, 7, 16);
+    M11_CsbModernForgetIcons();
+    M11_ModernNoteIconOn(page + Y * 320 + X, 320, axe, X, Y, ground);
+    if (!M11_CsbModernDrawHud(page, (const uint8_t (*)[3])palette, 0, 33, 0, S, shown)) return 1;
+    /* The upper left and lower right corners of the axe's picture are empty. */
+    if (picture[3] || picture[N * N * 4 - 1] ||
+        shown[(Y * S + 1) * LINE + (X * S + 1) * 4] != 40 ||
+        shown[((Y + 16) * S - 2) * LINE + ((X + 16) * S - 2) * 4] != 203) {
+        fputs("the ground round an object changed\n", stderr);
+        failed = 1;
+    }
+    M11_CsbModernForgetIcons();
+    if (!(image = M11_ModernPointerPicture(axe, pixels, mask, (const uint8_t (*)[3])palette, S))) return 1;
+    memcpy(pointer, image, sizeof(pointer));
+    palette[255][0] = 63;
+    if (!(image = M11_ModernPointerPicture(-1, pixels, mask, (const uint8_t (*)[3])palette, S))) return 1;
+    for (size_t i = 0; i < sizeof(pointer); ++i) same &= pointer[i] == image[i];
+    /* Colour 255 is white in Dungeon Master II, not empty. */
+    if (same || image[((2 * S + 2) * 18 * S + 4 * S + 2) * 4 + 3] < 250) {
+        fputs("the pointer shows the wrong object\n", stderr);
+        failed = 1;
+    }
+    return failed;
+}
+
 int main(void)
 {
     static const uint8_t palette[256][3] = { [1] = {220, 0, 0}, [2] = {160, 160, 160},
@@ -190,5 +239,6 @@ int main(void)
     failed |= csb_page(icon);
     failed |= csb_pointer(icon);
     failed |= item_pictures(icon);
+    failed |= dm2_pictures();
     return failed;
 }

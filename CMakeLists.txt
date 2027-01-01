@@ -71846,6 +71846,20 @@ set_tests_properties(test_dm2_v1_dos_creature_attacks_party_real_media PROPERTIE
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE0_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave0.dat"
     LABELS "tier2;dm2;dos;resume;combat;creature;real-media;in-memory")
 
+add_executable(test_dm2_v1_held_item_real_media
+    tests/test_dm2_v1_held_item_real_media.c)
+target_include_directories(test_dm2_v1_held_item_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_held_item_real_media PRIVATE
+    firestaff_m11 firestaff_dm2)
+add_test(NAME dm2_v1_held_item_real_media
+    COMMAND test_dm2_v1_held_item_real_media)
+set_tests_properties(dm2_v1_held_item_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    LABELS "dm2;dos;m11;real-media;in-memory")
+
 add_executable(test_dm2_v1_dos_new_game_playthrough_real_media
     tests/test_dm2_v1_dos_new_game_playthrough_real_media.c)
 target_include_directories(test_dm2_v1_dos_new_game_playthrough_real_media PRIVATE

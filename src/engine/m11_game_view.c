@@ -2,6 +2,7 @@
 #include "dm2_v1_scroll_text_format.h"
 #include "firestaff_amg_decode.h"
 #include "m11_csb_modern_hud.h"
+#include "m11_modern_item_pictures.h"
 #include "m11_csb_modern_cursor.h"
 #include "m11_csb_atari_st_title.h"
 #include "csb_native_rest_pointer.h"
@@ -61795,9 +61796,7 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
      * position even while the game clock is waiting for input. */
     if (csb_cursor_moved && M11_GameView_CsbAtariCursorReady(state))
         return M11_GAME_INPUT_REDRAW;
-    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-        state->dm2State.leader_hand_object != 0u &&
-        M11_GameView_Dm2LeaderHandObjectIconAvailable(state)) {
+    if (M11_GameView_Dm2LeaderHandObjectIconAvailable(state)) {
         return M11_GAME_INPUT_REDRAW;
     }
     /* ReDMCSB CLIKVIEW.C keeps the held object attached to the mouse
@@ -94428,12 +94427,11 @@ uint32_t M11_GameView_GetDm2InventoryObject(const M11_GameViewState* state,
 
 int M11_GameView_Dm2LeaderHandObjectIconAvailable(
     const M11_GameViewState* state) {
-    (void)state;
-    /* Decoded GDAT pixels alone do not authorize presentation. SKProject
-     * DRAW_ITEM_ICON consumes the ObjectID-selected image through a source
-     * expanded/blit rectangle. M11 has no verified leader-hand rect, so it
-     * must not turn pointer coordinates into a replacement icon surface. */
-    return 0;
+    DM2_V1_RuntimeInventoryIconSource source;
+    return state && state->active && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        !state->dm2State.startup_menu_active && !state->dm2MacMovieActive &&
+        !state->dm2DosMveIntroActive &&
+        dm2_v1_runtime_get_leader_hand_icon_source(&source);
 }
 
 /* Source runtime bridge for the object in the DM1 leader hand.
@@ -94838,6 +94836,8 @@ int M11_GameView_CsbModernCursor(const M11_GameViewState *state,
     return 1;
 }
 
+#include "m11_dm2_held_item.inc"
+
 void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                                        unsigned char* framebuffer,
                                        int framebufferWidth,
@@ -94856,6 +94856,10 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                                 framebufferHeight)) return;
     if (m11_draw_csb_st_cursor(state, framebuffer, framebufferWidth, framebufferHeight)) return;
     if (m11_draw_dm1_formation_cursor(state, framebuffer, framebufferWidth, framebufferHeight)) return;
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
+        m11_draw_dm2_held_item(state, framebuffer, framebufferWidth, framebufferHeight);
+        return;
+    }
     /* GS composes its source-owned icon cursor in the native Draw path. */
     if (!state || state->dm1IigsActive || !framebuffer || !state->pointerPositionKnown ||
         !state->leaderHandObjectPresent ||
@@ -110481,6 +110485,35 @@ static int m11_dm2_eye_held_chest_present(void)
     return dm2_v1_runtime_get_eye_held_chest(NULL, items);
 }
 
+/* Tell Modern which object an icon on DM2's page shows. The two calls go round
+ * the drawing; the first keeps what the icon will cover. The champion's page is
+ * drawn in the 224x136 dungeon window, which starts 40 rows down. */
+typedef struct { int number, stride, x, y; uint8_t ground[256]; } M11_Dm2ItemNote;
+
+static void m11_dm2_note_item_before(M11_Dm2ItemNote *note, const uint8_t *drawn,
+    int width, int height, int category, int type, int field,
+    int image_width, int image_height, int x, int y)
+{
+    note->number = -1;
+    if (!((width == 320 && height == 200) || (width == 224 && height == 136)) ||
+        image_width != 16 || image_height < 16 || image_height > 17 ||
+        x < 0 || y < 0 || x > width - 16 || y > height - 16) return;
+    note->number = m11_modern_dm2_item_number(category, type, field);
+    note->stride = width;
+    note->x = x;
+    note->y = y;
+    for (int row = 0; row < 16; ++row)
+        memcpy(note->ground + row * 16, drawn + (size_t)(y + row) * (size_t)width + x, 16u);
+}
+
+static void m11_dm2_note_item_after(const M11_Dm2ItemNote *note, const uint8_t *drawn)
+{
+    if (note->number >= 0)
+        M11_ModernNoteIconOn(drawn + (size_t)note->y * (size_t)note->stride + note->x,
+                             note->stride, note->number, note->x,
+                             note->y + (note->stride == 224 ? 40 : 0), note->ground);
+}
+
 /* SKWINSPX skguidrw.cpp:4692-4699 draws the mouth at 0x221
  * before the eye at 0x222. Both are opaque CHARSHEET images. */
 static void m11_draw_dm2_static_picture(
@@ -110869,6 +110902,7 @@ static int m11_draw_dm2_item_survey_image(
     uint8_t *pixels;
     int width = 0, height = 0;
     int valid = 1;
+    M11_Dm2ItemNote note;
 
     if (!loader || !framebuffer || framebuffer_width <= 0 ||
         framebuffer_height <= 0) return 0;
@@ -110915,6 +110949,10 @@ static int m11_draw_dm2_item_survey_image(
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
+    m11_dm2_note_item_before(&note, framebuffer, framebuffer_width, framebuffer_height,
+        category, index, field, width, height,
+        placement.destination.x - placement.source_x,
+        placement.destination.y - placement.source_y);
     for (int y = 0; y < placement.destination.h; ++y) {
         for (int x = 0; x < placement.destination.w; ++x) {
             uint8_t source = pixels[(size_t)(placement.source_y + y) *
@@ -110928,6 +110966,7 @@ static int m11_draw_dm2_item_survey_image(
                 (size_t)(placement.destination.x + x)] = destination;
         }
     }
+    m11_dm2_note_item_after(&note, framebuffer);
     dm2_v1_asset_free_pixels(pixels);
     return valid;
 }
@@ -112043,9 +112082,14 @@ static void m11_draw_dm2_source_inventory_icons(
                 inventory_slot_rects[slot], destination.x, destination.y,
                 (uint16_t)destination.w, (uint16_t)destination.h, 0x0cu
             };
+            M11_Dm2ItemNote note;
+            m11_dm2_note_item_before(&note, framebuffer, framebuffer_width, framebuffer_height,
+                source.category, source.item_type, source.image_field, width, height,
+                destination.x - source_x, destination.y - source_y);
             (void)dm2_v1_inventory_panel_blit_icon(
                 &surface, pixels, width, height, source_x, source_y, &blit,
                 summary.palette16, summary.metadata.bits_per_pixel);
+            m11_dm2_note_item_after(&note, framebuffer);
         }
 
         dm2_v1_asset_free_pixels(pixels);
@@ -112123,9 +112167,14 @@ static void m11_draw_dm2_eye_held_chest_icons(
                 (uint16_t)(0x219u + slot), destination.x, destination.y,
                 (uint16_t)destination.w, (uint16_t)destination.h, 0x0cu
             };
+            M11_Dm2ItemNote note;
+            m11_dm2_note_item_before(&note, framebuffer, framebuffer_width, framebuffer_height,
+                source.category, source.item_type, source.image_field, width, height,
+                destination.x - source_x, destination.y - source_y);
             (void)dm2_v1_inventory_panel_blit_icon(
                 &surface, pixels, width, height, source_x, source_y, &blit,
                 summary.palette16, summary.metadata.bits_per_pixel);
+            m11_dm2_note_item_after(&note, framebuffer);
         }
 
         dm2_v1_asset_free_pixels(pixels);

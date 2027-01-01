@@ -2100,6 +2100,9 @@ typedef struct {
 int dm2_v1_runtime_get_inventory_icon_source(
     uint8_t champion, uint8_t slot,
     DM2_V1_RuntimeInventoryIconSource *out_source);
+/* The same for the object in the leader's hand, which the pointer carries. */
+int dm2_v1_runtime_get_leader_hand_icon_source(
+    DM2_V1_RuntimeInventoryIconSource *out_source);
 int dm2_v1_runtime_get_eye_held_chest_icon_source(
     uint8_t slot, DM2_V1_RuntimeInventoryIconSource *out_source);
 /* SKW_DRAW_ITEM_SURVEY source identity for a live leader-hand record. Names

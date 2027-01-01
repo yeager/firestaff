@@ -2408,6 +2408,7 @@ static void m11_sync_source_object_cursor(const M11_GameViewState* gameView) {
         m11_csb_amiga_entrance_pointer_hidden(gameView) ||
         M11_GameView_Dm1SourcePointerHidden(gameView) ||
         M11_GameView_HasFormationCursor(gameView) || nexusOverlayReady ||
+        M11_GameView_Dm2LeaderHandObjectIconAvailable(gameView) ||
         (gameView && gameView->active &&
          (gameView->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG ||
           gameView->sourceKind == M11_GAME_SOURCE_CUSTOM_DUNGEON ||
@@ -5668,8 +5669,15 @@ static int m11_present_dm2_modern_page(const M11_GameViewState *view,
     /* This takes effect with the next frame of the game. */
     M11_Dm2Modern_SetSides(!M11_Render_Dm1LateralRequested() ? 0 :
         M11_Render_GetDisplayAspectMode()==M11_DISPLAY_ASPECT_32_9 ? 4 : 3);
-    if (!rgba || !(drawn=M11_Dm2Modern_DrawPage(view,indexed,
+    /* The held object comes last, over the finished dungeon. */
+    static uint8_t restored[320*200],held[18*18],mask[18*18];
+    int number=-1,left=0,top=0;
+    const int pointer=M11_GameView_Dm2HeldItem(view,indexed,restored,held,mask,&number,&left,&top);
+    if (!rgba || !(drawn=M11_Dm2Modern_DrawPage(view,pointer?restored:indexed,
             (const uint8_t (*)[3])palette,scale,rgba))) return 0;
+    if (pointer) M11_CsbModernCursorBlend(
+        M11_ModernPointerPicture(number,held,mask,(const uint8_t (*)[3])palette,scale),
+        18*scale,left*scale,top*scale,rgba,320*scale,200*scale,(size_t)320*scale*4u);
     if (drawn==2) m11_queue_dm2_modern_sides(scale);
     const int filter=M11_Render_GetScaleFilter();
     M11_Render_SetV2PresentationActive(0);

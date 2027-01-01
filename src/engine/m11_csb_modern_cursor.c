@@ -50,11 +50,11 @@ static int sample(const uint8_t *picture, int x, int y, int side, int n, int sum
 
 /* Lay the lit object over its enlarged shadow. A rendered picture throws the
  * shadow of its own outline, with half the light, two icon pixels away. */
-static int add_lit_object(uint8_t *image, const uint8_t colors[256][3], int scale)
+static int add_lit_object(uint8_t *image, int number, const uint8_t colors[256][3], int scale)
 {
     enum { N = M11_MODERN_ICON_SIDE };
     const int side = 16 * scale, n = scale < 6 ? 12 / (scale < 2 ? 2 : scale) : 2;
-    const uint8_t *picture = m11_modern_item_picture(carried_number);
+    const uint8_t *picture = m11_modern_item_picture(number);
     uint8_t *lit = picture ? NULL : malloc(N * N * 4);
     int sum[3];
     if (picture) {
@@ -110,13 +110,40 @@ const uint8_t *M11_CsbModernCursorImage(const uint8_t pixels[SIDE * SIDE],
         uint8_t wide[256][3];
         for (int i = 0; i < 256; ++i) for (int k = 0; k < 3; ++k)
             wide[i][k] = (uint8_t)(palette[i][k] << 2 | palette[i][k] >> 4);
-        if (!add_lit_object(image, (const uint8_t (*)[3])wide, scale)) return NULL;
+        if (!add_lit_object(image, carried_number, (const uint8_t (*)[3])wide, scale)) return NULL;
     }
     last_scale = scale;
     last_number = carried_number;
     memcpy(last, pixels, sizeof(last));
     memcpy(colors, palette, sizeof(colors));
     return image;
+}
+
+const uint8_t *M11_ModernPointerPicture(int number, const uint8_t pixels[SIDE * SIDE],
+    const uint8_t drawn[SIDE * SIDE], const uint8_t palette[256][3], int scale)
+{
+    static uint8_t *image;
+    static int last_scale, last_number;
+    uint8_t rgba[SIDE * SIDE][4];
+    if (!pixels || !drawn || !palette || scale < 1 || scale > M11_CSB_CURSOR_MAX_SCALE) return NULL;
+    const int known = m11_modern_item_picture(number) != NULL;
+    if (known && image && last_scale == scale && last_number == number) return image;
+    uint8_t *next = realloc(image, (size_t)SIDE * SIDE * scale * scale * 4u);
+    if (!next) return NULL;
+    image = next;
+    last_scale = 0;
+    if (known) {
+        if (!add_lit_object(image, number, NULL, scale)) return NULL;
+        last_scale = scale;
+        last_number = number;
+        return image;
+    }
+    for (int i = 0; i < SIDE * SIDE; ++i) {
+        const uint8_t *c = palette[pixels[i]];
+        for (int k = 0; k < 3; ++k) rgba[i][k] = (uint8_t)(c[k] << 2 | c[k] >> 4);
+        rgba[i][3] = drawn[i] ? 255 : 0;
+    }
+    return dm1_modern_soft_bitmap(rgba[0], SIDE, SIDE, scale, image) ? image : NULL;
 }
 
 /* Cut the image to the picture. Returns zero when nothing remains. */

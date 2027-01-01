@@ -9,15 +9,25 @@ enum { ICON = 16, CLEAR = 12, NOTES = 64, PICTURES = 48 };
 
 /* Where the game last drew object icons. A note counts only while the page
  * still shows exactly its pixels, so old notes do no harm. */
-typedef struct { int icon, x, y; uint8_t pixels[ICON * ICON]; } IconNote;
+typedef struct {
+    int icon, x, y, grounded;
+    uint8_t pixels[ICON * ICON], ground[ICON * ICON];
+} IconNote;
 static IconNote notes[NOTES];
 static unsigned note_count, note_cursor;
 
 void M11_CsbModernNoteIcon(const uint8_t *page, int width, int height, int icon, int x, int y)
 {
-    unsigned i = 0;
     if (!page || width != 320 || height != 200 || x < 0 || y < 0 ||
         x > width - ICON || y > height - ICON) return;
+    M11_ModernNoteIconOn(page + y * width + x, width, icon, x, y, NULL);
+}
+
+void M11_ModernNoteIconOn(const uint8_t *drawn, int stride, int icon, int x, int y,
+    const uint8_t ground[256])
+{
+    unsigned i = 0;
+    if (!drawn || x < 0 || y < 0 || x > 320 - ICON || y > 200 - ICON) return;
     while (i < note_count && (notes[i].x != x || notes[i].y != y)) ++i;
     if (i == note_count) {
         if (note_count < NOTES) ++note_count;
@@ -26,8 +36,10 @@ void M11_CsbModernNoteIcon(const uint8_t *page, int width, int height, int icon,
     notes[i].icon = icon;
     notes[i].x = x;
     notes[i].y = y;
+    notes[i].grounded = ground != NULL;
+    if (ground) memcpy(notes[i].ground, ground, ICON * ICON);
     for (int row = 0; row < ICON; ++row)
-        memcpy(notes[i].pixels + row * ICON, page + (y + row) * width + x, ICON);
+        memcpy(notes[i].pixels + row * ICON, drawn + row * stride, ICON);
 }
 
 /* The color bank in which the page still shows the noted pixels, or -1. Atari
@@ -65,6 +77,21 @@ static const uint8_t *lit_picture(const uint8_t pixels[256], const uint8_t color
     return (*slot)->ready ? (*slot)->rgba : NULL;
 }
 
+/* The colour under an icon, between the middles of its source pixels. */
+static int ground_at(const uint8_t ground[ICON * ICON], const uint8_t colors[256][3],
+    int x, int y, int scale, int c)
+{
+    const int u = 2 * x + 1 - scale, v = 2 * y + 1 - scale, one = 2 * scale;
+    const int left = u < 0 ? 0 : u / one, top = v < 0 ? 0 : v / one;
+    const int right = left < ICON - 1 && u >= 0 ? left + 1 : left;
+    const int low = top < ICON - 1 && v >= 0 ? top + 1 : top;
+    const int fx = u < 0 ? 0 : u % one, fy = v < 0 ? 0 : v % one;
+#define AT(row, column) colors[ground[(row) * ICON + (column)]][c]
+    return ((AT(top, left) * (one - fx) + AT(top, right) * fx) * (one - fy) +
+            (AT(low, left) * (one - fx) + AT(low, right) * fx) * fy) / (one * one);
+#undef AT
+}
+
 /* Cover the flat icons of an enlarged page with lit ones. Icons inside the
  * skipped viewport stay out. Marks the source pixels it covered. */
 static void draw_icons(const uint8_t *page, const uint8_t colors[256][3],
@@ -86,7 +113,7 @@ static void draw_icons(const uint8_t *page, const uint8_t colors[256][3],
         if ((skipViewport && note->x + ICON > viewportX && note->x < viewportX + 224 &&
              note->y + ICON > viewportY && note->y < viewportY + 136) ||
             (!(picture = m11_modern_item_picture(note->icon)) &&
-             !(picture = lit_picture(note->pixels, shades)))) continue;
+             (note->grounded || !(picture = lit_picture(note->pixels, shades))))) continue;
         for (int y = 0; y < side; ++y) {
             uint8_t *to = rgba + (size_t)(note->y * scale + y) * stride +
                 (size_t)note->x * (size_t)scale * 4u;
@@ -99,8 +126,11 @@ static void draw_icons(const uint8_t *page, const uint8_t colors[256][3],
                     for (int c = 0; c < 3; ++c) sum[c] += from[c] * from[3];
                     alpha += from[3];
                 }
-                for (int c = 0; c < 3; ++c)
-                    to[c] = (uint8_t)((sum[c] + (n * n * 255 - alpha) * shades[CLEAR][c]) / (n * n * 255));
+                for (int c = 0; c < 3; ++c) {
+                    const int under = note->grounded ?
+                        ground_at(note->ground, shades, x, y, scale, c) : shades[CLEAR][c];
+                    to[c] = (uint8_t)((sum[c] + (n * n * 255 - alpha) * under) / (n * n * 255));
+                }
                 to[3] = 255;
             }
         }

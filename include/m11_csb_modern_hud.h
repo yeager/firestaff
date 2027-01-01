@@ -20,6 +20,12 @@ const uint8_t *M11_CsbModernHudStrips(const uint8_t *indexed,
  * the page keeps the same pixels there. The number of the icon finds its picture
  * in m11_modern_item_pictures.h; -1 when it is unknown. */
 void M11_CsbModernNoteIcon(const uint8_t *page, int width, int height, int icon, int x, int y);
+/* The same for an icon on a ground that is not one plain colour: `ground` holds
+ * the 16x16 pixels that were there before, `drawn` points at the icon's first
+ * pixel, and x and y are its place on the whole page. Without a picture, the
+ * page keeps its enlarged icon. */
+void M11_ModernNoteIconOn(const uint8_t *drawn, int stride, int icon, int x, int y,
+    const uint8_t ground[256]);
 void M11_CsbModernForgetIcons(void);
 
 #endif

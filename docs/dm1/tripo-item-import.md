@@ -860,3 +860,13 @@ scroll) were ordered for these pictures. The floor still uses the earlier ones.
   arrangement with Original and runs without the pictures.
 - The poses were judged by eye, original icon beside picture. They have no
   silhouette score.
+
+Dungeon Master II has 288 icons for about 190 things. Those that look as in
+Dungeon Master share its picture (`same_as_dm1` in the loader). The others are
+named `dm2-CATEGORY-TYPE-FRAME.png`, with the categories weapons, clothes,
+scrolls, potions, containers and other things from 0, and come from
+[render_dm2_item_pictures.py](../../tools/render_dm2_item_pictures.py), which
+takes the same arguments. A frame without a picture shows the one before it.
+Eight models (sack, quiver, scarab, tankard, bat, jicama, scythe and brown
+mushroom) were ordered for it. The debug map and the meteor metal keep their
+icons.

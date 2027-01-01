@@ -1,3 +1,14 @@
+## The thing in the hand and pictures of carried things (2027-01)
+
+- The object in the leader's hand follows the pointer, as the 16x16 icon over a
+  black shadow with the hotspot at 8,8 (`SKWINSPX/src/v4/skguidrw.cpp`
+  `DRAW_ITEM_IN_HAND`, `DRAW_SHADOWED_HAND_CURSOR`, `CHANGE_CURSOR_HAND_ITEM`).
+  Before, nothing showed what one held. `dm2_v1_held_item_real_media` holds every
+  object of a DOS save.
+- DM2 Modern shows a rendered picture of each carried thing. See
+  `docs/dm2/dm2_modern_view.md`, "Carried things". The pages were compared with
+  Original by eye, PC DOS English, all things that the dungeon holds.
+
 ## From New Game to the castle gate with fresh champions (2027-01)
 
 PC DOS English, one unbroken game with saves in between, no health, food or

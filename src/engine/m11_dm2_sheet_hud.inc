@@ -93,6 +93,9 @@ static void m11_dm2_ui_picture(uint8_t *fb, int width, int height,
             rect.h += 2;
             source_x = source_y = 0;
         }
+        M11_Dm2ItemNote note;
+        m11_dm2_note_item_before(&note, fb, width, height, category, index, entry,
+                                 image_width, image_height, rect.x - source_x, rect.y - source_y);
         for (int y = 0; y < rect.h; ++y)
             for (int x = 0; x < rect.w; ++x) {
                 const int sx = source_x + x, sy = source_y + y;
@@ -106,6 +109,7 @@ static void m11_dm2_ui_picture(uint8_t *fb, int width, int height,
                     fb[(size_t)dy * (size_t)width + (size_t)dx] =
                         summary.palette16[color];
             }
+        m11_dm2_note_item_after(&note, fb);
     }
     dm2_v1_asset_free_pixels(pixels);
 }

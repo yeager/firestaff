@@ -3748,6 +3748,12 @@ int M11_GameView_GetDm2StartupMenuQuitHitRect(
 int M11_GameView_Dm2PreselectionReady(const M11_GameViewState* state);
 int M11_GameView_Dm2LeaderHandObjectIconAvailable(
     const M11_GameViewState* state);
+/* The object that DrawLeaderHandCursor laid over a DM2 page: the page without
+ * it, its 18x18 pixels with a mask, its picture number (see
+ * m11_modern_item_pictures.h) and its place. Zero when the page shows none. */
+int M11_GameView_Dm2HeldItem(const M11_GameViewState *state,
+    const uint8_t indexed[320 * 200], uint8_t restored[320 * 200],
+    uint8_t pixels[18 * 18], uint8_t drawn[18 * 18], int *number, int *left, int *top);
 int DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(M11_GameViewState* state,
                                         unsigned short thing);
 void DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(M11_GameViewState* state);

@@ -13,6 +13,7 @@ Needs Blender's Python module (pip install bpy). The GLB files are not in Git.
 import math
 import random
 import sys
+import zlib
 from pathlib import Path
 
 SIDE = 192
@@ -73,14 +74,14 @@ PICTURES = {
     18: ("made-ring", FRONT, 0, (3, 2, 12, 11), dict(metal=(0.5, 0.51, 0.53), stone=(0.12, 0.12, 0.13), tall=True)),
     19: ("made-ring", FRONT, 0, (3, 2, 12, 11), dict(metal=(1.0, 0.62, 0.13), stone=(0.0, 0.35, 0.9), tall=True, halo=(0.47, 0.3, (0.2, 0.85, 1.0)))),
     20: ("dragon-spit-single", SIDE_ON, 45, (1, 1, 15, 15), dict(thick=2.4, parts=[part(0, 0.86, **BROWN), part(0.86, 1, **SILVER)])),
-    21: ("dragon-spit-single", SIDE_ON, 45, (1, 1, 15, 15), dict(thick=2.4, parts=[part(0, 0.86, **BROWN), part(0.86, 1, grey=1.0, tint=(1.0, 0.12, 0.02), metal=0.2, rough=0.3)], halo=(0.88, 0.14, (1.0, 0.45, 0.05)))),
-    22: ("dragon-spit-single", SIDE_ON, 45, (1, 1, 15, 15), dict(thick=2.4, parts=[part(0, 0.86, **BROWN), part(0.86, 1, **GOLD)], halo=(0.88, 0.14, (1.0, 0.85, 0.2)))),
+    21: ("dragon-spit-single", SIDE_ON, 45, (1, 1, 15, 15), dict(thick=2.4, parts=[part(0, 0.86, **BROWN), part(0.86, 1, grey=1.0, tint=(1.0, 0.12, 0.02), metal=0.2, rough=0.3)], diagonal=True, halo=(0.88, 0.14, (1.0, 0.45, 0.05)))),
+    22: ("dragon-spit-single", SIDE_ON, 45, (1, 1, 15, 15), dict(thick=2.4, parts=[part(0, 0.86, **BROWN), part(0.86, 1, **GOLD)], diagonal=True, halo=(0.88, 0.14, (1.0, 0.85, 0.2)))),
     23: ("sword", SIDE_ON, 45, FULL, sword(GRIP, HILT, thick=1.3)),
     24: ("sword", SIDE_ON, 45, FULL, sword(GRIP, HILT, thick=1.3, sparks=(0.2, 0.95, 1.0))),
     25: ("longsword", SIDE_ON, 45, FULL, dict(align=True, thick=2.0, gain=1.2, parts=[part(0.23, 0.3, **GOLD), part(0.0, 0.05, **GOLD)])),
     26: ("longsword", SIDE_ON, 45, FULL, dict(align=True, thick=2.0, parts=[part(0.3, 1, grey=1.0, tint=(1.0, 0.02, 0.01), metal=0.3, rough=0.3), part(0.23, 0.3, **GOLD)], glow=(1.0, 0.1, 0.02))),
     27: ("firestaff", SIDE_ON, 45, (0, 2, 13, 15), dict(thick=1.6, gain=1.5)),
-    28: ("firestaff-complete", SIDE_ON, 45, FULL, dict(thick=1.6, gain=1.5, halo=(0.9, 0.09, (0.3, 0.95, 1.0)), sidefire=0.78)),
+    28: ("firestaff-complete", SIDE_ON, 45, FULL, dict(thick=1.6, gain=1.5, diagonal=True, halo=(0.9, 0.09, (0.3, 0.95, 1.0)), sidefire=0.78)),
     30: ("open-scroll", SIDE_ON, 0, FULL, dict(gain=1.3)),
     31: ("parchment-scroll", SIDE_ON, 0, (0, 4, 15, 11), dict(thick=1.5, gain=1.35)),
     32: ("dagger", SIDE_ON, 45, (1, 6, 9, 14), dict(size=1.25, gain=1.2, parts=[part(0.28, 0.37, **SILVER)])),
@@ -199,9 +200,9 @@ PICTURES = {
     145: ("chest", (1.0, -0.4, 0.5), 0, (0, 0, 15, 15), dict(gain=1.5, lid=True)),
     146: ("ash-heap", FRONT, 0, (1, 8, 14, 14), dict(gain=1.3, size=1.1)),
     147: ("bone-heap", TOP, 180, (1, 0, 15, 15), dict(gain=1.1)),
-    151: ("round-flask", FRONT, 0, (2, 0, 13, 15), dict(glass=(0.01, 0.42, 0.03), rune="##### .#.#. ..#.. .#.#. #####")),
+    151: ("round-flask", FRONT, 0, (2, 0, 13, 15), dict(glass=(0.01, 0.42, 0.03), ink=(0.02, 0.02, 0.02), rune="##### .#.#. ..#.. .#.#. #####")),
     163: ("tall-flask", FRONT, 0, (1, 0, 14, 15), dict(glass=(0.01, 0.10, 0.85))),
-    167: ("round-flask", FRONT, 0, (2, 0, 13, 15), dict(glass=(0.85, 0.02, 0.01), rune="#...# #..## #.#.# ##..# #...#")),
+    167: ("round-flask", FRONT, 0, (2, 0, 13, 15), dict(glass=(0.85, 0.02, 0.01), ink=(0.02, 0.02, 0.02), rune="#...# #..## #.#.# ##..# #...#")),
     168: ("apple", FRONT, 0, (1, 0, 14, 15), dict(tint=(1.15, 0.7, 0.62), gain=1.35)),
     169: ("corn", TOP, -45, (1, 0, 14, 15), dict(gain=1.15)),
     170: ("bread", (0.75, -0.85, 0.5), 0, (0, 1, 15, 14), dict(gain=1.5)),
@@ -618,6 +619,8 @@ def make_sling(o):
     outline_solid("pouch", circle(1.03, -0.72, 0.34, squash=0.75), [], 0.08, hide, 0.05).location.y = -0.08
 
 
+# More painters may join: each takes the picture, the options and the icon.
+EFFECTS = []
 MADE = {"made-sling": make_sling, "made-key": make_key, "made-ring": make_ring, "made-gem": make_gem}
 
 
@@ -638,7 +641,7 @@ def made_points():
     return np.array(points)
 
 
-def glass(mesh_object, colour, empty):
+def glass(mesh_object, colour, empty, full_to=0.50):
     """Coloured contents below the neck, a glossy coat, and the cork as it was."""
     import numpy as np
     me = mesh_object.data
@@ -650,7 +653,7 @@ def glass(mesh_object, colour, empty):
         height.attribute_name = "height"
         full = tree.nodes.new("ShaderNodeValToRGB")
         e = full.color_ramp.elements
-        level = 2.0 if empty else 0.50
+        level = 2.0 if empty else full_to
         e[0].position, e[0].color = 0.0, (*[c * 0.35 for c in colour], 1)
         e[1].position, e[1].color = min(level, 0.99), (*colour, 1)
         if not empty:
@@ -843,7 +846,7 @@ def render(icon, glbs, out, samples=64):
         if options.get("parts"):
             repaint(o, options["parts"], options.get("axis", 1))
         if "glass" in options:
-            glass(o, options["glass"], options.get("empty"))
+            glass(o, options["glass"], options.get("empty"), options.get("level", 0.50))
     right, up, eye = view_axes(view)
     a = math.radians(turn)
     # Turning the picture counterclockwise turns the camera clockwise.
@@ -874,7 +877,7 @@ def render(icon, glbs, out, samples=64):
     lamp.data.angle = 0.25
     lamp.matrix_world = mathutils.Vector(tuple(light)).to_track_quat("Z", "Y").to_matrix().to_4x4()
     s.collection.objects.link(lamp)
-    path = out / f"{icon:03d}.png"
+    path = out / (f"{icon}.png" if isinstance(icon, str) else f"{icon:03d}.png")
     s.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
     image = np.asarray(Image.open(path).convert("RGBA"), np.float32) / 255
@@ -913,7 +916,7 @@ def effects(image, options, icon):
         arc = Image.new("L", (n, n))
         d = ImageDraw.Draw(arc)
         for side in (-1, 1, -1, 1):
-            at, points = 0.3, []
+            at, points = options.get("sparks_from", 0.3), []
             while at < 1.02:
                 off = side * rng.uniform(0.05, 0.14)
                 points.append((n * (at + off * 0.7), n * (1 - at + off * 0.7)))
@@ -926,7 +929,7 @@ def effects(image, options, icon):
     if "halo" in options:
         # Light around one spot: along the diagonal, or at (x, y, colour).
         spot = options["halo"]
-        if icon in (21, 22, 28):
+        if options.get("diagonal"):
             x, y, colour, reach = spot[0], 1 - spot[0], np.array(spot[2]), spot[1]
         else:
             x, y, colour, reach = spot[0], spot[1], np.array(spot[2]), spot[3] if len(spot) > 3 else 0.3
@@ -965,7 +968,7 @@ def effects(image, options, icon):
         m = soft(np.asarray(d) / 255, 1)
         image = over(np.broadcast_to(np.array([0.25, 0.55, 1.0]), image[..., :3].shape), m, image)
     if "rune" in options:
-        image = paint_rune(image, options["rune"], icon)
+        image = paint_rune(image, options["rune"], options.get("ink", (0.93, 0.95, 1.0)))
     if "twin" in options:
         image = over(image[..., :3], image[..., 3], image[:, ::-1])
     if "mark" in options:
@@ -985,6 +988,8 @@ def effects(image, options, icon):
         image = needle(image, options["needle"])
     if "flame" in options:
         image = flame(image, options["flame"], icon)
+    for extra in EFFECTS:
+        image = extra(image, options, icon)
     return image
 
 
@@ -993,7 +998,7 @@ def over_behind(colour, alpha, image):
     return over(image[..., :3], image[..., 3], np.dstack([colour, alpha]))
 
 
-def paint_rune(image, rune, icon):
+def paint_rune(image, rune, ink):
     """The sign that names a potion, painted as joined strokes on the belly."""
     import numpy as np
     from PIL import Image, ImageDraw, ImageFilter
@@ -1016,7 +1021,7 @@ def paint_rune(image, rune, icon):
             d.line((at(x, y), at(*q)), fill=255, width=int(w))
     m = np.asarray(sheet.filter(ImageFilter.GaussianBlur(n / 300)), np.float32) / 255
     shade = np.clip(image[..., :3].mean(2), 0, 1)
-    ink = (np.array([0.02, 0.02, 0.02]) if icon in (151, 167) else np.array([0.93, 0.95, 1.0])) * (0.85 + 0.15 * shade[..., None])
+    ink = np.array(ink) * (0.85 + 0.15 * shade[..., None])
     return over(np.broadcast_to(ink, image[..., :3].shape), m * 0.96, image)
 
 
@@ -1053,7 +1058,7 @@ def flame(image, size, icon, where=None):
     far = (cols - rows).argmax()
     hx, hy = where or (cols[far] / n - 0.05, rows[far] / n + 0.06)
     tall, wide = 0.20 + 0.32 * size, 0.07 + 0.08 * size
-    rng = np.random.default_rng(icon)
+    rng = np.random.default_rng(zlib.crc32(icon.encode()) if isinstance(icon, str) else icon)
     out = np.zeros((n, n))
     for k in range(7):
         ph, sh = rng.uniform(0, 6.3), rng.uniform(-0.6, 0.6) * wide

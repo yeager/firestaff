@@ -36658,25 +36658,18 @@ int dm2_v1_runtime_get_eye_held_chest_icon_source(
     return 1;
 }
 
-int dm2_v1_runtime_get_inventory_icon_source(
-    uint8_t champion, uint8_t slot,
+/* `slot` is the animation helper's place argument; -1 is the leader's hand. */
+static int dm2_runtime_record_icon_source(
+    DM2_V1_RuntimeState *rt, int16_t record, int32_t slot,
     DM2_V1_RuntimeInventoryIconSource *out_source)
 {
     DM2_V1_RuntimeInventoryIconSource result;
     DM2_V1_GuiDrawCallbacks callbacks;
     DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
     DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
-    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
-    int16_t record;
     int8_t icon;
 
-    if (out_source) memset(out_source, 0, sizeof(*out_source));
     memset(&result, 0, sizeof(result));
-    if (!out_source || !rt->source_party_valid || champion >= 4u ||
-        champion >= (uint8_t)rt->source_party.heros_in_party || slot >= 30u)
-        return 0;
-    record = rt->source_party.hero[champion].item[slot];
-    if (record == -1) return 0;
     if (!dm2_v1_skproject_query_cls1_from_record_ex(
             (uint16_t)record, &rt->record_pools, &result.category,
             &cls1_receipt) ||
@@ -36685,17 +36678,48 @@ int dm2_v1_runtime_get_inventory_icon_source(
             &cls2_receipt)) return 0;
 
     dm2_runtime_inventory_icon_callbacks(&callbacks);
-    /* DRAW_ITEMS_HANDS_OR_INVENTORY passes itemNo (0..29) to
-     * DRAW_ITEM_ICON at table slot itemNo + 8. The animation helper receives
-     * that itemNo after DRAW_ITEM_ICON subtracts the table offset. */
     icon = dm2_v1_guidraw_2405_014a(
-        (int32_t)(uint16_t)record, (int32_t)slot, 1, &callbacks, rt);
+        (int32_t)(uint16_t)record, slot, 1, &callbacks, rt);
     if (icon < 0) return 0;
     result.source_record = (uint16_t)record;
     result.image_field = (uint8_t)icon;
     if (!cls1_receipt.valid || !cls2_receipt.valid) return 0;
     *out_source = result;
     return 1;
+}
+
+int dm2_v1_runtime_get_inventory_icon_source(
+    uint8_t champion, uint8_t slot,
+    DM2_V1_RuntimeInventoryIconSource *out_source)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int16_t record;
+
+    if (out_source) memset(out_source, 0, sizeof(*out_source));
+    if (!out_source || !rt->source_party_valid || champion >= 4u ||
+        champion >= (uint8_t)rt->source_party.heros_in_party || slot >= 30u)
+        return 0;
+    record = rt->source_party.hero[champion].item[slot];
+    if (record == -1) return 0;
+    /* DRAW_ITEMS_HANDS_OR_INVENTORY passes itemNo (0..29) to
+     * DRAW_ITEM_ICON at table slot itemNo + 8. The animation helper receives
+     * that itemNo after DRAW_ITEM_ICON subtracts the table offset. */
+    return dm2_runtime_record_icon_source(rt, record, (int32_t)slot, out_source);
+}
+
+/* SKWINSPX/src/v4/skguidrw.cpp DRAW_ITEM_IN_HAND asks for the frame of the
+ * object in the leader's hand with place -1. */
+int dm2_v1_runtime_get_leader_hand_icon_source(
+    DM2_V1_RuntimeInventoryIconSource *out_source)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+
+    if (out_source) memset(out_source, 0, sizeof(*out_source));
+    if (!out_source || !rt->source_party_valid || !rt->record_pools_valid ||
+        !rt->record_pools.valid || rt->leader_hand_object == 0u ||
+        rt->leader_hand_object >= 0xffffu) return 0;
+    return dm2_runtime_record_icon_source(
+        rt, (int16_t)(uint16_t)rt->leader_hand_object, -1, out_source);
 }
 
 int dm2_v1_runtime_get_leader_hand_item_survey_source(
