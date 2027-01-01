@@ -1466,6 +1466,7 @@ static int m11_csb_install_runtime_source_graphic(
     unsigned int graphic_index);
 static int m11_v1_champion_icon_invisibility_remap(int paletteIndex);
 static int m11_inventory_champion_index(const M11_GameViewState *state);
+static void m11_leader_hand_changed_food_panel(M11_GameViewState *state);
 static int m11_csb_spell_sync_runtime_to_legacy(M11_GameViewState* state);
 
 static void m11_apply_csb_runtime_m11_mirror_receipt(
@@ -7461,16 +7462,13 @@ static int m11_csb_atari_st_draw_object_description_material(
     CSB_V1_CSBWinInventoryIconMaterial0232 material;
     const uint8_t *source = NULL;
     uint16_t thing;
-    int owner, icon, width = 0, height = 0;
+    int icon, width = 0, height = 0;
     if (!state || !profile || !layout || !pixels || !state->inventoryPanelActive ||
         state->candidateMirrorPanelActive || state->dm1PressingMouth ||
-        (state->v1FoodWaterPanelActive && !state->v1EyePressActive) ||
+        /* Without the eye, F0347 only calls F0342 for scrolls and chests. */
+        !state->v1EyePressActive ||
         !profile->runtime.party_state_valid) return 1;
-    owner = m11_inventory_champion_index(state);
-    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount) return 1;
-    thing = state->v1EyePressActive ?
-        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
-        profile->runtime.party_state.Champions[owner].Slots[CSB_V1_SLOT_ACTION_HAND];
+    thing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
     if (thing == THING_NONE || thing == THING_ENDOFLIST ||
         THING_GET_TYPE(thing) == THING_TYPE_SCROLL ||
         THING_GET_TYPE(thing) == THING_TYPE_CONTAINER) return 1;
@@ -7508,7 +7506,10 @@ static int m11_csb_atari_st_draw_object_indicator(
     thing = state->v1EyePressActive ?
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
         profile->runtime.party_state.Champions[owner].Slots[CSB_V1_SLOT_ACTION_HAND];
-    if (thing == THING_NONE || thing == THING_ENDOFLIST) return 1;
+    if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+        (!state->v1EyePressActive &&
+         THING_GET_TYPE(thing) != THING_TYPE_SCROLL &&
+         THING_GET_TYPE(thing) != THING_TYPE_CONTAINER)) return 1;
     if (!m11_csb_csbwin_hud_source_resolver(
             state, state->v1EyePressActive ? 19u : 18u, &source, &width, &height) ||
         !source || width != 16 || height != 9) return 0;
@@ -37378,6 +37379,10 @@ static int m11_apply_dm1_spell_failure_feedback_f0412(
     }
     sourceFeedback = dm1_spell_failureFeedback(failureReason);
     if (!sourceFeedback) return 0;
+    if (m11_source_is_csb(state) && state->csbBootProfile)
+        (void)csb_v1_runtime_publish_spell_failure_f0410_pc34(
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+            casterIndex, failureReason, spellSkillIndex);
     m11_theron_campaign_say_failure(state, failureReason);
     memset(&feedback, 0, sizeof(feedback));
     feedback.failureType = sourceFeedback->failureType;
@@ -55755,14 +55760,13 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
      * C127/C026 ordinals do not identify the catalog's text-storage order. */
     m11_format_champion_name(state->world.party.champions[championIndex].name,
                              mirrorName, sizeof(mirrorName));
-    if (m11_csb_is_fmtowns_profile(
-            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+    if (m11_source_is_csb(state) && state->csbBootProfile) {
         CSB_V1_BootProfile *profile = state->csbBootProfile;
         /* F0282:837-845 resets G0362 when the first champion joins.
          * F0280's provisional candidate is not yet a confirmed party. */
         if (profile->runtime.party_state.ChampionCount == 1)
             profile->runtime.csbwin_last_party_move_time = profile->runtime.game_time;
-        (void)csb_v1_runtime_publish_fmtowns_recruit_message(
+        (void)csb_v1_runtime_publish_recruit_message_pc34(
             &profile->runtime, championIndex, reincarnate);
     }
     if (m11_is_dm1_source_kind(state->sourceKind) &&
@@ -91692,6 +91696,10 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                     champName)) {
                 return 0;
             }
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT)
+                (void)csb_v1_runtime_publish_coin_message_pc34(
+                    &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+                    flipPlan.comesUpHeads);
             m11_theron_campaign_say_coin(state, flipPlan.comesUpHeads);
             m11_log_event(state, M11_COLOR_LIGHT_CYAN,
                           "T%u: IT COMES UP %s.",
@@ -93332,8 +93340,7 @@ int DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(M11_GameViewState* state,
     }
     if (!m11_dm1_source_inventory(state) || state->dm1VisiblePanel!=M11_DM1_PANEL_STATISTICS)
         state->v1ChampionStatsPanelActive = 0;
-    if (!m11_dm1_source_inventory(state) || state->dm1VisiblePanel!=M11_DM1_PANEL_FOOD)
-        state->v1FoodWaterPanelActive = 0;
+    m11_leader_hand_changed_food_panel(state);
     return 1;
 }
 
@@ -93354,8 +93361,7 @@ void DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(M11_GameViewState* state)
         state->v1ScrollPanelActive = 0;
         state->v1ScrollPanelThing = THING_NONE;
     }
-    if (!m11_dm1_source_inventory(state) || state->dm1VisiblePanel!=M11_DM1_PANEL_FOOD)
-        state->v1FoodWaterPanelActive = 0;
+    m11_leader_hand_changed_food_panel(state);
 }
 
 unsigned short DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(const M11_GameViewState* state) {
@@ -94101,6 +94107,47 @@ void DM1_V1_M11Runtime_CloseOpenChestPc34Compat(M11_GameViewState* state) {
     state->v1OpenChestSlotsValid = 0;
 }
 
+/* The CSB editions whose inventory panel follows F0347. */
+static int m11_csb_has_source_inventory_panel(const M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile = state->csbBootProfile;
+    return m11_source_is_csb(state) && profile &&
+        (m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile) ||
+         profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+         profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+         profile->variant_id == CSB_V1_VARIANT_ST_F20J);
+}
+
+/* F0347: a scroll or a chest in the action hand has its own panel. */
+static int m11_action_hand_shows_food_panel(unsigned short thing)
+{
+    return thing == THING_NONE || thing == THING_ENDOFLIST ||
+        (THING_GET_TYPE(thing) != THING_TYPE_SCROLL &&
+         THING_GET_TYPE(thing) != THING_TYPE_CONTAINER);
+}
+
+/* CHAMPION.C F0297/F0298 change the object in the mouse hand only. The
+ * inventory keeps its panel; F0301 redraws it when the action hand changes. */
+static void m11_leader_hand_changed_food_panel(M11_GameViewState *state)
+{
+    int owner;
+    if (!m11_csb_has_source_inventory_panel(state)) {
+        if (!m11_dm1_source_inventory(state) ||
+            state->dm1VisiblePanel != M11_DM1_PANEL_FOOD)
+            state->v1FoodWaterPanelActive = 0;
+        return;
+    }
+    if (!state->inventoryPanelActive) state->v1FoodWaterPanelActive = 0;
+    /* The held eye and mouth have a panel of their own until release. */
+    if (!state->inventoryPanelActive || state->v1EyePressActive ||
+        state->dm1PressingMouth) return;
+    owner = m11_inventory_champion_index(state);
+    if (owner >= 0 && owner < CHAMPION_MAX_PARTY)
+        state->v1FoodWaterPanelActive = m11_action_hand_shows_food_panel(
+            state->world.party.champions[owner].inventory[CHAMPION_SLOT_ACTION_HAND]);
+}
+
 /* ReDMCSB PANEL.C F0353:2162-2193 restores the normal inventory panel as
  * soon as the eye button is released.  F0347 closes the eye-opened chest
  * first; an action-hand container is then reopened by the ordinary F0333
@@ -94139,19 +94186,10 @@ static int m11_restore_v1_inventory_panel(M11_GameViewState* state) {
      * F0347:1654-1686 restores F0345's FOOD/WATER page for an empty or
      * ordinary action hand; only a scroll or container selects a different
      * panel. C071 had cleared this flag on press, leaving C017 bare. */
-    const CSB_V1_BootProfile *profile = state->csbBootProfile;
     if (m11_is_dm1_source_kind(state->sourceKind) ||
-        (m11_source_is_csb(state) &&
-         (m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile) ||
-          (profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-                       profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
-                       profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
-                       profile->variant_id == CSB_V1_VARIANT_ST_F20J))))) {
+        m11_csb_has_source_inventory_panel(state))
         state->v1FoodWaterPanelActive =
-            action_hand == THING_NONE || action_hand == THING_ENDOFLIST ||
-            (THING_GET_TYPE(action_hand) != THING_TYPE_SCROLL &&
-             THING_GET_TYPE(action_hand) != THING_TYPE_CONTAINER);
-    }
+            m11_action_hand_shows_food_panel(action_hand);
     if (action_hand != THING_NONE && action_hand != THING_ENDOFLIST &&
         THING_GET_TYPE(action_hand) == THING_TYPE_CONTAINER) {
         (void)DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(state);
@@ -102287,6 +102325,15 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
             state->championDamageAmount[i] = 0;
         }
     }
+    /* The same redraw in CSB, whose runtime owns the damage number. */
+    if (m11_csb_has_source_inventory_panel(state)) {
+        CSB_V1_RuntimeProfile *runtime =
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime;
+        if (state->inventoryPanelActive)
+            csb_v1_runtime_name_redrawn_pc34(
+                runtime, m11_inventory_champion_index(state));
+        csb_v1_runtime_name_redrawn_pc34(runtime, championIndex);
+    }
     sameOpen = state->inventoryPanelActive &&
                m11_inventory_champion_index(state) == championIndex;
     state->mapOverlayActive = 0;
@@ -102357,23 +102404,10 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
             .inventory[CHAMPION_SLOT_ACTION_HAND] == THING_NONE) {
         state->v1FoodWaterPanelActive = 1;
     }
-    if (m11_source_is_csb(state)) {
-        const CSB_V1_BootProfile *profile = state->csbBootProfile;
-        if (m11_csb_is_fmtowns_profile(profile) ||
-            (profile && (m11_csb_is_amiga_profile(profile) ||
-                         profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-                         profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
-                         profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
-                         profile->variant_id == CSB_V1_VARIANT_ST_F20J))) {
-            unsigned short hand = state->world.party.champions[championIndex]
-                .inventory[CHAMPION_SLOT_ACTION_HAND];
-            /* F0347 selects F0345 for an empty or ordinary action hand. */
-            state->v1FoodWaterPanelActive =
-                hand == THING_NONE || hand == THING_ENDOFLIST ||
-                (THING_GET_TYPE(hand) != THING_TYPE_SCROLL &&
-                 THING_GET_TYPE(hand) != THING_TYPE_CONTAINER);
-        }
-    }
+    if (m11_csb_has_source_inventory_panel(state))
+        state->v1FoodWaterPanelActive = m11_action_hand_shows_food_panel(
+            state->world.party.champions[championIndex]
+                .inventory[CHAMPION_SLOT_ACTION_HAND]);
     m11_clear_v1_mouth_visual(state);
     /* PANEL.C F0355:2427-2432 -> CHAMDRAW.C F0292:1060-1075 ->
      * PANEL.C F0347/F0342 -> CHEST.C F0333:35-58 opens the English

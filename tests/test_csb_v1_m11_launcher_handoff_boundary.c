@@ -9531,7 +9531,27 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
     view->dm1PressingMouth = 0;
     view->dm1InventoryChampionOrdinal = 1;
     profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = thing;
-    for (int mode = 0; mode < 2; ++mode) {
+    {
+        /* F0347 calls F0342 for a scroll or a chest only: without the eye an
+         * ordinary object in the action hand leaves no trace in the panel. */
+        unsigned char *empty = malloc(320u * 200u);
+        unsigned int panel_bad = !empty;
+        view->v1EyePressActive = 0;
+        view->leaderHandThing = THING_NONE;
+        view->leaderHandObjectPresent = 0;
+        for (int held = 0; empty && held < 2; ++held) {
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] =
+                held ? thing : THING_NONE;
+            memset(held ? frame : empty, 0, 320u * 200u);
+            M11_GameView_Draw(view, held ? frame : empty, 320, 200);
+        }
+        for (int y = 85; empty && y < 158; ++y)
+            panel_bad += memcmp(frame + y * 320 + 80, empty + y * 320 + 80, 144u) != 0;
+        expect_true(panel_bad == 0,
+            "Atari F0347 shows no panel for an ordinary object in the action hand");
+        free(empty);
+    }
+    for (int mode = 1; mode < 2; ++mode) {
         const M11_AssetSlot *asset;
         view->v1EyePressActive = mode;
         view->leaderHandThing = thing;
@@ -9634,7 +9654,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         else {
             unsigned char old = record[3];
             record[3] |= 0x43u; /* poisoned, broken and cursed */
-            view->v1EyePressActive = 0;
+            view->v1EyePressActive = 1;
             memset(frame, 0, 320u * 200u);
             M11_GameView_Draw(view, frame, 320, 200);
             for (int y = 0; y < M11_FONT_CHAR_VISIBLE_H; ++y)
@@ -9663,7 +9683,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
              * Use an original weapon record with the source torch subtype. */
             record[2] = (unsigned char)((record[2] & 0x80u) | 2u);
             profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = thing;
-            view->v1EyePressActive = 0;
+            view->v1EyePressActive = 1;
             for (int charged = 0; charged <= 1; ++charged) {
                 record[3] = charged ? 0x04u : 0u; /* one charge, no attributes */
                 {
@@ -10260,7 +10280,7 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
     expect_true(material_count > 0 && material_bad == 0,
         "Atari F0342 uses native panel, circle and opaque object atlas crop");
     expect_true(opaque > 0 && mismatch == 0,
-        "Atari F0339 uses original transparent arrow and eye at G0033");
+        "Atari F0339 uses the original transparent eye at G0033");
     profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = saved_slot;
     view->leaderHandThing = saved_hand;
     view->leaderHandObjectPresent = hand_present;

@@ -4579,6 +4579,7 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
                     champion->Attributes |= 0x4000u; /* MASK0x4000_VIEWPORT */
                 } else {
                     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX;
+                    csb_v1_runtime_name_redrawn_pc34(profile, champion_index);
                 }
                 if (slot == CSB_V1_SLOT_ACTION_HAND)
                     champion->Attributes |= 0x8000u;
@@ -6247,40 +6248,117 @@ static void csb_v1_runtime_publish_party_text_message(
     profile->csbwin_text_message_receipt = *message_receipt;
 }
 
-/* REVIVE.C F0282:847-875 prints a linefeed, the native champion name,
- * then the source-language suffix in G0046's champion color. */
-int csb_v1_runtime_publish_fmtowns_recruit_message(
+void csb_v1_runtime_name_redrawn_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    if (profile && champion_index >= 0 && champion_index < CSB_V1_MAX_CHAMPIONS)
+        profile->champion_display_damage[champion_index] = 0u;
+}
+
+static int csb_v1_runtime_is_amiga_multi_pc34(const CSB_V1_RuntimeProfile *profile)
+{
+    return profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+           profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
+}
+
+/* F0051, then F0047 with the champion's name between two texts. F0047 breaks
+ * lines at spaces only, so one call gives the same rows as three. */
+static int csb_v1_runtime_print_champion_message_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, uint8_t color,
+    const char *prefix, const char *suffix)
+{
+    CSB_V1_RuntimeTextMessageReceipt message;
+    const char *name = "";
+    int length, name_length = 0;
+    memset(&message, 0, sizeof(message));
+    if (champion_index >= 0) {
+        if (!profile->party_state_valid || champion_index >= 4 ||
+            champion_index >= profile->party_state.ChampionCount) return 0;
+        name = profile->party_state.Champions[champion_index].Name;
+        while (name_length < (int)sizeof(profile->party_state.Champions[0].Name) &&
+               name[name_length]) ++name_length;
+        if (!name_length) return 0;
+    }
+    length = snprintf(message.text, sizeof(message.text), "%s%.*s%s", prefix,
+                      name_length, name, suffix);
+    if (length <= 0 || (size_t)length >= sizeof(message.text)) return 0;
+    message.valid = 1;
+    message.source_color = color;
+    message.text_thing = THING_NONE;
+    message.source_game_time = profile->game_time;
+    csb_v1_runtime_publish_party_text_message(profile, &message);
+    return 1;
+}
+
+/* REVIVE.C F0282:847-893 prints a linefeed, the champion's name and the text
+ * of the edition in G0046's champion color. */
+int csb_v1_runtime_publish_recruit_message_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index, int reincarnate)
 {
     static const uint8_t colors[4] = {7, 11, 8, 14};
-    CSB_V1_RuntimeTextMessageReceipt message;
-    const char *suffix;
-    const CSB_V1_Champion *champion;
-    size_t name_length, suffix_length;
-    if (!profile || !profile->party_state_valid || champion_index < 0 ||
-        champion_index >= 4 || champion_index >= profile->party_state.ChampionCount ||
-        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) return 0;
-    champion = &profile->party_state.Champions[champion_index];
+    const char *prefix = "", *suffix;
+    if (!profile || champion_index < 0 || champion_index >= 4) return 0;
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         /* F31J REVIVE.C uses Shift-JIS literals with no separating space. */
         suffix = reincarnate ? "\x82\xcd\x90\xb6\x82\xdc\x82\xea\x95\xcf\x82\xed\x82\xc1\x82\xbd"
                              : "\x82\xcd\x90\xb6\x82\xab\x95\xd4\x82\xc1\x82\xbd";
+    } else if (csb_v1_runtime_is_amiga_multi_pc34(profile)) {
+        prefix = csb_v1_runtime_language_text_c700(profile, reincarnate ? 75u : 73u);
+        suffix = csb_v1_runtime_language_text_c700(profile, reincarnate ? 76u : 74u);
+        if (!suffix[0]) return 0;
     } else suffix = reincarnate ? " REINCARNATED." : " RESURRECTED.";
-    name_length = 0;
-    while (name_length < sizeof(champion->Name) && champion->Name[name_length])
-        ++name_length;
-    suffix_length = strlen(suffix);
-    memset(&message, 0, sizeof(message));
-    if (!name_length || name_length + suffix_length >= sizeof(message.text)) return 0;
-    message.valid = 1;
-    message.source_color = colors[champion_index];
-    message.text_thing = THING_NONE;
-    message.source_game_time = profile->game_time;
-    memcpy(message.text, champion->Name, name_length);
-    memcpy(message.text + name_length, suffix, suffix_length);
-    csb_v1_runtime_publish_party_text_message(profile, &message);
-    return 1;
+    return csb_v1_runtime_print_champion_message_pc34(
+        profile, champion_index, colors[champion_index], prefix, suffix);
+}
+
+/* MENU.C F0410 prints why a spell failed, in cyan. Only the texts for a
+ * priest and a wizard exist in the multilingual Amiga program (C51..C60). */
+int csb_v1_runtime_publish_spell_failure_f0410_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int reason,
+    int skill_index)
+{
+    static const char *const names[4] = { "FIGHTER", "NINJA", "PRIEST", "WIZARD" };
+    const char *prefix = "", *suffix = NULL;
+    char practice[64];
+    unsigned int text = 0u;
+    if (!profile || champion_index < 0 ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) return 0;
+    if (skill_index > 3) skill_index = (skill_index - 4) / 4;
+    switch (reason) {
+    case 0: /* C00_FAILURE_NEEDS_MORE_PRACTICE */
+        if (skill_index < 0 || skill_index > 3) return 0;
+        text = skill_index == 3 ? 51u : 53u;
+        snprintf(practice, sizeof(practice),
+                 " NEEDS MORE PRACTICE WITH THIS %s SPELL.", names[skill_index]);
+        suffix = practice;
+        break;
+    case 1: text = 55u; suffix = " MUMBLES A MEANINGLESS SPELL."; break;
+    case 10: text = 57u; suffix = " NEEDS AN EMPTY FLASK IN HAND FOR POTION."; break;
+    case 11: text = 59u;
+        suffix = " NEEDS A MAGIC MAP IN ACTION HAND FOR THIS SPELL."; break;
+    default: return 0;
+    }
+    if (csb_v1_runtime_is_amiga_multi_pc34(profile)) {
+        prefix = csb_v1_runtime_language_text_c700(profile, text);
+        suffix = csb_v1_runtime_language_text_c700(profile, text + 1u);
+        if (!suffix[0]) return 0;
+    }
+    return csb_v1_runtime_print_champion_message_pc34(
+        profile, champion_index, 4u, prefix, suffix);
+}
+
+/* MENU.C F0407 C005 through F0381, in cyan. */
+int csb_v1_runtime_publish_coin_message_pc34(
+    CSB_V1_RuntimeProfile *profile, int heads)
+{
+    const char *text;
+    if (!profile) return 0;
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)
+        text = heads ? "\x95\x5c" : "\x97\xa0";
+    else if (csb_v1_runtime_is_amiga_multi_pc34(profile))
+        text = csb_v1_runtime_language_text_c700(profile, heads ? 69u : 70u);
+    else text = heads ? "IT COMES UP HEADS." : "IT COMES UP TAILS.";
+    return csb_v1_runtime_print_champion_message_pc34(profile, -1, 4u, "", text);
 }
 
 int csb_v1_runtime_text_message_active_pc34(
@@ -21684,6 +21762,8 @@ int csb_v1_runtime_consume_potion_from_leader_hand_pc34(
         if (event_index < 0) return 0;
         champion->ShieldStrength = (uint16_t)(champion->ShieldStrength + adjusted);
         champion->Attributes |= 0x1000u;
+        if (champion_index + 1 != profile->csbwin_inventory_champion_ordinal)
+            csb_v1_runtime_name_redrawn_pc34(profile, champion_index);
         break;
     case 13: {
         int mana = champion->CurrentMana + adjusted + (adjusted - 8);
@@ -27183,8 +27263,11 @@ static void csb_v1_runtime_mark_shield_status_pc34(CSB_V1_RuntimeProfile *p)
 {
     int i;
     if (!p || !p->party_state_valid) return;
-    for (i = 0; i < p->party_state.ChampionCount && i < CSB_V1_MAX_CHAMPIONS; ++i)
+    for (i = 0; i < p->party_state.ChampionCount && i < CSB_V1_MAX_CHAMPIONS; ++i) {
         p->party_state.Champions[i].Attributes |= 0x1000u;
+        if (i + 1 != p->csbwin_inventory_champion_ordinal)
+            csb_v1_runtime_name_redrawn_pc34(p, i);
+    }
 }
 
 static int csb_v1_runtime_cast_light_family_pc34(
@@ -34656,6 +34739,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                 shielded->ShieldStrength =
                     (uint16_t)(shielded->ShieldStrength - defense);
                 shielded->Attributes |= 0x1000u;
+                if (record->aux0 + 1 != profile->csbwin_inventory_champion_ordinal)
+                    csb_v1_runtime_name_redrawn_pc34(profile, record->aux0);
             }
             break;
         /* TIMELINE.C F0261:2002-2013. C80-C82 decrement the
@@ -47224,6 +47309,8 @@ int csb_v1_runtime_set_leader(CSB_V1_RuntimeProfile *profile,
                 (uint16_t)(profile->party_state.Champions[old].Load - weight);
             profile->party_state.Champions[old].Attributes |=
                 CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u;
+            if (old + 1 != profile->csbwin_inventory_champion_ordinal)
+                csb_v1_runtime_name_redrawn_pc34(profile, old);
         }
         if (champion_index >= 0) {
             profile->party_state.Champions[champion_index].Load =
@@ -47231,9 +47318,12 @@ int csb_v1_runtime_set_leader(CSB_V1_RuntimeProfile *profile,
             /* CLIKCHAM.C F0368 updates the leader and held-object load
              * even for G0299, but skips the new leader's DrawState flags
              * while that champion is the open mirror candidate. */
-            if (champion_index + 1 != profile->candidate_champion_ordinal)
+            if (champion_index + 1 != profile->candidate_champion_ordinal) {
                 profile->party_state.Champions[champion_index].Attributes |=
                     CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u | CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+                if (champion_index + 1 != profile->csbwin_inventory_champion_ordinal)
+                    csb_v1_runtime_name_redrawn_pc34(profile, champion_index);
+            }
         }
     }
     if (champion_index < 0) {
@@ -47368,6 +47458,7 @@ int csb_v1_runtime_rotate_party(CSB_V1_RuntimeProfile *profile,
                 if (icon >= 0 && icon <= 3) {
                     champion->Attributes |= selected ? 0x4000u :
                         CSB_V1_CHAMPION_ATTRIBUTE_STATUS_BOX;
+                    if (!selected) csb_v1_runtime_name_redrawn_pc34(profile, i);
                     if (slot == CSB_V1_SLOT_ACTION_HAND)
                         champion->Attributes |= 0x8000u;
                 }

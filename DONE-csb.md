@@ -25609,3 +25609,25 @@ and everything carried after every tick. Found and fixed:
 
 Checks: `csb_v1_keyboard_commands_pc34_compat` and
 `csb_v1_runtime_tick_accumulator`.
+
+## CSB's own messages and the food panel
+
+Found by comparing the whole screen with the Atari ST 2.1 program after every
+tick of the random play described in `docs/parity/ORIGINAL_EMULATOR_COMPARISON.md`.
+
+- Atari ST, Amiga and English FM Towns print why a spell failed (MENU.C F0410),
+  how a flipped coin lands (F0407 C005) and who was resurrected or reincarnated
+  (REVIVE.C F0282:847-893). Firestaff wrote those texts to DM1's text rows,
+  which CSB never shows. The multilingual Amiga program takes them from its
+  text table (C51-C60, C69, C70, C73-C76). Japanese FM Towns shows the coin too.
+- G0362, the time of the last step, starts when the first champion joins in
+  every edition (F0282:837-838), not only on FM Towns.
+- Moving an object to or from the mouse hand keeps the food and water panel in
+  the inventory (CHAMPION.C F0297/F0298, PANEL.C F0347). Firestaff took it away,
+  and on Atari ST showed the object in the action hand instead.
+- A damage number goes when the champion's name or status box is painted again
+  (CHAMDRAW.C F0292): a new leader, the inventory, a shield, a compass in the
+  hand or an object put in it. Firestaff kept it for five ticks.
+
+Checks: `csb_v1_program_messages`,
+`m11_csb_leader_hand_no_dm1_fallback`.

@@ -2252,6 +2252,14 @@ int main(void)
                           "Atari eye release restores the normal inventory");
                     check(state.v1FoodWaterPanelActive == !scroll,
                           "Atari F0353 restores F0345 only for ordinary action hands");
+                    /* F0297/F0298 leave the panel as it is. */
+                    (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(
+                        &state, (unsigned short)(THING_TYPE_WEAPON << 10));
+                    check(state.v1FoodWaterPanelActive == !scroll,
+                          "Atari keeps its panel when the mouse takes an object");
+                    DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(&state);
+                    check(state.v1FoodWaterPanelActive == !scroll,
+                          "Atari keeps its panel when the mouse lets go of it");
                 }
             }
             memcpy(&state, saved_state, sizeof(state));

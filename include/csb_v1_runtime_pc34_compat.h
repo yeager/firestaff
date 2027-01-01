@@ -931,8 +931,19 @@ void csb_v1_runtime_amiga_message_vblank(CSB_V1_RuntimeProfile *profile,
  * C015 rows expire after 70 ticks. */
 int csb_v1_runtime_text_message_active_pc34(
     const CSB_V1_RuntimeProfile *profile);
-int csb_v1_runtime_publish_fmtowns_recruit_message(
+/* Messages of REVIVE.C F0282, MENU.C F0410 (reason as in DEFS.H, 0, 1, 10
+ * or 11) and the FLIP action, in the words of the running edition. */
+int csb_v1_runtime_publish_recruit_message_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index, int reincarnate);
+int csb_v1_runtime_publish_spell_failure_f0410_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int reason,
+    int skill_index);
+int csb_v1_runtime_publish_coin_message_pc34(
+    CSB_V1_RuntimeProfile *profile, int heads);
+/* CHAMDRAW.C F0292 with MASK0x0080 or MASK0x1000 paints the champion's name
+ * over the damage number of F0320. */
+void csb_v1_runtime_name_redrawn_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index);
 
 int csb_v1_runtime_dungeon_text_uses_f0646_pc34(
     const CSB_V1_RuntimeProfile *profile);
