@@ -21170,6 +21170,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
     int quitRequested = 0;
     uint32_t idleAccumulatorMs = 0;
     int csbLastHeldIndex = -1;
+    uint64_t dm1MotionPressedMs = 0;
     Nexus_V1_FrameClock nexusFrameClock = {0};
     M12_GamepadMap gamepadMap;
     M12_GamepadStatus gamepadStatus;
@@ -22838,6 +22839,7 @@ native_end_return_to_menu:
             }
         }
         const int freshInput = input != M12_MENU_INPUT_NONE && waitingStep != 2;
+        if (freshInput) dm1MotionPressedMs = SDL_GetTicks();
         if (input == M12_MENU_INPUT_NONE && !waitingStep &&
             pointerResult == M11_GAME_INPUT_IGNORED &&
             m11_game_view_supports_held_motion_input(&gameView) &&
@@ -22845,6 +22847,8 @@ native_end_return_to_menu:
              * question's selection once; it is not a held step there. */
             !gameView.graphicsPopupActive && !gameView.dialogOverlayActive &&
             !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
+            (gameView.sourceKind != M11_GAME_SOURCE_BUILTIN_CATALOG ||
+             M11_InputHeldMotionRepeats(dm1MotionPressedMs, SDL_GetTicks())) &&
             /* CSB and THQUEST own their clocks independently of DM1's
              * VBlank wait flag. Sample before the corresponding idle tick. */
             M11_InputHeldMotionSampleReady(

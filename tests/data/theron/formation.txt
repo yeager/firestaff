@@ -1,0 +1,69 @@
+# Changing marching places with the icons in the top right corner, in every
+# presentation: lift an icon, place it, and walk with the keys afterwards and
+# while an icon is on the pointer.
+skip
+wait 3
+present 0
+face 1
+place 0 0
+click 290 7
+click 290 22
+place 0 3
+face 2
+click 290 22
+face 3
+click 310 7
+place 0 1
+click 310 7
+click 290 7
+place 0 0
+go 3 4 2
+go 3 5 1
+present 1
+face 1
+place 0 0
+click 290 7
+click 290 22
+place 0 3
+face 2
+click 290 22
+face 3
+click 310 7
+place 0 1
+click 310 7
+click 290 7
+place 0 0
+go 3 4 2
+go 3 5 1
+present 2
+face 1
+place 0 0
+click 290 7
+click 290 22
+place 0 3
+face 2
+click 290 22
+face 3
+click 310 7
+place 0 1
+click 310 7
+click 290 7
+place 0 0
+go 3 4 2
+go 3 5 1
+present 3
+face 1
+place 0 0
+click 290 7
+click 290 22
+place 0 3
+face 2
+click 290 22
+face 3
+click 310 7
+place 0 1
+click 310 7
+click 290 7
+place 0 0
+go 3 4 2
+go 3 5 1

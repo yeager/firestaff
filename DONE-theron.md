@@ -109,6 +109,13 @@ and fixed these:
   at all. A click now takes the line or the sign it points at, and does nothing
   beside them (`theron_dm1_shell_point`). The original has no pointer, so this is
   Firestaff's own; buttons and keys work as before.
+- Outside Original mode, a hero lifted from the four icons in the top right
+  corner could not be put down, and neither keys nor clicks did anything until
+  the pointer left the icons. Dungeon Master's PC version shares the code and the
+  fix (`m11_source_held_icon_input`; test `theron_dm1_formation`, all four modes).
+- Outside Original mode, a turn key held for 200 ms turned the party twice. A held
+  key now repeats after 250 ms at the earliest, the PC keyboard's shortest delay
+  (`M11_InputHeldMotionRepeats`), also in Dungeon Master.
 - In the F10 panel a click landed one row too low, because Theron's pointer map
   for the dungeon screen was used for the panel too.
 - In the F10 panel an arrow key that was held for a moment counted twice, in

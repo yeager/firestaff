@@ -1151,6 +1151,18 @@ static int script(FILE *file) {
             where(l);
             continue;
         }
+        if (sscanf(l, "present %d", &x) == 1) { /* Original, filtered, upscaled, Modern */
+            st.presentationMode = x;
+            where(l);
+            continue;
+        }
+        if (sscanf(l, "place %d %d", &x, &y) == 2) { /* hero X stands at Y, as the party looks */
+            z = (P.champions[x].cell + 4 - P.direction) & 3;
+            ok = z == y && !st.dm1HeldChampionIconOrdinal;
+            printf("[%s] stands at %d, held %u\n", l, z, st.dm1HeldChampionIconOrdinal);
+            if (!ok) return 0;
+            continue;
+        }
         if (!strcmp(l, "party")) { /* the names, and four heroes */
             printf("[party]");
             for (x = 0; x < P.championCount; x++)

@@ -50652,6 +50652,16 @@ static int m11_source_input_presentation_matches(const M11_GameViewState *state)
         !state->showDebugHUD;
 }
 
+/* A champion icon on the pointer belongs to the source queue in every
+ * presentation (M11_GameView_UsesDm1SourceCommandQueue), so the queue must
+ * also take the keys and clicks that arrive meanwhile. COMMAND.C F0380 reads
+ * them in Modern as in Original: without this nothing answered until the
+ * pointer left the icons. */
+static int m11_source_held_icon_input(const M11_GameViewState *state)
+{
+    return state && state->dm1HeldChampionIconOrdinal && !state->showDebugHUD;
+}
+
 /* IBMIO.C F8094:718-723 clears Bounded before callback; F1040:1179-
  * 1185 installs a new box/event. IO.C F0781:709-737 handles C33 then
  * chooses a normal G2052 region, or C32 rearms the held-icon C33 box. */
@@ -59725,7 +59735,7 @@ static M11_GameInputResult m11_handle_input(M11_GameViewState* state, M12_MenuIn
                   state->dialogOverlayActive))
         return m11_handle_input_unchecked(state,input);
     if (M11_GameView_UsesDm1SourceCommandQueue(state) &&
-        !m11_source_input_presentation_matches(state) &&
+        !m11_source_input_presentation_matches(state) && !m11_source_held_icon_input(state) &&
         !(M11_GameView_Dm1OriginalFrozen(state) && input==M12_MENU_INPUT_FREEZE_TOGGLE) &&
         input!=M12_MENU_INPUT_GRAPHICS_POPUP && input!=M12_MENU_INPUT_BACK)
         return M11_GAME_INPUT_IGNORED;
@@ -64858,7 +64868,7 @@ static int m11_source_keyboard_parent(const M11_GameViewState *state,M12_MenuInp
 {
     if(M11_GameView_Dm1OriginalFrozen(state))
         return input==M12_MENU_INPUT_FREEZE_TOGGLE?148:0;
-    if(!m11_source_input_presentation_matches(state))return 0;
+    if(!m11_source_input_presentation_matches(state) && !m11_source_held_icon_input(state))return 0;
     if(state->candidateMirrorRenameActive || state->v1FoodCommandPending)return 0;
     if(input==M12_MENU_INPUT_FREEZE_TOGGLE)return 147;
     if(state->resting)
@@ -64886,7 +64896,7 @@ static int m11_source_mouse_parent(const M11_GameViewState *state,int x,int y,in
     if(M11_GameView_Dm1OriginalFrozen(state))
         return x>=0&&x<320&&y>=0&&y<200&&
             (buttonMask&(DM1_V1_BUTTON_LEFT|DM1_V1_BUTTON_RIGHT))?148:0;
-    if(!m11_source_input_presentation_matches(state))return 0;
+    if(!m11_source_input_presentation_matches(state) && !m11_source_held_icon_input(state))return 0;
     if(state->candidateMirrorRenameActive){
         if(!m11_dm1_hoc_c027_input_material_ready(state))return 0;
         return m11_rename_parent_for_point(x,y,buttonMask);

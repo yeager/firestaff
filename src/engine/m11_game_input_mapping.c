@@ -672,6 +672,14 @@ int M11_InputHeldMotionSampleReady(int useElapsedClock, int sourceReady,
     return useElapsedClock ? intervalMs != 0 && elapsedMs >= intervalMs : sourceReady;
 }
 
+int M11_InputHeldMotionRepeats(uint64_t pressedMs, uint64_t nowMs)
+{
+    /* The shortest delay the PC's keyboard has before a held key repeats
+     * (INT 16h, AH=03h). COMMAND.C sees no second key before it, while a DM1
+     * tick lasts only 166 to 220 ms: a key held that long is still one key. */
+    return nowMs - pressedMs >= 250u;
+}
+
 int M11_InputHeldMotionCandidateIndex(int last, int offset, int count)
 {
     if (count <= 0 || last < -1 || last >= count || offset < 0 || offset >= count)

@@ -47,6 +47,8 @@ static void check_csb_keyboard_cadence(void) {
     CHECK(!M11_InputHeldMotionSampleReady(1, 1, 200, 0));
     CHECK(M11_InputHeldMotionSampleReady(0, 1, 0, 200));
     CHECK(!M11_InputHeldMotionSampleReady(0, 0, 200, 200));
+    CHECK(!M11_InputHeldMotionRepeats(1000, 1249));
+    CHECK(M11_InputHeldMotionRepeats(1000, 1250));
     CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_W) == M11_ACTION_MOVE_FORWARD);
     CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_S) == M11_ACTION_MOVE_BACKWARD);
     CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_A) == M11_ACTION_STRAFE_LEFT);

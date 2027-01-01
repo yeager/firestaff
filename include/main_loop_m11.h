@@ -296,6 +296,8 @@ int M11_GamepadEnabledForInputMode(int inputModeIndex, int configuredEnabled);
 int M11_InputSourceSupportsHeldMotion(const char* sourceId, int active);
 int M11_InputHeldMotionSampleReady(int useElapsedClock, int sourceReady,
                                    uint32_t elapsedMs, uint32_t intervalMs);
+/* Whether a movement key pressed at PRESSEDMS and still down repeats at NOWMS. */
+int M11_InputHeldMotionRepeats(uint64_t pressedMs, uint64_t nowMs);
 int M11_InputHeldMotionCandidateIndex(int last, int offset, int count);
 /* Resolve CSB gameplay movement through the configured host bindings. Returns
    1 for a movement key (including a deliberately unbound default key). */
