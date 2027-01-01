@@ -1,5 +1,11 @@
 # Firestaff DONE — Nexus
 
+## 2027-01-01 — A party of four with the normal rules
+
+- The automatic player now also plays by the normal rules: four champions, creatures at full strength, wounds that count. It fights, throws fireballs, rests through the inventory, eats, drinks at fountains, fills its water skins and puts on what it finds. When a champion dies it goes back to an earlier moment and tries again; after six tries the party is made strong for a while, which is counted as help. Food and water are never let down to nothing, as the player searches for hours where a person would not. Doors that need the open door spell are opened by a direct call.
+- One run on the Japanese disc went from level 1 to level 15 in this way, 5.7 million frames, with over 300 creatures beaten, no failed internal check after the correction below, and the film in the middle of level 14. Level 2 needed no help. Help was given 54 times in all, mostly from level 7 on.
+- A fault of the original, found in that run: a combination of blows has three steps, but 0603A472 lets a fourth through. It takes the byte after the three attacks for an attack, and the number of the first attack for the skill it asks for. With weapons 0x13 and 0x14 that is skill 11 in swinging. The original then stops with "not found menu parts = 255, Assertion Failed: FILE yam\menu.c, LINE 795"; seen in Yabause (development only) after giving the champion that weapon and skill in memory. The port ended up drawing from a wrong place in memory. It now allows three steps.
+
 ## 2027-01-01 — Saving and loading
 
 - Ported from `DM.BIN`: packing and unpacking a game (0602233A, 0602250E, 0602E7B4, 0602EB4C and the parts they call), the save and load screen (06026A88 to 06027342), Continue on the title, and the choice between CONTINUE and END after the party has died (060319A0, 06031C84, 06031DD6). The backup memory of the console (one place) and of a cartridge (four) are files in Firestaff's data folder with the original's 20,480 bytes. A new file is written completely before it takes the place of the old one.
@@ -21,6 +27,7 @@
 - The automatic player went through the whole Japanese game again with these corrections, with the same help as before: 4,035,377 frames to the ending film, no failed internal check. The English edition was not replayed after them.
 - Level 8, the two creatures that must stand in the cells (45,39) and (45,28): they can be caught by play. A script of button presses walked to the plate (44,34), where they appear, stood with a creature between the party and an open cell, and attacked with item 0x46 in the hand (it lies on level 4 at (52,7); its action 8 frightens some creatures, one time in four). The creature fled into the cell, the button beside it (44,38) or (46,29) shut the door, and when both were shut the door at (49,36) opened. It took 18 attacks and about three minutes. The party was placed in the room and given the item, and its health was kept up.
 - Pictures from 74 places picked at random on levels 1 to 15, each after arriving there, beside the original in Yabause (development only): compared pixel by pixel, and 16 of those that differ most also by eye. Walls, floors, doors and light agree. What differs is edges and texture steps of a pixel, where creatures have got to, the small random place a thing gets on its tile when the level loads, and half-transparent robes: the port mixes them with what lies behind as the VDP1 manual says, and Yabause's software renderer draws them too bright.
+- A dead champion brought back on level 1 by pointer and buttons: with two champions, one was killed by a direct call, the bones were picked up from the floor, and they were laid in the altar at (31,11) from (31,12). The champion stood up with 44 of 88 health (90 before), as the rule at 06035A62 says. Taking the bones out of the bag again was done by a direct call.
 
 ## 2027-01-01 — The one who leads casts the spell
 

@@ -1003,11 +1003,16 @@ u32 nx_holds_9f(void)
 
 /* ---- attacks ---- */
 
-/* 0603A472: attack of the weapon at a step of the combination. */
+/* 0603A472: attack of the weapon at a step of the combination. A weapon has
+ * three. The original lets a fourth through (it asks for a step below 4): it
+ * takes the byte after the three for an attack and the number of the first
+ * attack for the skill it needs. A champion that skilled stops the original
+ * with "not found menu parts = 255", yam/menu.c line 795, as there is no
+ * picture for a fourth. */
 u32 nx_attack(u32 n, s32 step)
 {
     u32 w, rec, r, need;
-    if (step >= 4) return 0;
+    if (step >= 3) return 0;
     w = worn(nx_champion((s32)n), 1);
     if (step < 0) nx_failed();
     if (r16s(w) == -1) return (u32)r8s((u32)step + 0x0604ba00u);

@@ -41,7 +41,9 @@ Work order:
    the echo, and the length of the original's music fade-out.
 6. Done: the films. The middle film and the ending are reached by solving levels
    14 and 15.
-7. Assisted playthrough done, see [DONE-nexus.md](DONE-nexus.md). Open: play by a
+7. Assisted playthrough done, and an automatic party of four has reached level 15
+   with the normal rules and some help, see [DONE-nexus.md](DONE-nexus.md).
+   Open: the ending with the normal rules, and play by a
    person with normal health and normal creatures, so that fights, food, water,
    levels gained and the balance of the game are tried as well.
 
@@ -56,6 +58,8 @@ registers or stack values when a feeler touches nothing. The port uses defined
 values there. This can change which side the party slides to in rare corners.
 With 20 creatures on a level the original writes a new one past its table; the
 port refuses it.
+A combination of blows ends after the third. The original goes on to a fourth
+that does not exist when the champion is skilled enough, and stops with an error.
 
 ## Current verification gaps
 
