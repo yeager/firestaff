@@ -4,7 +4,8 @@
  * of the game, and when it fails the parent plays the same stretch once more
  * after `wait` more ticks. The wait changes the original's random
  * numbers; nothing else is touched. After many losses without getting
- * further it goes back to an older save, each time a longer way. Runs without help use it, and others
+ * further it goes back to an older save, each time a longer way up to 64
+ * saves, and counts its progress from there. Runs without help use it, and others
  * when FIRESTAFF_TEST_DM1_RETRY_LIMIT is set. */
 #ifndef DM1_PC34_RETRY_REAL_H
 #define DM1_PC34_RETRY_REAL_H
@@ -34,15 +35,16 @@ static void dm1retry_no_audio_device(void)
 
 static int dm1retry_checkpoint(M11_GameViewState *s,const char *place,int attempts,int wait)
 {
-    /* Shared by all copies: tries left, the furthest save, the losses since
-     * it was reached, the save to go back to (0: none) and how far back. */
+    /* Shared by all copies: tries left, the furthest save since the last time
+     * it went back, the losses since it was reached, the save to go back to
+     * (0: none), how far back, and the furthest save of all. */
     static int *shared;
     static int depth;
     if(!dm1retry_active())return 0;
 #ifndef _WIN32
     if(!shared) {
         const char *limit=getenv("FIRESTAFF_TEST_DM1_RETRY_LIMIT");
-        shared=mmap(NULL,5*sizeof(*shared),PROT_READ|PROT_WRITE,MAP_SHARED|MAP_ANONYMOUS,-1,0);
+        shared=mmap(NULL,6*sizeof(*shared),PROT_READ|PROT_WRITE,MAP_SHARED|MAP_ANONYMOUS,-1,0);
         if(shared==MAP_FAILED){shared=NULL;return 0;}
         shared[0]=limit?atoi(limit):200;
         shared[4]=4;
@@ -68,12 +70,16 @@ static int dm1retry_checkpoint(M11_GameViewState *s,const char *place,int attemp
         }
         if(--shared[0]<0)break;
         fprintf(stderr,"CHECKPOINT %d %s attempt %d lost, tries left %d\n",depth+1,place,attempt,shared[0]);
-        if(depth+1>shared[1]){shared[1]=depth+1;shared[2]=0;shared[4]=4;}
+        if(depth+1>shared[1]) {
+            shared[1]=depth+1;shared[2]=0;
+            if(shared[1]>shared[5]){shared[5]=shared[1];shared[4]=4;}
+        }
         else if(++shared[2]>=40&&shared[1]>shared[4]) {
             shared[3]=shared[1]-shared[4];
             fprintf(stderr,"CHECKPOINT back from %d to %d\n",shared[1],shared[3]);
+            shared[1]=shared[3];
             shared[2]=0;
-            shared[4]*=2;
+            if(shared[4]<64)shared[4]*=2;
             if(depth+1>shared[3])break;
             shared[3]=0;
         }
