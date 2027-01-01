@@ -53,6 +53,11 @@ int main(void)
     check(act.strike == 1, "lands", 14, 5);
     act = act_of(14, 0x0a, 1);
     check(act.fall > 1.4f && act.strike == 0, "lies", 14, 0x0a);
+    /* The slime crawls flat and stands up between. */
+    act = act_of(9, 0x10, 1);
+    check(act.tall == 1, "stands", 9, 0x10);
+    act = act_of(9, 0x12, 1);
+    check(act.tall < 0.5f && act.strike == 0, "crawls", 9, 0x12);
     /* The lion man casts, the tree comes apart and the bat has no entry. */
     act = act_of(82, 0x2c, 1);
     check(act.sparks && act.strike > 0.35f, "casts", 82, 0x2c);

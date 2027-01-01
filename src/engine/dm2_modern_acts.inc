@@ -23,7 +23,8 @@ typedef struct CreatureActs {
 static const CreatureActs s_acts[] = {
     /* Thorn Demon: bites, then the claws of its back, front and side. */
     { 0, 0x01, "3A5A3.5A" }, { 0, 0x14, "5A4" }, { 0, 0x40, "3AA..3" }, { 0, 0x46, "5A3.35A3" },
-    { 9, 0x01, "3578A635AA85" }, { 9, 0x26, "358AA5" }, { 9, 0x2e, "pqrstt" }, /* slime */
+    /* Slime: it flattens to a puddle and rises again as it crawls. */
+    { 9, 0x01, "3578A635AA85..q.rrqqrqqr....qqqq....q" }, { 9, 0x26, "358AA5" }, { 9, 0x2e, "pqrstt" },
     { 12, 0x12, "35AA5.35AA5.35AA5." },             /* stone giant throws itself */
     { 12, 0x25, "3448A.3448A.3448A.3448A" }, { 12, 0x65, "abbcde" },
     { 13, 0x01, "abcde.2444" }, { 13, 0x20, "44A" }, /* beaked plant */
@@ -35,12 +36,14 @@ static const CreatureActs s_acts[] = {
     { 29, 0x07, "3A8" }, { 29, 0x2a, "wxyz" }, { 29, 0x41, "44AA..44A8" }, /* archer larva */
     { 31, 0x01, "37A.37A.37A.pqstt" },              /* mage with tridents */
     { 32, 0x01, "37Z.3ZZ.3ZZ.pqstt" },              /* hooded mage */
+    { 34, 0x04, "A" }, { 34, 0x09, "A" },           /* merchant shows and points */
     { 38, 0x01, "346A8.346A8.346A8.wxyzz" },         /* Mummy */
     { 44, 0x01, "abccde35A83.35A" }, { 44, 0x18, "5A5" }, /* horse-headed fighter */
     { 56, 0x06, "35AA" }, { 56, 0x15, "35AA" }, { 56, 0x2d, "wwxxyz" }, /* tusk plant */
     { 65, 0x01, "3484A.3484A.34A4Atsq..tsq..tsq" }, /* Skeleton, rises from the ground */
     { 66, 0x12, "348468AA847A4A847A..44" }, { 66, 0x2b, "244" }, { 66, 0x31, "344..344" },
     { 66, 0x4f, "44...444" }, { 66, 0x5a, "3444ce34444" }, { 66, 0x77, "244A8" }, /* axe warriors */
+    { 68, 0x04, "A" }, { 68, 0x09, "A" }, { 68, 0x2e, "4ZZ..A" }, /* and one that casts */
     { 72, 0x12, "348468AA847A4A847A..44" }, { 72, 0x2b, "244" }, { 72, 0x31, "344..344" },
     { 72, 0x4f, "44...444" }, { 72, 0x5a, "3444ce34444" }, { 72, 0x77, "244A8" },
     { 74, 0x09, "AA8bcdeee" }, { 74, 0x4f, "4AA3.4AA..35A6" }, /* wolf */

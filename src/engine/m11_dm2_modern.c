@@ -616,13 +616,125 @@ static int spiked_ball(int type)
         type == 76 || type == 87;
 }
 
+/* DM2 moves creatures and missiles by jumps, and turns them a quarter at once.
+ * A track follows one of them on the map, so that it goes from place to place. */
+typedef struct Track {
+    uint64_t seen, start;
+    uint32_t key;
+    unsigned build;       /* the scene that it was last used in */
+    int lasts;            /* how long it takes to get there, in milliseconds */
+    float from[3], to[3]; /* x and y on the map, and the way it looks or its height */
+} Track;
+
+static int tracks_wanted(void)
+{
+    const char *setting = getenv("FIRESTAFF_DM2_MODERN_GLIDE");
+    return s_milliseconds && !(setting && !strcmp(setting, "0"));
+}
+
+static void map_place(const DM2_ModernScene *scene, float side, float ahead, float out[2])
+{
+    static const int ways[4][2] = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
+    const int *way = ways[scene->direction & 3];
+    out[0] = (float)scene->party_x + ahead * (float)way[0] - side * (float)way[1];
+    out[1] = (float)scene->party_y + ahead * (float)way[1] + side * (float)way[0];
+}
+
+static void view_place(const DM2_ModernScene *scene, const float at[2], float *side, float *ahead)
+{
+    static const int ways[4][2] = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
+    const int *way = ways[scene->direction & 3];
+    const float x = at[0] - (float)scene->party_x, y = at[1] - (float)scene->party_y;
+    *side = y * (float)way[0] - x * (float)way[1];
+    *ahead = x * (float)way[0] + y * (float)way[1];
+}
+
+static void track_now(const Track *track, float now[3])
+{
+    const float part = s_milliseconds < track->start ? 1.0f
+        : fminf(1.0f, (float)(s_milliseconds - track->start) / (float)track->lasts);
+    for (int k = 0; k < 3; ++k) now[k] = track->from[k] + part * (track->to[k] - track->from[k]);
+}
+
+static void track_restart(Track *track, uint32_t key, int lasts, const float to[3])
+{
+    track->lasts = lasts;
+    track->key = key;
+    track->start = track->seen = s_milliseconds;
+    track->build = s_clock;
+    memcpy(track->from, to, sizeof(track->from));
+    memcpy(track->to, to, sizeof(track->to));
+}
+
+/* Let the body of a creature walk and turn to where DM2 has it. */
+static void ease_place(const DM2_ModernScene *scene, uint16_t object, int turns,
+                       DM2_ModernBody *body)
+{
+    /* Steps come every one or two ticks of 166 ms: let them run together. */
+    enum { WALK_MS = 240 };
+    static Track walks[32];
+    const float round = 6.2831853f, facing = 1.5707963f * (float)scene->direction;
+    float to[3], now[3], bend;
+    int at = 0;
+    Track *walk;
+    if (!tracks_wanted()) return;
+    map_place(scene, body->x, body->z, to);
+    to[2] = body->turn + facing;
+    for (int i = 0; i < 32; ++i) {
+        if (walks[i].seen && walks[i].key == object) { at = i; break; }
+        if (walks[i].seen < walks[at].seen) at = i;
+    }
+    walk = &walks[at];
+    track_now(walk, now);
+    if (walk->key != object || !walk->seen || s_milliseconds < walk->seen ||
+        s_milliseconds - walk->seen > 1000u || hypotf(to[0] - now[0], to[1] - now[1]) > 1.3f) {
+        /* New in view, or it went through a teleporter. */
+        track_restart(walk, object, WALK_MS, to);
+        return;
+    }
+    bend = remainderf(to[2] - walk->to[2], round);
+    if (fabsf(to[0] - walk->to[0]) + fabsf(to[1] - walk->to[1]) + fabsf(bend) > 0.001f) {
+        memcpy(walk->from, now, sizeof(now));
+        walk->to[0] = to[0];
+        walk->to[1] = to[1];
+        /* The short way round from where it looks now. */
+        walk->to[2] = now[2] + remainderf(to[2] - now[2], round);
+        walk->start = s_milliseconds;
+    }
+    walk->seen = s_milliseconds;
+    view_place(scene, now, &body->x, &body->z);
+    if (turns) body->turn = now[2] - facing;
+}
+
 /* Pillars, tables and the like are built as geometry. */
 static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
 {
     DM2_ModernFixture *f;
     if (p->category != 15 || !dm2_modern_fixture_known(p->type)) return 0;
-    /* The first four pictures of a spiked ball show it burst. */
-    if (p->field < 4 && spiked_ball(p->type)) return 0;
+    if (spiked_ball(p->type)) {
+        /* It floats from square to square, so it is no part of the stone. */
+        DM2_ModernBody body = {0};
+        if (!s_known || scene->body_count >= DM2_SCENE_BODY_MAX) return 0;
+        body.kind = 2;
+        body.item = 15;
+        body.subtype = p->type;
+        body.width = body.size = body.part = 1;
+        body.turn = 1.5707963f * (float)p->heading;
+        /* It gathers out of specks in the first four pictures: let it grow
+         * around its middle, which is at line 40 of the view one square ahead. */
+        if (p->field < 4) {
+            body.part = 0.18f * (float)(p->field + 1);
+            body.y = (1.0f - body.part) * (DM2_SCENE_HORIZON - 40.0f) *
+                (1.0f + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+        }
+        creature_place(p, &body.x, &body.z);
+        ease_place(scene, p->object, 1, &body);
+        if (!s_known(&body)) return 0;
+        scene->bodies[scene->body_count++] = body;
+        /* What floats has a fainter shadow. */
+        add_blob(scene, body.x, body.z, 0.2f, 0.4f);
+        return 1;
+    }
     if (scene->fixture_count >= DM2_SCENE_FIXTURE_MAX) return 0;
     f = &scene->fixtures[scene->fixture_count++];
     f->type = p->type;
@@ -646,8 +758,7 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         f->out = (float)(8 * empty / (p->source_h > 0 ? p->source_h : 1)) / 8.0f;
         return 1;
     }
-    /* What floats has a fainter shadow. */
-    add_blob(scene, f->x, f->z, spiked_ball(p->type) ? 0.2f : 0.36f, spiked_ball(p->type) ? 0.4f : 0.7f);
+    add_blob(scene, f->x, f->z, 0.36f, 0.7f);
     add_figure(scene, f);
     if (p->type == 22) add_effect(scene, 1, f->x, f->z, 0.45f, 0.76f, 0.46f, 1.0f);
     if (p->type == 19) add_effect(scene, 2, f->x, f->z, 0.16f, 0.78f, 0.98f, 1.0f);
@@ -919,96 +1030,6 @@ static void ease_act(uint16_t object, CreatureAct *act)
     *act = acts[at].now;
 }
 
-/* DM2 moves creatures and missiles by jumps, and turns them a quarter at once.
- * A track follows one of them on the map, so that it goes from place to place. */
-typedef struct Track {
-    uint64_t seen, start;
-    uint32_t key;
-    unsigned build;       /* the scene that it was last used in */
-    int lasts;            /* how long it takes to get there, in milliseconds */
-    float from[3], to[3]; /* x and y on the map, and the way it looks or its height */
-} Track;
-
-static int tracks_wanted(void)
-{
-    const char *setting = getenv("FIRESTAFF_DM2_MODERN_GLIDE");
-    return s_milliseconds && !(setting && !strcmp(setting, "0"));
-}
-
-static void map_place(const DM2_ModernScene *scene, float side, float ahead, float out[2])
-{
-    static const int ways[4][2] = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
-    const int *way = ways[scene->direction & 3];
-    out[0] = (float)scene->party_x + ahead * (float)way[0] - side * (float)way[1];
-    out[1] = (float)scene->party_y + ahead * (float)way[1] + side * (float)way[0];
-}
-
-static void view_place(const DM2_ModernScene *scene, const float at[2], float *side, float *ahead)
-{
-    static const int ways[4][2] = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
-    const int *way = ways[scene->direction & 3];
-    const float x = at[0] - (float)scene->party_x, y = at[1] - (float)scene->party_y;
-    *side = y * (float)way[0] - x * (float)way[1];
-    *ahead = x * (float)way[0] + y * (float)way[1];
-}
-
-static void track_now(const Track *track, float now[3])
-{
-    const float part = s_milliseconds < track->start ? 1.0f
-        : fminf(1.0f, (float)(s_milliseconds - track->start) / (float)track->lasts);
-    for (int k = 0; k < 3; ++k) now[k] = track->from[k] + part * (track->to[k] - track->from[k]);
-}
-
-static void track_restart(Track *track, uint32_t key, int lasts, const float to[3])
-{
-    track->lasts = lasts;
-    track->key = key;
-    track->start = track->seen = s_milliseconds;
-    track->build = s_clock;
-    memcpy(track->from, to, sizeof(track->from));
-    memcpy(track->to, to, sizeof(track->to));
-}
-
-/* Let the body of a creature walk and turn to where DM2 has it. */
-static void ease_place(const DM2_ModernScene *scene, uint16_t object, int turns,
-                       DM2_ModernBody *body)
-{
-    /* Steps come every one or two ticks of 166 ms: let them run together. */
-    enum { WALK_MS = 240 };
-    static Track walks[32];
-    const float round = 6.2831853f, facing = 1.5707963f * (float)scene->direction;
-    float to[3], now[3], bend;
-    int at = 0;
-    Track *walk;
-    if (!tracks_wanted()) return;
-    map_place(scene, body->x, body->z, to);
-    to[2] = body->turn + facing;
-    for (int i = 0; i < 32; ++i) {
-        if (walks[i].seen && walks[i].key == object) { at = i; break; }
-        if (walks[i].seen < walks[at].seen) at = i;
-    }
-    walk = &walks[at];
-    track_now(walk, now);
-    if (walk->key != object || !walk->seen || s_milliseconds < walk->seen ||
-        s_milliseconds - walk->seen > 1000u || hypotf(to[0] - now[0], to[1] - now[1]) > 1.3f) {
-        /* New in view, or it went through a teleporter. */
-        track_restart(walk, object, WALK_MS, to);
-        return;
-    }
-    bend = remainderf(to[2] - walk->to[2], round);
-    if (fabsf(to[0] - walk->to[0]) + fabsf(to[1] - walk->to[1]) + fabsf(bend) > 0.001f) {
-        memcpy(walk->from, now, sizeof(now));
-        walk->to[0] = to[0];
-        walk->to[1] = to[1];
-        /* The short way round from where it looks now. */
-        walk->to[2] = now[2] + remainderf(to[2] - now[2], round);
-        walk->start = s_milliseconds;
-    }
-    walk->seen = s_milliseconds;
-    view_place(scene, now, &body->x, &body->z);
-    if (turns) body->turn = now[2] - facing;
-}
-
 /* The same for what flies. DM2's pictures do not tell which missile they
  * show, so it is the nearest of its kind in the scene before. */
 static void ease_flight(const DM2_ModernScene *scene, int kind, float *x, float *y, float *z)
@@ -1077,14 +1098,16 @@ static void add_sparks(DM2_ModernScene *scene, int type, const DM2_ModernBody *b
     static const struct { int type; float low, high, wide, tone[3]; } sparks[] = {
         { 82, 0.58f, 0.84f, 0.42f, {0.20f, 0.85f, 0.45f} },
         { 16, 0.34f, 0.74f, 0.80f, {0.60f, 0.95f, 0.35f} },
-        { 32, 0.42f, 0.78f, 0.50f, {0.45f, 0.65f, 1.00f} } };
+        { 32, 0.42f, 0.78f, 0.50f, {0.45f, 0.65f, 1.00f} },
+        { 68, 0.30f, 0.52f, 0.36f, {0.55f, 0.75f, 1.00f} } };
     for (size_t i = 0; i < sizeof(sparks) / sizeof(sparks[0]); ++i) {
         const int before = scene->quad_count;
         DM2_ModernQuad *quad;
         if (sparks[i].type != type) continue;
         add_lamp(scene, body->x, sparks[i].high - DM2_SCENE_GROUND, body->z - 0.15f, 0.22f,
                  sparks[i].tone);
-        add_effect(scene, 16, body->x, body->z - 0.06f, sparks[i].low, sparks[i].high,
+        /* The merchant holds his hands before his beard. */
+        add_effect(scene, 16, body->x, body->z - (type == 68 ? 0.30f : 0.06f), sparks[i].low, sparks[i].high,
                    sparks[i].wide, 1.0f);
         if (scene->quad_count == before) return;
         quad = &scene->quads[before];
@@ -1145,6 +1168,7 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     ease_act(p->object, &act);
     body.attack = act.strike;
     body.tall = act.tall * (body.tall > 0 ? body.tall : 1.0f);
+    if (p->type == 9) body.size *= 1.0f + 0.25f * (1.0f - act.tall);
     if (act.gone > 0.01f) body.gone = act.gone;
     if (act.fall > 0.01f) {
         /* It pivots on its heels and lies where it stood, on its back. */

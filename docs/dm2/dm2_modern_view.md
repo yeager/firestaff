@@ -161,6 +161,13 @@ its square is, and depth only decides what hides what.
   their front to the party's place, as Original has one picture of them. The
   pump (15/71) has a picture for each side and stands still.
 - The slime (15/9) is lower when it is seen from the side, as its pictures are.
+  It flattens to a puddle and rises again as it crawls (pictures 0x0D to 0x25).
+- The merchants (15/34 and 15/68) show their goods with their hands in pictures
+  4 and 9. Number 68 throws lightning when it is attacked (0x2E to 0x33).
+- The spiked balls are creatures that float about. They are crafted bodies, as
+  the loose items are, and no part of the stone, so they glide and turn without
+  building the stone again. They grow out of nothing in pictures 0 to 3, where
+  the Original gathers specks.
 - The cobweb (9/128) hangs flat on its wall and also across the corner below
   the ceiling, which is how Original draws it from the side.
 - Cave rock is darker than masonry, or orange turns yellow in the torchlight.

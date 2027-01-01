@@ -1077,6 +1077,13 @@ static void craft_item(int category, int type, float wide, float tall, float til
 {
     DM2_ModernFixture fixture = {0};
     const DM2_ModernFixture *f = &fixture;
+    if (category == 15) {
+        /* A creature that looks away from the party, with its foot below the eye. */
+        const Dm2Frame frame = { .right = {1, 0}, .ahead = {0, -1} };
+        fixture.type = type;
+        (void)add_standing(&frame, f);
+        return;
+    }
     fixture.wall = 6;
     fixture.type = (int)tall;
     fixture.x = wide;
@@ -1143,6 +1150,7 @@ static int place_crafts(const DM2_ModernScene *scene)
         const float mirror = body->width < 0 ? -1.0f : 1.0f;
         const float part = body->part > 0 ? body->part : 1.0f;
         const int housed = in_alcove(scene, body);
+        const float c = cosf(body->turn), s = sinf(body->turn);
         if (body->kind != 2) continue;
         craft = find_craft(body);
         if (!craft->count) continue;
@@ -1156,6 +1164,14 @@ static int place_crafts(const DM2_ModernScene *scene)
         for (int n = 0; n < craft->count; ++n) {
             Dm2Vertex *v = &s_crafts.moved[total++];
             *v = craft->vertices[n];
+            if (body->turn) {
+                float *const turned[4] = { v->at, v->normal, v->across, v->along };
+                for (int k = 0; k < 4; ++k) {
+                    const float x = turned[k][0], z = turned[k][2];
+                    turned[k][0] = c * x + s * z;
+                    turned[k][2] = c * z - s * x;
+                }
+            }
             v->at[0] = body->x + mirror * part * v->at[0];
             v->at[1] = body->y + part * v->at[1];
             v->at[2] = body->z + part * v->at[2];
