@@ -19,8 +19,8 @@
  *   COMMAND.C:489-496 status-hand commands C020..C027 map to status
  *     hand zones C211..C218 via the interface mouse input list.
  *   CHEST.C:43-46 and CHAMDRAW.C:621-630 F0291 remap the inventory
- *     action-hand C144 closed-chest icon to C145 while a chest is
- *     open in the panel; PANEL.C:1651-1691 closes any prior chest
+ *     action-hand C144 closed-chest icon to C145,
+ *     with or without the panel; PANEL.C:1651-1691 closes any prior chest
  *     and routes the action hand through F0342/F0333.
  *   CHEST.C:30-32 returns before the pressing-eye branch when the
  *     requested chest is already G0426_T_OpenChest, so an eye click on
@@ -1181,10 +1181,10 @@ static void test_inventory_open_chest_action_hand_icon_swap(void) {
     containers[0].slot = daggerThing;
     panel_sync_container_raw(&things, 1);
 
-    /* Closed chest -> C144. */
+    /* F0291:624-630 shows a chest in this hand open, panel or not. */
     ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(&state, CHAMPION_SLOT_ACTION_HAND),
-              144,
-              "closed action-hand chest renders as C144 before open");
+              145,
+              "action-hand chest renders as C145 before open");
 
     /* Open chest -> runtime icon swaps to C145. */
     ASSERT_EQ(M11_GameView_OpenV1ActionHandChest(&state), 1,
@@ -1195,13 +1195,13 @@ static void test_inventory_open_chest_action_hand_icon_swap(void) {
               145,
               "open action-hand chest renders as C145 after open");
 
-    /* Close chest -> runtime icon reverts to C144 and v1OpenChestThing clears. */
+    /* Close chest -> v1OpenChestThing clears. */
     M11_GameView_CloseV1OpenChest(&state);
     ASSERT_EQ(M11_GameView_GetV1OpenChestThing(&state), THING_NONE,
               "M11_GameView_CloseV1OpenChest clears v1OpenChestThing");
     ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(&state, CHAMPION_SLOT_ACTION_HAND),
-              144,
-              "closed action-hand chest renders as C144 after close");
+              145,
+              "action-hand chest renders as C145 after close");
 }
 
 /* Detail 6b: same-chest eye reopen does not retroactively mark a normally

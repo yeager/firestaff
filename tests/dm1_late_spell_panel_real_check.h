@@ -94,9 +94,9 @@ static int check_late_spell_panel_real(M11_GameViewState *state) {
             LATE_SPELL_CHECK(equal_box(actual,expected,239+14*i,54+yOffset,6,6));
         }
         for(i=0;i<4;++i) {
-            glyph(expected,&state->originalFont,241+9*i,70+yOffset,
+            glyph(expected,&state->originalFont,242+9*i,70+yOffset,
                   i<2?state->dm1SpellCasting.input[caster].symbols[i]:' ',4,0);
-            LATE_SPELL_CHECK(equal_box(actual,expected,241+9*i,66+yOffset,6,6));
+            LATE_SPELL_CHECK(equal_box(actual,expected,242+9*i,66+yOffset,6,6));
         }
         LATE_SPELL_CHECK(equal_box(actual,expected,233,42+yOffset,87,33));
         LATE_SPELL_CHECK(state->world.party.activeChampionIndex==(sparse?caster:(caster+1)%4));

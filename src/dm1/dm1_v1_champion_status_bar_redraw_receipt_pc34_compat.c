@@ -94,6 +94,9 @@ int dm1_v1_champion_status_bar_redraw_receipt_pc34(
         int stat;
         if (!champion->present) return 0;
         if (entry->policy == DM1_V1_CHAMPION_PORTRAIT_STATUS_SKIP_PC34) continue;
+        /* F0292 blits C008 with the skull and returns before F0287. */
+        if (!entry->alive &&
+            entry->policy != DM1_V1_CHAMPION_PORTRAIT_STATUS_CLEAR_PC34) continue;
 
         for (stat = 0; stat < 3; ++stat) {
             DM1_V1_ChampionStatusRectPc34 rect;
@@ -102,8 +105,7 @@ int dm1_v1_champion_status_bar_redraw_receipt_pc34(
             if (!values_for_stat(champion, stat, &current, &maximum) ||
                 !dm1_v1_champion_status_bar_rect_pc34(slot, stat, &rect)) return 0;
 
-            if (entry->policy == DM1_V1_CHAMPION_PORTRAIT_STATUS_CLEAR_PC34 ||
-                !entry->alive) {
+            if (entry->policy == DM1_V1_CHAMPION_PORTRAIT_STATUS_CLEAR_PC34) {
                 if (!append_op(outReceipt, DM1_V1_CHAMPION_STATUS_BAR_CLEAR_PC34,
                                entry->route, slot, stat,
                                dm1_v1_champion_status_bar_value_zone_id_pc34(slot, stat),

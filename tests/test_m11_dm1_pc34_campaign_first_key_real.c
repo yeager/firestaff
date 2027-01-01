@@ -4,6 +4,7 @@
  * declare any starting-pose or combat cheats at their use sites.
  * ReDMCSB COMMAND.C:2155 -> CLIKMENU.C F0366; CLIKVIEW.C:437 -> F0275;
  * MOVESENS.C F0275:1527-1531 consumes C004/C011/C017 with Next=NONE. */
+#include "dm1_v1_stairs_exit_direction_f0155_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_f0267_group_physical_pc34_compat.h"
@@ -2101,11 +2102,19 @@ static void dm1fd_rest_over_stairs(M11_GameViewState *s, int map)
             const unsigned char tile = s->world.dungeon->tiles[map].squareData[
                 x * desc->height + y];
             if ((tile >> 5) != DUNGEON_ELEMENT_STAIRS) continue;
+            /* On Level 12 the western pits open again behind the party. */
+            if (map == 11 && px < 13 && x >= 13) continue;
             for (int d = 0; d < 4; ++d) {
                 const int nx = x - dx[d], ny = y - dy[d];
                 const int away = abs(nx - px) + abs(ny - py);
                 if (nx < 0 || ny < 0 || nx >= desc->width || ny >= desc->height ||
-                    away >= best || !dm1fd_plan_square(s, map, nx, ny, NULL, 0)) continue;
+                    away >= best ||
+                    /* A staircase entered from its side lets the party out
+                     * elsewhere (F0155), perhaps with no way back. */
+                    F0155_DUNGEON_GetStairsExitDirection(
+                        s->world.dungeon->tiles[map].squareData, desc->width,
+                        desc->height, x, y) != (d + 2) % 4 ||
+                    !dm1fd_plan_square(s, map, nx, ny, NULL, 0)) continue;
                 best = away; bestX = nx; bestY = ny; bestD = d;
             }
         }
@@ -2123,6 +2132,8 @@ static void dm1fd_rest_over_stairs(M11_GameViewState *s, int map)
     }
     other = s->world.party.mapIndex;
     if (other == map) return;
+    const int away = s->world.party.direction;
+    const int upX = s->world.party.mapX, upY = s->world.party.mapY;
     for (int n = 0; n < 6 && !dm1_rested(s) && dm1iron_party_alive(s); ++n)
         if (!dm1_rest_while_safe(s, other)) break;
     fprintf(stderr, "STAIRS rest %d:%d,%d over map%d T%u->%u HP%d/%d/%d\n", map,
@@ -2130,7 +2141,13 @@ static void dm1fd_rest_over_stairs(M11_GameViewState *s, int map)
             s->world.party.champions[0].hp.current,
             s->world.party.champions[1].hp.current,
             s->world.party.champions[2].hp.current);
-    /* The stairs are behind the party. */
+    if (getenv("FTRACE"))
+        fprintf(stderr, "STAIRS from %d:%d,%d d%d to %d:%d,%d d%d, now %d,%d d%d\n", map,
+                bestX, bestY, bestD, other, upX, upY, away, s->world.party.mapX,
+                s->world.party.mapY, s->world.party.direction);
+    /* The stairs are behind the party, unless a waking fight turned it. */
+    if (s->world.party.mapIndex == other)
+        (void)dm1fd_face_with_test_refill(s, away);
     for (int n = 0; n < 200 && s->world.party.mapIndex == other; ++n) {
         if (!dm1cavern_wait_step_gate(s) || !dm1wt_poison(s)) return;
         (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_DOWN);
@@ -2182,8 +2199,9 @@ static int dm1fd_gave_up(const M11_GameViewState *s, int gi, int where)
 {
     int gx = -1, gy = -1;
     const int at = locate_group(s, gi, &gx, &gy, NULL);
-    fprintf(stderr, "FIGHT group%d at %d:%d,%d health%u given up at %d map%d %d,%d health%d/%d/%d/%d\n",
+    fprintf(stderr, "FIGHT group%d at %d:%d,%d health%u given up at %d T%u map%d %d,%d health%d/%d/%d/%d\n",
             gi, at, gx, gy, (unsigned)s->world.things->groups[gi].health[0], where,
+            s->world.gameTick,
             s->world.party.mapIndex, s->world.party.mapX, s->world.party.mapY,
             s->world.party.champions[0].hp.current, s->world.party.champions[1].hp.current,
             s->world.party.champions[2].hp.current, s->world.party.champions[3].hp.current);
@@ -2203,8 +2221,9 @@ static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
         dm1fd_rest_over_stairs(s, map);
         if (s->world.party.mapIndex != map || !dm1iron_party_alive(s)) return dm1fd_gave_up(s, gi, 1);
         dm1fd_heal_hurt(s, fb);
-        if (locate_group(s, gi, &gx, &gy, NULL) != map) break;
+        if (locate_group(s, gi, &gx, &gy, NULL) != map) return dm1fd_gave_up(s, gi, 8);
         for (int i = 0; i <= group->count && i < 4; ++i) left += group->health[i];
+        if (getenv("FTRACE") && turn % 50 == 0) fprintf(stderr, "TURN %d T%u party%d,%d group%d,%d dis%d\n", turn, s->world.gameTick, s->world.party.mapX, s->world.party.mapY, gx, gy, s->actionDisabledTicks[1]);
         int weak = 0, caster = -1, type = group->creatureType;
         for (int c = 0; c < s->world.party.championCount; ++c) {
             const struct ChampionState_Compat *hero = &s->world.party.champions[c];

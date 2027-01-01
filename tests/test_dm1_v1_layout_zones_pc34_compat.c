@@ -77,7 +77,7 @@ int main(void) {
                 "panel rect");
     ASSERT_EQ(dm1_v1_object_description_circle_zone_id_pc34(), 504,
               "object circle id");
-    assert_rect(dm1_v1_object_description_circle_rect_pc34(), 103, 53, 32, 27,
+    assert_rect(dm1_v1_object_description_circle_rect_pc34(), 106, 54, 26, 26,
                 "object circle rect");
     ASSERT_EQ(dm1_v1_object_description_icon_zone_id_pc34(), 505,
               "object icon id");
@@ -90,7 +90,7 @@ int main(void) {
               "object name id");
     ASSERT_TRUE(dm1_v1_object_description_name_rect_for_text_pc34(48, 7, &rect),
                 "object name rect valid");
-    assert_rect(rect, 134, 64, 48, 7, "object name rect");
+    assert_rect(rect, 134, 65, 48, 7, "object name rect");
     ASSERT_TRUE(!dm1_v1_object_description_name_rect_for_text_pc34(0, 7, &rect),
                 "object name rejects empty width");
     ASSERT_TRUE(dm1_v1_object_description_continuation_origin_pc34(&x, &y),

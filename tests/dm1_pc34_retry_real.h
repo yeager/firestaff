@@ -68,6 +68,15 @@ static int dm1retry_checkpoint(M11_GameViewState *s,const char *place,int attemp
             depth++;
             fprintf(stderr,"CHECKPOINT %d %s attempt %d tick%u HP%d/%d/%d\n",depth,place,attempt,s->world.gameTick,
                 s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+            /* Every 25th save as an original PC 3.4 file, to try elsewhere. */
+            if(getenv("FIRESTAFF_TEST_DM1_RETRY_EXPORT")&&depth%25==0&&!attempt) {
+                char path[512],from[520];
+                snprintf(path,sizeof(path),"%s/%03d.sav",getenv("FIRESTAFF_TEST_DM1_RETRY_EXPORT"),depth);
+                snprintf(from,sizeof(from),"%s.fs",path);
+                setenv("FIRESTAFF_QUICKSAVE_PATH",from,1);
+                if(M11_GameView_QuickSave(s))
+                    (void)M11_GameView_ExportQuickSaveAsDM1PC34(from,path);
+            }
             for(int i=0;i<attempt*wait;i++)(void)M11_GameView_AdvanceIdleTick(s);
             return attempt;
         }

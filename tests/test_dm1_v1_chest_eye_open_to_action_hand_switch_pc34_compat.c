@@ -18,8 +18,8 @@
  *      F0333 lines 43-46 P0694_B_PressingEye branch.
  *
  *   3. The action-hand slot still holds chest A (the eye route does not
- *      swap the action-hand container), so the action-hand icon must
- *      revert to C144 (closed container) and chest A's slot chain must
+ *      swap the action-hand container). Its icon there stays C145
+ *      (CHAMDRAW.C F0291:624-630), and chest A's slot chain must
  *      end with the eighth visible weapon instead of THING_ENDOFLIST.
  *
  * This is intentionally non-duplicative with:
@@ -369,16 +369,15 @@ static void test_eye_routes_open_chest_a_to_leader_hand_chest_b(void)
               "F0333 open shows the last visible chest B weapon at C544");
 
     /* The action-hand slot still holds chest A; the eye route does not
-     * move chest A out of the action hand. The action-hand icon
-     * therefore must show C144 (closed container) instead of C145
-     * (open container), because chest A is no longer G0426. */
+     * move chest A out of the action hand. Its icon there
+     * stays C145: CHAMDRAW.C F0291:624-630 does not ask for G0426. */
     ASSERT_EQ(state.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND],
               chestA,
               "eye route does not move chest A out of the action-hand slot");
     ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(
                   &state, CHAMPION_SLOT_ACTION_HAND),
-              144,
-              "closed action-hand chest A icon is C144 after eye route switch");
+              145,
+              "action-hand chest A icon stays C145 after eye route switch");
     ASSERT_EQ(weapons[WEAPON_BASE_FOR_CHEST_A + 6].next, lastVisibleChestA,
               "F0334 close relinks the last visible chest A pair before truncation");
 

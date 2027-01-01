@@ -1567,6 +1567,9 @@ static void m11_put_pixel(unsigned char* framebuffer,
                           int x,
                           int y,
                           unsigned char color);
+static void m11_draw_dm1_panel_text(unsigned char* framebuffer, int framebufferWidth,
+                                    int framebufferHeight, int x, int y, const char* text,
+                                    unsigned char color);
 
 static int m11_draw_original_font_utf8_presentation(
     const M11_FontState* font,
@@ -52306,10 +52309,12 @@ static void m11_publish_dm1_v1_movement_outcome(M11_GameViewState* state)
  * leaving the previous F0287 pixels on screen until a champion redraw.
  * Preserve only ordinary movement costs. Other stat changes (including
  * F0320 damage), equipment load changes and different owners use live bars. */
+/* F0368:54-71 draws both the old and the new leader's box. */
 static int m11_pc34_movement_bar_matches(const M11_Pc34MovementBar *bar,
-                                         const struct ChampionState_Compat *champ)
+                                         const struct ChampionState_Compat *champ,
+                                         int leader)
 {
-    return bar->pending && champ->present && champ->hp.current > 0 &&
+    return bar->pending && bar->leader == leader && champ->present && champ->hp.current > 0 &&
         champ->portraitIndex == bar->portrait && champ->hp.current == bar->health &&
         champ->mana.current == bar->mana && champ->load == bar->load &&
         champ->stamina.current == bar->current && champ->stamina.maximum == bar->maximum;
@@ -52330,9 +52335,10 @@ static void m11_pc34_defer_movement_bar(M11_GameViewState *state,
             core->staminaCost[i] <= 0 ||
             old->stamina.current - core->staminaCost[i] != now->stamina.current)
             continue;
-        if (!m11_pc34_movement_bar_matches(bar, old))
+        if (!m11_pc34_movement_bar_matches(bar, old, before->activeChampionIndex == i))
             bar->displayed = old->stamina.current;
         bar->pending = 1;
+        bar->leader = before->activeChampionIndex == i;
         bar->portrait = old->portraitIndex;
         bar->current = now->stamina.current;
         bar->maximum = old->stamina.maximum;
@@ -61469,8 +61475,11 @@ static M11_GameInputResult m11_dm1_formation_click_impl(M11_GameViewState* state
                    champion->direction != formation.direction[index];
         champion->cell = formation.cell[index];
         champion->direction = formation.direction[index];
-        if(formation.attributes[index]&CSB_V1_F0070_ATTRIBUTE_ICON_DIRTY_PC34)
+        if(formation.attributes[index]&CSB_V1_F0070_ATTRIBUTE_ICON_DIRTY_PC34){
             m11_c71_refresh_icon(state,living[index]);
+            /* F0292 draws the overdue stamina bar with the icon. */
+            state->dm1Pc34MovementBar[living[index]].pending=0;
+        }
     }
     if (changed)
         (void)F0891_ORCH_WorldHash_Compat(&state->world, &state->lastWorldHash);
@@ -68512,14 +68521,11 @@ static void m11_direction_vectors(int direction,
 static void m11_ensure_ornament_cache(M11_GameViewState* state, int mapIndex) {
     const struct DungeonDatState_Compat* dun;
     const struct DungeonMapDesc_Compat* m;
-    long rawDataFileOffset;
-    long mapFileOffset;
+    long mapOffset;
     int squareCount;
     unsigned char metaBuf[128]; /* enough for all metadata bytes */
     int metaSize;
     int offset;
-    uint8_t* dungeonBytes = NULL;
-    size_t dungeonByteCount = 0u;
     int i;
 
     if (!state || !state->world.dungeon || !state->world.dungeon->loaded) return;
@@ -68551,78 +68557,16 @@ static void m11_ensure_ornament_cache(M11_GameViewState* state, int mapIndex) {
         return;
     }
 
-    /* Use the verified dungeon path from launch.  This can be a nested
-     * archive member, so retain its bounded bytes in RAM rather than
-     * reopening a host pathname. */
-    if (state->assetLoader.dm1Fmtowns && state->fmtownsDungeonDat &&
-        state->fmtownsDungeonDatSize > 0u &&
-        state->world.dungeon->fileSize > 0 &&
-        state->fmtownsDungeonDatSize == (size_t)state->world.dungeon->fileSize) {
-        dungeonByteCount = state->fmtownsDungeonDatSize;
-        dungeonBytes = malloc(dungeonByteCount);
-        if (dungeonBytes)
-            memcpy(dungeonBytes, state->fmtownsDungeonDat, dungeonByteCount);
-    } else if (state->dungeonPath[0] != '\0') {
-        (void)asset_read_path_alloc(state->dungeonPath, &dungeonBytes,
-                                    &dungeonByteCount);
-    }
-    if (!dungeonBytes) {
-        free(dungeonBytes);
+    /* The map data stays in memory with the dungeon it came from. The launch
+     * file is no substitute: after an original save is loaded, the dungeon is
+     * the one in that save and its offsets mean nothing in DUNGEON.DAT. */
+    mapOffset = (long)m->rawMapDataByteOffset;
+    if (!dun->rawMapData || mapOffset < 0 ||
+        mapOffset + squareCount + metaSize > (long)dun->rawMapDataByteCount) {
         state->ornamentCacheLoaded[mapIndex] = 1;
         return;
     }
-
-    /* DECOMPDU.C F0455 precedes DUNGEON.C F0173's metadata copy.
-     * The live world header describes the expanded body, while an Amiga
-     * archive path still owns its original 8104-compressed bytes. Offsets
-     * into that compressed stream are unrelated data, not ornament IDs.
-     * Bound expansion by the already loaded owner's body plus its optional
-     * two-byte parser trailer. Metadata bytes themselves need no word swap. */
-    if (dungeonByteCount >= 8u &&
-        ((dungeonBytes[0] == 0x81u && dungeonBytes[1] == 0x04u) ||
-         (state->dm1IigsActive && dungeonBytes[0] == 0x04u &&
-          dungeonBytes[1] == 0x81u))) {
-        const int littleEndian = dungeonBytes[0] == 0x04u;
-        const size_t expandedSize = littleEndian ?
-            ((size_t)dungeonBytes[5]<<24) | ((size_t)dungeonBytes[4]<<16) |
-            ((size_t)dungeonBytes[3]<<8) | (size_t)dungeonBytes[2] :
-            ((size_t)dungeonBytes[2]<<24) | ((size_t)dungeonBytes[3]<<16) |
-            ((size_t)dungeonBytes[4]<<8) | (size_t)dungeonBytes[5];
-        unsigned char* expanded = NULL;
-        if (dun->fileSize > 0 && expandedSize >= DUNGEON_HEADER_SIZE &&
-            (unsigned long long)expandedSize <= (unsigned long long)dun->fileSize+2u)
-            expanded = malloc(expandedSize);
-        if (!expanded || !ftl_decompress_dungeon(dungeonBytes+8u,
-                dungeonByteCount-8u, expanded, (long)expandedSize)) {
-            free(expanded);
-            free(dungeonBytes);
-            state->ornamentCacheLoaded[mapIndex] = 1;
-            return;
-        }
-        free(dungeonBytes);
-        dungeonBytes = expanded;
-        dungeonByteCount = expandedSize;
-    }
-
-    /* The shared loader records this source offset before runtime object
-     * pools reserve extra SFT and Thing slots. Recomputing it from the live
-     * header shifts later maps into unrelated bytes after those counts grow. */
-    rawDataFileOffset = dun->rawMapDataFileOffset;
-    mapFileOffset = rawDataFileOffset + (long)m->rawMapDataByteOffset;
-
-    /* Read only the source-owned metadata span after the map's squares. */
-    if (rawDataFileOffset <= 0 || mapFileOffset < rawDataFileOffset ||
-        (unsigned long long)mapFileOffset > dungeonByteCount ||
-        (size_t)squareCount > dungeonByteCount - (size_t)mapFileOffset ||
-        (size_t)metaSize > dungeonByteCount - (size_t)mapFileOffset -
-                           (size_t)squareCount) {
-        free(dungeonBytes);
-        state->ornamentCacheLoaded[mapIndex] = 1;
-        return;
-    }
-    memcpy(metaBuf, dungeonBytes + (size_t)mapFileOffset + (size_t)squareCount,
-           (size_t)metaSize);
-    free(dungeonBytes);
+    memcpy(metaBuf, dun->rawMapData + mapOffset + squareCount, (size_t)metaSize);
 
     /* Parse: skip creature type bytes, then read wall ornament indices.
      * Each byte is a global ornament index used by the rendering engine.
@@ -81462,6 +81406,11 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
             ? DM1_FloorOrnPalette_D2
             : plan.palette_index == 2 ? DM1_FloorOrnPalette_D3 : NULL;
         const int scaled = plan.scale_units != 32;
+        /* F0791:3423 clips to the viewport; near objects reach below it. */
+        const int clipW = fbW < M11_VIEWPORT_X + M11_VIEWPORT_W
+            ? fbW : M11_VIEWPORT_X + M11_VIEWPORT_W;
+        const int clipH = fbH < M11_VIEWPORT_Y + M11_VIEWPORT_H
+            ? fbH : M11_VIEWPORT_Y + M11_VIEWPORT_H;
         int dy;
 
         if (theronPlaced) {
@@ -81472,9 +81421,9 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
              * half-step accumulator. Palette changes are applied while
              * deriving pixels; DUNVIEW.C F0130 flips the derived bitmap
              * before F0791 applies the transparent-color key. */
-            if (!dm1_v1_f0129_blit_indexed_pc34(
+            if (!dm1_v1_f0129_blit_indexed_clipped_pc34(
                     slot->pixels, (int)slot->width, (int)slot->height,
-                    framebuffer, fbW, fbH, plan.draw_x, plan.draw_y,
+                    framebuffer, fbW, clipW, clipH, plan.draw_x, plan.draw_y,
                     plan.draw_w, plan.draw_h, palette,
                     plan.use_mirror, effectiveTransparentColor)) {
                 return 0;
@@ -81484,14 +81433,14 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
              * original horizontal mirror without passing through F0129. */
             for (dy = 0; dy < plan.draw_h; ++dy) {
                 const int fbY = plan.draw_y + dy;
-                if (fbY < 0 || fbY >= fbH || dy >= (int)slot->height) {
+                if (fbY < 0 || fbY >= clipH || dy >= (int)slot->height) {
                     continue;
                 }
                 for (int dx = 0; dx < plan.draw_w; ++dx) {
                     const int fbX = plan.draw_x + dx;
                     const int sourceX = plan.use_mirror
                         ? (int)slot->width - 1 - dx : dx;
-                    if (fbX < 0 || fbX >= fbW || sourceX < 0 ||
+                    if (fbX < 0 || fbX >= clipW || sourceX < 0 ||
                         sourceX >= (int)slot->width) {
                         continue;
                     }
@@ -94869,14 +94818,10 @@ static int m11_v1_inventory_slot_icon_index_for_thing(const M11_GameViewState* s
         return -1;
     }
     iconIndex = m11_object_icon_index_for_thing(state, state->world.things, thing);
-    /* ReDMCSB CHEST.C:43-46 draws C145 into C09 for a normal chest open,
-     * but skips it when P0694_B_PressingEye is set. CHAMDRAW.C:621-630
-     * performs the same closed-to-open remap when redrawing the inventory
-     * champion's action-hand slot outside the pressing-eye branch. */
-    if (championSlot == CHAMPION_SLOT_ACTION_HAND &&
-        thing == DM1_V1_M11Runtime_GetOpenChestThingPc34Compat(state) &&
-        !state->v1OpenChestOpenedByEye &&
-        iconIndex == 144) {
+    /* CHAMDRAW.C F0291:624-630 shows every chest in the action hand of the
+     * inventory's champion open, also while the eye or the mouth is pressed
+     * and the panel shows something else. */
+    if (championSlot == CHAMPION_SLOT_ACTION_HAND && iconIndex == 144) {
         return 145;
     }
     return iconIndex;
@@ -97893,10 +97838,11 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
          * source characters into C017.  Keep the runtime readout in
          * that same bounded field. */
         objectName[14] = '\0';
-        M11_Font_DrawString(g_activeOriginalFont, framebuffer,
-                            framebufferWidth, framebufferHeight,
-                            nameX, nameY, objectName,
-                            M11_COLOR_CYAN, -1, 1);
+        /* F0768 takes six pixels a letter, and PANEL.C F0352:2156 clears the
+         * name as long as the eye looks at the thing. */
+        if (!state->v1EyePressActive)
+            m11_draw_dm1_panel_text(framebuffer, framebufferWidth, framebufferHeight,
+                                    nameX, nameY, objectName, M11_COLOR_CYAN);
     }
 }
 
@@ -100334,7 +100280,11 @@ static int m11_draw_v1_spell_area_overlay_with_mirror(
      * F31 C696 C251=(9,13,70,11), C252=(1,251,1,21), and
      * C261..264=(18,252,8+9*i,0). F0650/F0635 center the
      * 5x5 measured glyphs vertically, starting at x=242+9*i.
-     * The shared PC34 plan starts at x=241; keep its other callers unchanged. */
+     * PC 3.4 uses the same zones. Atari ST and Amiga 2.x print from x=241
+     * (232 + 9), which is where the shared plan starts. */
+    const int firstRune = csbTownsSpellPanel ||
+        (!legacySpellPanel && m11_is_dm1_source_kind(state->sourceKind) &&
+         !s_m11_theron_screen);
     for (i = 0; i < plan.champion_symbol_count; ++i) {
         /* MENU.C F0392:884-910 stops at the first NUL in the newly
          * copied legacy row; it does not paint PC34 space-padding cells. */
@@ -100343,7 +100293,7 @@ static int m11_draw_v1_spell_area_overlay_with_mirror(
                 state->dm1SpellCasting.magicCasterIndex].symbols[i]) break;
         (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
             g_activeOriginalFont, framebuffer, framebufferWidth,
-            framebufferHeight, plan.line3[i].screen_x + (csbTownsSpellPanel ? 1 : 0),
+            framebufferHeight, plan.line3[i].screen_x + firstRune,
             plan.line3[i].screen_y + spellYOffset,
             (unsigned char)plan.line3[i].drawn_character,
             DM1_V1_CPSAO_COLOR_CYAN_PC34,
@@ -105330,7 +105280,8 @@ static int m11_draw_dm1_v1_top_row_receipt(
     if (m11_dm1_source_inventory(state)) {
         for (int i = 0; i < displayParty->championCount && i < CHAMPION_MAX_PARTY; ++i) {
             const M11_Pc34MovementBar *bar = &state->dm1Pc34MovementBar[i];
-            if (!m11_pc34_movement_bar_matches(bar, &state->world.party.champions[i]))
+            if (!m11_pc34_movement_bar_matches(bar, &state->world.party.champions[i],
+                    state->world.party.activeChampionIndex == i))
                 continue;
             if (displayParty != &pendingParty) {
                 pendingParty = state->world.party;
@@ -107222,6 +107173,14 @@ static int m11_draw_v1_inventory_object_description_panel(
         circleY = circleRect.y;
         circleW = circleRect.w;
         circleH = circleRect.h;
+        if (m11_is_dm1_media009(state)) {
+            /* INVNTORY.C F0342 and G0034 on Atari ST and Amiga 2.x: the same
+             * ring inside a 32x27 picture. */
+            circleX = 105;
+            circleY = 53;
+            circleW = 32;
+            circleH = 27;
+        }
         iconX = iconRect.x;
         iconY = iconRect.y;
         iconW = iconRect.w;
@@ -107252,9 +107211,7 @@ static int m11_draw_v1_inventory_object_description_panel(
             dm1_v1_graphic_object_description_circle_pc34(),
             dm1_v1_graphic_object_description_circle_pc34(),
             circle->loaded, circle->pixels != NULL,
-            circle->width, circle->height, 26, 26) ||
-        circle->width > (unsigned short)circleW ||
-        circle->height > (unsigned short)circleH) {
+            circle->width, circle->height, circleW, circleH)) {
         return 0;
     }
     memset(&materialReceipt, 0, sizeof(materialReceipt));
@@ -107294,8 +107251,8 @@ static int m11_draw_v1_inventory_object_description_panel(
                                circleOperation->sourceX, circleOperation->sourceY,
                                circleOperation->sourceW, circleOperation->sourceH,
                                framebuffer, framebufferWidth, framebufferHeight,
-                               M11_VIEWPORT_X + circleX + (state->theronCampaign ? 3 : 0),
-                               M11_VIEWPORT_Y + circleY + (state->theronCampaign ? 1 : 0),
+                               M11_VIEWPORT_X + circleX,
+                               M11_VIEWPORT_Y + circleY,
                                circleOperation->transparentColor);
 
     if (state->v1ObjectDescriptionIconIndex >= 0) {
@@ -107320,7 +107277,8 @@ static int m11_draw_v1_inventory_object_description_panel(
              * four lines below the letters' top.  Theron's Quest takes both
              * its numbers for the top ($C49A). */
             bodyY = state->theronCampaign ? 87 : 83;
-            if (state->theronCampaign) nameY += 4;
+            if (state->theronCampaign) nameY = 68;
+            else if (m11_is_dm1_media009(state)) nameY = 64; /* F0052 at 134,68 */
             nameW = nameRect.w;
             nameH = nameRect.h;
         } else {
@@ -107651,6 +107609,48 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
                                    foodWaterContract->water_base_color);
     }
     return 1;
+}
+
+/* CHAMDRAW.C F0291 frames the hands and the worn armour: C034 in red for a
+ * wound and C035 for the action hand of the acting champion. */
+static int m11_dm1_inventory_slot_frame(const M11_GameViewState *state,
+    const struct ChampionState_Compat *champ, int slot)
+{
+    const int index = (int)(champ - state->world.party.champions);
+    if (slot == 1 && (int)state->actingChampionOrdinal == index + 1)
+        return dm1_v1_graphic_slot_box_acting_hand_pc34();
+    return slot <= 5 && (champ->wounds & (1u << slot))
+        ? dm1_v1_graphic_slot_box_wounded_pc34()
+        : dm1_v1_graphic_slot_box_normal_pc34();
+}
+
+/* CHAMDRAW.C F0292: the frame around the mouth turns red when the champion
+ * starves, thirsts or is poisoned, and the one around the eye when one of the
+ * six shown statistics is below its maximum. */
+static void m11_draw_dm1_inventory_face_frames(const M11_GameViewState *state,
+    const struct ChampionState_Compat *champ, unsigned char *fb, int w, int h)
+{
+    const int index = (int)(champ - state->world.party.champions);
+    int warn[2];
+    if (!m11_is_dm1_source_kind(state->sourceKind) || s_m11_theron_screen ||
+        !state->assetsAvailable || index < 0 || index >= CHAMPION_MAX_PARTY) return;
+    warn[0] = champ->food < 0 || champ->water < 0 || champ->poisonDose;
+    warn[1] = 0;
+    for (int i = 1; i <= 6; ++i) {
+        const uint8_t *statistic = state->world.lifecycle.champions[index].statistics[i];
+        warn[1] |= statistic[1] < statistic[0];
+    }
+    for (int i = 0; i < 2; ++i) {
+        const M11_AssetSlot *frame = M11_AssetLoader_Load(
+            (M11_AssetLoader *)&state->assetLoader, (unsigned)(warn[i]
+                ? dm1_v1_graphic_slot_box_wounded_pc34()
+                : dm1_v1_graphic_slot_box_normal_pc34()));
+        /* C545 (56,13) and C546 (12,13) less the one pixel border. */
+        if (frame && frame->loaded && frame->pixels && frame->width >= 18 &&
+            frame->height >= 18)
+            M11_AssetLoader_BlitRegion(frame, 0, 0, 18, 18, fb, w, h,
+                M11_VIEWPORT_X + (i ? 11 : 55), M11_VIEWPORT_Y + 12, 12);
+    }
 }
 
 static int m11_draw_v1_mouth_visual_frame(const M11_GameViewState* state,
@@ -108283,6 +108283,10 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                 continue;
             }
             if (!f31_slot) { zx = zone.x; zy = zone.y; }
+            if (m11_is_dm1_source_kind(state->sourceKind) &&
+                !s_m11_theron_screen)
+                slotBoxGraphic = m11_dm1_inventory_slot_frame(
+                    state, champ, sourceSlotBox - 8);
             if (state->assetsAvailable) {
                 const M11_AssetSlot* boxSlot = M11_AssetLoader_Load(
                     (M11_AssetLoader*)&state->assetLoader,
@@ -108359,6 +108363,8 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                 }
             }
         }
+        m11_draw_dm1_inventory_face_frames(
+            state, champ, framebuffer, framebufferWidth, framebufferHeight);
         /* ReDMCSB PANEL.C F0354:2195-2236 and CHAMDRAW.C F0292:811
          * draw M516's portrait in the top status box, not in C017. */
         m11_draw_dm1_v1_inventory_state_overlay(
@@ -115149,8 +115155,9 @@ static void m11_draw_dm1_disabled_page(const M11_GameViewState *state,
     m11_fill_rect(framebuffer, width, height, 0, 33, 224, 136, M11_COLOR_BLACK);
     if (!state->inventoryPanelActive && dm1_v1_movement_arrows_outer_rect_pc34(&arrows))
         m11_hatch_rect(framebuffer, width, height, arrows.x, arrows.y, arrows.w, arrows.h, 0, pattern);
-    if (M11_GameView_GetV1SpellAreaZone(&x, &y, &w, &h))
-        m11_hatch_rect(framebuffer, width, height, x, y, w, h, 0, pattern);
+    /* C013 (G0000) holds the casters' names too, not only the C009 lines. */
+    const DM1_V1_SpellAreaRectPc34 spell = dm1_v1_spell_area_source_box_rect_pc34();
+    m11_hatch_rect(framebuffer, width, height, spell.x, spell.y, spell.w, spell.h, 0, pattern);
     if (M11_GameView_GetV1ActionAreaZone(&x, &y, &w, &h))
         m11_hatch_rect(framebuffer, width, height, x, y, w, h, 0, pattern);
     /* TEXT.C F0645:163-168 measures six-pixel interface advance minus

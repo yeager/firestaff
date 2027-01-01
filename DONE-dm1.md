@@ -93,6 +93,31 @@ fixed this way:
 - FUSE makes its cloud on the square ahead even when that is a wall. In an
   alcove the original shows it (F0115); Firestaff did not.
 
+Then the same clicks were sent to both programs, from eight saved games on
+Levels 4 to 12, and every picture compared. Found and fixed:
+
+- An original save (or an export) got the wall, floor and door ornaments of
+  the launched DUNGEON.DAT's tables, read from a wrong place, so levers,
+  drains and door fronts were wrong on every level. They now come from the
+  loaded game.
+- Looking at a thing with the eye showed no description at all on Atari ST
+  and Amiga 2.x: their ring is a 32x27 picture and Firestaff insisted on PC's
+  26x26. On PC the ring stood three pixels to the left and one too high, and
+  the name one pixel too high (PANEL.C F0342, zones C504 and C506).
+- The name of the thing in the leader's hand was spaced eight pixels a letter
+  instead of six, so long names were cut. It also hides now while the eye is
+  pressed (OBJECT.C F0034, PANEL.C F0352).
+- The inventory now has its red frames: the mouth of a hungry, thirsty or
+  poisoned champion, the eye when a statistic is weakened, and wounded body
+  parts. The acting champion's hand has its own frame (F0291, F0292).
+- A chest in the action hand stays open in the inventory (F0291:624).
+- A dead champion's empty bars were painted over the skull (F0292).
+- Things on the nearest squares reached one row below the dungeon view.
+- Chosen runes stood one pixel too far to the left on PC.
+- The casters' names are hatched too while the party sleeps.
+- The overdue stamina bar is drawn when a champion becomes or stops being
+  leader or changes place (F0368, F0070).
+
 ## Wall slabs and empty corners at 32:9 in DM1 Modern
 
 The stone camera stands behind the party, so the side bands see past the near

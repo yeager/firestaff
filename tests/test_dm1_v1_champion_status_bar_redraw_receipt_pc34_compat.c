@@ -74,9 +74,9 @@ int main(void)
     owned_policy(&policy);
     policy.entries[1].alive = 0;
     party.champions[1].hp.current = 0;
-    ok &= check("dead owner clears live bars",
+    ok &= check("no bar is drawn over the dead owner's skull",
         dm1_v1_champion_status_bar_redraw_receipt_pc34(&party, &policy, &receipt) &&
-        receipt.clearCount == 5 && receipt.repaintCount == 2);
+        receipt.clearCount == 2 && receipt.repaintCount == 2);
 
     party.champions[0].mana.current = party.champions[0].mana.maximum = 0;
     ok &= check("a champion without mana is accepted",

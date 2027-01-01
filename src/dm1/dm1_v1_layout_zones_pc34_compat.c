@@ -141,7 +141,7 @@ int dm1_v1_object_description_circle_zone_id_pc34(void) {
 }
 
 DM1_V1_LayoutZoneRectPc34 dm1_v1_object_description_circle_rect_pc34(void) {
-    DM1_V1_LayoutZoneRectPc34 rect = { 103, 53, 32, 27 };
+    DM1_V1_LayoutZoneRectPc34 rect = { 106, 54, 26, 26 };
     return rect;
 }
 
@@ -175,7 +175,8 @@ int dm1_v1_object_description_name_rect_for_text_pc34(
         return 0;
     }
     outRect->x = 134;
-    outRect->y = 68 - ((textPixelHeight + 1) / 2);
+    /* F0648 centres the five rows of letters in C506, not the seven of a line. */
+    outRect->y = 69 - ((textPixelHeight + 1) / 2);
     outRect->w = textPixelWidth;
     outRect->h = textPixelHeight;
     return 1;

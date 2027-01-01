@@ -94,14 +94,20 @@ int dm1_v1_f0342_object_description_material_receipt_pc34(
     const DM1_V1_F0342GlyphSourcePc34* glyph;
     uint32_t hashes[3];
     uint32_t fingerprint = 2166136261u;
+    int circleW = 0, circleH = 0;
     int i;
 
     if (!outReceipt) return 0;
     memset(outReceipt, 0, sizeof(*outReceipt));
+    /* Atari ST and Amiga 2.x keep the same ring in a 32x27 picture. */
     if (!find_surface(surfaces, surfaceCount, DM1_V1_F0342_C020_PANEL_PC34,
                       144, 73, &hashes[0]) ||
-        !find_surface(surfaces, surfaceCount, DM1_V1_F0342_C029_CIRCLE_PC34,
-                      26, 26, &hashes[1]) ||
+        !((circleW = 26, circleH = 26,
+           find_surface(surfaces, surfaceCount, DM1_V1_F0342_C029_CIRCLE_PC34,
+                        circleW, circleH, &hashes[1])) ||
+          (circleW = 32, circleH = 27,
+           find_surface(surfaces, surfaceCount, DM1_V1_F0342_C029_CIRCLE_PC34,
+                        circleW, circleH, &hashes[1]))) ||
         !(glyph = find_m653(glyphs, glyphCount, &hashes[2]))) {
         return 0;
     }
@@ -115,7 +121,7 @@ int dm1_v1_f0342_object_description_material_receipt_pc34(
     add_operation(&receipt, DM1_V1_F0342_PANEL_BACKGROUND_PC34,
                   20, 101, 0, 0, 144, 73, 4, 0, 8 /* C08_COLOR_RED */, 1140);
     add_operation(&receipt, DM1_V1_F0342_OBJECT_CIRCLE_PC34,
-                  29, 504, 0, 0, 26, 26, 13, -1, 12, 1141);
+                  29, 504, 0, 0, circleW, circleH, 13, -1, 12, 1141);
     add_operation(&receipt, DM1_V1_F0342_OBJECT_NAME_PC34,
                   glyph->graphicIndex, 506, 0, 0, 0, 0, 13, -1, -1, 1198);
     add_operation(&receipt, DM1_V1_F0342_OBJECT_BODY_PC34,

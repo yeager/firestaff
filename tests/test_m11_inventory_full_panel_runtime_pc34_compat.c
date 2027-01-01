@@ -2504,15 +2504,15 @@ static void test_action_hand_open_chest_icon_runtime(void) {
     seed_container_raw_records(&things, &container, 1);
     state.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] = chestThing;
 
-    ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(&state, CHAMPION_SLOT_ACTION_HAND), 144,
-              "closed action-hand container uses source C144 before panel open");
+    ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(&state, CHAMPION_SLOT_ACTION_HAND), 145,
+              "F0291:624 shows a chest in the inventory's action hand open");
     ASSERT_EQ(M11_GameView_OpenV1ActionHandChest(&state), 1,
               "opening action-hand chest succeeds for icon remap");
     ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(&state, CHAMPION_SLOT_ACTION_HAND), 145,
               "open action-hand chest remaps source icon C144 to C145");
     M11_GameView_CloseV1OpenChest(&state);
-    ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(&state, CHAMPION_SLOT_ACTION_HAND), 144,
-              "closed panel restores action-hand chest icon C144");
+    ASSERT_EQ(M11_GameView_GetV1InventorySlotIconIndex(&state, CHAMPION_SLOT_ACTION_HAND), 145,
+              "the chest in the action hand stays open when its panel closes");
 }
 
 static void test_object_description_layout_source_zones(void) {
@@ -2528,10 +2528,10 @@ static void test_object_description_layout_source_zones(void) {
               "object description circle source zone is C504");
     ASSERT_EQ(M11_GameView_GetV1ObjectDescriptionCircleZone(&x, &y, &w, &h), 1,
               "C504 circle zone resolves");
-    ASSERT_EQ(x, 103, "C504 circle x follows layout-696 F0635");
-    ASSERT_EQ(y, 53, "C504 circle y follows layout-696 F0635");
-    ASSERT_EQ(w, 32, "C029 circle width resolves to 32 pixels");
-    ASSERT_EQ(h, 27, "C029 circle height resolves to 27 pixels");
+    ASSERT_EQ(x, 106, "C504 circle x follows layout-696 F0635");
+    ASSERT_EQ(y, 54, "C504 circle y follows layout-696 F0635");
+    ASSERT_EQ(w, 26, "C029 circle width resolves to 26 pixels");
+    ASSERT_EQ(h, 26, "C029 circle height resolves to 26 pixels");
 
     ASSERT_EQ(M11_GameView_GetV1ObjectDescriptionIconZoneId(), 505,
               "object description icon source zone is C505");
@@ -2600,7 +2600,7 @@ static void test_eye_panel_weapon_attribute_flags(void) {
     M11_GameView_Draw(&state, framebuffer, 320, 200);
     ASSERT_EQ(framebuffer[(33 + 52) * 320 + 80], 0,
               "unavailable C020 leaves the C017-cleared panel untouched");
-    ASSERT_EQ(framebuffer[(33 + 53) * 320 + 103], 0,
+    ASSERT_EQ(framebuffer[(33 + 54 + 13) * 320 + 106], 0,
               "unavailable C029 does not draw a host circle");
     ASSERT_EQ(framebuffer[(33 + 59) * 320 + 111], 0,
               "unavailable object icon does not draw a host placeholder");

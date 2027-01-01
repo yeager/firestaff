@@ -847,7 +847,7 @@ typedef struct M11_CSBRenderedFloorTarget {
 
 /* Presentation only. F0325 marks statistics dirty before F0292 draws them. */
 typedef struct {
-    int pending, portrait;
+    int pending, portrait, leader;
     int16_t displayed, current, maximum, health, mana;
     unsigned short load;
 } M11_Pc34MovementBar;
