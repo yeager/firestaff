@@ -5770,42 +5770,56 @@ static int m11_present_csb_modern_page(const M11_GameViewState *view,
 static int m11_present_theron_modern_page(const M11_GameViewState *view,
                                           const unsigned char *indexed)
 {
-    enum { VW = 224, VH = 136, TIMES = 4 };
+    enum { VW = 224, VH = 136 };
     static uint8_t restored[320*200],held[18*18];
     static uint8_t source[VW*VH*4],twice[VW*VH*16],four[VW*VH*64],seen[VW*VH*4];
+    static uint8_t *eight;
     static int ready;
+    const uint8_t *large = four;
     uint8_t palette[256][3];
-    int heldX=0,heldY=0,result;
+    int heldX=0,heldY=0,times=4,ww,wh,dw,dh,x,y,w,h,result;
     const int top=M11_GameView_TheronViewTop(view);
     const int dungeon=!view->inventoryPanelActive && !view->candidateMirrorPanelActive &&
         !view->dialogOverlayActive;
     uint8_t *rgba;
     if (!m11_modern_hud_smooth_enabled() || !M11_Render_CopyIndexedPaletteRgb6(palette) ||
-        !(rgba=M11_Render_AcquireRGBA(320*TIMES,200*TIMES))) return 0;
+        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
+    /* Twice as fine for a tall window, unless a fixed scaling mode would then
+     * enlarge the picture beyond it. */
+    if (M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320,200,&x,&y,&w,&h)==M11_RENDER_OK && h>900 &&
+        M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320*8,200*8,&x,&y,&w,&h)==M11_RENDER_OK &&
+        x>=0 && y>=0 && w<=dw && h<=dh &&
+        (eight || (eight=malloc((size_t)VW*VH*256u)))) times=8;
+    if (!(rgba=M11_Render_AcquireRGBA(320*times,200*times))) return 0;
     const int pointer=M11_GameView_CsbModernCursor(view,indexed,restored,held,&heldX,&heldY);
     if (pointer) indexed=restored;
-    if (!M11_CsbModernDrawHud(indexed,(const uint8_t (*)[3])palette,0,top,dungeon,TIMES,rgba))
+    if (!M11_CsbModernDrawHud(indexed,(const uint8_t (*)[3])palette,0,top,dungeon,times,rgba))
         return 0;
     if (dungeon) {
-        const size_t stride=(size_t)320*TIMES*4u;
+        const size_t stride=(size_t)320*times*4u;
         for (int i=0;i<VW*VH;++i) {
             const uint8_t *color=palette[indexed[(top+i/VW)*320+i%VW]];
             for (int c=0;c<3;++c) source[i*4+c]=(uint8_t)((color[c]<<2)|(color[c]>>4));
             source[i*4+3]=255;
         }
-        if (!ready || memcmp(seen,source,sizeof(source))) {
-            ready=theron_modern_scale2x(source,VW,VH,twice,sizeof(twice)) &&
-                theron_modern_scale2x(twice,VW*2,VH*2,four,sizeof(four));
+        if (ready<times || memcmp(seen,source,sizeof(source))) {
+            ready=(theron_modern_scale2x(source,VW,VH,twice,sizeof(twice)) &&
+                theron_modern_scale2x(twice,VW*2,VH*2,four,sizeof(four)) &&
+                (times<8 || theron_modern_scale2x(four,VW*4,VH*4,eight,(size_t)VW*VH*256u))) ?
+                times : 0;
             if (!ready) return 0;
             memcpy(seen,source,sizeof(source));
         }
-        for (int row=0;row<VH*TIMES;++row)
-            memcpy(rgba+(size_t)(top*TIMES+row)*stride,four+(size_t)row*VW*TIMES*4u,VW*TIMES*4u);
+        if (times==8) large=eight;
+        for (int row=0;row<VH*times;++row)
+            memcpy(rgba+(size_t)(top*times+row)*stride,large+(size_t)row*VW*times*4u,(size_t)VW*times*4u);
     }
     if (pointer) M11_CsbModernCursorBlend(
-        M11_CsbModernCursorImage(held,(const uint8_t (*)[3])palette,TIMES),18*TIMES,
-        heldX*TIMES,heldY*TIMES,rgba,320*TIMES,200*TIMES,(size_t)320*TIMES*4u);
-    result=M11_Render_PresentRGBA(rgba,320*TIMES,200*TIMES);
+        M11_CsbModernCursorImage(held,(const uint8_t (*)[3])palette,times),18*times,
+        heldX*times,heldY*times,rgba,320*times,200*times,(size_t)320*times*4u);
+    result=M11_Render_PresentRGBA(rgba,320*times,200*times);
     return result==M11_RENDER_OK;
 }
 
