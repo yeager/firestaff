@@ -550,7 +550,6 @@ u32 nx_throw(u32 what, u32 from, s32 angle, u32 power)
     b = nx_new_body(spell ? 4u : 3u, pos, (u32)way);
     free_way = (s32)nx_can_lie(pos, spell ? 15 : 0x15, 0);
     w16(b + 8u, 0); w8(b + 2u, number); w16(b + 6u, 0xffffu);
-    k = (int8_t)k;
     if (k < 0) k = 0;
     if (k > 9) k = 8;
     if (!spell) {

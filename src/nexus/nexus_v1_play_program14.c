@@ -157,11 +157,11 @@ static u32 p_2005a8(void)
     if (i3 == 0) {
         i3 = var(0x100);
         pu6 = (i3 * 8 + 0x200dc0u);
-        w32(0x200df8u, r16u(pu6));
+        w16(0x200df8u, r16u(pu6));
         w16(0x200dfau, r16u(pu6 + 2u));
         u4 = r32(pu6 + 4);
         ASK(MISSILE, 0x15u, 0x200df8u, 0x8000u, 0x7f5au);
-        if (r16u(pu6 + 8u) == -1) { i3 = 0; } else { i3 = i3 + 1; }
+        if (r16s(pu6 + 8u) == -1) { i3 = 0; } else { i3 = i3 + 1; }
         set_var(0x100, i3);
     } else { u4 = 0; }
     return u4;

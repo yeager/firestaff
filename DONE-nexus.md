@@ -1,5 +1,30 @@
 # Firestaff DONE — Nexus
 
+## 2027-01-01 — The one who leads casts the spell
+
+- Spells were always cast by the first champion. The original takes the champion who leads the party (06010822 passes the long at 0608009C to 0602C5A4). Every event of the main loop (060100FA, 35 kinds that buttons, menus and timers send) is now compared with the original on random parties with any champion leading; that is how this was found. The earlier checks had always let the first living champion lead.
+- A throw with a strength byte of 0x80 or 0x81 got the fastest speed instead of the slowest (0601C202). The makers' message layer is cleared when it is switched on (06010A84).
+- The pages of a champion mirror and of a new name were compared key by key as well. The 597 routines of the main program were run again with any champion leading, and the menus were played with random buttons beside the original from six levels. The differences left are those explained below and in [TODO-nexus.md](TODO-nexus.md), plus one: a creature that circles the party can take its step from a register the original never set (0603E9F4); the port keeps the step it had.
+
+## 2027-01-01 — The mouse in menus, and B after the spell letters
+
+- After the ring of spell letters was closed, the game stayed in the menu's event mode, so B no longer opened the inventory and the party could not use the pointer. The original goes back to the former mode there (06024B96, called at 0602A1F0); the port now does too. Seen by running the same buttons in both.
+- A left click chooses the round button, list cell or letter it points at. The original has no mouse: the click goes through the original's own routines for moving the choice and accepting it (`nx_menu_pick`). A right click goes back one step in menus and in the inventory.
+- Tried in the port with the Japanese disc, by a script of clicks and pictures: the eight round buttons of the inventory, the item list, putting an item in a hand, a spell letter and the cast, and a champion who joins by rebirth with a new name written by clicks. Rebirth with a new name was also tried with the pad. In Firestaff's own window on Linux, with pointer and key events from `xdotool`: joining a champion, the item list, putting an item in a hand, the map, and going back with the right button. Not tried on Windows or macOS.
+- A key pressed and released within one picture (1/60 second) is no longer missed.
+
+## 2026-12-31 — Traps, a switch puzzle and other faults in the level programs
+
+- Every routine of the level programs `SLEV01.BIN` to `SLEV15.BIN` (550) was run again beside the original code, now also the ones that a level starts by a timer, with varied level variables, party places and creatures. The earlier comparison, recorded below as without a difference, had left those out and had passed over calls in which only the port touched memory that does not exist. Both gaps are closed.
+- Traps that throw fire, lightning and the like on levels 5, 7, 10, 11, 14 and 15 started at column 0 instead of their own place, so nobody saw them: the place is written as two words, as at 00200A06 in `SLEV05.BIN`, not as a long and a word. The six lightning places of level 14 also start over after the last one again.
+- The four switches of level 5 (00200E64) were read at the wrong address, so their teleporters never changed. The moving block of level 15 (00201AD0) was set up at a wrong address. The first event of level 10 (00200054) ended with the wrong request. The swinging traps of level 4 (00200B80) keep to 16 bits.
+- Main program, 597 routines checked the same way: the light after a read message returns step by step (06032D86), and stopping the moving textures of a creature that dies or turns to stone handles its three tracks, not nine (0602DEAA). The port used other fields of the creature as tracks there.
+- Differences that remain and why: the collision cases in [TODO-nexus.md](TODO-nexus.md); more than 20 creatures, where the original writes past its table and the port refuses; routines that wait for the display or load files; and return values that no caller reads.
+- Random buttons in the original with every call compared have now been run on levels 11 to 15 as well.
+- The automatic player went from the first champion's mirror to the ending film again in one unbroken run on the Japanese disc, with these corrections and those of 2027-01-01 above: 4,033,673 frames without a failed internal check, with the same help as in the run below. It sometimes loses its way on levels 7 and 12; a run that rested for 37 frames on entering level 12 got through.
+- The English edition was played the same way with the same corrections: the same frame count, the same ending, no failed internal check.
+- Fights with normal rules on levels 2 to 15 with four champions and no help in the fights, 1,244,872 frames: no failed internal check. Earlier on level 2, with one and with four champions: monsters are killed, health grows and returns, and when the whole party has died the game over film and the title follow.
+
 ## 2026-12-31 — Levels 1 to 15 played from entrance to exit
 
 - An automatic player, kept outside the repository, plays the port on the Japanese disc with button presses and pointer clicks through `nexus_v1_play_session`. It explores, picks up keys, opens locks, presses switches and levers, puts items on plates and leaves by the exits. It reached the exit of every level.

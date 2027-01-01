@@ -501,7 +501,7 @@ static void p_200f9e(s32 p1)
             if (0x21 < i4) {
                 w32(p1 + 0x18, 0);
                 i4 = 0x540u;
-                ASK(QUEUE, 0, 0x540u, r16u(p1 + 0x28) << 24 | (r16u(p1 + 0x2a) & 0xffu) << 16 | 0x7f00u);
+                ASK(QUEUE, 0, 0x540u, r16u(p1 + 0x28) << 24 | r16u(p1 + 0x2a) << 16 | 0x7f00u);
             }
             w16(p1 + 0xc, r16s(p1 + 0xc) - (int16_t)((s32)r16s(p1 + 0x12) << 9));
             i4 = r16s(p1 + 0x12) * 0xc00;
@@ -641,7 +641,7 @@ static u32 p_20155c(s32 p1)
         w8(i2 + 4, b3);
         ps7 = ps7 + 6;
     } while (i6 != 0);
-    return (u32)(s32)(int8_t)b3;
+    return p1 ? (u32)(s32)(int8_t)b3 : b3;
 }
 
 static void p_2015c2(s32 p1)

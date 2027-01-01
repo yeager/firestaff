@@ -17,8 +17,11 @@ typedef struct Host {
     uint8_t *rgba;
     struct { uint16_t buttons; int frames, gap; } taps[TAPS]; /* short presses in turn */
     int tap_count;
+    uint16_t quick;              /* a key that went down: seen even if it is up again */
+    int quick_left;
     int quarter;
     int point, x, y;             /* the mouse moved to x, y */
+    int pick;                    /* a click on a button or a list */
     int click;                   /* waits for the pointer to come on */
     int quit, leave;
     Uint64 due;                  /* nanoseconds: the next interval */
@@ -107,7 +110,9 @@ static uint16_t controller(SDL_Gamepad *g)
 /* What a click does where the original has no pointer: accept or go back. */
 static void click(Host *h, const Nexus_V1_PlayState *now, int right)
 {
-    if (now->pointer) tap(h, right ? NEXUS_V1_PLAY_Z : now->panel ? NEXUS_V1_PLAY_A : NEXUS_V1_PLAY_C);
+    if (now->menu) { if (right) tap(h, NEXUS_V1_PLAY_B); else h->pick = 1; }
+    else if (now->pointer) tap(h, now->panel ? (right ? NEXUS_V1_PLAY_B : NEXUS_V1_PLAY_A)
+                                             : (right ? NEXUS_V1_PLAY_Z : NEXUS_V1_PLAY_C));
     else if (now->title) tap(h, right ? NEXUS_V1_PLAY_B : NEXUS_V1_PLAY_A);
     else if (now->choosing || now->magic || now->panel) tap(h, right ? NEXUS_V1_PLAY_B : NEXUS_V1_PLAY_A);
     else if (right) tap(h, NEXUS_V1_PLAY_A);
@@ -119,7 +124,8 @@ static void escape(Host *h, const Nexus_V1_PlayState *now)
     if (now->film) tap(h, NEXUS_V1_PLAY_START);
     else if (now->title) h->leave = 1;
     else if (now->paused) h->leave = 1;
-    else if (now->pointer) tap(h, NEXUS_V1_PLAY_Z);
+    else if (now->pointer && !now->panel) tap(h, NEXUS_V1_PLAY_Z);
+    else if (now->pointer) tap(h, NEXUS_V1_PLAY_B);
     else if (now->choosing || now->magic || now->panel) tap(h, NEXUS_V1_PLAY_B);
     else tap(h, NEXUS_V1_PLAY_START);
 }
@@ -141,6 +147,7 @@ static void events(Host *h, const Nexus_V1_PlayState *now)
         case SDL_EVENT_WINDOW_RESIZED: M11_Render_HandleResize(e.window.data1, e.window.data2); break;
         case SDL_EVENT_KEY_DOWN:
             if (e.key.repeat) break;
+            if (held_key(e.key.scancode)) { h->quick = held_key(e.key.scancode); h->quick_left = 3; }
             switch (e.key.scancode) {
             case SDL_SCANCODE_ESCAPE: escape(h, now); break;
             case SDL_SCANCODE_F11: M11_Render_ToggleFullscreen(); break;
@@ -208,12 +215,14 @@ static int interval(void *user, const Nexus_V1_PlayVideo *video, const Nexus_V1_
 
     in->held = SDL_GetKeyboardFocus() ? keyboard() : 0;
     in->held |= controller(h->gamepad);
+    if (h->quick_left) { h->quick_left--; in->held |= h->quick; }
     if (h->tap_count) {
         if (h->taps[0].frames > 0) { h->taps[0].frames--; in->held |= h->taps[0].buttons; }
         else if (h->taps[0].gap > 0) h->taps[0].gap--;
         else { h->tap_count--; memmove(h->taps, h->taps + 1, sizeof h->taps[0] * (size_t)h->tap_count); }
     }
     in->quarter = h->quarter; h->quarter = 0;
+    if (h->pick) { in->pick = 1; in->x = h->x; in->y = h->y; h->pick = 0; }
     if (h->point && now->pointer) { in->point = 1; in->x = h->x; in->y = h->y; h->point = 0; }
     if (h->click && now->pointer) {                  /* the pointer came on for a click */
         in->point = 1; in->x = h->x; in->y = h->y;

@@ -458,7 +458,7 @@ static u32 p_200f78(void)
         pu6 = ((i4*0x14&0xffU)+0x2018b8u); /* RAW */
         if (8 < i5) { i5 = 0; }
         set_var(0x301, i5);
-        w32(0x201980u, r16u(pu6));
+        w16(0x201980u, r16u(pu6));
         w16(0x201982u, r16u(pu6 + 2u));
         w32(0x201988u, r32(pu6 + 4));
         w32(0x20198cu, r32(pu6 + 8));

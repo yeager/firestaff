@@ -189,6 +189,7 @@ static void state(Nexus_V1_PlayState *p)
     p->panel = r32(OPEN) != 0;
     p->choosing = r32(SCREEN) == 4u || r32(SCREEN) == 5u;
     p->magic = mode != 0 && mode != 7u && !p->title;
+    p->menu = (mode == 5u || mode == 6u) && !p->title;
     p->level = r8u(0x06064570u);
     p->champions = r16u(0x06080090u);
 }
@@ -225,6 +226,7 @@ void nx_platform_vblank(void)
         nx_pointer_place((u32)in.x, (u32)in.y);
         nx_pointer_clamp(0x060645c8u);
     }
+    if (in.pick && now.menu) nx_event_send(NX_EVENT_PICK, (u32)in.x, (u32)in.y);
     if (in.quarter && !nx_event_mode() && nx_events_running() && !now.title)
         nx_event_send(in.quarter < 0 ? 7u : 8u, 1, 0);
     /* a control pad: kind 0, two bytes, buttons down are 0 */

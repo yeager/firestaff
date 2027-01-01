@@ -28,6 +28,7 @@ typedef struct Nexus_V1_PlayInput {
     uint16_t held;           /* buttons down now */
     int quarter;             /* -1 or 1: a quarter turn, as pressing twice */
     int point;               /* the pointer goes to x, y in the picture */
+    int pick;                /* choose what is at x, y in a menu or a list */
     int x, y;
 } Nexus_V1_PlayInput;
 
@@ -39,6 +40,7 @@ typedef struct Nexus_V1_PlayState {
     int panel;               /* the inventory is open */
     int choosing;            /* the page of a champion in a mirror */
     int magic;               /* the ring of symbols or another menu */
+    int menu;                /* buttons or a list that pick can choose from */
     int film;                /* a film; START, A, B or C goes on */
     int level;               /* 1 and up in the dungeon, 0 at the title */
     int champions;

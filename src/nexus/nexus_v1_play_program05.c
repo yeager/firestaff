@@ -311,7 +311,7 @@ static u32 p_2009d8(void)
     i3 = var(1);
     if (i3 == 0) {
         set_var(1, 1);
-        w32(0x201790u, 0xb);
+        w16(0x201790u, 0xb);
         w16(0x201792u, 10);
         ASK(MISSILE, 0x180u, (s32)0x201790u, 0, 0xb007f5au);
         ASK(QUEUE, 0, 0xf1021u, 0);
@@ -326,15 +326,15 @@ static u32 p_200a56(void)
     s32 i4;
     i4 = var(1);
     if (i4 == 1) {
-        w32(0x201790u, 0xf);
+        w16(0x201790u, 0xf);
         w16(0x201792u, 10);
         i4 = 2;
     } else if (i4 == 2) {
-        w32(0x201790u, 10);
+        w16(0x201790u, 10);
         w16(0x201792u, 0xc);
         i4 = 3;
     } else if (i4 == 3) {
-        w32(0x201790u, 0x10);
+        w16(0x201790u, 0x10);
         i4 = 4;
         w16(0x201792u, 0xc);
     }
@@ -465,7 +465,7 @@ static u32 p_200e64(void)
 {
     s32 i2, i3, i4, i5;
     u32 pu7, u6;
-    pu7 = 0x20168cu + 1;
+    pu7 = ARGS + 4u;
     w32(pu7, 0x36);
     w32(ARGS + 0u, 1);
     w32(ARGS + 8u, 8);

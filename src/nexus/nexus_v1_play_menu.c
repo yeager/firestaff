@@ -309,6 +309,44 @@ void nx_menu_key(s32 key)
     }
 }
 
+/* Not in the original, which has no mouse: a click at a place in the picture
+ * chooses the button or the cell there, as moving to it and pressing A. */
+void nx_menu_pick(s32 x, s32 y)
+{
+    u32 i, mode = nx_event_mode(), w = r32(WINDOW), m = r32(MENU);
+    if (mode == 5u && m) {
+        s32 best = 145, hit = -1;
+        for (i = 0; i < 8u; i++) {
+            u32 b = r32(r32(m + M_LIST) + i * 4u);
+            s32 dx, dy;
+            if (!b) continue;
+            dx = x - r16s(b + 4u) - 8; dy = y - r16s(b + 6u) - 8;
+            if (dx * dx + dy * dy < best) { best = dx * dx + dy * dy; hit = (s32)i; }
+        }
+        if (hit < 0) return;
+        nx_menu_key(hit);
+        nx_menu_key(8);
+    } else if (mode == 6u && w) {
+        s32 col = x - r16s(w + BOX), row = y - r16s(w + BOX + 2u);
+        if (col < 0 || row < 0 || r16s(w + CELL_W) < 1 || r16s(w + CELL_H) < 1) return;
+        col /= r16s(w + CELL_W); row /= r16s(w + CELL_H);
+        if (col >= r32s(w + SEEN_COLS) || row >= r32s(w + SEEN_ROWS)) return;
+        col += r32s(w + TOP_COL); row += r32s(w + TOP_ROW);
+        if (col >= r32s(w + COLS) || row >= r32s(w + ROWS)) return;
+        w32(w + OLD_COL, r32(w + COL)); w32(w + OLD_ROW, r32(w + ROW));
+        if (r32(w + MOVED) == 0x0603b27cu) {         /* the letters of a name */
+            col = nx_name_pick(col, row);
+            if (col < 0) return;
+            w32(w + OLD_COL, (u32)col); w32(w + OLD_ROW, (u32)row);
+        }
+        w32(w + COL, (u32)col); w32(w + ROW, (u32)row);
+        w32(w + KEY, 8);
+        nx_redraw_add(0x20);
+        if (r32(w + MOVED)) nx_call(r32(w + MOVED), w, 0, 0, 0);
+        nx_window_key(4, 0);
+    }
+}
+
 /* 0603290C: draw a button at its size. */
 void nx_button_draw(u32 depth, u32 b, s32 scale, u32 framed)
 {
@@ -367,7 +405,7 @@ void nx_message_end(void)
     nx_redraw_add(0x40);
     nx_event_mode_set(r32(0x0607a2f8u));
     nx_later_forget(0x83);
-    nx_later(0x83, 7u - r32(0x06079864u), 0, 2);
+    nx_later(0x83, 7u - r32(0x06079864u), 2, 2);
     w8(0x06079e58u, 0);
     nx_play_sound(14, NX_NONE, NX_NONE, 0x7f);
 }

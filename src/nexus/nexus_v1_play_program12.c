@@ -488,7 +488,7 @@ static void p_2013ac(s32 p1)
             if (0x21 < i6) {
                 w32(p1 + 0x18, 0);
                 i6 = 0x541u;
-                ASK(QUEUE, 0, 0x541u, r16u(p1 + 0x28) << 24 | (r16u(p1 + 0x2a) & 0xffu) << 16 | 0x7f00u);
+                ASK(QUEUE, 0, 0x541u, r16u(p1 + 0x28) << 24 | r16u(p1 + 0x2a) << 16 | 0x7f00u);
             }
             w16(p1 + 0xc, r16s(p1 + 0xc) + (int16_t)((s32)r16s(p1 + 0x12) << 9));
             s3 = r16s(p1 + 0x12);

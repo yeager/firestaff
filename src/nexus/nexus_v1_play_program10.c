@@ -94,7 +94,7 @@ static u32 p_200054(u32 p1)
         u10 = 4;
         w32(ARGS + 0u, 0x1eu);
     }
-    ASK_AT(u10, 0x20215cu);
+    ASK_AT(u10, ARGS);
     return 0;
 }
 
@@ -192,7 +192,7 @@ static u32 p_20074e(void)
     u32 pi4, pi6;
     pi4 = 0x2022c0u + 12u;
     pi6 = 0x2022c0u + 4u;
-    w32(0x2023c4u, 0x1a);
+    w16(0x2023c4u, 0x1a);
     w16(0x2023c6u, 0x2e);
     w32(pi6, (s32)0x2023c4u);
     w32(pi4, 0xa007f5a);
@@ -246,8 +246,7 @@ static u32 p_200894(void)
     w16(0x2023c4u, 0x19);
     w16(0x2023c6u, 6);
     ASK(MISSILE, 0x180u, 0x2023c4u, 0x4000u, 0xa007f5au);
-    set_var(0x300, 1);
-    return 0;
+    return set_var(0x300, 1);
 }
 
 static u32 p_200910(void)

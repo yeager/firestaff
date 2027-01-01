@@ -576,9 +576,11 @@ Saturn BIOS. Music plays when the image includes the sound tracks. Keys:
 | Arrow keys or W and S | Walk and turn |
 | A and D | Step sideways |
 | Q and E | Quarter turn |
-| Space, Enter or right click | Attack, or choose in a menu |
+| Space or Enter | Attack, or choose in a menu |
+| Right click | Attack |
 | M | Spell letters: choose with the arrow keys and Space, cast with the left one |
 | V or left click | Pointer for doors, switches and items; C or left click uses it, V puts it away |
+| Left and right click in a menu | Choose the button, letter or item clicked, or go back |
 | I or Backspace | Inventory, or go back |
 | P or Esc | Pause |
 

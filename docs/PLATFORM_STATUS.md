@@ -670,7 +670,7 @@ queue acceptance, not audible hardware or retail sound parity.
 
 | Platform | Status | Current scope | Open boundary |
 |---|---|---|---|
-| Sega Saturn | **Playable** | New Game to the ending, without saved games. The original program `DM.BIN` and the 16 level programs are ported to C and run from a recognized disc image (CUE with its tracks, BIN, ISO or ZIP) without a BIOS or an emulator. An assisted automatic player has played levels 1 to 15 from entrance to exit in the Japanese edition, see [DONE-nexus.md](../DONE-nexus.md). | Saved games. Only level 1 has been played side by side with the original. The English edition has the same `DM.BIN` but has not been played through. The disc's echo effect has no confirmed reference. |
+| Sega Saturn | **Playable** | New Game to the ending, without saved games. The original program `DM.BIN` and the 16 level programs are ported to C and run from a recognized disc image (CUE with its tracks, BIN, ISO or ZIP) without a BIOS or an emulator. An assisted automatic player has played levels 1 to 15 from entrance to exit in the Japanese and the English edition, see [DONE-nexus.md](../DONE-nexus.md). | Saved games. Only level 1 has been played side by side with the original. Fights with normal rules have only been tried on level 2. The disc's echo effect has no confirmed reference. |
 | Saturn demo or fan translations | **Preservation** | Classified separately from the canonical Japanese retail route. | Independent media and runtime proof. |
 
 ## Theron's Quest

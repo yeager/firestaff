@@ -74,4 +74,10 @@ u32 nx_level_event(u32 index, u32 arg);
 
 #include "nexus_v1_play_protos.h"
 
+/* The mouse in menus and lists, which the original does not have. Its own
+ * event numbers end at 3C. */
+enum { NX_EVENT_PICK = 0x7e };
+void nx_menu_pick(s32 x, s32 y);
+s32 nx_name_pick(s32 col, s32 row);
+
 #endif

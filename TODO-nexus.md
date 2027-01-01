@@ -36,7 +36,7 @@ Work order:
    each level. Every routine is compared with the original code.
 4. Longer play comparisons (only level 1 has been played side by side so far): doors, items on the floor, a fight, stairs and game over.
    Random play in the original with every routine compared has been run on
-   levels 1 to 10; levels 11 to 15 remain.
+   levels 1 to 15.
 5. Done: sound effects (`SDDRVS.TSK`) and music (CD tracks). Open: a reference for
    the echo, and the length of the original's music fade-out.
 6. Done: the films. The middle film and the ending are reached by solving levels
@@ -44,14 +44,15 @@ Work order:
 7. Assisted playthrough done, see [DONE-nexus.md](DONE-nexus.md). Open: play by a
    person with normal health and normal creatures, so that fights, food, water,
    levels gained and the balance of the game are tried as well; the two creatures
-   that level 8 wants in its cells, lured there instead of placed; the English
-   edition.
+   that level 8 wants in its cells, lured there instead of placed.
 
 Not planned here: save games, which are deferred for the whole project.
 
 Known deliberate differences: a few original collision routines read leftover
 registers or stack values when a feeler touches nothing. The port uses defined
 values there. This can change which side the party slides to in rare corners.
+With 20 creatures on a level the original writes a new one past its table; the
+port refuses it.
 
 ## Current verification gaps
 

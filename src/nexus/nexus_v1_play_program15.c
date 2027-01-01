@@ -635,7 +635,7 @@ static u32 p_201482(u32 p1)
         if ((((r16s(ps4) < 0x12) || (0x24 < r16s(ps4))) || (r16s(ps4 + 2u) < 0x14)) || (0x19 < r16s(ps4 + 2u))) { i3 = 0xb4; } else {
             if (r8u(p1) == 3) { w8(p1, 0); } else { w8(p1, r8u(p1) + 1); }
             pu5 = ((u32)r8u(p1) * 0x10 + 0x202b54u);
-            w32(0x202b94u, r16u(pu5));
+            w16(0x202b94u, r16u(pu5));
             w16(0x202b96u, r16u(pu5 + 2u));
             w32(0x202b9cu, r32(pu5 + 4));
             w32(0x202ba0u, r32(pu5 + 8));
@@ -766,7 +766,7 @@ static void p_201926(s32 p1)
 static void p_201ad0(void)
 {
     u32 pu6, u5;
-    pu6 = r32(0x202c08u + 4);
+    pu6 = r32(0x202c10u);
     w8(pu6, 4);
     w8(pu6 + 1u, 0x21);
     w16(pu6 + 2, 0);

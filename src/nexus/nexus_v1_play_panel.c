@@ -448,6 +448,7 @@ void nx_letters_close(void)
 {
     u32 before;
     if (!r32(LETTERS_ON)) return;
+    nx_event_mode_back();
     before = r32(0x06079b18u);
     w32(0x06079b18u, r32(SCREEN)); w32(SCREEN, before);
     w32(REDRAW, r32(REDRAW) & ~0x80u);

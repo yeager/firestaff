@@ -178,7 +178,7 @@ static u32 event(u32 type, u32 a, u32 b, s32 *speed, u32 *turned, u32 *leave)
     switch (type) {
     case 2:
         if (a == 0) {
-            for (i = 0; i < 3; i++) if (r32(0x060644d4u)) nx_layer_off_now(i); else nx_layer_on_now(i);
+            for (i = 0; i < 3; i++) if (r32(0x060644d4u)) nx_layer_off_now(i); else { if (!i) nx_debug_layer(); nx_layer_on_now(i); }
             w32(0x060644d4u, r32(0x060644d4u) ^ 1u);
         }
         break;
@@ -228,7 +228,7 @@ static u32 event(u32 type, u32 a, u32 b, s32 *speed, u32 *turned, u32 *leave)
         if (nx_pointer_is_on() && nx_event_mode() == 7u && !r8s(HAND + 0x13u)) click();
         nx_hand_store();
         break;
-    case 0x20: nx_cast(a); break;
+    case 0x20: nx_cast(r32(PARTY + 12u)); break;      /* the one who leads, 06010822 */
     case 0x21:
         if (a == 0x10u) { if (!r32(BUSY)) { nx_letters_close(); nx_event_send(0x11, 0, 0); } }
         else if (a == 7u) { nx_play_sound(14, NX_NONE, NX_NONE, 0x7f); nx_letters_key(7); }
@@ -237,6 +237,7 @@ static u32 event(u32 type, u32 a, u32 b, s32 *speed, u32 *turned, u32 *leave)
     case 0x23: nx_leader_next(a); break;
     case 0x27: nx_menu_key((s32)a); break;
     case 0x28: nx_window_key(a, b); break;
+    case NX_EVENT_PICK: nx_menu_pick((s32)a, (s32)b); break;
     case 0x29: nx_order_click(a); break;
     case 0x2a: nx_hand_mode_end(); break;
     case 0x2c: if (nx_slot_exchange(r32(PARTY + 12u), a)) nx_play_sound(15, NX_NONE, NX_NONE, 0x7f); break;

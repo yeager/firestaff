@@ -253,7 +253,7 @@ static u32 p_2009a2(u32 p1) { return say(p1, 0x32u); }
 
 static u32 p_2009d4(void)
 {
-    w32(0x201db8u, 0x24);
+    w16(0x201db8u, 0x24);
     w16(0x201dbau, 0x1b);
     ASK(MISSILE, 0x180u, (s32)0x201db8u, 0x8000u, 0xb007f5au);
     return 0;
@@ -261,7 +261,7 @@ static u32 p_2009d4(void)
 
 static u32 p_200a00(void)
 {
-    w32(0x201db8u, 0x23);
+    w16(0x201db8u, 0x23);
     w16(0x201dbau, 0x1b);
     ASK(MISSILE, 0x180u, (s32)0x201db8u, 0x8000u, 0xb007f5au);
     return 0;

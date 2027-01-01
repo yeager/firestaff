@@ -11,6 +11,16 @@ enum { ONE = 0x06080960, WHO = 0x06080968, DONE = 0x06080980, PARTY = 0x06080090
 
 static u32 key_at(s32 col, s32 row) { return KEYS + (((u32)row * 0x13u) & 0xffu) + (u32)col; }
 
+/* For the mouse: the column of the letter at a place, -1 for a hole. The two
+ * words in the last row are two cells wide; F0 and F1 only lead to them. */
+s32 nx_name_pick(s32 col, s32 row)
+{
+    u32 key;
+    if (row == 7 && col > 0 && !r8u(key_at(col, row))) col--;
+    key = r8u(key_at(col, row));
+    return !key || key == 0xf0u || key == 0xf1u ? -1 : col;
+}
+
 /* 0603B21C: a cell of the letters is drawn: nothing but its frame. */
 void nx_name_cell(u32 w, s32 col, s32 row)
 {

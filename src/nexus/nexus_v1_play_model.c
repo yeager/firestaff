@@ -101,7 +101,7 @@ void nx_film_start(u32 t, u32 which)
 }
 
 /* 0602DEAA */
-void nx_films_stop(u32 pose) { u32 i; for (i = 0; i < 9u; i++) nx_film_stop(pose + 0x34u + i * 0x1cu); }
+void nx_films_stop(u32 pose) { u32 i; for (i = 0; i < 3u; i++) nx_film_stop(pose + 0x34u + i * 0x1cu); }
 
 /* ---- a texture over a whole part: death, stone ---- */
 
