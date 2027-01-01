@@ -2449,12 +2449,12 @@ msgid "WAKE UP"
 msgstr "VÅGN OP"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:113529
+#: src/engine/m11_game_view.c:113623
 msgid "RESTART THIS GAME"
 msgstr "GENSTART DETTE SPIL"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:113530
+#: src/engine/m11_game_view.c:113624
 msgid "QUIT GAME"
 msgstr "AFSLUT SPILLET"
 
