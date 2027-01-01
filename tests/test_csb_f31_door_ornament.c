@@ -211,7 +211,7 @@ int main(void)
             memset(layer, 0xee, sizeof(layer));
             memset(source, color, sizeof(source));
             if (!csb_v1_viewport_f31_ornament_layer_pc34(
-                    layer, 64, 61, source, 4, 4, 0, 1)) {
+                    layer, 64, 61, source, 4, 4, 0, 1, 0)) {
                 ++failures;
                 continue;
             }
@@ -343,7 +343,7 @@ int main(void)
         for (int view = 0; view < 4; ++view) {
             memset(page, 0xee, DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT);
             if (!csb_v1_viewport_f31_door_button_raster_pc34(
-                    button, 8, 9, view, page, DM1_VIEWPORT_WIDTH) ||
+                    button, 8, 9, view, page, DM1_VIEWPORT_WIDTH, 0) ||
                 page[y[view]*DM1_VIEWPORT_WIDTH+x[view]] != color[view]) {
                 fprintf(stderr, "F31 button view %d mismatch\n", view);
                 ++failures;
