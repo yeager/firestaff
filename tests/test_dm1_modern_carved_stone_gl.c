@@ -56,7 +56,17 @@ static int bands(float *hdr,uint16_t *ids,uint8_t *shown,float x0,int pit)
         int open=x<7&&z>=5&&z<=10;
         if(!dm1_modern_scene_set_cell(&scene,x,z,!open,0))return 0;
     }
-    if(pit)scene.sourceClass[7][4]=2;
+    if(pit==1)scene.sourceClass[7][4]=2;
+    if(pit==2){
+        /* Moss on the same square: pure green over its whole graphic. */
+        static uint8_t page[224*DM1_MODERN_TEXT_H*4];
+        for(int y=90;y<DM1_MODERN_TEXT_H-4;y++)for(int x=30;x<130;x++){
+            page[(y*224+x)*4+1]=170;page[(y*224+x)*4+3]=255;
+        }
+        scene.textPages=page;scene.textCount=scene.sourceFramePaint=1;
+        scene.text[0].x=4;scene.text[0].z=7;scene.text[0].face=DM1_MODERN_TEXT_FLOOR;
+        scene.text[0].code=221;scene.text[0].hash=1;
+    }
     camera.x=camera.previousX=x0;camera.z=camera.previousZ=5.5f;
     camera.fieldOfViewRadians=1.1f;camera.jitterY=camera.previousJitterY=2.0f;
     return dm1_modern_scene_prepare_lateral(&scene,&camera,BW,BL,224*2,&work,&wide) &&
@@ -92,6 +102,19 @@ static int check_bands(void)
     if(!result&&empty)result=22;
     if(!result&&(!floors||black))result=23;
     if(!result&&opened<200)result=24;
+    if(!result&&!bands(deep,ids,NULL,2.5f,2))result=21;
+    if(!result){
+        int moss=0,stray=0;
+        for(int y=0;y<BH;y++)for(int x=0;x<BW;x++){
+            int i=y*BW+x;
+            if(x>=BL&&x<BR)continue;
+            if(deep[i*3+1]>1.2f*deep[i*3]&&deep[i*3+1]>4*deep[i*3+2])moss++;
+            /* Nothing changes outside of the square. */
+            else if((y<225||y>250)&&fabsf(deep[i*3]-flat[i*3])>0.002f)stray++;
+        }
+        printf("bands: %d pixels of moss, %d changes elsewhere\n",moss,stray);
+        if(moss<150||stray>10)result=26;
+    }
     /* The far wall of the room lies 5.8125 cells from the stone camera: ReDMCSB DUNVIEW.C G0163 focal length 290. Its floor edge at
      * that depth is row 37.1+0.518*290/5.8125 below the viewport top. */
     if(!result){

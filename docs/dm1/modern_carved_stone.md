@@ -300,6 +300,15 @@ sixteen wall faces with a text in view and draws each as F0107 does on view wall
 D1C. The stone shader cuts these pages into their faces, so creatures and
 items stay in front. Without a GPU the scribble stays.
 
+Moss (the green of floor ornaments, and wall ornament 33) has small cushions
+and an edge that follows the grain of the stone. Its shape is that of the
+original graphic, give or take a pixel. Slime from a drain stays smooth and wet.
+
+In the side views the shader draws floor marks too. The graphic of the square
+ahead (ReDMCSB DUNVIEW.C F0108) gets a page like the wall fittings, with face 4
+(`DM1_MODERN_TEXT_FLOOR`), nearest squares first. Marks that do not fit in the
+16 pages are drawn by `dm1_modern_side_floor_draw` in muted colors.
+
 ## Window size
 
 The source-owned presenter now also draws views without creatures at

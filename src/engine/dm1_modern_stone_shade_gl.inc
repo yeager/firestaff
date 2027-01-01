@@ -169,6 +169,15 @@
  /* One output pixel can cover several page pixels along a side wall. */
  " step_=vec2(160.0*length(vec2(dot(s.gx,vec2(1,0)),dot(s.gy,vec2(1,0))))*stoneTile,111.0*s.far/(stoneFocal*stoneView.z*0.7));\n"
  " return page;}\n"
+ /* The same for a mark in the floor. Its page shows the square ahead, from
+  * the foot of the wall at row 111 on, with the horizon at row 28.1. */
+ "int stoneFloorFace(StonePlace s,out vec2 at,out vec2 step_){at=step_=vec2(0);if(s.kind!=1)return -1;\n"
+ " vec2 cell=floor(s.at.xz),d=s.at.xz-cell-0.5;int page=-1;\n"
+ " for(int i=0;i<stoneTextCount;i++){vec4 q=stoneTexts[i];if(q.xy==cell&&q.z==4.0){page=i;break;}}\n"
+ " if(page<0)return -1;\n"
+ " float z=2.3125+dot(d,cameraForward),large=s.far/z;\n"
+ " at=vec2(80.0+dot(d,vec2(-cameraForward.y,cameraForward.x))*stoneFocal/z,28.1+82.9*1.8125/z);\n"
+ " step_=vec2(large,large*large)/stoneView.z;return page;}\n"
  "vec2 stoneText(StonePlace s,vec2 screen){\n"
  " vec2 at,step_;int page=stoneFace(s,screen,at,step_);if(page<0||stoneTexts[page].w>0.5)return vec2(0);\n"
  " vec2 sum=vec2(0);int n=int(clamp(ceil(step_.x),1.0,4.0));\n"

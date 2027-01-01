@@ -675,7 +675,7 @@ static const char fragment_shader[]=
   * the carved floor, and its shaft follows the view ray. */
  " bool fixture=false;float fixtureSlope=0.0;\n"
  "#ifdef CARVED_STONE\n"
- " bool portrait=false;float fixtureHeight=0.0,fixtureHalo=0.0;vec2 fixtureRise=vec2(0);\n"
+ " bool portrait=false;float fixtureHeight=0.0,fixtureHalo=0.0,mossy=0.0;vec2 fixtureRise=vec2(0);\n"
  " vec2 voteAt=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
  /* A wall fitting can have its front graphic in a page of its own, which
   * lies on the wall in perspective. Neighbours are further apart where one
@@ -684,7 +684,7 @@ static const char fragment_shader[]=
  /* The side bands have no source page. The grid gives their walls. */
  " bool band=stoneMapsReady==2&&vSpriteLayer== -1.0&&(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0);\n"
  " if(sourceFramePaint==1&&(band||(stoneMapsReady==1&&vSpriteLayer<0.0&&sourceMaterial==0.0))&&ornamentSample.a<=0.5&&stoneTextCount>0){\n"
- "  vec2 screen=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),face,wide;StonePlace wall=stonePlace(screen,band?-1:0);int page=stoneFace(wall,screen,face,wide);\n"
+ "  vec2 screen=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),face,wide;StonePlace wall=stonePlace(screen,band?-1:0);int page=band&&wall.kind==1?stoneFloorFace(wall,face,wide):stoneFace(wall,screen,face,wide);\n"
  /* A door frame stands in front of the wall. */
  "  if(band&&abs(n.y)<0.5&&abs(fract(dot(vWorldPosition,abs(n)))-0.5)<0.25&&vDepth*tan(0.55)*stoneFocal/112.0<wall.far-0.2)page=-1;\n"
  "  if(page>=0&&stoneTexts[page].w>0.5){ivec2 from=ivec2(0,136+111*page);ivec2 apart=ivec2(clamp(ceil(wide*0.75),vec2(1),vec2(4)));face-=0.5;\n"
@@ -710,6 +710,13 @@ static const char fragment_shader[]=
  "    lean[k]+=w*d.y;slope[k]+=w*d.y*paint.r;spread[k]+=w*d.y*d.y;if(w>best[k]){best[k]=w;code[k]=c;}}\n"
  "   else if(owner!=0||paint.a>0.5){open+=w;if(owner!=0&&w>most){most=w;beside=owner;}}}\n"
  "  int k=0;for(int i=1;i<4;i++)if(votes[i]>votes[k])k=i;\n"
+ /* Green on the floor or olive on a wall (progressive_olive) is moss. The grain of the stone makes
+  * its edge uneven. */
+ "  if(votes[2]>0.0&&k==2&&code[2]!=223.0){vec3 paint=tone[2].rgb/tone[2].a;\n"
+ "   if(paint.g>0.1&&paint.g>2.5*paint.b&&(code[2]==221.0?paint.g>1.5*paint.r:paint.g>1.4*paint.r&&paint.g<1.9*paint.r)){StonePlace under=stonePlace(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),code[2]==221.0?1:band?-1:0);\n"
+ "    vec2 p=under.uv*stoneTile*5.3,gx=under.gx*stoneTile*5.3,gy=under.gy*stoneTile*5.3;\n"
+ "     float tuft=textureGrad(stoneMaps,vec3(p,6.0),gx,gy).a+0.5*textureGrad(stoneMaps,vec3(p*2.7,6.0),gx*2.7,gy*2.7).a-0.75;\n"
+ "     mossy=votes[2]/max(open,0.001)*exp(9.0*tuft);open=votes[2]/max(mossy,0.001);mossy=clamp(0.5*log(max(mossy,1.0)),0.001,1.0);}}\n"
  "  if(votes[k]>0.0&&votes[k]>=open){fixture=true;ornamentSample=vec4(tone[k].rgb/tone[k].a,1.0);bevel=code[k];sourceMaterial=12.0;sourceColor=vec3(1);\n"
  "   fixtureSlope=(slope[k]-lean[k]*ornamentSample.r)/spread[k];\n"
  /* The same vote between the colors of a fitting. Their edges become smooth
@@ -852,6 +859,11 @@ static const char fragment_shader[]=
  "    vec3 stone=mix(mix(bevel==222.0?vec3(0.40,0.55,0.60):vec3(0.26,0.58,0.54),bevel==222.0?vec3(0.11,0.18,0.23):vec3(0.13,0.21,0.40),deep),vec3(0.06,0.42,0.20),green)*top;\n"
  "    ornamentSample.rgb=mix(ornamentSample.rgb,stone,0.97*cool);stoneForm.z=mix(stoneForm.z,0.24,cool);}\n"
  "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
+ /* Moss: small cushions, thin and dark at the edge. */
+ "   if(mossy>0.0){vec2 fine=vec2(4.7);vec4 knob=textureGrad(stoneMaps,vec3(p*fine,7.0),gx*fine,gy*fine);float hill=textureGrad(stoneMaps,vec3(p*fine,6.0),gx*fine,gy*fine).a;\n"
+ "    ornamentSample.rgb=mix(vec3(0.13,0.15,0.045),vec3(0.30,0.36,0.10),clamp(0.5+7.0*(hill-0.5),0.0,1.0))*mix(0.6,1.0,mossy)*(1.0+0.8*clamp(z-1.9,0.0,2.0));sourceColor=vec3(1);\n"
+ "    stoneForm=vec4((knob.xy*2.0-1.0)*2.4+(form.xy*2.0-1.0)*0.8,0.60,clamp(1.0-4.0*(1.0-knob.w),0.25,1.0)*mix(0.6,1.0,mossy));fixtureGloss=0.8;fixtureStone=1.0;}\n"
+ "   else\n"
  /* The amalgam: veins of polished copper out of a black hole. Red marks
   * their folds, green the Power Gem, a ruby with a light inside. */
  "   if(bevel==223.0){float metal=smoothstep(0.05,0.35,fixtureHeight),gem=smoothstep(0.35,0.65,parts.g);\n"

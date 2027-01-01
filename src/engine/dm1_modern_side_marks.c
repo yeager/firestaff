@@ -12,7 +12,7 @@ enum { WIDTH=712, HEIGHT=200, VIEW_Y=33, PAGE_W=224, PAGE_H=136,
        CELL=4, GRID_W=WIDTH/CELL, GRID_H=HEIGHT/CELL };
 /* The material numbers of stone in the alpha channel. */
 enum { WALL=0, FLOOR=1, LEAF=2, CEILING=7 };
-#define WALL_DEPTH 1.8125f
+#define WALL_DEPTH DM1_SIDE_WALL_DEPTH
 #define HORIZON 37.1f
 
 static float ramp(float low,float high,float x)
@@ -406,7 +406,17 @@ void dm1_modern_side_floor_draw(uint8_t *rgba,int scale,int first,int last,
     float color[32][3],bright[32]={0};
     if(!rgba || !columns || !floor || !pages || !palette || scale<1 || first<0 ||
        last>WIDTH*scale || first>=last || !(floor->focal>0.0f))return;
-    for(int i=0;i<32;i++)for(int c=0;c<3;c++)color[i][c]=palette[i][c];
+    for(int i=0;i<32;i++){
+        for(int c=0;c<3;c++)color[i][c]=palette[i][c];
+        /* The pure green is moss and the pure blue a puddle, as in the shader
+         * of dm1_modern_gl.c, which draws most of these marks. */
+        const float red=color[i][0],green=color[i][1],blue=color[i][2];
+        if(green>1.5f*red && green>1.5f*blue){
+            color[i][0]=0.30f*green;color[i][1]=0.35f*green;color[i][2]=0.10f*green;
+        }else if(blue>1.5f*red && blue>1.5f*green){
+            color[i][0]=0.18f*blue;color[i][1]=0.22f*blue;color[i][2]=0.25f*blue;
+        }
+    }
     if(!light_of_stone(rgba,scale,first,last,columns,FLOOR,0))return;
     for(int y=(int)((VIEW_Y+HORIZON+8.0f)*scale);y<HEIGHT*scale;y++){
         const float depth=drop/((y+0.5f)/scale-VIEW_Y-HORIZON);

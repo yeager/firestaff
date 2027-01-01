@@ -6322,6 +6322,14 @@ static int prepare_wide_wall_decals(
                     rgba[3] = index == 10 ? 0 : 255;
                 }
                 if (state->carved_stone) {
+                    /* Ornament 33 is moss. The shader tells its dull green from
+                     * the slime of a drain and the gems of a lock. */
+                    for (size_t p = 0; global == 33 && p < receipt.pixel_count; ++p) {
+                        uint8_t *rgba = state->wall_rgba[count] + p * 4u;
+                        if (rgba[1] <= 2u * rgba[0] || rgba[1] <= 2u * rgba[2]) continue;
+                        rgba[0] = (uint8_t)(rgba[1] * 64u / 100u);
+                        rgba[2] = (uint8_t)(rgba[1] * 10u / 100u);
+                    }
                     close_wall_joint(state->wall_rgba[count], receipt.width, receipt.height);
                     /* G260+2n is the front graphic. */
                     if (!(graphic & 1)) dm1_modern_mend_plate(state->wall_rgba[count],

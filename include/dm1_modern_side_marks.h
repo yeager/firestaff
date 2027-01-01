@@ -53,6 +53,8 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
 
 /* The squares with a floor ornament. Page is an index, or -1. Side 0 is the
  * lane of the party and forward 0 its own square. */
+/* The distance of the wall ahead in the side bands, in squares. */
+#define DM1_SIDE_WALL_DEPTH 1.8125f
 enum { DM1_SIDE_FLOOR_AHEAD=8, DM1_SIDE_FLOOR_LANES=12 };
 typedef struct {
     int8_t page[DM1_SIDE_FLOOR_AHEAD][2*DM1_SIDE_FLOOR_LANES+1];

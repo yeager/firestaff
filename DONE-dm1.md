@@ -15286,3 +15286,12 @@ The ceiling of DM1 and CSB Modern was covered with hard black specks close to
 the party. Its relief is now gentler; the joints remain. Compared before and
 after in three DM1 and three CSB views at 2560 x 720, in software OpenGL only.
 Tests: `dm1_modern_carved_stone_gl`, `csb_v22_carved_stone_gl`.
+
+## Moss and floor marks
+
+Moss was one flat green in Modern, and floor marks in the side views had the raw
+colors of the palette. Moss now has relief and an uneven edge in DM1 and CSB,
+and the shader draws the floor marks of the side views as in the middle view.
+Looked at on DM1 PC 3.4 (map 1, 29 19, 29 20 and 28 20; map 7, 26 13) and CSB FM
+Towns (levels 6 and 8), in software OpenGL only. The moss of wall ornament 33
+was not found in a CSB view. Test: `dm1_modern_carved_stone_gl`.

@@ -39,6 +39,9 @@ The light row of ReDMCSB PANEL.C F0337 still sets the brightness.
 - **Locks and plates on side walls.** F0107 has a second, narrow graphic of each
   ornament for side walls, with only a few pixels. The carved stone hangs the
   front graphic there instead, turned with the wall (`turn_front_ornament`).
+- **Moss.** The green of floor marks and wall ornament 33 has cushions and an
+  uneven edge, with the numbers of DM1 Modern. Moss and slime do not get the
+  extra light that keeps distant locks visible.
 - **Teleporters beside the party.** C703 and C705 cover the edge of the view.
   The field stands on the side and on the front of its square.
 - **Ra doors.** The rays of G257 are lightning with a white middle and a halo.

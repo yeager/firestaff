@@ -74,6 +74,9 @@
 "thrown*=smoothstep(0.0,0.12,0.5-abs(dot(p.xz-middle,across)));"
 "open*=(1.0-0.45*contact)*(1.0-0.72*thrown);}"
 "return open;}\n"
+/* The place of a mark on the map, along its own floor or wall. */
+"vec2 moss_plane(){vec3 at=stone_turn(world_pos)+vec3(horizontal_map_pose.x+0.5,0.0,horizontal_map_pose.y+0.5);"
+"if(abs(world_normal.y)>0.5)return at.xz;return vec2(abs(stone_turn(world_normal).x)>0.5?at.z:at.x,at.y*stone_height);}\n"
 "void carved_stone(vec2 source_uv,int kind,vec3 px,vec3 py){"
 "vec3 stone_pos=world_pos;Room room;int part=-1,room_type=0;vec3 room_lamp=vec3(0.0);"
 "bool hidden_pit=kind==4;if(hidden_pit)kind=1;"

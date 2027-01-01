@@ -20,8 +20,6 @@ graphics cards at 3840 × 2160 and 32:9. Some items at the edge of the view or u
 their original pixels, with a smooth outline. Check creature motion in live
 play on a real graphics card. Consider sharing the stone with CSB Modern.
 
-White specks show in the wall of map 1, square 28,21, facing north.
-
 The moving water of the [modelled fountain](docs/dm1/modern_carved_stone.md#modelled-wall-fittings)
 was only seen with software OpenGL. Look at it in live play on a real
 graphics card, in DM1 and in CSB.

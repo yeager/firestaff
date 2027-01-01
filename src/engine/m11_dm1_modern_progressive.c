@@ -1785,12 +1785,13 @@ enum { FIXTURE_STONE=200, FIXTURE_WOOD=204, FIXTURE_METAL=208, FIXTURE_PIT=212, 
        FIXTURE_AMALGAM=223, /* The veins of metal around the Power Gem. */
        FIXTURE_ROOM=224 }; /* Stairs and alcoves with real depth. */
 
-/* Slime on a wall shares its green with the gems. Paint it olive. */
-static void progressive_olive(uint8_t *c)
+/* Slime from a drain (wall ornament 12) and moss (33) share their green with the
+ * gems. Paint them olive. The shader tells moss by its smaller share of red. */
+static void progressive_olive(uint8_t *c,int moss)
 {
     const unsigned green=c[1];
     if(green<=c[0]*2u || green<=c[2]*2u)return;
-    c[0]=(uint8_t)(green*55u/100u);c[1]=(uint8_t)(green*70u/100u);c[2]=(uint8_t)(green*18u/100u);
+    c[0]=(uint8_t)(green*(moss?44u:55u)/100u);c[1]=(uint8_t)(green*70u/100u);c[2]=(uint8_t)(green*18u/100u);
 }
 
 /* List the texts that the stone camera can see in the view, except the one on
@@ -1807,6 +1808,7 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
     const int direction=view->world.party.direction&3;
     int lastX=-1,lastZ=-1,lastFace=-1;
     unsigned most=1;
+    float seen[2*LATERAL_W]={0}; /* How far each half column of a band sees. */
     scene->textCount=0;
     memset(scene->text,0,sizeof(scene->text));
     scene->textPages=pages;
@@ -1822,7 +1824,11 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
         SideFace hit;
         if(bands && px==inner)px=2*LATERAL_W-inner;
         if(!lateral_stone_ray(view,scene,camera,bands?bands:&none,bands?1:2,0.5f*px+0.25f,
-               &depth,&along,&hit))continue;
+               &depth,&along,&hit)){
+            if(bands)seen[px]=40.0f;
+            continue;
+        }
+        if(bands)seen[px]=depth;
         const int ahead=!bands && hit.forward==1 && !hit.side && !hit.face;
         const int face=(direction+hit.face+2)&3;
         /* Neighbouring columns mostly show the same face. */
@@ -1832,7 +1838,10 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
         while(at<scene->textCount && (scene->text[at].x!=hit.x || scene->text[at].z!=hit.z ||
               scene->text[at].face!=face))at++;
         if(at<scene->textCount)continue;
-        if(at==DM1_MODERN_TEXTS)break;
+        if(at==DM1_MODERN_TEXTS){
+            if(bands)continue;
+            break;
+        }
         const unsigned key=M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,NULL);
         const int fitting=key && key<DM1_MODERN_FACE_TEXT &&
             dm1_modern_fitting_turns((int)(key&0xfffu)-1) &&
@@ -1849,7 +1858,7 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
                 for(int c=0;c<3;c++)
                     art[i*4+c]=(uint8_t)((palette[16u|(page[i]&15u)][c]*255u+31u)/63u);
                 art[i*4+3]=255u;
-                if(global==12 || global==33)progressive_olive(art+i*4);
+                if(global==12 || global==33)progressive_olive(art+i*4,global==33);
             }
             dm1_modern_close_joint(art,closed);
             dm1_modern_joint_covers(art,cover);
@@ -1866,6 +1875,38 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
         }
         scene->text[at].x=(uint8_t)hit.x;scene->text[at].z=(uint8_t)hit.z;
         scene->text[at].face=(uint8_t)face;
+        const uint64_t hash=lateral_hash(UINT64_C(1469598103934665603),out,PAGE);
+        scene->text[at].hash=(uint32_t)(hash^hash>>32);
+        scene->textCount++;
+    }
+    if(!bands || !scene->carvedStone)return;
+    /* Marks in the floor of the bands, the nearest first. Their graphic is that
+     * of the square ahead (ReDMCSB DUNVIEW.C F0108), which fills the page. */
+    static const int stepX[4]={0,1,0,-1},stepZ[4]={-1,0,1,0};
+    for(int forward=0;forward<DM1_SIDE_FLOOR_AHEAD;forward++)
+    for(int side=-DM1_SIDE_FLOOR_LANES;side<=DM1_SIDE_FLOOR_LANES;side++){
+        const int at=scene->textCount;
+        int shown=0;
+        if(at==DM1_MODERN_TEXTS)return;
+        for(px=2*outer;px<2*(LATERAL_W-outer) && !shown;px++)for(int k=1;k<16;k+=2){
+            const float depth=(float)(forward-1)+DM1_SIDE_WALL_DEPTH+k/16.0f;
+            const float across=(0.5f*px+0.25f-LATERAL_VIEW_CENTER)*depth/STONE_FOCAL;
+            shown|=depth<seen[px] && (int)floorf(across+0.5f)==side;
+        }
+        if(!shown || !M11_GameView_DrawDm1ModernFloorMark(view,forward,side,page))continue;
+        uint8_t *out=pages+(size_t)at*PAGE;
+        memset(out,0,PAGE);
+        for(int y=0;y<DM1_MODERN_TEXT_H;y++)for(int x=0;x<DM1_MODERN_TEXT_W;x++){
+            const uint8_t mark=page[(TOP+y)*SOURCE_W+LEFT+x];
+            if(mark==255u)continue;
+            for(int c=0;c<3;c++)
+                out[(y*SOURCE_W+x)*4+c]=(uint8_t)((palette[16u|(mark&15u)][c]*255u+31u)/63u);
+            out[(y*SOURCE_W+x)*4+3]=255u;
+        }
+        scene->text[at].x=(uint8_t)((int)floorf(camera->x)+forward*stepX[direction]-side*stepZ[direction]);
+        scene->text[at].z=(uint8_t)((int)floorf(camera->z)+forward*stepZ[direction]+side*stepX[direction]);
+        scene->text[at].face=DM1_MODERN_TEXT_FLOOR;
+        scene->text[at].code=FIXTURE_FLOOR;
         const uint64_t hash=lateral_hash(UINT64_C(1469598103934665603),out,PAGE);
         scene->text[at].hash=(uint32_t)(hash^hash>>32);
         scene->textCount++;
@@ -1920,6 +1961,20 @@ static int lateral_face_painted(const M11_GameViewState *view,const Dm1ModernSce
     return 0;
 }
 
+/* The same for a mark in the floor. */
+static int lateral_floor_painted(const M11_GameViewState *view,const Dm1ModernScene *painted,
+    const Dm1ModernCamera *camera,int forward,int side)
+{
+    static const int stepX[4]={0,1,0,-1},stepZ[4]={-1,0,1,0};
+    const int direction=view->world.party.direction&3;
+    const int x=(int)floorf(camera->x)+forward*stepX[direction]-side*stepZ[direction];
+    const int z=(int)floorf(camera->z)+forward*stepZ[direction]+side*stepX[direction];
+    for(int i=0;painted && i<painted->textCount;i++)
+        if(painted->text[i].x==x && painted->text[i].z==z &&
+           painted->text[i].face==DM1_MODERN_TEXT_FLOOR)return 1;
+    return 0;
+}
+
 /* Add the fittings to a finished band and make its pixels opaque. */
 static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const LateralFill *fill,const SideFaces *faces,
@@ -1950,7 +2005,8 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
     memset(floor.page,-1,sizeof(floor.page));
     floor.center=LATERAL_VIEW_CENTER;floor.focal=STONE_FOCAL;floor.back=STONE_BACK;
     for(int i=0;i<faces->floors;i++)
-        if(M11_GameView_DrawDm1ModernFloorMark(view,faces->floor[i].forward,
+        if(!lateral_floor_painted(view,painted,camera,faces->floor[i].forward,faces->floor[i].side) &&
+           M11_GameView_DrawDm1ModernFloorMark(view,faces->floor[i].forward,
                faces->floor[i].side,floorPages[i])){
             floor.page[faces->floor[i].forward][faces->floor[i].side+DM1_SIDE_FLOOR_LANES]=(int8_t)i;
             anyFloor=1;

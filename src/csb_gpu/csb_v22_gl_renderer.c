@@ -565,6 +565,7 @@ static const char scene_fragment_source[] =
      * Their pixel gradients are not world-space heights. Use the
      * map-space PBR normals for relief on both horizontal surfaces. */
     "}}\n"
+    "\n#ifdef CSB_STONE\nfloat moss=0.0,growth=0.0;\n#endif\n"
     /* Preserve source coverage except for the closed set-zero grate.
      * Modern interpolates its alpha contour between native texel centers
      * so diagonal corners do not become large square steps. */
@@ -573,11 +574,20 @@ static const char scene_fragment_source[] =
     "ivec2 p=clamp(ivec2(floor(uv*vec2(sz))),ivec2(0),sz-1);"
     "coverage=texelFetch(albedo_atlas,p,0).a;"
     /* A soft mean of the cutout turns the steps of a wall fitting into curves. */
-    "\n#ifdef CSB_STONE\nif(decal_mode==1&&abs(world_normal.y)<0.5){"
+    "\n#ifdef CSB_STONE\nif(decal_mode==1){vec3 paint=vec3(0.0);"
     "float sum=0.0,all_w=0.0;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){"
     "float w=exp(-0.30*float(i*i+j*j));vec2 q=uv+vec2(i,j)*2.0/vec2(sz);"
     "if(any(lessThan(q,vec2(0.0)))||any(greaterThan(q,vec2(1.0))))q=uv;"
-    "sum+=w*textureLod(albedo_atlas,q,0.0).a;all_w+=w;}coverage=sum/all_w;}\n#endif\n"
+    "vec4 part=textureLod(albedo_atlas,q,0.0);paint+=w*part.a*part.rgb;sum+=w*part.a;all_w+=w;}"
+    "coverage=sum/all_w;paint/=max(sum,0.001);"
+    /* Green on the floor is moss, and so is the dull green that
+     * prepare_wide_wall_decals gives the moss on a wall. Its edge follows the
+     * grain of the stone, as in DM1 Modern. */
+    "float leaf=paint.g/max(paint.r,0.001);"
+    "if(paint.g>0.02&&(world_normal.y>0.5?leaf>1.8&&paint.g>1.2*paint.b:leaf>2.2&&leaf<3.2&&paint.g>2.5*paint.b&&abs(world_normal.y)<0.5)){"
+    "vec2 at=moss_plane()*5.3;float tuft=texture(stoneMaps,vec3(at,6.0)).a+0.5*texture(stoneMaps,vec3(at*2.7,6.0)).a-0.75;"
+    "float odds=coverage/max(1.0-coverage,0.001)*exp(9.0*tuft);coverage=odds>=1.0?1.0:0.0;"
+    "moss=clamp(0.5*log(max(odds,1.0)),0.001,1.0);source=vec4(paint,1.0);}}\n#endif\n"
     "}"
     "if(source_mask!=0){ivec2 sz=textureSize(albedo_atlas,0);"
     "ivec2 p=clamp(ivec2(floor(uv*vec2(sz))),ivec2(0),sz-1);"
@@ -653,10 +663,10 @@ static const char scene_fragment_source[] =
     "float emerald=smoothstep(0.25,0.5,albedo.g)*step(1.6*max(albedo.r,albedo.b),albedo.g);"
     /* Green low on a wall is slime, from a drain or in the bowl of a
      * fountain. Gems sit in the locks, higher up. */
-    "float slime=(1.0-smoothstep(0.42,0.46,world_pos.y))*smoothstep(1.3,1.7,albedo.g/max(max(albedo.r,albedo.b),0.005))*smoothstep(0.01,0.04,albedo.g);"
+    "float slime=(moss>0.0?0.0:1.0-smoothstep(0.42,0.46,world_pos.y))*smoothstep(1.3,1.7,albedo.g/max(max(albedo.r,albedo.b),0.005))*smoothstep(0.01,0.04,albedo.g);"
     "albedo=mix(albedo,vec3(0.01,0.15,0.06)*(0.5+1.2*abs(fract(world_pos.y*5.0)-0.5)),emerald);"
     "albedo=mix(albedo,vec3(0.065,0.135,0.028)*(0.7+0.6*dent.w),slime);"
-    "metal*=1.0-emerald;detail.a=mix(detail.a,0.12,emerald);}"
+    "metal*=1.0-emerald;detail.a=mix(detail.a,0.12,emerald);growth=slime;}"
     /* The red stones on a door are rubies with one bright and one dark side. */
     "else if(gem){metal=0.0;detail.a=0.12;if(albedo.r>2.0*max(albedo.g,albedo.b))"
     "albedo=vec3(0.50,0.012,0.016)*top*(0.45+0.9*smoothstep(-0.03,0.03,fract(world_pos.y*4.0+0.5)-0.5));}"
@@ -676,7 +686,13 @@ static const char scene_fragment_source[] =
     "vec3 rust=mix(vec3(0.085,0.072,0.066),vec3(0.17,0.115,0.082),smoothstep(0.35,0.75,grain))*mix(0.15,1.2,smoothstep(0.02,0.085,dot(albedo,vec3(0.30,0.59,0.11))));"
     "albedo=mix(rust,mix(vec3(0.065,0.135,0.028)*mix(0.5,1.5,rough.w),mix(vec3(0.026,0.048,0.066),vec3(0.075,0.105,0.125),swell),blue),wet);"
     "metal=0.0;detail.a=mix(0.75,mix(0.30,0.12,blue),wet);"
-    "detail.xyz=mix(detail.xyz,normalize(vec3((rough.xy*2.0-1.0)*mix(0.45,0.04,blue),1.0))*0.5+0.5,wet);}}\n#endif\n"
+    "detail.xyz=mix(detail.xyz,normalize(vec3((rough.xy*2.0-1.0)*mix(0.45,0.04,blue),1.0))*0.5+0.5,wet);}}"
+    /* Moss: small cushions, thin and dark at the edge. */
+    "if(moss>0.0){growth=1.0;vec2 at=moss_plane()*12.2;vec4 knob=texture(stoneMaps,vec3(at,7.0)),broad=texture(stoneMaps,vec3(at*0.21,7.0));"
+    "float hill=texture(stoneMaps,vec3(at,6.0)).a;"
+    "albedo=mix(vec3(0.012,0.016,0.003),vec3(0.072,0.106,0.010),clamp(0.5+7.0*(hill-0.5),0.0,1.0))*mix(0.35,1.0,moss);"
+    "metal=0.0;ao=clamp(1.0-4.0*(1.0-knob.w),0.25,1.0)*mix(0.6,1.0,moss);detail.a=0.75;"
+    "detail.xyz=normalize(vec3((knob.xy*2.0-1.0)*2.4+(broad.xy*2.0-1.0)*0.8,1.0))*0.5+0.5;}\n#endif\n"
     "int emission_band=clamp(int(uv.x*4.0),0,3);"
     "float emission=(emissive_bands & (1<<emission_band))!=0?emissive_strength:0.0;"
     "if(sculpt_skin!=0){vec2 s=detail.rg*2.0-254.0/255.0;ao=detail.b;"
@@ -1031,10 +1047,11 @@ static const char scene_fragment_source[] =
     "(pit_shaft?pit_indirect_visibility(-world_pos.y):1.0);\n"
     /* Creatures, items and fittings stand in the same torch light as the stone. */
     "\n#ifdef CSB_STONE\nif(source_mask==0)radiance*=decal_mode!=0?vec3(0.64,0.53,0.41):vec3(0.84,0.76,0.66);\n"
-    /* Levers, locks and plates stay visible two and three squares away. */
+    /* Levers, locks and plates stay visible two and three squares away, but
+     * slime and moss must not glow there. */
     "if(decal_mode==1&&abs(world_normal.y)<0.5){float top=max(albedo.r,max(albedo.g,albedo.b));"
     "float hue=(top-min(albedo.r,min(albedo.g,albedo.b)))/max(top,0.001);"
-    "radiance*=1.0+smoothstep(0.3,0.6,hue)*3.5*clamp(length(world_pos.xz)-1.6,0.0,2.4);}\n#endif\n"
+    "radiance*=1.0+smoothstep(0.3,0.6,hue)*3.5*(1.0-0.85*growth)*clamp(length(world_pos.xz)-1.6,0.0,2.4);}\n#endif\n"
     "float facing=max(dot(n,v),0.0);float core=emissive_core*facing*facing;"
     "radiance+=mix(albedo,vec3(1.0,0.88,0.62),core)*emission;\n"
     /* G86 is a monochrome stone track in F31. Restrain the warm indirect

@@ -160,7 +160,8 @@ typedef struct Dm1ModernPrimitive {
 /* Source metadata only. Door renderers remain gated pending art validation. */
 enum { DM1_MODERN_ROOMS=48, DM1_MODERN_FITTINGS=32 };
 /* The texts that a view can show, and the size of the wall ahead (G0163 D1C). */
-enum { DM1_MODERN_TEXTS=16, DM1_MODERN_TEXT_W=160, DM1_MODERN_TEXT_H=111 };
+enum { DM1_MODERN_TEXTS=16, DM1_MODERN_TEXT_W=160, DM1_MODERN_TEXT_H=111,
+       DM1_MODERN_TEXT_FLOOR=4 }; /* In place of a face: a mark in the floor. */
 
 typedef struct Dm1ModernSourceDoor {
     uint8_t present;
