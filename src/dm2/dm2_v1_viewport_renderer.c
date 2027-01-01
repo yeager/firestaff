@@ -1865,17 +1865,14 @@ static int dm2_v1_render_source_sleeping_squad_overlay(DM2_V1_ViewportState *s)
     const DM2_V1_BootProfile *profile;
     if (!s || !s->gdat_interface_palette_ready || !s->asset_profile) return 0;
     profile = (const DM2_V1_BootProfile *)s->asset_profile;
-    /* DRAW_SQUAD_POS_INTERFACE uses expanded RECT_47 in button group 2.
-     * The viewport stores the source anchor in doubled coordinates but
-     * retains the native bitmap dimensions, as in the squad backdrop. */
+    /* DRAW_SQUAD_POS_INTERFACE uses expanded RECT_47 in button group 2. */
     if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 47u, &panel) ||
         !panel.valid || !panel.receipt_hash ||
         panel.rect.x < 0 || panel.rect.y < 0 ||
-        (panel.rect.x & 1) || (panel.rect.y & 1) ||
         !dm2_v1_boot_query_scale_rect(profile, 11u, 10000, 10000, &group))
         return 0;
     rect = (DM2_V1_ViewportRect){
-        panel.rect.x / 2, panel.rect.y / 2, panel.rect.w, panel.rect.h
+        panel.rect.x, panel.rect.y, panel.rect.w, panel.rect.h
     };
     return dm2_v1_viewport_apply_gray_overlay_pixels(s, &rect, &group);
 }
@@ -13709,14 +13706,13 @@ int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
             DM2_V1_ViewportRect fill;
             if (source_bar->x < 0 || source_bar->y < 0 ||
                 source_bar->w <= 0 || source_bar->h <= 0 ||
-                ((source_bar->x | source_bar->y | source_bar->h) & 1) != 0 ||
-                source_bar->x + source_bar->w > 640 ||
-                source_bar->y + source_bar->h > 400) {
+                source_bar->x + source_bar->w > 320 ||
+                source_bar->y + source_bar->h > 200) {
                 continue;
             }
             bar = (DM2_V1_ViewportRect){
-                source_bar->x / 2, source_bar->y / 2,
-                source_bar->w / 2, source_bar->h / 2
+                source_bar->x, source_bar->y,
+                source_bar->w, source_bar->h
             };
             if (bar.w <= 0 || bar.h <= 0) continue;
             if (!dm2_v1_hud_stat_fill(s, slot, stat, &bar,
@@ -14012,8 +14008,8 @@ static int dm2_v1_render_fmtowns_squad_plan(
                     (uint16_t)expected_rect, &rect_receipt) ||
                 !rect_receipt.valid ||
                 rect_receipt.raw4_hash != command->destination_table_hash ||
-                command->destination.x != rect_receipt.rect.x / 2 ||
-                command->destination.y != rect_receipt.rect.y / 2 ||
+                command->destination.x != rect_receipt.rect.x ||
+                command->destination.y != rect_receipt.rect.y ||
                 command->destination.w != rect_receipt.rect.w / 2 ||
                 command->destination.h != rect_receipt.rect.h / 2) {
                 return 0;
@@ -14507,8 +14503,8 @@ static int dm2_v1_render_squad_backdrop(
         (towns ? format != DM2_IMG_FMT_U4 :
             (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_IMG9)) ||
         width != destination.rect.w || height != destination.rect.h ||
-        width > stride || destination.rect.x / 2 + width > DM2_VP_WIDTH ||
-        destination.rect.y / 2 + height > dm2_v1_viewport_draw_height(s)) {
+        width > stride || destination.rect.x + width > DM2_VP_WIDTH ||
+        destination.rect.y + height > dm2_v1_viewport_draw_height(s)) {
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
@@ -14521,8 +14517,8 @@ static int dm2_v1_render_squad_backdrop(
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             uint8_t pixel = pixels[y * width + x];
-            target[(destination.rect.y / 2 + y) * stride +
-                   destination.rect.x / 2 + x] = towns ? pixel :
+            target[(destination.rect.y + y) * stride +
+                   destination.rect.x + x] = towns ? pixel :
                 dm2_v1_material_palette_color(
                     s, pixel, &s->gdat_interface_palette_consumed_count);
         }
@@ -14930,10 +14926,9 @@ static int dm2_v1_render_dos_squad_spell_leader_icons(
                 (const DM2_V1_BootProfile *)s->asset_profile,
                 (uint16_t)(0x4fu + relative), &well) ||
             !well.valid || !well.raw4_hash ||
-            (well.rect.x & 1) || (well.rect.y & 1) ||
             well.rect.w != 24 || well.rect.h != 19) return 0;
         well_rect = (DM2_V1_ViewportRect){
-            well.rect.x / 2, well.rect.y / 2,
+            well.rect.x, well.rect.y,
             well.rect.w, well.rect.h};
         dm2_v1_fill_rect(s, &well_rect, s->gdat_interface_palette16[0]);
         if (hero->current_hp == 0) continue;
@@ -15439,9 +15434,8 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         }
     }
     if (!plan.outdoor && s->gdat_interface_hud_layout) {
-        /* skproject _098d_1208 expands the original 640-wide dt04/0 rect
-         * table. Firestaff's indexed game surface is 320 wide, so consume
-         * the source rectangles through the matching half-resolution path. */
+        /* skproject _098d_1208 places the top bar by the expanded RAW4
+         * rectangles of the 320x200 page. */
         for (int slot = 0; slot < plan.champion_slot_count; ++slot) {
             const DM2_V1_InterfaceHudLayout *layout = s->gdat_interface_hud_layout;
             DM2_V1_HudChampionSlotRender *champ = &plan.champion_slots[slot];
@@ -15460,21 +15454,21 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                     portrait.x, portrait.y, portrait.w, portrait.h };
             } else {
                 champ->portrait_rect = (DM2_V1_ViewportRect){
-                    layout->portrait[slot].x / 2, layout->portrait[slot].y / 2,
-                    layout->portrait[slot].w / 2, layout->portrait[slot].h / 2 };
+                    layout->portrait[slot].x, layout->portrait[slot].y,
+                    layout->portrait[slot].w, layout->portrait[slot].h };
             }
             champ->name_marker_rect = (DM2_V1_ViewportRect){
-                layout->name[slot].x / 2, layout->name[slot].y / 2,
-                layout->name[slot].w / 2, layout->name[slot].h / 2 };
+                layout->name[slot].x, layout->name[slot].y,
+                layout->name[slot].w, layout->name[slot].h };
             champ->hp_bar_rect = (DM2_V1_ViewportRect){
-                layout->status[slot][0].x / 2, layout->status[slot][0].y / 2,
-                layout->status[slot][0].w / 2, layout->status[slot][0].h / 2 };
+                layout->status[slot][0].x, layout->status[slot][0].y,
+                layout->status[slot][0].w, layout->status[slot][0].h };
             champ->stamina_bar_rect = (DM2_V1_ViewportRect){
-                layout->status[slot][1].x / 2, layout->status[slot][1].y / 2,
-                layout->status[slot][1].w / 2, layout->status[slot][1].h / 2 };
+                layout->status[slot][1].x, layout->status[slot][1].y,
+                layout->status[slot][1].w, layout->status[slot][1].h };
             champ->mana_bar_rect = (DM2_V1_ViewportRect){
-                layout->status[slot][2].x / 2, layout->status[slot][2].y / 2,
-                layout->status[slot][2].w / 2, layout->status[slot][2].h / 2 };
+                layout->status[slot][2].x, layout->status[slot][2].y,
+                layout->status[slot][2].w, layout->status[slot][2].h };
             if (s->hud_party.champions[slot].occupied &&
                 (!s->hud_party.champions[slot].current_hp_source_bound ||
                  s->hud_party.champions[slot].current_hp != 0) &&
@@ -15817,7 +15811,7 @@ void dm2_v1_render_dialogue_box(DM2_V1_ViewportState *s)
     }
     dm2_v1_blit_scaled_material_bitmap(
         s, s->framebuffer, s->fb_stride,
-        command->rect.x / 2, command->rect.y / 2,
+        command->rect.x, command->rect.y,
         command->rect.w / 2, command->rect.h / 2,
         pixels, width, height, stride, DM2_COLOR_TRANSPARENT,
         &s->gdat_interface_palette_consumed_count);

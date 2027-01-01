@@ -80,7 +80,7 @@ static int towns_sleep_squad_overlay_matches_source(
         !dm2_v1_boot_interface_palette(boot, &palette)) return 0;
     /* The interface colours sit after the 16 of the dungeon view. */
     const int black = palette.palette16[0] & 15;
-    int x0 = panel.rect.x / 2, y0 = panel.rect.y / 2;
+    int x0 = panel.rect.x, y0 = panel.rect.y;
     if (x0 < 0 || y0 < 0 || panel.rect.w <= 0 || panel.rect.h <= 0 ||
         x0 + panel.rect.w > M11_FB_WIDTH ||
         y0 + panel.rect.h > M11_FB_HEIGHT) return 0;

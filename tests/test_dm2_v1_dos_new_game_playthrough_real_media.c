@@ -244,6 +244,31 @@ static int mana(void)
     return dm2_v1_runtime_get_source_hero_state(0, &hero) ? hero.cur_mp : -1;
 }
 
+/* The other kinds have four runes. The third (rectangle 103 of the
+ * interface) costs one point, besides the one for opening the map. */
+static void magic_map_rune(void)
+{
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_AssetLoader *loader;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const uint32_t item = dm2_v1_runtime_get_champion_inventory_object(0, 1);
+    uint8_t *map = NULL;
+    const int before = mana();
+    if (dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools,
+                                                     &loader) && pools)
+        map = dm2_v1_record_pool_address_mut(
+            (DM2_V1_RecordPoolSet *)(uintptr_t)pools, (int16_t)item);
+    EXPECT(map != NULL);
+    if (!map) return;
+    map[5] &= 0x1f;
+    click(251, 40);
+    EXPECT(mana() == before - 1);
+    click(268, 118);
+    EXPECT(mana() == before - 2);
+    click(311, 44);
+    map[5] |= 0x60;
+}
+
 /* An open magic map takes a point of mana at once and another every 25 ticks
  * (SKULLWIN c_gui_draw.cpp:5233-5276, 5670-5690); a closed one takes none. */
 static void magic_map(void)
@@ -255,7 +280,7 @@ static void magic_map(void)
     click(70, 104);
     EXPECT(held() == -1);
     press(M12_MENU_INPUT_INVENTORY_TOGGLE);
-    EXPECT(before > 3);
+    EXPECT(before > 5);
     EXPECT(mana() == before);
     click(251, 40);
     EXPECT(mana() == before - 1);
@@ -263,9 +288,14 @@ static void magic_map(void)
     EXPECT(mana() == before - 2);
     ticks(25);
     EXPECT(mana() == before - 3);
+    /* The map from the start of the game is the plain kind (3), without
+     * runes (SkWinCore.cpp, DRAW_MAJIC_MAP): a click there costs nothing. */
+    click(268, 118);
+    EXPECT(mana() == before - 3);
     click(311, 44);
     ticks(26);
     EXPECT(mana() >= before - 3);
+    magic_map_rune();
     press(M12_MENU_INPUT_INVENTORY_TOGGLE);
     click(70, 104);
     EXPECT(held() == 9);

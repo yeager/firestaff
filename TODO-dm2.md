@@ -40,10 +40,7 @@ differences are item 11. Most important first:
    endless health and not by ordinary play.
    `test_dm2_v1_mac_m11_new_game_real_media` follows the shared panel layout
    now, but its music check has not been run with the retail media.
-   598e8cdd1f added a Macintosh step between overlapping maps from CODE 15 at
-   0x2482, and dd17b1748a took it out again; which one is right is unverified.
-3. Play the French and JewelCase editions further. Only New Game, steps,
-   the champion sheet, loading a late save and the closing movie were tried.
+3. Settled, see `DONE-dm2.md`, "The French and German editions".
 4. Creatures that finish these commands in play have not been seen: jumping
    (0x05), putting down, taking and trading items (0x0B-0x0D, 0x15, 0x16,
    0x19, 0x29-0x2E), wall switches (0x2F-0x31), ladders (0x35-0x3A),
@@ -55,12 +52,10 @@ differences are item 11. Most important first:
    nobody has listened to the new sound
    reach. When a pool of scrolls or containers is full, the source clears a
    record without unlinking it, and so does Firestaff.
-6. Presentation: pressed-state pictures of some panels are not drawn. Modern
-   does not show the rain seen through a cave mouth. The restart choice after a defeat keeps
-   a grey strip whose source was not found.
-7. A champion's items that a creature carries off (bones included) can only be
-   recovered by killing that creature. This follows the source, but was not
-   compared with the original program.
+6. Presentation: Modern does not show the rain seen through a cave mouth.
+7. A champion's items that a creature carries off can only be recovered by
+   killing it or finding its hoard. This follows the source and has been seen in
+   play with a thief, but was not compared with the original program.
 8. SKSAVE0-3 hold records of type 0 and 2 on plain floor tiles. Their pools
    have no free slot, so each load recycles the same door or text record and
    several tile chains end in it. A creature appended there is then listed on

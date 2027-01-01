@@ -64195,10 +64195,12 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     return M11_GAME_INPUT_REDRAW;
                 }
             }
-            /* JewelCase has its own graphics hash. Its magic-map controls use
-             * the edition's GDAT rectangles; the PC input owner below admits
-             * only the English/French source tables. */
-            if (profile->platform == DM2_PLATFORM_PC_JEWEL && (buttonMask & 1u)) {
+            /* uiinput.cpp:350-390 walks the open panel's own rectangles. In
+             * the flattened table of the input owner below, other rows lie
+             * over those of the magic map, so they come first here, from the
+             * edition's GDAT. Nothing happens unless a map is open. */
+            if (dm2_v1_boot_uses_pc_interface(profile) &&
+                (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)) {
                 DM2_V1_BootExpandedRectReceipt rect;
                 for (int rune = 0; rune < 4; ++rune) {
                     if (dm2_v1_boot_query_expanded_rect_receipt(profile,
@@ -97767,10 +97769,10 @@ static void m11_debug_trace_dm2_runtime_frame(
                 m11_dm2_debug_platform_label(platform), slot,
                 (unsigned int)hud_layout.status_valid_mask[slot],
                 portrait->x, portrait->y, portrait->w, portrait->h,
-                portrait->x / 2, portrait->y / 2,
-                portrait->w / 2, portrait->h / 2,
+                portrait->x, portrait->y,
+                portrait->w, portrait->h,
                 name->x, name->y, name->w, name->h,
-                name->x / 2, name->y / 2, name->w / 2, name->h / 2,
+                name->x, name->y, name->w, name->h,
                 hud_layout.status[slot][0].x,
                 hud_layout.status[slot][0].y,
                 hud_layout.status[slot][0].w,
@@ -110011,7 +110013,8 @@ static int m11_draw_dm2_dos_fatal_menu(
     if (!m11_draw_dm2_item_survey_image(loader, page, 224, 136,
                                        0x1au, 0u, 0x10u, 4u, 0xffu)) {
         /* SKW_0aaf_02f8's no-picture path fills the viewport, then
-         * insets it by ten pixels. SKW_0aaf_01db clears each choice. */
+         * insets it by ten pixels. SKULLWIN/c_0aaf.cpp DM2_0aaf_01db
+         * fills each choice with colour 1 until it is pressed. */
         m11_fill_rect(page, 224, 136, 0, 0, 224, 136,
                       palette.palette16[1]);
         m11_fill_rect(page, 224, 136, 10, 10, 204, 116, palette.palette16[5]);
@@ -110020,7 +110023,7 @@ static int m11_draw_dm2_dos_fatal_menu(
             if (dm2_v1_boot_query_expanded_rect_receipt(profile,
                     (uint16_t)(0x1c8u + i), &box) && box.valid)
                 m11_fill_rect(page, 224, 136, box.rect.x, box.rect.y,
-                              box.rect.w, box.rect.h, palette.palette16[0]);
+                              box.rect.w, box.rect.h, palette.palette16[1]);
         }
     }
     for (int i = 0; i < 3; ++i) {

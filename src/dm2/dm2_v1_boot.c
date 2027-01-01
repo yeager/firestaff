@@ -9174,8 +9174,8 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
             destination->raw4_hash = formation.raw4_hash;
             destination->formation_rect_id = formation.rect_id;
             destination->formation_rect = (DM2_V1_ViewportRect){
-                formation.rect.x / 2, formation.rect.y / 2,
-                formation.rect.w / 2, formation.rect.h / 2 };
+                formation.rect.x, formation.rect.y,
+                formation.rect.w, formation.rect.h };
             /* SKWINSPX v5 skguidrw.cpp:5091-5098 omits the carried
              * relative position's figure and aura from the formation. */
             if (hero->towns_current_hp != 0 &&
@@ -11016,55 +11016,27 @@ static int dm2_v1_boot_query_compressed_rect(const uint8_t *raw,
                                              uint16_t rect_id,
                                              DM2_V1_InterfaceRect *out);
 
+static int dm2_v1_boot_query_blit_image_rect(
+    const uint8_t *raw, size_t raw_size, uint16_t rect_id,
+    int query2, int image_width, int image_height, DM2_V1_InterfaceRect *out,
+    DM2_V1_InterfaceRect *out_clip_window,
+    int16_t *out_source_x, int16_t *out_source_y);
+
+/* SKULLWIN/c_xrect.cpp DM2_SCALE_RECT at full scale: the root links to a
+ * marker 9 that holds the size, and DM2_QUERY_BLIT_RECT resolves the anchor.
+ * It adds the marker's origin only after another rectangle on the way (its
+ * local "flag"), so the root's own offset counts once. */
 static int dm2_v1_boot_expand_hud_rect(const uint8_t *raw, size_t raw_size,
                                        uint16_t rect_id,
                                        DM2_V1_InterfaceRect *out)
 {
-    DM2_V1_InterfaceRect current, next;
-    int anchor, x, y, w, h;
-    if (!dm2_v1_boot_query_compressed_rect(raw, raw_size, rect_id, &current) ||
-        current.y == 0 || !dm2_v1_boot_query_compressed_rect(raw, raw_size,
-                                                  (uint16_t)current.y, &next) ||
-        next.x != 9) return 0;
-    /* The common root -> marker form is exactly the uncomplicated
-     * DM2_QUERY_BLIT_RECT path: root `w,h` are its anchor, while the marker
-     * supplies the requested dimensions.  Do not add the root anchor a
-     * second time.  In particular the retail PC rect 7 root is
-     * (mode=1, link=3, x=0, y=40) and marker 3 is 224x136, so the source
-     * aperture is (0,40,224,136), not y=80. */
-    if (next.y == 0) {
-        if (current.x < 0 || current.x > 8 ||
-            current.w < 0 || current.h < 0) return 0;
-        out->x = current.w;
-        out->y = current.h;
-        out->w = next.w;
-        out->h = next.h;
-        return out->w > 0 && out->h > 0;
-    }
-    anchor = current.x; x = current.w; y = current.h; w = next.w; h = next.h;
-    for (int guard = 0; current.y != 0 && guard < 16; ++guard) {
-        if (!dm2_v1_boot_query_compressed_rect(raw, raw_size,
-                                               (uint16_t)current.y, &next)) return 0;
-        if (next.x == 1) { x += next.w; y += next.h; }
-        else if (next.x == 9) {
-            int dx, dy;
-            switch (current.x) {
-            case 1: dx = current.w; dy = current.h; break;
-            case 4: dx = current.w; dy = current.h - (next.h - 1); break;
-            case 7: dx = current.w - ((next.w + 1) >> 1); dy = current.h - (next.h - 1); break;
-            default: return 0;
-            }
-            x += dx; y += dy;
-        } else return 0;
-        current = next;
-    }
-    if (current.y != 0 || anchor < 1 || anchor > 8 || w <= 0 || h <= 0) return 0;
-    if (anchor == 1 || anchor == 4 || anchor == 8) out->x = x;
-    else out->x = x - ((w + 1) >> 1);
-    if (anchor == 1 || anchor == 2 || anchor == 5) out->y = y;
-    else out->y = y - (h - 1);
-    out->w = w; out->h = h;
-    return 1;
+    DM2_V1_InterfaceRect root, marker;
+    if (!dm2_v1_boot_query_compressed_rect(raw, raw_size, rect_id, &root) ||
+        root.y == 0 || !dm2_v1_boot_query_compressed_rect(raw, raw_size,
+                                               (uint16_t)root.y, &marker) ||
+        marker.x != 9 || marker.w <= 0 || marker.h <= 0) return 0;
+    return dm2_v1_boot_query_blit_image_rect(raw, raw_size, rect_id, -1,
+        marker.w, marker.h, out, NULL, NULL, NULL);
 }
 
 /* skproject c_xrect.cpp::DM2_COMPRESS_RECTS and DM2_QUERY_RECT.  raw4 is

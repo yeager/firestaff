@@ -60,7 +60,7 @@ static int dos_sleep_squad_overlay_matches_source(
         !panel.valid || !dm2_v1_boot_query_scale_rect(
             boot, 11u, 10000, 10000, &group) ||
         !dm2_v1_boot_interface_palette(boot, &palette)) return 0;
-    int x0 = panel.rect.x / 2, y0 = panel.rect.y / 2;
+    int x0 = panel.rect.x, y0 = panel.rect.y;
     if (x0 < 0 || y0 < 0 || panel.rect.w <= 0 || panel.rect.h <= 0 ||
         x0 + panel.rect.w > M11_FB_WIDTH ||
         y0 + panel.rect.h > M11_FB_HEIGHT) return 0;
@@ -6645,14 +6645,14 @@ static int dos_squad_backdrop_matches_source(
                 ? summary.palette16[pixel] : pixel;
             int covered = 0;
             for (int i = 0; i < figure_count; ++i)
-                covered |= rect.rect.x / 2 + x >= figures[i].x &&
-                    rect.rect.x / 2 + x < figures[i].x + figures[i].w &&
-                    rect.rect.y / 2 + y >= figures[i].y &&
-                    rect.rect.y / 2 + y < figures[i].y + figures[i].h;
+                covered |= rect.rect.x + x >= figures[i].x &&
+                    rect.rect.x + x < figures[i].x + figures[i].w &&
+                    rect.rect.y + y >= figures[i].y &&
+                    rect.rect.y + y < figures[i].y + figures[i].h;
             if (expected == 0u || covered) continue;
             ++opaque;
-            if (framebuffer[(rect.rect.y / 2 + y) * M11_FB_WIDTH +
-                            rect.rect.x / 2 + x] == expected)
+            if (framebuffer[(rect.rect.y + y) * M11_FB_WIDTH +
+                            rect.rect.x + x] == expected)
                 ++matched;
         }
     dm2_v1_asset_free_pixels(pixels);

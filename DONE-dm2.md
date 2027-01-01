@@ -28,6 +28,35 @@ as in the original (`c_events.cpp:734-945`).
 - `test_dm2_v1_french_new_game_playthrough_real_media` and
   `test_dm2_v1_jewelcase_new_game_playthrough_real_media` walk from New Game to
   a torch bought and sold in the village, as in the other editions.
+- Macintosh: 598e8cdd1f had added a step between overlapping maps from CODE 15
+  at 0x2482. That routine is the general LOCATE_OTHER_LEVEL (`skgame.cpp:206`,
+  with the same bounds and teleporter test), used for pits, ladders and the map
+  view in every edition, not a rule for steps. Taking it out was right.
+
+## Shops, food and the choice after a defeat (2027-01)
+
+- The choice after a defeat shows its two buttons. They were missing, and one
+  of them left a grey strip under the picture. `DM2_0aaf_01db`
+  (SKULLWIN `c_0aaf.cpp:174-198`) fills each box with colour 1.
+- The cause was the code that reads interface rectangles. It counted the offset
+  of most of them twice, and a dozen callers halved the result. It follows
+  `DM2_SCALE_RECT` and `DM2_QUERY_BLIT_RECT` (`c_xrect.cpp`) now, and the
+  callers use what they get. 100 pictures of the PC, Macintosh, Amiga and FM
+  Towns editions, with sheets and panels open, are the same before and after.
+- The four runes of a magic map can be clicked, and so can the map itself with
+  a minion. No click reached them in any edition: the rows of other panels lie
+  over them in the flattened table of mouse rectangles, and the separate code
+  for the Jewel Case edition looked for the wrong mouse button. All editions
+  with the PC interface read the rectangles from their own GDAT first now
+  (`uiinput.cpp:350-390`). Tested with real clicks in the playthrough test.
+- PC DOS English, real clicks, no health, food or money given by a tool: the
+  party of four new champions bought two swords, two machetes, two horned helms
+  and a wood shield, and about twenty apples with the coins it had found or
+  carried in its money boxes. Change was right every time. A sold out thing is
+  crossed out on the board. The merchant returns coins that are not enough.
+  Hitting the shop's guard makes it hit back hard; left alone it does nothing.
+  A thief took the weapons, carried them to its hoard at map 16 (16,2), and they
+  were still there after it was killed.
 
 ## Buttons that look pressed (2027-01)
 

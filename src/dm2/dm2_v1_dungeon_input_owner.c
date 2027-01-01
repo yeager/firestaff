@@ -360,8 +360,8 @@ int dm2_v1_dungeon_input_owner_fmtowns_route_context(
                 if (!dm2_v1_boot_query_expanded_rect_receipt(
                         owner->boot_profile, candidate.rect_id, &native_rect) ||
                     !native_rect.valid || !dm2_v1_rect_contains(
-                        &native_rect.rect, (int16_t)(screen_x * 2),
-                        (int16_t)(screen_y * 2)))
+                        &native_rect.rect, screen_x,
+                        screen_y))
                     continue;
                 out_receipt->accepted = 1;
                 out_receipt->context = context;
@@ -408,18 +408,18 @@ int dm2_v1_dungeon_input_owner_fmtowns_route_context(
                     mouth_event ? 0x0221u : candidate.rect_id,
                     &native_rect) || !native_rect.valid)
                 continue;
-            /* SKWINSPX v5 uiinput.cpp:407 dispatches event 70.  Its
-             * authenticated 0x8221 record uses RAW4 Rect 0x221 directly
-             * in the 320x200 CHARSHEET, unlike the other Towns zones. */
+            /* SKWINSPX v5 uiinput.cpp:407 dispatches event 70. The top bit
+             * of its rectangle 0x8221 places it inside the dungeon view,
+             * which starts 40 rows down. */
             if (mouth_event) {
-                if (native_rect.rect.x != 112 || native_rect.rect.y != 32 ||
+                if (native_rect.rect.x != 56 || native_rect.rect.y != 16 ||
                     native_rect.rect.w != 16 || native_rect.rect.h != 16 ||
                     !dm2_v1_rect_contains(&native_rect.rect,
-                        screen_x, screen_y))
+                        screen_x, (int16_t)(screen_y - 40)))
                     continue;
             } else if (!dm2_v1_rect_contains(&native_rect.rect,
-                           (int16_t)(screen_x * 2),
-                           (int16_t)(screen_y * 2))) {
+                           screen_x,
+                           screen_y)) {
                 continue;
             }
             out_receipt->accepted = 1;
@@ -648,14 +648,13 @@ int dm2_v1_dungeon_input_owner_route(
                                sizeof(dm2_v1_fmtowns_event_rects[0]); ++i) {
                 const DM2_V1_FmtownsDungeonEventRect *entry =
                     &dm2_v1_fmtowns_event_rects[i];
-                /* The Towns INTERFACE_GENERAL table is 640x400 while M11's
-                 * original presentation surface is 320x200. */
+                /* Rectangles and pointer share the 320x200 page. */
                 if (!dm2_v1_boot_query_expanded_rect_receipt(
                         owner->boot_profile, entry->rect_id, &fmtowns_rect) ||
                     !fmtowns_rect.valid ||
                     !dm2_v1_rect_contains(&fmtowns_rect.rect,
-                                          (int16_t)(screen_x * 2),
-                                          (int16_t)(screen_y * 2)))
+                                          screen_x,
+                                          screen_y))
                     continue;
                 receipt.accepted = 1;
                 receipt.event_index = (uint16_t)entry->event_index;
@@ -704,8 +703,8 @@ int dm2_v1_dungeon_input_owner_route(
                 continue;
             /* SKWINSPX v5 uiinput.cpp:954-966 maps physical left to
              * source button 2.  The authenticated SKULL.EXP viewport Rect 7
-             * is already in 320x200 coordinates.  Other Towns rectangles
-             * keep their existing 2:1 presentation transform. */
+             * is already in 320x200 coordinates.  So are the
+             * other Towns rectangles. */
             if (viewport_event80) {
                 if (fmtowns_rect.rect.x != 0 ||
                     fmtowns_rect.rect.y != 40 ||
@@ -715,8 +714,8 @@ int dm2_v1_dungeon_input_owner_route(
                         screen_x, screen_y))
                     continue;
             } else if (!dm2_v1_rect_contains(&fmtowns_rect.rect,
-                           (int16_t)(screen_x * 2),
-                           (int16_t)(screen_y * 2))) {
+                           screen_x,
+                           screen_y)) {
                 continue;
             }
             receipt.accepted = 1;

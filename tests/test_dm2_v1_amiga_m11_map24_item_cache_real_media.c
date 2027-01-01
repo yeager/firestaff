@@ -266,7 +266,7 @@ int main(void)
         dm2_v1_runtime_get_inventory_eye_champion_index() != 0 ||
         !dm2_v1_boot_query_expanded_rect_receipt(profile, 0x221u,
             &mouth_rect) || !mouth_rect.valid ||
-        mouth_rect.rect.x != 112 || mouth_rect.rect.y != 32 ||
+        mouth_rect.rect.x != 56 || mouth_rect.rect.y != 16 ||
         mouth_rect.rect.w != 16 || mouth_rect.rect.h != 16 ||
         !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x221u,
             mouth_rect.rect.w, mouth_rect.rect.h, &mouth_blit) ||
@@ -287,7 +287,7 @@ int main(void)
         memset(&slot_rect, 0, sizeof(slot_rect));
         if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x1fbu,
                 &slot_rect) || !slot_rect.valid ||
-            slot_rect.rect.x != 12 || slot_rect.rect.y != 112 ||
+            slot_rect.rect.x != 6 || slot_rect.rect.y != 56 ||
             slot_rect.rect.w != 16 || slot_rect.rect.h != 16 ||
             !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x1fbu,
                 slot_rect.rect.w, slot_rect.rect.h, &slot_blit) ||
@@ -344,7 +344,7 @@ int main(void)
         stage = 16;
         if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x208u,
                 &backpack_rect) || !backpack_rect.valid ||
-            backpack_rect.rect.x != 132 || backpack_rect.rect.y != 72 ||
+            backpack_rect.rect.x != 66 || backpack_rect.rect.y != 36 ||
             backpack_rect.rect.w != 16 || backpack_rect.rect.h != 16 ||
             !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x208u,
                 backpack_rect.rect.w, backpack_rect.rect.h,

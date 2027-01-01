@@ -202,12 +202,12 @@ int main(void)
     stage = 14;
     memset(&mouth_route, 0, sizeof(mouth_route));
     if (!dm2_v1_dungeon_input_owner_fmtowns_route_context(
-            &input_owner, DM2_V1_FMTOWNS_UI_INVENTORY, 120, 40,
+            &input_owner, DM2_V1_FMTOWNS_UI_INVENTORY, 64, 64,
             DM1_V1_MOUSE_MASK_LEFT_PC34, &mouth_route) ||
         !mouth_route.accepted || mouth_route.candidate.event_index != 70u ||
         mouth_route.candidate.rect_id != 0x8221u ||
-        mouth_route.native_rect.rect.x != 112 ||
-        mouth_route.native_rect.rect.y != 32 ||
+        mouth_route.native_rect.rect.x != 56 ||
+        mouth_route.native_rect.rect.y != 16 ||
         mouth_route.native_rect.rect.w != 16 ||
         mouth_route.native_rect.rect.h != 16)
         goto fail;

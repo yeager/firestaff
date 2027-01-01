@@ -23962,8 +23962,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
              * dynamic squad icons. Replace the generic portrait-panel guess
              * with that authenticated Amiga image and placement. */
             destination = (DM2_V1_ViewportRect){
-                squad_panel_rect.rect.x / 2,
-                squad_panel_rect.rect.y / 2,
+                squad_panel_rect.rect.x,
+                squad_panel_rect.rect.y,
                 squad_panel_rect.rect.w,
                 squad_panel_rect.rect.h };
             if (!dm2_v1_gdat_hud_m11_command_plan_replace_asset(

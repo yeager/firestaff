@@ -66,6 +66,15 @@ static int fatal_menu_raster_check(M11_GameViewState *view,
                 palette.palette16[5]);
             goto done;
         }
+        /* Two choice boxes, rectangles 0x1c8 and 0x1c9, in the border's
+         * colour (SKULLWIN c_0aaf.cpp:174-198), and an unbroken border. */
+        if (frame[origin + 105 * M11_FB_WIDTH + 17] != palette.palette16[1] ||
+            frame[origin + 68 * M11_FB_WIDTH + 17] != palette.palette16[1] ||
+            frame[origin + 95 * M11_FB_WIDTH + 17] != palette.palette16[5] ||
+            frame[origin + 133 * M11_FB_WIDTH + 112] != palette.palette16[1]) {
+            fprintf(stderr, "fatal choice boxes missing\n");
+            goto done;
+        }
         checked = 101;
     }
     for (int y = 0; pixels && y < placement.destination.h; ++y)

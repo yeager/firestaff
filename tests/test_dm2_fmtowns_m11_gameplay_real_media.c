@@ -1279,8 +1279,8 @@ int main(void)
             if (backdrop_pixels && backdrop_format == DM2_IMG_FMT_U4 &&
                 backdrop_width == backdrop_rect.rect.w &&
                 backdrop_height == backdrop_rect.rect.h &&
-                backdrop_rect.rect.x / 2 + backdrop_width <= M11_FB_WIDTH &&
-                backdrop_rect.rect.y / 2 + backdrop_height <= M11_FB_HEIGHT) {
+                backdrop_rect.rect.x + backdrop_width <= M11_FB_WIDTH &&
+                backdrop_rect.rect.y + backdrop_height <= M11_FB_HEIGHT) {
                 backdrop_sample_count =
                     (size_t)backdrop_width * (size_t)backdrop_height;
                 for (int py = 0; py < backdrop_height; ++py) {
@@ -1288,8 +1288,8 @@ int main(void)
                         uint8_t source =
                             backdrop_pixels[py * backdrop_width + px];
                         uint8_t presented = framebuffer[
-                            (backdrop_rect.rect.y / 2 + py) * M11_FB_WIDTH +
-                            backdrop_rect.rect.x / 2 + px];
+                            (backdrop_rect.rect.y + py) * M11_FB_WIDTH +
+                            backdrop_rect.rect.x + px];
                         if (source == 0u) ++backdrop_source_black;
                         if (source == presented) ++backdrop_matches;
                     }
@@ -1496,13 +1496,13 @@ int main(void)
                 {
                     int found_route = 0;
                     int screen_y;
-                    int min_y = rect.rect.y / 2;
-                    int max_y = (rect.rect.y + rect.rect.h - 1) / 2;
+                    int min_y = rect.rect.y;
+                    int max_y = rect.rect.y + rect.rect.h - 1;
                     for (screen_y = min_y; screen_y <= max_y && !found_route;
                          ++screen_y) {
                         int screen_x;
-                        int min_x = rect.rect.x / 2;
-                        int max_x = (rect.rect.x + rect.rect.w - 1) / 2;
+                        int min_x = rect.rect.x;
+                        int max_x = rect.rect.x + rect.rect.w - 1;
                         for (screen_x = min_x;
                              screen_x <= max_x && !found_route; ++screen_x) {
                             memset(&route, 0, sizeof(route));
@@ -1574,8 +1574,8 @@ int main(void)
                 if (native_rect.valid) {
                     eye_native_geometry_available = 1;
                     check(M11_GameView_HandlePointerButton(
-                              &view, native_rect.rect.x / 2,
-                              native_rect.rect.y / 2,
+                              &view, native_rect.rect.x,
+                              native_rect.rect.y,
                               DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                               M11_GAME_INPUT_REDRAW,
                           "FM Towns M11 dispatches the authenticated eye event");
@@ -1621,8 +1621,8 @@ int main(void)
                     context.view != DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT)
                     continue;
                 check(M11_GameView_HandlePointerButton(
-                          &view, native_rect.rect.x / 2,
-                          native_rect.rect.y / 2,
+                          &view, native_rect.rect.x,
+                          native_rect.rect.y,
                           candidate.button_mask & 0x0003u) ==
                           M11_GAME_INPUT_REDRAW,
                       "FM Towns M11 pointer consumes an authenticated inventory context");
@@ -1760,8 +1760,8 @@ int main(void)
                                 native_rect.rect.x + native_rect.rect.w / 2);
                             int16_t source_y = (int16_t)(
                                 native_rect.rect.y + native_rect.rect.h / 2);
-                            int16_t screen_x = (int16_t)(source_x / 2);
-                            int16_t screen_y = (int16_t)(source_y / 2);
+                            int16_t screen_x = source_x;
+                            int16_t screen_y = source_y;
                             memset(&route, 0, sizeof(route));
                             check(source_button != 0u &&
                                       dm2_v1_dungeon_input_owner_fmtowns_route_context(
@@ -1855,16 +1855,16 @@ int main(void)
         memset(&input_receipt, 0, sizeof(input_receipt));
         {
             int route_ok = dm2_v1_dungeon_input_owner_route(
-                  &input_owner, action_rect.rect.x / 2,
-                  action_rect.rect.y / 2, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                  &input_owner, action_rect.rect.x,
+                  action_rect.rect.y, DM1_V1_MOUSE_MASK_LEFT_PC34,
                   NULL, NULL, &input_receipt);
             check(route_ok && input_receipt.accepted &&
                   input_receipt.event_index == 122u,
                   "FM Towns native action-hand rect resolves to event 122 for party-relative slot 3");
         }
         action_result = M11_GameView_HandlePointerButton(
-            &view, (action_rect.rect.x + action_rect.rect.w / 2) / 2,
-            (action_rect.rect.y + action_rect.rect.h / 2) / 2,
+            &view, action_rect.rect.x + action_rect.rect.w / 2,
+            action_rect.rect.y + action_rect.rect.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34);
         if (action_result != M11_GAME_INPUT_REDRAW) {
             fprintf(stderr, "DM2 FM Towns action-hand click: result=%d rect="
@@ -1888,8 +1888,8 @@ int main(void)
     if (command_rect.valid) {
         memset(&input_receipt, 0, sizeof(input_receipt));
         check(dm2_v1_dungeon_input_owner_route(
-                  &input_owner, command_rect.rect.x / 2,
-                  command_rect.rect.y / 2, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                  &input_owner, command_rect.rect.x,
+                  command_rect.rect.y, DM1_V1_MOUSE_MASK_LEFT_PC34,
                   NULL, NULL, &input_receipt) && input_receipt.accepted &&
               input_receipt.event_index == 113u,
               "FM Towns action-panel rectangle resolves to source event 113");
@@ -1912,8 +1912,8 @@ int main(void)
             memset(&input_receipt, 0, sizeof(input_receipt));
             check(dm2_v1_dungeon_input_owner_route(
                   &input_owner,
-                  (int16_t)((source_rect.rect.x + source_rect.rect.w / 2) / 2),
-                      (int16_t)((source_rect.rect.y + source_rect.rect.h / 2) / 2),
+                  (int16_t)(source_rect.rect.x + source_rect.rect.w / 2),
+                      (int16_t)(source_rect.rect.y + source_rect.rect.h / 2),
                       DM1_V1_MOUSE_MASK_LEFT_PC34,
                       NULL, NULL, &input_receipt) && input_receipt.accepted &&
                       input_receipt.event_index ==
@@ -1930,8 +1930,8 @@ int main(void)
     if (viewport_rect.valid) {
         memset(&input_receipt, 0, sizeof(input_receipt));
         check(dm2_v1_dungeon_input_owner_route(
-                  &input_owner, viewport_rect.rect.x / 2 + 1,
-                  viewport_rect.rect.y / 2 + 1, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                  &input_owner, viewport_rect.rect.x + 1,
+                  viewport_rect.rect.y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34,
                   NULL, NULL, &input_receipt) && input_receipt.accepted &&
               input_receipt.event_index == 80u,
               "FM Towns viewport rectangle resolves to source event 0x50");
@@ -2874,8 +2874,8 @@ int main(void)
         if (viewport_rect.valid) {
             check(M11_GameView_HandlePointerButton(
                       &view,
-                      (viewport_rect.rect.x + viewport_rect.rect.w / 2) / 2,
-                      (viewport_rect.rect.y + viewport_rect.rect.h / 2) / 2,
+                      viewport_rect.rect.x + viewport_rect.rect.w / 2,
+                      viewport_rect.rect.y + viewport_rect.rect.h / 2,
                       DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_IGNORED,
                   "DM2 viewport C080 does not fall through to DM1 interaction");
         }
