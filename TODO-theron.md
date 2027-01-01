@@ -49,8 +49,6 @@ and `src/engine/m11_theron_campaign.inc`.
    `FIRESTAFF_THERON_MACHINE=1` for diagnostic replay. Its strict replay
    frontiers do not establish full interactive parity. An ordinary start never
    uses it.
-   `theron_v1_m11_jp_fresh_start` and its two sisters still expect the pages
-   of that machine and fail when they are given media; rewrite or remove them.
 
 The dated entries below preserve earlier investigation history.
 

@@ -55490,66 +55490,6 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND TARGET firestaff_theron)
-    add_executable(test_theron_v1_m11_real_bram_continue
-        tests/test_theron_v1_m11_real_bram_continue.c
-    )
-    target_link_libraries(test_theron_v1_m11_real_bram_continue PRIVATE
-        firestaff_theron firestaff_m12 firestaff_m11 firestaff_m10)
-    target_include_directories(test_theron_v1_m11_real_bram_continue PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    if(NOT MSVC)
-        target_compile_options(test_theron_v1_m11_real_bram_continue PRIVATE
-            -Wall -Wextra -Werror -O2)
-    endif()
-    if(UNIX)
-        add_test(NAME theron_v1_m11_real_bram_continue
-            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_m11_real_bram_continue.sh
-                $<TARGET_FILE:test_theron_v1_m11_real_bram_continue>)
-        set_tests_properties(theron_v1_m11_real_bram_continue PROPERTIES
-            SKIP_RETURN_CODE 77
-            LABELS "theron;real-media;save;backup-ram;no-synthetic")
-    endif()
-
-    add_executable(test_theron_v1_m11_jp_fresh_start
-        tests/test_theron_v1_m11_jp_fresh_start.c
-    )
-    target_link_libraries(test_theron_v1_m11_jp_fresh_start PRIVATE
-        firestaff_theron firestaff_m12 firestaff_m11 firestaff_m10)
-    target_include_directories(test_theron_v1_m11_jp_fresh_start PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    if(NOT MSVC)
-        target_compile_options(test_theron_v1_m11_jp_fresh_start PRIVATE
-            -Wall -Wextra -Werror -O2)
-    endif()
-    if(UNIX)
-        add_test(NAME theron_v1_m11_jp_fresh_start
-            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_m11_jp_fresh_start.sh
-                $<TARGET_FILE:test_theron_v1_m11_jp_fresh_start>)
-        set_tests_properties(theron_v1_m11_jp_fresh_start PROPERTIES
-            SKIP_RETURN_CODE 77
-            LABELS "theron;real-media;startup;native;no-synthetic")
-    endif()
-
-    add_executable(test_theron_v1_m11_jp_empty_bram
-        tests/test_theron_v1_m11_jp_empty_bram.c
-    )
-    target_link_libraries(test_theron_v1_m11_jp_empty_bram PRIVATE
-        firestaff_theron firestaff_m12 firestaff_m11 firestaff_m10)
-    target_include_directories(test_theron_v1_m11_jp_empty_bram PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    if(NOT MSVC)
-        target_compile_options(test_theron_v1_m11_jp_empty_bram PRIVATE
-            -Wall -Wextra -Werror -O2)
-    endif()
-    if(UNIX)
-        add_test(NAME theron_v1_m11_jp_empty_bram
-            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_m11_jp_empty_bram.sh
-                $<TARGET_FILE:test_theron_v1_m11_jp_empty_bram>)
-        set_tests_properties(theron_v1_m11_jp_empty_bram PROPERTIES
-            SKIP_RETURN_CODE 77
-            LABELS "theron;real-media;backup-ram;native;no-synthetic")
-    endif()
-
     add_test(
         NAME theron_v1_raw_cue_runtime_boot
         COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_raw_cue_runtime_boot.sh
@@ -82545,6 +82485,15 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_dm1_theme_plate PROPERTIES
         LABELS "theron;runtime;real_data" SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "SAVE=${CMAKE_CURRENT_BINARY_DIR}/theron_theme_plate.bram")
+    if(UNIX)
+        # Continues a save that the original game wrote in Backup RAM.
+        add_test(NAME theron_dm1_original_save
+            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_dm1_original_save.sh
+                $<TARGET_FILE:test_theron_dm1_playthrough>
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/original-save.txt)
+        set_tests_properties(theron_dm1_original_save PROPERTIES
+            LABELS "theron;input;runtime;real_data" SKIP_RETURN_CODE 77 TIMEOUT 120)
+    endif()
     add_test(NAME theron_dm1_panels COMMAND test_theron_dm1_playthrough --new
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/panels.txt")
     add_test(NAME theron_dm1_panels_jp COMMAND test_theron_dm1_playthrough --jp --new

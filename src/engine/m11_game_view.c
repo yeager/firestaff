@@ -65746,6 +65746,11 @@ static int m11_projectile_associated_thing_material(
             if (!dm1_weapon_info_pc34(*outThingSubtype, &weaponInfo)) return 0;
             *outWeaponProjectileAspectOrdinal =
                 (weaponInfo.attributes >> 8) & 0x1f;
+            /* Theron's Quest has no flying picture for the two clubs: its
+             * weapon table names none, so they fly as they lie. */
+            if (state->theronCampaign &&
+                (*outThingSubtype == 23 || *outThingSubtype == 24))
+                *outWeaponProjectileAspectOrdinal = 0;
             return 1;
         case THING_TYPE_ARMOUR:
             *outThingSubtype = raw[2] & 0x7f;

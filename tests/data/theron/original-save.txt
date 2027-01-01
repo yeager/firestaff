@@ -1,0 +1,12 @@
+# A save made in the original game after Ak-Tu-Ba: the campaign goes on in City of Formicia.
+sceneidle 200
+press 9 300
+press 2 60
+press 9 300
+press 9 400
+press 9 400
+press 2 60
+press 9 400
+skip
+saved 01
+go 3 3

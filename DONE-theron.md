@@ -46,6 +46,14 @@ differ and now follow the original; none of them was measured:
   asks for no luck, and runs off less often when it found nothing.
 - Something thrown, or a bolt, hits by the older DM1 rules (half the weight of
   the object), with the sum kept in one byte. Lightning can therefore be weak.
+- A thrown club or stone club has no flying picture of its own and is drawn as
+  it lies.
+
+`theron_v1_m11_jp_fresh_start`, `theron_v1_m11_jp_empty_bram` and
+`theron_v1_m11_real_bram_continue` expected the pages of the retired machine and
+are gone. New games are played by `theron_dm1_playthrough_*`; the new
+`theron_dm1_original_save` continues a Backup RAM image that the original game
+wrote after its first dungeon.
 
 ## 2027-01-01 — plates, buttons, locks and alcoves against the original
 
