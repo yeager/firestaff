@@ -1,3 +1,16 @@
+## Creatures and teleporters on levels the party has left
+
+A wary creature (wariness 10 or more) asks whether the level behind a teleporter
+admits it. On a level away from the party, GROUP.C F0202 asks that question for
+the last creature group that acted near the party (G0380, BUG0_67), not for the
+one that moves. Before any group has acted there, G0380 is 0x0000, and the
+program (Atari ST 2.1, 0x15c7a) reads the type from the door records instead.
+Firestaff used the creature's own type in that case and let it through, so it
+turned with the teleporter. Three random rounds against the original showed
+this, for the Demons and others on level 2; all three are now identical. The
+group is also read as it is at that moment, not as it was when it acted.
+Test: `csb_v1_f0202_runtime_teleporter_target_pc34_compat`.
+
 ## Burning creatures light the dungeon in CSB Modern
 
 Black Flame, Rive, Zytaz and the fire of a Hellhound light the walls, floor

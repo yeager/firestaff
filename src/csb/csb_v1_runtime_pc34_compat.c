@@ -8209,10 +8209,10 @@ static int csb_v1_runtime_f0200_visible_party_distance(
 /* GROUP.C F0209 keeps the group it handles in G0380. */
 static void csb_v1_runtime_set_g0380(
     CSB_V1_RuntimeProfile *profile,
-    const struct DM1_DispatchRecord_V1 *record, uint8_t creature_type)
+    const struct DM1_DispatchRecord_V1 *record, uint16_t group_thing)
 {
     if (record->mapIndex == profile->current_level)
-        profile->g0380_group_type = (uint8_t)(creature_type + 1u);
+        profile->g0380_group_thing = group_thing;
 }
 
 static void csb_v1_runtime_apply_creature_aspect_timeline_record(
@@ -8253,7 +8253,7 @@ static void csb_v1_runtime_apply_creature_aspect_timeline_record(
         if (thing_type == 4 && thing_size >= 16) {
             CSB_V1_RuntimeActiveGroupState *active_group;
             struct DM1CreatureInfo_Compat creature_info;
-            csb_v1_runtime_set_g0380(profile, record, thing_record[4]);
+            csb_v1_runtime_set_g0380(profile, record, (uint16_t)thing);
             flags = csb_v1_runtime_read_u16(thing_record + 14);
             /* A queued C33..C36 can outlive C6 when the group switches
              * to C7. F0209 still processes that aspect. */
@@ -8545,6 +8545,30 @@ static int csb_v1_runtime_creature_is_allowed_on_map(
     return 0;
 }
 
+/* BUG0_67: for a group away from the party, F0202 asks F0139 about G0380, the
+ * last group that F0209 handled on the party's map, as it is now. G0380 starts
+ * as 0x0000, door 0, and F0139 does not look at the kind of thing: it reads
+ * byte 4 from there, which is the first byte of door 1 (Atari ST 2.1, 0x15c7a).
+ * The big endian editions keep the high byte of a word first. */
+static int csb_v1_runtime_g0380_type(
+    const CSB_V1_RuntimeProfile *profile,
+    const CSB_V1_DungeonData *dungeon, int fallback_type)
+{
+    const uint8_t *record;
+    int type, size;
+
+    if (profile->g0380_group_thing) {
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, profile->g0380_group_thing, &type, NULL, &size);
+        return record && type == 4 && size >= 16 ? record[4] : fallback_type;
+    }
+    record = csb_v1_dungeon_get_thing_record(
+        dungeon, 0x0001u, &type, NULL, &size);
+    if (!record || type != 0 || size < 4) return fallback_type;
+    return record[csb_v1_runtime_native_words_are_big_endian(
+        profile->variant_id) ? 1 : 0];
+}
+
 /* ReDMCSB GROUP.C F0202:1500-1513.  The old generic destination gate was
  * intentionally shared by several F0267 callers, but C37 specifically owns
  * F0202 and therefore must account for its C04 creature attributes.  Keep
@@ -8673,10 +8697,10 @@ static int csb_v1_runtime_f0202_destination_is_blocked(
         if ((flags & 0x2000u) != 0 &&
             !csb_v1_runtime_creature_is_allowed_on_map(
                 dungeon,
-                /* BUG0_67: F0202 asks for the type of G0380, the last group
-                 * that F0209 handled on the party's map. */
-                level != profile->current_level && profile->g0380_group_type
-                    ? profile->g0380_group_type - 1 : creature->creatureType,
+                level != profile->current_level
+                    ? csb_v1_runtime_g0380_type(
+                          profile, dungeon, creature->creatureType)
+                    : creature->creatureType,
                 (int)(target >> 8))) {
             return 1;
         }
@@ -10978,7 +11002,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
             &thing_size);
         if (!thing_record) break;
         if (thing_type == 4 && thing_size >= 16) {
-            csb_v1_runtime_set_g0380(profile, record, thing_record[4]);
+            csb_v1_runtime_set_g0380(profile, record, (uint16_t)thing);
             flags = csb_v1_runtime_read_u16(thing_record + 14);
             behavior = (int)(flags & 0x000Fu);
             group_thing = (uint16_t)thing;
@@ -18452,7 +18476,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
             &thing_size);
         if (!thing_record) break;
         if (thing_type == 4 && thing_size >= 16) {
-            csb_v1_runtime_set_g0380(profile, record, thing_record[4]);
+            csb_v1_runtime_set_g0380(profile, record, (uint16_t)thing);
             flags = csb_v1_runtime_read_u16(thing_record + 14);
             /* GROUP.C F0209:2335-2340 sends C38 events for fleeing groups
              * through the common C7/C5 movement path. Other behavior values,
@@ -32313,7 +32337,7 @@ static void csb_v1_runtime_apply_group_aspect_timeline_record(
             int behavior = (int)(flags & 0x000fu);
             int count = (int)((flags >> 5) & 0x03u) + 1;
             int size = 0;
-            csb_v1_runtime_set_g0380(profile, record, group_record[4]);
+            csb_v1_runtime_set_g0380(profile, record, group_thing);
             int primary, secondary;
             int visible_distance;
             int starts_approach = 0;

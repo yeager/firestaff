@@ -67,60 +67,86 @@ static int group_owners(const CSB_V1_DungeonData *dungeon)
     return owners;
 }
 
-static void test_target_admission(int admits_creature)
+/* away: the party is on another map, where F0202 asks for the type of G0380's
+ * thing (BUG0_67). With nothing handled yet that is door 0, and byte 4 from
+ * there is the first byte of door 1. group_known: G0380 is this Demon. */
+static void run_target_admission(int admits_creature, int away,
+                                 int variant, uint16_t door1_next,
+                                 int group_known)
 {
+    /* A second map descriptor and three more columns move the lists. */
+    const int columns = away ? 76 : 60, lists = away ? 32 : 0;
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData *dungeon = calloc(1, sizeof(*dungeon));
-    uint8_t *raw = calloc(144, 1);
+    uint8_t *raw = calloc(192, 1);
     struct DM1_Event_V1 ev;
 
     printf("\n-- CSB C37 wary teleporter admission --\n");
 
     CHECK(dungeon && raw, "owned fixture allocation succeeds");
     if (!dungeon || !raw) { free(dungeon); free(raw); return; }
-    make_real_format_square_event_dungeon(dungeon, raw, 144);
+    make_real_format_square_event_dungeon(dungeon, raw, 192);
     /* Install the same singleton used by M10's live F0164/F0163 owner.
      * Two slots deliberately require reuse of the emptied source row. */
     csb_v1_dungeon_set_current(dungeon);
     raw[real_format_square_offset(0, 1)] = 0u; /* only east is a legal exit */
-    dungeon->square_first_thing_base = 66;
+    dungeon->square_first_thing_base = lists + 66;
     dungeon->square_first_thing_count = 2;
-    dungeon->thing_data_bases[1] = 70;
+    dungeon->thing_data_bases[1] = lists + 70;
     dungeon->thing_type_counts[1] = 1;
-    dungeon->thing_data_bases[4] = 76;
+    dungeon->thing_data_bases[4] = lists + 76;
     dungeon->thing_type_counts[4] = 1;
     /* F0139 metadata starts after the 3x3 bank at byte 9. Vary only
      * whether this same native Demon is admitted on the target map. */
-    dungeon->map_creature_type_count[0] = admits_creature ? 1 : 0;
+    dungeon->map_creature_type_count[0] = away || admits_creature ? 1 : 0;
+    if (away) {
+        dungeon->thing_data_bases[0] = lists + 100;
+        dungeon->thing_type_counts[0] = 2;
+        test_put_le16(raw, lists + 100, 0xfffeu);
+        test_put_le16(raw, lists + 102, 0u);
+        test_put_le16(raw, lists + 104, door1_next);
+        test_put_le16(raw, lists + 106, 0u);
+        /* A second map, so that the party can be away. */
+        dungeon->level_count = 2;
+        dungeon->level_widths[1] = 3;
+        dungeon->level_heights[1] = 3;
+        dungeon->level_offsets[1] = lists + 110;
+        for (int x = 0; x < 3; ++x)
+            test_put_le16(raw, columns + 6 + x * 2, 2);
+    }
     raw[9] = 22u; /* optional raw F0139 metadata entry */
     raw[real_format_square_offset(0, 0)] =
         (uint8_t)((1u << 5) | 0x10u);
     raw[real_format_square_offset(1, 0)] =
         (uint8_t)((5u << 5) | 0x10u | 0x08u);
-    test_put_le16(raw, 60 + 0 * 2, 0);
-    test_put_le16(raw, 60 + 1 * 2, 1);
-    test_put_le16(raw, 60 + 2 * 2, 2);
-    test_put_le16(raw, 66, (uint16_t)(4u << 10));
-    test_put_le16(raw, 68, (uint16_t)(1u << 10));
-    test_put_le16(raw, 70, 0xfffeu);
-    test_put_le16(raw, 72, 0x2002u); /* C05 Scope includes groups. */
-    test_put_le16(raw, 74, 0u);      /* TargetMapIndex = 0. */
-    test_put_le16(raw, 76, 0xfffeu);
-    test_put_le16(raw, 78, 0xfffeu); /* GROUP.Slot is empty. */
-    raw[80] = 22u; /* Demon: Properties high nibble B, wariness 11. */
-    raw[81] = 0xffu;
-    test_put_le16(raw, 82, 40u);
-    test_put_le16(raw, 90, 0u); /* C0 wandering. */
+    test_put_le16(raw, columns + 0 * 2, 0);
+    test_put_le16(raw, columns + 1 * 2, 1);
+    test_put_le16(raw, columns + 2 * 2, 2);
+    test_put_le16(raw, lists + 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, lists + 68, (uint16_t)(1u << 10));
+    test_put_le16(raw, lists + 70, 0xfffeu);
+    test_put_le16(raw, lists + 72, 0x2002u); /* C05 Scope includes groups. */
+    test_put_le16(raw, lists + 74, 0u);      /* TargetMapIndex = 0. */
+    test_put_le16(raw, lists + 76, 0xfffeu);
+    test_put_le16(raw, lists + 78, 0xfffeu); /* GROUP.Slot is empty. */
+    raw[lists + 80] = 22u; /* Demon: Properties high nibble B, wariness 11. */
+    raw[lists + 81] = 0xffu;
+    test_put_le16(raw, lists + 82, 40u);
+    test_put_le16(raw, lists + 90, 0u); /* C0 wandering. */
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = dungeon;
-    profile.current_level = 0;
+    profile.current_level = away ? 1 : 0;
+    if (away) {
+        profile.variant_id = (CSB_V1_VariantId)variant;
+        if (group_known) profile.g0380_group_thing = (uint16_t)(4u << 10);
+    }
     profile.party_x = 2;
     profile.party_y = 2;
     profile.champion_count = 1;
     profile.csbwin_random_seed_valid = 1;
-    profile.csbwin_random_seed = 29u; /* F0029 chooses east. */
+    profile.csbwin_random_seed = away ? 6u : 29u; /* F0029 chooses east. */
 
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -141,7 +167,7 @@ static void test_target_admission(int admits_creature)
           "the original C04 has only the correctly admitted physical square");
     CHECK(group_owners(dungeon) == 1,
           "full bounded physical census retains exactly one original C04 owner");
-    CHECK(raw[80] == 22u && test_get_le16(raw, 82) == 40u,
+    CHECK(raw[lists + 80] == 22u && test_get_le16(raw, lists + 82) == 40u,
           "admission does not replace the creature or alter its health");
     CHECK((raw[real_format_square_offset(0, 0)] & 0x10u) ==
               (admits_creature ? 0u : 0x10u),
@@ -149,10 +175,21 @@ static void test_target_admission(int admits_creature)
     csb_v1_runtime_cleanup(&profile);
 }
 
+static void test_target_admission(int admits_creature)
+{
+    run_target_admission(admits_creature, 0, 0, 0, 0);
+}
+
 int main(void)
 {
     test_target_admission(0);
     test_target_admission(1);
+    /* The Demon, type 22 = 0x16, may enter the target map in all of these. */
+    run_target_admission(1, 1, CSB_V1_VARIANT_ST21_EN, 0x1605u, 0);
+    run_target_admission(0, 1, CSB_V1_VARIANT_ST21_EN, 0x0516u, 0);
+    run_target_admission(0, 1, CSB_V1_VARIANT_ST21_EN, 0xfffeu, 0);
+    run_target_admission(1, 1, CSB_V1_VARIANT_ST21_EN, 0xfffeu, 1);
+    run_target_admission(1, 1, CSB_V1_VARIANT_FMTOWNS_EN, 0x0516u, 0);
     printf("CSB F0202 live target admission: %d passed, %d failed\n",passed,failed);
     return failed?1:0;
 }
