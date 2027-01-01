@@ -25815,6 +25815,12 @@ Found against the running Atari ST 2.1 program:
 - On Amiga a champion taken from a mirror has at least 30 in every statistic and
   30 as lowest luck (F0280, read in KAOS.FTL 3.3). The others keep the values of
   the mirror and 10.
+- Thieves' Eye (the spell, and the WINDOW action) opens the hole in the wall
+  straight ahead in every edition (F0124, C041, G0106). Before, only doors showed
+  it. The view behind, with its monsters and things, shows through, and the
+  wall's ornament, alcove things and clouds lie under the hole. On Atari ST the
+  picture equals the original's in the random rounds played with it. Tests:
+  `csb_v1_viewport_phase3_rendering` and the Atari ST launcher handoff.
 
 All of this is scripted play. Nobody has played these editions by hand.
 

@@ -4039,7 +4039,14 @@ int csb_v1_viewport_runtime_explosion_overlay_placement(
  * after all squares. Remember which square painted each pixel last and let a
  * thing touch only the pixels that no later square has painted. */
 enum { CSB_V1_OCC_W = 224, CSB_V1_OCC_H = 136, CSB_V1_OCC_EMPTY = 0xed };
+/* DUNVIEW.C F0124 C00: the hole that Thieves' Eye opens in the wall ahead.
+ * M710 has the same place and size as G0106 {64,159,19,113}. */
+enum { CSB_V1_EYE_X = 64, CSB_V1_EYE_Y = 19, CSB_V1_EYE_W = 96, CSB_V1_EYE_H = 95,
+       CSB_V1_EYE_RANK = 15 }; /* csb_v1_viewport_square_rank(1, 0) */
 struct CSB_V1_ViewportOcclusion {
+    int has_hole; /* the wall ahead is drawn with C041 over it */
+    uint8_t hole[CSB_V1_EYE_W * CSB_V1_EYE_H];
+    uint8_t wall[CSB_V1_EYE_W * CSB_V1_EYE_H];
     uint8_t rank[CSB_V1_OCC_W * CSB_V1_OCC_H];
     uint8_t saved[CSB_V1_OCC_W * CSB_V1_OCC_H];
     int current;
@@ -4054,12 +4061,35 @@ static int csb_v1_viewport_square_rank(int forward, int side)
     return (3 - forward) * 5 + k_lane[side + 2];
 }
 
+/* F0124 C00 saves the view behind the wall, lays C041 over it with flesh (10)
+ * clear, draws the wall with its ornament and alcove things, and brings the
+ * saved part back with gold (9) clear. The square's own page holds only the
+ * wall here, so a clear page pixel is the view behind, with its owner. */
+static void csb_v1_viewport_open_wall_hole(CSB_V1_ViewportConfig *cfg)
+{
+    struct CSB_V1_ViewportOcclusion *occ = cfg->occlusion;
+    for (int y = 0; y < CSB_V1_EYE_H; ++y) {
+        uint8_t *row = cfg->viewport_pixels +
+            (size_t)(CSB_V1_EYE_Y + y) * cfg->viewport_stride + CSB_V1_EYE_X;
+        const uint8_t *behind = occ->saved +
+            (CSB_V1_EYE_Y + y) * CSB_V1_OCC_W + CSB_V1_EYE_X;
+        memcpy(occ->wall + y * CSB_V1_EYE_W, row, CSB_V1_EYE_W);
+        for (int x = 0; x < CSB_V1_EYE_W; ++x) {
+            const uint8_t hole = occ->hole[y * CSB_V1_EYE_W + x] & 15u;
+            if (hole != 10u) { if (hole != 9u) row[x] = hole; }
+            else if (behind[x] != 9u) row[x] = CSB_V1_OCC_EMPTY;
+        }
+    }
+}
+
 /* Close the square that was being painted: it owns the pixels it wrote. Then
  * put the page aside, so that the next square (rank > 0) shows on its own. */
 static void csb_v1_viewport_occlusion_square(CSB_V1_ViewportConfig *cfg, int rank)
 {
     struct CSB_V1_ViewportOcclusion *occ = cfg->occlusion;
     if (!occ) return;
+    if (occ->open && occ->has_hole && occ->current == CSB_V1_EYE_RANK)
+        csb_v1_viewport_open_wall_hole(cfg);
     for (int y = 0; y < CSB_V1_OCC_H; ++y) {
         uint8_t *row = cfg->viewport_pixels + (size_t)y * cfg->viewport_stride;
         uint8_t *saved = occ->saved + y * CSB_V1_OCC_W;
@@ -4102,6 +4132,44 @@ static void csb_v1_viewport_occlusion_end(CSB_V1_ViewportConfig *cfg, int rank)
         for (int x = 0; x < CSB_V1_OCC_W; ++x)
             if (occ->rank[y * CSB_V1_OCC_W + x] > rank)
                 row[x] = occ->saved[y * CSB_V1_OCC_W + x];
+    }
+    if (!occ->has_hole || rank > CSB_V1_EYE_RANK) return;
+    for (int y = 0; y < CSB_V1_EYE_H; ++y)
+        for (int x = 0; x < CSB_V1_EYE_W; ++x) {
+            const int at = (CSB_V1_EYE_Y + y) * CSB_V1_OCC_W + CSB_V1_EYE_X + x;
+            const uint8_t hole = occ->hole[y * CSB_V1_EYE_W + x] & 15u;
+            uint8_t *pixel = cfg->viewport_pixels +
+                (size_t)(CSB_V1_EYE_Y + y) * cfg->viewport_stride + CSB_V1_EYE_X + x;
+            if (hole == 9u || occ->rank[at] > CSB_V1_EYE_RANK) continue;
+            /* The alcove of this wall is under the hole. */
+            if (rank == CSB_V1_EYE_RANK) *pixel = occ->saved[at];
+            /* Gold behind the wall leaves the wall in sight. */
+            else if (hole == 10u && occ->rank[at] <= rank && *pixel == 9u)
+                *pixel = occ->wall[y * CSB_V1_EYE_W + x];
+        }
+}
+
+static void csb_v1_viewport_find_wall_hole(
+    CSB_V1_ViewportConfig *cfg, int party_dir, int party_x, int party_y)
+{
+    static const int k_dx[4] = {0, 1, 0, -1}, k_dy[4] = {-1, 0, 1, 0};
+    const int x = party_x + k_dx[party_dir & 3], y = party_y + k_dy[party_dir & 3];
+    const uint8_t *pixels = NULL;
+    int width = 0, height = 0;
+    if (!cfg->occlusion || cfg->event73_count_thieves_eye <= 0 ||
+        !cfg->graphic_provider_callback) return;
+    if (x >= 0 && y >= 0 && x < cfg->dungeon_width && y < cfg->dungeon_height) {
+        const size_t at = (size_t)y * (size_t)cfg->dungeon_width + (size_t)x;
+        if (cfg->dungeon_aspect_grid ? cfg->dungeon_aspect_grid[at] != 0u
+                : !cfg->dungeon_grid || (cfg->dungeon_grid[at] >= 7u
+                    ? cfg->dungeon_grid[at] >> 5 : cfg->dungeon_grid[at]) != 0u)
+            return;
+    }
+    if (cfg->graphic_provider_callback(cfg->graphic_provider_user_data, 41,
+            &pixels, &width, &height) && pixels &&
+        width == CSB_V1_EYE_W && height == CSB_V1_EYE_H) {
+        memcpy(cfg->occlusion->hole, pixels, sizeof(cfg->occlusion->hole));
+        cfg->occlusion->has_hole = 1;
     }
 }
 
@@ -8028,6 +8096,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     vp.ceiling_pit_draw_user_data = &square_pass;
     cfg->occlusion = vp.viewport_stride >= CSB_V1_OCC_W && cfg->viewport_stride > 0
         ? calloc(1, sizeof(*cfg->occlusion)) : NULL;
+    csb_v1_viewport_find_wall_hole(cfg, party_dir, party_x, party_y);
     dm1_viewport_3d_draw_frame(&vp, party_dir, party_x, party_y);
     csb_v1_viewport_occlusion_square(cfg, 0);
     (void)csb_v1_viewport_apply_configured_custom_backgrounds(

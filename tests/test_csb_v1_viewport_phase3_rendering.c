@@ -3103,6 +3103,78 @@ static void test_native_d0c_stairs(void)
     check_int("stairs.d0c.down.right_flipped", screen[76 * 320 + 192], 6);
 }
 
+/* DUNVIEW.C F0124 C00 with Event73Count_ThievesEye: C041 over the wall ahead.
+ * Flesh (10) shows the view behind, gold (9) the wall, the rest is the rim. */
+static int test_wall_hole_graphic(void *user, int index,
+                                  const uint8_t **pixels,
+                                  int *width, int *height)
+{
+    static uint8_t backdrop[224 * 136], wall[160 * 111], hole[96 * 95];
+    (void)user;
+    if (index == -1 || index == -2) {
+        memset(backdrop, 3, sizeof(backdrop));
+        *pixels = backdrop;
+        *width = 224;
+        *height = index == -1 ? 70 : 39;
+        return 1;
+    }
+    if (index >= 86 && index <= 107) {
+        memset(wall, 12, sizeof(wall));
+        *pixels = wall;
+        *width = 160;
+        *height = 111;
+        return 1;
+    }
+    if (index != 41) return 0;
+    memset(hole, 10, sizeof(hole));
+    hole[0] = 9;
+    hole[1] = 4;
+    *pixels = hole;
+    *width = 96;
+    *height = 95;
+    return 1;
+}
+
+static void test_wall_hole_ahead(int variant)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[49], grid[49], aspects[49], screen[320 * 200];
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    dungeon.level_count = 1;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    runtime.variant_id = variant;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    raw[3 * 7 + 2] = 0;
+    grid[2 * 7 + 3] = 0;
+    aspects[2 * 7 + 3] = 0;
+    for (int eye = 0; eye < 2; ++eye) {
+        memset(screen, 0x55, sizeof(screen));
+        csb_v1_viewport_init(&cfg);
+        cfg.viewport_pixels = screen;
+        cfg.viewport_stride = 320;
+        cfg.runtime_profile = &runtime;
+        cfg.graphic_provider_callback = test_wall_hole_graphic;
+        cfg.event73_count_thieves_eye = eye;
+        csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+        cfg.dungeon_aspect_grid = aspects;
+        csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+        check_int("wall_hole.gold_shows_wall", screen[19 * 320 + 64], 12);
+        check_int("wall_hole.rim", screen[19 * 320 + 65], eye ? 4 : 12);
+        check_int("wall_hole.view_behind", screen[100 * 320 + 80], eye ? 3 : 12);
+        check_int("wall_hole.wall_beside", screen[100 * 320 + 62], 12);
+    }
+}
+
 static int test_ceiling_and_field_graphic(void *user, int index,
                                           const uint8_t **pixels,
                                           int *width, int *height)
@@ -12084,6 +12156,8 @@ int main(void)
     test_native_d2_side_wall_front_faces();
     test_native_d3_side_wall_front_faces();
     test_native_d0c_stairs();
+    test_wall_hole_ahead(CSB_V1_VARIANT_FMTOWNS_EN);
+    test_wall_hole_ahead(CSB_V1_VARIANT_AMIGA31_EN);
     test_native_d0c_ceiling_pit();
     test_native_d0c_ceiling_before_object();
     test_native_d2_ceiling_before_d1_floor_without_things();

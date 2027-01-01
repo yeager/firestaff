@@ -6737,6 +6737,42 @@ static int atari_wall_explosion_draws(M11_GameViewState *view, int map_x, int ma
     return draws[1] - draws[0];
 }
 
+/* DUNVIEW.C F0124 C00 with Event73Count_ThievesEye: C041 lies over the wall
+ * ahead, whatever ornament it has. Flesh (10) is open to the view behind and
+ * gold (9) leaves the wall. Returns 1 when the whole G0106 box is right. */
+static int atari_wall_hole_is_drawn(M11_GameViewState *view)
+{
+    CSB_V1_RuntimeProfile *runtime =
+        &((CSB_V1_BootProfile *)view->csbBootProfile)->runtime;
+    const uint8_t saved = runtime->party_state.Event73CountThievesEye;
+    const uint32_t seed = runtime->csbwin_random_seed;
+    static unsigned char wall_frame[320 * 200], frame[320 * 200];
+    const M11_AssetSlot *hole;
+    unsigned rim = 0u, wrong = 0u, open = 0u;
+    for (int eye = 0; eye < 2; ++eye) {
+        unsigned char *target = eye ? frame : wall_frame;
+        memset(target, 0, sizeof(frame));
+        runtime->party_state.Event73CountThievesEye = (uint8_t)eye;
+        runtime->csbwin_random_seed = seed;
+        M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+        M11_GameView_Draw(view, target, 320, 200);
+    }
+    runtime->party_state.Event73CountThievesEye = saved;
+    runtime->csbwin_random_seed = seed;
+    hole = M11_AssetLoader_Load(&view->assetLoader, 41u);
+    if (!hole || !hole->loaded || !hole->pixels ||
+        hole->width != 96u || hole->height != 95u) return 0;
+    for (size_t y = 0u; y < 95u; ++y)
+        for (size_t x = 0u; x < 96u; ++x) {
+            const size_t at = (33u + 19u + y) * 320u + 64u + x;
+            const uint8_t pixel = hole->pixels[y * 96u + x];
+            if (pixel == 10u) open += (frame[at] & 15u) != (wall_frame[at] & 15u);
+            else if (pixel == 9u) wrong += frame[at] != wall_frame[at];
+            else { ++rim; wrong += (frame[at] & 15u) != pixel; }
+        }
+    return rim > 0u && open > 0u && wrong == 0u;
+}
+
 /* ReDMCSB DUNGEON.C F0171/F0172: original Utility MINI map 0 has a random
  * wall at (13,18) with a front C03. Change only this loaded in-memory fixture
  * to expose F0171's random path, then verify ordinal zero erases it again. */
@@ -6745,7 +6781,7 @@ static void expect_atari_mini_random_wall_ornament(
     CSB_V1_BootProfile *profile)
 {
     enum { MAP = 0, WALL_X = 13, WALL_Y = 18, PARTY_Y = 19 };
-    int fuse_alcove = -1, fuse_plain = -1;
+    int fuse_alcove = -1, fuse_plain = -1, hole_alcove = 0, hole_plain = 0;
     unsigned char frame_with_random[320 * 200];
     unsigned char frame_without_random[320 * 200];
     unsigned char frame_sensor_zero[320 * 200];
@@ -6912,6 +6948,7 @@ static void expect_atari_mini_random_wall_ornament(
         memset(frame_with_random, 0, sizeof(frame_with_random));
         M11_GameView_Draw(view, frame_with_random, 320, 200);
         fuse_alcove = atari_wall_explosion_draws(view, WALL_X, WALL_Y);
+        hole_alcove = atari_wall_hole_is_drawn(view);
         coordinate_set = csb_atari_st_g0194[selected_ornament];
         coordinate = csb_atari_st_g0205[coordinate_set][12];
         width = (unsigned)coordinate[1] - coordinate[0] + 1u;
@@ -6961,6 +6998,7 @@ static void expect_atari_mini_random_wall_ornament(
         memset(frame_without_random, 0, sizeof(frame_without_random));
         M11_GameView_Draw(view, frame_without_random, 320, 200);
         fuse_plain = atari_wall_explosion_draws(view, WALL_X, WALL_Y);
+        hole_plain = atari_wall_hole_is_drawn(view);
         dungeon->raw_data[dungeon->level_offsets[MAP] +
             WALL_X * dungeon->level_heights[MAP] + WALL_Y] = (uint8_t)set_raw;
     }
@@ -6995,6 +7033,8 @@ static void expect_atari_mini_random_wall_ornament(
                 "Atari original MINI F0172 ordinal zero clears the random alcove");
     expect_true(seed_found && fuse_alcove == 2 && fuse_plain == 0,
                 "Atari F0115 draws the fuse explosion in an alcove, not on a plain wall");
+    expect_true(hole_alcove && hole_plain,
+                "Atari F0124 opens the Thieves' Eye hole over a plain wall and an alcove");
 }
 
 extern void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *);

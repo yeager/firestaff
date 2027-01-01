@@ -8913,6 +8913,36 @@ static int m11_csb_atari_st_draw_current_door_side(
     return ok;
 }
 
+/* DUNVIEW.C F0124 C00, G0106 {64,159,19,113}: while Thieves' Eye lasts, the
+ * view already drawn behind the wall ahead comes back over the finished wall
+ * inside C041. Flesh (10) in C041 is the hole itself, and gold (9) in the
+ * result leaves the wall, its ornament and its alcove things in sight. */
+enum { M11_CSB_EYE_X = 64, M11_CSB_EYE_Y = 19,
+       M11_CSB_EYE_W = 96, M11_CSB_EYE_H = 95 };
+
+static int m11_csb_atari_st_draw_wall_hole(
+    M11_GameViewState *state, const uint8_t *behind,
+    uint8_t *viewport, int viewport_width, int viewport_height)
+{
+    const M11_AssetSlot *hole;
+    if (!state || !behind || !viewport ||
+        viewport_width < M11_CSB_EYE_X + M11_CSB_EYE_W ||
+        viewport_height < M11_CSB_EYE_Y + M11_CSB_EYE_H ||
+        !m11_csb_install_runtime_source_graphic(state, 41u)) return 0;
+    hole = M11_AssetLoader_Load(&state->assetLoader, 41u);
+    if (!hole || !hole->loaded || !hole->pixels ||
+        hole->width != M11_CSB_EYE_W || hole->height != M11_CSB_EYE_H) return 0;
+    for (size_t y = 0u; y < M11_CSB_EYE_H; ++y)
+        for (size_t x = 0u; x < M11_CSB_EYE_W; ++x) {
+            const size_t at = (M11_CSB_EYE_Y + y) * (size_t)viewport_width +
+                              M11_CSB_EYE_X + x;
+            uint8_t pixel = hole->pixels[y * M11_CSB_EYE_W + x] & 15u;
+            if (pixel == 10u) pixel = behind[at];
+            if (pixel != 9u) viewport[at] = pixel;
+        }
+    return 1;
+}
+
 /* DUNVIEW.C:2473, F0127 C19 uses G0681/G0688 twice, with the right half flipped.
  * F0104/F0105 read a 16-byte source stride for each half. */
 static int m11_csb_atari_st_draw_current_stairs(
@@ -11618,6 +11648,10 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
             continue;
         }
+        uint8_t behind_d1c[VIEWPORT_WIDTH * VIEWPORT_HEIGHT];
+        const int wall_hole = draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F1 &&
+            profile->runtime.party_state.Event73CountThievesEye != 0u;
+        if (wall_hole) memcpy(behind_d1c, viewport, sizeof(behind_d1c));
         uint8_t before_d3c_wall[VIEWPORT_WIDTH * VIEWPORT_HEIGHT];
         int trace_d3c_wall = state->debugMovementTraceEnabled;
         if (trace_d3c_wall) memcpy(before_d3c_wall, viewport,
@@ -11767,6 +11801,9 @@ static int m11_csb_present_atari_st_runtime_viewport(
         if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                 state, dungeon, &profile->runtime, viewport,
                 source_function, 0u, entrance_micro_dungeon) < 0) return 0;
+        if (wall_hole && !m11_csb_atari_st_draw_wall_hole(
+                state, behind_d1c, viewport, VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
+            return 0;
     }
     {
         int raw = csb_v1_dungeon_f0152_get_relative_square_pc34(
