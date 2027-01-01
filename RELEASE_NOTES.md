@@ -1,9 +1,8 @@
 # Unreleased development notes
 
 - In DM1 and CSB Modern, the fountains, torches, torch holders, manacles, skulls, iron rings and levers on the walls are real 3D objects with iron, wood and stone you can see up close. They catch the torchlight and cast a soft shadow on the wall. Water runs from the fountain's mouth into its basin. They were flat pictures.
-- In DM1 and CSB Modern, the fountains, torches, torch holders, manacles, skulls, iron rings and levers on the walls are real 3D objects with iron, wood and stone you can see up close. They catch the torchlight and cast a soft shadow on the wall. They were flat pictures.
+- In CSB Modern, keyholes, locks, plates and hooks on the side walls are sharp and seen at the right angle. They were dark blobs.
 - In CSB Modern, monsters in the next room no longer make monsters or things that you see disappear in crowded places.
-- In DM1 Modern, the fountains, torches, torch holders, manacles, skulls, iron rings and levers on the walls are real 3D objects with iron, wood and stone you can see up close. They catch the torchlight and cast a soft shadow on the wall. They were flat pictures.
 - In DM1 and CSB Modern, the chest, swords, keys, coins, compass, magnifier, necklaces, cheese, boulder, ashes, rabbit's foot, Mirror of Dawn and ore on the floor are new, detailed 3D models.
 - In DM1 Modern, potions in the inventory show their runes again, a waterskin shows if it holds water, and every shield, helmet and amulet has its own look. Before, several things shared one 3D icon.
 - In DM1 Modern, weapons, rings and clothes in the inventory, in the hands and under the pointer are rounded and lit like the other things. They were flat. Four robes and shirts no longer lie sideways.

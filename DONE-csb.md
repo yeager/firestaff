@@ -25867,3 +25867,11 @@ All of this is scripted play. Nobody has played these editions by hand.
 
 Checks: `csb_v1_fmtowns_m11_game_handoff`, `csb_v1_runtime_tick_accumulator`,
 `csb_atari_movement_inventory_gate`, `csb_v1_atari_st_m12_m11_real_media_handoff`.
+
+## Sharp keyholes, plates and hooks on side walls in CSB Modern
+
+On side walls Modern drew the narrow side graphics of F0107, which turned into
+dark blobs. It now hangs the sharp front graphic there in true perspective, at
+the place it has on the wall ahead (`turn_front_ornament`). Alcoves and texts
+have their own code, and Original is unchanged. Looked at on FM Towns (18 kinds
+of ornament from the side), and a few kinds on Atari ST 2.1 and Amiga 3.1.

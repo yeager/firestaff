@@ -36,6 +36,9 @@ The light row of ReDMCSB PANEL.C F0337 still sets the brightness.
   Locks and plates on walls keep their color, and gray masks take the grain of
   the stone. The barred windows G441 and G445 are openings in the door panel,
   set with `csb_v22_gl_renderer_set_door_windows`, so the room behind shows.
+- **Locks and plates on side walls.** F0107 has a second, narrow graphic of each
+  ornament for side walls, with only a few pixels. The carved stone hangs the
+  front graphic there instead, turned with the wall (`turn_front_ornament`).
 - **Ra doors.** The rays of G257 are strokes of light with a white middle.
 - **Wood.** Doors and stair rails keep the grain of G251 with the hue of oak.
 - Creatures, items and wall fittings stand in the same warm light.

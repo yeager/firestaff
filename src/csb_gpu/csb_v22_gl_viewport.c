@@ -6084,6 +6084,33 @@ static int append_wall_fittings(CSB_V22_GLViewportState *state,
     return count;
 }
 
+/* Hang the front graphic of an ornament on a side wall, in the place that
+ * F0107 gives it on the wall straight ahead. The side graphics of F0107 are
+ * drawn for one angle and have only a few pixels. The caller has built the
+ * world of the side graphic and keeps its slot and normal. */
+static int turn_front_ornament(const CSB_V1_BootProfile *profile,
+    const CSB_V22_WideCell *cell, int global, int width, int height,
+    CSB_V22_WallOrnamentWorld *world)
+{
+    static const CSB_V22_WideCell ahead = {.depth = 1};
+    CSB_V22_WallOrnamentWorld front;
+    if (!csb_v22_wall_ornament_world_build(csb_v22_scene_layout(profile),
+            csb_v22_scene_layout_size(profile), wall_coordinate_set(profile, global),
+            &ahead, CSB_V22_WALL_ORNAMENT_FRONT, width, height, 0, &front)) return 0;
+    world->width = front.width;
+    world->height = front.height;
+    world->mirror = 0;
+    for (int v = 0; v < 4; ++v) {
+        /* Right along the wall is the normal turned a quarter. */
+        world->position[v][0] = (float)cell->lateral + 0.5f * world->normal[0];
+        world->position[v][1] = front.position[v][1];
+        world->position[v][2] = -(float)cell->depth - world->normal[0] * front.position[v][0];
+        memcpy(world->uv[v], front.uv[v], sizeof(world->uv[v]));
+        world->q[v] = 1.0f;
+    }
+    return 1;
+}
+
 /* F0171/F0172 select the ornament independently for each wall face.
  * The existing inscription resolver includes the ordered C02/C03 overrides
  * and random face permissions. F0172 T0172010 treats closed fake walls
@@ -6217,8 +6244,11 @@ static int prepare_wide_wall_decals(
             if (global == 0 && lines > 0 && lines < 4 &&
                 !csb_v1_unreadable_inscription_shift(slot, lines, 1,
                     &text_width, &text_height)) text_height = 0;
+            /* The carved stone hangs the front graphic on side walls too. */
+            const int turned = state->carved_stone && global > 3 &&
+                face != CSB_V22_WALL_ORNAMENT_FRONT;
             int graphic = 259 + 2 * global +
-                (face == CSB_V22_WALL_ORNAMENT_FRONT);
+                (face == CSB_V22_WALL_ORNAMENT_FRONT || turned);
             if (count >= CSB_V22_GL_MAX_WALL_DECALS || !graphics ||
                 !csb_v22_scene_layout(profile)) return -1;
             /* Wide lanes reuse slot 14. Only D1C has the live sensor.
@@ -6265,6 +6295,8 @@ static int prepare_wide_wall_decals(
                     csb_v22_scene_layout_size(profile), wall_coordinate_set(profile, global),
                     cell, face, width, height, text_height, &state->wall_world[count]) ||
                 state->wall_world[count].source_slot != slot ||
+                (turned && !turn_front_ornament(profile, cell, global, width, height,
+                    &state->wall_world[count])) ||
                 !csb_v22_wall_ornament_clip(&state->wall_world[count], cell, face,
                     &state->wall_clips[count])) return -1;
             if (!state->wall_clips[count].count) continue;
