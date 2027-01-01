@@ -108,7 +108,8 @@ typedef struct DM2_ModernBody {
                              ahead, negative for the mirrored model.
                              creature: negative for the mirrored model */
     float part;           /* crafted item: its size, 1 or 0 is that of its picture
-                             one square ahead */
+                             one square ahead. creature: how long it is along
+                             its way, 1 or 0 as modeled */
     float tint[3];        /* 1 keeps the colors of the model; a flask takes
                              it as the linear color of its drink */
     float phase, attack;  /* walk in radians, blow from 0 to 1 */

@@ -548,8 +548,8 @@ static const Figure s_figures[] = {
     { 1, 119, 217, 124.0f, 123.0f, 4.0f, -56.0f, {1.4f, 1.3f, 1.3f} }, /* star flower */
     { 1, 69, 218, 115.0f, 124.0f, 1.0f, 31.0f, {1.0f, 1.0f, 1.0f} },  /* toadstools */
     { 1, 70, 218, 115.0f, 124.0f, 1.0f, 31.0f, {0.50f, 0.72f, 0.66f} },
-    { 0, 4, 219, 0, 0, 0, 82.0f, {1.0f, 1.0f, 1.0f} },   /* entwined tree */
-    { 0, 20, 213, 0, 0, 0, 100.0f, {1.0f, 1.0f, 1.0f} }, /* oak */
+    { 0, 4, 219, 0, 0, 0, 112.0f, {1.0f, 1.0f, 1.0f} },   /* entwined tree */
+    { 0, 20, 213, 0, 0, 0, 135.0f, {1.0f, 1.0f, 1.0f} }, /* oak */
     { 0, 58, 134, 0, 0, 0, 0.85f, {-0.46f, -0.47f, -0.43f} } }; /* merchant in stone */
 
 /* The body for a fixture, when its files are there. */

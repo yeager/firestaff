@@ -100,12 +100,13 @@ its square is, and depth only decides what hides what.
   its picture.
 - On the battlements `wall_parapet` puts a coping and a horned mask on every
   square of the parapet, as in the wall pictures.
-- Still figures are sculpted models, files 210 to 219: the petrified miner, the
+- Still figures are sculpted models, files 210 to 221: the petrified miner, the
   gargoyle, the tomb knight, the oak, the skull, the horned mask, the plants,
   the toadstools and the entwined tree. `s_figures` in `m11_dm2_modern.c` ties
   each WALL_GFX or tree picture to its model and gives its size in pixels.
   `add_crown` puts leaves on the oak and the entwined tree. A mirrored body has
-  a negative width.
+  a negative width. `gate_stone` places the leg and the capstone of the stone
+  gates, files 220 and 221.
 - Rain is not a picture of a square, so `dm2_modern_tap_rain` records its
   strength and wind. `draw_rain` lets drops fall through the squares ahead.
 - The whirlwind (type 2) and the living fire (55) have no body. `add_spirit`

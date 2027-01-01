@@ -299,37 +299,37 @@ RIGS[156] = dict(
 )
 
 
-# Cave crawler: Tripo text-to-model. It was made with its belly in the air; here it lies on it.
-CRAWLER_TAIL = [(0, 0.55, -0.50), (0, 0.55, -0.82), (0.04, 0.62, -1.12), (0.04, 0.78, -1.38), (0.04, 1.02, -1.60), (0.04, 1.40, -1.86)]
+# Cave crawler: Tripo text-to-model, the third one.
+CRAWLER_TAIL = [(0.0, 0.82, -0.25), (0.12, 0.84, -0.55), (0.38, 0.92, -0.82), (0.66, 1.06, -1.08), (0.84, 1.28, -1.28), (0.90, 1.72, -1.55)]
 CRAWLER_LEGS = {
-    "FL": ((0.52, 0.98, 0.45), (0.70, 0.66, 0.62), (0.62, 0.46, 0.98), (0.50, 0.05, 1.18)),
-    "FR": ((-0.55, 0.98, 0.38), (-0.76, 0.66, 0.48), (-0.72, 0.46, 0.74), (-0.60, 0.05, 0.90)),
+    "FL": ((0.58, 0.72, 0.38), (0.86, 0.54, 0.60), (0.82, 0.32, 1.02), (0.80, 0.06, 1.34)),
+    "FR": ((-0.58, 0.72, 0.38), (-0.86, 0.54, 0.60), (-0.82, 0.32, 1.02), (-0.80, 0.06, 1.34)),
 }
 
 
 def crawler_joints():
     joints = [
-        ("Body", None, (0, 0.55, -0.45), (0, 0.85, 0.50), 0.60, 1, 1),
-        ("Neck", "Body", (0, 0.95, 0.50), (0, 1.30, 1.05), 0.50, 1, 1),
-        ("Head", "Neck", (0, 1.32, 1.05), (0, 1.50, 1.90), 0.45, 1, 1),
-        ("Jaw", "Neck", (0, 1.20, 1.12), (0, 0.92, 1.75), 0.45, 1, 1),
-    ] + chain("Tail", "Body", CRAWLER_TAIL, [0.45, 0.42, 0.38, 0.30, 0.26])
+        ("Body", None, (0, 0.80, -0.20), (0, 0.85, 0.40), 0.70, 1, 1),
+        ("Neck", "Body", (0, 0.85, 0.40), (0, 0.88, 0.85), 0.65, 1, 1),
+        ("Head", "Neck", (0, 0.95, 0.80), (0, 1.10, 1.55), 0.60, 1, 1),
+        ("Jaw", "Neck", (0, 0.80, 0.85), (0, 0.50, 1.55), 0.55, 1, 1),
+    ] + chain("Tail", "Body", CRAWLER_TAIL, [0.55, 0.50, 0.42, 0.34, 0.28])
     for n, (a, b, c, d) in CRAWLER_LEGS.items():
-        joints += [("Hip." + n, "Body", a, b, 0.24, 1, 1), ("Knee." + n, "Hip." + n, b, c, 0.20, 1, 1), ("Foot." + n, "Knee." + n, c, d, 0.22, 1, 1)]
+        joints += [("Hip." + n, "Body", a, b, 0.28, 1, 1), ("Knee." + n, "Hip." + n, b, c, 0.24, 1, 1), ("Foot." + n, "Knee." + n, c, d, 0.24, 1, 1)]
     return joints
 
 
 def crawler_limits():
     out = lambda p: np.abs(p[:, 0])
-    leg = lambda p: (p[:, 1] < 1.15) & (p[:, 2] > 0.12) & (p[:, 2] < 1.35) & (out(p) > np.interp(p[:, 1], [0.0, 0.1, 0.25, 0.6, 0.9, 1.15], [0.0, 0.15, 0.38, 0.47, 0.49, 0.50]))
-    mouth = lambda p: np.interp(p[:, 2], [1.0, 1.15, 1.3, 1.45, 1.7, 1.9], [1.10, 1.22, 1.31, 1.28, 1.23, 1.20])
+    leg = lambda p: (p[:, 2] > 0.12) & (p[:, 1] < 0.92) & (out(p) > np.interp(p[:, 1], [0.0, 0.2, 0.3, 0.5, 0.7, 0.85, 0.92], [0.0, 0.0, 0.42, 0.56, 0.69, 0.79, 0.84]))
+    mouth = lambda p: np.interp(p[:, 2], [0.7, 0.9, 1.1, 1.3, 1.6], [0.86, 0.85, 0.82, 0.80, 0.79])
     keep = {
-        "Body": lambda p: ~leg(p) & (p[:, 2] < 1.0) & (p[:, 2] > -1.0),
-        "Neck": lambda p: ~leg(p) & (p[:, 2] > 0.3) & (p[:, 2] < 1.3),
-        "Head": lambda p: (p[:, 2] > 0.85) & (p[:, 1] > mouth(p)),
-        "Jaw": lambda p: (p[:, 2] > 1.02) & (p[:, 1] <= mouth(p)) & (p[:, 1] > 0.7) & ~leg(p),
+        "Body": lambda p: ~leg(p) & (p[:, 2] < 0.75) & (p[:, 2] > -0.8),
+        "Neck": lambda p: ~leg(p) & (p[:, 2] > 0.2) & (p[:, 2] < 1.1),
+        "Head": lambda p: ~leg(p) & (p[:, 2] > 0.65) & (p[:, 1] > mouth(p)),
+        "Jaw": lambda p: ~leg(p) & (p[:, 2] > 0.80) & (p[:, 1] <= mouth(p)),
     }
-    keep.update({f"Tail{i}": lambda p: p[:, 2] < -0.30 for i in range(5)})
+    keep.update({f"Tail{i}": lambda p: p[:, 2] < -0.10 for i in range(5)})
     for n, s in (("FL", 1), ("FR", -1)):
         for j in ("Hip.", "Knee.", "Foot."):
             keep[j + n] = lambda p, s=s: leg(p) & (s * p[:, 0] > 0)
@@ -338,7 +338,8 @@ def crawler_limits():
 
 def crawler_pose(t, body=(0, 0, 0), neck=(0, 0, 0), head=(0, 0, 0), jaw=0.0, left=(0, 0, 0), right=(0, 0, 0), shift=(0, 0, 0), sweep=1.0):
     """left and right move the claws out, up and forward. jaw closes the mouth."""
-    pose = {"shift": {"Body": tuple(shift)}, "Body": attitude(*body), "Neck": attitude(*neck), "Head": attitude(*head), "Jaw": pitch(-float(jaw)), "legs": {}}
+    # The belly rests on the floor, lower than the sculpt holds it over the claws.
+    pose = {"shift": {"Body": (shift[0], shift[1] - 0.27, shift[2])}, "Body": attitude(*body), "Neck": attitude(*neck), "Head": attitude(*head), "Jaw": pitch(-float(jaw)), "legs": {}}
     for i in range(5):
         pose[f"Tail{i}"] = turn((0, 1, 0), 8 * sweep * wave(t - 0.12 * i)) @ pitch(3 * sweep * wave(2 * t - 0.1 * i))
     for n, s, move in (("FL", 1, left), ("FR", -1, right)):
@@ -352,10 +353,10 @@ def crawler_walk(t):
     reach = lambda b: (0, 0.14 * max(0.0, wave(2 * t + b + 0.25)), 0.17 * wave(2 * t + b))
     return crawler_pose(
         t,
-        body=(1.5 * wave(4 * t), 6 * wave(2 * t), 3 * wave(2 * t + 0.25)),
-        neck=(3 * wave(2 * t), 7 * wave(t), 0),
-        head=(4 * wave(3 * t), 5 * wave(t - 0.1), 3 * wave(2 * t)),
-        jaw=9 + 9 * wave(3 * t + 0.2),
+        body=(1.5 * wave(4 * t) - 10, 5 * wave(2 * t), 2 * wave(2 * t + 0.25)),
+        neck=(2 * wave(2 * t), 5 * wave(t), 0),
+        head=(3 * wave(3 * t), 3 * wave(t - 0.1), 0),
+        jaw=3 + 4 * wave(3 * t + 0.2),
         left=reach(0.0),
         right=reach(0.5),
     )
@@ -363,7 +364,7 @@ def crawler_walk(t):
 
 RIGS[115] = dict(
     name="Cave crawler",
-    sha256="35fe8690aaf7afaf740566e0e50672da0de61486298d3d952fc017c39c69c4d0",
+    sha256="b38517a7405f68710b292c4a5e6ad44bb9532d2054a5c6a1bfdef22c80436f31",
     joints=crawler_joints(),
     limits=crawler_limits(),
     relax=6,
@@ -371,11 +372,12 @@ RIGS[115] = dict(
     strike=lambda u: crawler_pose(
         0.1,
         **between_two(
-            dict(body=(-8, 0, 0), neck=(-14, 0, 0), head=(-14, 0, 0), jaw=-12, left=(0, 0.04, -0.05), right=(0, 0.04, -0.05), shift=(0, 0, -0.22), sweep=1.0),
-            dict(body=(4, 0, 0), neck=(6, 0, 0), head=(8, 0, 0), jaw=24, left=(0, 0.02, 0.10), right=(0, 0.02, 0.10), shift=(0, 0, 0.30), sweep=0.3),
+            dict(body=(-16, 0, 0), neck=(-10, 0, 0), head=(-8, 0, 0), jaw=-9, left=(0, 0.04, -0.05), right=(0, 0.04, -0.05), shift=(0, 0, -0.22), sweep=1.0),
+            dict(body=(-7, 0, 0), neck=(4, 0, 0), head=(4, 0, 0), jaw=9, left=(0, 0.02, 0.10), right=(0, 0.02, 0.10), shift=(0, 0, 0.30), sweep=0.3),
         )(u),
     ),
-    **tall(60),
+    grade=bright(1.25),
+    **tall(62),
 )
 
 
@@ -478,46 +480,38 @@ RIGS[100] = dict(
 )
 
 
-# Barbarian: Tripo text-to-model. The right hand and the cleaver are one stiff joint.
-BARBARIAN = {
-    "crown": (0.03, 1.8, -0.02),
-    "pelvis": (0.03, 0.92, -0.08),
-    "waist": (0.03, 1.06, -0.07),
-    "chest": (0.03, 1.25, -0.10),
-    "neck": (0.03, 1.50, -0.09),
-    "shoulder.L": (0.33, 1.40, -0.13),
-    "shoulder.R": (-0.28, 1.40, -0.13),
-    "elbow.L": (0.49, 1.12, -0.11),
-    "elbow.R": (-0.46, 1.12, -0.11),
-    "wrist.L": (0.59, 0.90, -0.04),
-    "wrist.R": (-0.55, 0.90, -0.04),
-    "palm.L": (0.60, 0.80, -0.02),
-    "palm.R": (-0.56, 0.78, 0.02),
-    "tips.L": (0.59, 0.71, 0.0),
-    "tips.R": (-0.61, 0.42, 0.28),
-    "hip.L": (0.22, 0.86, -0.08),
-    "hip.R": (-0.16, 0.86, -0.08),
-    "knee.L": (0.35, 0.50, -0.09),
-    "knee.R": (-0.30, 0.50, -0.09),
-    "ankle.L": (0.40, 0.13, -0.14),
-    "ankle.R": (-0.36, 0.13, -0.14),
-    "toe.L": (0.49, 0.04, 0.10),
-    "toe.R": (-0.44, 0.04, 0.10),
-}
+# Barbarian: Tripo text-to-model, the second one. The right hand and the cleaver are one stiff joint.
+BARBARIAN = dict(
+    crown=(0, 1.8, -0.02),
+    pelvis=(0, 0.85, -0.14),
+    waist=(0, 1.00, -0.13),
+    chest=(0, 1.25, -0.16),
+    neck=(0, 1.50, -0.14),
+    shoulder=(0.42, 1.40, -0.24),
+    elbow=(0.57, 1.00, -0.18),
+    wrist=(0.62, 0.74, -0.08),
+    palm=(0.60, 0.60, -0.02),
+    tips=(0.58, 0.48, 0.0),
+    hip=(0.20, 0.78, -0.15),
+    knee=(0.26, 0.48, -0.15),
+    ankle=(0.27, 0.14, -0.22),
+    toe=(0.33, 0.04, 0.05),
+)
 
 
 def loincloth(p):
-    return (np.abs(p[:, 0] - 0.03) < 0.17) & (p[:, 1] > 0.28) & (p[:, 1] < 0.92) & ((p[:, 2] > 0.045) | (p[:, 2] < -0.235))
+    return (p[:, 1] > 0.32) & (p[:, 1] < 0.92) & (((p[:, 2] > -0.02) & (np.abs(p[:, 0]) < 0.15)) | ((p[:, 2] < -0.33) & (np.abs(p[:, 0]) < 0.40)))
 
 
 def barbarian_limits():
-    keep = side_limits(0.03, ([0.2, 0.34, 0.6, 0.9, 1.0, 1.2, 1.4, 1.5], [5, 0.48, 0.47, 0.42, 0.37, 0.30, 0.25, 0.23]), 0.90, 0.72, 1.56,
-                       lambda p: (p[:, 0] < -0.44) & (p[:, 1] < 0.8) & (p[:, 1] > 0.34) & (p[:, 2] > -0.02))
+    keep = side_limits(0, ([0.2, 0.38, 0.41, 0.6, 0.8, 1.0, 1.15, 1.35, 1.5], [5, 5, 0.42, 0.43, 0.43, 0.39, 0.38, 0.39, 0.38]), 0.82, 0.72, 1.60,
+                       lambda p: (p[:, 0] < -0.31) & (p[:, 1] < 0.62) & (p[:, 1] > 0.22) & (p[:, 2] > -0.01))
     for n in ("Hip", "Knee", "Ankle"):
         for side in (".L", ".R"):
             keep[n + side] = lambda p, f=keep[n + side]: f(p) & ~loincloth(p)
     keep["Pelvis"] = lambda p, f=keep["Pelvis"]: f(p) | loincloth(p)
-    keep["Head"] = lambda p: (p[:, 1] > 1.36) & (np.abs(p[:, 0] - 0.03) < 0.19) & ((p[:, 2] > -0.02) | (p[:, 1] > 1.55))
+    beard = lambda p: (p[:, 1] > 1.28) & (np.abs(p[:, 0]) < 0.19) & (p[:, 2] > 0.02)
+    keep["Head"] = lambda p: beard(p) | (p[:, 1] > 1.48) & (np.abs(p[:, 0]) < 0.34) & ((p[:, 2] > -0.20) | (p[:, 1] > 1.60))
     keep["Fingers.R"] = nowhere
     return keep
 
@@ -536,7 +530,7 @@ def barbarian_walk(t):
             chest=(6 + 2 * d, -11 * s, 5 * c),
             head=(-3, 12 * wave(t) + 6 * s, 4 * wave(t + 0.2)),
             left_arm=((0.50, -0.86, 0.05 - 0.25 * s), (0.25, -0.80, 0.45 - 0.2 * s), (0.05, -0.90, 0.35)),
-            right_arm=((-0.55, -0.80, 0.10 + 0.2 * s), (-0.30, -0.35, 0.88), (-0.20, 0.45 + 0.1 * d, 0.85)),
+            right_arm=((-0.50, -0.85, 0.10 + 0.2 * s), (-0.20, -0.65, 0.70), (-0.05, -0.55 + 0.1 * d, 0.80)),
             curl=(0, 0),
             left_foot=left[0],
             right_foot=right[0],
@@ -549,26 +543,27 @@ def barbarian_walk(t):
 BARBARIAN_READY = stance(
     drop=0.05, hips=(-4, -12, 0), chest=(-8, -20, -4), head=(6, 28, 0), curl=(0, 0), splay=(0, 0),
     left_arm=((0.75, -0.45, 0.45), (0.1, 0.0, 1), (0.0, 0.0, 1)),
-    right_arm=((-0.80, 0.45, 0.0), (-0.15, 0.95, 0.20), (0.05, 0.75, -0.55)),
+    right_arm=((-0.85, 0.35, 0.10), (-0.10, 0.95, 0.20), (0.05, 0.90, 0.40)),
     left_foot=(0, 0, 0.12), right_foot=(0, 0, -0.10), toes=(0, 10),
 )
 BARBARIAN_BLOW = stance(
     drop=0.12, shift=(0, 0.13), hips=(10, 10, 0), chest=(22, 20, 4), head=(-20, -14, 0), curl=(0, 0), splay=(0, 0),
     left_arm=((0.75, -0.62, -0.25), (0.40, -0.65, 0.60), (0.1, -0.7, 0.7)),
-    right_arm=((-0.20, -0.25, 1.0), (0.10, -0.45, 1.0), (0.12, -0.55, 0.95)),
+    right_arm=((-0.20, -0.25, 1.0), (0.10, -0.45, 1.0), (0.12, -0.95, 0.35)),
     left_foot=(0, 0, 0.24), right_foot=(0, 0, -0.14), toes=(0, 22),
 )
 
 RIGS[114] = dict(
     name="Barbarian",
-    sha256="195a9268a76edc957add7db8d9ce3a65e54b8733999c10a4368bb3516317e1c4",
-    joints=biped(BARBARIAN, dict(pelvis=0.24, spine=0.25, chest=0.27, head=0.20, upper=0.14, fore=0.12, hand=0.11, thigh=0.17, shin=0.14, foot=0.13)),
+    sha256="72f0e795a3cd1eb385bed6d76cf983838f5569cf0f76ccabe13551399916e6bd",
+    joints=biped(BARBARIAN, dict(pelvis=0.32, spine=0.34, chest=0.38, head=0.28, upper=0.19, fore=0.16, hand=0.16, thigh=0.19, shin=0.16, foot=0.16)),
     limits=barbarian_limits(),
     walk=barbarian_walk,
     strike=lambda u: biped_pose(BARBARIAN, between_two(BARBARIAN_READY, BARBARIAN_BLOW)(u)),
-    stretch=(1.22, 1, 1.22),
-    grade=bright(1.2),
-    **tall(50),
+    rough=(0.55, 1.0),
+    stretch=(1.10, 1, 1.10),
+    grade=bright(1.35),
+    **tall(51),
 )
 
 
@@ -600,59 +595,58 @@ def mirrored(arm):
     return tuple((-x, y, z) for x, y, z in arm)
 
 
-# Axe warrior: Tripo text-to-model. Types 66 and 72. Hands and axes are one stiff joint.
+# Axe warrior: Tripo text-to-model, the second one. Types 66 and 72. Hands and axes are one stiff joint.
 AXES = dict(
-    crown=(0, 1.8, 0.08),
-    pelvis=(0, 0.88, 0.02),
-    waist=(0, 1.02, 0.0),
-    chest=(0, 1.22, 0.0),
-    neck=(0, 1.50, 0.02),
-    shoulder=(0.30, 1.42, 0.0),
-    elbow=(0.44, 1.21, 0.04),
-    wrist=(0.55, 1.12, 0.17),
-    palm=(0.61, 1.11, 0.24),
-    tips=(0.70, 1.50, 0.33),
-    hip=(0.16, 0.82, 0.03),
-    knee=(0.27, 0.48, 0.03),
-    ankle=(0.35, 0.13, 0.0),
-    toe=(0.40, 0.04, 0.22),
+    crown=(0, 1.8, 0.16),
+    pelvis=(0, 0.90, -0.08),
+    waist=(0, 1.02, -0.08),
+    chest=(0, 1.25, -0.10),
+    neck=(0, 1.52, 0.02),
+    shoulder=(0.40, 1.42, -0.10),
+    elbow=(0.56, 1.08, -0.08),
+    wrist=(0.60, 0.82, -0.02),
+    palm=(0.62, 0.70, 0.05),
+    tips=(0.67, 0.42, 0.20),
+    hip=(0.20, 0.82, -0.08),
+    knee=(0.29, 0.48, -0.10),
+    ankle=(0.33, 0.14, -0.12),
+    toe=(0.41, 0.05, 0.10),
 )
 
 
 def axe_limits():
-    out = lambda p: np.abs(p[:, 0])
-    axe = lambda p: (out(p) > 0.42) & (p[:, 1] > 0.80) & (((p[:, 1] > 1.21) & (out(p) > 0.55)) | (p[:, 1] < 1.03) | (out(p) > 0.565))
-    keep = side_limits(0, ([0.7, 0.8, 1.0, 1.2, 1.35, 1.5], [5, 0.40, 0.35, 0.32, 0.31, 0.31]), 0.86, 0.62, 1.62)
+    keep = side_limits(0, ([0.0, 0.27, 0.29, 0.5, 0.65, 0.8, 1.0, 1.2, 1.35, 1.5], [5, 5, 0.48, 0.48, 0.47, 0.45, 0.44, 0.42, 0.38, 0.36]), 0.86, 0.74, 1.62)
     for side in (".L", ".R"):
         for n in ("Shoulder", "Elbow"):
-            keep[n + side] = lambda p, f=keep[n + side]: f(p) & ~axe(p)
+            keep[n + side] = lambda p, f=keep[n + side]: f(p) & (p[:, 1] > 0.78)
         keep["Fingers" + side] = nowhere
     return keep
 
 
-AXE_LOW = ((0.55, -0.80, 0.15), (0.45, -0.25, 0.85), (0.30, 0.15, 0.95))
+AXE_LOW = ((0.50, -0.85, 0.10), (0.05, -0.80, 0.60), (-0.62, -0.62, 0.48))
 AXE_READY = stance(
     drop=0.06, hips=(-4, 0, 0), chest=(-12, 0, 0), head=(8, 0, 0), curl=(0, 0), splay=(0, 0),
-    left_arm=((0.75, 0.55, 0.0), (0.15, 1.0, -0.05), (0.10, 0.6, 0.8)),
-    right_arm=((-0.75, 0.55, 0.0), (-0.15, 1.0, -0.05), (-0.10, 0.6, 0.8)),
+    left_arm=((0.75, 0.55, 0.0), (0.15, 1.0, -0.05), (0.05, 0.95, 0.10)),
+    right_arm=((-0.75, 0.55, 0.0), (-0.15, 1.0, -0.05), (-0.05, 0.95, 0.10)),
     left_foot=(0, 0, 0.10), right_foot=(0, 0, -0.10), toes=(0, 10),
 )
 AXE_BLOW = stance(
     drop=0.13, shift=(0, 0.12), hips=(10, 0, 0), chest=(26, 0, 0), head=(-20, 0, 0), curl=(0, 0), splay=(0, 0),
-    left_arm=((0.40, -0.35, 0.9), (0.05, -0.35, 1.0), (0.0, -0.85, 0.5)),
-    right_arm=((-0.40, -0.35, 0.9), (-0.05, -0.35, 1.0), (0.0, -0.85, 0.5)),
+    left_arm=((0.40, -0.35, 0.9), (0.05, -0.45, 1.0), (-0.05, -0.55, 0.85)),
+    right_arm=((-0.40, -0.35, 0.9), (-0.05, -0.45, 1.0), (0.05, -0.55, 0.85)),
     left_foot=(0, 0, 0.20), right_foot=(0, 0, -0.14), toes=(0, 22),
 )
 RIGS[166] = dict(
     name="Axe warrior",
-    sha256="85c0846426d4533366435aa0ebb32d8d88981d0426ecf1068f889f17cad5c85f",
-    joints=biped(AXES, dict(pelvis=0.24, spine=0.26, chest=0.30, head=0.20, upper=0.14, fore=0.12, hand=0.16, thigh=0.17, shin=0.14, foot=0.13)),
+    sha256="59cd618a59656075ba8e5e6bbb9766c470a4a3a33e7d9314e1498a5d6dc2cb6b",
+    joints=biped(AXES, dict(pelvis=0.32, spine=0.34, chest=0.38, head=0.26, upper=0.20, fore=0.16, hand=0.20, thigh=0.20, shin=0.17, foot=0.16)),
     limits=axe_limits(),
     walk=lambda t: swagger(AXES, t, AXE_LOW, mirrored(AXE_LOW)),
     strike=lambda u: biped_pose(AXES, between_two(AXE_READY, AXE_BLOW)(u)),
-    stretch=(1.14, 1, 1.14),
-    grade=bright(1.2),
-    **tall(97),
+    rough=(0.45, 1.0),
+    stretch=(1.15, 1, 1.15),
+    grade=bright(1.5),
+    **tall(102),
 )
 
 

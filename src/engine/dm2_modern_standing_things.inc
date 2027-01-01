@@ -75,9 +75,28 @@ static void stand_box(const DM2_ModernFixture *f, float x0, float y0, float o0, 
 }
 
 /* The gates of standing stones. 61 and 62 are the legs and 63 is the beam
- * between them. Each faces along the beam. */
+ * between them. Each faces along the beam. foot is the row of the lowest point. */
+static int gate_stone(const DM2_ModernFixture *f, int file, float foot, float out, float size,
+                      float length)
+{
+    DM2_ModernBody *body = &s_dm2gl.masks[s_dm2gl.mask_count];
+    float at[3];
+    if (s_dm2gl.mask_count >= DM2_MASKS) return 0;
+    wall_at(f, 112, foot, out, at);
+    *body = (DM2_ModernBody){ .model = file, .x = at[0], .y = at[1], .z = at[2],
+        .turn = atan2f(s_standOut[0], s_standOut[1]), .size = size, .part = length,
+        .tint = { 1, 1, 1 } };
+    if (!dm2_modern_body_known(body)) return 0;
+    ++s_dm2gl.mask_count;
+    return 1;
+}
+
 static void stand_gate(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
+    /* The sculpted stones, files 220 and 221. */
+    if (gate_stone(f, 221, 38.0f, f->type == 62 ? 28.0f : 0.0f, 118, f->type == 62 ? 0.58f : 1.0f) &&
+        (f->type == 63 || gate_stone(f, 220, STAND_FLOOR + 1.0f, f->type == 62 ? 14.0f : 0.0f, 118, 1)))
+        return;
     static const Dm2Paint gray = { {1.00f, 1.02f, 1.08f}, 0 };
     if (f->type != 63) {
         const float at = f->type == 62 ? 14.0f : 0.0f;

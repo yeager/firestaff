@@ -679,45 +679,33 @@ def gargoyle(model):
     model.maps["normal"][at] = model.maps["normal"][at] * (1 - share) + share * (0.5, 0.5, 1.0)
 
 
-def unbend(model, spine):
-    """Straighten a body that was made in a curve. spine runs from tail to nose as (x, z)."""
-    spine = np.asarray(spine, float)
-    fine = np.linspace(spine[0, 1], spine[-1, 1], 400)
-    line = np.stack([gaussian_filter(np.interp(fine, spine[:, 1], spine[:, 0]), 14, mode="nearest"), fine], 1)
-    way = np.gradient(line, axis=0)
-    length = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
-    way = rows(way)
-    plan = model.p[:, [0, 2]]
-    near = cKDTree(line).query(plan)[1]
-    off = plan - line[near]
-    model.p[:, 0] = off[:, 0] * way[near, 1] - off[:, 1] * way[near, 0]
-    model.p[:, 2] = length[near] + (off * way[near]).sum(1)
-
-
-def centre(model):
-    model.p[:, 2] -= (model.p[:, 2].min() + model.p[:, 2].max()) / 2
-    model.p[:, 1] -= model.p[:, 1].min()
-
-
-def cave_crawler(model):
-    """DM2: straight, and shorter behind the arms."""
-    unbend(model, [(1.15, -2.4), (1.03, -2.0), (0.87, -1.6), (0.69, -1.2), (0.47, -0.8), (0.31, -0.4), (0.12, 0), (-0.06, 0.4), (-0.24, 0.8), (-0.36, 1.2), (-0.42, 1.6), (-0.45, 2.0), (-0.46, 2.6)])
-    z = model.p[:, 2] - model.p[:, 2].max()
-    model.p[:, 2] = np.where(z < -2.1, -2.1 + 0.52 * (z + 2.1), z)
-    centre(model)
-
-
 def tree_gorgon(model):
     """DM2: the crown was flat, so it is spread to the front and the back."""
     model.p[:, 2] *= 1 + 0.8 * ramp((model.p[:, 1] - 0.80) / 0.35)
 
 
-def twisted_tree(model):
-    """DM2: the crown was flat, so its upper boughs are turned about the trunk."""
+def spread_crown(model, low, high, most):
+    """DM2: the crown was flat, so its boughs are turned about the trunk, more the higher they start."""
     p = model.p
-    a = 1.45 * ramp((p[:, 1] - 0.95) / 0.65)
+    a = most * ramp((p[:, 1] - low) / (high - low))
     x, z = p[:, 0].copy(), p[:, 2].copy()
     p[:, 0], p[:, 2] = np.cos(a) * x + np.sin(a) * z, np.cos(a) * z - np.sin(a) * x
+
+
+def twisted_tree(model):
+    spread_crown(model, 0.55, 1.60, 1.75)
+
+
+def hollow_oak(model):
+    spread_crown(model, 0.95, 1.55, 1.45)
+
+
+def gate_leg(model):
+    """DM2: a leg of a stone gate is wider than it is high, so two stones lean against each other."""
+    p = model.p
+    p[:, 0] += 0.13 * p[:, 1]
+    first = len(model.f)
+    model.copy(np.arange(first), lambda q: q * (-1, 1, -1) + (0.80, 0, 0))
 
 
 EYES = (0.034, 1.631, 0.20)  # Dragoth's
@@ -725,7 +713,7 @@ EYE = (0.055, 0.82, 0.40)
 EDITS = {
     0: scorpion, 1: swamp_slime, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl,
     17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man,
-    109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 219: twisted_tree, 115: cave_crawler, 118: tree_gorgon,
+    109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 213: hollow_oak, 219: twisted_tree, 220: gate_leg, 118: tree_gorgon,
 }
 
 if __name__ == "__main__":

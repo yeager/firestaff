@@ -201,13 +201,15 @@ DM2 paints broad people, and `grade` lifts dark colors.
 
 Files 201 to 206 are items: one stiff joint, 7,000 triangles and maps of half
 the size (`--triangles 7000 --size 1024`). `unit` makes them one pixel wide.
-Files 210 to 219 are still figures of walls and forests, sized the same way.
+Files 210 to 221 are still figures of walls, forests and stone gates, sized the
+same way. Each leg of a gate is two copies of one sculpted stone.
 Ten skins stay on the graphics card at a time.
 
-The merchant, the Tree Gorgon and the cave crawler are second models, made to
-come closer to the posture and build in Original. A second Thorn Demon was
+The merchant, the Tree Gorgon, the axe warrior, the barbarian, the oak and the
+entwined tree are second models and the cave crawler is a third, made to come
+closer to the posture and build in Original. A second Thorn Demon was
 tried and not used, because its thorns stood in one row across the shoulders.
-Bodies that came out bent are straightened by `unbend` in
+Flat crowns are turned about the trunk by `spread_crown` in
 `edit_dm1_creature.py`.
 
 The DM2 bodies are not scored. They were compared with Original in the dungeon,

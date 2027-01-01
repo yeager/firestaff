@@ -497,44 +497,40 @@ static void lighten_leaves(int first, float light)
 }
 
 /* Leaves on the sculpted oak (file 213) and the entwined tree (219). The
- * places are the ends of the boughs in widths of the model, with a few more
- * to fill the crown of the oak. The sizes are those of s_figures. */
+ * places are the ends of the boughs in widths of the model. The sizes are those of s_figures. */
 static void add_crown(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const float oak[][3] = { {-0.47f, 0.69f, 0.11f}, {0.30f, 0.86f, 0.11f},
-        {-0.37f, 0.76f, 0.17f}, {0.38f, 0.74f, 0.08f}, {-0.50f, 0.53f, -0.20f},
-        {0.47f, 0.60f, -0.08f}, {-0.39f, 0.55f, -0.30f}, {-0.23f, 0.86f, 0.05f},
-        {0.50f, 0.49f, -0.13f}, {0.12f, 0.80f, 0.22f}, {0.02f, 0.98f, 0.0f},
-        {-0.16f, 0.90f, -0.24f}, {0.20f, 0.88f, -0.26f}, {-0.10f, 0.84f, 0.30f},
-        {0.26f, 0.72f, 0.30f},
-        {-0.76f, 0.70f, 0.14f}, {0.74f, 0.72f, 0.06f}, {-0.66f, 0.86f, -0.08f}, {0.62f, 0.90f, -0.04f},
-        {0.72f, 0.58f, -0.22f}, {-0.70f, 0.56f, -0.10f}, {0.10f, 0.74f, 0.62f}, {-0.08f, 0.76f, -0.64f} };
-    /* The outer twigs grow from these ends. */
-    static const uint8_t bough[8] = { 0, 3, 2, 1, 5, 4, 9, 11 };
-    static const float entwined[][3] = { {-0.08f, 1.05f, -0.47f}, {-0.32f, 0.80f, 0.47f},
-        {-0.25f, 0.91f, 0.43f}, {0.34f, 0.79f, -0.40f}, {-0.26f, 0.98f, -0.27f},
-        {-0.13f, 1.09f, -0.26f}, {-0.21f, 1.09f, 0.19f}, {-0.25f, 0.92f, 0.23f},
-        {-0.50f, 0.64f, -0.02f}, {0.50f, 0.63f, -0.06f}, {0.40f, 0.53f, 0.12f} };
+    static const float oak[][3] = {
+        {0.21f, 0.76f, -0.44f}, {0.50f, 0.59f, -0.20f}, {0.00f, 0.81f, 0.44f},
+        {-0.43f, 0.64f, 0.28f}, {-0.49f, 0.60f, 0.12f}, {0.14f, 0.87f, -0.35f},
+        {0.50f, 0.47f, -0.02f}, {0.36f, 0.66f, -0.24f}, {-0.29f, 0.69f, 0.30f},
+        {-0.43f, 0.48f, -0.14f}, {0.04f, 0.85f, 0.28f}, {0.22f, 0.70f, -0.29f},
+        {-0.08f, 0.70f, 0.35f}, {0.13f, 0.92f, -0.03f}, {-0.35f, 0.63f, 0.15f},
+        {0.37f, 0.58f, -0.11f}, {-0.37f, 0.57f, -0.01f}, {0.04f, 0.75f, -0.24f},
+        {0.12f, 0.78f, -0.11f}, {0.24f, 0.66f, -0.14f}, {0.01f, 0.77f, 0.16f},
+        {0.32f, 0.47f, -0.00f}, {-0.15f, 0.65f, 0.21f}, {-0.27f, 0.50f, -0.09f},
+        {0.11f, 0.72f, 0.03f}, {-0.19f, 0.59f, 0.08f} };
+    static const float entwined[][3] = {
+        {-0.04f, 0.87f, 0.48f}, {-0.15f, 1.07f, -0.14f}, {-0.20f, 0.77f, 0.46f},
+        {-0.13f, 0.86f, -0.41f}, {-0.05f, 0.95f, 0.31f}, {-0.50f, 0.58f, 0.24f},
+        {0.03f, 0.73f, -0.48f}, {0.33f, 0.56f, -0.44f}, {-0.12f, 0.94f, -0.26f},
+        {-0.06f, 0.82f, 0.36f}, {-0.15f, 0.95f, -0.08f}, {-0.06f, 0.75f, -0.37f},
+        {-0.29f, 0.68f, 0.31f}, {0.21f, 0.58f, -0.40f}, {-0.20f, 0.86f, 0.08f},
+        {-0.04f, 0.85f, 0.23f} };
     const int thin = f->type == 4, step = f->z + DM2_SCENE_EYE < 2.6f ? 0 : f->z + DM2_SCENE_EYE < 3.7f ? 1 : 2;
     const float (*ends)[3] = thin ? entwined : oak;
     const int count = thin ? (int)SDL_arraysize(entwined) : (int)SDL_arraysize(oak);
-    const float unit = (thin ? 82.0f : 100.0f) / 125.4f, c = cosf(f->out), s = sinf(f->out);
+    const float unit = (thin ? 112.0f : 135.0f) / 125.4f, c = cosf(f->out), s = sinf(f->out);
     const int mx = (int)lroundf(frame->x + f->x * frame->right[0] + f->z * frame->ahead[0]);
     const int my = (int)lroundf(frame->y + f->x * frame->right[1] + f->z * frame->ahead[1]);
-    const int leaves = (const int[2][3]){ { 330, 180, 100 }, { 60, 38, 24 } }[thin][step];
+    const int leaves = (const int[2][3]){ { 330, 180, 100 }, { 46, 30, 19 } }[thin][step];
     const float grow = (const float[3]){ 1.0f, 1.3f, 1.7f }[step];
     const int first = s_dm2gl.count;
     for (int i = 0; i < count && s_dm2gl.count <= s_dm2gl.limit; ++i) {
         const float *e = ends[i];
         const float at[3] = { f->x + unit * (e[2] * s - e[0] * c), unit * (e[1] + (thin ? 0 : 0.03f)) - DM2_SCENE_GROUND,
                               f->z + unit * (e[2] * c + e[0] * s) };
-        if (!thin && i >= count - 8) {
-            const float *b = ends[bough[i - (count - 8)]];
-            const float from[3] = { f->x + unit * (b[2] * s - b[0] * c), unit * (b[1] - 0.05f) - DM2_SCENE_GROUND,
-                                    f->z + unit * (b[2] * c + b[0] * s) };
-            add_bar(from, at, 0.016f, 0.006f, 0, &s_paintBark);
-        }
-        add_leaf_ball(frame, mx, my, i, at, (thin ? 0.085f : 0.16f) + 0.04f * hash3(mx, my, i, 106),
+        add_leaf_ball(frame, mx, my, i, at, (thin ? 0.075f : 0.16f) + 0.04f * hash3(mx, my, i, 106),
                       leaves, thin ? 1.8f * grow : grow);
     }
     lighten_leaves(first, thin ? 2.2f : 1.7f);
