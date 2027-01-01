@@ -25,6 +25,8 @@ static void clear(void)
 int main(void)
 {
     palette[17][0]=200;                          /* A red fitting. */
+    memset(palette[18],220,3);                   /* Steel. */
+    palette[19][0]=palette[19][1]=240;           /* A yellow plate. */
     memset(palette[31],255,3);
     memset(pages,255,sizeof(pages));
     for(int y=50;y<70;y++)for(int x=92;x<132;x++){
@@ -135,7 +137,7 @@ int main(void)
      * square covers columns 0 to 160 at the depth of the wall ahead. */
     memset(pages[0],255,sizeof(pages[0]));
     for(int y=0;y<88;y++)for(int x=0;x<96;x++)
-        if(x<40 || x>=56 || y<40 || y>=48)pages[0][y*224+x]=17;
+        if(x<40 || x>=56 || y<40 || y>=48)pages[0][y*224+x]=18;
     for(int x=0;x<WIDTH;x++)columns[x].page=-1;
     for(int x=0;x<160*SCALE;x++){
         columns[x].depth=1.8125f;
@@ -189,13 +191,27 @@ int main(void)
         CHECK(red>50*SCALE*SCALE && red<150*SCALE*SCALE);
 
         const Dm1ModernSideDoor closed={1.0f,1,0,0};
-        for(int y=0;y<88;y++)for(int x=0;x<96;x++)pages[0][y*224+x]=17;
+        for(int y=0;y<88;y++)for(int x=0;x<96;x++)pages[0][y*224+x]=18;
         clear();
         for(int y=0;y<HEIGHT;y++)for(int x=20*SCALE;x<141*SCALE;x++)pixel(x,y)[3]=2;
         dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&closed,
             (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f,NULL);
         const int edge=pixel(26*SCALE,90*SCALE)[0],middle=pixel(80*SCALE,90*SCALE)[0];
         CHECK(middle>100 && middle-edge<4 && edge-middle<4);
+        /* A yellow plate is gold and its red rivet bronze. */
+        for(int y=0;y<88;y++)for(int x=0;x<48;x++)
+            pages[0][y*224+x]=x>=22 && x<26 && y>=42 && y<46?17:19;
+        clear();
+        for(int y=0;y<HEIGHT;y++)for(int x=20*SCALE;x<141*SCALE;x++)pixel(x,y)[3]=2;
+        dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&closed,
+            (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f,NULL);
+        int plate=0,rivet=0;
+        for(int y=60*SCALE;y<140*SCALE;y++)for(int x=24*SCALE;x<78*SCALE;x++){
+            const uint8_t *p=pixel(x,y);
+            plate+=p[0]>100 && p[1]*100>p[0]*72 && p[1]*100<p[0]*82 && p[2]*100>p[0]*35 && p[2]*100<p[0]*48;
+            rivet+=p[0]<90 && p[1]*2>p[0];
+        }
+        CHECK(plate>45*75*SCALE*SCALE && rivet>6*SCALE*SCALE && rivet<40*SCALE*SCALE);
     }
 
     puts("side marks ok");

@@ -117,6 +117,12 @@ would add to the falloff of the torch. These doors therefore get one
 common middle tone, and fittings gain some light with distance. Floor
 plates without a color of their own become stone slabs.
 
+`dm1_modern_side_doors_draw` paints the doors of the side bands on the CPU. Its
+source pixels vote in the same way (`panel_sample`), its yellow is the same
+gold, and red rivets are bronze. When the party stands at the edge of the 32 x
+32 grid, the stone camera stands outside it. `build_vertices` then adds the two
+walls beside the camera, which hide doors, sparks and things behind them.
+
 ## Modelled wall fittings
 
 The Medusa fountain, the demon's face, the torch, its empty holder, the manacles, the skull, the

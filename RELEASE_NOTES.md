@@ -29,6 +29,9 @@
 - In DM1 Modern, things in an alcove in front of you are whole. Keys, coins and flasks were cut to pieces, and a whip was almost invisible.
 - Alcoves and altars in DM1 and CSB Modern have proper stone joints around their frames.
 - In DM1 Modern, pale patches above and below the red gems in the walls are gone.
+- On wide screens in DM1 Modern, doors in the side views are sharper, and their yellow fittings are gold as in the middle view.
+- On wide screens in DM1 Modern, doors and things no longer show through the wall beside you when you stand at the edge of a map.
+- In DM1 Modern, the small dark square at the corner of a door frame is gone.
 - On wide screens in DM1 Modern, things in alcoves in the side views are 3D models. They were blurred original pixels before.
 - On wide screens in DM1 Modern, locks, mirrors, hooks and texts on the walls in the side views are as sharp and as lit as in the middle view. They were enlarged original pixels before, and one that crossed the edge was cut in two.
 - In DM1 Modern, the Black Flame and the Materializer light the walls, floor and ceiling around them, as in CSB Modern.

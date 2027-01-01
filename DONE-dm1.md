@@ -1,3 +1,15 @@
+## Doors in the side bands, and walls at the edge of a map
+
+Doors in the side bands were blurred, with pure yellow fittings. Now their
+source pixels vote on the color of each point, as in the middle view, and yellow
+is gold. At the edge of the 32 x 32 grid the stone camera stands outside it.
+The shader painted walls there that had no depth, so a door (map 5, 20,31
+north), the sparks of a teleporter or a thing showed through them. Those walls
+are now in the scene. A single open pixel at the corner of the D1 door frame is
+filled. Looked at on PC 3.4 with software OpenGL, 79 views with side doors and
+16 from the edge of a map. `dm1_modern_side_marks` checks the gold and the
+rivets.
+
 ## Whole things in the alcove ahead
 
 A thing in an alcove ahead (F0115, C2548) was cut to the pixels of its original

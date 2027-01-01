@@ -3740,6 +3740,19 @@ static int build_vertices(const Dm1ModernScene *scene,
   if(!quad(list,V(0,x-rx,-400.0f,z-rz,-fx,0,-fz),V(0,x+rx,-400.0f,z+rz,-fx,0,-fz),
      V(0,x+rx,400.0f,z+rz,-fx,0,-fz),V(0,x-rx,400.0f,z-rz,-fx,0,-fz)))return 0;
  }
+ /* With the edge of the grid at its back, that camera stands outside. The
+  * walls beside it there are no cells, but they hide doors and things too. */
+ if(flat){
+  const int dx=(int)lroundf(fx),dz=(int)lroundf(fz);
+  const int x=(int)floorf(camera->x)-dx,z=(int)floorf(camera->z)-dz;
+  if(x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE)for(int side=-1;side<=1;side+=2){
+   /* The normal looks back at the camera. A quad runs along up x normal. */
+   const float nx=(float)(dz*side),nz=(float)(-dx*side);
+   const float mx=x+0.5f-0.5f*nx,mz=z+0.5f-0.5f*nz,ax=nz,az=-nx;
+   if(!quad(list,V(0,mx-0.5f*ax,-0.5f,mz-0.5f*az,nx,0,nz),V(0,mx+0.5f*ax,-0.5f,mz+0.5f*az,nx,0,nz),
+      V(0,mx+0.5f*ax,0.5f,mz+0.5f*az,nx,0,nz),V(0,mx-0.5f*ax,0.5f,mz-0.5f*az,nx,0,nz)))return 0;
+  }
+ }
  /* The stone camera stands behind the party. The grid edge at its back
   * must not cover the view. */
  if(scene->sourceSurfaceOwner||scene->worldBoundaryWalls)for(int edge=0;edge<DM1_MODERN_GRID_SIZE;edge++){

@@ -312,6 +312,36 @@ static int energy_panel(const uint8_t *page,const uint8_t (*palette)[3])
     return 1;
 }
 
+/* The colors around a point of a panel vote on its own color, as in the shader
+ * of the middle view. An edge between two colors stays sharp, but it does not
+ * follow the squares of the page. */
+static Sample panel_sample(const uint8_t *page,const float (*color)[3],float x,float y)
+{
+    Sample s={0};
+    float vote[32]={0},total=0.0f,sum=0.0f;
+    x-=0.5f;y-=0.5f;
+    const int ix=(int)floorf(x),iy=(int)floorf(y);
+    for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){
+        const int px=ix+i,py=iy+j;
+        const float dx=px-x,dy=py-y,d=dx*dx+dy*dy,near=1.0f-d*0.25f;
+        if(near<=0.0f)continue;
+        const float w=near*near*near;
+        total+=w;
+        if(px<0 || py<0 || px>=PAGE_W || py>=PAGE_H || page[py*PAGE_W+px]==255u)continue;
+        vote[page[py*PAGE_W+px]&31u]+=w;
+        s.cover+=w;
+    }
+    if(s.cover<=0.0f)return s;
+    for(int k=0;k<32;k++)if(vote[k]>0.0f){
+        const float share=vote[k]/s.cover,w=share*share*share;
+        sum+=w;
+        for(int c=0;c<3;c++)s.color[c]+=w*color[k][c];
+    }
+    s.cover/=total;
+    for(int c=0;c<3;c++)s.color[c]*=s.cover/sum;
+    return s;
+}
+
 void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const Dm1ModernSideDoor *doors,
     const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],
@@ -333,6 +363,12 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
             grate[i][c]=steel*p[c];
             panel[i][c]=brown?luma*wood[c]:paint*p[c];
         }
+        /* Yellow fittings are gold there, and their red rivets dark bronze. */
+        const int yellow=p[2]*2<p[0] && p[1]*10>=p[0]*7 && p[1]*10<=p[0]*13;
+        const int red=p[0]>=64u && p[1]*7<p[0] && p[2]*7<p[0];
+        static const float gold[3]={0.98f,0.76f,0.40f},bronze[3]={0.30f,0.17f,0.08f};
+        if(yellow || red)for(int c=0;c<3;c++)
+            grate[i][c]=panel[i][c]=paint*(yellow?gold[c]:bronze[c])*p[0];
     }
     if(!light_of_stone(rgba,scale,first,last,columns,WALL,1))return;
     int ready=-1,energy=0;
@@ -375,13 +411,7 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
                 if(linear)dm1_modern_side_linear(linear+at*4u,out,gain);
                 continue;
             }
-            /* Four taps soften the pixel steps of the panel. */
-            Sample s={0};
-            for(int i=0;i<4;i++){
-                const Sample tap=sample(page,tone,bright,px+(i&1?0.55f:-0.55f),py+(i&2?0.55f:-0.55f));
-                s.cover+=0.25f*tap.cover;
-                for(int c=0;c<3;c++)s.color[c]+=0.25f*tap.color[c];
-            }
+            const Sample s=panel_sample(page,tone,px,py);
             const float cover=ramp(0.25f,0.75f,s.cover);
             if(cover<=0.0f)continue;
             const float above=sample(page,tone,bright,px-0.8f,py-0.9f).cover;

@@ -6100,6 +6100,20 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
         bevel[i]=(uint8_t)(!wall?FIXTURE_FLOOR:view->world.party.mapIndex?FIXTURE_WALL:FIXTURE_MIRROR);
         taken++;
     }
+    /* The frame graphics leave out single pixels at their corners. */
+    for(int y=1;y+1<SOURCE_H;y++)for(int x=1;x+1<SOURCE_W;x++){
+        static const int step[4]={-1,1,-SOURCE_W,SOURCE_W};
+        const int i=y*SOURCE_W+x;
+        int k=0;
+        if(paint[i*4+3])continue;
+        for(;k<4;k++){
+            const int at=i+step[k];
+            if(!paint[at*4+3] || bevel[at]>=FIXTURE_WOOD)break;
+        }
+        if(k<4)continue;
+        memcpy(paint+i*4,paint+(i-1)*4,4u);
+        bevel[i]=bevel[i-1];taken++;
+    }
     progressive_amalgam(view,paint,bevel);
     /* The distant graphics are painted darker. The torch falls off by
      * itself, so give every fixture the same middle tone. */
