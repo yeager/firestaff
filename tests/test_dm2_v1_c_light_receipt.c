@@ -118,10 +118,10 @@ static void test_class2_db4plus_chain_receipt(void)
               room.ceiling_animation_frame == 0u);
 
     animation_entries[0] = (DM2_V1_GdatEntry){
-        DM2_GDAT_CATEGORY_FLOOR_GFX, 0x52u,
+        DM2_GDAT_CATEGORY_FLOOR_GFX, 0x12u,
         DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x0du, 0u, 0u, 0x8003u};
     animation_entries[1] = (DM2_V1_GdatEntry){
-        DM2_GDAT_CATEGORY_FLOOR_GFX, 0xb2u,
+        DM2_GDAT_CATEGORY_FLOOR_GFX, 0x13u,
         DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x0du, 0u, 0u, 0x8003u};
     animation_entries[2] = (DM2_V1_GdatEntry){
         DM2_GDAT_CATEGORY_FLOOR_GFX, 0x20u,
@@ -131,47 +131,47 @@ static void test_class2_db4plus_chain_receipt(void)
     loader.category_count = DM2_GDAT_CATEGORY_LIMIT + 1;
     loader.entries = animation_entries;
     loader.entry_count = 3u;
-    raw[54] = 0x92u; raw[55] = 2u; /* C02 ext usage 2, ornament 0x52. */
+    raw[54] = 0x92u; raw[55] = 0x10u; /* C02 ext usage 2, ornament 0x12. */
     if (!query_animation("class-2 DB2 ext-2 animation query succeeds",
-                         &loader, 0x52u, 7u, 0u, &expected_animation))
+                         &loader, 0x12u, 7u, 0u, &expected_animation))
         return;
     CHECK("class-2 DB2 ext-2 keeps tick-selected ornament animation",
           dm2_v1_dungeon_c_light_stone_room_receipt(
               &dungeon, &loader, 0, 0, 0, 7u, &room) &&
               room.first_record_link == (uint16_t)((4u << 10) | 1u) &&
-              room.ceiling_ornament_index == 0x52u &&
+              room.ceiling_ornament_index == 0x12u &&
               room.ceiling_animation_frame == expected_animation.frame &&
-              room.ceiling_ornament_word == (uint16_t)(0x52u |
+              room.ceiling_ornament_word == (uint16_t)(0x12u |
                   (uint16_t)((uint32_t)expected_animation.frame * 10u << 8)) &&
               room.ornament_source_hash == expected_animation.receipt_hash);
 
-    raw[55] = 0x0fu; /* ext usage 15 selects source frame one. */
+    raw[55] = 0x78u; /* ext usage 15 selects source frame one. */
     CHECK("class-2 DB2 ext-15 selects the source static frame one",
           dm2_v1_dungeon_c_light_stone_room_receipt(
               &dungeon, &loader, 0, 0, 0, 7u, &room) &&
-              room.ceiling_ornament_index == 0xf2u &&
+              room.ceiling_ornament_index == 0x12u &&
               room.ceiling_animation_frame == 1u &&
-              room.ceiling_ornament_word == 0x0af2u);
+              room.ceiling_ornament_word == 0x0a12u);
 
-    raw[55] = 0x11u; /* ext usage 17 selects tile bit 0x08 as the frame. */
+    raw[55] = 0x88u; /* ext usage 17 selects tile bit 0x08 as the frame. */
     CHECK("class-2 DB2 ext-17 follows the source tile-state frame bit",
           dm2_v1_dungeon_c_light_stone_room_receipt(
               &dungeon, &loader, 0, 0, 0, 7u, &room) &&
-              room.ceiling_ornament_index == 0x32u &&
+              room.ceiling_ornament_index == 0x12u &&
               room.ceiling_animation_frame == 1u &&
-              room.ceiling_ornament_word == 0x0a32u);
+              room.ceiling_ornament_word == 0x0a12u);
 
-    raw[54] = 0x92u; raw[55] = 5u; /* ext usage 5, low flag clear. */
+    raw[54] = 0x92u; raw[55] = 0x28u; /* ext usage 5, low flag clear. */
     CHECK("class-2 DB2 ext-5 static branch keeps frame zero",
           dm2_v1_dungeon_c_light_stone_room_receipt(
               &dungeon, &loader, 0, 0, 0, 7u, &room) &&
-              room.ceiling_ornament_index == 0xb2u &&
+              room.ceiling_ornament_index == 0x12u &&
               room.ceiling_animation_frame == 0u &&
-              room.ceiling_ornament_word == 0x00b2u);
+              room.ceiling_ornament_word == 0x0012u);
 
     raw[54] = 0x93u; /* Same ext usage, low flag admits animation. */
     if (!query_animation("class-2 DB2 ext-5 animation query succeeds",
-                         &loader, 0xb2u, 7u, 0u, &expected_animation))
+                         &loader, 0x12u, 7u, 0u, &expected_animation))
         return;
     CHECK("class-2 DB2 ext-5 flag selects the animated source frame",
           dm2_v1_dungeon_c_light_stone_room_receipt(
@@ -179,7 +179,7 @@ static void test_class2_db4plus_chain_receipt(void)
               room.ceiling_animation_frame == expected_animation.frame &&
               room.ornament_source_hash == expected_animation.receipt_hash);
 
-    raw[55] = 3u; /* Source no-op ext usage leaves the summary ornament empty. */
+    raw[55] = 0x18u; /* Source no-op ext usage leaves the summary ornament empty. */
     CHECK("class-2 DB2 no-op ext usage preserves the root without ornament",
           dm2_v1_dungeon_c_light_stone_room_receipt(
               &dungeon, &loader, 0, 0, 0, 7u, &room) &&

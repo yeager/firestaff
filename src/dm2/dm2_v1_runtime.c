@@ -4244,7 +4244,10 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
               (((unsigned)raw >> 3) & 1u) == ((unsigned)dir & 1u)) &&
             !own_door_as_floor &&
             dm2_runtime_is_door_at(dd, rt->dungeon_level, map_x, map_y, raw)) {
-            DM2_ViewSquare *door = &viewport->squares[visible_cells[i].square];
+            DM2_ViewSquare *door = visible_cells[i].square < DM2_SQ_COUNT
+                ? &viewport->squares[visible_cells[i].square]
+                : &viewport->outer_wall_ornament_squares[
+                    visible_cells[i].square - DM2_SQ_COUNT];
             {
                 uint16_t head = DM2_THING_END_MARKER;
                 const DM2_V1_SksaveMapOwner *saved = NULL;
@@ -8308,7 +8311,7 @@ static uint32_t dm2_runtime_static_object_visibility_mask_5x5(
  * 0x30, v4 skdungn.cpp:829).  m_43102 then leaves the square's items out of
  * the 5x5 visibility mask, so the goods for sale behind the counter are
  * neither drawn nor clickable.  Door squares keep theirs. */
-static int dm2_runtime_floor_items_hidden_by_shop(
+static int dm2_runtime_floor_items_hidden(
     const DM2_V1_DungeonData *dungeon, int map, int x, int y)
 {
     const int tile_class = dm2_v1_dungeon_get_square_type(dungeon, map, x, y);
@@ -8319,11 +8322,17 @@ static int dm2_runtime_floor_items_hidden_by_shop(
          thing >= 0 && thing != 0xfffe && guard < 256; ++guard,
          thing = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)thing)) {
         const uint8_t *record;
-        if (((thing >> 10) & 15) != 3) continue;
+        const int type = (thing >> 10) & 15;
+        unsigned word;
+        if (type != 2 && type != 3) continue;
         record = dm2_v1_dungeon_get_thing_record(
             dungeon, (uint16_t)thing, NULL, NULL, NULL);
-        if (record && (dm2_v1_dungeon_read_record_u16(dungeon, record + 2) &
-                       0x7fu) == 0x30u) return 1;
+        if (!record) continue;
+        word = dm2_v1_dungeon_read_record_u16(dungeon, record + 2);
+        if (type == 3 ? (word & 0x7fu) == 0x30u
+                      /* A text of extended use 0x14 does the same
+                       * (c_gui_vp.cpp:2963-3041). */
+                      : (word & 6u) == 2u && (word >> 11) == 0x14u) return 1;
     }
     return 0;
 }
@@ -8409,7 +8418,7 @@ static void dm2_runtime_populate_g1_static_object_materials(
                 if (pass == 2) break;
                 continue;
             }
-            if (dm2_runtime_floor_items_hidden_by_shop(dungeon,
+            if (dm2_runtime_floor_items_hidden(dungeon,
                     rt->dungeon_level, x, y)) {
                 if (pass == 2) break;
                 continue;

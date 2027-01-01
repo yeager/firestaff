@@ -7143,7 +7143,7 @@ static int dm2_v1_c_light_stone_room_receipt(
                     if (size < 4) return 0;
                     word2 = dm2_v1_c_light_owner_word(d, pools, record + 2);
                     if ((word2 & 0x0006u) == 0x0002u) {
-                        unsigned ext_usage = (word2 >> 8) & 0x1fu;
+                        unsigned ext_usage = (word2 >> 11) & 0x1fu;
                         uint8_t ornament = (uint8_t)(word2 >> 3);
                         uint16_t frame = 0u;
                         uint32_t animation_hash = 0u;
@@ -8176,7 +8176,7 @@ static int dm2_v1_c_light_class1_text_decoration_receipt(
         if (!record || type != 2 || size < 4) return 0;
         word = dm2_v1_c_light_owner_word(d, pools, record + 2);
         if ((word & 6u) == 2u) {
-            unsigned ext_usage = (word >> 8) & 0x1fu;
+            unsigned ext_usage = (word >> 11) & 0x1fu;
             /* SKProject skguivwp.cpp::DM2_SUMMARIZE_STONE_ROOM: DB2
              * ext usage 10 replaces the map-GDAT ornament with the text's
              * ornament, using frame zero. Other ext usages can alter the

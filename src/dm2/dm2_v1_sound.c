@@ -1377,6 +1377,10 @@ void dm2_v1_sound_bind_playback_backend(
     if (g_dm2_sound_backend && g_dm2_sound_backend != backend &&
         g_dm2_sound_backend->close) {
         g_dm2_sound_backend->close(g_dm2_sound_backend->ctx);
+    } else if (g_dm2_sound_backend && g_dm2_sound_backend->stop_all) {
+        /* The audio thread may still be playing these samples, as when a
+         * game is loaded while a sound is heard. */
+        g_dm2_sound_backend->stop_all(g_dm2_sound_backend->ctx);
     }
     for (i = 0; i < DM2_V1_SOUND_VOICE_MAX; ++i) {
         free(g_dm2_sound_voices[i].pcm);

@@ -76,6 +76,11 @@ as in the original (`c_events.cpp:734-945`).
 - List 25 (findings 185-186): no enchantment lifts luck in a blow
   (`c_hero.cpp:81-98`), and enchantment timers are removed in the order of their
   slots (`c_hero.cpp:767-800`).
+- List 25 (findings 187-188): a text of extended use 0x14 hides what lies on its
+  floor (`c_gui_vp.cpp:2963-3041`), and the extended use is read from bits 11-15
+  (`c_gui_vp.cpp:2963-2975`).
+- Loading a game while a sound was heard could crash: the voices' samples were
+  freed while the audio thread still read them (found with AddressSanitizer).
 
 ## Shops, food and the choice after a defeat (2027-01)
 

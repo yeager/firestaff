@@ -6610,7 +6610,7 @@ static int dos_squad_backdrop_matches_source(
             loader, DM2_GDAT_CATEGORY_GRAPHICSSET, style, 0xf5,
             &summary) || !summary.accepted || summary.colors != 16u ||
         !dm2_v1_boot_query_expanded_rect_receipt(profile, 47u, &rect) ||
-        !rect.valid || rect.rect.x != 506 || rect.rect.y != 124 ||
+        !rect.valid || rect.rect.x != 253 || rect.rect.y != 62 ||
         rect.rect.w != 43 || rect.rect.h != 43) return 0;
     pixels = dm2_v1_asset_load_image_field(loader,
         DM2_GDAT_CATEGORY_GRAPHICSSET, style, 0xf5,
