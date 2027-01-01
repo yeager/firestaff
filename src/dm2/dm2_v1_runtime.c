@@ -14236,6 +14236,9 @@ static int dm2_runtime_move_record_between_tiles(
     int source_map, int source_x, int source_y,
     int destination_map, int destination_x, int destination_y,
     int16_t missile, int16_t destination_missile);
+static int dm2_runtime_missile_reorient_on_tile(
+    DM2_V1_RecordPoolSet *pools, DM2_V1_DungeonData *dungeon,
+    int map, int x, int y, int16_t missile, int16_t reoriented);
 
 /* SOMETHING_TELEPORT_OR_PITS (SKWINSPX v4 skcore.cpp:11985-12004): every
  * living champion that drops through a pit takes min(max HP / 4, 17) plus
@@ -14414,7 +14417,8 @@ static int dm2_runtime_record_tile_destination(
                 destination_y >= dungeon->level_heights[destination_map])
                 return 0;
             /* skcore.cpp:11924: an absolute turn leaves loose items alone. */
-            if ((w2 & 0x1000u) == 0u || type == 4 || type == 14)
+            if (!g_dm2_destination_unturned &&
+                ((w2 & 0x1000u) == 0u || type == 4 || type == 14))
                 *out_direction = (((w2 >> 10) & 3) +
                     ((w2 & 0x1000u) != 0u ? 0 : *out_direction)) & 3;
             if ((w2 & 0x8000u) != 0u) *out_sound = 1;
@@ -14527,10 +14531,19 @@ static void dm2_runtime_item_tile_opened(
         return;
     moved = (int16_t)(((uint16_t)item & 0x3fffu) |
                       ((uint16_t)direction << 14));
-    if (!dm2_runtime_move_record_between_tiles(
-            &rt->record_pools, dungeon, from_map, from_x, from_y, map, x, y,
-            item, moved) || (type != 14 && type != 15))
+    if (map == from_map && x == from_x && y == from_y) {
+        /* A teleporter that leads to its own tile: the thing stays, and goes
+         * to the end of the list when it was turned (c_moverec.cpp:545-628). */
+        if ((moved == item && type != 14) ||
+            !dm2_runtime_missile_reorient_on_tile(
+                &rt->record_pools, dungeon, map, x, y, item, moved))
+            return;
+    } else if (!dm2_runtime_move_record_between_tiles(
+                   &rt->record_pools, dungeon, from_map, from_x, from_y, map,
+                   x, y, item, moved)) {
         return;
+    }
+    if (type != 14 && type != 15) return;
     /* skcore.cpp:14780-14835: a missile or cloud carries its position in its
      * own timer, so that has to follow the record. */
     for (size_t i = 0; i < rt->timer_queue.count; ++i) {
@@ -17288,7 +17301,7 @@ static int dm2_runtime_missile_cloud(
 static int dm2_runtime_missile_finish(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map, int x,
     int y, int16_t missile, int cell, int land_x, int land_y, int land_cell,
-    int16_t owner, int explode)
+    int16_t owner, int explode, int flight)
 {
     uint8_t *record = dm2_v1_record_pool_address_mut(&rt->record_pools,
                                                      missile);
@@ -17342,8 +17355,18 @@ static int dm2_runtime_missile_finish(
         dm2_runtime_pools_to_image(rt, dungeon);
     } else {
         DM2_V1_MoveRecordToReceipt move;
+        const DM2_AIDefinition *ai = NULL;
+        const uint8_t *standing = dm2_v1_record_pool_address(
+            &rt->record_pools, dm2_v1_get_creature_at(
+                &rt->record_pools, dungeon, map, land_x, land_y));
+        /* A table or chest that stands there takes the thing, some of them at
+         * the side it came flying to (c_record.cpp:1451-1484). */
+        if (standing && (ai = dm2_v1_creature_ai_spec(standing[4])) != NULL &&
+            (ai->w0AIFlags & DM2_AIFLAG_STATIC) != 0u &&
+            (ai->w30 & 0xfu) == 1u)
+            land_cell = flight;
         memset(&move, 0, sizeof(move));
-        if (!dm2_v1_move_record_to(
+        if (!dm2_v1_move_record_into_holder(
                 &rt->record_pools, dungeon, &rt->timer_queue,
                 (int16_t)((object & 0x3fffu) |
                           ((uint16_t)(land_cell & 3) << 14)),
@@ -17356,10 +17379,12 @@ static int dm2_runtime_missile_finish(
             0) {
             dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, land_x,
                                                  land_y);
+            g_dm2_destination_unturned = 1;
             dm2_runtime_item_tile_opened(
                 rt, dungeon,
                 (int16_t)((object & 0x3fffu) | ((uint16_t)(land_cell & 3) << 14)),
                 map, land_x, land_y);
+            g_dm2_destination_unturned = 0;
         }
     }
     record = dm2_v1_record_pool_address_mut(&rt->record_pools, missile);
@@ -18078,7 +18103,7 @@ static int dm2_runtime_step_missile_timer(
         }
         if (!dm2_runtime_missile_finish(
                 rt, dungeon, map, x, y, missile, record_direction, land_x,
-                land_y, land_cell, owner, !kept))
+                land_y, land_cell, owner, !kept, move_dir))
             goto missile_rollback;
         if (object == 0xff89u || object == 0xff8au)
             dm2_runtime_missile_shove(
@@ -18095,7 +18120,7 @@ static int dm2_runtime_step_missile_timer(
         if (!dm2_runtime_missile_finish(rt, dungeon, map, x, y, missile,
                                         record_direction, x, y,
                                         record_direction,
-                                        DM2_V1_RECORD_HANDLE_NULL, 0))
+                                        DM2_V1_RECORD_HANDLE_NULL, 0, move_dir))
             goto missile_rollback;
     } else {
         {
@@ -29004,7 +29029,7 @@ static int dm2_runtime_missile_strikes_party(DM2_V1_RuntimeState *rt, int map,
                     ((uint16_t)rt->timer_queue.timers[i].value_b >> 10) & 3) &&
                 dm2_runtime_missile_finish(
                     rt, dungeon, map, x, y, at, who[cell] - 1, x, y, cell,
-                    DM2_V1_RECORD_HANDLE_NULL, 1)) {
+                    DM2_V1_RECORD_HANDLE_NULL, 1, flight)) {
                 (void)dm2_v1_source_timer_cancel_source_index(
                     &rt->timer_queue, slot);
                 /* c_move.cpp:1955-1968: a push or pull spell shoves the party

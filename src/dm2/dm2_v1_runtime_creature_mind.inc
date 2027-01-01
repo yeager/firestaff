@@ -4159,6 +4159,9 @@ static void dm2_runtime_note_creature_move(
 static int dm2_runtime_mind_minion(DM2_V1_RuntimeState *rt, uint8_t type,
                                    int power, int direction, int x, int y,
                                    int map, int facing);
+/* A thing that falls out of the air where its missile ends comes from no tile
+ * (x = -2): teleporters do not turn it (c_move.cpp:2646, c_record.cpp:1513). */
+static int g_dm2_destination_unturned;
 static int g_dm2_destination_falls; /* pits passed by the last resolution */
 
 /* Rollbacks may replace the pools, so the record is looked up again. */

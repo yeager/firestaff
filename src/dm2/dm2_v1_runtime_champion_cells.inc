@@ -119,6 +119,9 @@ int dm2_v1_runtime_pending_champion(void)
         ? rt->source_next_champion_number - 1 : -1;
 }
 
+static void dm2_runtime_command_noise(DM2_V1_RuntimeState *rt, int at_creature,
+    int cls1, int cls2, int sound, int x, int y, int delay, int volume);
+
 int dm2_v1_runtime_finish_champion(int revive)
 {
     static const int dx[4] = { 0, 1, 0, -1 }, dy[4] = { -1, 0, 1, 0 };
@@ -152,6 +155,10 @@ int dm2_v1_runtime_finish_champion(int revive)
         rt->light_check_pending = 1;
         return 1;
     }
+    /* DM2_DRAW_CRYOCELL_LEVER(1), SKULLWIN c_gui_draw.cpp:414-437, called
+     * from c_events.cpp:2027: the lever of the cell is heard. */
+    dm2_runtime_command_noise(rt, 1, 9, 0x5b, 0xfb, game->party_x,
+                              game->party_y, 0, 0xff);
     if (held != 0u && held != 0xffffu)
         (void)dm2_runtime_give_item_to_hero(rt, index, held);
     rt->source_next_champion_number = 0;

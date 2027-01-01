@@ -37,12 +37,17 @@ static void dm2_runtime_recycle_take(DM2_V1_RuntimeState *rt,
             dm2_v1_record_pool_address(&rt->record_pools, handle);
         const uint16_t timer = dm2_runtime_record_rd16(rt, missile + 6);
         const int cell = ((uint16_t)handle >> 14) & 3;
+        int flight = cell;
+        for (size_t i = 0; i < rt->timer_queue.count; ++i)
+            if (rt->timer_queue.source_indices[i] == timer)
+                flight = ((uint16_t)rt->timer_queue.timers[i].value_b >> 10) &
+                    3;
         if (timer != 0xffffu)
             (void)dm2_v1_source_timer_cancel_source_index(&rt->timer_queue,
                                                           timer);
         (void)dm2_runtime_missile_finish(
             rt, dungeon, at->map, at->x, at->y, handle, cell, at->x, at->y,
-            cell, DM2_V1_RECORD_HANDLE_NULL, 0);
+            cell, DM2_V1_RECORD_HANDLE_NULL, 0, flight);
     } else if (!DM2_V1_RECORD_HANDLE_IS_NONE(at->owner)) {
         const int first = DM2_V1_RECORD_HANDLE_IS_NONE(at->previous);
         const int16_t from = first ? at->owner : at->previous;

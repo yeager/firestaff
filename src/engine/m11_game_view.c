@@ -59315,6 +59315,7 @@ static M11_GameInputResult m11_dm2_end_screen_input(M11_GameViewState *state,
 /* A nested source callback can reject after public ingress. Preserve its
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 static M11_GameInputResult m11_handle_input(M11_GameViewState* state, M12_MenuInput input);
+#include "dm2_pressed_controls.inc"
 
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
@@ -59323,6 +59324,7 @@ M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuI
     const int dm2 = state && state->dm2BootProfile &&
         dm2_v1_runtime_begin_player_turn();
     const M11_GameInputResult result = m11_handle_input(state, input);
+    if (dm2 && result == M11_GAME_INPUT_REDRAW) m11_dm2_press_key(state, input);
     if (dm2) dm2_v1_runtime_end_player_turn();
     return result;
 }
@@ -64438,7 +64440,13 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, i
      * with the tick to come (startend.cpp, DM2_GAME_LOOP). */
     const int dm2 = state && state->dm2BootProfile &&
         dm2_v1_runtime_begin_player_turn();
+    DM2_V1_DungeonInputReceipt pressed;
+    int runes = 0;
+    const int on_button = dm2 && m11_dm2_press_find(state, x, y, buttonMask, &pressed, &runes);
     const M11_GameInputResult result = m11_handle_pointer_button(state, x, y, buttonMask);
+    if (on_button && result == M11_GAME_INPUT_REDRAW)
+        m11_dm2_press_record(pressed.event_index, pressed.source_x, pressed.source_y,
+                             pressed.source_w, pressed.source_h, runes);
     if (dm2) dm2_v1_runtime_end_player_turn();
     return result;
 }

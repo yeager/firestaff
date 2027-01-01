@@ -5486,8 +5486,23 @@ static int m11_present_dm2_modern_page(const M11_GameViewState *view,
     return result==M11_RENDER_OK;
 }
 
+static int m11_present_game_frame_now(const M11_GameViewState* gameView,
+                                      const unsigned char** outPresentedFrame);
+
+/* A button of Dungeon Master II looks pressed in the presented picture only;
+ * the frame itself is put back afterwards. */
 static int m11_present_game_frame(const M11_GameViewState* gameView,
                                   const unsigned char** outPresentedFrame) {
+    unsigned char* frame = M11_Render_GetFramebuffer();
+    const int pressed = M11_GameView_ShowDm2PressedControl(
+        gameView, frame, (uint64_t)SDL_GetTicks());
+    const int result = m11_present_game_frame_now(gameView, outPresentedFrame);
+    if (pressed) M11_GameView_HideDm2PressedControl(frame);
+    return result;
+}
+
+static int m11_present_game_frame_now(const M11_GameViewState* gameView,
+                                      const unsigned char** outPresentedFrame) {
     static unsigned char dm2_mac_movie_rgba[M11_FB_WIDTH * M11_FB_HEIGHT * 4];
     const uint8_t *csb_fmtowns_japanese_frame = NULL;
     int csb_fmtowns_japanese_width = 0;
@@ -23206,6 +23221,9 @@ native_end_return_to_menu:
             /* A view from the background thread is ready to be shown. */
             if (M11_NeuralView_TakeFinished() && !gameFrameNeedsPresent &&
                 (m11_dm1_neural_view_active(&gameView) || m11_csb_neural_view_active(&gameView)))
+                (void)m11_present_game_frame(&gameView, NULL);
+            if (!gameFrameNeedsPresent &&
+                M11_GameView_Dm2PressedControlDone((uint64_t)SDL_GetTicks()))
                 (void)m11_present_game_frame(&gameView, NULL);
             /* A step of the party glides, as smoothly as the screen can. */
             const int gliding = gameView.sourceKind == M11_GAME_SOURCE_DM2_BOOT &&

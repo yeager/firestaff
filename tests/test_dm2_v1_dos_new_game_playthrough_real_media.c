@@ -274,6 +274,52 @@ static void magic_map(void)
     press(M12_MENU_INPUT_INVENTORY_TOGGLE);
 }
 
+/* A clicked button looks pressed for 4 or 6 sixtieths of a second and nothing
+ * else on the screen changes (SKULLWIN c_input.cpp:26-36, table1d3efd). */
+static void pressed_button(int x, int y, int left, int top, int right, int bottom,
+                           int lasts)
+{
+    static unsigned char before[sizeof(frame)], after[sizeof(frame)];
+    int changed = 0, outside = 0;
+    draw();
+    /* what an earlier click left */
+    (void)M11_GameView_ShowDm2PressedControl(&view, frame, 500);
+    M11_GameView_HideDm2PressedControl(frame);
+    EXPECT(!M11_GameView_ShowDm2PressedControl(&view, frame, 1000));
+    memcpy(before, frame, sizeof(frame));
+    click(x, y);
+    draw();
+    memcpy(after, frame, sizeof(frame));
+    EXPECT(M11_GameView_ShowDm2PressedControl(&view, frame, 2000));
+    for (int i = 0; i < (int)sizeof(frame); ++i) {
+        const int px = i % M11_FB_WIDTH, py = i / M11_FB_WIDTH;
+        if (px >= left && px < right && py >= top && py < bottom)
+            changed += frame[i] != before[i];
+        else if (px >= 224 && py >= 40)
+            outside += frame[i] != before[i];
+    }
+    EXPECT(changed > 10);
+    EXPECT(outside == 0);
+    M11_GameView_HideDm2PressedControl(frame);
+    EXPECT(!memcmp(after, frame, sizeof(frame)));
+    EXPECT(!M11_GameView_Dm2PressedControlDone(2000 + (uint64_t)lasts));
+    EXPECT(M11_GameView_Dm2PressedControlDone(2002 + (uint64_t)lasts));
+    EXPECT(!M11_GameView_ShowDm2PressedControl(&view, frame, 2002 + (uint64_t)lasts));
+    EXPECT(!memcmp(after, frame, sizeof(frame)));
+}
+
+static void pressed_buttons(void)
+{
+    pressed_button(243, 140, 228, 128, 260, 152, 66);   /* turn left */
+    pressed_button(307, 140, 290, 128, 320, 152, 66);   /* turn right */
+    pressed_button(229, 40, 224, 40, 276, 64, 99);      /* a hand */
+    pressed_button(311, 44, 300, 40, 320, 52, 99);      /* its close box */
+    ticks(1);
+    pressed_button(238, 73, 224, 60, 262, 84, 99);      /* the spell bubble */
+    pressed_button(252, 81, 244, 72, 262, 92, 99);      /* the second rune */
+    while (view.spellPanelOpen) click(311, 44);
+}
+
 /* PERFORM_MOVE (SKULLWIN c_move.cpp:264-300) waits half the walk delay before
  * the party leaves its square, and a step that comes too early is kept
  * (c_input.cpp:908). An unladen party walks one square every other tick. */
@@ -347,6 +393,7 @@ static void play(void)
     }
 
     magic_map();
+    pressed_buttons();
 
     /* The key opens the lock, the button behind it the door. */
     EXPECT(walk(3, 5));
@@ -434,6 +481,59 @@ static void cross_gate(void)
     press(M12_MENU_INPUT_STRAFE_RIGHT);
     pose(&map, &x, &y, &dir);
     EXPECT(map == 14 && x == 25 && y == 1 && dir == WEST);
+}
+
+/* The lever that takes a champion out of a cell goes down for a moment
+ * (SKULLWIN/c_gui_draw.cpp:414). The party is put in front of the cell. */
+static void cell_lever(void)
+{
+    const int champions = dm2_v1_runtime_get_champion_count();
+    if (champions >= 4) return;
+    dm2_v1_runtime_set_position(0, 4, 3, NORTH);
+    ticks(8);
+    if (held() >= 0) click(40, 160);   /* a full hand opens no cell */
+    EXPECT(held() < 0);
+    click(111, 78);
+    EXPECT(dm2_v1_runtime_get_champion_count() == champions + 1);
+    EXPECT(view.inventoryPanelActive);
+    if (failed) return;
+    ticks(3);
+    pressed_button(175, 125, 110, 90, 224, 176, 99);
+    EXPECT(!view.inventoryPanelActive);
+}
+
+static int things_at(int map, int x, int y)
+{
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_RecordPoolSet *pools;
+    const DM2_V1_AssetLoader *loader;
+    int count = 0;
+    int16_t at;
+    if (!dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools,
+                                                      &loader)) return -1;
+    at = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    while (!DM2_V1_RECORD_HANDLE_IS_NONE(at) && count < 64) {
+        ++count;
+        if (!dm2_v1_record_pool_next_link(pools, at, &at)) break;
+    }
+    return count;
+}
+
+/* The teleporter on map 8 at (8,19) leads to its own square in every edition.
+ * A weapon thrown there lies there afterwards (c_moverec.cpp:545-628). */
+static void throw_on_own_teleporter(void)
+{
+    int before;
+    while (view.spellPanelOpen) click(311, 44);
+    if (held() < 0) click(13, 23);
+    EXPECT(held() >= 0);
+    dm2_v1_runtime_set_position(8, 8, 20, NORTH);
+    before = things_at(8, 8, 19);
+    EXPECT(before > 0);
+    click(111, 60);
+    EXPECT(held() < 0);
+    ticks(12);
+    EXPECT(things_at(8, 8, 19) == before + 1);
 }
 
 /* A game saved on any level has to load again on that level. The party is put
@@ -535,6 +635,8 @@ int main(void)
     ticks(4);
     play();
     if (!failed) cross_gate();
+    if (!failed) cell_lever();
+    if (!failed) throw_on_own_teleporter();
     if (!failed) save_and_load_every_level(spec, archive);
     M11_GameView_Shutdown(&view);
     if (!failed)

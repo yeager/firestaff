@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In Dungeon Master II, arrows, runes, hands, actions and other buttons look pressed for a moment when you click them, as in the original.
+- In Dungeon Master II, a thing you throw onto certain teleporters no longer disappears for good, and the lever of a champion's cell moves and makes its sound.
 - In DM1 and CSB Modern, weapons, clothes, food and other things on the floor show their real surface: grain in wood, folds in leather, clean edges between metal and gold. They were soft and blurred up close.
 - The downloads now include the 3D bodies of Dungeon Master II's monsters and statues for Modern mode. They were left out.
 - Icons in Dungeon Master II show how full a waterskin and how charged a weapon is, small things on the floor are easier to pick up, and explosions light up the room.

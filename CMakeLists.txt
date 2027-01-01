@@ -71760,6 +71760,8 @@ set_tests_properties(test_dm2_v1_dos_new_game_playthrough_real_media PROPERTIES
 # The same clicks and steps in the other editions. They share the interface
 # rectangles, the first maps and the village.
 foreach(_dm2_edition IN ITEMS
+        "french|Dungeon-Master-II-Skullkeep_DOS_FR.zip"
+        "jewelcase|Dungeon-Master-II-Skullkeep_German-JewelCase.zip"
         "mac|mac-en"
         "amiga|Dungeon-Master-II-Skullkeep_Amiga_EN.zip"
         "fmtowns|Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip")

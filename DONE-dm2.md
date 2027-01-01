@@ -1,3 +1,50 @@
+## The French and German editions (2027-01)
+
+- The French and the German Jewel Case editions carry the same DUNGEON.DAT as
+  the English PC edition, byte for byte. Their GRAPHICS.DAT differ from it only
+  in the texts, the small font, one animation of Dragoth (French) and one more
+  dialog picture (French, 1A/1C/01/00). A difference in play can therefore only
+  come from texts, and what is checked for the English edition holds for them.
+- `test_dm2_v1_french_new_game_playthrough_real_media` and
+  `test_dm2_v1_jewelcase_new_game_playthrough_real_media` walk from New Game to
+  a torch bought and sold in the village, as in the other editions.
+
+## Buttons that look pressed (2027-01)
+
+- The movement arrows, hands, speech bubbles, runes, spell bar, actions, close
+  boxes and the disk, sleep and close buttons of the champion sheet show their
+  pressed picture for 4 or 6 sixtieths of a second after a click, as the small
+  programs of SKULLWIN `c_input.cpp:26-36` (table1d3efd) and `DM2_EXEC_EVENT`
+  (`c_input.cpp:524-795`) do. An arrow key presses the same arrow. The original
+  waits before it acts; Firestaff acts at once and keeps the old panel on the
+  screen for that time, so the game's clock is untouched.
+  `test_dm2_v1_dos_new_game_playthrough_real_media` checks six of the buttons
+  in the PC, Macintosh, Amiga and FM Towns editions. Seen in pictures made by
+  Firestaff; not compared with the original program.
+- The lever that takes a champion out of a cell goes down for the same time
+  (`c_gui_draw.cpp:414`, no wait in the source) and is heard now
+  (`c_events.cpp:2027`); it was silent. A rune on a magic map shows its new
+  state at once, which is what the original draws as pressed
+  (`c_gui_draw.cpp`, DM2_guidraw_29ee_1d03), so nothing is missing there.
+- List 22 of the comparison with DOS (findings 169-171): a thing thrown onto a
+  teleporter that leads to its own square stays there. It was lost for good,
+  which could have been a key. Teleporters do not turn such a thing, and a
+  table or chest on the square takes it. The comparison matched 484 recordings;
+  the first was also seen in play at map 8 (8,19), before and after, and is
+  tested in all four editions with the party put beside the square.
+- The second missile of a paired wall shooter: the DOS program passes the same
+  energy loss (w6 >> 12) to both missiles (SKULL.EXE, code at 0x57C8F-0x57D10),
+  as Firestaff does. `SKWINDOS/dm2byg.cpp:2841` is wrong there.
+- The extended spell definitions in GDAT are an addition of SKWINSPX
+  (`skspell.cpp:25-34`, `bUseCustomSpells`), not part of the original game. The
+  fixed spell table is right.
+- A party of four new champions reached the second level of the castle from New
+  Game in one unbroken chain of saves without endless health. On the way it
+  passed the three timed doors of map 11 with Aura of Speed and took the sword
+  Tempest past its pit by throwing it across (an actuator of type 8 opens the
+  pit for a party that carries the sword). Four Dark Vexirk on map 8 then beat
+  that untrained party.
+
 ## The castle with an ordinary party (2026-12)
 
 PC DOS. The four champions of the original program's own save `sksave3.dat`

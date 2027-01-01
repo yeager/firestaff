@@ -2791,6 +2791,14 @@ M11_GameInputResult M11_GameView_HandlePointer(M11_GameViewState* state,
 M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
                                                    int x,
                                                    int y);
+/* Dungeon Master II: draws a button just clicked as pressed into the 320x200
+ * frame, for the time of the original. Returns 1 if the frame was changed; put
+ * it back with Hide. Done tells when it is time to show the frame again. */
+int M11_GameView_ShowDm2PressedControl(const M11_GameViewState *state,
+                                       unsigned char *frame, uint64_t now_ms);
+void M11_GameView_HideDm2PressedControl(unsigned char *frame);
+int M11_GameView_Dm2PressedControlDone(uint64_t now_ms);
+
 M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state,
                                                      int x,
                                                      int y,
