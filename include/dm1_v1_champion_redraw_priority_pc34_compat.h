@@ -18,7 +18,6 @@ typedef struct Dm1V1ChampionRedrawSurfacePc34 {
 } Dm1V1ChampionRedrawSurfacePc34;
 
 typedef struct Dm1V1ChampionRedrawMaterialsPc34 {
-    Dm1V1ChampionRedrawSurfacePc34 poisonLabel;
     Dm1V1ChampionRedrawSurfacePc34 damageSmall;
     Dm1V1ChampionRedrawSurfacePc34 damageBig;
 } Dm1V1ChampionRedrawMaterialsPc34;
@@ -28,7 +27,6 @@ typedef struct Dm1V1ChampionRedrawStatePc34 {
     int inventoryChampionIndex;
     int present[4];
     int currentHealth[4];
-    int poisonDose[4];
     int pendingDamage[4];
     /* F0320's pending-damage value is carried with the source material
      * receipt. A timer alone is not sufficient to author the 1/2/3-digit
@@ -38,7 +36,6 @@ typedef struct Dm1V1ChampionRedrawStatePc34 {
 
 typedef enum Dm1V1ChampionRedrawPriorityKindPc34 {
     DM1_V1_CHAMPION_REDRAW_STATUS_PC34 = 1,
-    DM1_V1_CHAMPION_REDRAW_POISON_PC34,
     DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34
 } Dm1V1ChampionRedrawPriorityKindPc34;
 

@@ -424,21 +424,6 @@ static int DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34CompatZone(int* outX,
         outX, outY, outW, outH);
 }
 
-static int M11_GameView_GetV1PoisonLabelZone(int championSlot,
-                                             int labelW,
-                                             int labelH,
-                                             int* outX,
-                                             int* outY,
-                                             int* outW,
-                                             int* outH) {
-    DM1_V1_ChampionStatusRectPc34 rect;
-    if (!dm1_v1_champion_poison_label_rect_pc34(
-            championSlot, labelW, labelH, &rect)) {
-        return 0;
-    }
-    return probe_dm1_status_rect_xywh(&rect, outX, outY, outW, outH);
-}
-
 static int M11_GameView_GetV1DamageIndicatorZoneId(int championSlot) {
     return dm1_v1_champion_damage_indicator_zone_id_pc34(championSlot);
 }
@@ -4441,24 +4426,6 @@ int main(int argc, char** argv) {
                          shieldX3 == 207 && shieldY3 == PROBE_PARTY_PANEL_Y &&
                          shieldW3 == 67 && shieldH3 == 29,
                      "V1 status shield border zone reuses C007 status box footprint");
-    }
-
-    {
-        int poisonX0, poisonY0, poisonW0, poisonH0;
-        int poisonX3, poisonY3, poisonW3, poisonH3;
-        probe_record(&tally,
-                     "INV_GV_15R",
-                     M11_GameView_GetV1PoisonLabelZone(0, 96, 15,
-                                                       &poisonX0, &poisonY0,
-                                                       &poisonW0, &poisonH0) &&
-                         M11_GameView_GetV1PoisonLabelZone(3, 96, 15,
-                                                           &poisonX3, &poisonY3,
-                                                           &poisonW3, &poisonH3) &&
-                         poisonX0 == -14 && poisonY0 == PROBE_PARTY_PANEL_Y + 29 &&
-                         poisonW0 == 96 && poisonH0 == 15 &&
-                         poisonX3 == 193 && poisonY3 == PROBE_PARTY_PANEL_Y + 29 &&
-                         poisonW3 == 96 && poisonH3 == 15,
-                     "V1 poisoned label zone centers C032 under C007 status box geometry");
     }
 
     {
@@ -10849,7 +10816,7 @@ int main(int argc, char** argv) {
                      "shield border drawn when partyShieldDefense > 0");
     }
 
-    /* INV_GV_215: POISONED label drawn when champion poisonDose > 0. */
+    /* INV_GV_215: poison shows only in the inventory (PANEL.C F0345). */
     {
         unsigned char pFb[320 * 200];
         unsigned char refFb[320 * 200];
@@ -10873,8 +10840,8 @@ int main(int argc, char** argv) {
         gameView.world.party.champions[0].poisonDose = 0;
         probe_record(&tally,
                      "INV_GV_215",
-                     differs || !gameView.assetsAvailable,
-                     "POISONED label drawn when champion poisonDose > 0");
+                     !differs || !gameView.assetsAvailable,
+                     "POISONED label stays off the view when a champion is poisoned");
     }
 
     /* INV_GV_216: Damage-to-champion small (graphic 15) loads as 45×7. */

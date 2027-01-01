@@ -40,8 +40,7 @@ const char *dm1_v1_champion_redraw_priority_source_evidence_pc34(void)
     return "ReDMCSB CHAMDRAW.C F0293:1117-1139 iterates party champion "
            "states in order; F0292:771-905 draws status/name/bars/hands and "
            "F0292:816-842 terminates live lanes for dead champions; CHAMPION.C "
-           "F0320:1744-1775 selects C015 top-row or C016 inventory damage; "
-           "PANEL.C F0345:1598-1606 selects C032 POISONED.";
+           "F0320:1744-1775 selects C015 top-row or C016 inventory damage.";
 }
 
 int dm1_v1_champion_redraw_priority_from_top_row_pc34(
@@ -76,16 +75,6 @@ int dm1_v1_champion_redraw_priority_from_top_row_pc34(
                            source->x, source->y, source->width, source->height)) return 0;
         }
         if (!alive) continue;
-        if (state->poisonDose[slot] > 0) {
-            DM1_V1_ChampionStatusRectPc34 box;
-            if (!material_is_exact(&materials->poisonLabel, DM1_GFX_POISONED_LABEL,
-                                   96, 15) ||
-                !dm1_v1_champion_poison_label_rect_pc34(slot, 96, 15, &box) ||
-            !append_op(outReceipt, DM1_V1_CHAMPION_REDRAW_POISON_PC34, slot,
-                           -1, DM1_GFX_POISONED_LABEL, materials->poisonLabel.pixels,
-                           0,
-                           box.x, box.y, box.w, box.h)) return 0;
-        }
         if (state->pendingDamage[slot] > 0) {
             int inventory = slot == state->inventoryChampionIndex;
             int graphic = inventory ? 16 : 15;

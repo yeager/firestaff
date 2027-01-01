@@ -25,7 +25,7 @@ int main(void)
     Dm1V1ChampionRedrawStatePc34 state;
     Dm1V1ChampionRedrawMaterialsPc34 materials;
     Dm1V1ChampionRedrawPriorityReceiptPc34 receipt;
-    int poisonIndex = -1, damageIndex = -1;
+    int damageIndex = -1;
     int ok = 1;
 
     memset(&top, 0, sizeof(top)); memset(&state, 0, sizeof(state));
@@ -45,26 +45,22 @@ int main(void)
     state.partyChampionCount = 2; state.inventoryChampionIndex = 0;
     state.present[0] = state.present[1] = 1;
     state.currentHealth[0] = 50; state.currentHealth[1] = 0;
-    state.poisonDose[0] = state.poisonDose[1] = 1;
     state.pendingDamage[0] = state.pendingDamage[1] = 3;
     state.pendingDamageAmount[0] = 137;
-    source(&materials.poisonLabel, 32, 96, 15);
     source(&materials.damageSmall, 15, 45, 7);
     source(&materials.damageBig, 16, 32, 29);
 
     ok &= check("source-bound priority receipt", dm1_v1_champion_redraw_priority_from_top_row_pc34(
         &top, &state, &materials, &receipt));
-    ok &= check("dead terminal path", receipt.operationCount == 5);
+    ok &= check("dead terminal path", receipt.operationCount == 4);
     for (int i = 0; i < receipt.operationCount; ++i) {
-        if (receipt.operations[i].kind == DM1_V1_CHAMPION_REDRAW_POISON_PC34) poisonIndex = i;
         if (receipt.operations[i].kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34) damageIndex = i;
     }
-    ok &= check("status before poison", poisonIndex == 2 && receipt.operations[poisonIndex].graphicIndex == 32);
-    ok &= check("inventory damage after poison", damageIndex == 3 && receipt.operations[damageIndex].graphicIndex == 16);
-    ok &= check("F0320 damage amount retained", damageIndex == 3 &&
+    ok &= check("inventory damage after status", damageIndex == 2 && receipt.operations[damageIndex].graphicIndex == 16);
+    ok &= check("F0320 damage amount retained", damageIndex == 2 &&
                 receipt.operations[damageIndex].pendingDamageAmount == 137);
-    ok &= check("dead only C008 status", receipt.operations[4].championSlot == 1 &&
-                receipt.operations[4].graphicIndex == 8);
+    ok &= check("dead only C008 status", receipt.operations[3].championSlot == 1 &&
+                receipt.operations[3].graphicIndex == 8);
     materials.damageBig.pixels = NULL;
     ok &= check("selected damage material fails closed", !dm1_v1_champion_redraw_priority_from_top_row_pc34(
         &top, &state, &materials, &receipt));

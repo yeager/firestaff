@@ -133,6 +133,7 @@ enum {
 #include "m11_csb_atari_entrance_viewport.h"
 #include "m11_csb_dialog_version.h"
 #include "csb_v1_atari_f0115_creature_plan.h"
+#include "dm1_v1_early_f0115_places.h"
 #include "csb_v1_atari_f0115_projectile_plan.h"
 #include "csb_v1_atari_f0115_explosion_plan.h"
 #include "csb_v1_atari_f0115_click_bounds.h"
@@ -1382,6 +1383,7 @@ static void m11_dm1_bind_melee_edition(M11_GameViewState *state)
         : DM1_MELEE_EDITION_UNKNOWN);
 }
 static int m11_dm1_media009_object_graphic(const M11_GameViewState* state, int aspectIndex);
+static const unsigned char* m11_dm1_early_c558(const M11_GameViewState* state);
 static int m11_dm1_media009_projectile_visible(const M11_GameViewState* state,
                                              int forward, int side, int cell);
 
@@ -67127,17 +67129,38 @@ static int m11_dm1_lane_hides_bitmap(int x, const M11_AssetSlot *slot, int trans
     return 1;
 }
 
+/* A spell, thrown thing or explosion of Atari ST and Amiga 2.x in its drawn
+ * size. Index 255 marks the holes (C10). */
+static int m11_dm1_early_bitmap(const M11_AssetSlot *slot,
+    const DM1_EarlyPlace *place, const uint8_t *palette, int mirror, uint8_t *out)
+{
+    if (place->sourceWidth > (int)slot->width || place->sourceHeight > (int)slot->height ||
+        !dm1_v1_early_shrink(slot->pixels, slot->width, place->sourceWidth,
+            place->sourceHeight, out, place->width, place->height, palette)) return 0;
+    for (int y = 0; y < place->height; ++y) {
+        uint8_t *line = out + (size_t)y * place->width;
+        for (int x = 0; x < place->width; ++x) if (line[x] == 10u) line[x] = 255u;
+        for (int x = 0; mirror && x < place->width / 2; ++x) {
+            const uint8_t other = line[place->width - 1 - x];
+            line[place->width - 1 - x] = line[x];
+            line[x] = other;
+        }
+    }
+    return 1;
+}
+
 /* G2027 physical depth and G2028 C2900 row are distinct. Spells and
  * objects share F0675/F0791 sampling, with separate scale and palette
  * selection in DUNVIEW.C F0115. Preserve this exact raster for Modern. */
 static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
     const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
     int row, int cell, int scale, int flips, const uint8_t *palette,
-    DM1_ProjectileSpriteBlitPlan *plan)
+    const DM1_EarlyPlace *early, DM1_ProjectileSpriteBlitPlan *plan)
 {
-    int zx, zy;
+    int zx = 0, zy = 0;
     if (!frame || stride < M11_VIEWPORT_W || height < M11_VIEWPORT_Y + M11_VIEWPORT_H ||
-        !dm1_viewport_3d_c2900_projectile_raw_zone_point(row, cell, &zx, &zy)) return 0;
+        (!early && !dm1_viewport_3d_c2900_projectile_raw_zone_point(row, cell, &zx, &zy)))
+        return 0;
     /* F0675 uses M078 on the native pixel dimensions. C696 type 7
      * anchors the last row, centred with half width rounded up
      * (COORD.C:2355-2357). F0791 then clips the resulting bitmap. */
@@ -67145,6 +67168,12 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
     int fullH = ((int)slot->height * scale + (scale >> 1)) >> 5;
     int fullX = zx - ((fullW + 1) >> 1), fullY = zy - fullH + 1;
     static uint8_t bitmap[320 * 200];
+    if (early) {
+        fullW = early->width;
+        fullH = early->height;
+        fullX = early->left;
+        fullY = early->top;
+    }
     if (fullW < 1 || fullH < 1 || fullW > (int)sizeof(bitmap) / fullH) return 0;
     int x = fullX < 0 ? 0 : fullX, top = fullY < 0 ? 0 : fullY;
     int width = (fullX + fullW > M11_VIEWPORT_W ? M11_VIEWPORT_W : fullX + fullW) - x;
@@ -67157,7 +67186,9 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
     uint8_t *pixels = s_m11_dm1_projectile_projected.indexed;
     s_m11_dm1_projectile_projected.owner = NULL;
     memset(bitmap, 255, (size_t)fullW * fullH);
-    if (!dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
+    if (early) {
+        if (!m11_dm1_early_bitmap(slot, early, palette, flips & 1, bitmap)) return 0;
+    } else if (!dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
             bitmap, fullW, fullH, fullW, 0, 0, fullW, fullH, slot->pixels,
             slot->width, slot->height, slot->width, 0, 0, scale, scale,
             10, flips & 1, palette)) return 0;
@@ -67232,7 +67263,29 @@ static int m11_draw_pc34_projectile(const M11_GameViewState *state,
     const uint8_t *palette = scale != 32 && (scaleIndex >> 1) == 2 ?
         DM1_FloorOrnPalette_D2 : NULL;
     return m11_draw_pc34_projectile_raster(state, slot, frame, stride, height,
-        row, cell, scale, flips, palette, plan);
+        row, cell, scale, flips, palette, NULL, plan);
+}
+
+/* DUNVIEW.C F0115 (MEDIA009), from T0115129. G0075 changes the colors of the
+ * four far scales; their places and sizes come from graphic 558. */
+static int m11_draw_dm1_early_projectile(const M11_GameViewState *state,
+    const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
+    int row, int cell, int aspect, int flips, int energy,
+    DM1_ProjectileSpriteBlitPlan *plan)
+{
+    const unsigned char *c558 = m11_dm1_early_c558(state);
+    DM1_EarlyPlace place;
+    uint8_t palette[16];
+    if (!dm1_v1_early_projectile_place(c558, sizeof(state->csbAtariStCreatureC558),
+            aspect, row, cell, energy, &place)) {
+        s_m11_dm1_projectile_offscreen = 1;
+        return 0;
+    }
+    for (int i = 0; i < 16; ++i)
+        palette[i] = place.scaleIndex > 3 ? (uint8_t)i :
+            state->dm1NativeObjectPalettes[(place.scaleIndex >> 1) * 16 + i] / 10;
+    return m11_draw_pc34_projectile_raster(state, slot, frame, stride, height,
+        row, cell, place.scale, flips, palette, &place, plan);
 }
 
 static int m11_dm1_pc34_layout_active(const M11_GameViewState* state);
@@ -67279,6 +67332,14 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
             effectiveTransparentColor = 10;
             goto record_projectile;
         }
+    }
+    if (!csb_local && sourceZoneRow >= 0 && projectileAspectIndex >= 0 &&
+        m11_dm1_early_c558(state)) {
+        if (!m11_draw_dm1_early_projectile(state, slot, framebuffer,
+                framebufferWidth, framebufferHeight, sourceZoneRow, relativeCell,
+                projectileAspectIndex, flipFlags, kineticEnergy, &plan)) return 0;
+        effectiveTransparentColor = 10;
+        goto record_projectile;
     }
     if (!csb_local && sourceZoneRow >= 0 && m11_dm1_square_layout_active(state) &&
         projectileAspectIndex >= 0 &&
@@ -67456,7 +67517,7 @@ static int m11_draw_thrown_object_projectile_sprite(
         DM1_ProjectileSpriteBlitPlan raster;
         if (!m11_draw_pc34_projectile_raster(state, slot, framebuffer, framebufferWidth,
                 framebufferHeight, sourceZoneRow, relativeCell, scale, plan.use_mirror,
-                palette, &raster)) return 0;
+                palette, NULL, &raster)) return 0;
         plan.draw_x = raster.draw_x;
         plan.draw_y = raster.draw_y;
         plan.draw_w = raster.draw_w;
@@ -67895,6 +67956,41 @@ static int m11_draw_explosion_sprite_bound_ex(const M11_GameViewState* state,
     return 1;
 }
 
+/* DUNVIEW.C F0115 (MEDIA009), from the label DrawExplosion, into a bare
+ * viewport. As on PC 3.4 the tick stands in for the two random flips. */
+static int m11_draw_dm1_early_explosion(const M11_GameViewState* state,
+    unsigned char* viewport, const M11_ViewportCell* cell)
+{
+    static uint8_t bitmap[256 * 200];
+    const int aspect = dm1_v1_explosion_type_to_aspect(cell->firstExplosionType);
+    const M11_AssetSlot* slot = M11_AssetLoader_Load(
+        (M11_AssetLoader*)&state->assetLoader,
+        (unsigned)dm1_v1_explosion_aspect_to_graphic(aspect));
+    const int seen = (cell->firstExplosionCell - state->world.party.direction) & 3;
+    DM1_EarlyPlace place;
+    int drawn = 0;
+    if (!slot || !slot->loaded || !slot->pixels ||
+        !dm1_v1_early_explosion_place(cell->relForward, cell->relSide,
+            cell->firstExplosionCentered ? -1 : seen == 1 || seen == 2,
+            cell->firstExplosionType, cell->firstExplosionAttack, &place) ||
+        place.width > (int)sizeof(bitmap) / place.height ||
+        !m11_dm1_early_bitmap(slot, &place,
+            dm1_v1_explosion_is_smoke(cell->firstExplosionType) ?
+                dm1_v1_f0663_smoke_palette_changes_pc34() : NULL,
+            (int)(state->world.gameTick & 1u), bitmap)) return 0;
+    for (int y = 0; y < place.height; ++y)
+        for (int x = 0; x < place.width; ++x) {
+            const int px = place.left + x, py = place.top + y;
+            const uint8_t pixel = bitmap[(size_t)(state->world.gameTick & 2u ?
+                place.height - 1 - y : y) * place.width + x];
+            if (pixel == 255u || px < 0 || px >= M11_VIEWPORT_W || py < 0 ||
+                py >= M11_VIEWPORT_H) continue;
+            viewport[py * M11_VIEWPORT_W + px] = pixel;
+            drawn = 1;
+        }
+    return drawn;
+}
+
 static int m11_draw_explosion_sprite(const M11_GameViewState* state,
                                      unsigned char* framebuffer,
                                      int framebufferWidth,
@@ -68097,7 +68193,10 @@ static int m11_draw_explosion_material(unsigned char* framebuffer,
             (int)(g_drawState->world.gameTick & 1u),
             framebuffer, framebufferWidth, framebufferHeight);
         if (rendered < 0) return 0;
-        if (!rendered) rendered = m11_draw_explosion_sprite(
+        if (!rendered && framebufferWidth == M11_VIEWPORT_W &&
+            m11_dm1_early_c558(g_drawState))
+            rendered = m11_draw_dm1_early_explosion(g_drawState, framebuffer, cell);
+        else if (!rendered) rendered = m11_draw_explosion_sprite(
             g_drawState, framebuffer, framebufferWidth, framebufferHeight,
             x, y, w, h, expType, frame, maxFrames, attack, depthIndex);
         graphicIndex = dm1_v1_explosion_aspect_to_graphic(
@@ -72004,9 +72103,9 @@ static int m11_dm1_pc34_layout_active(const M11_GameViewState* state)
 
 /* Atari ST and Amiga 2.x draw one square in the same order as PC 3.4: for
  * each ordered cell the objects, the creatures and then the projectiles, and
- * the explosions last. Their G0224-G0228 places differ from layout 696 by a
- * few pixels at most, so the creatures, projectiles and explosions share it.
- * The objects keep the native G0218 places. */
+ * the explosions last. Places, sizes and sampling come from graphic 558
+ * (dm1_v1_early_f0115_places.h); layout 696 is the PC 3.4 set and is used
+ * only by programs that do not carry that graphic. */
 static int m11_dm1_square_layout_active(const M11_GameViewState* state)
 {
     return m11_dm1_pc34_layout_active(state) ||
@@ -76175,6 +76274,49 @@ static int m11_draw_dm1_alcove_rebirth(const M11_GameViewState *state,
     return drawn;
 }
 
+static int m11_draw_dm1_f0115_explosions_for_square(
+    const M11_GameViewState *state, unsigned char *framebuffer,
+    int framebufferWidth, int framebufferHeight,
+    const M11_ViewportCell *cell, int square);
+
+/* DUNVIEW.C F0115 shows every explosion on the square of a drawn alcove, as
+ * on an open square. The cloud of FUSE (PROJEXPL.C F0225) is made on the
+ * square ahead even when that is a wall. */
+static void m11_draw_dm1_alcove_explosions(const M11_GameViewState *state,
+    unsigned char *frame, int stride, int height, const M11_ViewportCell *wall,
+    int forward, int side)
+{
+    static const signed char squares[3][3] = {{-1, 15, -1}, {10, 12, 11}, {5, 7, 6}};
+    const struct ExplosionList_Compat *list = &state->world.explosions;
+    DM1_V1_ViewportRuntimeMaterializationDecisionPc34 *decision;
+    M11_ViewportCell cell;
+    int count = 0;
+    if (!m11_is_dm1_source_kind(state->sourceKind) || forward < 1 || forward > 3 ||
+        side < -1 || side > 1 || squares[forward - 1][side + 1] < 0) return;
+    cell = *wall;
+    decision = &cell.dm1MaterializationDecision;
+    for (int i = 0; i < EXPLOSION_LIST_CAPACITY && count <
+             DM1_V1_VIEWPORT_RUNTIME_MATERIALIZATION_MAX_RENDERABLE_EXPLOSIONS; ++i) {
+        const struct ExplosionInstance_Compat *e = &list->entries[i];
+        if (!e->reserved0 || e->explosionType < 0 ||
+            e->mapIndex != state->world.party.mapIndex ||
+            e->mapX != wall->mapX || e->mapY != wall->mapY) continue;
+        decision->liveRenderableExplosionTypes[count] = e->explosionType;
+        decision->liveRenderableExplosionFrames[count] = e->currentFrame;
+        decision->liveRenderableExplosionMaxFrames[count] =
+            e->maxFrames > 0 ? e->maxFrames : 1;
+        decision->liveRenderableExplosionAttacks[count] = e->attack;
+        decision->liveRenderableExplosionCells[count] = e->cell;
+        decision->liveRenderableExplosionCentered[count++] = e->centered;
+    }
+    if (!count) return;
+    decision->liveRenderableExplosionCount = count;
+    decision->drawDeferredSpellEffects = 1;
+    cell.dm1MaterializationDecisionReady = 1;
+    (void)m11_draw_dm1_f0115_explosions_for_square(state, frame, stride, height,
+        &cell, squares[forward - 1][side + 1]);
+}
+
 static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
                                            unsigned char* framebuffer,
                                            int fbW,
@@ -78630,10 +78772,13 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
                                                    dm1_viewport_3d_f0115_c2500_c2900_row(
                                                        spec.relForward,
                                                        spec.relSide));
-                    if (faceDirection == 0 && spec.viewWallIndex < 13)
+                    if (faceDirection == 0 && spec.viewWallIndex < 13) {
                         (void)m11_draw_dm1_alcove_rebirth(state, framebuffer,
                             fbW, fbH, spec.relForward, spec.relSide,
                             cell.mapX, cell.mapY);
+                        m11_draw_dm1_alcove_explosions(state, framebuffer,
+                            fbW, fbH, &cell, spec.relForward, spec.relSide);
+                    }
                 }
             } else if (hasMirrorProjection) {
                 /* A missing C346 source is a frame-local no-draw, never a
@@ -80491,6 +80636,7 @@ static int m11_dm1_media009_metadata(M11_GameViewState* state)
     state->dm1NativeObjectMetadataValid = 0;
     state->dm1NativeFountainMetadataValid = 0;
     state->dm1NativeFountainOrnamentIndex = 0;
+    memset(state->csbAtariStCreatureC558, 0, sizeof(state->csbAtariStCreatureC558));
     state->csbAtariStObjectAspectsValid = 0;
     state->csbAtariStWeaponAspectsValid = 0;
     /* The admitted immutable graphics buffer is the cache lifetime token;
@@ -80557,6 +80703,8 @@ static int m11_dm1_media009_metadata(M11_GameViewState* state)
     } else if (!dm1_v1_legacy_graphics_read_raw(source, (size_t)sourceSize,
                    1, 558, raw, sizeof(raw), &length)) return 0;
     if (length != sizeof(raw)) return 0;
+    /* The creatures, projectiles and explosions read their places here. */
+    memcpy(state->csbAtariStCreatureC558, raw, sizeof(raw));
     /* Reject a different record layout instead of treating arbitrary bytes
      * as a native object aspect or a palette-change table. */
     for (int i = 0; i < 85; ++i) {
@@ -80648,6 +80796,16 @@ static int m11_dm1_media009_square(int forward, int side)
     return forward ? (3-forward)*3 +
         (side < 0 ? 1 : side > 0 ? 2 : 0) :
         (side < 0 ? 10 : side > 0 ? 11 : 9);
+}
+
+/* Graphic 558 of Atari ST and Amiga 2.x, or NULL. The French and German
+ * Amiga programs keep these tables themselves and use the PC 3.4 places. */
+static const unsigned char* m11_dm1_early_c558(const M11_GameViewState* state)
+{
+    if (!m11_is_dm1_media009(state) ||
+        !m11_dm1_media009_metadata((M11_GameViewState*)state) ||
+        !state->csbAtariStCreatureC558[CSB_V1_ATARI_F0115_G0219_OFFSET + 4]) return NULL;
+    return state->csbAtariStCreatureC558;
 }
 
 static int m11_dm1_media009_object_graphic(const M11_GameViewState* state, int aspectIndex)
@@ -82809,6 +82967,7 @@ static int m11_dm1_pc34_f0115_group(
     group = &things->groups[index];
     if (!m11_creature_source_info_i34((int)group->creatureType, &info))
         return 0;
+    outGroup->quarterBesideParty = m11_dm1_early_c558(state) != NULL;
     outGroup->size = info.attributes & DM1_ATTR_SIZE_MASK;
     outGroup->lastMember = group->count & 3;
     outGroup->cells = group->cells & 0xffu;
@@ -82853,19 +83012,19 @@ static int m11_draw_dm1_pc34_creature_step(
     const M11_AssetSlot* native;
     const uint8_t* source;
     M11_AssetSlot clipped;
+    const unsigned char* early = m11_dm1_early_c558(state);
+    const int zoneRow = dm1_v1_f0115_creature_row_pc34(cell->relForward, cell->relSide);
     uint8_t palette[16];
     int x, y, w, h, left, top, x0, x1, y0, y1, row;
     if (s_m11_theron_screen) {
         int drawn = m11_theron_creature_blit(creatureType,
             dm1_creature_native_sprite_for_view(creatureType, step->facing, party, attacking),
-            dm1_v1_f0115_creature_row_pc34(cell->relForward, cell->relSide),
-            step->viewCell, mirror, framebuffer, fbW, fbH);
+            zoneRow, step->viewCell, mirror, framebuffer, fbW, fbH);
         if (drawn) return drawn > 0;
     }
-    if (depth > 2 || !dm1_v1_f0115_creature_zone_pc34(
-            m11_dm1_creature_coordinate_set(state, creatureType),
-            dm1_v1_f0115_creature_row_pc34(cell->relForward, cell->relSide),
-            step->viewCell, &x, &y)) return 0;
+    if (depth > 2 || (!early && !dm1_v1_f0115_creature_zone_pc34(
+            m11_dm1_creature_coordinate_set(state, creatureType), zoneRow,
+            step->viewCell, &x, &y))) return 0;
     native = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
         dm1_creature_native_sprite_for_view(creatureType, step->facing, party,
                                             attacking));
@@ -82875,7 +83034,31 @@ static int m11_draw_dm1_pc34_creature_step(
     source = native->pixels;
     w = native->width;
     h = native->height;
-    if (depth) {
+    if (early) {
+        /* DUNVIEW.C F0115 (MEDIA009): graphic 558 has its own places and
+         * sizes, and F0129 picks other pixels. */
+        const unsigned info = dm1_creature_graphic_info(creatureType);
+        const int turned = (party - step->facing) & 3;
+        const int pose = (info & 8u) && (turned & 1) ? DM1_EARLY_POSE_SIDE :
+            !((info & 16u) && !turned) && attacking && (info & 32u) ?
+            DM1_EARLY_POSE_ATTACK : DM1_EARLY_POSE_FRONT;
+        DM1_EarlyPlace place;
+        if (!dm1_v1_early_creature_place(early, sizeof(state->csbAtariStCreatureC558),
+                creatureType, pose, zoneRow, step->viewCell,
+                dm1_viewport_3d_object_source_shift_value(
+                    depth, dm1_creature_aspect_horizontal_offset(aspect)),
+                dm1_viewport_3d_object_source_shift_value(
+                    depth, dm1_creature_aspect_vertical_offset(aspect)), &place) ||
+            place.sourceWidth > w || place.sourceHeight > h ||
+            (size_t)place.width * place.height > sizeof(scaled) ||
+            !dm1_v1_early_shrink(source, w, place.sourceWidth, place.sourceHeight,
+                scaled, place.width, place.height, NULL)) return 0;
+        source = scaled;
+        w = place.width;
+        h = place.height;
+        left = place.left;
+        top = place.top;
+    } else if (depth) {
         /* F0115:5560-5606, F0675/M078. Scale the native bitmap: 21/32 at
          * D2 and 14/32 at D3. */
         const int scale = depth == 1 ? 21 : 14;
@@ -82885,18 +83068,27 @@ static int m11_draw_dm1_pc34_creature_step(
             dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
                 scaled, w, h, w, 0, 0, w, h, source, native->width,
                 native->height, native->width, 0, 0, scale, scale, -1, 0,
-                NULL) != w * h ||
-            !state->world.dungeon ||
+                NULL) != w * h) return 0;
+        source = scaled;
+    }
+    if (depth) {
+        if (!state->world.dungeon ||
             state->world.party.mapIndex >= state->world.dungeon->header.mapCount ||
             !csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
                 &state->world.dungeon->maps[state->world.party.mapIndex], depth,
                 CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695, palette)) return 0;
-        source = scaled;
+        /* F0115:5601: the key is the changed color, so the far Ruster also
+         * loses every pixel that changed into it. */
+        for (row = 0; row < w * h; ++row)
+            if (palette[scaled[row] & 15] == palette[transparent & 15])
+                scaled[row] = (uint8_t)transparent;
     }
-    left = x - (w + 1) / 2 + dm1_viewport_3d_object_source_shift_value(
-        depth, dm1_creature_aspect_horizontal_offset(aspect));
-    top = y - h + 1 + dm1_viewport_3d_object_source_shift_value(
-        depth, dm1_creature_aspect_vertical_offset(aspect));
+    if (!early) {
+        left = x - (w + 1) / 2 + dm1_viewport_3d_object_source_shift_value(
+            depth, dm1_creature_aspect_horizontal_offset(aspect));
+        top = y - h + 1 + dm1_viewport_3d_object_source_shift_value(
+            depth, dm1_creature_aspect_vertical_offset(aspect));
+    }
     x0 = left < 0 ? 0 : left;
     y0 = top < 0 ? 0 : top;
     x1 = left + w > M11_VIEWPORT_W ? M11_VIEWPORT_W : left + w;
@@ -104107,11 +104299,6 @@ static void m11_clear_dm1_v1_top_row_receipt_zones(
                           iconRect.x, iconRect.y, iconRect.w, iconRect.h,
                           M11_COLOR_BLACK);
         }
-        /* CHAMDRAW.C F0292:908-920 marks poison through the inventory mouth
-         * slot; F0293:1134-1138 redraws only actual party champions.
-         * The host's optional poison label below the status box is not a
-         * source top-row surface. Clearing it here erases viewport rows
-         * 33..43 after F0128, even in the empty initial Hall of Champions. */
         if (dm1_v1_champion_damage_indicator_rect_pc34(slot, 45, 7,
                                                         &statusRect)) {
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -104177,23 +104364,15 @@ static int m11_dm1_v1_redraw_materials_from_loader(
     const M11_GameViewState* state,
     Dm1V1ChampionRedrawMaterialsPc34* outMaterials)
 {
-    const M11_AssetSlot* poison;
     const M11_AssetSlot* damageSmall;
     const M11_AssetSlot* damageBig;
 
     if (!state || !outMaterials || !state->assetsAvailable) return 0;
     memset(outMaterials, 0, sizeof(*outMaterials));
-    poison = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
-                                  DM1_GFX_POISONED_LABEL);
     damageSmall = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, 15);
     damageBig = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, 16);
-    if (!poison || !damageSmall || !damageBig) return 0;
+    if (!damageSmall || !damageBig) return 0;
 
-    outMaterials->poisonLabel.graphicIndex = DM1_GFX_POISONED_LABEL;
-    outMaterials->poisonLabel.loaded = poison->loaded;
-    outMaterials->poisonLabel.pixels = poison->pixels;
-    outMaterials->poisonLabel.width = poison->width;
-    outMaterials->poisonLabel.height = poison->height;
     outMaterials->damageSmall.graphicIndex = 15;
     outMaterials->damageSmall.loaded = damageSmall->loaded;
     outMaterials->damageSmall.pixels = damageSmall->pixels;
@@ -104253,7 +104432,6 @@ static int m11_dm1_v1_party_inventory_handoff_from_frame(
             &state->world.party.champions[slot];
         redrawState.present[slot] = champion->present;
         redrawState.currentHealth[slot] = champion->hp.current;
-        redrawState.poisonDose[slot] = champion->poisonDose;
         redrawState.pendingDamage[slot] = state->championDamageTimer[slot] > 0;
         redrawState.pendingDamageAmount[slot] =
             state->championDamageAmount[slot];
@@ -105277,10 +105455,8 @@ static int m11_draw_dm1_v1_top_row_receipt(
                 source->sourcePixels != operation->sourcePixels ||
                 source->pendingDamageAmount != operation->pendingDamageAmount ||
                 (source->kind != DM1_V1_CHAMPION_REDRAW_STATUS_PC34 &&
-                 source->kind != DM1_V1_CHAMPION_REDRAW_POISON_PC34 &&
                  source->kind != DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34) ||
-                ((source->kind == DM1_V1_CHAMPION_REDRAW_POISON_PC34 ||
-                  source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34) &&
+                (source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34 &&
                  !m11_dm1_v1_redraw_receipt_source_slot(state, source)) ||
                 (source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34 &&
                  (source->pendingDamageAmount <= 0 ||
@@ -105492,7 +105668,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
     }
 
     /* The handoff appends source-owned overlays after F0292's complete
-     * champion top row.  C032/C015/C016 are never synthesized or replaced. */
+     * champion top row.  C015/C016 are never synthesized or replaced. */
     for (operationIndex = 0; operationIndex < handoff.operationCount;
          ++operationIndex) {
         const Dm1V1ChampionPartyInventoryHandoffOpPc34* operation =
@@ -105502,10 +105678,9 @@ static int m11_draw_dm1_v1_top_row_receipt(
                 &redraw.operations[operation->sourceOperationIndex];
             /* F0293 repeats F0292 status ownership in its priority walk.
              * The top-row receipt above has already consumed those status
-             * operations. Only F0345/F0320 overlays own a separate original
+             * operations. Only F0320 overlays own a separate original
              * source bitmap and must reach the loader again. */
-            if (source->kind == DM1_V1_CHAMPION_REDRAW_POISON_PC34 ||
-                source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34) {
+            if (source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34) {
                 const M11_AssetSlot* slot =
                     m11_dm1_v1_redraw_receipt_source_slot(state, source);
                 if (source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34 &&
@@ -106173,53 +106348,8 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
             }
 
 
-            /* CSB PANEL.C F0345 draws C032 only on the food/water
-             * inventory panel at C502 when PoisonEventCount is nonzero.
-             * Drawing it below a CSB status box overwrites the dungeon. */
-            if (!m11_source_is_csb(state) &&
-                state->assetsAvailable && champ->poisonDose > 0) {
-                const M11_AssetSlot* poisonLbl = M11_AssetLoader_Load(
-                    (M11_AssetLoader*)&state->assetLoader,
-                    (unsigned int)dm1_v1_graphic_poisoned_label_pc34());
-                if (poisonLbl &&
-                    DM1_ChampionPanel_AssetSurfaceAccepted(
-                        dm1_v1_graphic_poisoned_label_pc34(),
-                        dm1_v1_graphic_poisoned_label_pc34(),
-                        poisonLbl->loaded, poisonLbl->pixels != NULL,
-                        poisonLbl->width, poisonLbl->height, 96, 15)) {
-                    /* Center the 96-wide label within the source status-box
-                     * zone; in DM1 this spills across adjacent boxes, which
-                     * is the correct original behaviour.  Preserve the old
-                     * V2 positioning while V1 routes through C007 geometry. */
-                    int lblX, lblY, lblW, lblH;
-                    if (!useV2PartyHud) {
-                        DM1_V1_ChampionStatusRectPc34 lblRect;
-                        if (dm1_v1_champion_poison_label_rect_pc34(
-                                slot, (int)poisonLbl->width,
-                                (int)poisonLbl->height, &lblRect)) {
-                            lblX = lblRect.x;
-                            lblY = lblRect.y;
-                            lblW = lblRect.w;
-                            lblH = lblRect.h;
-                            M11_AssetLoader_BlitRegion(poisonLbl,
-                                0, 0, lblW, lblH,
-                                framebuffer, framebufferWidth, framebufferHeight,
-                                lblX, lblY, 0);
-                        }
-                    } else {
-                        int poisonBaseW = 67;
-                        int poisonBaseH = 29;
-                        lblX = x + (poisonBaseW - (int)poisonLbl->width) / 2;
-                        lblY = y + poisonBaseH;
-                        lblW = (int)poisonLbl->width;
-                        lblH = (int)poisonLbl->height;
-                        M11_AssetLoader_BlitRegion(poisonLbl,
-                            0, 0, lblW, lblH,
-                            framebuffer, framebufferWidth, framebufferHeight,
-                            lblX, lblY, 0);
-                    }
-                }
-            }
+            /* PANEL.C F0345 draws the POISONED label (C032) only on the
+             * food and water page of the inventory (C502), never here. */
 
             /* GRAPHICS.DAT-backed damage indicator.  ReDMCSB CHAMDRAW.C
              * F0623:688-699 uses C016/C179..C182 for the inventory

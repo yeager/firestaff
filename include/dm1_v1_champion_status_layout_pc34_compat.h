@@ -81,11 +81,6 @@ int dm1_v1_champion_status_shield_border_rect_pc34(
     int championSlot,
     DM1_V1_ChampionStatusRectPc34* out);
 
-int dm1_v1_champion_poison_label_rect_pc34(
-    int championSlot,
-    int labelW,
-    int labelH,
-    DM1_V1_ChampionStatusRectPc34* out);
 int dm1_v1_champion_damage_indicator_zone_id_pc34(int championSlot);
 int dm1_v1_champion_damage_indicator_rect_pc34(
     int championSlot,

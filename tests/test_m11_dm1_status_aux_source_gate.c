@@ -92,6 +92,7 @@ int main(void)
     M11_GameViewState state;
     unsigned char baseline[320 * 200];
     unsigned char augmented[320 * 200];
+    unsigned char unpoisoned[320 * 200];
     const char* graphicsPath;
 
     seed_status_state(&state);
@@ -102,15 +103,13 @@ int main(void)
     memset(augmented, 0, sizeof(augmented));
     M11_GameView_Draw(&state, augmented, 320, 200);
     CHECK(memcmp(baseline, augmented, sizeof(baseline)) == 0,
-          "missing C032/C038 keeps F0292 auxiliary media unavailable");
+          "missing C038 keeps F0292 auxiliary media unavailable");
     M11_GameView_Shutdown(&state);
 
     graphicsPath = graphics_dat_path();
     if (graphicsPath) {
         const M11_AssetSlot* shield;
-        const M11_AssetSlot* poison;
         DM1_V1_ChampionStatusRectPc34 statusRect;
-        DM1_V1_ChampionStatusRectPc34 poisonRect;
         DM1_V1_ChampionStatusRectPc34 nameRect;
         int shieldGraphics[3] = {0, 0, 0};
         unsigned char foreignFont[M11_FONT_BITMAP_BYTES];
@@ -134,33 +133,26 @@ int main(void)
         state.world.party.champions[0].poisonDose = 1;
         memset(augmented, 0, sizeof(augmented));
         M11_GameView_Draw(&state, augmented, 320, 200);
+        memset(unpoisoned, 0, sizeof(unpoisoned));
+        state.world.party.champions[0].poisonDose = 0;
+        M11_GameView_Draw(&state, unpoisoned, 320, 200);
+        CHECK(memcmp(augmented, unpoisoned, sizeof(augmented)) == 0,
+              "F0345 shows POISONED in the inventory only, never over the view");
         CHECK(dm1_v1_champion_status_shield_border_graphics_pc34(
                   1, 0, 0, shieldGraphics) == 1,
               "F0292 resolves one fire-shield border");
         shield = M11_AssetLoader_Load(&state.assetLoader,
                                       (unsigned int)shieldGraphics[0]);
-        poison = M11_AssetLoader_Load(
-            &state.assetLoader,
-            (unsigned int)dm1_v1_graphic_poisoned_label_pc34());
         CHECK(shield && shield->loaded && shield->pixels &&
                   shield->width == 67 && shield->height == 29,
               "C038 is an exact PC34 status-border surface");
-        CHECK(poison && poison->loaded && poison->pixels &&
-                  poison->width == 96 && poison->height == 15,
-              "C032 is an exact PC34 poisoned-label surface");
         CHECK(dm1_v1_champion_status_shield_border_rect_pc34(0, &statusRect),
               "F0292 resolves the C038 destination");
-        CHECK(dm1_v1_champion_poison_label_rect_pc34(
-                  0, (int)poison->width, (int)poison->height, &poisonRect),
-              "F0292 resolves the C032 destination");
         CHECK(memcmp(baseline, augmented, sizeof(baseline)) != 0,
-              "C032/C038 alter the live F0292 frame");
+              "C038 alters the live F0292 frame");
         CHECK(framebuffer_has_source_pixel(augmented, shield,
                                            statusRect.x, statusRect.y),
               "F0292 presents C038 source pixels at the status rectangle");
-        CHECK(framebuffer_has_source_pixel(augmented, poison,
-                                           poisonRect.x, poisonRect.y),
-              "F0292 presents C032 source pixels at C502");
 
         /* F0292's C159 name strip and its F0053 glyphs have one M653 owner.
          * A 768-byte payload with a foreign graphic identity must leave the

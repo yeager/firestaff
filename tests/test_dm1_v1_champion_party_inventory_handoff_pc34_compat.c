@@ -51,12 +51,11 @@ int main(void)
         .championSlot = 1, .zoneId = 114, .graphicIndex = 28, .sourcePixels = pixels };
     redraw.valid = 1; redraw.operationCount = 2;
     redraw.operations[0] = (Dm1V1ChampionRedrawPriorityOpPc34){
-        .kind = DM1_V1_CHAMPION_REDRAW_POISON_PC34, .championSlot = 0,
-        .graphicIndex = 32, .sourcePixels = pixels };
+        .kind = DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34, .championSlot = 0,
+        .graphicIndex = 15, .sourcePixels = pixels, .pendingDamageAmount = 5 };
     redraw.operations[1] = (Dm1V1ChampionRedrawPriorityOpPc34){
         .kind = DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34, .championSlot = 1,
         .graphicIndex = 16, .sourcePixels = pixels, .pendingDamageAmount = 37 };
-    redraw_surface(&materials.poisonLabel, 32, 96, 15);
     redraw_surface(&materials.damageSmall, 15, 45, 7);
     redraw_surface(&materials.damageBig, 16, 32, 29);
 
@@ -65,7 +64,6 @@ int main(void)
     ok &= check("all originals retained", receipt.valid && receipt.operationCount == 4 &&
                 receipt.topRowAssets.assets.deadStatusBox.pixels == pixels &&
                 receipt.topRowAssets.assets.championIcons.pixels == pixels &&
-                receipt.redrawMaterials.poisonLabel.pixels == pixels &&
                 receipt.redrawMaterials.damageSmall.pixels == pixels &&
                 receipt.redrawMaterials.damageBig.pixels == pixels);
     ok &= check("top row precedes redraw", receipt.operations[0].kind ==

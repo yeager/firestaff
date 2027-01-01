@@ -504,6 +504,8 @@ int main(void)
     int fmtownsJapanese = 0;
     M11_GameViewState state;
     unsigned char framebuffer[kFramebufferWidth * kFramebufferHeight];
+    static unsigned char cloudFrame[kFramebufferWidth * kFramebufferHeight];
+    int checkedAlcoveCloud = 0;
     int mapIndex;
     int renderedAlcoveItems = 0;
     int renderedAlcoveItemsOnWalls = 0;
@@ -634,6 +636,49 @@ int main(void)
                                                  direction)) {
                             ++renderedAlcoveItemsOnWalls;
                         }
+                    }
+                    /* DUNVIEW.C F0115 shows explosions in an alcove: FUSE
+                     * makes its cloud on the square ahead, wall or not. */
+                    if (!checkedAlcoveCloud && receipt.valid &&
+                        !receipt.floorItemLane &&
+                        (receipt.sourceZoneRow == 6 ||
+                         (receipt.sourceZone >= 2548 &&
+                          (receipt.sourceZone - 2548) % 7 == 6)) &&
+                        front_square_is_wall(&state, mapIndex, x, y, direction)) {
+                        static const int stepX[4] = {0, 1, 0, -1};
+                        static const int stepY[4] = {-1, 0, 1, 0};
+                        const struct ExplosionList_Compat saved =
+                            state.world.explosions;
+                        struct ExplosionInstance_Compat *cloud =
+                            &state.world.explosions.entries[0];
+                        int pixel, changed = 0;
+                        memset(&state.world.explosions, 0,
+                               sizeof(state.world.explosions));
+                        state.world.explosions.count = 1;
+                        cloud->reserved0 = 1;
+                        cloud->explosionType = C003_EXPLOSION_HARM_NON_MATERIAL;
+                        cloud->mapIndex = mapIndex;
+                        cloud->mapX = x + stepX[direction];
+                        cloud->mapY = y + stepY[direction];
+                        cloud->centered = 1;
+                        cloud->cell = EXPLOSION_CELL_CENTERED;
+                        cloud->attack = 255;
+                        cloud->maxFrames = 1;
+                        memset(cloudFrame, 0, sizeof(cloudFrame));
+                        M11_GameView_Draw(&state, cloudFrame,
+                                          kFramebufferWidth, kFramebufferHeight);
+                        state.world.explosions = saved;
+                        for (pixel = 0; pixel < (int)sizeof(cloudFrame); ++pixel)
+                            changed += cloudFrame[pixel] != framebuffer[pixel];
+                        if (changed < 300) {
+                            fprintf(stderr, "FUSE's cloud is missing in the alcove: %d pixels\n",
+                                    changed);
+                            M11_GameView_Shutdown(&state);
+                            return 1;
+                        }
+                        checkedAlcoveCloud = 1;
+                        M11_GameView_Draw(&state, framebuffer,
+                                          kFramebufferWidth, kFramebufferHeight);
                     }
                     /* PC34/I34 use C2548 for alcoves; F20 uses C2540.
                      * Atari and Amiga report native F0132 rectangles. */
@@ -821,6 +866,8 @@ int main(void)
                                mapIndex, x, y, direction, receipt.graphicsId,
                                receipt.sourceZone);
                         M11_GameView_Shutdown(&state);
+                        printf("FUSE cloud in an alcove %s\n",
+                               checkedAlcoveCloud ? "shown" : "not tried");
                         return 0;
                     }
                     }

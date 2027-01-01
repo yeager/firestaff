@@ -19,6 +19,7 @@ typedef struct DM1_F0115CreatureGroupPc34 {
     int lastMember;      /* GROUP.Count: 0 means one creature */
     unsigned cells;      /* ACTIVE_GROUP.Cells, two bits per member */
     unsigned directions; /* ACTIVE_GROUP.Directions, two bits per member */
+    int quarterBesideParty; /* Atari ST and Amiga 2.x show small creatures there */
 } DM1_F0115CreatureGroupPc34;
 
 typedef struct DM1_F0115CreatureStepPc34 {

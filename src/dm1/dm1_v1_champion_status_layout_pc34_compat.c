@@ -176,23 +176,6 @@ int dm1_v1_champion_status_shield_border_rect_pc34(
     return dm1_v1_champion_status_box_rect_pc34(championSlot, out);
 }
 
-int dm1_v1_champion_poison_label_rect_pc34(
-    int championSlot,
-    int labelW,
-    int labelH,
-    DM1_V1_ChampionStatusRectPc34* out) {
-    DM1_V1_ChampionStatusRectPc34 box;
-    if (labelW <= 0 || labelH <= 0 ||
-        !dm1_v1_champion_status_box_rect_pc34(championSlot, &box) || !out) {
-        return 0;
-    }
-    out->x = box.x + (box.w - labelW) / 2;
-    out->y = box.y + box.h;
-    out->w = labelW;
-    out->h = labelH;
-    return 1;
-}
-
 int dm1_v1_champion_damage_indicator_zone_id_pc34(int championSlot) {
     return CHAMPION_Compat_DamageIndicatorZoneId(championSlot);
 }

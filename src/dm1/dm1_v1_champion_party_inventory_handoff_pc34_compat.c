@@ -42,9 +42,6 @@ static int append_op(Dm1V1ChampionPartyInventoryHandoffReceiptPc34 *receipt,
 static int redraw_zone_id(const Dm1V1ChampionRedrawPriorityOpPc34 *source)
 {
     if (!source) return 0;
-    if (source->kind == DM1_V1_CHAMPION_REDRAW_POISON_PC34) {
-        return DM1_ZONE_POISONED;
-    }
     if (source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34) {
         return source->graphicIndex == 16
             ? dm1_v1_champion_inventory_damage_indicator_zone_id_pc34(source->championSlot)
@@ -57,8 +54,8 @@ const char *dm1_v1_champion_party_inventory_handoff_source_evidence_pc34(void)
 {
     return "ReDMCSB INVNTORY.C F0355 toggles inventory ownership; CHAMDRAW.C "
            "F0293:1117-1139 restores party champion states in order; F0292 "
-           "owns C008/C028 status material and PANEL.C F0345 plus CHAMPION.C "
-           "F0320 own C032/C015/C016 overlays. No source surface may be replaced.";
+           "owns C008/C028 status material and CHAMPION.C F0320 owns the "
+           "C015/C016 overlays. No source surface may be replaced.";
 }
 
 int dm1_v1_champion_party_inventory_handoff_pc34(
@@ -75,7 +72,6 @@ int dm1_v1_champion_party_inventory_handoff_pc34(
         transition->partyChampionCount > 4 ||
         transition->inventoryChampionBefore < -1 || transition->inventoryChampionBefore >= 4 ||
         transition->inventoryChampionAfter < -1 || transition->inventoryChampionAfter >= 4 ||
-        !surface_is_exact(&redrawMaterials->poisonLabel, DM1_GFX_POISONED_LABEL, 96, 15) ||
         !surface_is_exact(&redrawMaterials->damageSmall, 15, 45, 7) ||
         !surface_is_exact(&redrawMaterials->damageBig, 16, 32, 29)) return 0;
 

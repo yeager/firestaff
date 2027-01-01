@@ -143,14 +143,8 @@ static void test_status_name_input_bounds(void) {
     CHECK(!dm1_v1_champion_status_name_hit_pc34(4, 276, 0));
 }
 
-static void test_damage_and_poison(void) {
+static void test_damage(void) {
     DM1_V1_ChampionStatusRectPc34 r;
-    expect_rect(dm1_v1_champion_poison_label_rect_pc34(3, 30, 6, &r),
-                &r,
-                225,
-                29,
-                30,
-                6);
     CHECK(dm1_v1_champion_damage_indicator_zone_id_pc34(3) == 170);
     CHECK(dm1_v1_champion_inventory_damage_indicator_zone_id_pc34(3) == 182);
     expect_rect(dm1_v1_champion_damage_indicator_rect_pc34(3, 45, 7, &r),
@@ -184,7 +178,6 @@ static void test_damage_and_poison(void) {
                 0,
                 0);
     CHECK(dm1_v1_champion_damage_indicator_rect_pc34(4, 45, 7, &r) == 0);
-    CHECK(dm1_v1_champion_poison_label_rect_pc34(0, 0, 6, &r) == 0);
 }
 
 int main(void) {
@@ -193,7 +186,7 @@ int main(void) {
     test_bars_hands_and_names();
     test_status_name_input_bounds();
     test_colors_and_graphics();
-    test_damage_and_poison();
+    test_damage();
     printf("dm1_v1_champion_status_layout: %d/%d assertions passed\n",
            g_assertions - g_failures,
            g_assertions);

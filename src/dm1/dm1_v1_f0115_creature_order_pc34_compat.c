@@ -97,7 +97,7 @@ int dm1_v1_f0115_creature_steps_pc34(
         /* 5295: beside the party F0125/F0126 visit view cell 1 or 0, while
          * PC 3.4 tests for 2 or 3. It therefore never draws quarter-square
          * creatures there. Keep that behaviour. */
-        if (group->size == 0 && relForward == 0 &&
+        if (group->size == 0 && relForward == 0 && !group->quarterBesideParty &&
             ((relSide < 0 && viewCell != 2) ||
              (relSide > 0 && viewCell != 3))) {
             if (completed) break;

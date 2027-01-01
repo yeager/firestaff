@@ -25,9 +25,9 @@ int main(void)
 {
     DM1_F0115CreatureStepPc34 s[DM1_F0115_CREATURE_MAX_STEPS];
     /* Members 0..3 in absolute cells 2, 0, 3, 1 facing 0, 1, 2, 3. */
-    DM1_F0115CreatureGroupPc34 four = {0, 3, 0x72, 0xe4};
-    DM1_F0115CreatureGroupPc34 pair = {1, 1, 0, 0};
-    DM1_F0115CreatureGroupPc34 one = {0, 0, DM1_F0115_CELLS_CENTERED, 2};
+    DM1_F0115CreatureGroupPc34 four = {0, 3, 0x72, 0xe4, 0};
+    DM1_F0115CreatureGroupPc34 pair = {1, 1, 0, 0, 0};
+    DM1_F0115CreatureGroupPc34 one = {0, 0, DM1_F0115_CELLS_CENTERED, 2, 0};
     int x, y, set, row, cell;
 
     assert(dm1_v1_f0115_door_pass_pc34(ORDER_ALL) == 0);
@@ -54,6 +54,11 @@ int main(void)
     assert(s[0].viewCell == 3 && s[1].viewCell == 2);
     /* PC 3.4 never draws quarter-square creatures beside the party. */
     assert(dm1_v1_f0115_creature_steps_pc34(&four, 0, 0, -1, 0x0002, s) == 0);
+    /* Atari ST and Amiga 2.x do. */
+    four.quarterBesideParty = 1;
+    assert(dm1_v1_f0115_creature_steps_pc34(&four, 0, 0, -1, 0x0002, s) == 1);
+    check(&s[0], 0, 3, 3, 1);
+    four.quarterBesideParty = 0;
 
     /* A lone creature in the middle is drawn once, after the last cell and
      * on a door square only in front of the panel. */

@@ -128,6 +128,68 @@ static int open_field(const char *archive, const char *md5)
     return 1;
 }
 
+/* Atari ST and Amiga 2.x. */
+static int early_edition;
+
+static int shrink(int from, int to, int at)
+{
+    const unsigned step = ((unsigned)(from << 10) / (unsigned)to) << 6;
+    return (int)((step / 2u + 0x7fffu + (unsigned)at * step) >> 16);
+}
+
+/* DUNVIEW.C F0115 (MEDIA009) for a lone creature seen from the front: the
+ * picture at the G0224 place, F0129 at 20/32 and 16/32 of its words, and the
+ * changed colors. Colors 9 and 10 depend on the map. */
+static int early_creature(int type, int distance)
+{
+    static const unsigned char native[27] = {0, 4, 6, 10, 12, 16, 19, 21, 23, 25, 29, 33, 35,
+        39, 43, 47, 51, 55, 59, 63, 67, 69, 73, 77, 81, 85, 86};
+    static const unsigned char set[27] = {1, 0, 0, 2, 1, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0,
+        2, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    static const unsigned char clear[27] = {13, 11, 11, 4, 4, 8, 13, 4, 4, 4, 4, 4, 4, 13, 4,
+        4, 4, 4, 4, 13, 4, 4, 4, 4, 4, 4, 4};
+    static const unsigned char places[3][3][2] = {{{109, 111}, {111, 85}, {111, 72}},
+        {{111, 119}, {111, 90}, {111, 75}}, {{111, 81}, {111, 66}, {111, 60}}};
+    static const unsigned char colors[2][16] = {
+        {0, 1, 2, 3, 4, 3, 6, 7, 5, 9, 10, 11, 12, 13, 14, 15},
+        {0, 12, 1, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 2, 0, 13}};
+    /* GraphicInfo 0x0180: the front is mirrored two squares away. */
+    const int mirrored = distance == 2 && (type == 2 || type == 4 || type == 5 ||
+        type == 9 || type == 10 || type == 18 || type == 21 || type == 22 || type == 24);
+    static unsigned char expected[VIEW_WIDTH * VIEW_HEIGHT];
+    const M11_AssetSlot *slot = M11_AssetLoader_Load(&game.assetLoader, 584u + native[type]);
+    const int scale = distance == 1 ? 32 : distance == 2 ? 20 : 16;
+    int words, half, high, x, y, wrong = 0;
+    CHECK(slot && slot->loaded && slot->pixels, "picture of creature %d", type);
+    /* These four pictures are padded to whole blocks of 16 pixels. */
+    words = type == 2 || type == 5 || type == 17 ? 24 : slot->width / 2;
+    half = scale == 32 ? words : (words * scale + scale / 2) >> 5;
+    high = scale == 32 ? slot->height : (slot->height * scale + scale / 2) >> 5;
+    memset(expected, 255, sizeof(expected));
+    for (y = 0; y < high; ++y)
+        for (x = 0; x < half * 2; ++x) {
+            const int px = places[set[type]][distance - 1][0] - half + 1 +
+                (mirrored ? half * 2 - 1 - x : x);
+            const int py = places[set[type]][distance - 1][1] - high + 1 + y;
+            const int pixel = slot->pixels[shrink(slot->height, high, y) * slot->width +
+                                           shrink(words * 2, half * 2, x)] & 15;
+            const int seen = distance == 1 ? pixel : colors[distance - 2][pixel];
+            const int hole = distance == 1 ? clear[type] : colors[distance - 2][clear[type]];
+            if (seen != hole && px >= 0 && px < VIEW_WIDTH && py >= 0 && py < VIEW_HEIGHT)
+                expected[py * VIEW_WIDTH + px] = (unsigned char)seen;
+        }
+    for (y = 0; y < VIEW_HEIGHT; ++y)
+        for (x = 0; x < VIEW_WIDTH; ++x) {
+            const int want = expected[y * VIEW_WIDTH + x];
+            const int at = (VIEW_TOP + y) * WIDTH + x;
+            if (want == 9 || want == 10) continue;
+            wrong += want == 255 ? frame[at] != empty[at] : (frame[at] & 15) != want;
+        }
+    SHOWN(!wrong, "creature %d at distance %d: %d pixels are not the original's",
+          type, distance, wrong);
+    return 1;
+}
+
 static int creatures(void)
 {
     struct DungeonThings_Compat *things = game.world.things;
@@ -188,6 +250,7 @@ static int creatures(void)
             SHOWN(count > 20, "creature %d at distance %d: %d pixels", type, distance, count);
             SHOWN(top > 0 && bottom < VIEW_HEIGHT - 1, "creature %d at distance %d: rows %d to %d",
                   type, distance, top, bottom);
+            if (early_edition && !early_creature(type, distance)) return 0;
             ++shown;
         }
     }
@@ -257,7 +320,10 @@ static int explosions(const char *archive, const char *md5)
                       "explosion %d", kinds[i]);
                 draw("explosion", kinds[i], forward, side);
                 count = changed(&top, &bottom);
-                SHOWN(count > 20, "explosion %d at %d,%d is missing", kinds[i], forward, side);
+                /* On Atari ST and Amiga 2.x (G0225) the sparks beside the
+                 * nearest square stay outside the view. */
+                SHOWN(count > 20 || (early_edition && forward == 1 && side),
+                      "explosion %d at %d,%d is missing", kinds[i], forward, side);
                 /* The picture is see-through around the blast. */
                 SHOWN(!forward || count < 100 * 90, "explosion %d at %d,%d covers %d pixels",
                       kinds[i], forward, side, count);
@@ -344,6 +410,8 @@ int main(int argc, char **argv)
     if (argc < 2) return 2;
     M11_GameView_Init(&game);
     if (!start(archive, argv[1])) { fprintf(stderr, "FAIL start\n"); return 1; }
+    early_edition = game.assetLoader.atariStDm1 ||
+        (game.assetLoader.legacyDm1 && game.assetLoader.legacyBigEndian);
     ok = wall_text(archive, argv[1]) && teleporters(archive, argv[1]) &&
          spells(archive, argv[1]) && explosions(archive, argv[1]) && creatures() && !missing;
     M11_GameView_Shutdown(&game);

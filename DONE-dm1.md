@@ -56,6 +56,43 @@ in one piece with the side view.
 Looked at 24 places with a creature on that square and 16 with things, PC 3.4,
 at 1280x360. `m11_dm1_modern_side_fill_real` checks the height of a Ghost there.
 
+## Creatures, missiles and clouds at their own places on Atari ST and Amiga 2.x
+
+These programs keep the places of creatures, missiles and explosions in
+graphic 558 and shrink distant pictures to 20/32 and 16/32, not to PC 3.4's
+21/32 and 14/32 (DUNVIEW.C F0115, VIDEO.C F0129). Firestaff used the PC 3.4
+places and sizes there, a few pixels off. It now reads graphic 558. The
+French and German Amiga programs without that graphic keep the PC places.
+
+- A small creature right beside the party is drawn on Atari ST and Amiga 2.x.
+  PC 3.4 never draws it.
+- In every edition a distant creature loses the pixels whose changed colour
+  equals the changed key colour (F0115). Only the Ruster has any.
+
+`test_m11_dm1_editions_square_contents_real` checks all 27 creatures at three
+distances pixel by pixel against its own reading of graphic 558.
+
+## Names in an exported PC 3.4 save
+
+Firestaff pads champion names and titles with spaces and wrote them that way.
+The original prints up to a zero byte (REVIVE.C F0280), so in DOSBox the name
+ran on into the title, over the bars and the party's figures. Names and
+titles now end with a zero byte. A champion whose hand was still resting
+after a blow is now saved as resting (F0330, F0253); the original let that
+champion strike at once.
+
+## The whole screen against PC 3.4
+
+Exported games were opened in DOSBox and in Firestaff, run tick by tick and
+compared as whole 320x200 pictures, every fourth tick for 80 ticks. Found and
+fixed this way:
+
+- Firestaff drew the POISONED label below a poisoned champion's status box,
+  over the dungeon. The original shows it only on the food and water page of
+  the inventory (PANEL.C F0345).
+- FUSE makes its cloud on the square ahead even when that is a wall. In an
+  alcove the original shows it (F0115); Firestaff did not.
+
 ## Wall slabs and empty corners at 32:9 in DM1 Modern
 
 The stone camera stands behind the party, so the side bands see past the near

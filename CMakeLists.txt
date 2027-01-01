@@ -9768,6 +9768,7 @@ set(M11_SOURCES
     src/csb/csb_v1_atari_st_vblank.c
     src/csb/csb_v1_atari_st_animation_assets.c
     src/csb/csb_v1_atari_f0115_creature_plan.c
+    src/dm1/dm1_v1_early_f0115_places.c
     src/csb/csb_v1_f0385_action_damage.c
     src/csb/csb_v1_atari_f0115_projectile_plan.c
     src/csb/csb_v1_atari_f0115_explosion_plan.c
