@@ -4416,7 +4416,9 @@ static int32_t mind_walk_now(DM2_Mind *m)
     if ((m->ai->w0AIFlags & 0x100u) != 0u) {
         m->slot[0x1a] = 0x26u;
         m->slot[0x1c] = 4u;
-        return dm2_runtime_ccm_attack_party(m->goal, m->slot, 0x26u, m->type);
+        /* c_creature.cpp, WALK_NOW: it rams what is ahead and then tries the
+         * step all the same. */
+        (void)dm2_runtime_ccm_attack_party(m->goal, m->slot, 0x26u, m->type);
     }
     if (!mind_go(m, m->slot[0x20] | 0x80, m->x, m->y, x, y,
                  (int8_t)m->slot[0x1b]) ||

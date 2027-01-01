@@ -54,6 +54,23 @@ as in the original (`c_events.cpp:734-945`).
   statue and the chest with clicks in the PC, Macintosh, Amiga and FM Towns
   editions; the party is put beside them.
 
+## Shoves, rams and failed commands (2027-01)
+
+- List 24 of the comparison with DOS (findings 181-184). Walking into something
+  heavy hurts the party first and then tries the push (`c_move.cpp:509-531`).
+  Every command of a creature that fails ends the walk it belongs to, also
+  blows, spells, shots and thefts (`c_creature.cpp:3191-3208`). A creature that
+  rams takes the step as well (`c_creature.cpp:2845-2875`). The two movement
+  clocks are counted down at the end of the tick (`startend.cpp:890-901`), and a
+  shoved step forward or back adds half the walk delay (`c_move.cpp:598-605`).
+- PC DOS English, real clicks, no health, food or money given by a tool: the
+  party of four new champions went from the food shop back into the castle and
+  killed all four Dark Vexirk on map 8, with every champion alive. The fights
+  were searched with many restarts from a save, as a patient player would do.
+  The Vexirk King was not beaten. He turns into a Dark Vexirk and back
+  (commands 0x3B and 0x3C, CREATURE_TRANSFORM) and is at full health after each
+  change, as in the source.
+
 ## Shops, food and the choice after a defeat (2027-01)
 
 - The choice after a defeat shows its two buttons. They were missing, and one

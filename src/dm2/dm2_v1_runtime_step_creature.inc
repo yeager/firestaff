@@ -8,8 +8,7 @@
 
 enum {
     DM2_STEP_FREE = 0,  /* nobody in the way, or somebody who was shoved */
-    DM2_STEP_STOP = 1,  /* the party just stays */
-    DM2_STEP_BUMP = 2   /* ... and hurts itself on something solid */
+    DM2_STEP_STOP = 1   /* the party stays; anything solid has hurt it */
 };
 
 /* MOVE_RECORD_TO of a creature with its think timer
@@ -103,6 +102,10 @@ static int dm2_runtime_step_meets_creature(DM2_V1_RuntimeState *rt,
             !query.failed)
             return DM2_STEP_STOP;
         if (rt->source_party.heros_in_party <= 0) return DM2_STEP_STOP;
+        if (solid) { /* c_move.cpp:509-529: the party is hurt first */
+            int heroes[2];
+            dm2_runtime_bump_party(rt, dir, dir + 2, x, y, heroes);
+        }
         if (tiles && width > 0 && height > 0 && ai->Weight != 0xffu &&
             dm2_v1_skproject_is_creature_movable_there_variant(
                 (int16_t)x, (int16_t)y, (uint8_t)dir, (uint16_t)creature,
@@ -111,20 +114,12 @@ static int dm2_runtime_step_meets_creature(DM2_V1_RuntimeState *rt,
                 dm2_runtime_push_pull_creature_at, NULL, rt, &found,
                 &movable) &&
             dm2_runtime_push_pull_lift(rt, ai->Weight)) {
-            if (solid) {
-                int heroes[2];
-                dm2_runtime_bump_party(rt, dir, dir + 2, x, y, heroes);
-            }
             return dm2_runtime_shove_creature(rt, dungeon, map, creature, ai,
                                               x, y, dir)
                 ? DM2_STEP_FREE : DM2_STEP_STOP;
         }
         if (!is_static && rt->caii_ready && rt->caii.valid) {
             DM2_V1_CaiiAttackReceipt attack;
-            if (solid) { /* c_move.cpp:509-542: the party is hurt first */
-                int heroes[2];
-                dm2_runtime_bump_party(rt, dir, dir + 2, x, y, heroes);
-            }
             memset(&attack, 0, sizeof(attack));
             (void)dm2_v1_caii_attack_creature(
                 &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
@@ -133,7 +128,7 @@ static int dm2_runtime_step_meets_creature(DM2_V1_RuntimeState *rt,
                 &attack);
             return DM2_STEP_STOP;
         }
-        return solid ? DM2_STEP_BUMP : DM2_STEP_STOP;
+        return DM2_STEP_STOP;
     }
     /* Somebody on the way in from a square next to it. */
     if (dm2_runtime_near_creature(rt, map, x, y, 0xffu, &near_creature,

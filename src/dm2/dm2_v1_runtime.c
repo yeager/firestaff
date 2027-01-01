@@ -10648,13 +10648,8 @@ static int32_t dm2_runtime_ccm_proceed_walking(
             int handled = 0;
             const int32_t result = mind_proceed(&mind, command, &handled);
             if (handled) {
-                if (mind.gone) return DM2_V1_CCM_PROCEED_SUPPRESS_REQUEUE;
-                /* PROCEED_CCM (c_creature.cpp:3206): a command that failed
-                 * ends the walk it belongs to. */
-                if (result != 0 &&
-                    result != DM2_V1_CCM_PROCEED_SUPPRESS_REQUEUE)
-                    mind.memory->left = 0u;
-                return result;
+                return mind.gone ? DM2_V1_CCM_PROCEED_SUPPRESS_REQUEUE
+                                 : result;
             }
         }
     }
@@ -10844,6 +10839,25 @@ static int dm2_runtime_ccm_ai_goal(
         return strategy.go_there_result != 0;
     slot[0x1a] = (uint8_t)strategy.final_command;
     return 1;
+}
+
+/* DM2_PROCEED_CCM's end (c_creature.cpp:3191-3208): a command that failed,
+ * whichever it was, ends the walk it belongs to. */
+static int32_t dm2_runtime_ccm_proceed(
+    void *context, uint8_t command, uint16_t creature_type,
+    uint8_t *slot, uint16_t adj0, uint16_t adj1,
+    unsigned long game_tick)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    DM2_Mind mind;
+    DM2_MindMemory *memory =
+        goal && slot && mind_open(&mind, goal, slot) ? mind.memory : NULL;
+    const int32_t result = dm2_runtime_ccm_proceed_walking(
+        context, command, creature_type, slot, adj0, adj1, game_tick);
+    if (memory && result != 0 &&
+        result != DM2_V1_CCM_PROCEED_SUPPRESS_REQUEUE)
+        memory->left = 0u;
+    return result;
 }
 
 /* The start of a command that another owner gave (c_ai.cpp:5412-5436).
@@ -11383,7 +11397,7 @@ static int dm2_runtime_think_body(
                     (unsigned long)rt->tick_count,
                     dm2_runtime_ccm_ai_goal, &goal_context,
                     dm2_runtime_ccm_new_command, &goal_context,
-                    dm2_runtime_ccm_proceed_walking, &goal_context,
+                    dm2_runtime_ccm_proceed, &goal_context,
                     &ccm_receipt);
                 dm2_v1_ccm_set_cloud_callback(NULL, NULL);
                 if (ccm_receipt.init_01a3_runs != 0)
@@ -18938,18 +18952,6 @@ static void dm2_runtime_tick(void) {
     if (((uint32_t)rt->tick_count & 0x1ffu) == 0u)
         dm2_runtime_burn_lighting_items(rt);
 
-    /* startend.cpp's source tick decrements these two restored c_move
-     * globals before it polls input (lines 890-900).  They are independent
-     * of Firestaff's presentation cooldown: retain their i16 non-zero
-     * semantics exactly, including a negative value from an external save,
-     * and do not reinterpret them as host frame counts. */
-    if (rt->source_movement_valid) {
-        if (rt->source_movement.move_clock != 0)
-            rt->source_movement.move_clock--;
-        if (rt->source_movement.move_event != 0)
-            rt->source_movement.move_event--;
-    }
-
     /* skweathr.cpp derives environmental time from its source globals and
      * tick schedule. The former fixed 1,092-tick minute was invented, so do
      * not advance a recovered value until that owner is imported. */
@@ -19152,6 +19154,17 @@ static void dm2_runtime_tick(void) {
     }
     if (((uint32_t)rt->tick_count & (rt->source_sleeping ? 15u : 63u)) == 0)
         dm2_runtime_update_mana_tick(rt);
+
+    /* SKULLWIN/startend.cpp:890-901 counts these two down near the end of the
+     * tick, after the timers and the waited step (831-837) and before the
+     * input. A shove in this tick is therefore counted down at once. A
+     * negative value from a save counts on as in the original. */
+    if (rt->source_movement_valid) {
+        if (rt->source_movement.move_clock != 0)
+            rt->source_movement.move_clock--;
+        if (rt->source_movement.move_event != 0)
+            rt->source_movement.move_event--;
+    }
 
     /* The hands rest after that (startend.cpp:871-872): blows of this tick
      * still meet the guard of a hand that gets ready in it, and a champion
@@ -28959,6 +28972,9 @@ static void dm2_runtime_take_creature_push(DM2_V1_RuntimeState *rt)
         dm2_runtime_source_party_walk_delay(rt, &delay, weight) && delay > 1) {
         rt->pushed_step_dir = dir;
         rt->pushed_step_wait = delay / 2;
+        rt->source_movement.move_clock = (int16_t)(uint16_t)(
+            (uint16_t)rt->source_movement.move_clock + (uint16_t)(delay / 2));
+        rt->source_movement.move_event = 0; /* L_fin1, c_move.cpp:598-605 */
         return;
     }
     (void)dm2_runtime_move_internal(dir, 0, 1, delay,
@@ -29372,7 +29388,6 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
                 if (!dragged)
                     creature_step = dm2_runtime_step_meets_creature(
                         rt, dd, target_map, nx, ny, dir & 3);
-                bump = creature_step == DM2_STEP_BUMP;
             }
             /* All other tile types (1=floor, 3=floor_ornate,
              * 8=teleporter, 10=water, etc.) are passable. */

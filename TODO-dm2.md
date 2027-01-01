@@ -44,7 +44,7 @@ differences are item 11. Most important first:
 4. Creatures that finish these commands in play have not been seen: jumping
    (0x05), putting down, taking and trading items (0x0B-0x0D, 0x15, 0x16,
    0x19, 0x29-0x2E), wall switches (0x2F-0x31), ladders (0x35-0x3A),
-   transforming (0x3B, 0x3C) and summoning (0x3E-0x40).
+   and summoning (0x3E-0x40).
 5. The corrections listed in `DONE-dm2.md`, "Combat, missiles and sound
    against the DOS source", come from differences found in side by side runs
    and in the source. Thrown items, spells by runes, moving and sleeping
@@ -61,11 +61,8 @@ differences are item 11. Most important first:
    several tile chains end in it. A creature appended there is then listed on
    all those tiles. Find out what the original loader does with these records
    (`SKULLWIN/c_savegame.cpp` DM2_READ_RECORD_CHECKCODE).
-9. The second missile of a paired wall shooter loses w6 >> 12 energy per step
-   as in `SKULLWIN/c_tim_proc.cpp:1810` and SPX v4 `skevent.cpp`.
-   `SKWINDOS/dm2byg.cpp:2841` passes the direction instead. Settle this
-   against the DOS executable.
-10. Extended GDAT spell definitions still use the fixed spell table.
+9. Settled, see `DONE-dm2.md`, "Buttons that look pressed".
+10. Settled, see the same section.
 11. Viewport differences that are left against the original program: the
    light level of the first square after some map changes (maps 14, 17, 30, 38,
    39, 41 and 42), another frame picture on the gate of map 10 at 12,11, and
