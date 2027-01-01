@@ -1,3 +1,16 @@
+## The inventory stays open in CSB Modern with a chest or a scroll in hand
+
+With a chest or a scroll in the action hand, CSB Modern drew the dungeon over
+the inventory. The 3D view only knew the food and water panel and a few others,
+and PANEL.C F0347 shows none of them then. An open inventory now always keeps
+its page. `m11_csb_modern_hud_real_en` opens it with a scroll in hand on
+FM Towns. The chest was also looked at on Atari ST 2.1 and Amiga 3.1 and 3.3,
+with chest contents supplied by the harness.
+
+On the Atari ST, the disabled arrows beside the inventory stayed a dotted
+pattern. That edition blackens the other half of the checker than the later
+ones do. Modern now accepts either half (`m11_modern_hud_scaler`).
+
 ## Lit object icons in CSB Modern
 
 Object icons in the inventory, an open chest, the hands and under the pointer

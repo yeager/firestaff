@@ -269,6 +269,14 @@ int main(int argc, char **argv)
     STEP(left(50, 10) && view.inventoryPanelActive);
     STEP(page("inventory", 1, 0, 1));
     STEP(neural("inventory", 0));
+    /* A scroll in the action hand replaces the food and water panel (PANEL.C
+     * F0347). The 3D view once covered the inventory then. */
+    STEP(left(50, 10) && !view.inventoryPanelActive);
+    view.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
+        ((CSB_V1_BootProfile *)view.csbBootProfile)->runtime.party_state.Champions[0]
+            .Slots[CSB_V1_SLOT_ACTION_HAND] = (unsigned short)(THING_TYPE_SCROLL << 10);
+    STEP(left(50, 10) && view.inventoryPanelActive && !view.v1FoodWaterPanelActive);
+    STEP(page("scroll", 1, 0, 1));
     view.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
     view.presentationWidth = 1280;
     view.presentationHeight = 800;

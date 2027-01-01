@@ -292,14 +292,16 @@ int main(void)
         CSB_MagicMapPresentation map={0};
         int before=attempts;
         view->csbMagicMapPresentation=&map;
-        view->inventoryPanelActive=1; /* ordinary inventory remains supported */
+        /* The inventory covers the dungeon with any panel in it. */
+        view->inventoryPanelActive=1;
+        CHECK(!M11_CsbV22Present_Draw(view,page) && attempts==before);
+        view->inventoryPanelActive=0;
         CHECK(M11_CsbV22Present_Draw(view,page) && attempts==before+1);
         map.valid=1;
         CHECK(!M11_CsbV22Present_Draw(view,page) && attempts==before+1);
         map.valid=0;
         CHECK(M11_CsbV22Present_Draw(view,page) && attempts==before+2);
         view->csbMagicMapPresentation=NULL;
-        view->inventoryPanelActive=0;
         M11_CsbV22Present_Close();
     }
     unsetenv("FIRESTAFF_CSB_SHARED_GL");

@@ -116,6 +116,23 @@ int main(void)
         CHECK(draw(&s, NULL, 0, out) && !is(at(out, 20 * S - 1, 15 * S), 2));
     }
 
+    /* A box greyed out with either half of the checker becomes one even,
+     * darker color. The Atari ST blackens the other half. */
+    for (int kept = 0; kept < 2; ++kept) {
+        static uint8_t whole[320 * 200], big[320 * 4 * 200 * 4 * 4];
+        M11_ModernHudScaler hud = {0};
+        int uneven = 0;
+        memset(whole, 0, sizeof(whole));
+        for (int y = 124; y <= 168; ++y) for (int x = 233; x < 320; ++x)
+            whole[y * 320 + x] = ((x ^ y) & 1) == kept;
+        CHECK(m11_modern_hud_draw_page(&hud, whole, (const uint8_t (*)[3])palette,
+            0, 33, 0, 4, big));
+        for (int y = 130 * 4; y < 160 * 4; ++y) for (int x = 240 * 4; x < 310 * 4; ++x)
+            uneven += big[(y * 1280 + x) * 4 + 1] != 204 * 3 / 5;
+        CHECK(!uneven);
+        m11_modern_hud_scaler_destroy(&hud);
+    }
+
     CHECK(!m11_modern_hud_scaler_draw(&s, page, W, H, (const uint8_t (*)[3])palette,
         NULL, 0, 17, out, sizeof(out)));
     CHECK(!m11_modern_hud_scaler_draw(&s, page, W, H, (const uint8_t (*)[3])palette,

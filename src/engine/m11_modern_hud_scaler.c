@@ -364,9 +364,9 @@ int m11_modern_hud_scaler_draw(M11_ModernHudScaler *s,
     return 1;
 }
 
-/* BLITFILL.C F0136 greys out a disabled control box by forcing every pixel
- * with an even x^y to black. Enlarged, that checker is the most visible
- * pixel pattern in the HUD. Show the same box filled in at reduced
+/* BLITFILL.C F0136 greys out a disabled control box by forcing every second
+ * pixel to black: those with an even x^y, or an odd one on the Atari ST.
+ * Enlarged, that checker is the most visible pixel pattern in the HUD. Show the same box filled in at reduced
  * brightness. An enabled box always has colored pixels of both parities, so
  * the page itself says which boxes are disabled. */
 static void fill_hatched(uint8_t *page,uint8_t palette[256][3],int japanese)
@@ -388,18 +388,15 @@ static void fill_hatched(uint8_t *page,uint8_t palette[256][3],int japanese)
     for(unsigned b=0;b<3;b++){
         const M11_HudRect *r=&boxes[b];
         const int right=r->x+r->width-1,bottom=r->y+r->height-1;
-        unsigned lit=0;
-        int hatched=1;
-        for(int y=r->y;y<=bottom && hatched;y++)for(int x=r->x;x<=right;x++){
-            if(black[page[y*320+x]])continue;
-            if((x^y)&1)lit++;
-            else{hatched=0;break;}
-        }
-        if(!hatched || lit<64)continue;
+        unsigned lit[2]={0,0};
+        for(int y=r->y;y<=bottom && !(lit[0] && lit[1]);y++)for(int x=r->x;x<=right;x++)
+            lit[(x^y)&1]+=!black[page[y*320+x]];
+        if((lit[0] && lit[1]) || lit[0]+lit[1]<64)continue;
+        const int kept=lit[1]!=0;
         /* Untouched pixels only ever read untouched neighbours, so the box
          * can be rebuilt in place, then dimmed. */
         for(int y=r->y;y<=bottom;y++)for(int x=r->x;x<=right;x++){
-            if((x^y)&1)continue;
+            if(((x^y)&1)==kept)continue;
             uint8_t *p=page+y*320+x;
             const int l=x>r->x?p[-1]:-1,q=x<right?p[1]:-1;
             const int u=y>r->y?p[-320]:-1,d=y<bottom?p[320]:-1;

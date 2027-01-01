@@ -162,6 +162,9 @@ static int source_overlay_active(const M11_GameViewState *view,
         view->sessionTimerReminderOverlayActive || view->pauseReasons ||
         view->resting || view->world.partyIsResting ||
         profile->runtime.csbwin_party_sleeping ||
+        /* C017 fills the aperture whatever its panel holds: PANEL.C F0347
+         * shows a chest or a scroll there instead of food and water. */
+        view->inventoryPanelActive ||
         view->candidateMirrorPanelActive || view->candidateMirrorRenameActive ||
         view->v1InventoryDragActive ||
         view->v1EyePressActive || view->dm1EyeDelayPending ||
