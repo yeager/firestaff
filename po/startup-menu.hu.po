@@ -49,20 +49,20 @@ msgstr "A KAZAMATA BETÖLTÉSE NEM SIKERÜLT"
 msgid "CHECK DUNGEON.DAT"
 msgstr "ELLENŐRIZZE: DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:757 src/engine/main_loop_m11.c:15415
-#: src/engine/main_loop_m11.c:15438 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:757 src/engine/main_loop_m11.c:15540
+#: src/engine/main_loop_m11.c:15563 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
-#: src/engine/main_loop_m11.c:15411 src/engine/main_loop_m11.c:15434
+#: src/engine/main_loop_m11.c:15536 src/engine/main_loop_m11.c:15559
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "A CSB SEGÉDLEMEZ NEM ELÉRHETŐ"
 
-#: src/engine/main_loop_m11.c:15413
+#: src/engine/main_loop_m11.c:15538
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "ELLENŐRZÖTT FM TOWNS CSB-FÁJLOK SZÜKSÉGESEK"
 
-#: src/engine/main_loop_m11.c:15436
+#: src/engine/main_loop_m11.c:15561
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1 SZÜKSÉGES: HCSB.HTC, HCSB.DAT ÉS MINI.DAT"
 

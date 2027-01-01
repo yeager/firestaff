@@ -26145,34 +26145,6 @@ the party and the front (`csb_v22_wide_fields_build`). Looked at in seven views
 at 2560 x 720 and 896 x 544 on FM Towns. Software OpenGL only. Test:
 `csb_v22_wide_teleporter`.
 
-## Party death in CSB Modern on every edition
-
-Looked at with the original files of Atari ST 2.1, Amiga 3.1, 3.3 and 3.5
-(English and multilingual) and FM Towns English and Japanese, in Modern at
-1280x720 with software graphics: the last dungeon view, THE END, the restart
-box (F1011) in English, French and German, the credits, and the way back. A
-click on the box where the window shows it loads the saved game. Without a
-saved game the credits end at the launcher.
-
-The victory pages were looked at on Atari ST 2.1, Amiga 3.1 and FM Towns
-English. On Atari ST the 3D view covered most of the page with the champions;
-whole pages are now left alone. While the last dungeon page fades out (F0436),
-the 3D view darkens with it instead of giving way to the original picture.
-`m11_csb_v22_editions_*` now lets the party die, restarts and wins.
-
-## Thieves' Eye in moving doors and behind clouds in CSB Modern
-
-F0111 cuts C16 into the door bitmap before it draws the panel, so the hole goes
-up with a rising door and parts with a split one. `open_door_holes` now takes
-the hole's place from the door panel in the 3D scene, for states 1 to 4. The
-tunnel and its glow in a wall are drawn in the scene itself (`draw_hole_rim`),
-so clouds, thrown spells and creatures in front of the wall now cover them.
-Looked at on FM Towns, Atari ST 2.1 and Amiga 3.1 with six doors in all four
-states, among them a split and a lightning door, and with a poison cloud, a
-fireball and a spell in flight on the party's square. Software OpenGL only.
-`csb_v22_wide_wall_viewport_gl_original` follows the hole in two rising doors.
-The split door has no test of its own.
-
 ## Groups in a closed doorway
 
 A group can stand on the square of a door the party looks straight at. F0115 is
