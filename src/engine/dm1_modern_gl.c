@@ -64,6 +64,7 @@ typedef struct GlApi {
  PFNGLUNIFORM2FPROC Uniform2f;
  PFNGLUNIFORM3FPROC Uniform3f;
  PFNGLUNIFORM4FVPROC Uniform4fv;
+ PFNGLGETUNIFORMFVPROC GetUniformfv;
  PFNGLGENVERTEXARRAYSPROC GenVertexArrays;
  PFNGLBINDVERTEXARRAYPROC BindVertexArray;
  PFNGLDELETEVERTEXARRAYSPROC DeleteVertexArrays;
@@ -167,6 +168,7 @@ typedef struct GlState {
  GLuint ibo;
  uint64_t stillBase,stillFrames;
  int keepStill,stillFailed,meshShadowsDrawn,stillAge;
+ GLuint meshDepthProgram;
  GLuint volumeProgram,plainProgram,stoneProgram; /* program is one of these two. */
  int supersample;
  int contactApplied;
@@ -267,6 +269,7 @@ static int load_api(GlApi *g){
  LOAD(UseProgram,"glUseProgram");LOAD(GetUniformLocation,"glGetUniformLocation");
  LOAD(Uniform1f,"glUniform1f");LOAD(Uniform1i,"glUniform1i");
  LOAD(Uniform2f,"glUniform2f");
+ LOAD(GetUniformfv,"glGetUniformfv");
  LOAD(Uniform3f,"glUniform3f");LOAD(Uniform4fv,"glUniform4fv");LOAD(GenVertexArrays,"glGenVertexArrays");
  LOAD(BindVertexArray,"glBindVertexArray");LOAD(DeleteVertexArrays,"glDeleteVertexArrays");
  LOAD(GenBuffers,"glGenBuffers");LOAD(BindBuffer,"glBindBuffer");
@@ -447,6 +450,25 @@ static const char shadow_vertex_shader[]=
 static const char shadow_fragment_shader[]=
  "#version 330 core\n"
  "in vec3 relative;void main(){gl_FragDepth=length(relative)/64.0;}\n";
+
+/* Depth of the visible creatures and items, with the discards that the scene
+ * shader applies to them. */
+static const char mesh_depth_fragment_shader[]=
+ "#version 330 core\n"
+ "in vec3 vModelPosition; in vec2 vUv; in float vTint; flat in float vSpriteLayer;\n"
+ "uniform vec2 viewportSize; uniform sampler2DArray spriteMaps,creatureSkins;\n"
+ "void main(){\n"
+ " if(vSpriteLayer>=0.0){float mask;\n"
+ "  if(vTint<0.0){ivec2 pixel=ivec2(gl_FragCoord.xy);\n"
+ "   pixel.y=int(viewportSize.y)-1-pixel.y;pixel/=max(1,int(viewportSize.x)/224);\n"
+ "   bool whole=(vTint> -5.4&&vTint< -4.8)||(vTint> -3.25&&vTint< -2.75);\n"
+ "   int rectCode=whole?(224+256*136):int(vModelPosition.z+0.5);ivec2 size=ivec2(rectCode%256,rectCode/256);\n"
+ "   ivec2 source=pixel-ivec2(vModelPosition.xy+vec2(0.5));\n"
+ "   if(any(lessThan(source,ivec2(0)))||any(greaterThanEqual(source,size)))discard;\n"
+ "   mask=texelFetch(spriteMaps,ivec3(source,int(vSpriteLayer)),0).a;}\n"
+ "  else mask=texture(spriteMaps,vec3(vUv,vSpriteLayer)).a;\n"
+ "  if(mask<0.5)discard;}\n"
+ " if(vTint< -29.5&&texture(creatureSkins,vec3(vUv,2.0*floor(-vTint-29.5))).a<0.02)discard;}\n";
 
 static const char fragment_shader[]=
  "in vec3 vNormal; in vec3 vColor; in vec3 vProperties; in vec3 vWorldPosition; in vec2 vUv; in float vDepth;\n"
@@ -1925,6 +1947,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->ibo)state->gl.DeleteBuffers(1,&state->ibo);
  if(state->plainProgram)state->gl.DeleteProgram(state->plainProgram);
  if(state->stoneProgram)state->gl.DeleteProgram(state->stoneProgram);
+ if(state->meshDepthProgram)state->gl.DeleteProgram(state->meshDepthProgram);
  if(state->volumeProgram)state->gl.DeleteProgram(state->volumeProgram);
  if(state->presentProgram)state->gl.DeleteProgram(state->presentProgram);
  if(state->temporalProgram)state->gl.DeleteProgram(state->temporalProgram);
@@ -2471,6 +2494,9 @@ typedef struct Veil {
  float opacity;
 } Veil;
 
+/* The triangles of one creature or item, in list order. */
+typedef struct MeshRange { int start,count; } MeshRange;
+
 typedef struct VertexList {
  GlVertex *data;
  uint32_t *index;
@@ -2482,6 +2508,8 @@ typedef struct VertexList {
  Dm1ModernFlaskRect flask;
  MeshCaster casters[DM1_MODERN_PRIMITIVE_CAPACITY];
  int casterCount;
+ MeshRange meshes[DM1_MODERN_PRIMITIVE_CAPACITY];
+ int meshCount;
  Veil veils[DM1_MODERN_PRIMITIVE_CAPACITY];
  int veilCount;
 } VertexList;
@@ -3288,11 +3316,13 @@ static int build_primitives(const Dm1ModernScene *scene,
    if(creature_volume(p)>=0&&stone_maps_active(state,scene))continue;
    if((p->sourceCreatureMesh&&p->kind!=DM1_MODERN_CREATURE)||
       !append_creature_mesh(scene,camera,p,layer,list,state))return 0;
+   list->meshes[list->meshCount++]=(MeshRange){start,list->count-start};
    add_caster(state,scene,list,start,firstVertex,p,camera);
    continue;
   }
   if(p->kind==DM1_MODERN_CREATURE&&p->sourceCreatureType==DM1_SOURCE_SWAMP_SLIME){
    if(!append_swamp_slime(scene,camera,p,list))return 0;
+   list->meshes[list->meshCount++]=(MeshRange){start,list->count-start};
    add_caster(state,scene,list,start,firstVertex,p,camera);
    continue;
   }
@@ -3300,6 +3330,7 @@ static int build_primitives(const Dm1ModernScene *scene,
    if(p->kind!=DM1_MODERN_CREATURE||
       (!p->sourceCreatureVolume&&p->sourceCreatureType!=10u)||
       !append_source_mummy_mesh(scene,camera,p,layer,list,state))return 0;
+   list->meshes[list->meshCount++]=(MeshRange){start,list->count-start};
    add_caster(state,scene,list,start,firstVertex,p,camera);
    continue;
   }
@@ -3851,6 +3882,53 @@ static void draw_solid(GlApi *g,const VertexList *list,int start,int count){
  if(end>start)draw_triangles(g,start,end-start);
 }
 
+/* Draw a range with its creatures and items. Their bodies, limbs and fur
+ * overlap, so the scene shader would color many pixels that are covered
+ * later. Find their depth first and color only the surface that shows. */
+static void draw_meshes(GlState *s,const VertexList *list,const Dm1ModernCamera *camera,
+                        int factor,int start,int count){
+ GlApi *g=&s->gl;
+ const int end=start+count;
+ int first=0,last;
+ while(first<list->meshCount&&list->meshes[first].start<start)first++;
+ for(last=first;last<list->meshCount&&list->meshes[last].start<end;last++){}
+ if(last>first&&!s->meshDepthProgram)
+  s->meshDepthProgram=link_program(g,vertex_shader,"",mesh_depth_fragment_shader);
+ if(last==first||!s->meshDepthProgram){draw_solid(g,list,start,count);return;}
+ /* The dungeon comes first, so that it keeps the pixels where a creature
+  * touches it, as in the frames that reuse the finished dungeon. */
+ if(list->meshes[first].start>start){
+  draw_solid(g,list,start,list->meshes[first].start-start);
+  start=list->meshes[first].start;
+ }
+ const GLuint program=s->meshDepthProgram;
+ GLfloat warp[4];
+ g->GetUniformfv(s->program,g->GetUniformLocation(s->program,"stoneWarp"),warp);
+ g->UseProgram(program);
+ g->Uniform4fv(g->GetUniformLocation(program,"stoneWarp"),1,warp);
+ uniform2(g,program,"cameraXZ",camera->x,camera->z);
+ uniform2(g,program,"cameraForward",cosf(camera->yawRadians),sinf(camera->yawRadians));
+ uniform2(g,program,"viewportSize",(float)factor*s->width,(float)factor*s->height);
+ uniform2(g,program,"jitterClip",2.0f*camera->jitterX/s->width,-2.0f*camera->jitterY/s->height);
+ uniform1(g,program,"tanHalf",tanf(camera->fieldOfViewRadians*0.5f));
+ uniform1(g,program,"aspect",(float)s->width/s->height);
+ uniform_integer(g,program,"spriteMaps",6);
+ uniform_integer(g,program,"creatureSkins",8);
+ for(GLuint i=0;i<4;i++)g->ColorMaskIndexed(i,GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+ for(int i=first;i<last;i++)draw_solid(g,list,list->meshes[i].start,list->meshes[i].count);
+ for(GLuint i=0;i<4;i++)g->ColorMaskIndexed(i,GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+ g->UseProgram(s->program);
+ for(int i=first;i<last;i++){
+  const MeshRange *m=&list->meshes[i];
+  if(m->start>start)draw_solid(g,list,start,m->start-start);
+  g->DepthFunc(GL_EQUAL);g->DepthMask(GL_FALSE);
+  draw_solid(g,list,m->start,m->count);
+  g->DepthFunc(GL_LESS);g->DepthMask(GL_TRUE);
+  start=m->start+m->count;
+ }
+ if(end>start)draw_solid(g,list,start,end-start);
+}
+
 /* Blend each veil over the finished scene. The first pass sets its depth,
  * identity and motion, so that only the nearest layer of cloth shows. */
 static void draw_veils(GlState *s,const VertexList *list,int factor){
@@ -3877,7 +3955,8 @@ static void draw_veils(GlState *s,const VertexList *list,int factor){
  }
 }
 
-static void draw_geometry(GlState *state,const VertexList *list,int factor,int start){
+static void draw_geometry(GlState *state,const VertexList *list,const Dm1ModernCamera *camera,
+                          int factor,int start){
  GlApi *g=&state->gl;
  if(list->flask.w){
   /* The split preserves depth and all MRTs. Freeze only the small
@@ -3886,18 +3965,18 @@ static void draw_geometry(GlState *state,const VertexList *list,int factor,int s
   int x=r->x*factor,y=(state->height-r->y-r->h)*factor;
   int w=r->w*factor,h=r->h*factor;
   const GLfloat box[4]={x,y,w,h};
-  draw_solid(g,list,start,list->flaskStart-start);
+  draw_meshes(state,list,camera,factor,start,list->flaskStart-start);
   g->ActiveTexture(GL_TEXTURE0+14);
   g->BindTexture(GL_TEXTURE_2D,state->flaskUnderlay);
   g->ReadBuffer(GL_COLOR_ATTACHMENT0);
   g->CopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,x,y,w,h);
   GLint location=g->GetUniformLocation(state->program,"flaskRect");
   g->Uniform4fv(location,1,box);
-  draw_solid(g,list,list->flaskStart,list->count-list->flaskStart);
+  draw_meshes(state,list,camera,factor,list->flaskStart,list->count-list->flaskStart);
   const GLfloat empty[4]={0};
   g->Uniform4fv(location,1,empty);
   g->ActiveTexture(GL_TEXTURE0+12);
- }else draw_solid(g,list,start,list->count-start);
+ }else draw_meshes(state,list,camera,factor,start,list->count-start);
  draw_veils(state,list,factor);
  if(list->panelOverlayCount>0){
   g->DepthFunc(GL_ALWAYS);
@@ -4377,7 +4456,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   uniform2(g,state->program,"viewportSize",2.0f*state->width,2.0f*state->height);
   uniform_integer(g,state->program,"samplePass",2);
   stone_view(state,camera,2);
-  draw_geometry(state,&list,2,0);
+  draw_geometry(state,&list,camera,2,0);
   g->BindFramebuffer(GL_FRAMEBUFFER,state->fbo);
   g->Viewport(0,0,state->width,state->height);
   uniform2(g,state->program,"viewportSize",(float)state->width,(float)state->height);
@@ -4389,7 +4468,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  const int start=still&&still_restore(state,still,scene,camera)?list.primitiveStart:0;
  gl_stage(state,"kept stone");
  hidden_columns_depth(state,0.0f);
- draw_geometry(state,&list,1,start);
+ draw_geometry(state,&list,camera,1,start);
  hidden_columns_depth(state,1.0f);
  gl_stage(state,"scene draw");
  if(!draw_volumes(state,scene,camera))goto finish;

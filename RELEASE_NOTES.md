@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, a large monster close to the party costs less graphics time. Only the parts of it that show are drawn in full.
 - In DM1 Modern, arrows, daggers, swords, axes, clubs and throwing stars are real 3D objects while they fly, and point the way they go. They were flat pictures.
 - DM1 Modern is now in 3D for the Atari ST and Amiga editions too, with the original HUD. Before, the launcher offered it only for the PC version.
 - In Dungeon Master on Atari ST and Amiga 2.x, texts carved in the wall ahead, such as "NONE SHALL PASS", show. They were missing. Teleporters show as blue sparks instead of noise.

@@ -1,3 +1,13 @@
+## Modern creatures without hidden work
+
+The scene shader colored each pixel of the Pain Rat on level 9 about 2.4
+times, since its body, limbs and fur overlap. draw_meshes in dm1_modern_gl.c
+now finds the depth of creatures and items with a small shader first and then
+colors only the surface that shows. With software OpenGL the scene draw of
+that view fell from 36 to 25 ms at 1080p; the kept walls were never the
+cause. In 120 views of PC 3.4 from all levels 93 are equal byte for byte. In
+the others at most 63 pixels differ, where two faces lie at the same depth.
+
 ## A menu-started game as an original PC 3.4 save
 
 The save menu's export now writes games that use the 467-slot event list of
