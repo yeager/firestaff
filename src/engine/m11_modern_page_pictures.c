@@ -13,6 +13,7 @@ typedef struct {
     int8_t x, y, width, height; /* The picture's place from the window's corner. */
     int8_t ground_x, ground_y, ink_x, ink_y; /* From the picture's corner. */
     int8_t inked;
+    uint8_t only; /* The page's color at the ink, if that tells it from another. */
 } Part;
 
 #ifndef M11_PAGE_PATTERNS /* The test has a list of its own. */
@@ -116,6 +117,7 @@ static int list_found(void *context, int x, int y, uint64_t pattern)
         if (part.x < 0 || part.y < 0 || part.x + part.width > W || part.y + part.height > H ||
             ground_x < 0 || ground_y < 0 || ground_x >= W || ground_y >= H ||
             ink_x < 0 || ink_y < 0 || ink_x >= W || ink_y >= H ||
+            (known->only && list->page[ink_y * W + ink_x] != known->only) ||
             (list->skip && part.x + part.width > list->viewport_x && part.x < list->viewport_x + 224 &&
              part.y + part.height > list->viewport_y && part.y < list->viewport_y + 136)) continue;
         for (int k = 0; k < list->count; ++k) {
@@ -133,7 +135,7 @@ static int list_found(void *context, int x, int y, uint64_t pattern)
     return list->count == M11_PAGE_PARTS;
 }
 
-enum { SHAPES = 8, EMPTY_HAND = 201 };
+enum { SHAPES = 8 };
 static struct { int icon, x, y; uint8_t pixels[256]; } shapes[SHAPES];
 static int shape_count, shape_cursor;
 
@@ -176,10 +178,44 @@ static void list_shape(Listing *list, const uint8_t *drawn, int i)
         .ground = under[0], .ink = under[0], .inked = M11_PAGE_DARK,
         .pictureWidth = 192, .pictureHeight = 192};
     if (under[0] != under[1]) return;
-    if (shapes[i].icon == EMPTY_HAND)
-        part.rgba = m11_modern_page_picture("page-empty-hand", &part.pictureWidth, &part.pictureHeight);
-    else part.rgba = m11_modern_item_picture(shapes[i].icon);
+    part.rgba = m11_modern_item_picture(shapes[i].icon);
     if (part.rgba) list->parts[list->count++] = part;
+}
+
+enum { BOARDS = 8, BOARD = 21 };
+static struct { int x, y, object, tone, pressed, greyed; uint8_t pixels[BOARD * BOARD]; } boards[BOARDS];
+static int board_count, board_cursor;
+
+void m11_modern_page_note_board(const uint8_t *page, int stride, int x, int y,
+    int object, int tone, int pressed, int greyed)
+{
+    int i = 0;
+    if (!page || stride != W || x < 0 || y < 0 || x > W - BOARD || y > H - BOARD) return;
+    while (i < board_count && (boards[i].x != x || boards[i].y != y)) ++i;
+    if (i == board_count) {
+        if (board_count < BOARDS) ++board_count;
+        else i = board_cursor++ % BOARDS;
+    }
+    boards[i].x = x;
+    boards[i].y = y;
+    boards[i].object = object;
+    boards[i].tone = tone;
+    boards[i].pressed = pressed;
+    boards[i].greyed = greyed;
+    for (int row = 0; row < BOARD; ++row)
+        memcpy(boards[i].pixels + row * BOARD, page + (y + row) * W + x, BOARD);
+}
+
+static void list_board(Listing *list, const uint8_t *drawn, int i)
+{
+    M11_PagePart part = {.x = boards[i].x, .y = boards[i].y, .width = BOARD, .height = BOARD,
+        .objectTone = boards[i].tone, .greyed = boards[i].greyed};
+    for (int row = 0; row < BOARD; ++row)
+        if (memcmp(boards[i].pixels + row * BOARD, drawn + (part.y + row) * W + part.x, BOARD)) return;
+    if (boards[i].object >= 0 && !(part.object = m11_modern_item_picture(boards[i].object))) return;
+    part.rgba = m11_modern_page_picture(boards[i].pressed ? "page-board-blank-pressed" : "page-board-blank",
+                                        &part.pictureWidth, &part.pictureHeight);
+    if (part.rgba && list->count < M11_PAGE_PARTS) list->parts[list->count++] = part;
 }
 
 int m11_modern_page_parts(const uint8_t *page, const uint8_t *drawn, int viewportX, int viewportY,
@@ -190,7 +226,34 @@ int m11_modern_page_parts(const uint8_t *page, const uint8_t *drawn, int viewpor
     for (int i = 0; i < PART_COUNT; ++i) sieve[PARTS[i].pattern >> 52] = 1;
     scan(page, sieve, list_found, &list);
     for (int i = 0; i < shape_count; ++i) list_shape(&list, drawn, i);
+    for (int i = 0; i < board_count; ++i) list_board(&list, drawn, i);
     return list.count;
+}
+
+enum { OBJECT = 192 };
+
+/* How much of the object's picture covers a point, in its own pixels. */
+static int object_alpha(const M11_PagePart *part, int x, int y)
+{
+    return x < 0 || y < 0 || x >= OBJECT || y >= OBJECT ? 0 : part->object[4 * (y * OBJECT + x) + 3];
+}
+
+/* The object and its shadow over a color of the board, at u,v source pixels
+ * times 192. */
+static void draw_object(const M11_PagePart *part, int u, int v, int color[3])
+{
+    const int x = (u - (part->width - 16) * OBJECT / 2) / 16, y = (v - (part->height - 16) * OBJECT / 2) / 16;
+    const int alpha = object_alpha(part, x, y);
+    const int shadow = (object_alpha(part, x - 7, y - 7) + object_alpha(part, x - 10, y - 10) +
+                        object_alpha(part, x - 13, y - 13)) / 3;
+    for (int c = 0; c < 3; ++c) color[c] -= color[c] * shadow * 7 / 2550;
+    if (!alpha) return;
+    const uint8_t *from = part->object + 4 * (y * OBJECT + x);
+    const int grey = (from[0] * 3 + from[1] * 6 + from[2]) * part->objectTone / 1000;
+    for (int c = 0; c < 3; ++c) {
+        const int value = !part->objectTone ? from[c] : grey > 255 ? 255 : grey;
+        color[c] += (value - color[c]) * alpha / 255;
+    }
 }
 
 void m11_modern_page_draw(const M11_PagePart *part, const uint8_t palette[256][3],
@@ -208,8 +271,12 @@ void m11_modern_page_draw(const M11_PagePart *part, const uint8_t palette[256][3
                 const int sx = (2 * (n * x + k % n) + 1) * part->pictureWidth / (2 * n * width);
                 const int sy = (2 * (n * y + k / n) + 1) * part->pictureHeight / (2 * n * height);
                 const uint8_t *from = part->rgba + 4 * (sy * part->pictureWidth + sx);
+                int seen[3] = {from[0], from[1], from[2]};
+                if (part->object)
+                    draw_object(part, (2 * (n * x + k % n) + 1) * OBJECT / (2 * n * scale),
+                                (2 * (n * y + k / n) + 1) * OBJECT / (2 * n * scale), seen);
                 for (int c = 0; c < 3; ++c) {
-                    int value = from[c];
+                    int value = part->greyed ? seen[c] * 3 / 5 : seen[c];
                     if (part->inked == M11_PAGE_DARK) value /= 4;
                     else if (part->inked) value = value < 128 ? ink[c] * value / 128 :
                         ink[c] + (255 - ink[c]) * (value - 128) / 127;

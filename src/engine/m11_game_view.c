@@ -110669,6 +110669,16 @@ static void m11_dm2_note_item_after(const M11_Dm2ItemNote *note, const uint8_t *
                              note->y + (note->stride == 224 ? 40 : 0), note->ground);
 }
 
+/* The same for the wooden hand buttons, which the runtime draws. */
+static void m11_dm2_note_hand_board(const uint8_t *page, int stride, const DM2_V1_HandBoard *board)
+{
+    const int object = board->category ?
+        m11_modern_dm2_item_number(board->category, board->type, board->field) : -1;
+    if (board->width != 21 || board->height != 21 || (board->category && object < 0)) return;
+    m11_modern_page_note_board(page, stride, board->x, board->y, object,
+                               board->category == 1 ? 0 : 60, board->pressed, board->grey);
+}
+
 /* SKWINSPX skguidrw.cpp:4692-4699 draws the mouth at 0x221
  * before the eye at 0x222. Both are opaque CHARSHEET images. */
 static void m11_draw_dm2_static_picture(
@@ -114461,6 +114471,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         DM2_V1_BootStartupRealVisualCaptureReceipt startup_visual_receipt;
         DM2_V1_BootRuntimeRenderReceipt runtime_render_receipt;
         int startup_menu_drawn = 0;
+        dm2_v1_viewport_hand_board_drawn =
+            state->presentationMode == M12_PRESENTATION_V22_MODERN ? m11_dm2_note_hand_board : NULL;
         memset(&startup_host_receipt, 0, sizeof(startup_host_receipt));
         memset(&startup_ownership_receipt, 0, sizeof(startup_ownership_receipt));
         memset(&startup_visual_receipt, 0, sizeof(startup_visual_receipt));

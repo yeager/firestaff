@@ -23,6 +23,10 @@ typedef struct M11_PagePart {
     int inked; /* M11_PAGE_INKED: grey, takes the ink's color. M11_PAGE_DARK: darkened. */
     const uint8_t *rgba; /* Straight alpha. */
     int pictureWidth, pictureHeight;
+    /* An object in the middle 16x16 pixels, if any, and its shadow. */
+    const uint8_t *object;
+    int objectTone; /* Percent of the object's brightness, without its colors. 0 keeps both. */
+    int greyed;     /* The whole part is dimmed. */
 } M11_PagePart;
 
 /* The pattern of a window. Zero is never returned. */
@@ -35,6 +39,11 @@ int m11_modern_page_search(const uint8_t *page, uint64_t pattern, int *x, int *y
  * a 320x200 page, as on the attack buttons. The number is that of its icon. */
 void m11_modern_page_note_shape(const uint8_t *page, int width, int height,
     int icon, int x, int y);
+
+/* Remember a wooden hand button of Dungeon Master II that was just drawn on a
+ * page. The number is that of the object on it, or -1. */
+void m11_modern_page_note_board(const uint8_t *page, int stride, int x, int y,
+    int object, int tone, int pressed, int greyed);
 
 /* List the known parts on a 320x200 page, and the noted shapes that `drawn`
  * still shows, also with every second pixel black. `drawn` is the page as the

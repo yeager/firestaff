@@ -10,6 +10,9 @@
  * 21), type and picture frame. Where it looks as in Dungeon Master, both use
  * the same picture.
  *
+ * The numbers from 201 on are the empty hand of an attack button and the
+ * outlines of a champion's empty places.
+ *
  * An empty FIRESTAFF_ITEM_PICTURES turns them off, another value names their
  * directory. */
 

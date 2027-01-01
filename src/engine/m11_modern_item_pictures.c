@@ -80,8 +80,27 @@ static uint8_t *find(const char *name, int *width, int *height)
 #endif
 }
 
+/* A champion's empty places, by the number of the original icon from 201 on. */
+static const char *const places[] = {
+    "page-empty-hand", "page-glove-1", "page-glove-2", 0, 0, 0, 0, "page-neck", "page-pouch-1", "page-quiver", "page-pouch-2",
+    "page-ready-hand", "page-ready-hand-hurt", "page-action-hand", "page-action-hand-hurt",
+    "page-head", "page-head-hurt", "page-torso", "page-torso-hurt", "page-legs", "page-legs-hurt",
+    "page-feet", "page-feet-hurt",
+};
+enum { PLACES = 201, PLACES_END = PLACES + (int)(sizeof(places) / sizeof(places[0])) };
+
 int m11_modern_dm2_item_number(int category, int type, int field)
 {
+    /* The same outlines on the champion's page of Dungeon Master II. */
+    static const uint8_t outlines[][2] = {
+        {40, 216}, {41, 217}, {44, 208}, {48, 218}, {49, 219}, {52, 214}, {53, 215}, {56, 212},
+        {57, 213}, {60, 220}, {61, 221}, {64, 222}, {65, 223}, {68, 209}, {69, 210}, {70, 211},
+    };
+    /* Empty hands on the wooden buttons. */
+    if (category == 1 && type == 2 && (field == 7 || field == 8)) return field == 7 ? 202 : 203;
+    if (category == 7 && type == 0)
+        for (size_t i = 0; i < sizeof(outlines) / sizeof(outlines[0]); ++i)
+            if (outlines[i][0] == field) return outlines[i][1];
     if (category < 16 || category > 21 || type < 0 || type >= DM2_TYPES ||
         field < 24 || field >= 24 + DM2_FRAMES) return -1;
     return DM2 + ((category - 16) * DM2_TYPES + type) * DM2_FRAMES + field - 24;
@@ -115,6 +134,12 @@ const uint8_t *m11_modern_item_picture(int icon)
     static uint8_t tried[M11_MODERN_ITEM_PICTURES];
     if (!m11_modern_hud_smooth_enabled()) return NULL;
     if (icon >= DM2 && icon < DM2 + 6 * DM2_TYPES * DM2_FRAMES) return dm2_picture(icon - DM2);
+    if (icon >= PLACES && icon < PLACES_END) {
+        int width, height;
+        const char *name = places[icon - PLACES];
+        const uint8_t *rgba = name ? m11_modern_page_picture(name, &width, &height) : NULL;
+        return rgba && width == M11_MODERN_ICON_SIDE && height == M11_MODERN_ICON_SIDE ? rgba : NULL;
+    }
     if (icon < 0 || icon >= M11_MODERN_ITEM_PICTURES) return NULL;
     if (!tried[icon]) {
         char name[16];

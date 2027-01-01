@@ -292,6 +292,17 @@ int dm2_v1_viewport_creature_graphic_index(int creature_type,
 int dm2_v1_viewport_creature_field_graphic_index(int creature_type,
                                                  int image_field);
 int dm2_v1_viewport_item_category_for_db_pool(int db_pool);
+/* Called after a wooden hand button was drawn on the page, for Modern: its
+ * place, the GDAT source of the object on it (category 0 when there is none),
+ * and whether it is pressed or greyed out. NULL by default. */
+typedef struct DM2_V1_HandBoard {
+    int x, y, width, height;
+    int category, type, field;
+    int pressed, grey;
+} DM2_V1_HandBoard;
+extern void (*dm2_v1_viewport_hand_board_drawn)(const uint8_t *page, int stride,
+                                                const DM2_V1_HandBoard *board);
+
 int dm2_v1_viewport_item_graphic_index(int item_category,
                                        int item_type,
                                        int frame_index);

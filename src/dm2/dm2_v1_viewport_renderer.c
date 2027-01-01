@@ -13733,6 +13733,9 @@ static int dm2_v1_render_hud_wood_panel_image(
     return 1;
 }
 
+void (*dm2_v1_viewport_hand_board_drawn)(const uint8_t *page, int stride,
+                                         const DM2_V1_HandBoard *board);
+
 static int dm2_v1_render_hud_hand_action_asset(
     DM2_V1_ViewportState *s,
     const DM2_V1_HudHandActionSource *source)
@@ -13843,6 +13846,18 @@ static int dm2_v1_render_hud_hand_action_asset(
     }
     if (!source->black_fill_required && source->gray_overlay_required) {
         dm2_v1_apply_source_gray_overlay(s, &source->destination_rect);
+    }
+    if (!source->black_fill_required && dm2_v1_viewport_hand_board_drawn) {
+        DM2_V1_HandBoard board = {source->destination_rect.x, source->destination_rect.y,
+            source->destination_rect.w, source->destination_rect.h, 0, 0, 0,
+            source->left_or_right != 0, source->gray_overlay_required};
+        if (source->item_present && source->item_gdat_index != 0) {
+            const int packed = DM2_V1_VIEWPORT_GFX_ITEM_FIELD_BASE - source->item_gdat_index;
+            board.category = packed >> DM2_V1_VIEWPORT_GFX_ITEM_CATEGORY_SHIFT & 0xff;
+            board.type = packed >> DM2_V1_VIEWPORT_GFX_ITEM_INDEX_SHIFT & 0xff;
+            board.field = packed & DM2_V1_VIEWPORT_GFX_ITEM_FIELD_MASK;
+        }
+        dm2_v1_viewport_hand_board_drawn(s->framebuffer, s->fb_stride, &board);
     }
     memset(&request, 0, sizeof(request));
     request.valid = !source->black_fill_required;

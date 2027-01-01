@@ -118,7 +118,11 @@ def strokes(list_, width):
     return m
 
 
-def eye(px, py, low):
+GREEN = ((0.60, 0.62, 0.22), (0.20, 0.60, 0.25), (0.05, 0.17, 0.09))
+BROWN = ((0.66, 0.42, 0.14), (0.42, 0.23, 0.08), (0.10, 0.05, 0.02))
+
+
+def eye(px, py, low, iris=GREEN, lash=1.0):
     # lid curves
     L, R = 0.9, 14.2
     u = np.clip((X - L) / (R - L), 0, 1)
@@ -162,11 +166,9 @@ def eye(px, py, low):
     for f in (17, 29, 43, 61, 83):
         k += np.sin(th * f + gr.uniform(0, 6.3) + np.sin(q * gr.uniform(2, 5) + f) * 0.9) / 3.2
     t = np.clip((q - PU) / (IR - PU), 0, 1)
-    ir = mix(
-        np.broadcast_to(lin(0.60, 0.62, 0.22), (N, N, 3)), lin(0.20, 0.60, 0.25), sm(0.08, 0.4, t)
-    )
+    ir = mix(np.broadcast_to(lin(*iris[0]), (N, N, 3)), lin(*iris[1]), sm(0.08, 0.4, t))
     ir = ir * (1 + 0.42 * k * (1 - 0.3 * t))[..., None]
-    ir = mix(ir, lin(0.05, 0.17, 0.09), sm(0.74, 1.0, t) * 0.9)
+    ir = mix(ir, lin(*iris[2]), sm(0.74, 1.0, t) * 0.9)
     ir = (
         ir
         * (0.65 + 0.75 * np.clip(((Y - py) * 0.7 + (X - px) * 0.45) / IR * 0.5 + 0.5, 0, 1))[
@@ -213,7 +215,7 @@ def eye(px, py, low):
                 1,
             )
         )
-    c = mix(c, lin(0.07, 0.045, 0.04), strokes(s, 0.085) * 0.95)
+    c = mix(c, lin(0.07, 0.045, 0.04), strokes(s, 0.085 * lash) * 0.95 * lash)
     s = []
     for i in range(34):
         v = 0.25 + 0.7 * (i + g.uniform(-0.3, 0.3)) / 34
@@ -221,7 +223,7 @@ def eye(px, py, low):
         yy = 9.4 + 2.35 * math.sin(math.pi * v**1.12) ** 0.9 + 0.5 * v
         l = 0.7 * g.uniform(0.6, 1.1)
         s.append((x, yy + 0.06, x + (v - 0.5) * 0.4, yy + 0.35, x + (v - 0.45) * 1.3, yy + l, 1))
-    c = mix(c, lin(0.12, 0.07, 0.05), strokes(s, 0.05) * 0.75)
+    c = mix(c, lin(0.12, 0.07, 0.05), strokes(s, 0.05 * lash) * 0.75 * lash)
     s = []
     for i in range(520):
         v = g.uniform(0, 1)
@@ -254,7 +256,7 @@ def eye(px, py, low):
     return c
 
 
-def mouth(kind):
+def mouth(kind, lips=(0.71, 0.24, 0.22)):
     """kind: open teeth (205), half open (206) or closed (207)."""
     top, gap, bot = {
         'open': (6.3, 2.55, 12.2),
@@ -334,7 +336,7 @@ def mouth(kind):
         SN(math.pi * fu**0.8) ** 0.7 * 0.75 * lipu + SN(math.pi * fl**0.75) ** 0.7 * 1.05 * lipl
     ) * (a**0.35) + 0.045 * lines
     lb_ = (
-        np.broadcast_to(lin(0.71, 0.24, 0.22), (N, N, 3))
+        np.broadcast_to(lin(*lips), (N, N, 3))
         * (1 + 0.10 * lines + 0.05 * noise(0.3, 82))[..., None]
     )
     lc = light(lh, lb_, 0.34, 30, 0.38, 0.8) * (1 - 0.35 * sm(0.6, 1, fu) * lipu)[..., None]
@@ -762,6 +764,7 @@ def paint_places(o):
     c, a = form(dist([mirror(hand[0])]), TAN * 0.45, fill=1.0)
     c, a = knuckles(c, a, 1)
     save(c, sm(0.5, 0.9, a), 'empty-hand', o)
+
     # belt things
     def belt(slope):
         y = 2.1 + slope * (X - 8)
@@ -924,13 +927,17 @@ def paint_controls(o):
     # music, 9x9: an eighth note
     c = Canvas(9, 9)
     X, Y = c.X, c.Y
-    head = np.hypot((X - 2.9) * 0.93 + (Y - 6.5) * 0.36, ((Y - 6.5) * 0.93 - (X - 2.9) * 0.36) * 1.45)
+    head = np.hypot(
+        (X - 2.9) * 0.93 + (Y - 6.5) * 0.36, ((Y - 6.5) * 0.93 - (X - 2.9) * 0.36) * 1.45
+    )
     stem = [(4.1, 0.7), (4.9, 0.7), (4.9, 6.4), (4.1, 6.4)]
     flag = [(4.5, 0.7), (5.4, 0.8), (8.3, 1.5), (8.3, 2.6), (5.4, 2.1), (4.5, 2.1)]
     beam = [(4.5, 3.0), (7.2, 3.6), (7.2, 4.6), (4.5, 4.1)]
     d = np.maximum(c.sd([stem, flag, beam], 0.08), 1.75 - head)
     shadow = gf(np.roll(sm(-0.1, 0.1, d), (int(0.6 * Q), int(0.6 * Q)), (0, 1)), 0.14 * Q) * 0.8
-    rgb = c.lit(bevel(d, 0.6), np.broadcast_to(lin(0.95, 0.68, 0.14), X.shape + (3,)), 0.7, 26, 0.35)
+    rgb = c.lit(
+        bevel(d, 0.6), np.broadcast_to(lin(0.95, 0.68, 0.14), X.shape + (3,)), 0.7, 26, 0.35
+    )
     al = sm(-0.04, 0.04, d)
     c.save(rgb * al[..., None], np.maximum(al, shadow), 'music', o, 16)
     # close, 9x9
@@ -1012,8 +1019,192 @@ def paint_controls(o):
     c.save(rgb, al, 'sleep', o, 16)
 
 
+def wood(c, seed):
+    """A board with slanting grain, worn at its edges."""
+    X, Y = c.X, c.Y
+    g = np.random.default_rng(seed)
+    t = math.radians(-52 + g.uniform(-4, 4))
+    H = X.shape
+    a = X * math.cos(t) + Y * math.sin(t)
+    b = -X * math.sin(t) + Y * math.cos(t)
+    w = gf(g.standard_normal(H), 1.6 * Q)
+    w /= w.std()
+    w2 = gf(g.standard_normal(H), 0.5 * Q)
+    w2 /= w2.std()
+    b = b + 0.60 * w + 0.045 * w2
+    line = np.interp(b * 9, np.arange(-400, 400), gf(g.standard_normal(800), 0.8))
+    fine = np.interp(b * 26, np.arange(-1200, 1200), gf(g.standard_normal(2400), 0.7))
+    line /= line.std()
+    fine /= fine.std()
+    pore = gf(g.standard_normal(H), (0.02 * Q, 0.02 * Q))
+    streak = np.interp(b * 33, np.arange(-1500, 1500), g.standard_normal(3000)) * np.clip(
+        np.sin(a * 1.3 + b * 5) + 0.2, 0, 1
+    )
+    d = c.sd([[(0.1, 0.1), (c.w - 0.1, 0.1), (c.w - 0.1, c.h - 0.1), (0.1, c.h - 0.1)]], 0.35)
+    tone = mix(
+        np.broadcast_to(lin(0.60, 0.35, 0.13), H + (3,)),
+        lin(0.30, 0.15, 0.06),
+        np.clip(0.42 + 0.25 * line + 0.13 * fine, 0, 1),
+    )
+    tone = mix(tone, lin(0.76, 0.48, 0.19), np.clip(0.25 * line - 0.1 * fine + 0.1 * w, 0, 1) * 0.6)
+    crack = np.clip(-line - 1.35, 0, 1) * np.clip(w2 + 0.3, 0, 1)
+    tone = mix(tone, lin(0.08, 0.04, 0.02), np.clip(crack * 1.8, 0, 1))
+    h = bevel(d, 0.9, 0.7) + 0.025 * line + 0.012 * fine + 0.006 * streak - 0.10 * crack
+    rgb = c.lit(h, tone, 0.10, 14, 0.38)
+    e = np.exp(-np.clip(d, 0, 9) / 0.35)
+    rgb = rgb * (1 - 0.35 * e * ((X > c.w - 2) | (Y > c.h - 2)))[..., None]
+    return rgb, sm(-0.05, 0.05, d)
+
+
+def steel(c, rgb, d, bright, seed=4):
+    g = np.random.default_rng(seed)
+    X, Y = c.X, c.Y
+    n = gf(g.standard_normal(X.shape), (0.05 * Q, 0.9 * Q))
+    n /= n.std()
+    m = gf(g.standard_normal(X.shape), 0.5 * Q)
+    m /= m.std()
+    k = int(0.55 * Q)
+    sh = np.roll(np.roll(sm(-0.25, 0.1, d), k, 0), k, 1)
+    sh = gf(sh, 0.28 * Q)
+    rgb = rgb * (1 - 0.72 * np.clip(sh, 0, 1))[..., None]
+    rgb = mix(rgb, lin(0.10, 0.10, 0.11), sm(-0.24, -0.10, d))
+    base = (
+        np.broadcast_to(lin(0.60, 0.62, 0.65) * bright, X.shape + (3,))
+        * (1 + 0.05 * n + 0.07 * m)[..., None]
+    )
+    sheen = 0.16 * np.exp(-(((((X + Y * 0.9) - 13) % 9 - 4.5) / 1.1) ** 2))
+    return mix(
+        rgb,
+        c.lit(bevel(d, 1.0, 0.8) + 0.004 * n, base, 0.75, 34, 0.34) + sheen[..., None] * 0.5,
+        sm(-0.03, 0.03, d),
+    )
+
+
+def paint_boards(o, W=29, H=23):
+    up = lambda cx, y0: [
+        (cx, y0),
+        (cx + 9, y0 + 9.3),
+        (cx + 5.3, y0 + 9.3),
+        (cx + 5.3, y0 + 14.4),
+        (cx - 5.3, y0 + 14.4),
+        (cx - 5.3, y0 + 9.3),
+        (cx - 9, y0 + 9.3),
+    ]
+    left = [
+        (4.6, H / 2 - 0.3),
+        (14, 1.9),
+        (14, 5.0),
+        (20.4, 5.0),
+        (20.4, H - 5.6),
+        (14, H - 5.6),
+        (14, H - 2.5),
+    ]
+    R, r = 7.6, 3.4
+    cx, cy = 13.2, 13.0
+    q = math.radians(-118)
+    band = arc(cx, cy, R, math.radians(62), q) + arc(cx, cy, r, q, math.radians(62))
+    t = (math.sin(q), -math.cos(q))
+    m = (R + r) / 2
+    px, py = cx + m * math.cos(q), cy + m * math.sin(q)
+    hd = [
+        (px + 4.4 * math.cos(q) - 0.2 * t[0], py + 4.4 * math.sin(q) - 0.2 * t[1]),
+        (px - 4.4 * math.cos(q) - 0.2 * t[0], py - 4.4 * math.sin(q) - 0.2 * t[1]),
+        (px + 5.7 * t[0], py + 5.7 * t[1]),
+    ]
+    f = lambda p: [(W - 0.6 - x, y) for x, y in p]
+    u = up(13.6, 2.4)
+    for i, (n, s, rn) in enumerate(
+        (
+            ('turn-left', [band, hd], 0.25),
+            ('forward', [u], 0.35),
+            ('turn-right', [f(band), f(hd)], 0.25),
+            ('left', [left], 0.35),
+            ('back', [[(x, H - 0.6 - y) for x, y in u]], 0.35),
+            ('right', [f(left)], 0.35),
+        )
+    ):
+        c = Canvas(W, H)
+        rgb, a = wood(c, 20 + i)
+        d = c.sd(s, rn)
+        c.save(steel(c, rgb, d, 1.0), a, 'board-' + n, o)
+        c.save(steel(c, rgb * 0.8, d, 1.7), a, 'board-' + n + '-pressed', o)
+
+
+def framed(o, name, W):
+    """A button in a steel frame on black, and the same one pressed in."""
+    H = 13
+    c = Canvas(W, H)
+    X, Y = c.X, c.Y
+    R = lambda a, b, e, f: c.sd([[(a, b), (e, b), (e, f), (a, f)]], 0.15)
+    im = np.asarray(Image.open(o / f'page-{name}.png').convert('RGBA'), np.float32) / 255
+    for down in (0, 1):
+        out = R(1.05, 1.05, W - 1.05, H - 1.05)
+        inn = R(
+            1.95 + 0.25 * down, 1.95 + 0.25 * down, W - 1.95 + 0.25 * down, H - 1.95 + 0.25 * down
+        )
+        g = np.stack(
+            [gf(np.random.default_rng(6).standard_normal(X.shape), (0.05 * Q, 0.6 * Q))] * 3, -1
+        )
+        g /= g.std()
+        rgb = c.lit(
+            bevel(np.minimum(out, -inn + 0.0), 0.45, 0.9 if not down else -0.6),
+            np.broadcast_to(lin(0.58, 0.59, 0.62), X.shape + (3,)) * (1 + 0.05 * g),
+            0.6,
+            26,
+            0.35,
+        ) * (1 - 0.45 * down)
+        fill = c.lit(
+            bevel(inn, 0.3, 0.3),
+            np.broadcast_to(
+                lin(0.34, 0.18, 0.08) if name == 'music' else lin(0.12, 0.12, 0.13), X.shape + (3,)
+            ),
+            0.15,
+            20,
+            0.45,
+        )
+        x0, y0, w, h = (2 + 0.25 * down, 2 + 0.25 * down, W - 4, H - 4)
+        u = np.clip((X - x0) / w * im.shape[1], 0, im.shape[1] - 1).astype(int)
+        v = np.clip((Y - y0) / h * im.shape[0], 0, im.shape[0] - 1).astype(int)
+        q = im[v, u]
+        al = q[..., 3:] * ((X > x0) & (X < x0 + w) & (Y > y0) & (Y < y0 + h))[..., None]
+        pic = q[..., :3] ** 2.2
+        if down:
+            pic = pic * 0.62 if name != 'music' else pic.mean(-1, keepdims=True) * 0.8
+        fill = fill * (1 - al) + pic * al
+        fill = fill * (1 - 0.5 * np.exp(-np.clip(inn, 0, 9) / 0.18))[..., None]
+        rgb = mix(rgb, fill, sm(-0.03, 0.03, inn))
+        rgb = mix(np.zeros_like(rgb), rgb, sm(-0.05, 0.05, out))
+        c.save(rgb, 1, 'framed-' + name + ('-pressed' if down else ''), o, 16)
+
+
+def paint_hand_buttons(o):
+    """The wooden buttons for the hands, and the hands shown when they are empty."""
+    c = Canvas(21, 21)
+    rgb, a = wood(c, 31)
+    c.save(rgb, a, 'board-blank', o)
+    edge = np.minimum(np.minimum(c.X, c.Y), np.minimum(21 - c.X, 21 - c.Y))
+    c.save(rgb * (0.78 * sm(0.3, 1.6, edge))[..., None], a, 'board-blank-pressed', o)
+    for name, shape in (('glove-1', hand[0]), ('glove-2', mirror(hand[0]))):
+        c, a = form(dist([shape]), lin(0.66, 0.66, 0.67), fill=1.0)
+        c, a = knuckles(c, a, name == 'glove-2')
+        save(mix(c, c.mean(-1, keepdims=True), np.ones_like(a)), sm(0.5, 0.9, a), name, o)
+
+
+def paint_dm2(o):
+    paint_boards(o)
+    paint_hand_buttons(o)
+    for n, w in (('music', 13), ('disk', 13), ('sleep', 21), ('close', 13)):
+        framed(o, n, w)
+    save(eye(7.6, 9.0, 0.35, BROWN, 0.55), 1, 'eye-brown', o)
+    save(eye(9.7, 9.5, 1.1, BROWN, 0.55), 1, 'eye-brown-looking', o)
+    for n, k in (('mouth-pale-open', 'half'), ('mouth-pale-closed', 'shut')):
+        c, a = mouth(k, (0.74, 0.44, 0.37))
+        save(c * a[..., None] + lin(0.22, 0.14, 0.10) * (1 - a[..., None]), 1, n, o)
+
+
 if __name__ == '__main__':
     target = Path(sys.argv[1])
     paint_face(target)
     paint_places(target)
     paint_controls(target)
+    paint_dm2(target)

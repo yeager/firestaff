@@ -18,7 +18,7 @@ static int failures;
 static const struct {
     uint64_t pattern;
     const char *name;
-    int x, y, width, height, groundX, groundY, inkX, inkY, inked;
+    int x, y, width, height, groundX, groundY, inkX, inkY, inked, only;
 } GAME[] = {
 #include "m11_modern_page_patterns.inc"
 };
@@ -61,7 +61,9 @@ int main(void)
             fprintf(stderr, "picture %s is missing or empty\n", GAME[i].name);
             ++failures;
         }
-        for (size_t j = 0; j < i; ++j) CHECK(GAME[i].pattern != GAME[j].pattern);
+        /* The same pattern twice is told apart by a color, tried first. */
+        for (size_t j = 0; j < i; ++j)
+            CHECK(GAME[i].pattern != GAME[j].pattern || (GAME[j].only && !GAME[i].only));
     }
 
     /* Found wherever it is, in any colors, also exchanged ones. */

@@ -896,6 +896,13 @@ paints them from formulas; no model and no original pixel is used.
 - The weapon on an attack button is the picture of the carried thing, made dark.
   The game tells its place with `m11_modern_page_note_shape`. A button that is
   greyed out after a blow is dimmed evenly instead of dotted.
+- Dungeon Master II has its own set: `page-board-*` for the wooden movement
+  buttons, `page-framed-*` for the small ones, a brown eye and a pale mouth.
+  The outlines of empty places are DM1's, drawn over the stone like the carried
+  things. The renderer tells where a hand button stands through
+  `dm2_v1_viewport_hand_board_drawn`, and its object is the carried picture
+  without colors. Checked with DM2 for PC, English. Movement buttons stay
+  enlarged while the party sleeps, since the grey overlay changes the pattern.
 - An empty `FIRESTAFF_ITEM_PICTURES` turns these off too.
 - `m11_modern_page_pictures` checks recognition with an invented pattern, and
   that every known pattern has its picture.
