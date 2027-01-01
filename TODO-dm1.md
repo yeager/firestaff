@@ -55,11 +55,14 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
 1. Play it with normal resources. The scripted run now goes from New Game to
    THE END on the event list that the menu starts, but it tops up health,
    stamina and mana. Without help the script, which may save and reload like
-   a player, reaches map 10 (Level 11), where it loses to two Trolins. It
-   sleeps when hurt, shares the food and throws fireballs while there is mana.
-   It needs a better party or tactic, not a game change. With help it also
-   plays Atari ST 1.2, Amiga 2.0 and Amiga 3.6 until Lord Chaos is fused. No
-   person has played the whole game in Firestaff yet.
+   a player, has reached map 11 (Level 12 of 14). It sleeps when hurt, drinks
+   at fountains, carries food, brews healing potions, throws fireballs while
+   there is mana and sleeps between fights with the Water Elemental. What
+   stops it is a weak party (about 75, 110 and 60 health on Level 10), not a
+   game fault. `FIRESTAFF_TEST_DM1_RETRY_PATH` repeats an earlier run without
+   its losses. With help it also plays Atari ST 1.2, Amiga 2.0 and Amiga 3.6
+   until Lord Chaos is fused. No person has played the whole game in
+   Firestaff yet.
 2. Find events that the game rejects (`pc34NativeTimelineFault`). The safety
    net steps back a few seconds, and stderr then says "DM1 stopped at tick".
    Each such line is a fault to fix. Random play

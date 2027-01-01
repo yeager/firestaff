@@ -1480,6 +1480,8 @@ static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
     }
     return !group->health[0] && locate_group(s, groupIndex, NULL, NULL, NULL) != map;
 }
+static int dm1fd_weary(const M11_GameViewState *s);
+static int dm1fd_sleep_away_from(M11_GameViewState *s, int map, int gi);
 static int dm1fd_kill_group_with_native_spell(M11_GameViewState *s,
                                                unsigned char *fb, int map,
                                                int groupIndex, int poison)
@@ -1501,7 +1503,8 @@ static int dm1fd_kill_group_with_native_spell(M11_GameViewState *s,
     if (poison ? group->creatureType != CREATURE_TYPE_WIZARD_EYE :
         !admittedNonmaterial) return 0;
     unsigned previousHealth = group->health[0], previousCount = group->count;
-    int unchangedCasts = 0;
+    unsigned saved = 1u << 20;
+    int unchangedCasts = 0, naps = 0;
     for (int attempt = 0; attempt < 128 && group->health[0]; ++attempt) {
         for (int wait = 0; wait < 128; ++wait) {
             int active = 0;
@@ -1564,14 +1567,24 @@ static int dm1fd_kill_group_with_native_spell(M11_GameViewState *s,
         if (locate_group(s, groupIndex, &gx, &gy, NULL) != map ||
             abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) continue;
         refill_party_for_test(s);
-        /* Play without help: a caster short of mana holds out for it. */
-        if (getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") &&
-            s->world.party.champions[0].mana.current < 12) {
-            for (int wait = 0; wait < 512 && group->health[0] &&
-                 s->world.party.champions[0].mana.current < 12; ++wait)
-                if (!dm1fd_test_refill_idle_tick(s)) return 0;
-            if (s->world.party.champions[0].mana.current < 12) return 0;
-            continue;
+        /* Play without help: creatures do not heal, so a caster short of
+         * mana goes away to sleep and comes back. */
+        if (getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+            if (group->health[0] + 60u <= saved) {
+                saved = group->health[0];
+                (void)dm1retry_checkpoint(s, "in a fight of spells", 6, 1);
+            }
+            if (s->world.party.champions[0].mana.current < 12 || dm1fd_weary(s)) {
+                if (!dm1fd_sleep_away_from(s, map, groupIndex)) return 0;
+                if (s->world.party.champions[0].mana.current < 12) {
+                    for (int wait = 0; wait < 16; ++wait)
+                        if (!dm1fd_test_refill_idle_tick(s)) return 0;
+                    if (++naps >= 64) return 0;
+                    --attempt;
+                }
+                unchangedCasts = -1;
+                continue;
+            }
         }
         unsigned before = group->health[0];
         fprintf(stderr, "DM1_NATIVE_AIM group%d target%d,%d tile%02x casterCell%d direction%d\n",
@@ -2032,8 +2045,14 @@ static void dm1fd_heal_hurt(M11_GameViewState *s, unsigned char *fb)
             const unsigned short t = s->world.party.champions[2].inventory[i];
             flask |= t != THING_NONE && (t & 0x3fffu) == 0x2015u;
         }
-        if (hurt < 0 || !flask || s->leaderHandObjectPresent ||
-            s->actionDisabledTicks[2]) return;
+        if (hurt < 0 || !flask || s->leaderHandObjectPresent) return;
+        /* On the last levels WUUF brews on while nothing is near. */
+        for (int wait = 0; s->actionDisabledTicks[2]; ++wait)
+            if (wait >= 64 || s->world.party.mapIndex < 11 ||
+                s->world.party.champions[2].mana.current < 4 ||
+                dm1m4_nearest_group(s, s->world.party.mapIndex,
+                    s->world.party.mapX, s->world.party.mapY) < 3 ||
+                !dm1fd_test_refill_idle_tick(s)) return;
         if (type == 20 && s->world.party.champions[2].mana.current >= 4 &&
             !dm1prisoner_prepare_potion(s, fb, 1)) return;
         if (s->world.things->potions[21].type != 14) return;
@@ -2054,6 +2073,7 @@ static int dm1fd_weary(const M11_GameViewState *s)
     }
     return 0;
 }
+static int dm1fd_wants_mana;
 /* Play without help: creatures do not use stairs, so a hurt party that is
  * hunted takes the nearest staircase, sleeps on the other side and returns,
  * as players do. Every step is an ordinary key. */
@@ -2067,7 +2087,8 @@ static void dm1fd_rest_over_stairs(M11_GameViewState *s, int map)
     uint32_t start = s->world.gameTick;
     if (!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") || map < 8 ||
         s->world.party.mapIndex != map || start < notBefore ||
-        !dm1fd_weary(s) || dm1m4_nearest_group(s, map, px, py) >= 4) return;
+        !(dm1fd_weary(s) || dm1fd_wants_mana) ||
+        dm1m4_nearest_group(s, map, px, py) >= 4) return;
     for (int x = 0; x < desc->width; ++x)
         for (int y = 0; y < desc->height; ++y) {
             const unsigned char tile = s->world.dungeon->tiles[map].squareData[
@@ -2109,6 +2130,34 @@ static void dm1fd_rest_over_stairs(M11_GameViewState *s, int map)
         if (s->world.party.mapIndex == other &&
             !dm1fd_test_refill_idle_tick(s)) return;
     }
+}
+/* Sleeps over the stairs or, without stairs at hand, as far from the enemy as
+ * the party can walk. */
+static int dm1fd_sleep_away_from(M11_GameViewState *s, int map, int gi)
+{
+    const struct DungeonMapDesc_Compat *desc = &s->world.dungeon->maps[map];
+    const unsigned mana = s->world.party.champions[0].mana.current;
+    int gx, gy, bestX = -1, bestY = -1, best = 5;
+    dm1fd_wants_mana = 1;
+    dm1fd_rest_over_stairs(s, map);
+    dm1fd_wants_mana = 0;
+    if (s->world.party.mapIndex != map || !dm1iron_party_alive(s)) return 0;
+    if (s->world.party.champions[0].mana.current > mana ||
+        locate_group(s, gi, &gx, &gy, NULL) != map) return 1;
+    for (int x = 0; x < desc->width; ++x)
+        for (int y = 0; y < desc->height; ++y) {
+            const int away = abs(x - gx) + abs(y - gy);
+            if (away > best && away <= 14 && dm1fd_plan_square(s, map, x, y, NULL, 0)) {
+                best = away; bestX = x; bestY = y;
+            }
+        }
+    if (bestX >= 0) (void)dm1fd_evade(s, map, bestX, bestY, 2);
+    if (s->world.party.mapIndex != map || !dm1iron_party_alive(s)) return 0;
+    (void)dm1_rest_while_safe(s, map);
+    fprintf(stderr, "AWAY from group%d at %d,%d to %d:%d,%d mana%u->%u T%u\n", gi, gx, gy,
+            map, s->world.party.mapX, s->world.party.mapY, mana,
+            s->world.party.champions[0].mana.current, s->world.gameTick);
+    return dm1iron_party_alive(s);
 }
 /* Play without help: a blow with IAIDO's weapon, then out of reach until the
  * next one. The party saves each time the enemy has lost a good part. */
@@ -2340,6 +2389,26 @@ static int dm1fd_food_on_square(const M11_GameViewState *s, int map, int x, int 
             s->world.things->junks[THING_GET_INDEX(t)].type <= 36) return 1;
     return 0;
 }
+/* The food the party carries, and room for more in a backpack. */
+static unsigned short dm1fd_carried_food(const M11_GameViewState *s, int *count, int *room)
+{
+    unsigned short food = THING_NONE;
+    *count = *room = 0;
+    for (int c = 0; c < 3; ++c)
+        for (int i = 0; i < CHAMPION_SLOT_COUNT; ++i) {
+            const unsigned short t = s->world.party.champions[c].inventory[i];
+            if (t == THING_NONE) {
+                *room += i >= CHAMPION_SLOT_BACKPACK_1 && i <= CHAMPION_SLOT_BACKPACK_17 &&
+                    i != CHAMPION_SLOT_HAND_LEFT && i != CHAMPION_SLOT_HAND_RIGHT;
+            } else if (THING_GET_TYPE(t) == THING_TYPE_JUNK && THING_GET_INDEX(t) != 123 &&
+                       s->world.things->junks[THING_GET_INDEX(t)].type >= 29 &&
+                       s->world.things->junks[THING_GET_INDEX(t)].type <= 36) {
+                food = t;
+                ++*count;
+            }
+        }
+    return food;
+}
 static int dm1fd_fetch_food(M11_GameViewState *s, unsigned char *fb, int map,
                             int goalX, int goalY)
 {
@@ -2348,10 +2417,22 @@ static int dm1fd_fetch_food(M11_GameViewState *s, unsigned char *fb, int map,
     if (fetching) return 1;
     for (int trip = 0; trip < 4; ++trip) {
         const int startX = s->world.party.mapX, startY = s->world.party.mapY;
-        int bestX = -1, bestY = -1, best = 20, arrived;
-        if (s->world.party.champions[dm1_hungriest(s, 0)].food >= 400 ||
-            s->world.party.mapIndex != map ||
+        int bestX = -1, bestY = -1, arrived;
+        int best, carried, room, hungry = s->world.party.champions[dm1_hungriest(s, 0)].food;
+        const unsigned short ration = dm1fd_carried_food(s, &carried, &room);
+        if (s->world.party.mapIndex != map ||
             DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE) return 1;
+        if (hungry < 400 && ration != THING_NONE) {
+            if (!dm1gem_retrieve(s, fb, ration) ||
+                !dm1west_eat_cursor(s, fb, DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),
+                                    dm1_hungriest(s, 0))) return 0;
+            fprintf(stderr, "RATION eaten, %d left T%u\n", carried - 1, s->world.gameTick);
+            --trip;
+            continue;
+        }
+        /* A fed party still stocks up for the levels where food is scarce. */
+        if (hungry >= 400 && (carried >= 8 || room < 2)) return 1;
+        best = hungry < 0 ? 40 : hungry < 400 ? 20 : 12;
         for (int x = 0; x < desc->width; ++x)
             for (int y = 0; y < desc->height; ++y) {
                 const int away = abs(x - startX) + abs(y - startY);
@@ -2366,8 +2447,8 @@ static int dm1fd_fetch_food(M11_GameViewState *s, unsigned char *fb, int map,
                 if (back) { best = away; bestX = x; bestY = y; }
             }
         if (bestX < 0) return 1;
-        fprintf(stderr, "FOOD trip %d,%d -> %d,%d T%u food%d/%d/%d\n", startX, startY,
-                bestX, bestY, s->world.gameTick, s->world.party.champions[0].food,
+        fprintf(stderr, "FOOD trip %d,%d -> %d,%d carried%d T%u food%d/%d/%d\n", startX, startY,
+                bestX, bestY, carried, s->world.gameTick, s->world.party.champions[0].food,
                 s->world.party.champions[1].food, s->world.party.champions[2].food);
         fetching = 1;
         arrived = dm1fd_walk_to_square_with_test_refill(s, map, bestX, bestY);
@@ -2382,9 +2463,121 @@ static int dm1fd_fetch_food(M11_GameViewState *s, unsigned char *fb, int map,
             if (THING_GET_TYPE(t) == THING_TYPE_JUNK &&
                 dm1_inventory_food_amount_from_icon_pc34(
                     M11_GameView_GetObjectIconIndexForThing(s, t)) > 0) {
-                if (!dm1west_eat_cursor(s, fb, t, dm1_hungriest(s, 0))) return 0;
+                if (s->world.party.champions[dm1_hungriest(s, 0)].food >= 400) {
+                    if (!dm1gem_store(s, fb)) return 0;
+                } else if (!dm1west_eat_cursor(s, fb, t, dm1_hungriest(s, 0))) return 0;
             } else if (!dm1gem_store(s, fb)) return 0;
         }
+    }
+    return 1;
+}
+/* Play without help: a thirsty party goes to a fountain on its level, fills
+ * the flask it carries and lets everyone drink. */
+static int dm1fd_drink_at_fountain(M11_GameViewState *s, unsigned char *fb, int map)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    static int drinking; /* The walk below asks for water again. */
+    const struct DungeonMapDesc_Compat *desc = &s->world.dungeon->maps[map];
+    int driest = 4096, bestX = -1, bestY = -1, bestD = 0, best, slot = -1, arrived;
+    int skinOwner = -1, skinSlot = -1;
+    unsigned short flask = THING_NONE, skin = THING_NONE;
+    if (drinking || s->world.party.mapIndex != map || !s->ornamentCacheLoaded[map] ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE) return 1;
+    for (int c = 0; c < 3; ++c)
+        if (s->world.party.champions[c].hp.current &&
+            (int16_t)s->world.party.champions[c].water < driest)
+            driest = (int16_t)s->world.party.champions[c].water;
+    for (int c = 0; c < 3; ++c)
+        for (int i = 0; i < CHAMPION_SLOT_COUNT; ++i) {
+            const unsigned short t = s->world.party.champions[c].inventory[i];
+            if (t != THING_NONE && THING_GET_TYPE(t) == THING_TYPE_JUNK &&
+                s->world.things->junks[THING_GET_INDEX(t)].type == 1) {
+                skin = t; skinOwner = c; skinSlot = i;
+            }
+        }
+    /* Away from the fountains the waterskin serves whoever is driest. */
+    for (int sip = 0; sip < 3 && skinOwner >= 0 && driest < 300 &&
+         s->world.things->junks[THING_GET_INDEX(skin)].chargeCount; ++sip) {
+        int who = -1;
+        for (int c = 0; c < 3; ++c)
+            if (s->world.party.champions[c].hp.current && (who < 0 ||
+                (int16_t)s->world.party.champions[c].water <
+                (int16_t)s->world.party.champions[who].water)) who = c;
+        if ((int16_t)s->world.party.champions[who].water >= 300) break;
+        if (!dm1heal_open_inventory(s, fb, skinOwner) ||
+            !dm1heal_click_slot(s, fb, skinSlot) ||
+            !dm1heal_open_inventory(s, fb, who) || !dm1heal_click(s, fb, 64, 54) ||
+            !dm1heal_open_inventory(s, fb, skinOwner) ||
+            !dm1heal_click_slot(s, fb, skinSlot) ||
+            !dm1heal_close_inventory(s, fb, skinOwner)) return 0;
+        fprintf(stderr, "SKIN drink hero%d water%d charges%d T%u\n", who,
+                (int16_t)s->world.party.champions[who].water,
+                s->world.things->junks[THING_GET_INDEX(skin)].chargeCount,
+                s->world.gameTick);
+    }
+    if (driest >= 1400) return 1;
+    best = driest < 200 ? 64 : 20;
+    for (int i = 0; i < CHAMPION_SLOT_COUNT; ++i) {
+        const unsigned short t = s->world.party.champions[2].inventory[i];
+        if (t != THING_NONE && THING_GET_TYPE(t) == THING_TYPE_POTION &&
+            s->world.things->potions[THING_GET_INDEX(t)].type == 20) { flask = t; slot = i; }
+    }
+    for (int x = 0; x < desc->width; ++x)
+        for (int y = 0; y < desc->height; ++y) {
+            unsigned short t;
+            if ((s->world.dungeon->tiles[map].squareData[x * desc->height + y] >> 5) !=
+                DUNGEON_ELEMENT_WALL) continue;
+            t = F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,
+                s->world.things, map, x, y);
+            for (int n = 0; t != THING_ENDOFLIST && t != THING_NONE && n < 32;
+                 ++n, t = F0512_DUNGEON_GetThingNext_Compat(s->world.things, t)) {
+                int ordinal, side, nx, ny, away;
+                if (THING_GET_TYPE(t) != THING_TYPE_SENSOR) continue;
+                ordinal = s->world.things->sensors[THING_GET_INDEX(t)].ornamentOrdinal;
+                if (ordinal < 1 || ordinal > desc->wallOrnamentCount ||
+                    s->wallOrnamentIndices[map][ordinal - 1] != 35) continue;
+                side = THING_GET_CELL(t); nx = x + dx[side]; ny = y + dy[side];
+                away = abs(nx - s->world.party.mapX) + abs(ny - s->world.party.mapY);
+                fprintf(stderr, "FOUNTAIN %d:%d,%d from %d,%d away%d T%u water%d flask%d\n",
+                        map, x, y, nx, ny, away, s->world.gameTick, driest, slot);
+                if (away >= best || (away && !dm1fd_plan_square(s, map, nx, ny, NULL, 0)))
+                    continue;
+                best = away; bestX = nx; bestY = ny; bestD = (side + 2) & 3;
+            }
+        }
+    if (bestX < 0 || slot < 0) return 1;
+    drinking = 1;
+    arrived = dm1fd_walk_to_square_with_test_refill(s, map, bestX, bestY) &&
+        dm1fd_face_with_test_refill(s, bestD);
+    drinking = 0;
+    if (!arrived) return 1;
+    for (int c = 0; c < 3; ++c) {
+        int x, y, w, h;
+        if (!s->world.party.champions[c].hp.current ||
+            (int16_t)s->world.party.champions[c].water >= 1700) continue;
+        if (!dm1heal_open_inventory(s, fb, 2) || !dm1heal_click_slot(s, fb, slot) ||
+            !dm1heal_close_inventory(s, fb, 2) ||
+            !M11_GameView_GetD1CWallOrnamentZone(s, &x, &y, &w, &h) ||
+            !dm1heal_click(s, fb, x + w / 2, 33 + y + h / 2)) return 0;
+        if (s->world.things->potions[THING_GET_INDEX(flask)].type == 15 &&
+            (!dm1heal_open_inventory(s, fb, c) || !dm1heal_click(s, fb, 64, 54))) return 0;
+        fprintf(stderr, "FOUNTAIN drink hero%d water%d T%u\n", c,
+                (int16_t)s->world.party.champions[c].water, s->world.gameTick);
+        if (!dm1heal_open_inventory(s, fb, 2) || !dm1heal_click_slot(s, fb, slot) ||
+            !dm1heal_close_inventory(s, fb, 2)) return 0;
+    }
+    if (skinOwner >= 0 && s->world.things->junks[THING_GET_INDEX(skin)].chargeCount < 3) {
+        int x, y, w, h;
+        if (!dm1heal_open_inventory(s, fb, skinOwner) ||
+            !dm1heal_click_slot(s, fb, skinSlot) ||
+            !dm1heal_close_inventory(s, fb, skinOwner) ||
+            !M11_GameView_GetD1CWallOrnamentZone(s, &x, &y, &w, &h) ||
+            !dm1heal_click(s, fb, x + w / 2, 33 + y + h / 2) ||
+            !dm1heal_open_inventory(s, fb, skinOwner) ||
+            !dm1heal_click_slot(s, fb, skinSlot) ||
+            !dm1heal_close_inventory(s, fb, skinOwner)) return 0;
+        fprintf(stderr, "FOUNTAIN skin charges%d T%u\n",
+                s->world.things->junks[THING_GET_INDEX(skin)].chargeCount, s->world.gameTick);
     }
     return 1;
 }
@@ -2394,7 +2587,8 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
     int previousActive = dm1fd_route_combat_active;
     int previousHunt = dm1fd_tomb_return_hunt;
     if (!previousActive && map >= 8 && getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
-        if (!dm1iron_party_alive(s) || !dm1fd_fetch_food(s, fb, map, x, y)) return 0;
+        if (!dm1iron_party_alive(s) || !dm1fd_fetch_food(s, fb, map, x, y) ||
+            !dm1fd_drink_at_fountain(s, fb, map)) return 0;
         dm1fd_heal_hurt(s, fb);
         dm1fd_rest_over_stairs(s, map);
         if (s->world.party.mapIndex != map) return 0;

@@ -4,9 +4,11 @@
  * of the game, and when it fails the parent plays the same stretch once more
  * after `wait` more ticks. The wait changes the original's random
  * numbers; nothing else is touched. After many losses without getting
- * further it goes back to an older save, each time a longer way up to 64
- * saves, and counts its progress from there. Runs without help use it, and others
- * when FIRESTAFF_TEST_DM1_RETRY_LIMIT is set. */
+ * further it goes back to an older save, 4, 8, 16, 32 and 64 saves in turn,
+ * and counts its progress from there. Runs without help use it, and others
+ * when FIRESTAFF_TEST_DM1_RETRY_LIMIT is set. FIRESTAFF_TEST_DM1_RETRY_PATH,
+ * a list such as 0,3,1, names the try to begin with at each save, so that a
+ * later run can follow an earlier one without its losses. */
 #ifndef DM1_PC34_RETRY_REAL_H
 #define DM1_PC34_RETRY_REAL_H
 #ifndef _WIN32
@@ -33,6 +35,13 @@ static void dm1retry_no_audio_device(void)
 #endif
 }
 
+static int dm1retry_first_try(int save,int attempts)
+{
+    const char *path=getenv("FIRESTAFF_TEST_DM1_RETRY_PATH");
+    while(path&&save-->0)if((path=strchr(path,','))!=NULL)path++;
+    return path&&attempts>0?(int)(strtoul(path,NULL,10)%(unsigned)attempts):0;
+}
+
 static int dm1retry_checkpoint(M11_GameViewState *s,const char *place,int attempts,int wait)
 {
     /* Shared by all copies: tries left, the furthest save since the last time
@@ -49,7 +58,8 @@ static int dm1retry_checkpoint(M11_GameViewState *s,const char *place,int attemp
         shared[0]=limit?atoi(limit):200;
         shared[4]=4;
     }
-    for(int attempt=0;attempt<attempts;attempt++) {
+    for(int tries=0;tries<attempts;tries++) {
+        const int attempt=(dm1retry_first_try(depth,attempts)+tries)%attempts;
         int status=0;
         fflush(NULL);
         pid_t child=fork();
@@ -79,7 +89,7 @@ static int dm1retry_checkpoint(M11_GameViewState *s,const char *place,int attemp
             fprintf(stderr,"CHECKPOINT back from %d to %d\n",shared[1],shared[3]);
             shared[1]=shared[3];
             shared[2]=0;
-            if(shared[4]<64)shared[4]*=2;
+            shared[4]=shared[4]<64?shared[4]*2:4;
             if(depth+1>shared[3])break;
             shared[3]=0;
         }

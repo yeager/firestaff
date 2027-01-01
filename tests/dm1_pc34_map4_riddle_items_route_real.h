@@ -32,18 +32,31 @@ static int dm1_rested(const M11_GameViewState *s)
   }
  return 1;
 }
+/* Without stamina, food or water sleep only takes health (F0331). */
+static int dm1_starving(const M11_GameViewState *s)
+{
+ for(int i=0;i<3;i++){
+  const struct ChampionState_Compat *c=&s->world.party.champions[i];
+  if(c->hp.current&&!c->stamina.current&&((int16_t)c->food<0||(int16_t)c->water<0))return 1;
+ }
+ return 0;
+}
 static int dm1_rest_while_safe(M11_GameViewState *s,int map)
 {
  int x=s->world.party.mapX,y=s->world.party.mapY;
  unsigned start=s->world.gameTick;
- if(dm1_rested(s)||dm1m4_nearest_group(s,map,x,y)<4)return 1;
+ if(dm1_rested(s)||dm1m4_nearest_group(s,map,x,y)<4||(s->world.party.mapIndex>=7&&dm1_starving(s)))return 1;
  if(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||!s->resting)return 0;
  while(s->world.gameTick-start<2048&&s->resting&&dm1m4_nearest_group(s,map,x,y)>=4&&dm1iron_party_alive(s)){
   if(dm1_rested(s))break;
   if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+  if(s->world.party.mapIndex>=7&&dm1_starving(s))break;
  }
  if(s->resting&&(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||s->resting))return 0;
- fprintf(stderr,"Map%d rest T%u->%u HP%u/%u/%u mana%u/%u/%u nearest%d\n",map,start,s->world.gameTick,
+ fprintf(stderr,"Map%d rest T%u->%u food%d/%d/%d water%d/%d/%d stamina%u/%u/%u HP%u/%u/%u mana%u/%u/%u nearest%d\n",map,start,s->world.gameTick,
+  (int16_t)s->world.party.champions[0].food,(int16_t)s->world.party.champions[1].food,(int16_t)s->world.party.champions[2].food,
+  (int16_t)s->world.party.champions[0].water,(int16_t)s->world.party.champions[1].water,(int16_t)s->world.party.champions[2].water,
+  s->world.party.champions[0].stamina.current,s->world.party.champions[1].stamina.current,s->world.party.champions[2].stamina.current,
   s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
   s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,
   dm1m4_nearest_group(s,map,x,y));
