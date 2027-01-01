@@ -14904,3 +14904,20 @@ Modern drew a solid wall over the hole that DUNVIEW.C F0124 cuts in the wall
 ahead, so the spell showed nothing there. The hole and its edge now stay, in
 carved stone, in the plain OpenGL view and in the CPU view, also at 32:9.
 Doors already showed theirs. `test_m11_dm1_panels_real` checks it on PC 3.4.
+
+## The view while falling through pits
+
+MOVESENS.C F0267:539-562 draws the view from every open pit before the party
+drops to the next level. Dungeon Master showed only the last one. Every
+edition now shows each level for 400 ms, a chosen time, not with the inventory
+open, while asleep or on the first level of a rope. A teleporter in such a
+view draws its random numbers before the fall hurts, as in the original.
+`test_m11_dm1_panels_real` puts two open pits above each other on PC 3.4,
+Amiga 2.0 and 3.6 and Atari ST 1.2 and 1.3 and lets the party step in.
+
+## Clicks behind a waiting step on Atari ST and Amiga
+
+COMMAND.C F0380 leaves a step that may not be taken yet at the head of the one
+command queue, so a click made meanwhile comes after the step, and a fifth
+command is lost (G0432). These editions ran such clicks at once.
+`test_m11_dm1_panels_real` checks it on both machines.

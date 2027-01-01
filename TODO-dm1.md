@@ -81,8 +81,6 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    Apple IIgs. Resume at the IIgs entrance does nothing.
    Modern mode still shows the original picture on those two editions.
 7. Compare the darker light levels in Modern mode with the original.
-8. Show each level for a moment while the party falls through several pits
-   in a row, as MOVESENS.C F0267 does. Firestaff shows only the last one.
 
 ## Source audit follow-up (2026-12-30)
 

@@ -22712,6 +22712,9 @@ native_end_return_to_menu:
         if(input==M12_MENU_INPUT_NONE && pointerResult==M11_GAME_INPUT_IGNORED &&
            M11_GameView_UsesDm1SourceCommandQueue(&gameView))
             pointerResult=m11_current_mouse_PollDm1SourceCommands(&gameView);
+        else if(input==M12_MENU_INPUT_NONE && pointerResult==M11_GAME_INPUT_IGNORED &&
+                M11_GameView_Dm1V1SourceTickReadyForInput(&gameView))
+            pointerResult=M11_GameView_RunDm1WaitingClicks(&gameView);
         if (pointerResult != M11_GAME_INPUT_IGNORED) {
             if (pointerResult == M11_GAME_INPUT_RETURN_TO_MENU) {
                 /* `--game` is a single-game command-line session. When that
@@ -23225,7 +23228,8 @@ native_end_return_to_menu:
                         M11_FB_WIDTH, M11_FB_HEIGHT);
                     (void)m11_present_game_frame(&gameView, NULL);
                     M11_GameView_EndCsbFallView(&gameView, &place);
-                    SDL_Delay(M11_CSB_FALL_VIEW_MS);
+                    SDL_Delay(gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT
+                                  ? M11_CSB_FALL_VIEW_MS : M11_DM1_FALL_VIEW_MS);
                     shown = 1;
                 }
                 if (shown) {

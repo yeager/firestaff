@@ -2,6 +2,8 @@
  *   test_m11_dm1_panels_real <GRAPHICS.DAT md5> [original save]
  * Atari ST and Amiga 1.x/2.x store these pictures with wider rows than the
  * later editions. CHAMDRAW.C F0292, CASTER.C F0394, MENUS.C F0385/F0387. */
+#include <SDL3/SDL.h>
+#include "dm1_v1_pc34_program_identity.h"
 #include "asset_find_by_hash.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_mouse_routes_pc34_compat.h"
@@ -711,6 +713,122 @@ static int check_teleporter_and_food(void)
     return 0;
 }
 
+/* Atari ST and Amiga: a click made while a step waits comes after it. */
+static int check_waiting_click(const char *md5)
+{
+    int held;
+    if (dm1_v1_pc34_program(md5)) return 1;
+    if (game.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&game);
+    M11_GameView_SetLegacyDm1PendingMotionCount(&game, 1);
+    (void)M11_GameView_HandlePointerButton(&game, 20, 10, DM1_V1_BUTTON_RIGHT);
+    (void)M11_GameView_HandlePointerButtonRelease(&game, 20, 10, DM1_V1_BUTTON_RIGHT);
+    (void)M11_GameView_RunDm1WaitingClicks(&game);
+    held = !game.inventoryPanelActive && game.csbWaitingClickCount == 1;
+    M11_GameView_SetLegacyDm1PendingMotionCount(&game, 0);
+    (void)M11_GameView_RunDm1WaitingClicks(&game);
+    if (held && game.inventoryPanelActive && !game.csbWaitingClickCount) {
+        M11_GameView_ToggleInventoryPanel(&game);
+        return 1;
+    }
+    fprintf(stderr, "FAIL: click behind a step: held %d, inventory %d, left %d\n",
+            held, game.inventoryPanelActive, game.csbWaitingClickCount);
+    return 0;
+}
+
+/* The square below (x,y) of a map, or -1. */
+static int map_below(int map, int *x, int *y)
+{
+    const struct DungeonMapDesc_Compat *maps = game.world.dungeon->maps;
+    const int gx = maps[map].offsetMapX + *x, gy = maps[map].offsetMapY + *y;
+    for (int i = 0; i < (int)game.world.dungeon->header.mapCount; ++i) {
+        const struct DungeonMapDesc_Compat *m = &maps[i];
+        if (m->level != maps[map].level + 1 || gx < m->offsetMapX ||
+            gy < m->offsetMapY || gx >= m->offsetMapX + m->width ||
+            gy >= m->offsetMapY + m->height) continue;
+        *x = gx - m->offsetMapX;
+        *y = gy - m->offsetMapY;
+        return i;
+    }
+    return -1;
+}
+
+static unsigned char *bare_floor(int map, int x, int y)
+{
+    const struct DungeonMapDesc_Compat *m = &game.world.dungeon->maps[map];
+    unsigned char *square;
+    if (x < 0 || y < 0 || x >= m->width || y >= m->height) return NULL;
+    square = &game.world.dungeon->tiles[map].squareData[x * m->height + y];
+    /* Corridor without things. */
+    return (*square >> 5) == 1 && !(*square & 0x10) ? square : NULL;
+}
+
+/* F0267: the party sees each level that it falls through. Two open pits are
+ * put above each other on ordinary floor, and the party steps into them. */
+static int check_fall_views(const char *archive, const char *md5)
+{
+    struct PartyState_Compat *party = &game.world.party;
+    M11_CsbFallViewRestore place;
+    int map, x = 0, y = 0, x1 = 0, y1 = 0, x2 = 0, y2 = 0, m1 = -1, m2 = -1;
+    int shown = 0, good = 1;
+    unsigned char *pits[2] = {NULL, NULL};
+    /* The menu's event list, as a player gets it. */
+    if (dm1_v1_pc34_program(md5))
+        SDL_setenv_unsafe("FIRESTAFF_TEST_DM1_NATIVE_BOOT", "1", 1);
+    M11_GameView_Shutdown(&game);
+    M11_GameView_Init(&game);
+    if (!start(archive, md5)) return 0;
+    for (map = 1; map < 10 && !pits[0]; ++map)
+        for (x = 0; x < 32 && !pits[0]; ++x)
+            for (y = 0; y < 32 && !pits[0]; ++y) {
+                unsigned char *first = bare_floor(map, x, y), *second;
+                if (!first || !bare_floor(map, x, y + 1)) continue;
+                x1 = x; y1 = y;
+                m1 = map_below(map, &x1, &y1);
+                if (m1 < 0 || !(second = bare_floor(m1, x1, y1))) continue;
+                x2 = x1; y2 = y1;
+                m2 = map_below(m1, &x2, &y2);
+                if (m2 < 0 || !bare_floor(m2, x2, y2)) continue;
+                pits[0] = first;
+                pits[1] = second;
+            }
+    if (!pits[0]) {
+        fputs("FAIL: no floor for two pits\n", stderr);
+        return 0;
+    }
+    --map; --x; --y; /* The loops counted once more. */
+    *pits[0] = *pits[1] = (2 << 5) | 8;
+    if (game.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&game);
+    party->mapIndex = game.world.newPartyMapIndex = map;
+    party->mapX = x;
+    party->mapY = y + 1;
+    party->direction = 0;
+    for (int i = 0; i < party->championCount; ++i) {
+        party->champions[i].hp.current = party->champions[i].hp.maximum = 900;
+        party->champions[i].direction = 0;
+    }
+    (void)M11_GameView_AdvanceIdleTick(&game);
+    game.csbFallViewCount = 0;
+    (void)M11_GameView_HandleInput(&game, M12_MENU_INPUT_UP);
+    for (int i = 0; i < 8 && party->mapIndex == map; ++i) {
+        (void)M11_GameView_PollDm1SourceCommands(&game);
+        (void)M11_GameView_AdvanceIdleTick(&game);
+    }
+    while (M11_GameView_BeginCsbFallView(&game, &place)) {
+        const int wantMap = shown ? m1 : map;
+        good &= shown < 2 && party->mapIndex == wantMap &&
+            party->mapX == (shown ? x1 : x) && party->mapY == (shown ? y1 : y);
+        M11_GameView_Draw(&game, frame, 320, 200);
+        M11_GameView_EndCsbFallView(&game, &place);
+        ++shown;
+    }
+    if (good && shown == 2 && party->mapIndex == m2 && party->mapX == x2 &&
+        party->mapY == y2) return 1;
+    fprintf(stderr, "FAIL: fall from map %d %d,%d showed %d views (%d), "
+            "ended on %d %d,%d, wanted %d %d,%d\n", map, x, y, shown, good,
+            party->mapIndex, party->mapX, party->mapY, m2, x2, y2);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PANELS_ARCHIVE");
@@ -731,7 +849,8 @@ int main(int argc, char **argv)
             check_bones(argv[1]) &&
             check_potion() && check_meal() && check_damage() && check_no_damage_text(argv[1]) &&
             check_alcove() && check_front_wall() && check_thieves_eye_modern() &&
-            check_wall_text(argv[1]) && check_teleporter_and_food();
+            check_wall_text(argv[1]) && check_teleporter_and_food() &&
+            check_waiting_click(argv[1]) && check_fall_views(archive, argv[1]);
     }
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS: DM1 panels");

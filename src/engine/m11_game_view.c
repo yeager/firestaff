@@ -13616,6 +13616,24 @@ int M11_GameView_BeginCsbFallView(M11_GameViewState *state,
                                   M11_CsbFallViewRestore *saved)
 {
     const CSB_V1_BootProfile *boot = state ? state->csbBootProfile : NULL;
+    if (state && !boot && saved && state->csbFallViewCount > 0 &&
+        m11_is_dm1_source_kind(state->sourceKind)) {
+        /* The fall already spent the random draws of this view. */
+        struct PartyState_Compat *party = &state->world.party;
+        saved->level = party->mapIndex;
+        saved->x = party->mapX;
+        saved->y = party->mapY;
+        saved->direction = party->direction;
+        saved->seed = state->world.masterRng.seed;
+        party->mapIndex = state->csbFallViews[0].level;
+        party->mapX = state->csbFallViews[0].x;
+        party->mapY = state->csbFallViews[0].y;
+        party->direction = state->csbFallViews[0].direction;
+        --state->csbFallViewCount;
+        memmove(state->csbFallViews, state->csbFallViews + 1,
+                (size_t)state->csbFallViewCount * sizeof(state->csbFallViews[0]));
+        return 1;
+    }
     if (!boot || !saved || state->csbFallViewCount <= 0) return 0;
     saved->level = boot->runtime.current_level;
     saved->x = boot->runtime.party_x;
@@ -13633,6 +13651,55 @@ void M11_GameView_EndCsbFallView(M11_GameViewState *state,
 {
     if (state && state->csbBootProfile && saved)
         m11_csb_place_for_view(state, saved->level, saved->x, saved->y);
+    else if (state && saved) {
+        state->world.party.mapIndex = saved->level;
+        state->world.party.mapX = saved->x;
+        state->world.party.mapY = saved->y;
+        state->world.party.direction = saved->direction;
+        state->world.masterRng.seed = saved->seed;
+    }
+}
+
+/* F0267:539-562 in DM1: the view from the pit, before the party falls. Its
+ * teleporter fields use the game's random numbers, so they come before the
+ * damage of the fall. The host shows the remembered views after the tick. */
+static void m11_dm1_fall_view(void *user, void *pitContext, int mapIndex,
+                              int mapX, int mapY, int direction, int hopOrdinal)
+{
+    static unsigned char page[320u * 200u];
+    M11_GameViewState *state = user;
+    const DM1PitHopSourceContext_Compat *pit = pitContext;
+    struct PartyState_Compat *party = &state->world.party;
+    const int oldMap = party->mapIndex, oldX = party->mapX, oldY = party->mapY;
+    const int oldDirection = party->direction;
+    int i;
+    const struct RngState_Compat stateRng = state->world.masterRng;
+    /* The step pipeline of the older editions has no context. */
+    struct GameWorld_Compat *world = pit && pit->world ? pit->world : &state->world;
+    /* No view with the inventory open, while asleep or on a rope. */
+    if (state->inventoryPanelActive || state->resting ||
+        state->world.partyIsResting ||
+        (pit && pit->ropePending && !hopOrdinal)) return;
+    state->world.masterRng = world->masterRng;
+    party->mapIndex = mapIndex;
+    party->mapX = mapX;
+    party->mapY = mapY;
+    party->direction = direction;
+    if (state->assetsAvailable)
+        M11_GameView_Draw(state, page, 320, 200);
+    party->mapIndex = oldMap;
+    party->mapX = oldX;
+    party->mapY = oldY;
+    party->direction = oldDirection;
+    world->masterRng = state->world.masterRng;
+    if (world != &state->world) state->world.masterRng = stateRng;
+    if (state->csbFallViewCount >=
+        (int)(sizeof(state->csbFallViews) / sizeof(state->csbFallViews[0]))) return;
+    i = state->csbFallViewCount++;
+    state->csbFallViews[i].level = mapIndex;
+    state->csbFallViews[i].x = mapX;
+    state->csbFallViews[i].y = mapY;
+    state->csbFallViews[i].direction = direction;
 }
 
 static void m11_csb_source_frame_and_panel(CSB_V1_RuntimeProfile *runtime,
@@ -51782,9 +51849,9 @@ static void m11_pc34_defer_movement_bar(M11_GameViewState *state,
     }
 }
 
-static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
-                                            const char* actionLabel,
-                                            int elapsedWait) {
+static int m11_process_dm1_v1_pipeline_tick_source(M11_GameViewState* state,
+                                                   const char* actionLabel,
+                                                   int elapsedWait) {
     if (m11_native_input_blocked(state)) return 0;
     struct PartyState_Compat beforeParty;
     struct Dm1V1MovementPipelinePc34Compat beforePipeline;
@@ -52492,7 +52559,7 @@ static int m11_closed_door_owns_first_combat_request(
     return 0;
 }
 
-static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
+static int m11_apply_tick_with_attack_action_source(M11_GameViewState* state,
                                              uint8_t command,
                                              const char* actionLabel,
                                              int actionIndex,
@@ -52677,6 +52744,42 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
     m11_refresh_hash(state);
     state->lastTickResult.worldHashPost = state->lastWorldHash;
     return 1;
+}
+
+static int m11_dm1_falls_show(const M11_GameViewState* state) {
+    return state && m11_is_dm1_source_kind(state->sourceKind) &&
+        !M11_GameView_TheronCampaignActive(state);
+}
+
+static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
+                                             uint8_t command,
+                                             const char* actionLabel,
+                                             int actionIndex,
+                                             int actingChampionIndex,
+                                             int deferPhaseEnd) {
+    void* oldUser = NULL;
+    F0704_PitViewObserver_Compat old =
+        F0704_MOVEMENT_SetPitViewObserver_Compat(
+            m11_dm1_falls_show(state) ? m11_dm1_fall_view : NULL, state,
+            &oldUser);
+    int result = m11_apply_tick_with_attack_action_source(state, command,
+        actionLabel, actionIndex, actingChampionIndex, deferPhaseEnd);
+    (void)F0704_MOVEMENT_SetPitViewObserver_Compat(old, oldUser, NULL);
+    return result;
+}
+
+static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
+                                            const char* actionLabel,
+                                            int elapsedWait) {
+    void* oldUser = NULL;
+    F0704_PitViewObserver_Compat old =
+        F0704_MOVEMENT_SetPitViewObserver_Compat(
+            m11_dm1_falls_show(state) ? m11_dm1_fall_view : NULL, state,
+            &oldUser);
+    int result = m11_process_dm1_v1_pipeline_tick_source(
+        state, actionLabel, elapsedWait);
+    (void)F0704_MOVEMENT_SetPitViewObserver_Compat(old, oldUser, NULL);
+    return result;
 }
 
 
@@ -56228,6 +56331,72 @@ static int m11_csb_click_must_wait(const M11_GameViewState *state)
     if (m11_csb_is_fmtowns_profile(profile)) return 0;
     return profile->runtime.input_command_queue.count > 0 ||
            state->csbWaitingClickCount > 0;
+}
+/* The same one queue on Atari ST and Amiga in Dungeon Master, where the host
+ * keeps the waiting steps (M11_GameView_SetLegacyDm1PendingMotionCount). */
+static int m11_dm1_click_must_wait(const M11_GameViewState *state)
+{
+    return state && state->active && m11_dm1_classic_edition(state) &&
+        !M11_GameView_TheronCampaignActive(state) &&
+        !state->dm1IigsActive && !state->gameWon &&
+        !state->graphicsPopupActive && !state->dialogOverlayActive &&
+        !state->inventoryPanelActive && !state->mapOverlayActive &&
+        !state->resting && !state->dm1ClassicFrozen && !state->partyDead &&
+        !state->candidateMirrorPanelActive &&
+        !state->candidateMirrorRenameActive && !state->csbLossPhase &&
+        (state->dm1LegacyPendingMotionCount || state->csbWaitingClickCount > 0);
+}
+static int m11_dm1_hold_click(M11_GameViewState *state, int x, int y, int buttons)
+{
+    int command, i;
+    if (!m11_dm1_click_must_wait(state)) return 0;
+    /* The host itself lines up the steps of the movement arrows. */
+    command = DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+        DM1_V1_MOUSE_LIST_MOVEMENT_PC34, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34,
+        NULL, NULL);
+    if (command >= DM1_V1_COMMAND_TURN_LEFT && command <= DM1_V1_COMMAND_MOVE_LEFT)
+        return 0;
+    i = state->csbWaitingClickCount;
+    /* COMMAND.C G0432: four commands fit, a click beyond them is lost. */
+    if (i + (int)state->dm1LegacyPendingMotionCount < 4) {
+        state->csbWaitingClicks[i].x = x;
+        state->csbWaitingClicks[i].y = y;
+        state->csbWaitingClicks[i].buttons = buttons;
+        state->csbWaitingClicks[i].released = 0;
+        state->csbWaitingClickCount = i + 1;
+    }
+    return 1;
+}
+M11_GameInputResult M11_GameView_RunDm1WaitingClicks(M11_GameViewState *state)
+{
+    M11_GameInputResult result = M11_GAME_INPUT_IGNORED;
+    if (!state || state->csbWaitingClickCount <= 0 ||
+        !m11_is_dm1_source_kind(state->sourceKind) ||
+        state->dm1LegacyPendingMotionCount) return result;
+    while (state->csbWaitingClickCount > 0) {
+        const int x = state->csbWaitingClicks[0].x;
+        const int y = state->csbWaitingClicks[0].y;
+        const int buttons = state->csbWaitingClicks[0].buttons;
+        const int released = state->csbWaitingClicks[0].released;
+        const int rest = state->csbWaitingClickCount - 1;
+        M11_GameInputResult one;
+        /* F0357 empties the queue when the click lists change. */
+        if (!m11_dm1_click_must_wait(state)) {
+            state->csbWaitingClickCount = 0;
+            break;
+        }
+        memmove(state->csbWaitingClicks, state->csbWaitingClicks + 1,
+                (size_t)rest * sizeof(state->csbWaitingClicks[0]));
+        state->csbWaitingClickCount = 0;
+        one = M11_GameView_HandlePointerButton(state, x, y, buttons);
+        if (one != M11_GAME_INPUT_IGNORED) result = one;
+        if (released) {
+            one = M11_GameView_HandlePointerButtonRelease(state, x, y, buttons);
+            if (one != M11_GAME_INPUT_IGNORED) result = one;
+        }
+        state->csbWaitingClickCount = rest;
+    }
+    return result;
 }
 /* COMMAND.C F0380 leaves a step that may not be taken yet (G0310, G0311) at
  * the head of the one command queue, so every later click waits behind it. */
@@ -64224,7 +64393,8 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, i
                 NULL, NULL) != 146) return M11_GAME_INPUT_IGNORED;
         return M11_GameView_HandleInput(state, M12_MENU_INPUT_REST_TOGGLE);
     }
-    if (m11_csb_hold_click(state, x, y, buttonMask)) return M11_GAME_INPUT_IGNORED;
+    if (m11_csb_hold_click(state, x, y, buttonMask) ||
+        m11_dm1_hold_click(state, x, y, buttonMask)) return M11_GAME_INPUT_IGNORED;
     /* What the player does between two ticks of Dungeon Master II is dated
      * with the tick to come (startend.cpp, DM2_GAME_LOOP). */
     const int dm2 = state && state->dm2BootProfile &&

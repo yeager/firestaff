@@ -801,6 +801,19 @@ int F0705_MOVEMENT_ResolveStairsTransition_Compat(
     return 1;
 }
 
+static F0704_PitViewObserver_Compat s_pitViewObserver;
+static void* s_pitViewObserverUser;
+
+F0704_PitViewObserver_Compat F0704_MOVEMENT_SetPitViewObserver_Compat(
+    F0704_PitViewObserver_Compat observer, void* user, void** oldUser)
+{
+    F0704_PitViewObserver_Compat old = s_pitViewObserver;
+    if (oldUser) *oldUser = s_pitViewObserverUser;
+    s_pitViewObserver = observer;
+    s_pitViewObserverUser = user;
+    return old;
+}
+
 int F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
     const struct DungeonDatState_Compat* dungeon,
     const struct DungeonThings_Compat* things,
@@ -853,6 +866,10 @@ int F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
             int targetLevel;
             int i;
 
+            if (s_pitViewObserver)
+                s_pitViewObserver(s_pitViewObserverUser, pitContext,
+                    cursor.mapIndex, cursor.mapX, cursor.mapY,
+                    cursor.direction, outResolution->pitCount);
             targetLevel = movement_get_location_after_level_change(
                 dungeon, cursor.mapIndex, 1, &cursor.mapX, &cursor.mapY);
             if (targetLevel < 0 || targetLevel >= (int)dungeon->header.mapCount) {
@@ -957,8 +974,14 @@ int F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
     const struct PartyState_Compat* party, uint32_t gameTick,
     struct PostMoveResolution_Compat* outResolution)
 {
-    return F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
+    /* Planners of steps use this form: nobody falls yet. */
+    void* user = NULL;
+    F0704_PitViewObserver_Compat observer =
+        F0704_MOVEMENT_SetPitViewObserver_Compat(NULL, NULL, &user);
+    int result = F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
         dungeon, things, party, gameTick, NULL, NULL, outResolution);
+    (void)F0704_MOVEMENT_SetPitViewObserver_Compat(observer, user, NULL);
+    return result;
 }
 
 int F0708_MOVEMENT_IsPartyStepBlockedByGroup_Compat(

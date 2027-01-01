@@ -71,6 +71,16 @@ typedef int (*F0704_PitHopEffect_Compat)(void* context,
     const struct PartyState_Compat* party, int mapIndex, int mapX, int mapY,
     int hopOrdinal, struct PostMoveResolution_Compat* resolution);
 
+/* MOVESENS.C F0267:539-562 draws the view from each open pit before the
+ * party falls through it. The observer is called there, with the square of
+ * the pit and the pitContext of the resolution. Set it only around the
+ * game's own tick: planners resolve steps that are never taken. Returns the
+ * observer that it replaces. */
+typedef void (*F0704_PitViewObserver_Compat)(void* user, void* pitContext,
+    int mapIndex, int mapX, int mapY, int direction, int hopOrdinal);
+F0704_PitViewObserver_Compat F0704_MOVEMENT_SetPitViewObserver_Compat(
+    F0704_PitViewObserver_Compat observer, void* user, void** oldUser);
+
 /*
  * Compute next direction after a turn.
  * Pure function, no side effects.
