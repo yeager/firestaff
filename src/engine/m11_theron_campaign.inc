@@ -1477,6 +1477,66 @@ static void m11_theron_asleep(const M11_GameViewState* state, const M11_TheronCa
     }
 }
 
+/* Modern shows rendered pictures of the things in the hands and the pack.
+ * Their numbers are Dungeon Master's. The icons are remembered where
+ * the engine drew them, and found again once the layout has moved them. */
+static struct {
+    int icon, x, y;
+    unsigned char pixels[16 * 16];
+} s_m11_theron_icons[64];
+static int s_m11_theron_icon_count;
+
+/* The program draws nearly every thing as Dungeon Master does. These numbers it
+ * gives to things of its own, which have no picture: the Retaliator, the
+ * Shield Defiant, the Soul Cage, the four pieces of the Taza armour and
+ * Sarmon's bones. They keep their icon. */
+static int m11_theron_own_thing(int icon)
+{
+    return icon == 41 || icon == 110 || icon == 124 || icon == 140 || icon == 141 ||
+           icon == 142 || icon == 146 || icon == 194;
+}
+
+static void m11_theron_note_icon(const M11_GameViewState* state, const unsigned char* page,
+                                 int width, int height, int icon, int x, int y)
+{
+    int row;
+    /* Numbers from 200 on are empty hands and slots. */
+    if (state->presentationMode != M12_PRESENTATION_V22_MODERN || icon < 0 || icon >= 200 ||
+        m11_theron_own_thing(icon) ||
+        width != 320 || height != 200 || x < 0 || y < 0 || x > 304 || y > 184 ||
+        s_m11_theron_icon_count == (int)(sizeof(s_m11_theron_icons) /
+                                         sizeof(s_m11_theron_icons[0]))) return;
+    s_m11_theron_icons[s_m11_theron_icon_count].icon = icon;
+    s_m11_theron_icons[s_m11_theron_icon_count].x = x;
+    s_m11_theron_icons[s_m11_theron_icon_count].y = y;
+    for (row = 0; row < 16; ++row)
+        memcpy(&s_m11_theron_icons[s_m11_theron_icon_count].pixels[16 * row],
+               page + (y + row) * width + x, 16u);
+    ++s_m11_theron_icon_count;
+}
+
+static void m11_theron_show_icons(const M11_GameViewState* state, const unsigned char* to)
+{
+    const int down = m11_theron_view_down(state);
+    int i, k;
+    for (i = 0; i < s_m11_theron_icon_count; ++i) {
+        const unsigned char* pixels = s_m11_theron_icons[i].pixels;
+        int x = s_m11_theron_icons[i].x, y = s_m11_theron_icons[i].y, bank;
+        unsigned char ground[16 * 16];
+        if (y < 29) x = M11_THERON_BOX * (x / 69) + x % 69 - 1;
+        else if (x < 224) y += down;
+        else continue;
+        if (x < 0 || x > 304 || y > 184) continue;
+        bank = to[y * 320 + x] & 0xf0;
+        for (k = 0; k < 256; ++k)
+            if (to[(y + k / 16) * 320 + x + k % 16] != ((pixels[k] & 15u) | (unsigned)bank)) break;
+        if (k < 256) continue;
+        memset(ground, 12 | bank, sizeof(ground));
+        M11_ModernNoteIconOn(to + y * 320 + x, 320, s_m11_theron_icons[i].icon, x, y, ground);
+    }
+    s_m11_theron_icon_count = 0;
+}
+
 static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign* c,
                               unsigned char* to)
 {
@@ -1557,6 +1617,7 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
     }
     if (state->resting || M11_GameView_Dm1OriginalFrozen(state))
         m11_theron_asleep(state, c, to);
+    m11_theron_show_icons(state, to);
 }
 
 /* The right edge of the nearest wall straight ahead at one, two and three
@@ -1865,6 +1926,7 @@ void M11_GameView_Draw(M11_GameViewState* state, unsigned char* framebuffer,
         return;
     }
     s_m11_theron_dim_panels = 1;
+    s_m11_theron_icon_count = 0;
     s_m11_theron_screen = &c->screen;
     for (int depth = 1; depth <= 3; ++depth) {
         static const int edges[4] = { 0, 192, 164, 150 };
@@ -1892,6 +1954,11 @@ void M11_GameView_Draw(M11_GameViewState* state, unsigned char* framebuffer,
     s_m11_theron_dim_panels = 0;
     s_m11_theron_screen = NULL;
     m11_theron_layout(state, c, framebuffer);
+}
+
+int M11_GameView_TheronViewTop(const M11_GameViewState* state)
+{
+    return 33 + m11_theron_view_down(state);
 }
 
 void M11_GameView_TheronPointer(const M11_GameViewState* state, int* x, int* y)

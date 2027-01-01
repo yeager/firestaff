@@ -12,7 +12,10 @@
  */
 #include "asset_find_by_hash.h"
 #include "theron_v1_track02.h"
+#include "m11_csb_modern_hud.h"
 #include "m11_game_view.h"
+#include "m11_modern_icon.h"
+#include "m11_modern_item_pictures.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -944,6 +947,32 @@ static void shot(const char *q) {
     }
     fclose(f);
 }
+/* Whether Modern shows the picture of an object at a place of the page. */
+static int pictured(int icon, int x, int y) {
+    enum { T = 4, SIDE = 16 * T, STEP = M11_MODERN_ICON_SIDE / SIDE };
+    static const uint8_t black[256][3];
+    static uint8_t rgba[320 * T * 200 * T * 4];
+    const uint8_t *picture = m11_modern_item_picture(icon);
+    const int mode = st.presentationMode;
+    long wrong = 0, seen = 0;
+    int i, c, ok;
+    if (!picture) return 0;
+    st.presentationMode = M12_PRESENTATION_V22_MODERN;
+    M11_GameView_Draw(&st, fb, 320, 200);
+    ok = M11_CsbModernDrawHud(fb, black, 0, 0, 0, T, rgba);
+    st.presentationMode = mode;
+    for (i = 0; i < SIDE * SIDE; i++) {
+        const uint8_t *to = rgba + (size_t)((y * T + i / SIDE) * 320 * T + x * T + i % SIDE) * 4;
+        const uint8_t *from = picture + (size_t)((i / SIDE) * STEP * M11_MODERN_ICON_SIDE +
+                                                 i % SIDE * STEP) * 4;
+        for (c = 0; c < 3; c++) {
+            wrong += labs((long)to[c] - from[c] * from[3] / 255);
+            seen += from[c] * from[3] / 255;
+        }
+    }
+    printf("[pictured %d] light %ld, difference %ld\n", icon, seen, wrong);
+    return ok && seen > 0 && wrong * 4 < seen;
+}
 /* Random play on every level of the dungeon, to find events that the game
  * rejects.  The party is moved about and kept alive, so this shows only that
  * the game goes on, not that a player can get there. */
@@ -1271,6 +1300,11 @@ static int script(FILE *file) {
             where(l);
             if (!ok) return 0;
             continue;
+        }
+        if (sscanf(l, "pictured %d %d %d", &x, &y, &z) == 3) {
+            if (pictured(x, y, z)) continue;
+            printf("NO PICTURE at: %s\n", l);
+            return 0;
         }
         if (sscanf(l, "shot %199s", q) == 1) {
             shot(q);

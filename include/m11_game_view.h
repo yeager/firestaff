@@ -2784,6 +2784,8 @@ int M11_GameView_GetTheronCampaignFrame(const M11_GameViewState* state,
 /* The host calls AdvanceIdleTick this often while the scenes play. */
 #define M11_THERON_CAMPAIGN_SHELL_INTERVAL_MS 16u
 /* 1 while a Theron's Quest campaign is open, dungeons included. */
+/* The first row of the dungeon view on the campaign's page. */
+int M11_GameView_TheronViewTop(const M11_GameViewState* state);
 /* Turn a place on the campaign's dungeon screen into the place the engine's
  * own controls use.  Leaves other games alone. */
 void M11_GameView_TheronPointer(const M11_GameViewState* state, int* x, int* y);

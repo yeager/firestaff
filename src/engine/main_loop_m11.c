@@ -5698,6 +5698,51 @@ static int m11_present_csb_modern_page(const M11_GameViewState *view,
     return result==M11_RENDER_OK;
 }
 
+/* Theron's Quest in the dungeon: smooth panels with the pictures of carried
+ * things. The view keeps its enlarged pixels, as its walls and monsters are
+ * the disc's own. */
+static int m11_present_theron_modern_page(const M11_GameViewState *view,
+                                          const unsigned char *indexed)
+{
+    enum { VW = 224, VH = 136, TIMES = 4 };
+    static uint8_t restored[320*200],held[18*18];
+    static uint8_t source[VW*VH*4],twice[VW*VH*16],four[VW*VH*64],seen[VW*VH*4];
+    static int ready;
+    uint8_t palette[256][3];
+    int heldX=0,heldY=0,result;
+    const int top=M11_GameView_TheronViewTop(view);
+    const int dungeon=!view->inventoryPanelActive && !view->candidateMirrorPanelActive &&
+        !view->dialogOverlayActive;
+    uint8_t *rgba;
+    if (!m11_modern_hud_smooth_enabled() || !M11_Render_CopyIndexedPaletteRgb6(palette) ||
+        !(rgba=M11_Render_AcquireRGBA(320*TIMES,200*TIMES))) return 0;
+    const int pointer=M11_GameView_CsbModernCursor(view,indexed,restored,held,&heldX,&heldY);
+    if (pointer) indexed=restored;
+    if (!M11_CsbModernDrawHud(indexed,(const uint8_t (*)[3])palette,0,top,dungeon,TIMES,rgba))
+        return 0;
+    if (dungeon) {
+        const size_t stride=(size_t)320*TIMES*4u;
+        for (int i=0;i<VW*VH;++i) {
+            const uint8_t *color=palette[indexed[(top+i/VW)*320+i%VW]];
+            for (int c=0;c<3;++c) source[i*4+c]=(uint8_t)((color[c]<<2)|(color[c]>>4));
+            source[i*4+3]=255;
+        }
+        if (!ready || memcmp(seen,source,sizeof(source))) {
+            ready=theron_modern_scale2x(source,VW,VH,twice,sizeof(twice)) &&
+                theron_modern_scale2x(twice,VW*2,VH*2,four,sizeof(four));
+            if (!ready) return 0;
+            memcpy(seen,source,sizeof(source));
+        }
+        for (int row=0;row<VH*TIMES;++row)
+            memcpy(rgba+(size_t)(top*TIMES+row)*stride,four+(size_t)row*VW*TIMES*4u,VW*TIMES*4u);
+    }
+    if (pointer) M11_CsbModernCursorBlend(
+        M11_CsbModernCursorImage(held,(const uint8_t (*)[3])palette,TIMES),18*TIMES,
+        heldX*TIMES,heldY*TIMES,rgba,320*TIMES,200*TIMES,(size_t)320*TIMES*4u);
+    result=M11_Render_PresentRGBA(rgba,320*TIMES,200*TIMES);
+    return result==M11_RENDER_OK;
+}
+
 /* DM2 game pages. Movies, title and menu keep their own presentation. */
 /* Fills the space beside the DM2 page on 21:9 and 32:9. */
 static void m11_queue_dm2_modern_sides(int scale)
@@ -5875,6 +5920,11 @@ static int m11_present_game_frame_now(const M11_GameViewState* gameView,
         M11_Render_SetModernPresentationActive(1);
         (void)M11_Render_SetPresentationFitWindow(1);
         (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+        if (specialPalette < 0 && m11_present_theron_modern_page(gameView, presented_frame)) {
+            (void)M11_Render_SetScaleFilter(filter);
+            if (outPresentedFrame) *outPresentedFrame = presented_frame;
+            return 1;
+        }
         if (specialPalette >= 0) {
             result = M11_Render_PresentEpxIndexedToResolutionWithSpecialPalette(
                 presented_frame, M11_FB_WIDTH, M11_FB_HEIGHT,

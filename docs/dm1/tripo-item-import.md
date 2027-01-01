@@ -831,9 +831,10 @@ baked and reviewed by Claude Opus 5.6.
 
 ## Pictures of carried items
 
-Hands, backpack, chest and the pointer show a picture of each object in DM1 and
-CSB Modern. There are 192, one per 16x16 object icon that the games use, named
-by icon number in `assets-v2/items/pictures`. Both games share the numbers.
+Hands, backpack, chest and the pointer show a picture of each object in DM1, CSB
+and Theron's Quest Modern. Eight things of Theron's own have none (see
+TODO-theron.md). There are 192, one per 16x16 object icon that the games use, named
+by icon number in `assets-v2/items/pictures`. The games share the numbers.
 Each is 192x192 with a clear background.
 
 [render_dm1_item_pictures.py](../../tools/render_dm1_item_pictures.py) renders

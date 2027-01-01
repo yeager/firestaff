@@ -11,6 +11,8 @@ blow -2
 looks 233 75 87 45 0xc0ecd81
 wait 3
 point 60 15
+# Modern shows the drawn picture of the jerkin.
+pictured 72 34 94
 point 42 105
 looks 0 32 224 16 0x4191afd1
 press at 20 70
