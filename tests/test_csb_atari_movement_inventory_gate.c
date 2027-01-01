@@ -5,12 +5,15 @@
 
 int main(void)
 {
-    for (int edition = 0; edition < 2; ++edition) {
+    static const CSB_V1_VariantId variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN, CSB_V1_VARIANT_AMIGA31_EN,
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA };
+    for (int edition = 0; edition < 5; ++edition) {
         M11_GameViewState *s = calloc(1, sizeof(*s));
         CSB_V1_BootProfile *p = calloc(1, sizeof(*p));
         if (!s || !p) return 2;
         csb_v1_runtime_init(&p->runtime, NULL);
-        p->variant_id = edition ? CSB_V1_VARIANT_ST21_EN : CSB_V1_VARIANT_ST20_EN;
+        p->variant_id = variants[edition];
         p->runtime.variant_id = p->variant_id;
         p->runtime.party_state_valid = 1;
         p->runtime.party_state.ChampionCount = 1;
@@ -24,11 +27,12 @@ int main(void)
         s->inventoryPanelActive = 1;
         s->dm1InventoryChampionOrdinal = 1;
         /* G0449 owns the open inventory. C069 at (300,130) belongs
-         * exclusively to G0448 and must not turn the party here. */
-        M11_GameInputResult result = M11_GameView_HandlePointerButton(s, 300, 130, 2);
+         * exclusively to G0448 and must not turn the party here (Atari ST). */
+        M11_GameInputResult result = edition < 2
+            ? M11_GameView_HandlePointerButton(s, 300, 130, 2) : M11_GAME_INPUT_IGNORED;
         if (result != M11_GAME_INPUT_IGNORED || s->world.gameTick != 0 ||
             !s->inventoryPanelActive) {
-            fprintf(stderr, "ST edition %d accepted an inactive movement box\n", edition);
+            fprintf(stderr, "edition %d accepted an inactive movement box\n", edition);
             return 1;
         }
         /* COMMAND.C F0380: a click waits behind a step that may not be
@@ -40,14 +44,14 @@ int main(void)
         for (int click = 0; click < 5; ++click) {
             if (M11_GameView_HandlePointerButton(s, 60, 8, 2) !=
                     M11_GAME_INPUT_IGNORED || s->inventoryPanelActive) {
-                fprintf(stderr, "ST edition %d: a click passed a waiting step\n", edition);
+                fprintf(stderr, "edition %d: a click passed a waiting step\n", edition);
                 return 1;
             }
             (void)M11_GameView_HandlePointerButtonRelease(s, 60, 8, 2);
         }
         if (s->csbWaitingClickCount != 3 || !s->csbWaitingClicks[0].released ||
             s->csbWaitingClicks[2].x != 60 || p->runtime.input_command_queue.count != 1) {
-            fprintf(stderr, "ST edition %d: waiting clicks %d\n", edition,
+            fprintf(stderr, "edition %d: waiting clicks %d\n", edition,
                     s->csbWaitingClickCount);
             return 1;
         }

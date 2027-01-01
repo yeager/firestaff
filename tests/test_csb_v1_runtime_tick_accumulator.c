@@ -8196,7 +8196,8 @@ static void test_simultaneous_projectile_events_keep_their_order(void)
     csb_v1_runtime_cleanup(&profile);
 }
 
-static void test_c37_st21_wander_smells_current_party(void)
+/* GROUP.C F0201: every edition smells a near party before its scents. */
+static void test_c37_wander_smells_current_party(CSB_V1_VariantId variant)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -8204,7 +8205,7 @@ static void test_c37_st21_wander_smells_current_party(void)
     struct DM1_Event_V1 ev;
 
     for (uint32_t seed = 0; seed < 8; ++seed) {
-    printf("\n-- CSB ST21 C37 F0201 current party smell --\n");
+    printf("\n-- CSB C37 F0201 current party smell --\n");
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.square_first_thing_base = 66;
     dungeon.square_first_thing_count = 2;
@@ -8226,7 +8227,7 @@ static void test_c37_st21_wander_smells_current_party(void)
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
-    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.variant_id = variant;
     profile.csbwin_random_seed_valid = 1;
     profile.csbwin_random_seed = seed * UINT32_C(0x1234567);
     profile.party_x = 0;
@@ -8259,7 +8260,7 @@ static void test_c37_st21_wander_smells_current_party(void)
           "scent fixture dispatches C37");
     CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 1) ==
               (int)(4u << 10),
-          "Atari wander follows the current party without a historical scent");
+          "wander follows the current party without a historical scent");
     }
 }
 
@@ -10692,8 +10693,6 @@ static void test_csb_f0200_atari_invisible_adjacent(void)
     CHECK(invisible_attacks == 0, "MEDIA020 rejects adjacent invisible party");
 }
 
-/* PROJEXPL.C F0230 MEDIA670 (F31): the hit threshold always
- * includes DungeonViewPaletteIndex << 1, even for night-vision creatures. */
 /* PROJEXPL.C F0230 calls F0303(PARRY), which includes the Firestaff
  * action-hand modifier from CHAMPION.C:772-779. Equipping the source C027
  * changes the hit threshold even with identical load and base experience. */
@@ -10735,29 +10734,41 @@ static void test_csb_f0230_firestaff_parry(void)
     CHECK(different > 0, "F0230 melee uses the Firestaff-adjusted PARRY threshold");
 }
 
-static void test_csb_f0230_f31_night_vision_palette(void)
+/* PROJEXPL.C F0230 MEDIA720, read in the FM Towns program too (CHTWE.EXP
+ * 0x1e7e): 16 for an unseen party, nothing for a creature with night vision,
+ * twice the dungeon palette index for the others. */
+static int f31_melee_seeds_that_differ(int creature, int light, int invisible)
 {
     int different = 0;
     for (unsigned tick = 0; tick < 64; ++tick) {
         uint32_t final_seed[2];
-        for (int light = 0; light < 2; ++light) {
+        for (int second = 0; second < 2; ++second) {
             CSB_V1_RuntimeProfile p;
             CSB_V1_DungeonData d;
             uint8_t raw[160];
             make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), tick);
-            raw[86] = 10; /* C10 has NIGHT_VISION and makes melee attacks. */
+            raw[86] = (uint8_t)creature;
             for (int j = 0; j < 3; ++j)
                 p.party_state.Champions[0].Statistics[CSB_V1_STAT_DEX][j] = 80;
             p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
-            p.dungeon_view_palette_index = light ? 5 : 0;
+            p.dungeon_view_palette_index = second ? light : 0;
+            p.csbwin_character_tail_invisible = (uint8_t)(second ? invisible : 0);
             (void)csb_v1_runtime_tick_v1(&p);
-            final_seed[light] = p.csbwin_random_seed;
+            final_seed[second] = p.csbwin_random_seed;
             p.dungeon_handle = NULL;
             csb_v1_runtime_cleanup(&p);
         }
         if (final_seed[0] != final_seed[1]) ++different;
     }
-    CHECK(different > 0, "F31 F0230 palette affects night-vision melee");
+    return different;
+}
+
+static void test_csb_f0230_f31_night_vision_palette(void)
+{
+    CHECK(f31_melee_seeds_that_differ(10, 5, 0) == 0,
+          "F31 F0230 ignores the palette for night-vision melee");
+    CHECK(f31_melee_seeds_that_differ(9, 5, 0) > 0,
+          "F31 F0230 palette affects melee without night vision");
 }
 
 /* GROUP.C F0193: MEDIA015 (S20/S21/F20E/J) uses the zero-initialized
@@ -35294,7 +35305,10 @@ int main(int argc, char **argv)
     test_c37_st21_blocked_scent_facing();
     test_c37_stale_party_block_enters_attack();
     test_simultaneous_projectile_events_keep_their_order();
-    test_c37_st21_wander_smells_current_party();
+    test_c37_wander_smells_current_party(CSB_V1_VARIANT_ST21_EN);
+    test_c37_wander_smells_current_party(CSB_V1_VARIANT_AMIGA31_EN);
+    test_c37_wander_smells_current_party(CSB_V1_VARIANT_AMIGA35_EN);
+    test_c37_wander_smells_current_party(CSB_V1_VARIANT_FMTOWNS_EN);
     test_c37_smell_through_imaginary_fake_wall(CSB_V1_VARIANT_ST21_EN, 0);
     test_c37_smell_through_imaginary_fake_wall(CSB_V1_VARIANT_FMTOWNS_EN, 1);
     test_c37_wander_follows_fresh_party_scent();

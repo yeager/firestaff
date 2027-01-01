@@ -7513,6 +7513,7 @@ static void expect_atari_mini_teleporter_field(
         if (cached) memcpy(cached, view->csbAtariStSourceViewport,
                            sizeof(view->csbAtariStSourceViewport));
         view->resting = 1;
+        profile->runtime.csbwin_party_sleeping = 1;
         profile->runtime.game_time += 5u;
         M11_GameView_TestPrepareCsbAtariSourceFrame(view);
         memset(repaint, 0, sizeof(repaint));
@@ -7552,6 +7553,7 @@ static void expect_atari_mini_teleporter_field(
         expect_true(cleared && wake, "Atari F0379 clears the viewport and prints WAKE UP");
         free(cached);
         view->resting = 0;
+        profile->runtime.csbwin_party_sleeping = 0;
         view->inventoryPanelActive = 1;
         M11_GameView_TestPrepareCsbAtariSourceFrame(view);
         expect_true(profile->runtime.csbwin_random_seed == frame_seed &&

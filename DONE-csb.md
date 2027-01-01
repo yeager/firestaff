@@ -25709,3 +25709,38 @@ already followed this. Found in the same random play, and the round is now
 identical to the original, picture and sound.
 
 Check: `csb_v1_atari_f0128_cell_schedule`.
+
+## Same clicks in three editions, and what the differences showed
+
+The same random clicks were played in Firestaff's Atari ST, Amiga and FM Towns
+editions from one shared state. Rules the source gives to only some editions
+are expected to differ; these did not belong there and are fixed:
+
+- After a saved game was loaded, its events also ran through the DM1 rules on a
+  second, unseen set of groups, which could request sounds of its own. Only the
+  CSB runtime runs events now.
+- Amiga: creatures did not smell a party standing near. GROUP.C F0201 tries the
+  current party before the scent trail in every edition.
+- Amiga 3.1 keeps at most 60 groups active, like Atari ST and FM Towns
+  (LOADSAVE.C F0435, MEDIA026); 110 belongs to Amiga 3.5.
+- FM Towns: when a creature attacks, an unseen party adds 16 to the hit
+  threshold and night vision cancels the darkness (PROJEXPL.C F0230, and
+  CHTWE.EXP at 0x1e7e).
+- Amiga: the random numbers for clouds and fields were used at every repaint
+  of the window. They are now used once in each game tick, as F0002 does.
+- Amiga: the view drawn over an open pit while the party falls (MOVESENS.C
+  F0267 calling F0128) now uses its random numbers before the fall damage.
+- FM Towns: clicks made while a step waits are handled after the step, and a
+  blocked step discards them (F0366), as on the other editions.
+
+Found against the running Atari ST 2.1 program:
+
+- A Parry level gained from a blow already counts against that blow: F0230
+  awards the experience before it reads the level and the vitality.
+- A party woken by a hit or a poison cloud sees the dungeon, and uses its
+  random numbers, in the same tick.
+
+All of this is scripted play. Nobody has played these editions by hand.
+
+Checks: `csb_v1_runtime_tick_accumulator`,
+`csb_atari_movement_inventory_gate`, `csb_v1_atari_st_m12_m11_real_media_handoff`.

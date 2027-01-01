@@ -10372,19 +10372,14 @@ static int csb_v1_runtime_f0201_scent_direction(
         !out_secondary || !out_tested || !out_flux ||
         level < 0 || level > UINT16_MAX || source_x < 0 || source_x > UINT16_MAX ||
         source_y < 0 || source_y > UINT16_MAX) return 0;
-    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
-        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ||
-        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
-        profile->variant_id == CSB_V1_VARIANT_ST_F20J) {
+    {
         struct DM1CreatureInfo_Compat source_info;
         CSB_V1_RuntimeF0199RouteContext context;
         int distance = abs(profile->party_x - source_x) +
                        abs(profile->party_y - source_y);
-        /* GROUP.C F0201 MEDIA009 (S20/S21) and MEDIA529 (F20/F31)
-         * try the current party through F0198 before MEDIA070's
-         * historical scent on both S20/S21 and F31. */
+        /* GROUP.C F0201 tries the current party through F0198 before the
+         * scent trail in every edition: MEDIA009 covers S20/S21, MEDIA529
+         * covers F20, F31 and the Amiga's A31, A33 and A35. */
         if (!csb_v1_runtime_creature_info(
                     profile, creature->creatureType, &source_info)) return 0;
         smell_range = (source_info.ranges >> 8) & 0x0f;
@@ -18988,17 +18983,14 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
             case CSB_V1_VARIANT_AMIGA31_MULTI:
             case CSB_V1_VARIANT_AMIGA35_EN:
             case CSB_V1_VARIANT_AMIGA35_MULTI:
+            /* F31's program follows the same rule: CHTWE.EXP 0x1e7e. */
+            case CSB_V1_VARIANT_FMTOWNS_EN:
+            case CSB_V1_VARIANT_FMTOWNS_JA:
                 if (profile->csbwin_character_tail_invisible &&
                     !(attacker.attributes & CREATURE_ATTR_MASK_SEE_INVISIBLE))
                     attacker.creatureDifficulty = 16;
                 else if (!(attacker.attributes & CREATURE_ATTR_MASK_NIGHT_VISION))
                     attacker.creatureDifficulty = profile->dungeon_view_palette_index << 1;
-                break;
-            case CSB_V1_VARIANT_FMTOWNS_EN:
-            case CSB_V1_VARIANT_FMTOWNS_JA:
-                /* PROJEXPL.C F0230 MEDIA670 (F31) always adds
-                 * DungeonViewPaletteIndex << 1, including night vision. */
-                attacker.creatureDifficulty = profile->dungeon_view_palette_index << 1;
                 break;
             default:
                 break;
@@ -19027,6 +19019,11 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     (void)csb_v1_runtime_add_skill_experience_pc34(
                         profile, champion_index, 7, experience);
                     rng.seed = profile->csbwin_random_seed;
+                    /* A level gained here already counts in this blow: F0230
+                     * reads the Parry level and F0321 the vitality later. */
+                    if (!csb_v1_runtime_fill_defender_combat_snapshot(
+                            profile, champion_index, attacker.attackType,
+                            &defender)) return;
                 }
                 /* F0230 calls F0311 before the hit gate, except when
                  * resting or facing a dexterity-255 creature. Its three
@@ -33507,8 +33504,6 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
         switch (profile->variant_id) {
         case CSB_V1_VARIANT_REFERENCE_I34_EN:
         case CSB_V1_VARIANT_REFERENCE_I34_MULTI:
-        case CSB_V1_VARIANT_AMIGA31_EN:
-        case CSB_V1_VARIANT_AMIGA31_MULTI:
         case CSB_V1_VARIANT_AMIGA35_EN:
         case CSB_V1_VARIANT_AMIGA35_MULTI:
             max_active = 110;
@@ -33558,13 +33553,11 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
         if (profile->active_group_state[i].valid &&
             profile->active_group_state[i].map_index == profile->current_level)
             ++ctx.currentActiveGroupCount;
-    /* GROUP.C F0183 allocates 110 entries for I34/A31/A35
-     * and 60 for the remaining supported editions. */
+    /* LOADSAVE.C F0435: MEDIA725 (I34, A35) has 110 active groups,
+     * MEDIA026 (Atari ST, F20, F31 and the Amiga's A31) has 60. */
     switch (profile->variant_id) {
     case CSB_V1_VARIANT_REFERENCE_I34_EN:
     case CSB_V1_VARIANT_REFERENCE_I34_MULTI:
-    case CSB_V1_VARIANT_AMIGA31_EN:
-    case CSB_V1_VARIANT_AMIGA31_MULTI:
     case CSB_V1_VARIANT_AMIGA35_EN:
     case CSB_V1_VARIANT_AMIGA35_MULTI:
         ctx.maxActiveGroupCount = 110;

@@ -12519,14 +12519,13 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
 
     {
         CSB_V1_BootProfile *runtime_profile = state->csbBootProfile;
-        const int fmtowns = m11_csb_is_fmtowns_profile(profile);
         const uint32_t seed = runtime_profile->runtime.csbwin_random_seed;
         const int rendered = csb_v1_boot_render_viewport_frame_pc34(
             state->csbBootProfile, candidate_page, framebufferWidth,
             framebufferHeight, &drawer_binding, &draw_counts);
         /* Failed material admission must never commit a partial source
          * draw. A host preview before the first source page preserves RNG. */
-        if (fmtowns && (!source_frame || !rendered))
+        if (!source_frame || !rendered)
             runtime_profile->runtime.csbwin_random_seed = seed;
         if (!rendered) {
             free(candidate_page);
@@ -13598,6 +13597,21 @@ static int m11_compute_dungeon_palette_index(const M11_GameViewState *state);
 static void m11_sync_csb_state_from_boot_profile(M11_GameViewState *state,
                                                  const void *boot_profile);
 
+static int m11_csb_render_amiga_runtime_viewport(
+    M11_GameViewState *state, unsigned char *framebuffer,
+    int framebuffer_width, int framebuffer_height);
+
+/* Amiga has no PC34 session; its source page needs the same as the host's. */
+static int m11_csb_amiga_page_ready(const M11_GameViewState *state,
+                                    const CSB_V1_BootProfile *boot)
+{
+    return m11_csb_is_amiga_profile(boot) && boot->graphics_verified &&
+           boot->graphics_path[0] && state->assetLoader.csbAmiga &&
+           boot->runtime.state == CSB_STATE_GAME &&
+           !state->candidateMirrorPanelActive &&
+           !state->candidateMirrorRenameActive;
+}
+
 /* F0267 calls F0128 over each open pit before the party falls. Spend the
  * same random draws as that view, and remember the place for the host. */
 static void m11_csb_fall_view(void *profile, void *context)
@@ -13612,16 +13626,22 @@ static void m11_csb_fall_view(void *profile, void *context)
     const int atari = (boot->variant_id == CSB_V1_VARIANT_ST20_EN ||
                        boot->variant_id == CSB_V1_VARIANT_ST21_EN) &&
                       state->csbAtariStRuntimeHandoffComplete;
-    if (fmtowns || atari) {
+    const int amiga = m11_csb_amiga_page_ready(state, boot);
+    if (fmtowns || atari || amiga) {
         const uint32_t seed = runtime->csbwin_random_seed;
         unsigned char *page = calloc(320u * 200u, 1u);
         M11_CSBRenderedFloorTarget saved_targets[M11_CSB_RENDERED_FLOOR_TARGET_MAX];
         M11_CSBRenderedFloorTarget saved_last = s_m11_csb_last_object_sprite_receipt;
         CSB_V1_FmtownsFountainReceipt saved_fountain = s_m11_csb_fmtowns_fountain;
+        CSB_V1_F0115AlcoveClickBounds saved_alcove = s_m11_csb_amiga_alcove_click;
+        const M11_GameViewState *saved_alcove_owner =
+            s_m11_csb_amiga_alcove_click_owner;
         int saved_count = s_m11_csb_rendered_floor_target_count;
         M11_CsbFmtownsOrnamentContext zones;
         memcpy(saved_targets, s_m11_csb_rendered_floor_targets, sizeof(saved_targets));
-        if (!page || !(atari
+        if (!page || !(amiga
+                ? m11_csb_render_amiga_runtime_viewport(state, page, 320, 200)
+                : atari
                 ? m11_csb_present_atari_st_runtime_viewport(state, page, 320, 200, 0)
                 : m11_render_csb_boot_viewport(state, page, 320, 200, 1, &zones)))
             runtime->csbwin_random_seed = seed;
@@ -13629,6 +13649,8 @@ static void m11_csb_fall_view(void *profile, void *context)
         s_m11_csb_rendered_floor_target_count = saved_count;
         s_m11_csb_last_object_sprite_receipt = saved_last;
         s_m11_csb_fmtowns_fountain = saved_fountain;
+        s_m11_csb_amiga_alcove_click = saved_alcove;
+        s_m11_csb_amiga_alcove_click_owner = saved_alcove_owner;
         free(page);
     }
     if (state->csbFallViewCount <
@@ -13749,12 +13771,14 @@ static void m11_csb_source_frame_and_panel(CSB_V1_RuntimeProfile *runtime,
 {
     M11_GameViewState *state = context;
     CSB_V1_BootProfile *boot = state ? state->csbBootProfile : NULL;
-    /* DUNVIEW.C F0261 calls F0097(C1) on the source frame. Inventory
+    /* F0002 draws right after the timeline, so only G0300 counts: a hit in
+     * this tick has already woken the party, and the view draws (and uses
+     * random numbers) in the same tick. The host's copies follow later.
+     * DUNVIEW.C F0261 calls F0097(C1) on the source frame. Inventory
      * selects C08 through F0097(C0); F0097(C2) while resting/frozen
      * leaves the registers untouched. Host repaints never advance them. */
     if (boot && runtime == &boot->runtime && m11_csb_is_fmtowns_profile(boot) &&
         state->csbFmtownsDungeonPalettesValid && !state->csbGameFrozen &&
-        !state->resting && !state->world.partyIsResting &&
         !runtime->csbwin_party_sleeping) {
         int light = state->inventoryPanelActive ? 0 :
             m11_compute_dungeon_palette_index(state);
@@ -13782,10 +13806,13 @@ static void m11_csb_source_frame_and_panel(CSB_V1_RuntimeProfile *runtime,
                 state->csbFmtownsDungeonPaletteRgb6, light);
         }
     }
-    if (boot && runtime == &boot->runtime && m11_csb_is_fmtowns_profile(boot) &&
-        !state->resting && !state->world.partyIsResting &&
+    const int native_page = boot && (m11_csb_is_fmtowns_profile(boot) ||
+                                     m11_csb_is_amiga_profile(boot));
+    if (boot && runtime == &boot->runtime && native_page &&
         !runtime->csbwin_party_sleeping && !state->inventoryPanelActive &&
-        m11_csb_live_hud_session_ready(state)) {
+        (m11_csb_is_amiga_profile(boot)
+             ? m11_csb_amiga_page_ready(state, boot)
+             : m11_csb_live_hud_session_ready(state))) {
         const uint32_t seed = runtime->csbwin_random_seed;
         /* F0128 runs in F0002 before the panel pass. Retain the completed
          * page so host redraws cannot consume source state a second time. */
@@ -13800,10 +13827,19 @@ static void m11_csb_source_frame_and_panel(CSB_V1_RuntimeProfile *runtime,
             M11_CSBRenderedFloorTarget saved_targets[M11_CSB_RENDERED_FLOOR_TARGET_MAX];
             M11_CSBRenderedFloorTarget saved_last = s_m11_csb_last_object_sprite_receipt;
             CSB_V1_FmtownsFountainReceipt saved_fountain = s_m11_csb_fmtowns_fountain;
+            CSB_V1_F0115AlcoveClickBounds saved_alcove = s_m11_csb_amiga_alcove_click;
+            const M11_GameViewState *saved_alcove_owner =
+                s_m11_csb_amiga_alcove_click_owner;
             int saved_count = s_m11_csb_rendered_floor_target_count;
             memcpy(saved_targets, s_m11_csb_rendered_floor_targets, sizeof(saved_targets));
             M11_CsbFmtownsOrnamentContext zones;
-            if (page && m11_render_csb_boot_viewport(state, page, 320, 200, 1, &zones)) {
+            if (page && m11_csb_is_amiga_profile(boot)) {
+                /* The host repaints the Amiga page itself, with these random
+                 * numbers put back; they belong to this frame alone. */
+                if (!m11_csb_render_amiga_runtime_viewport(state, page, 320, 200))
+                    runtime->csbwin_random_seed = seed;
+            } else if (page &&
+                       m11_render_csb_boot_viewport(state, page, 320, 200, 1, &zones)) {
                 m11_csb_store_fmtowns_viewport(state, boot, page, 1, &zones);
             } else {
                 runtime->csbwin_random_seed = seed;
@@ -13813,6 +13849,8 @@ static void m11_csb_source_frame_and_panel(CSB_V1_RuntimeProfile *runtime,
             s_m11_csb_rendered_floor_target_count = saved_count;
             s_m11_csb_last_object_sprite_receipt = saved_last;
             s_m11_csb_fmtowns_fountain = saved_fountain;
+            s_m11_csb_amiga_alcove_click = saved_alcove;
+            s_m11_csb_amiga_alcove_click_owner = saved_alcove_owner;
             free(page);
         }
     }
@@ -13820,7 +13858,6 @@ static void m11_csb_source_frame_and_panel(CSB_V1_RuntimeProfile *runtime,
         (boot->variant_id == CSB_V1_VARIANT_ST20_EN ||
          boot->variant_id == CSB_V1_VARIANT_ST21_EN) &&
         state->csbAtariStRuntimeHandoffComplete &&
-        !state->resting && !state->world.partyIsResting &&
         !runtime->csbwin_party_sleeping && !state->inventoryPanelActive) {
         uint8_t page[320 * 200] = {0};
         const uint32_t seed = runtime->csbwin_random_seed;
@@ -18035,9 +18072,14 @@ static int m11_csb_present_amiga_runtime_surface(
         /* GAMELOOP.C reaches F0128 before MENUDRAW.C restores C013/C010.
          * A failed viewport transaction leaves the native HUD fragment
          * available but never retains a partial candidate page. */
+        CSB_V1_RuntimeProfile *runtime =
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime;
+        const uint32_t seed = runtime->csbwin_random_seed;
         (void)m11_csb_render_amiga_runtime_viewport(state, framebuffer,
                                                      framebuffer_width,
                                                      framebuffer_height);
+        /* The source frame inside the tick has used this frame's numbers. */
+        runtime->csbwin_random_seed = seed;
     }
     if (state->candidateMirrorPanelActive || state->candidateMirrorRenameActive) {
         for (row = 0; row < 136; ++row) {
@@ -51300,14 +51342,11 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         if (state->world.projectileDisabledMovementTicks > 0) {
             state->world.projectileDisabledMovementTicks--;
         }
-        {
-            struct TickResult_Compat timelineResult;
-            memset(&timelineResult, 0, sizeof(timelineResult));
-            (void)F0887_ORCH_DispatchTimelineEvents_Compat(
-                &state->world, &timelineResult);
-            state->lastTickResult = timelineResult;
-            M11_GameView_ProcessTickEmissions(state);
-        }
+        /* F0261 has run in the CSB runtime, which owns the dungeon, the
+         * groups and the events. state->world only mirrors the party, and a
+         * loaded game leaves the save's events in it: dispatching those too
+         * moved a second, unseen set of groups by DM1's rules, with sounds. */
+        memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
         m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
         {
             CSB_V1_RuntimeProfile *runtime =
@@ -56501,6 +56540,12 @@ static M11_GameInputResult m11_csb_fmtowns_source_command(
         state->world.disabledMovementTicks,state->world.projectileDisabledMovementTicks,
         state->world.lastProjectileDisabledMovementDirection,&bridge.runtime_result)<0)
         return M11_GAME_INPUT_IGNORED;
+    /* F0366 discards all input when the step is blocked. */
+    if(bridge.runtime_result.movement_blocked_by_wall ||
+       bridge.runtime_result.movement_blocked_by_door ||
+       bridge.runtime_result.movement_blocked_by_fakewall ||
+       bridge.runtime_result.movement_blocked_by_group)
+        state->csbWaitingClickCount=0;
     bridge.queue_result=bridge.runtime_result.queue_result;
     bridge.runtime_state_changed=bridge.runtime_result.runtime_state_changed;
     bridge.is_turn=bridge.queue_result.dispatchedTurn;
@@ -56519,8 +56564,17 @@ static int m11_csb_click_must_wait(const M11_GameViewState *state)
         state->csbState.startup_title_active ||
         state->csbState.startup_entrance_active) return 0;
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
-    /* FM Towns keeps every command in its own queue already. */
-    if (m11_csb_is_fmtowns_profile(profile)) return 0;
+    if (m11_csb_is_fmtowns_profile(profile)) {
+        /* The FM Towns queue also holds the champion icon commands; only a
+         * step or a turn in it can make the other clicks wait. */
+        const struct Dm1V1InputCommandQueuePc34Compat *q =
+            &profile->runtime.input_command_queue;
+        unsigned int i;
+        for (i = 0u; i < q->count; ++i)
+            if (q->commands[i].command >= DM1_V1_COMMAND_TURN_LEFT &&
+                q->commands[i].command <= DM1_V1_COMMAND_MOVE_LEFT) return 1;
+        return state->csbWaitingClickCount > 0;
+    }
     return profile->runtime.input_command_queue.count > 0 ||
            state->csbWaitingClickCount > 0;
 }
