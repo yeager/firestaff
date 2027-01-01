@@ -1,0 +1,152 @@
+/* Pictures for fixed parts of the source page. The drawn pattern is invented;
+ * the patterns of the game are only checked for their pictures. */
+#include "m11_modern_hud_scaler.h"
+#include "m11_modern_item_pictures.h"
+#include "m11_modern_page_pictures.h"
+
+#include <stdio.h>
+#include <string.h>
+
+enum { S = 4, LINE = 320 * S * 4, BYTES = 200 * S * LINE };
+static uint8_t page[320 * 200], palette[256][3];
+static uint8_t out[BYTES], again[BYTES];
+static int failures;
+
+#define CHECK(c) do { if (!(c)) { \
+    fprintf(stderr, "line %d: %s\n", __LINE__, #c); ++failures; } } while (0)
+
+static const struct {
+    uint64_t pattern;
+    const char *name;
+    int x, y, width, height, groundX, groundY, inkX, inkY, inked;
+} GAME[] = {
+#include "m11_modern_page_patterns.inc"
+};
+
+static void put(int left, int top, uint8_t clear, uint8_t ink)
+{
+    for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x)
+        page[(top + y) * 320 + left + x] = (x * x + 3 * y) % 5 < 2 ? ink : clear;
+}
+
+static int draw(M11_ModernHudScaler *s, int skip, uint8_t *to)
+{
+    return m11_modern_hud_draw_page(s, page, (const uint8_t (*)[3])palette, 0, 33, skip, S, to);
+}
+
+/* Both drawings have the same pixels outside a part's rectangle. */
+static int same_outside(const M11_PagePart *part)
+{
+    for (int y = 0; y < 200 * S; ++y) for (int x = 0; x < 320 * S; ++x) {
+        if (part && x >= part->x * S && x < (part->x + part->width) * S &&
+            y >= part->y * S && y < (part->y + part->height) * S) continue;
+        if (memcmp(out + y * LINE + x * 4, again + y * LINE + x * 4, 4)) return 0;
+    }
+    return 1;
+}
+
+int main(void)
+{
+    M11_PagePart parts[M11_PAGE_PARTS];
+    M11_ModernHudScaler s = {0}, fresh = {0};
+    int x = 0, y = 0;
+    for (int i = 0; i < 256; ++i) memset(palette[i], i * 20 % 256, 3);
+    palette[5][0] = 200;
+
+    for (size_t i = 0; i < sizeof(GAME) / sizeof(GAME[0]); ++i) {
+        int width = 0, height = 0, solid = 0;
+        const uint8_t *rgba = m11_modern_page_picture(GAME[i].name, &width, &height);
+        for (int k = 0; rgba && k < width * height; ++k) solid += rgba[4 * k + 3] > 40;
+        if (!rgba || solid < width * height / 20) {
+            fprintf(stderr, "picture %s is missing or empty\n", GAME[i].name);
+            ++failures;
+        }
+        for (size_t j = 0; j < i; ++j) CHECK(GAME[i].pattern != GAME[j].pattern);
+    }
+
+    /* Found wherever it is, in any colors, also exchanged ones. */
+    memset(page, 9, sizeof(page));
+    put(0, 0, 1, 2);
+    const uint64_t pattern = m11_modern_page_pattern(page, 320);
+    static const int places[][2] = {{0, 0}, {304, 184}, {17, 100}, {250, 3}};
+    for (int i = 0; i < 4; ++i) {
+        memset(page, 9, sizeof(page));
+        put(places[i][0], places[i][1], (uint8_t)(i & 1 ? 5 : 12), (uint8_t)(i & 1 ? 12 : 5));
+        CHECK(m11_modern_page_search(page, pattern, &x, &y) && x == places[i][0] && y == places[i][1]);
+        CHECK(m11_modern_page_parts(page, page, 0, 33, 0, parts) == 1);
+        CHECK(parts[0].x == x + 1 && parts[0].y == y + 2 && parts[0].inked);
+        CHECK(parts[0].ground == (i & 1 ? 5 : 12) && parts[0].ink == (i & 1 ? 12 : 5));
+    }
+    page[3 * 320 + 250] ^= 1; /* One other pixel, and it is something else. */
+    CHECK(!m11_modern_page_search(page, pattern, &x, &y));
+    CHECK(!m11_modern_page_parts(page, page, 0, 33, 0, parts));
+
+    /* Inside the dungeon view nothing is replaced. */
+    memset(page, 9, sizeof(page));
+    put(100, 80, 12, 5);
+    CHECK(m11_modern_page_parts(page, page, 0, 33, 0, parts) == 1);
+    CHECK(!m11_modern_page_parts(page, page, 0, 33, 1, parts));
+
+    /* The picture covers its rectangle only, comes back after a change beside
+     * it, and gives way to the page's own pixels when the part goes. */
+    CHECK(draw(&s, 0, out));
+    page[0] = 3;
+    page[82 * 320 + 99] = 3;
+    CHECK(draw(&s, 0, out) && draw(&fresh, 0, again) && !memcmp(out, again, sizeof(out)));
+    CHECK(m11_modern_page_parts(page, page, 0, 33, 0, parts) == 1);
+    {
+        /* The same page enlarged without the picture. */
+        static uint8_t plain[320 * 200];
+        const M11_HudRect view = {0, 33, 224, 136};
+        M11_ModernHudScaler flat = {0};
+        memcpy(plain, page, sizeof(plain));
+        CHECK(m11_modern_hud_scaler_draw(&flat, plain, 320, 200, (const uint8_t (*)[3])palette,
+            &view, 0, S, again, LINE));
+        CHECK(same_outside(&parts[0]) && !same_outside(NULL));
+        m11_modern_hud_scaler_destroy(&flat);
+    }
+    put(100, 80, 12, 12);
+    m11_modern_hud_scaler_destroy(&fresh);
+    CHECK(draw(&s, 0, out) && draw(&fresh, 0, again) && !memcmp(out, again, sizeof(out)));
+
+    /* The dark shape on an attack button, also while the button is greyed out. */
+    memset(page, 0, sizeof(page));
+    for (int row = 86; row < 121; ++row) memset(page + row * 320 + 255, 4, 20);
+    for (int row = 98; row < 106; ++row) memset(page + row * 320 + 262, 0, 6);
+    m11_modern_page_note_shape(page, 320, 200, 33, 257, 95);
+    CHECK(m11_modern_page_parts(page, page, 0, 33, 1, parts) == 1 && parts[0].ground == 4);
+    CHECK(parts[0].x == 257 && parts[0].y == 95 && parts[0].inked == M11_PAGE_DARK);
+    m11_modern_hud_scaler_destroy(&fresh);
+    CHECK(draw(&fresh, 1, out));
+    for (int row = 86; row < 121; ++row) for (int k = 255; k < 275; ++k)
+        if ((row ^ k) & 1) page[row * 320 + k] = 0;
+    CHECK(!m11_modern_page_parts(page, page, 0, 33, 1, parts));
+    CHECK(draw(&fresh, 1, again));
+    {
+        const size_t corner = (size_t)(95 * S + 1) * LINE + (257 * S + 1) * 4;
+        int darker = 0;
+        for (int k = 0; k < 16 * S; ++k) darker += again[corner + (size_t)k * LINE] == out[corner] * 3 / 5;
+        CHECK(out[corner] == palette[4][0] && darker > 12 * S);
+    }
+    page[100 * 320 + 258] = 7;
+    CHECK(!m11_modern_page_parts(page, page, 0, 33, 1, parts));
+
+    /* An inked picture takes the page's color, and keeps its clear corners. */
+    {
+        static const uint8_t grey[2][2][4] = {{{64, 64, 64, 255}, {0, 0, 0, 0}},
+                                              {{128, 128, 128, 255}, {255, 255, 255, 255}}};
+        const M11_PagePart part = {10, 10, 2, 2, 7, 5, 1, grey[0][0], 2, 2};
+        memset(out, 0, sizeof(out));
+        m11_modern_page_draw(&part, (const uint8_t (*)[3])palette, S, out);
+        const uint8_t *at = out + 10 * S * LINE + 10 * S * 4;
+        CHECK(at[0] == 100 && at[1] == palette[5][1] / 2 && at[3] == 255);
+        CHECK(at[S * 4] == palette[7][0]);
+        CHECK(at[S * LINE] == 200 && at[S * LINE + S * 4] == 255);
+        CHECK(!at[2 * S * 4 + 3] && !at[2 * S * LINE + 3]);
+    }
+    m11_modern_hud_scaler_destroy(&s);
+    m11_modern_hud_scaler_destroy(&fresh);
+    if (failures) return 1;
+    puts("m11_modern_page_pictures: ok");
+    return 0;
+}

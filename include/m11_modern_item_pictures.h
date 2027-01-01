@@ -23,4 +23,8 @@ const uint8_t *m11_modern_item_picture(int icon);
  * the GDAT entry of the icon, 24 for the first frame. */
 int m11_modern_dm2_item_number(int category, int type, int field);
 
+/* A picture from the same directory for m11_modern_page_pictures.h, of any
+ * size. The name must stay valid. */
+const uint8_t *m11_modern_page_picture(const char *name, int *width, int *height);
+
 #endif

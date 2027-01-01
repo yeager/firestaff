@@ -870,3 +870,31 @@ takes the same arguments. A frame without a picture shows the one before it.
 Eight models (sack, quiver, scarab, tankard, bat, jicama, scythe and brown
 mushroom) were ordered for it. The debug map and the meteor metal keep their
 icons.
+
+## Pictures on the page
+
+The eye, the mouth, a champion's empty places with and without bandages, the
+movement arrows and the small buttons (music, disk, sleep, close) also have
+pictures, `page-*.png` in the same directory. They stand exactly where the
+original parts stand. [paint_modern_page_pictures.py](../../tools/paint_modern_page_pictures.py)
+paints them from formulas; no model and no original pixel is used.
+
+    python tools/paint_modern_page_pictures.py assets-v2/items/pictures
+
+- [m11_modern_page_pictures.c](../../src/engine/m11_modern_page_pictures.c)
+  recognises a part on the finished 320x200 page by the pattern of equal and
+  different neighbours in a 16x16 window. Colors and place do not matter, so
+  one entry covers every palette, and a pressed arrow with its colors
+  exchanged. `m11_modern_page_patterns.inc` holds only a 64-bit number per
+  pattern.
+- A part that differs by a single pixel is not recognised and stays enlarged.
+  The patterns come from DM1 PC 3.4 and CSB FM Towns, English and Japanese. The
+  other editions have not been looked at. To add one, take the number from
+  `m11_modern_page_pattern` for its window.
+- The arrows are grey and take the page's color, also when they are greyed out.
+- The weapon on an attack button is the picture of the carried thing, made dark.
+  The game tells its place with `m11_modern_page_note_shape`. A button that is
+  greyed out after a blow is dimmed evenly instead of dotted.
+- An empty `FIRESTAFF_ITEM_PICTURES` turns these off too.
+- `m11_modern_page_pictures` checks recognition with an invented pattern, and
+  that every known pattern has its picture.

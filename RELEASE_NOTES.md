@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 and CSB Modern, the eye, the mouth, the empty places on a champion's page, the movement arrows, the small buttons and the weapons on the attack buttons are new, detailed pictures in the same places as before. They were enlarged original pixels. Checked with DM1 for PC and CSB for FM Towns.
 - In DM2, the thing you hold is now shown at the pointer, as in the original. Before, you could not see what you had picked up.
 - In DM2 Modern, everything you carry has a new, detailed picture in the hands, on the champion's page, in chests and under the pointer. They were enlarged original icons.
 - In DM1 and CSB Modern, everything you carry has a new, detailed picture in the hands, the backpack, the chest and under the pointer. Torches burn down, charged weapons glow and flasks show their runes. They were enlarged original icons.

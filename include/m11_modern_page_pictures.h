@@ -1,0 +1,50 @@
+#ifndef FIRESTAFF_M11_MODERN_PAGE_PICTURES_H
+#define FIRESTAFF_M11_MODERN_PAGE_PICTURES_H
+
+#include <stdint.h>
+
+/* Modern pictures for fixed parts of the source page: the eye, the mouth, the
+ * empty places of a champion, the movement arrows and the small buttons. They
+ * are painted by tools/paint_modern_page_pictures.py.
+ *
+ * A part is recognised by the pattern of equal and different neighbours in a
+ * 16x16 window, whatever its colors and its place. Every edition, language and
+ * palette is covered that way, and a pressed button with its colors exchanged
+ * too. A part that differs from the known ones keeps its enlarged pixels. */
+
+enum { M11_PAGE_WINDOW = 16, M11_PAGE_PARTS = 64 };
+
+enum { M11_PAGE_PLAIN, M11_PAGE_INKED, M11_PAGE_DARK };
+
+/* A picture at a place on the page, in source pixels. */
+typedef struct M11_PagePart {
+    int x, y, width, height;
+    uint8_t ground, ink; /* Page colors under the picture and of its lines. */
+    int inked; /* M11_PAGE_INKED: grey, takes the ink's color. M11_PAGE_DARK: darkened. */
+    const uint8_t *rgba; /* Straight alpha. */
+    int pictureWidth, pictureHeight;
+} M11_PagePart;
+
+/* The pattern of a window. Zero is never returned. */
+uint64_t m11_modern_page_pattern(const uint8_t *window, int stride);
+
+/* Find the first window with the pattern on a 320x200 page. */
+int m11_modern_page_search(const uint8_t *page, uint64_t pattern, int *x, int *y);
+
+/* Remember the dark shape of an object that was just drawn with two colors on
+ * a 320x200 page, as on the attack buttons. The number is that of its icon. */
+void m11_modern_page_note_shape(const uint8_t *page, int width, int height,
+    int icon, int x, int y);
+
+/* List the known parts on a 320x200 page, and the noted shapes that `drawn`
+ * still shows, also with every second pixel black. `drawn` is the page as the
+ * game drew it, `page` may have such boxes filled in. With skipViewport, the
+ * 224x136 pixels from viewportX,viewportY are not looked at. */
+int m11_modern_page_parts(const uint8_t *page, const uint8_t *drawn, int viewportX, int viewportY,
+    int skipViewport, M11_PagePart parts[M11_PAGE_PARTS]);
+
+/* Draw a part on the enlarged page, 320*scale pixels wide. */
+void m11_modern_page_draw(const M11_PagePart *part, const uint8_t palette[256][3],
+    int scale, uint8_t *rgba);
+
+#endif

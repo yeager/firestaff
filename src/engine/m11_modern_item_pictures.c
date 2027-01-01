@@ -18,6 +18,7 @@
 #endif
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* Dungeon Master II objects are numbered from here: category, type, frame. */
 enum { DM2 = 1 << 20, DM2_TYPES = 128, DM2_FRAMES = 16 };
@@ -40,36 +41,40 @@ static const uint8_t same_as_dm1[][4] = {
     {5,57,0,173},
 };
 
-static uint8_t *load(const char *directory, const char *name)
+static uint8_t *load(const char *directory, const char *name, int *widthOut, int *heightOut)
 {
     char path[2048];
     int width = 0, height = 0, channels = 0;
     const int n = snprintf(path, sizeof(path), "%s/%s.png", directory, name);
     if (n < 0 || (size_t)n >= sizeof(path)) return NULL;
     uint8_t *rgba = stbi_load(path, &width, &height, &channels, 4);
-    if (rgba && (width != M11_MODERN_ICON_SIDE || height != M11_MODERN_ICON_SIDE)) {
+    if (rgba && !widthOut && (width != M11_MODERN_ICON_SIDE || height != M11_MODERN_ICON_SIDE)) {
         stbi_image_free(rgba);
         rgba = NULL;
+    }
+    if (widthOut) {
+        *widthOut = width;
+        *heightOut = height;
     }
     return rgba;
 }
 
 /* Installed files come first, beside bin/ on Linux and beside the program on
  * Windows and macOS, then the source tree in developer builds. */
-static uint8_t *find(const char *name)
+static uint8_t *find(const char *name, int *width, int *height)
 {
     char directory[1024];
     const char *chosen = getenv("FIRESTAFF_ITEM_PICTURES");
-    if (chosen) return chosen[0] ? load(chosen, name) : NULL;
+    if (chosen) return chosen[0] ? load(chosen, name, width, height) : NULL;
     const char *base = SDL_GetBasePath();
     for (int i = 0; base && i < 2; ++i) {
         const int n = snprintf(directory, sizeof(directory), "%s%sshare/firestaff/items/pictures",
                                base, i ? "" : "../");
-        uint8_t *rgba = n > 0 && (size_t)n < sizeof(directory) ? load(directory, name) : NULL;
+        uint8_t *rgba = n > 0 && (size_t)n < sizeof(directory) ? load(directory, name, width, height) : NULL;
         if (rgba) return rgba;
     }
 #ifdef FIRESTAFF_SOURCE_DIR
-    return load(FIRESTAFF_SOURCE_DIR "/assets-v2/items/pictures", name);
+    return load(FIRESTAFF_SOURCE_DIR "/assets-v2/items/pictures", name, width, height);
 #else
     return NULL;
 #endif
@@ -97,7 +102,7 @@ static const uint8_t *dm2_picture(int number)
             char name[32];
             tried[number] = 1;
             (void)snprintf(name, sizeof(name), "dm2-%d-%d-%d", category, type, frame);
-            pictures[number] = find(name);
+            pictures[number] = find(name, NULL, NULL);
         }
         if (pictures[number]) return pictures[number];
     }
@@ -115,7 +120,24 @@ const uint8_t *m11_modern_item_picture(int icon)
         char name[16];
         tried[icon] = 1;
         (void)snprintf(name, sizeof(name), "%03d", icon);
-        pictures[icon] = find(name);
+        pictures[icon] = find(name, NULL, NULL);
     }
     return pictures[icon];
+}
+
+const uint8_t *m11_modern_page_picture(const char *name, int *width, int *height)
+{
+    static struct { const char *name; uint8_t *rgba; int width, height; } pictures[64];
+    static int count;
+    int i = 0;
+    while (i < count && strcmp(pictures[i].name, name)) ++i;
+    if (i == count) {
+        if (count == (int)(sizeof(pictures) / sizeof(pictures[0]))) return NULL;
+        pictures[count].name = name;
+        pictures[count].rgba = find(name, &pictures[count].width, &pictures[count].height);
+        ++count;
+    }
+    *width = pictures[i].width;
+    *height = pictures[i].height;
+    return pictures[i].rgba;
 }

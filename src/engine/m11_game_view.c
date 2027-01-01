@@ -2,6 +2,7 @@
 #include "dm2_v1_scroll_text_format.h"
 #include "firestaff_amg_decode.h"
 #include "m11_csb_modern_hud.h"
+#include "m11_modern_page_pictures.h"
 #include "m11_modern_item_pictures.h"
 #include "m11_csb_modern_cursor.h"
 #include "m11_csb_atari_st_title.h"
@@ -7045,6 +7046,14 @@ static void m11_csb_note_object_icon(const M11_GameViewState *state,
         M11_CsbModernNoteIcon(page, width, height, icon, x, y);
 }
 
+/* The same for the dark shape of an object on an attack button. */
+static void m11_note_action_shape(const M11_GameViewState *state,
+    const uint8_t *page, int width, int height, int icon, int x, int y)
+{
+    if (state->presentationMode == M12_PRESENTATION_V22_MODERN)
+        m11_modern_page_note_shape(page, width, height, icon, x, y);
+}
+
 static int m11_csb_compose_csbwin_chest(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_CSBWinLayout0232 *layout, uint8_t *pixels)
@@ -7958,7 +7967,7 @@ static int m11_csb_atari_st_draw_idle_action_area(
 {
     const uint8_t *sources[4] = {NULL, NULL, NULL, NULL};
     DM1_V1_ObjectIconSourceZonePc34 zones[4];
-    int count, i;
+    int count, i, icons[4] = {0};
     if (!state || !profile || !pixels || !profile->runtime.party_state_valid ||
         profile->runtime.acting_champion_ordinal) return 0;
     count = profile->runtime.party_state.ChampionCount;
@@ -7977,6 +7986,7 @@ static int m11_csb_atari_st_draw_idle_action_area(
             }
         }
         if (icon < 0) continue;
+        icons[i] = icon;
         if (!dm1_v1_object_icon_source_zone_pc34(icon, &zones[i]) ||
             !m11_csb_csbwin_hud_source_resolver(state, zones[i].graphic_index,
                                                &sources[i], &width, &height) ||
@@ -7998,6 +8008,7 @@ static int m11_csb_atari_st_draw_idle_action_area(
                     unsigned char color = sources[i][(zones[i].y + y) * 256 + zones[i].x + x];
                     pixels[(95 + y) * 320 + left + 2 + x] = color == 12u ? 4u : 0u;
                 }
+            m11_note_action_shape(state, pixels, 320, 200, icons[i], left + 2, 95);
         }
         if ((champion->Attributes & 0x0008u) ||
             profile->runtime.candidate_champion_ordinal) {
@@ -16949,6 +16960,7 @@ static int m11_csb_draw_amiga_action_icons(
                     uint8_t *pixel = fb + (size_t)(g.icon_y + y) * (size_t)width + g.icon_x + x;
                     *pixel = *pixel == 12u ? 4u : 0u;
                 }
+            m11_note_action_shape(state, fb, width, height, icon, g.icon_x, g.icon_y);
         }
         if ((champ->Attributes & 0x0008u) || runtime->candidate_champion_ordinal ||
             runtime->csbwin_party_sleeping || state->resting) {
@@ -85932,7 +85944,10 @@ static int m11_draw_dm_object_icon_index(const M11_GameViewState* state,
             framebuffer[fbY * framebufferWidth + fbX] = px;
         }
     }
-    if (!applyActionPalette)
+    if (applyActionPalette)
+        m11_note_action_shape(state, framebuffer, framebufferWidth, framebufferHeight,
+                              iconIndex, dstX, dstY);
+    else
         m11_csb_note_object_icon(state, framebuffer, framebufferWidth, framebufferHeight,
                                  iconIndex, dstX, dstY);
     /* F0036/F0038 draw the held-object atlas crop as a complete 16x16
@@ -112409,6 +112424,7 @@ static void m11_iigs_draw_icon_index(M11_GameViewState* state, unsigned char* na
             native[dy * 320 + dx] = actionPalette ? (pixel == 12 ? 4 : 0) : pixel;
         }
     }
+    if (actionPalette) m11_note_action_shape(state, native, 320, 200, icon, x, y);
 }
 
 static void m11_iigs_draw_thing_icon(M11_GameViewState* state, unsigned char* native,

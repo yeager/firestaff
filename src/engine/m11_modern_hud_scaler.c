@@ -1,4 +1,5 @@
 #include "m11_modern_hud_scaler.h"
+#include "m11_modern_page_pictures.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -18,7 +19,8 @@
 
 enum { RADIUS = 2, SIDE = 2 * RADIUS + 1, TAPS = SIDE * SIDE, GRID = 4,
        RARITY_STEPS = 256 };
-enum { CELL_STALE, CELL_PENDING, CELL_READY };
+/* A covered cell shows a part of a page picture instead of its own pixels. */
+enum { CELL_STALE, CELL_PENDING, CELL_READY, CELL_COVERED };
 
 /* Luma-weighted RGB distances between "same surface" and "separate shape". */
 static const float SIMILAR = 15.0f, DISTINCT = 75.0f;
@@ -310,6 +312,23 @@ static void draw_pending(const M11_ModernHudScaler *s)
     draw_rows(s, 0, s->height);
 }
 
+static void copy_page(const M11_ModernHudScaler *s, const M11_HudRect *skip,
+                      uint8_t *rgba, size_t stride)
+{
+    const int scale = s->scale;
+    const size_t row = (size_t)s->width * (size_t)scale * 4u;
+    for (int y = 0; y < s->height * scale; ++y) {
+        const uint8_t *from = s->rgba + (size_t)y * row;
+        uint8_t *to = rgba + (size_t)y * stride;
+        if (skip && y >= skip->y * scale && y < (skip->y + skip->height) * scale) {
+            size_t left = (size_t)skip->x * (size_t)scale * 4u;
+            size_t right = left + (size_t)skip->width * (size_t)scale * 4u;
+            memcpy(to, from, left);
+            memcpy(to + right, from + right, row - right);
+        } else memcpy(to, from, row);
+    }
+}
+
 int m11_modern_hud_scaler_draw(M11_ModernHudScaler *s,
     const uint8_t *indexed, int width, int height,
     const uint8_t palette[256][3], const M11_HudRect *partition,
@@ -343,24 +362,12 @@ int m11_modern_hud_scaler_draw(M11_ModernHudScaler *s,
     s->rendered = 0;
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         size_t at = (size_t)y * (size_t)width + (size_t)x;
-        if (ready[at] == CELL_READY || (skip && inside(partition, x, y))) continue;
+        if (ready[at] == CELL_READY || ready[at] == CELL_COVERED || (skip && inside(partition, x, y))) continue;
         ready[at] = CELL_PENDING;
         ++s->rendered;
     }
     draw_pending(s);
-    if (!rgba) return 1;
-    const size_t row = (size_t)width * (size_t)scale * 4u;
-    for (int y = 0; y < height * scale; ++y) {
-        const uint8_t *from = s->rgba + (size_t)y * row;
-        uint8_t *to = rgba + (size_t)y * stride;
-        if (skip && y >= partition->y * scale &&
-            y < (partition->y + partition->height) * scale) {
-            size_t left = (size_t)partition->x * (size_t)scale * 4u;
-            size_t right = left + (size_t)partition->width * (size_t)scale * 4u;
-            memcpy(to, from, left);
-            memcpy(to + right, from + right, row - right);
-        } else memcpy(to, from, row);
-    }
+    if (rgba) copy_page(s, skip ? partition : NULL, rgba, stride);
     return 1;
 }
 
@@ -372,10 +379,14 @@ int m11_modern_hud_scaler_draw(M11_ModernHudScaler *s,
 static void fill_hatched(uint8_t *page,uint8_t palette[256][3],int japanese)
 {
     /* COORD.C C009 movement, C013 spells and C011 actions, then the same
-     * boxes on the Japanese FM Towns page. */
-    static const M11_HudRect layouts[2][3]={
-        {{233,124,87,45},{233,42,87,33},{233,77,87,45}},
-        {{233,159,87,41},{233,50,87,33},{233,85,87,72}}};
+     * boxes on the Japanese FM Towns page. The attack buttons come last, since
+     * a champion who has just struck cannot use one for a while. */
+    enum { BOXES=7 };
+    static const M11_HudRect layouts[2][BOXES]={
+        {{233,124,87,45},{233,42,87,33},{233,77,87,45},
+         {233,86,20,35},{255,86,20,35},{277,86,20,35},{299,86,20,35}},
+        {{233,159,87,41},{233,50,87,33},{233,85,87,72},
+         {233,85,20,62},{255,85,20,62},{277,85,20,62},{299,85,20,62}}};
     const M11_HudRect *boxes=layouts[japanese!=0];
     int dimmed[256];
     uint8_t used[256]={0},black[256];
@@ -385,7 +396,7 @@ static void fill_hatched(uint8_t *page,uint8_t palette[256][3],int japanese)
         black[i]=!palette[i][0] && !palette[i][1] && !palette[i][2];
     }
     int spare=255;
-    for(unsigned b=0;b<3;b++){
+    for(unsigned b=0;b<BOXES;b++){
         const M11_HudRect *r=&boxes[b];
         const int right=r->x+r->width-1,bottom=r->y+r->height-1;
         unsigned lit[2]={0,0};
@@ -424,20 +435,53 @@ static void fill_hatched(uint8_t *page,uint8_t palette[256][3],int japanese)
     }
 }
 
+/* Redraw the cells that lost their picture. */
+static void uncover(M11_ModernHudScaler *s, const M11_PagePart *parts, int count)
+{
+    static uint8_t keep[320 * 200];
+    uint8_t *ready = s->source + sizeof(keep);
+    if (!s->source || s->width != 320 || s->height != 200) return;
+    memset(keep, 0, sizeof(keep));
+    for (int i = 0; i < count; ++i)
+        for (int y = 0; y < parts[i].height; ++y)
+            memset(keep + (parts[i].y + y) * 320 + parts[i].x, 1, (size_t)parts[i].width);
+    for (size_t at = 0; at < sizeof(keep); ++at)
+        if (ready[at] == CELL_COVERED && !keep[at]) ready[at] = CELL_STALE;
+}
+
+/* A picture is drawn again only when one of its cells was. */
+static void cover(M11_ModernHudScaler *s, const M11_PagePart *part,
+                  const uint8_t palette[256][3])
+{
+    uint8_t *ready = s->source + 320 * 200 + part->y * 320 + part->x;
+    int whole = 1;
+    for (int y = 0; y < part->height; ++y)
+        for (int x = 0; x < part->width; ++x) whole &= ready[y * 320 + x] == CELL_COVERED;
+    if (whole) return;
+    m11_modern_page_draw(part, palette, s->scale, s->rgba);
+    for (int y = 0; y < part->height; ++y) memset(ready + y * 320, CELL_COVERED, (size_t)part->width);
+}
+
 int m11_modern_hud_draw_page(M11_ModernHudScaler *scaler,
     const uint8_t *indexed, const uint8_t palette[256][3],
     int viewportX, int viewportY, int skipViewport, int scale, uint8_t *rgba)
 {
     static uint8_t page[320 * 200];
     uint8_t colors[256][3];
+    M11_PagePart parts[M11_PAGE_PARTS];
     const M11_HudRect viewport = {viewportX, viewportY, 224, 136};
     if (!indexed || !palette || scale < M11_HUD_SCALE_MIN) return 0;
     memcpy(page, indexed, sizeof(page));
     memcpy(colors, palette, sizeof(colors));
     fill_hatched(page, colors, viewportY == 31);
-    return m11_modern_hud_scaler_draw(scaler, page, 320, 200,
-        (const uint8_t (*)[3])colors, &viewport, skipViewport, scale, rgba,
-        (size_t)320 * (size_t)scale * 4u);
+    const int count = m11_modern_page_parts(page, indexed, viewportX, viewportY, skipViewport, parts);
+    if (scaler) uncover(scaler, parts, count);
+    if (!m11_modern_hud_scaler_draw(scaler, page, 320, 200, (const uint8_t (*)[3])colors,
+            &viewport, skipViewport, scale, NULL, 0)) return 0;
+    for (int i = 0; i < count; ++i) cover(scaler, &parts[i], (const uint8_t (*)[3])colors);
+    if (rgba) copy_page(scaler, skipViewport ? &viewport : NULL, rgba,
+                        (size_t)320 * (size_t)scale * 4u);
+    return 1;
 }
 
 int m11_modern_hud_smooth_enabled(void)
