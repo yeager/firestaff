@@ -17635,7 +17635,7 @@ int m11_csb_draw_amiga_object_description(
     const M11_AssetSlot *panel, *circle, *eye;
     const char *name, *prefix, *decimal, *unit;
     uint16_t thing;
-    char weight_text[64], detail_text[64] = {0}, formatted_name[64];
+    char weight_text[64], burnt_text[64] = {0}, detail_text[64] = {0}, formatted_name[64];
     int icon, weight, cx, cy, ix, iy, nx, ny, tx, ty, ex, ey, english, n;
     size_t len;
     if (!state || !profile || !fb || width < 224 || height < 169 ||
@@ -17647,7 +17647,8 @@ int m11_csb_draw_amiga_object_description(
         !profile->runtime.object_name_table_valid) return 0;
     thing = state->v1ObjectDescriptionThing;
     if (thing != DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) ||
-        (THING_GET_TYPE(thing) != THING_TYPE_ARMOUR &&
+        (THING_GET_TYPE(thing) != THING_TYPE_WEAPON &&
+         THING_GET_TYPE(thing) != THING_TYPE_ARMOUR &&
          THING_GET_TYPE(thing) != THING_TYPE_JUNK &&
          THING_GET_TYPE(thing) != THING_TYPE_POTION)) return 0;
     icon = csb_v1_runtime_object_icon_index(&profile->runtime, thing);
@@ -17678,22 +17679,40 @@ int m11_csb_draw_amiga_object_description(
         if (!label[0]) return 0;
         n = snprintf(detail_text, sizeof(detail_text), "(%s)", label);
         if (n <= 0 || (size_t)n >= sizeof(detail_text)) return 0;
-    } else if (THING_GET_TYPE(thing) == THING_TYPE_ARMOUR) {
-        /* PANEL.C F0342 and F0336 list BROKEN before CURSED. */
-        int size = 0;
+    } else if (THING_GET_TYPE(thing) == THING_TYPE_WEAPON ||
+               THING_GET_TYPE(thing) == THING_TYPE_ARMOUR) {
+        /* PANEL.C F0342:1249-1274 and F0336:235-322 list POISONED, BROKEN
+         * and CURSED in that order. Armour has no poison bit, and its
+         * BROKEN bit is 13 instead of 14. A torch without charges adds the
+         * burnt-out line first. */
+        const int weapon = THING_GET_TYPE(thing) == THING_TYPE_WEAPON;
+        static const char *const words[3] = {"POISONED", "BROKEN", "CURSED"};
+        const char *attributes[3];
+        int size = 0, count = 0, used = 0;
         const uint8_t *record = csb_v1_dungeon_get_thing_record(
             profile->runtime.dungeon_handle, thing, NULL, NULL, &size);
         if (!record || size < 4) return 0;
-        unsigned word = (unsigned)record[2] | ((unsigned)record[3] << 8);
-        int broken = (word & 0x2000u) != 0, cursed = (word & 0x0100u) != 0;
-        if (broken || cursed) {
-            const char *b = english ? "BROKEN" : csb_v1_runtime_language_text_c700(&profile->runtime, 28u);
-            const char *c = english ? "CURSED" : csb_v1_runtime_language_text_c700(&profile->runtime, 29u);
-            const char *and = english ? " AND " : csb_v1_runtime_language_text_c700(&profile->runtime, 30u);
-            if ((broken && !b[0]) || (cursed && !c[0]) || (broken && cursed && !and[0])) return 0;
-            n = snprintf(detail_text, sizeof(detail_text), "(%s%s%s)",
-                broken ? b : "", broken && cursed ? and : "", cursed ? c : "");
-            if (n <= 0 || (size_t)n >= sizeof(detail_text)) return 0;
+        const unsigned word = (unsigned)record[2] | ((unsigned)record[3] << 8);
+        const unsigned bits[3] = {weapon ? 0x0200u : 0u, weapon ? 0x4000u : 0x2000u, 0x0100u};
+        if (weapon && icon >= 4 && icon <= 7 && (word & 0x3c00u) == 0u) {
+            n = snprintf(burnt_text, sizeof(burnt_text), "%s", english ? "(BURNT OUT)" :
+                         csb_v1_runtime_language_text_c700(&profile->runtime, 31u));
+            if (n <= 0 || (size_t)n >= sizeof(burnt_text)) return 0;
+        }
+        for (unsigned i = 0; i < 3u; ++i) {
+            if (!(word & bits[i])) continue;
+            attributes[count] = english ? words[i] :
+                csb_v1_runtime_language_text_c700(&profile->runtime, 27u + i);
+            if (!attributes[count++][0]) return 0;
+        }
+        for (int i = 0; i < count; ++i) {
+            const char *separator = i == 0 ? "(" : i < count - 1 ? ", " : english ? " AND " :
+                csb_v1_runtime_language_text_c700(&profile->runtime, 30u);
+            if (!separator[0]) return 0;
+            n = snprintf(detail_text + used, sizeof(detail_text) - (size_t)used, "%s%s%s",
+                         separator, attributes[i], i == count - 1 ? ")" : "");
+            if (n <= 0 || (size_t)n >= sizeof(detail_text) - (size_t)used) return 0;
+            used += n;
         }
     } else if (THING_GET_TYPE(thing) == THING_TYPE_POTION) {
         /* PANEL.C F0342 excludes the water flask from the priest power glyph.
@@ -17785,8 +17804,8 @@ int m11_csb_draw_amiga_object_description(
      * resolves the C556 x coordinate. F0335 then advances by 7. */
     ty = 87;
     /* F0335 wraps at the last space at or before character 17. */
-    for (int line = 0; line < 2; ++line) {
-      for (char *p = line ? weight_text : detail_text; *p; ) {
+    for (int line = 0; line < 3; ++line) {
+      for (char *p = line == 0 ? burnt_text : line == 1 ? detail_text : weight_text; *p; ) {
         char *end = p + strlen(p), *next = end;
         if (end-p > 18) {
             next = p+17;

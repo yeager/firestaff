@@ -1,3 +1,22 @@
+## The eye describes weapons on the Amiga
+
+Holding a weapon or a torch to the eye showed an
+empty panel on the Amiga. Its description refused everything but armour, junk
+and potions. It now lists the burnt-out torch and POISONED, BROKEN and CURSED
+in the order of PANEL.C F0342 and F0336, in the language of the disk, like the
+other editions. `m11_csb_leader_hand_no_dm1_fallback` checks seven states.
+
+CSB Modern's HUD was also about 5 percent darker than Original's on the Amiga.
+The six-bit copy of a four-bit color register lost the two low bits. It is now
+rounded to the same brightness.
+
+The eye was looked at with a weapon, a cape, a compass, a scroll and a chest
+in Original and Modern on FM Towns English, Atari ST 2.1 and Amiga 3.1 (the
+English and the two multilingual disks). Scroll text and chest contents came
+from the harness. The harness had no valid potion except on FM Towns. Japanese
+text needs the FM Towns font ROM, so the Japanese panel shows the icon without
+text there.
+
 ## Wall fittings as models in CSB Modern
 
 Fountains, torches, holders, manacles, skulls, iron rings and levers use the

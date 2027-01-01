@@ -7,6 +7,7 @@
 - In DM1 Modern, potions in the inventory show their runes again, a waterskin shows if it holds water, and every shield, helmet and amulet has its own look. Before, several things shared one 3D icon.
 - In DM1 Modern, weapons, rings and clothes in the inventory, in the hands and under the pointer are rounded and lit like the other things. They were flat. Four robes and shirts no longer lie sideways.
 - In CSB Modern, things in the inventory, in the hands and under the pointer are rounded and lit too, on FM Towns, Atari ST and Amiga. They were flat.
+- On the Amiga, CSB now describes weapons and torches when you hold them to the eye. The panel was empty. CSB Modern's HUD there also has the same brightness as in Original.
 - In CSB Modern, the inventory stays visible with a chest or a scroll in the action hand. The dungeon covered it before. Disabled arrows on the Atari ST are now dimmed instead of dotted.
 - In CSB Modern on 16:10 and wider screens, the dungeon has the same size and position in the HUD's opening as in Original. It was too large and off centre.
 - On wide screens in DM1 Modern, creatures in the side views have their full size and stand on the floor. They were too small and sank into it. Creatures and things right beside the party show as well.

@@ -1986,13 +1986,14 @@ int M11_Render_SetIndexedPaletteRgb4(const uint8_t rgb4[256][3]) {
     if (!rgb4) return M11_RENDER_ERR_INVALID_ARG;
     /* Amiga color registers are 0x0RGB.  Expanding them through the VGA
      * six-bit setter used to turn 0xf into 0xf3 and 0x8 into 0x82.  Keep a
-     * compatible six-bit receipt for diagnostics, but derive presented
-     * pixels directly from the authentic four-bit register value. */
+     * six-bit copy for callers that mix with VGA colors, rounded so that it
+     * expands to the same brightness, but derive presented pixels directly
+     * from the authentic four-bit register value. */
     for (color = 0; color < 256; ++color) {
         for (channel = 0; channel < 3; ++channel) {
             const uint8_t value = (uint8_t)(rgb4[color][channel] & 0x0fu);
             g_state.indexed_palette_rgb6[color][channel] =
-                (uint8_t)(value << 2);
+                (uint8_t)((value * 63u + 7u) / 15u);
             g_state.indexed_palette_rgb8[color][channel] =
                 (uint8_t)((value << 4) | value);
         }

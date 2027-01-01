@@ -1071,6 +1071,37 @@ static void check_amiga_object_description(void)
             }
         }
     }
+    /* F0342 describes weapons too: the burnt-out torch line, then F0336's
+     * POISONED, BROKEN and CURSED, wrapped by F0335, then the weight. */
+    {
+        unsigned short weapon = THING_TYPE_WEAPON << 10;
+        static const struct { unsigned flags; int rows; } cases[] = {
+            {0x0400u, 1}, {0u, 2}, {0x0600u, 2}, {0x4400u, 2}, {0x0500u, 2},
+            {0x4700u, 3}, {0x4300u, 4}
+        };
+        int torch = -1;
+        dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+        dungeon.thing_data_bases[THING_TYPE_WEAPON] = 32;
+        for (unsigned subtype = 0; subtype < 46 && torch < 0; ++subtype) {
+            write_u16(raw + 34, subtype);
+            int found = csb_v1_runtime_object_icon_index(&profile->runtime, weapon);
+            if (found >= 4 && found <= 7) torch = (int)subtype;
+        }
+        check(torch >= 0, "find torch");
+        for (int i = 4; i < 8; ++i) strcpy(profile->runtime.object_names[i], "TORCH");
+        profile->runtime.party_state.LeaderHandThing = weapon;
+        view->leaderHandThing = view->v1ObjectDescriptionThing = weapon;
+        for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+            int rows = 0;
+            write_u16(raw + 34, (unsigned)torch | cases[i].flags);
+            memset(frame, 0xee, sizeof(frame));
+            check(m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200),
+                  "F0342 weapon panel");
+            for (int row = 0; row < 6; ++row)
+                rows += memchr(frame + (116 + row * 7) * 320 + 108, 13, 110) != NULL;
+            check(rows == cases[i].rows, "F0342 weapon attribute and weight rows");
+        }
+    }
     /* F0342 adds the priest power glyph except for C163 and prints
      * F0336's consumable attribute before the F0335 weight. */
     {
