@@ -134,6 +134,28 @@ int main(void) {
     expect_interval(M11_GameView_IdleTickIntervalMs(&view, 200), 100u,
                     "ordinary gameplay still follows speed multiplier");
 
+    /* COMMAND.C:2347: nothing but one clock callback between ticks asleep. */
+    strcpy(view.sourceId, "dm1");
+    view.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+    view.resting = 1;
+    expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 20u,
+                    "DM1 Atari ST sleeps one tick a PAL blank");
+    view.vblankTiming.pc34PitInputWait = 1;
+    expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 55u,
+                    "DM1 PC sleeps one tick a PIT callback");
+    view.resting = 0;
+    expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 220u,
+                    "DM1 PC awake waits four PIT callbacks");
+    static int campaign[65536]; /* only its presence and phase are asked */
+    memset(campaign, 1, sizeof(campaign));
+    view.theronCampaign = campaign;
+    expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 267u,
+                    "Theron's Quest awake waits sixteen screen refreshes");
+    view.resting = 1;
+    expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 33u,
+                    "Theron's Quest sleeps one tick in two refreshes");
+    memset(&view, 0, sizeof(view));
+
     strcpy(view.sourceId, "dm1");
     view.assetLoader.dm1Amiga36 = 1;
     DM1_V1_VBlankTiming_Init(&view.vblankTiming);

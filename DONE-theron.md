@@ -116,6 +116,11 @@ and fixed these:
 - Outside Original mode, a turn key held for 200 ms turned the party twice. A held
   key now repeats after 250 ms at the earliest, the PC keyboard's shortest delay
   (`M11_InputHeldMotionRepeats`), also in Dungeon Master.
+- Time ran too fast awake and too slowly asleep. The original, counted in the
+  reference player, makes 375 ticks in 6,000 screen refreshes, the same on the
+  five levels tried: 267 ms a tick, where Firestaff took Dungeon Master's 220 ms.
+  Asleep it makes one tick in two refreshes, 33 ms. Both are now used
+  (`M11_GameView_IdleTickIntervalMs`).
 - In the F10 panel a click landed one row too low, because Theron's pointer map
   for the dungeon screen was used for the panel too.
 - In the F10 panel an arrow key that was held for a moment counted twice, in

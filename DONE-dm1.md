@@ -1,3 +1,14 @@
+## Sleep passes quickly
+
+While the party slept, Dungeon Master on PC, Atari ST and Amiga kept the waking
+pace of 200 to 240 ms a tick. COMMAND.C F0380:2347 sets the longest wait (G0318)
+to 0 until CHAMPION.C F0314:1396-1399 wakes the party, so a tick ends on the first
+clock callback: 55 ms on the PC, 20 ms on Atari ST and Amiga
+(`M11_GameView_IdleTickIntervalMs`, test `csb_v1_m11_startup_vblank_cadence`).
+This follows the source; it has not been timed against the original programs, whose
+own work may have made a tick longer on slow machines. Chaos Strikes Back was left
+as it was.
+
 ## Creatures beside the party in DM1 Modern
 
 In the side views of wide screens the jointed creature bodies took the size of

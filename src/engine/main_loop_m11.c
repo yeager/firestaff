@@ -415,6 +415,25 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
 
     if (speedMultiplier < 50) speedMultiplier = 50;
     if (speedMultiplier > 400) speedMultiplier = 400;
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG &&
+        strcmp(gameView->sourceId, "dm1") == 0) {
+        const int resting = gameView->resting || gameView->world.partyIsResting;
+        uint32_t sourceInterval = 0u;
+        if (gameView->theronCampaign)
+            /* Counted in the original, both editions, on five levels: 6,000
+             * screen refreshes of 1/59.83 s make 375 ticks awake, and 300
+             * make 150 ticks asleep. */
+            sourceInterval = resting ? 33u : 267u;
+        else if (resting)
+            /* COMMAND.C F0380:2347 sets the wait maximum (G0318) to 0 until
+             * CHAMPION.C F0314:1396-1399 wakes the party, so GAMELOOP.C's
+             * wait ends on the first clock callback: one 55 ms PIT callback
+             * on the PC, one 20 ms PAL blank on Atari ST and Amiga. */
+            sourceInterval = gameView->vblankTiming.pc34PitInputWait ? 55u : 20u;
+        if (sourceInterval)
+            return (sourceInterval * 100u + (uint32_t)speedMultiplier / 2u) /
+                (uint32_t)speedMultiplier;
+    }
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         gameView->csbBootProfile) {
         const CSB_V1_BootProfile *profile =
