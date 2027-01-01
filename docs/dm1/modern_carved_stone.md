@@ -117,8 +117,13 @@ is, through the camera of the stone. The wall goes on behind it, and the
 eight nearest ones darken it softly. The pulled lever is the same model turned
 over. `tools/import_dm1_wall_fitting.py` makes the meshes and, as items 900
 to 907, their fine maps. `tools/add_dm1_fountain_water.py` then fills the
-basin of the fountain. The water stands still. Without the carved stone and in the CPU renderer the
-original graphics remain. CSB Modern hangs the same models
+basin of the fountain. The shader of both games moves that water
+(`dm1_modern_fountain_water_gl.inc`, which repeats the numbers of the tool):
+rings run out from the stream, and streaks run down it. Like the creatures it
+follows the motion clock, and a fountain in the view asks for about 30
+pictures a second. Without a clock, as in tests, captures and with
+`FIRESTAFF_DM1_MODERN_MOTION=0` in DM1, the water stands still. Without the
+carved stone and in the CPU renderer the original graphics remain. CSB Modern hangs the same models
 (`csb_v22_scan_load_fitting`), since its graphics have the same numbers, and
 keeps a broad one on its own square of wall. `test_dm1_modern_fittings` checks the models and
 `test_m11_dm1_modern_side_fill_real` a torch in the game.
@@ -308,6 +313,10 @@ checks the shadow. The CPU renderer draws side views without the stone.
 `dm1_modern_dungeon_capture` saves views through the game's presenter:
 
     dm1_modern_dungeon_capture ARCHIVE OUTPUT 1280 800 wall:2:1:7:1:60
+
+`FIRESTAFF_CAPTURE_CLOCK_MS` sets the motion clock for it and for
+`csb_modern_dungeon_capture`, so that moving water and creatures can be seen
+at a chosen time.
 
 Its images contain original game graphics. Keep them outside Git.
 

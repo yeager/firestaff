@@ -16,8 +16,6 @@
  * and a round shield that lies down is then about as deep as it is wide. */
 #define SCAN_RISE 0.68f
 #define SCAN_DEPTH 2.0f
-/* The light of this scene on the colours of DM1 Modern's wall fittings. */
-#define FITTING_GAIN 0.7f
 
 /* Two triangles share a cell: one with its right angle at the lower corner,
  * one at the upper corner. Whole cells fill each quarter of the page. */
@@ -409,7 +407,7 @@ int csb_v22_scan_load_fitting(CSB_V22_Scan *scan, unsigned kind)
                 const float way = c < 2 ? turn : 1.0f;
                 out[c] = way * v->position[c] / DM1_MODERN_FITTING_UNIT;
                 out[5 + c] = way * v->normal[c] / 127.0f;
-                surface[k].baseColor[c] = FITTING_GAIN * mesh->gain *
+                surface[k].baseColor[c] = CSB_V22_FITTING_GAIN * mesh->gain *
                     v->color[c] * v->color[c] / 65025.0f;
             }
             surface[k].roughness = v->roughness / 255.0f;

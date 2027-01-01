@@ -101,6 +101,9 @@ typedef struct CSB_V22_GLActorDraw {
     float veil_opacity, veil_hem[2];
     /* Lies in a wall alcove, so it casts no shadow on the wall below. */
     int recessed;
+    /* The gain of the modelled fountain's colors, or zero for any other
+     * actor, and the clock of its water in seconds, below 20 pi. */
+    float fountain_gain, fountain_seconds;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains

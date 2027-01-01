@@ -273,7 +273,9 @@ static const char scene_fragment_source[] =
     "#else\nuniform int source_mask,actor_detail_mips;\n#endif\n"
     "uniform int floor_normal_filter,ceiling_normal_filter;\n"
     "uniform float material_metallic,emissive_strength,emissive_core; uniform int metallic_bands,emissive_bands;\n"
-    "#ifdef CSB_STRUCTURE\nconst int chest_wood=0,sculpt_skin=0;const float sculpt_light=1.0;\n#else\nuniform int chest_wood,sculpt_skin;uniform float sculpt_light,veil_opacity;uniform vec2 veil_hem;\n#endif\n"
+    "#ifdef CSB_STRUCTURE\nconst int chest_wood=0,sculpt_skin=0;const float sculpt_light=1.0;\n#else\nuniform int chest_wood,sculpt_skin;uniform float sculpt_light,veil_opacity;uniform vec2 veil_hem,fountain;\n"
+#include "../engine/dm1_modern_fountain_water_gl.inc"
+    "#endif\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float volumetric_scattering,source_specular_light,source_fog_light;\n"
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
@@ -854,6 +856,10 @@ static const char scene_fragment_source[] =
     "float footprint=ceiling_pixel_footprint(dpdx,dpdy,min(shared_anisotropy,2.0));"
     "map_n=ceiling_filtered_normal(map_n,footprint);}"
     "n=normalize(mat3(tangent,bitangent,n0)*map_n);}}\n"
+    "\n#ifndef CSB_STRUCTURE\nif(fountain.x>0.0){ivec2 maps=textureSize(albedo_atlas,0);"
+    /* A page may hold a second square for bare metal beside the first. */
+    "vec2 wide=vec2(float(maps.x/maps.y),1.0);if(fountainWater(uv*wide))"
+    "albedo=fountainWaterColor(uv*wide,dudx*wide,dudy*wide,dpdx,dpdy,fountain.y,n)*fountain.x*sculpt_light;}\n#endif\n"
     /* The sculpt's UV islands stretch the stone grain across narrow facets.
      * Project only C07 stone in its rigid source pose. Timber, eyes and
      * attack arcs retain their authored UVs and material bands. */
@@ -5046,6 +5052,8 @@ static int draw_internal(
                     actor->chest_wood);
         glUniform1i(glGetUniformLocation(state->scene_program, "sculpt_skin"),
                     actor->sculpt_skin);
+        glUniform2f(glGetUniformLocation(state->scene_program, "fountain"),
+                    actor->fountain_gain, actor->fountain_seconds);
         if (actor->sculpt_skin)
             glUniform1f(glGetUniformLocation(state->scene_program, "sculpt_light"),
                         actor->sculpt_light);
@@ -5156,6 +5164,7 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "chest_wood"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "sculpt_skin"), 0);
+    glUniform2f(glGetUniformLocation(state->scene_program, "fountain"), 0.0f, 0.0f);
     /* The F0133 field is a transparent overlay above the scene. The
      * Modern plane is depth-tested after opaque actors and never writes
      * depth. Mirrored passes omit it to avoid unsupported transparency. */

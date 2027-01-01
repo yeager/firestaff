@@ -99,6 +99,12 @@ int main(void)
     CHECK(csb_v22_sculpt_moving());
     csb_v22_sculpt_begin_scene();
     CHECK(!csb_v22_sculpt_moving());
+    /* A fountain in the view asks for new frames. Its clock turns at 20 pi. */
+    CHECK(fabsf(csb_v22_sculpt_water() - 1.675f) < 0.001f && csb_v22_sculpt_moving());
+    csb_v22_sculpt_set_clock(63000);
+    CHECK(fabsf(csb_v22_sculpt_water() - 0.168f) < 0.001f);
+    csb_v22_sculpt_set_clock(0);
+    CHECK(csb_v22_sculpt_water() == 0.0f && !csb_v22_sculpt_moving());
     printf("CSB jointed bodies: %d checked\n", bodies);
     return 0;
 }

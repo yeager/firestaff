@@ -509,7 +509,7 @@ static const char fragment_shader[]=
  "uniform float sourceStaticHdrScale;\n"
  "uniform int sourceMummyLuminance; uniform int sourceWallLuminance,sourceWallTemporal; uniform int sourceDoorLuminance;\n"
  "uniform float pointShadowSoftness;\n"
- "uniform int planarPass,planarReady;uniform float planarHeight,viewHeight,waterTime;\n"
+ "uniform int planarPass,planarReady;uniform float planarHeight,viewHeight,waterTime,fountainGain;\n"
  "uniform vec2 puddleOrigin;uniform sampler2D planarColorMap;uniform vec4 planarRows[32];\n"
  "uniform int metallicMapMask;\n"
  /* The 64 x 64 detail tile repeats four times across the last albedo
@@ -525,6 +525,7 @@ static const char fragment_shader[]=
  "const int stoneMapsReady=0;\n"
  "#endif\n"
 #include "dm1_modern_stone_shade_gl.inc"
+#include "dm1_modern_fountain_water_gl.inc"
  "float skinHash(ivec2 p){uint h=uint(p.x)*0x8da6b343u ^ uint(p.y)*0xd8163841u;\n"
  " h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;\n"
  " return float(h&0x00ffffffu)*(1.0/16777215.0);}\n"
@@ -1092,7 +1093,7 @@ static const char fragment_shader[]=
  "   if(dot(t,t)>0.0&&dot(b,b)>0.0)\n"
  "    n=normalize(n*sqrt(max(0.04,1.0-dot(slope,slope)))+normalize(t)*slope.x+normalize(b)*slope.y);}}\n"
  /* The maps of a floor item correct its vertex colours. */
- " vec4 itemFine=vec4(1,1,1,0);\n"
+ " vec4 itemFine=vec4(1,1,1,0);vec3 waterTint=vec3(-1.0);\n"
  "#ifdef CARVED_STONE\n"
  " if(detailed){float page=2.0*floor((vUv.x-8.0)*0.5);vec2 at=vec2(vUv.x-8.0-page,vUv.y);\n"
  "  itemFine=texture(creatureSkins,vec3(at,page));\n"
@@ -1103,7 +1104,10 @@ static const char fragment_shader[]=
  "   vec3 t=(px*uy.y-py*ux.y)*sign(det),b=(py*ux.x-px*uy.x)*sign(det);\n"
  "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
  "   if(dot(t,t)>0.0&&dot(b,b)>0.0)\n"
- "    n=normalize(n*sqrt(max(0.04,1.0-dot(slope,slope)))+normalize(t)*slope.x+normalize(b)*slope.y);}}\n"
+ "    n=normalize(n*sqrt(max(0.04,1.0-dot(slope,slope)))+normalize(t)*slope.x+normalize(b)*slope.y);\n"
+ /* A quarter of a page holds the maps of one model. Only water is so smooth. */
+ "   if(fitted&&vProperties.x<0.1&&fountainWater(fract(2.0*at)))\n"
+ "    waterTint=fountainWaterColor(fract(2.0*at),2.0*ux,2.0*uy,px,py,waterTime,n);}}\n"
  "#endif\n"
  " if(vTint< -21.5&&!skinned&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 da,db,dc;float a=skinNoise(vUv*74.0,da);\n"
@@ -1154,6 +1158,7 @@ static const char fragment_shader[]=
  " if(!carved&&bevel==255.0&&(metallicMapMask&(1<<int(sourceMaterial)))!=0)\n"
  "  metal=texture(roughnessMaps,vec3(uv,sourceMaterial)).g;\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
+ " if(waterTint.r>=0.0)base=waterTint*fountainGain;\n"
  " if(skinned){base=clamp(skinColor.rgb+vColor,0.0,1.0);rough=clamp(skinColor.a,0.04,1.0);}\n"
  " if(detailed){base=clamp(base*itemFine.rgb,0.0,0.95);rough=clamp(rough+itemFine.a,0.2,1.0);}\n"
  " base*=1.0+skinGain*((skinTone-1.0)+0.045*skinVariation);rough=clamp(rough+0.035*skinGain*skinVariation,0.04,1.0);\n"
@@ -4645,6 +4650,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform1(g,state->program,"planarHeight",-0.5f);
  uniform1(g,state->program,"viewHeight",0.0f);
  uniform1(g,state->program,"waterTime",isfinite(scene->waterTimeSeconds)?scene->waterTimeSeconds:0.0f);
+ uniform1(g,state->program,"fountainGain",dm1_modern_fitting_mesh(DM1_FITTING_MEDUSA)->gain);
  const int planar=render_planar_water(state,scene,&list);
  if(planar){
   uniform_integer(g,state->program,"planarReady",1);

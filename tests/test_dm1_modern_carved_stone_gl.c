@@ -1,4 +1,5 @@
 /* Carved stone on a synthetic PC34 D1C wall. Uses no original media. */
+#include "dm1_modern_fittings.h"
 #include "dm1_modern_gl_adapter.h"
 
 #include <SDL3/SDL.h>
@@ -515,6 +516,43 @@ static int check_lying(float *hdr)
     return 0;
 }
 
+/* The water of a fountain on the wall ahead moves with the clock, and nothing
+ * else does. The same time gives the same picture. */
+static int check_fountain(float *still,float *later)
+{
+    static float again[N*3];
+    int moved=0,left=W,right=-1,top=H,bottom=-1;
+    scene.fittingCount=1;
+    memset(scene.fitting,0,sizeof(scene.fitting));
+    scene.fitting[0].x=6;scene.fitting[0].z=5;scene.fitting[0].face=3;
+    scene.fitting[0].kind=DM1_FITTING_MEDUSA;
+    scene.fitting[0].left=72;scene.fitting[0].width=80;
+    scene.fitting[0].top=32;scene.fitting[0].height=66;
+    scene.waterTimeSeconds=0.0f;
+    if(!draw(still))return 70;
+    scene.waterTimeSeconds=0.4f;
+    if(!draw(later))return 71;
+    scene.waterTimeSeconds=0.0f;
+    if(!draw(again))return 72;
+    scene.fittingCount=0;
+    for(int i=0;i<N;i++){
+        float change=0;
+        for(int c=0;c<3;c++){
+            change+=fabsf(still[i*3+c]-later[i*3+c]);
+            if(fabsf(still[i*3+c]-again[i*3+c])>1e-4f){fputs("the water is not repeatable\n",stderr);return 73;}
+        }
+        if(change<0.002f)continue;
+        moved++;
+        if(i%W<left)left=i%W;
+        if(i%W>right)right=i%W;
+        if(i/W<top)top=i/W;
+        if(i/W>bottom)bottom=i/W;
+    }
+    printf("fountain: %d pixels move, columns %d to %d, rows %d to %d\n",moved,left/S,right/S,top/S,bottom/S);
+    /* The basin lies in the lower half, and the stream reaches the mouth. */
+    return moved>60*S*S&&left>=70*S&&right<154*S&&top>=60*S&&bottom<90*S?0:74;
+}
+
 int main(void)
 {
     float *base=calloc(N*3,sizeof(float)),*carved=calloc(N*3,sizeof(float));
@@ -610,6 +648,9 @@ int main(void)
     if(corner){fprintf(stderr,"wall corner failed: %d\n",corner);return corner;}
     int lying=check_lying(again);
     if(lying){fprintf(stderr,"flask on the floor failed: %d\n",lying);return lying;}
+    scene.carvedStone=1;
+    int fountain=check_fountain(carved,again);
+    if(fountain){fprintf(stderr,"fountain failed: %d\n",fountain);return fountain;}
     int side=check_bands();
     if(side){fprintf(stderr,"side bands failed: %d\n",side);return side;}
     dm1_modern_gl_adapter_destroy(&adapter);

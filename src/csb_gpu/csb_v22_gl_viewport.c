@@ -6086,6 +6086,10 @@ static int append_wall_fittings(CSB_V22_GLViewportState *state,
         draw->sculpt_skin = 1;
         draw->sculpt_light = viewport_linear(white);
         draw->recessed = 1;
+        if (kind == DM1_FITTING_MEDUSA) {
+            draw->fountain_gain = CSB_V22_FITTING_GAIN * dm1_modern_fitting_mesh(kind)->gain;
+            draw->fountain_seconds = csb_v22_sculpt_water();
+        }
         draw->actor_key = UINT32_C(0x80000000) | (uint32_t)state->wall_fittings[i].map_x << 16 |
             (uint32_t)state->wall_fittings[i].map_y << 8 | kind << 3 | face << 1 | 1u;
         ++count;

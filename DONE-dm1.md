@@ -1,3 +1,17 @@
+## Moving water in the modelled fountain
+
+The water of the Medusa fountain moves in DM1 and CSB Modern: rings run out
+from the stream through small waves, and streaks run down the stream. Both
+shaders use `dm1_modern_fountain_water_gl.inc`, with the numbers of
+`tools/add_dm1_fountain_water.py`. A fountain in the view now asks for new
+pictures between source ticks, as creatures do. Tests and captures have no
+clock, so their water stands still. `dm1_modern_carved_stone_gl` checks that
+only the water changes with time and that the same time gives the same
+picture, and `csb_v22_gl_sculpt` checks CSB's clock.
+
+Compared from the front and from both sides, two squares away in DM1 (PC 3.4)
+and in CSB (FM Towns), with software OpenGL. Not seen in live play yet.
+
 ## Water in the modelled fountain
 
 The basin of the Medusa fountain is filled and a thin stream runs into it in

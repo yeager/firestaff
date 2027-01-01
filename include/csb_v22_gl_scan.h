@@ -11,6 +11,8 @@
 #define CSB_V22_SCAN_TEXTURE_SIZE 512
 /* Two triangles in each 9-texel cell, 14 cells in a quarter of the page. */
 #define CSB_V22_SCAN_MAX_VERTICES (56 * 56 * 2 * 3)
+/* The light of this scene on the colours of DM1 Modern's wall fittings. */
+#define CSB_V22_FITTING_GAIN 0.7f
 #define CSB_V22_SCAN_TEXTURE_BYTES \
     (CSB_V22_SCAN_TEXTURE_SIZE * CSB_V22_SCAN_TEXTURE_SIZE * 4)
 

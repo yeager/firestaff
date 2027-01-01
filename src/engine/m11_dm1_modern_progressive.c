@@ -48,6 +48,8 @@ enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
  * tests and captures, the pose follows the source tick. */
 static uint64_t s_motion_ms;
 static int s_motion_meshes;
+/* A modelled fountain with moving water hangs in the view. */
+static int s_motion_water;
 
 void M11_Dm1ModernSetMotionClock(uint64_t milliseconds)
 {
@@ -55,7 +57,7 @@ void M11_Dm1ModernSetMotionClock(uint64_t milliseconds)
     s_motion_ms=setting && !strcmp(setting,"0")?0:milliseconds;
 }
 
-int M11_Dm1ModernMotionVisible(void){return s_motion_ms && s_motion_meshes;}
+int M11_Dm1ModernMotionVisible(void){return s_motion_ms && (s_motion_meshes || s_motion_water);}
 
 static float progressive_creature_phase(const M11_GameViewState *view,unsigned short thing,int member)
 {
@@ -6405,7 +6407,7 @@ static int progressive_compose(const M11_GameViewState *view,
     /* Cut texts further away into the stone. F0107 shows a scribble there. */
     static uint8_t farText[SOURCE_W*SOURCE_H];
     static uint8_t modelled[SOURCE_W*SOURCE_H];
-    int texts=0,turned=0;
+    int texts=0,turned=0,fountain=0;
     scene.textCount=scene.fittingCount=0;
     memset(modelled,0,sizeof(modelled));
     if(scene.carvedStone && havePigment){
@@ -6416,6 +6418,10 @@ static int progressive_compose(const M11_GameViewState *view,
                 modelled[i]=modelled[i] && !owner[i];
                 if(modelled[i])owner[i]=1u;
             }
+        for(int i=0;i<scene.fittingCount;i++)fountain|=scene.fitting[i].kind==DM1_FITTING_MEDUSA;
+        /* The puddle has its own clock with the same turn. */
+        if(fountain && !scene.sourcePuddle)
+            scene.waterTimeSeconds=(float)fmod((double)s_motion_ms*0.001,62.83185307179586);
         modern_collect_texts(view,&scene,&camera,(const uint8_t (*)[3])pigment);
         for(int i=0;i<scene.textCount;i++)turned|=scene.text[i].code!=0u;
         static uint8_t side[SOURCE_W*SOURCE_H];
@@ -6582,7 +6588,7 @@ static int progressive_compose(const M11_GameViewState *view,
     /* Large frames require the GPU. Retry at the established scale if the
      * GPU cannot allocate or present the requested target. */
     if(live && !gpuPresented)M11_Dm1ModernProgressiveResetTemporal();
-    if(live)s_motion_meshes=gpuPresented && creatures>0;
+    if(live){s_motion_meshes=gpuPresented && creatures>0;s_motion_water=gpuPresented && fountain;}
     if(scale>4 && !gpuPresented)return 0;
     if(!gpuPresented){
         if(texts)for(unsigned i=0;i<sizeof(farText);i++)if(farText[i])owner[i]=0;
@@ -6956,7 +6962,7 @@ int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,int canvasScale,int sceneScale)
 {
     static uint8_t clean[320*200];
-    s_motion_meshes=0;
+    s_motion_meshes=s_motion_water=0;
     /* Draw the scene behind spells and explosions first. */
     s_effects.count=0;
     if(M11_GameView_LiftDm1ModernEffects(view,indexed,clean,M11_Dm1ModernCarvedStoneRequested() &&

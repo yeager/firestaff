@@ -4,6 +4,7 @@
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v22_scene_source.h"
+#include "csb_v22_gl_sculpt.h"
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_source_projection.h"
 #include "csb_v22_wide_present.h"
@@ -112,6 +113,9 @@ int main(int argc,char **argv)
      * set to the FM Towns files, they show that campaign with their own
      * pictures, so that the editions can be compared view by view. */
     const char *borrowed=towns?NULL:SDL_getenv("FIRESTAFF_CSB_CAPTURE_CAMPAIGN");
+    /* A clock in milliseconds shows moving things at that time. */
+    const char *clock=SDL_getenv("FIRESTAFF_CAPTURE_CLOCK_MS");
+    if(clock)csb_v22_sculpt_set_clock(strtoull(clock,NULL,10));
     CSB_V1_BootStartupLaunch_PC34 campaign={0};
     if(borrowed && !csb_v1_boot_startup_launch_alloc_with_variant_pc34(borrowed,NULL,NULL,NULL,
            NULL,CSB_V1_VARIANT_FMTOWNS_EN,&campaign)){

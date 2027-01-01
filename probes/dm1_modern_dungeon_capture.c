@@ -14,6 +14,7 @@
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_gl_adapter.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
+#include "m11_dm1_modern_progressive.h"
 #include "m11_game_view.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "main_loop_m11.h"
@@ -80,6 +81,9 @@ int main(int argc,char **argv)
     }
     width=atoi(argv[3]);height=atoi(argv[4]);
     M11_GameView_Init(&view);
+    /* A clock in milliseconds shows moving things at that time. */
+    const char *clock=getenv("FIRESTAFF_CAPTURE_CLOCK_MS");
+    if(clock)M11_Dm1ModernSetMotionClock(strtoull(clock,NULL,10));
     /* FIRESTAFF_TEST_DM1_GRAPHICS_MD5 picks an edition other than PC 3.4. */
     const char *md5=getenv("FIRESTAFF_TEST_DM1_GRAPHICS_MD5");
     if(!(md5?start_edition(&view,argv[1],md5):M11_GameView_StartDm1(&view,argv[1]))){

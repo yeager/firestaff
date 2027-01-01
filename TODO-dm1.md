@@ -22,8 +22,9 @@ play on a real graphics card. Consider sharing the stone with CSB Modern.
 
 White specks show in the wall of map 1, square 28,21, facing north.
 
-The water of the [modelled fountain](docs/dm1/modern_carved_stone.md#modelled-wall-fittings)
-stands still. Ripples and a running stream need a time in the item shader.
+The moving water of the [modelled fountain](docs/dm1/modern_carved_stone.md#modelled-wall-fittings)
+was only seen with software OpenGL. Look at it in live play on a real
+graphics card, in DM1 and in CSB.
 
 ## Modern jointed creatures
 

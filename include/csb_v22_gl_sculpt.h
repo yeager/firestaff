@@ -49,6 +49,9 @@ void csb_v22_sculpt_begin_scene(void);
 float csb_v22_sculpt_phase(uint32_t tick, uint32_t key);
 /* Running time for fire, which has no loop. */
 float csb_v22_sculpt_seconds(uint32_t tick, uint32_t key);
+/* Seconds for the water of a fountain in the view, from 0 to 20 pi. The water
+ * stands still without a clock. */
+float csb_v22_sculpt_water(void);
 float csb_v22_sculpt_strike(uint32_t key, int attacking);
 
 #endif

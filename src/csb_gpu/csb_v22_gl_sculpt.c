@@ -32,6 +32,12 @@ float csb_v22_sculpt_seconds(uint32_t tick, uint32_t key)
     return (float)(now % 3600000u) * 0.001f + 3.7f * (float)(key & 63u);
 }
 
+float csb_v22_sculpt_water(void)
+{
+    s_bodies = 1;
+    return (float)fmod((double)s_clock * 0.001, 62.83185307179586);
+}
+
 /* Ease the strike in over 250 ms and out over 350 ms, as in DM1. */
 float csb_v22_sculpt_strike(uint32_t key, int attacking)
 {
