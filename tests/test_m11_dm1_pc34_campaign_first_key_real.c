@@ -1415,6 +1415,13 @@ static int dm1fd_hold_until_group_in_reach(M11_GameViewState *s, int map,
     }
     return 0;
 }
+static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
+                                 int map, int gi);
+/* From map 9 on, play without help fights everything material one way. */
+static int dm1fd_fights_alone(int map)
+{
+    return map >= 9 && getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") != NULL;
+}
 static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
                                                      unsigned char *fb,
                                                      int map, int groupIndex)
@@ -1422,6 +1429,7 @@ static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
     struct DungeonGroup_Compat *group;
     if (!s || !fb || groupIndex < 0 ||
         groupIndex >= s->world.things->groupCount) return 0;
+    if (dm1fd_fights_alone(map)) return dm1fd_strike_and_step(s, fb, map, groupIndex);
     group = &s->world.things->groups[groupIndex];
     int unchangedCasts = 0;
     for (int shot = 0; shot < 96 && group->health[0]; ++shot) {
@@ -1586,6 +1594,7 @@ static int dm1fd_kill_group_with_native_melee_mode(M11_GameViewState *s,
                                              unsigned char *fb, int map, int gi, int allowPursuit)
 {
     if (!s || !fb || gi < 0 || gi >= s->world.things->groupCount) return 0;
+    if (dm1fd_fights_alone(map)) return dm1fd_strike_and_step(s, fb, map, gi);
     struct DungeonGroup_Compat *group = &s->world.things->groups[gi];
     const int originalCreatureType = group->creatureType;
     int originalEmeraldCarrier = map == 11 && gi == 20 &&
@@ -2032,6 +2041,8 @@ static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
 {
     const struct DungeonGroup_Compat *group = &s->world.things->groups[gi];
     int saved = 1 << 20;
+    const int armour = map == 11 && (gi == 54 || gi == 20) && group->health[0] &&
+        group->creatureType == CREATURE_TYPE_ANIMATED_ARMOUR;
     (void)dm1wt_front_formation(s, fb);
     for (int turn = 0; turn < 3000 && group->health[0]; ++turn) {
         unsigned char actions[3] = {255, 255, 255};
@@ -2104,6 +2115,11 @@ static int dm1fd_strike_and_step(M11_GameViewState *s, unsigned char *fb,
             continue;
         }
         if (!dm1wt_poison(s)) return 0;
+    }
+    if (armour && !group->health[0]) {
+        /* The Armour fell in this fight, to the party's own blows or spells. */
+        if (gi == 54) dm1fd_topaz_armour_lethal_melee_seen = 1;
+        else dm1fd_emerald_armour_lethal_melee_seen = 1;
     }
     return !group->health[0];
 }

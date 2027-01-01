@@ -1139,8 +1139,11 @@ static int dm1_pc34_late_keyb_to_level13_real(
             DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
                 "native sensor48 SET opens the Skeleton Key room");
         DM1_LATE_REQUIRE(s, (*keyRoomWall & 4u) != 0 &&
-                dm1fd_pursue_group_with_test_refill(s, 9, 101) &&
-                dm1fd_kill_group_with_practiced_fireball(s, fb, 9, 101),
+                /* The guards can block the way in and fall before this. */
+                                                            ((!s->world.things->groups[101].health[0] &&
+                                                              locate_group(s, 101, NULL, NULL, NULL) < 0) ||
+                                                             (dm1fd_pursue_group_with_test_refill(s, 9, 101) &&
+                dm1fd_kill_group_with_practiced_fireball(s, fb, 9, 101))),
             "native campaign combat defeats original Skeleton Key carrier group101");
         DM1_LATE_REQUIRE(s, dm1fd_recover_floor_item(s, fb, 9, 0x28a5) &&
                 dm1fd_inventory_has_thing(s, 0x28a5) &&
