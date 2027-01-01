@@ -10846,6 +10846,14 @@ static int m11_csb_atari_st_draw_wall_ornament(
         if (m11_csb_atari_st_draw_alcove_objects(
                 state, dungeon, runtime, screen, SCREEN_WIDTH, SCREEN_HEIGHT,
                 forward, right, view_index) < 0) return 0;
+        /* DUNVIEW.C F0115 leaves the object loop after the alcove cell but
+         * still draws the explosions of the square: F0225 puts the one of
+         * the fuse action into the wall ahead. */
+        if (m11_csb_atari_st_draw_explosions_for_square(
+                state, dungeon, runtime, screen, SCREEN_WIDTH, SCREEN_HEIGHT,
+                forward, right,
+                (3 - forward) * 3 + (right < 0 ? 1 : right > 0 ? 2 : 0),
+                0, 0u) < 0) return 0;
         for (row = 0; row < VIEW_HEIGHT; ++row)
             memcpy(frame + row * VIEW_WIDTH,
                    screen + (VIEW_Y + row) * SCREEN_WIDTH + VIEW_X, VIEW_WIDTH);
@@ -12847,6 +12855,14 @@ static int m11_csb_atari_st_damage_owned(const M11_GameViewState *state)
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     return profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
            profile->variant_id == CSB_V1_VARIANT_ST21_EN;
+}
+
+static int m11_csb_status_hands_at_g0030(const M11_GameViewState *state)
+{
+    return m11_csb_atari_st_damage_owned(state) ||
+        (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+         state->csbBootProfile && m11_csb_is_fmtowns_profile(
+             (const CSB_V1_BootProfile *)state->csbBootProfile));
 }
 
 /* CHAMPION.C F0320 on Atari ST, Amiga 2.x and Apple IIgs, and CSB on Atari
@@ -53192,6 +53208,15 @@ static int m11_csb_native_mirror_runtime_supported(
     }
 }
 
+/* REVIVE.C F0280:281 and F0282:753, MEDIA467 (read in KAOS.FTL 3.3 at 0x10608):
+ * Amiga and FM Towns choose the caster as soon as the mirror opens. Atari ST
+ * waits until the first champion is accepted. */
+static int m11_csb_f0280_sets_caster(const CSB_V1_BootProfile *profile)
+{
+    return m11_csb_is_amiga_profile(profile) ||
+           m11_csb_is_fmtowns_profile(profile);
+}
+
 /* ReDMCSB REVIVE.C F0280 writes M516_CHAMPIONS, not the host's reduced
  * HUD-party projection.  Keep each verified native CSB candidate in
  * GAMEBLOCK before a later COMMAND.C input refreshes M11 from CSB authority. */
@@ -53236,9 +53261,9 @@ static int m11_csb_append_native_mirror_candidate_to_runtime(
         return 0;
     }
     /* REVIVE.C F0280:277-283 calls F0394 for the first candidate
-     * immediately after F0368 sets the leader. F31's C013 spell area
+     * immediately after F0368 sets the leader. C013 on Amiga and FM Towns
      * therefore has a caster even while the candidate menus are disabled. */
-    if (champion_index == 0 && m11_csb_is_fmtowns_profile(profile) &&
+    if (champion_index == 0 && m11_csb_f0280_sets_caster(profile) &&
         csb_v1_runtime_set_magic_caster(&profile->runtime, 0) < 0) {
         (void)csb_v1_runtime_set_candidate_champion_ordinal(&profile->runtime, 0);
         (void)csb_v1_runtime_set_party_state(&profile->runtime, &previous_party);
@@ -53246,9 +53271,8 @@ static int m11_csb_append_native_mirror_candidate_to_runtime(
         return 0;
     }
     m11_sync_csb_state_from_boot_profile(state, profile);
-    if (champion_index == 0 && m11_csb_is_fmtowns_profile(profile)) {
-        (void)m11_csb_spell_sync_runtime_to_legacy(state);
-        state->spellPanelOpen = 1;
+    if (champion_index == 0 && m11_csb_f0280_sets_caster(profile)) {
+        (void)M11_GameView_OpenSpellPanel(state);
     }
     return state->world.party.championCount == champion_index + 1 &&
            state->world.party.champions[champion_index].present;
@@ -56363,9 +56387,10 @@ int M11_GameView_CancelMirrorCandidate(M11_GameViewState* state) {
         /* F0282 C162 calls F0394(CM1_CHAMPION_NONE) when the
          * rejected candidate was the only party member. */
         if (championIndex == 0 && state->world.party.championCount == 0 &&
-            m11_csb_is_fmtowns_profile(
+            m11_csb_f0280_sets_caster(
                 (const CSB_V1_BootProfile *)state->csbBootProfile)) {
             state->spellPanelOpen = 0;
+            state->dm1SpellCasting.magicCasterIndex = -1;
             (void)m11_csb_spell_sync_runtime_to_legacy(state);
         }
     }
@@ -92018,6 +92043,13 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
     champ = &state->world.party.champions[championIndex];
     if (!champ->present) return 0;
     if (outCancelActionDisable) *outCancelActionDisable = 0;
+    /* CSB on Amiga has no case for INVOKE, FLUXCAGE and FUSE: the jump table
+     * of F0407 in the 3.3 program (KAOS.FTL) ends at THROW and sends 27 and
+     * 35 to the common tail, like HIT. */
+    if ((chosen == 27 || chosen == 35 || chosen == 43) &&
+        state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile &&
+        m11_csb_is_amiga_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)) return 1;
 
     switch (chosen) {
         case 5: {
@@ -97164,7 +97196,7 @@ static int m11_draw_v1_status_hand_slot(const M11_GameViewState* state,
             iconX = iconRect.x;
             iconY = iconRect.y;
         }
-        if (m11_csb_atari_st_damage_owned(state)) {
+        if (m11_csb_status_hands_at_g0030(state)) {
             --iconX;
             --iconY;
         }
@@ -105753,9 +105785,10 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                 readyY = readyRect.y;
                 actionX = actionRect.x;
                 actionY = actionRect.y;
-                if (m11_csb_atari_st_damage_owned(state)) {
-                    /* CHAMDRAW.C F0291 uses Atari G0030 slot coordinates
-                     * (4,10)/(24,10) as icon origins and places the
+                if (m11_csb_status_hands_at_g0030(state)) {
+                    /* CHAMDRAW.C F0291 uses the slot coordinates
+                     * (4,10)/(24,10), G0030 on Atari ST and C211/C212 in
+                     * C696 on FM Towns, as icon origins and places the
                      * 18x18 C033 frame one pixel above and left. */
                     --readyX;
                     --readyY;

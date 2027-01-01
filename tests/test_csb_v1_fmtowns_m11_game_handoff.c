@@ -1748,6 +1748,17 @@ static int f31_check_inventory_movement_hatch(M11_GameViewState *view)
     return bad == 0;
 }
 
+/* OBJECT.C F0618/F0619: C211/C212 in C696 are type 1 at (4,10) and (24,10)
+ * of the status box. The icon goes there, the frame one pixel outside. */
+static int f31_status_hand_frame_rect(int champion, int hand,
+                                      DM1_V1_ChampionStatusRectPc34 *rect)
+{
+    rect->x = 69 * champion + (hand ? 24 : 4) - 1;
+    rect->y = 10 - 1;
+    rect->w = rect->h = 18;
+    return champion >= 0 && champion < 4;
+}
+
 static int f31_check_status_hand_frame(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile;
@@ -1763,7 +1774,7 @@ static int f31_check_status_hand_frame(M11_GameViewState *view)
             break;
         }
     if (owner < 0 ||
-        !dm1_v1_champion_status_hand_slot_box_rect_pc34(owner, 0, &rect) ||
+        !f31_status_hand_frame_rect(owner, 0, &rect) ||
         rect.x < 0 || rect.y < 0 || rect.x + 18 > 320 || rect.y + 18 > 200)
         return 0;
     graphic = (profile->runtime.party_state.Champions[owner].Wounds & 1u) ? 34 : 33;
@@ -1802,7 +1813,7 @@ static int f31_check_candidate_status_frame(M11_GameViewState *view)
             break;
         }
     if (owner < 0 ||
-        !dm1_v1_champion_status_hand_slot_box_rect_pc34(owner, 0, &rect) ||
+        !f31_status_hand_frame_rect(owner, 0, &rect) ||
         rect.x < 0 || rect.y < 0 || rect.x + 18 > 320 || rect.y + 18 > 200)
         return 0;
     frame = M11_AssetLoader_Load(&view->assetLoader,
@@ -1846,7 +1857,7 @@ static int f31_check_acting_status_hand(M11_GameViewState *view)
             break;
         }
     if (owner < 0 ||
-        !dm1_v1_champion_status_hand_slot_box_rect_pc34(owner, 1, &rect) ||
+        !f31_status_hand_frame_rect(owner, 1, &rect) ||
         rect.x < 0 || rect.y < 0 || rect.x + 18 > 320 || rect.y + 18 > 200)
         return 0;
     saved_host = view->actingChampionOrdinal;
@@ -5074,7 +5085,8 @@ static int test_f31_new_game_route(void)
     ready = M11_GameView_HandlePointerButton(view, 112, japanese ? 80 : 82,
         DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
         view->candidateMirrorPanelActive && view->spellPanelOpen &&
-        profile->runtime.magic_caster_index == 0;
+        profile->runtime.magic_caster_index == 0 &&
+        view->dm1SpellCasting.magicCasterIndex == 0;
     CHECK(ready, "F31 F0280 can reopen the same mirror and spell area");
     if (!ready) goto done;
     profile->runtime.csbwin_last_party_move_time = profile->runtime.game_time - 100u;

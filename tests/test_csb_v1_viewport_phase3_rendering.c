@@ -4208,6 +4208,20 @@ static void test_native_d2c_explosion_zones(void)
             memset(&receipt, 0, sizeof(receipt));
             csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
             check_int("explosion.rebirth.d1c.no_alcove", receipt.calls, 0);
+            /* PROJEXPL.C F0225 puts the fuse explosion into the wall ahead:
+             * seen in an alcove, never on a plain wall. */
+            explosions.entries[0].explosionType = DM1_EXPLOSION_HARM_NON_MATERIAL;
+            explosions.entries[0].centered = 1;
+            explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
+            for (ordinal = 0; ordinal < 2; ++ordinal) {
+                random_state = UINT32_C(12345);
+                memset(&receipt, 0, sizeof(receipt));
+                csb_v1_viewport_render_frame(&cfg, dir, 3, 3);
+                check_int("explosion.fuse.d1c.calls", receipt.calls, ordinal);
+                check_true("explosion.fuse.d1c.rng",
+                    (random_state == UINT32_C(12345)) == (ordinal == 0));
+                if (ordinal) check_int("explosion.fuse.d1c.zone", receipt.source_zone, 3014 + 11);
+            }
             ordinal = 1;
             raw[offset] = 0x20;
         }

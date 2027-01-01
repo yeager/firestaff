@@ -1175,7 +1175,7 @@ static void expect_amiga_native_heal_skill(M11_GameViewState *view)
  * and four C50 records are temporarily arranged around the party; nothing
  * is written to the original media. Drive the production F0407, F0128 and
  * F0445 owners through the complete native sequence. */
-static void expect_amiga_native_f0446_sequence(M11_GameViewState *view)
+static void expect_amiga_has_no_f0446(M11_GameViewState *view)
 {
     static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
     CSB_V1_BootProfile *boot = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
@@ -1183,8 +1183,7 @@ static void expect_amiga_native_f0446_sequence(M11_GameViewState *view)
     CSB_V1_DungeonData *d, saved_d;
     M11_GameViewState *v = NULL;
     uint8_t *raw = NULL, *group_record = NULL;
-    uint8_t frame[320 * 200];
-    int level = -1, gx = 0, gy = 0, dir = 0, group = -1, caster, old_level, frames = 0;
+    int level = -1, gx = 0, gy = 0, dir = 0, group = -1, caster, old_level, fluxcages = -1;
     int x, y, z, k;
     if (!boot || !(d = boot->runtime.dungeon_handle)) {
         expect_true(0, "F0446 original dungeon available"); return;
@@ -1255,79 +1254,22 @@ static void expect_amiga_native_f0446_sequence(M11_GameViewState *view)
         v->dm1Pc34F0446Phase = 0; v->gameWon = 0;
         v->active = 1; v->candidateMirrorPanelActive = 0;
         v->actionDisabledTicks[caster] = 0;
+        fluxcages = p->explosions.count;
         v->world.party.championCount = p->party_state.ChampionCount;
         v->world.party.champions[caster].present = 1;
         v->world.party.champions[caster].hp.current = p->party_state.Champions[caster].CurrentHealth;
         k = M11_GameView_TriggerNonMeleeActionByIndex(v, caster, 43);
     }
-    expect_true(k && v->dm1Pc34F0446Phase == 1 && p->party_state.MagicalLightAmount == 200 &&
-                p->party_state.ShieldDefense == 100 && p->party_state.SpellShieldDefense == 100 &&
-                p->party_state.FireShieldDefense == 100,
-                "F0446 starts through native F0407 and sets source light and shields");
-    while (k && v->dm1Pc34F0446Phase == 1 && frames < 64) {
-        uint32_t time = p->game_time;
-        (void)M11_GameView_AdvanceIdleTick(v);
-        M11_GameView_Draw(v, frame, 320, 200);
-        if (v->dm1Pc34F0446Phase != 2 || p->game_time != time) break;
-        (void)M11_GameView_AdvanceDm1Pc34EndgameClockMs(v, 0);
-        if (p->game_time != time + 1) break;
-        ++frames;
-    }
-    expect_true(frames == 43 && v->dm1Pc34F0446Phase == 0 && v->gameWon &&
-                p->victory && group_record[4] == 26 &&
-                v->endgameDoNotDrawFluxcages && v->dm1Pc34F0445DrawCount == 43 &&
-                v->endgameChaosOrderSwitchCount == 12 && v->csbAmigaEndaActive,
-                "F0446 draws all native frames, morphs Grey Lord and enters authentic ENDA");
+    /* A31..A35 have neither the FUSE case of F0407 (the jump table in
+     * KAOS.FTL 3.3 ends at THROW) nor F0446: even with the Grey Lord between
+     * four fluxcages the action only costs its time. */
+    expect_true(k && v->dm1Pc34F0446Phase == 0 && !v->gameWon && !p->victory &&
+                p->explosions.count == fluxcages && group_record[4] == 23,
+                "FUSE does nothing on Amiga, not even to the Grey Lord");
     free(v->csbAmigaEndaBytes);
     *p = *saved; *d = saved_d;
     csb_v1_dungeon_set_current_level(old_level);
     free(raw); free(v); free(saved);
-}
-
-static void expect_amiga_native_fuse_no_chaos(M11_GameViewState *view)
-{
-    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
-    CSB_V1_RuntimeProfile *runtime;
-    __typeof__(view->world.dungeon) old_dungeon;
-    int old_dir, old_ui_dir, caster, dir, target_x = -1, target_y = -1;
-    int before_count, old_champion_dir;
-    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
-    if (!profile || !(runtime = &profile->runtime)->dungeon_handle) {
-        expect_true(0, "CSB FUSE requires native dungeon"); return;
-    }
-    caster = runtime->leader_index;
-    if (caster < 0 || caster >= runtime->party_state.ChampionCount) {
-        expect_true(0, "CSB FUSE requires native champion"); return;
-    }
-    old_dir = runtime->party_dir; old_ui_dir = view->world.party.direction;
-    old_champion_dir = runtime->party_state.Champions[caster].Direction;
-    for (dir = 0; dir < 4; ++dir) {
-        int x = runtime->party_x + dx[dir], y = runtime->party_y + dy[dir];
-        if (csb_v1_dungeon_get_raw_square(runtime->dungeon_handle,
-                runtime->current_level, x, y) >= 0) {
-            target_x = x; target_y = y; break;
-        }
-    }
-    if (target_x < 0) { expect_true(0, "CSB FUSE has an in-bounds target"); return; }
-    runtime->party_dir = dir; view->world.party.direction = dir;
-    before_count = runtime->explosions.count;
-    old_dungeon = view->world.dungeon; view->world.dungeon = NULL;
-    expect_true(M11_GameView_ProbeF0407FuseImmediate(view, caster) &&
-        runtime->explosions.count == before_count + 1,
-        "CSB FUSE creates native HNM without the DM1 dungeon");
-    {
-        int found = 0;
-        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
-            const struct ExplosionInstance_Compat *e = &runtime->explosions.entries[i];
-            if (e->reserved0 && e->explosionType == C003_EXPLOSION_HARM_NON_MATERIAL &&
-                e->attack == 255 && e->mapIndex == runtime->current_level &&
-                e->mapX == target_x && e->mapY == target_y && e->centered) ++found;
-        }
-        expect_true(found > 0, "CSB FUSE publishes the original centered HNM target");
-    }
-    view->world.dungeon = old_dungeon;
-    runtime->party_dir = old_dir; view->world.party.direction = old_ui_dir;
-    runtime->party_state.Champions[caster].Direction = old_champion_dir;
 }
 
 /* Controlled source scenario: the authenticated A31M map has original C04
@@ -4774,6 +4716,14 @@ static void expect_atari_first_mirror_from_fresh_start(
     }
 }
 
+static int m11_handoff_is_amiga(const CSB_V1_BootProfile *profile)
+{
+    return profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+           profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+           profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+           profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
+}
+
 static void expect_native_live_mirror_and_command_handoff(
     M11_GameViewState *view, const char *label)
 {
@@ -4832,6 +4782,10 @@ static void expect_native_live_mirror_and_command_handoff(
                     profile->runtime.party_state.ChampionCount == 1 &&
                     profile->runtime.party_state.Champions[0].Name[0] != '\0',
                 "native handoff transfers the selected C127 champion to GAMEBLOCK");
+    /* REVIVE.C F0280:281, MEDIA467: not on Atari ST. */
+    expect_true(!m11_handoff_is_amiga(profile) ||
+                    (profile->runtime.magic_caster_index == 0 && view->spellPanelOpen),
+                "Amiga F0280 shows the first candidate's spell area");
     if (!view->candidateMirrorPanelActive ||
         view->candidateMirrorPartyIndex != 0 ||
         view->world.party.championCount != 1 ||
@@ -4908,6 +4862,9 @@ static void expect_native_live_mirror_and_command_handoff(
                     profile->runtime.candidate_champion_ordinal == 0 &&
                     view->dm1InventoryChampionOrdinal == 0,
                 "C162 removes only the staged native candidate");
+    expect_true(!m11_handoff_is_amiga(profile) ||
+                    (profile->runtime.magic_caster_index == -1 && !view->spellPanelOpen),
+                "Amiga F0282 takes the spell area away with the first candidate");
     expect_true(M11_GameView_SelectFrontMirrorCandidate(view) == 1 &&
                     view->candidateMirrorPanelActive &&
                     view->candidateMirrorOrdinal == mirror_ordinal &&
@@ -5086,10 +5043,12 @@ static void expect_native_live_mirror_and_command_handoff(
          * CASTER.C F0399/F0400.  The latter two mutate GAMEBLOCK's raw
          * Incantation/SymbolStep fields, which is the durable native proof
          * independent of the platform cursor raster. */
+        /* F0280 chose the caster when the mirror opened, so F0394 finds
+         * the same champion again and the click changes nothing. */
         expect_true(M11_GameView_HandlePointerButton(
                         view, 234, 43, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
-                        M11_GAME_INPUT_REDRAW && view->spellPanelOpen,
-                    "Amiga C100 opens the native spell command surface");
+                        M11_GAME_INPUT_IGNORED && view->spellPanelOpen,
+                    "Amiga C100 keeps the caster F0280 chose");
         expect_true(M11_GameView_HandlePointerButton(
                         view, 235, 51, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                         M11_GAME_INPUT_REDRAW &&
@@ -6742,6 +6701,42 @@ static int atari_mini_square_chain_empty(const CSB_V1_DungeonData *dungeon,
            first == (int)CSB_THING_PARTY;
 }
 
+extern void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *);
+
+/* PROJEXPL.C F0225 puts an explosion into the wall ahead. Returns how many
+ * random numbers F0115 took for it: two flips when it is drawn. */
+static int atari_wall_explosion_draws(M11_GameViewState *view, int map_x, int map_y)
+{
+    CSB_V1_RuntimeProfile *runtime =
+        &((CSB_V1_BootProfile *)view->csbBootProfile)->runtime;
+    struct ExplosionInstance_Compat *entry = &runtime->explosions.entries[0];
+    const struct ExplosionInstance_Compat saved = *entry;
+    const uint32_t seed = runtime->csbwin_random_seed;
+    int draws[2] = {0, 0};
+    for (int with = 0; with < 2; ++with) {
+        uint32_t value = seed;
+        memset(entry, 0, sizeof(*entry));
+        if (with) {
+            entry->reserved0 = 1;
+            entry->explosionType = 3; /* C003 harm non material */
+            entry->attack = 255;
+            entry->centered = 1;
+            entry->mapIndex = runtime->current_level;
+            entry->mapX = map_x;
+            entry->mapY = map_y;
+        }
+        runtime->csbwin_random_seed = seed;
+        M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+        while (draws[with] < 64 && value != runtime->csbwin_random_seed) {
+            value = value * UINT32_C(0xbb40e62d) + UINT32_C(11);
+            ++draws[with];
+        }
+    }
+    *entry = saved;
+    runtime->csbwin_random_seed = seed;
+    return draws[1] - draws[0];
+}
+
 /* ReDMCSB DUNGEON.C F0171/F0172: original Utility MINI map 0 has a random
  * wall at (13,18) with a front C03. Change only this loaded in-memory fixture
  * to expose F0171's random path, then verify ordinal zero erases it again. */
@@ -6750,6 +6745,7 @@ static void expect_atari_mini_random_wall_ornament(
     CSB_V1_BootProfile *profile)
 {
     enum { MAP = 0, WALL_X = 13, WALL_Y = 18, PARTY_Y = 19 };
+    int fuse_alcove = -1, fuse_plain = -1;
     unsigned char frame_with_random[320 * 200];
     unsigned char frame_without_random[320 * 200];
     unsigned char frame_sensor_zero[320 * 200];
@@ -6915,6 +6911,7 @@ static void expect_atari_mini_random_wall_ornament(
             WALL_X * dungeon->level_heights[MAP] + WALL_Y] = (uint8_t)set_raw;
         memset(frame_with_random, 0, sizeof(frame_with_random));
         M11_GameView_Draw(view, frame_with_random, 320, 200);
+        fuse_alcove = atari_wall_explosion_draws(view, WALL_X, WALL_Y);
         coordinate_set = csb_atari_st_g0194[selected_ornament];
         coordinate = csb_atari_st_g0205[coordinate_set][12];
         width = (unsigned)coordinate[1] - coordinate[0] + 1u;
@@ -6963,6 +6960,7 @@ static void expect_atari_mini_random_wall_ornament(
             (uint8_t)(set_raw & (uint8_t)~0x02u);
         memset(frame_without_random, 0, sizeof(frame_without_random));
         M11_GameView_Draw(view, frame_without_random, 320, 200);
+        fuse_plain = atari_wall_explosion_draws(view, WALL_X, WALL_Y);
         dungeon->raw_data[dungeon->level_offsets[MAP] +
             WALL_X * dungeon->level_heights[MAP] + WALL_Y] = (uint8_t)set_raw;
     }
@@ -6995,6 +6993,8 @@ static void expect_atari_mini_random_wall_ornament(
                     memcmp(frame_sensor_zero, frame_without_random,
                            sizeof(frame_sensor_zero)) == 0,
                 "Atari original MINI F0172 ordinal zero clears the random alcove");
+    expect_true(seed_found && fuse_alcove == 2 && fuse_plain == 0,
+                "Atari F0115 draws the fuse explosion in an alcove, not on a plain wall");
 }
 
 extern void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *);
@@ -11255,8 +11255,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_amiga_native_player_melee_damage(&view, "A31M");
     expect_amiga_native_torch(&view, "A31M");
     expect_amiga_native_spell_families(&view, "A31M");
-    expect_amiga_native_fuse_no_chaos(&view);
-    expect_amiga_native_f0446_sequence(&view);
+    expect_amiga_has_no_f0446(&view);
     expect_amiga_native_heal_skill(&view);
     expect_amiga_spell_inventory_transition(&view);
     expect_amiga_inventory_pointer_transactions(&view);
@@ -11580,7 +11579,6 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
     expect_amiga_native_action_icons(&view);
     expect_amiga_native_torch(&view, "A35M");
     expect_amiga_native_spell_families(&view, "A35M");
-    expect_amiga_native_fuse_no_chaos(&view);
     expect_amiga_native_heal_skill(&view);
     expect_amiga_spell_inventory_transition(&view);
     expect_amiga_inventory_pointer_transactions(&view);

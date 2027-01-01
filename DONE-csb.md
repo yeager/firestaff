@@ -25800,6 +25800,21 @@ Found against the running Atari ST 2.1 program:
   buttons, projectiles, explosions and the damage picture with their own F0129
   (BLTSHRNK.C, MEDIA752; the same code is in GRF1.FTL of version 3.3), not with
   the FM Towns steps. Test: `csb_fmtowns_f0115_scale`.
+- The hand boxes at the top of the FM Towns screen stand where C211 and C212 of
+  its own layout put them, one pixel up and left of before.
+- The cloud of the FUSE action shows in an alcove straight ahead on Atari ST
+  (F0115 draws explosions after the alcove objects, and takes two random
+  numbers), and no longer on a plain wall on Amiga and FM Towns. Found by the
+  random play against the original; that round is now equal.
+- INVOKE, FLUXCAGE and FUSE do nothing on Amiga but cost the time and stamina:
+  the jump table of F0407 in the 3.3 program (KAOS.FTL) ends at THROW and sends
+  27 and 35 to the common tail. Test: `csb_v1_f0407_native_action_owner`.
+- On Amiga the spell area shows as soon as the first mirror opens, and goes away
+  if the champion is turned down (F0280, F0282; read in KAOS.FTL 3.3). On Amiga
+  and FM Towns the runes work at once after the first champion is accepted.
+- On Amiga a champion taken from a mirror has at least 30 in every statistic and
+  30 as lowest luck (F0280, read in KAOS.FTL 3.3). The others keep the values of
+  the mirror and 10.
 
 All of this is scripted play. Nobody has played these editions by hand.
 

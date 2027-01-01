@@ -5463,6 +5463,23 @@ static void test_runtime_mirror_accepts_empty_source_title(void)
               "F0280 consumes two live RNG draws for candidate food and water");
     }
     csb_v1_runtime_cleanup(&runtime);
+    mirror.mirrorSkillsText[0] = 'A'; /* Luck 10 */
+    mirror.mirrorSkillsText[1] = 'K';
+    for (int edition = 0; edition < 2; ++edition) {
+        const CSB_V1_Champion *necro = &runtime.party_state.Champions[0];
+        int low = 0, luck_min;
+        csb_v1_runtime_init(&runtime, NULL);
+        runtime.variant_id = edition ? CSB_V1_VARIANT_AMIGA31_MULTI
+                                     : CSB_V1_VARIANT_ST21_EN;
+        CHECK(csb_v1_runtime_append_mirror_candidate_source_compat(
+                  &runtime, &mirror) == 0, "F0280 appends in both editions");
+        for (int i = 0; i < CSB_V1_STAT_COUNT; ++i)
+            low += necro->Statistics[i][CSB_V1_STAT_MAX] < 30;
+        luck_min = necro->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN];
+        CHECK(edition ? low == 0 && luck_min == 30 : low > 0 && luck_min == 10,
+              "F0280 on Amiga starts every statistic at 30 or more");
+        csb_v1_runtime_cleanup(&runtime);
+    }
 }
 
 /* F0280 starts at the party direction and F0285 searches living

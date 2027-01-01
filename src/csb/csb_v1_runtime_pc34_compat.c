@@ -36130,17 +36130,23 @@ int csb_v1_runtime_append_mirror_candidate_source_compat(
             source_record->mirrorStatsText, CHAMPION_MIRROR_FIELD_LENGTH,
             8, 4, &value)) return -1;
     champion->CurrentMana = champion->MaximumMana = (int16_t)value;
+    /* REVIVE.C F0280 on Amiga 3.x (read in KAOS.FTL 3.3): no statistic starts
+     * below 30, and Luck keeps the common minimum 30 instead of 10. */
+    const int amiga = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+                      profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+                      csb_v1_runtime_is_amiga_multi_pc34(profile);
     for (source_stat = 0; source_stat < CSB_V1_STAT_COUNT; ++source_stat) {
         if (!csb_v1_runtime_decode_mirror_value_pc34(
                 source_record->mirrorSkillsText,
                 CHAMPION_MIRROR_FIELD_LENGTH, source_stat * 2, 2,
                 &value)) return -1;
+        if (amiga && value < 30u) value = 30u;
         champion->Statistics[source_stat_to_csb_stat[source_stat]]
             [CSB_V1_STAT_CUR] = (uint16_t)value;
         champion->Statistics[source_stat_to_csb_stat[source_stat]]
             [CSB_V1_STAT_MAX] = (uint16_t)value;
     }
-    champion->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN] = 10u;
+    if (!amiga) champion->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_MIN] = 10u;
     champion->SkillExperienceValid = 1u;
     for (skill = 4; skill < CSB_V1_FULL_SKILL_COUNT; ++skill) {
         if (!csb_v1_runtime_decode_mirror_value_pc34(

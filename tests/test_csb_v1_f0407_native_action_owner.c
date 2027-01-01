@@ -158,7 +158,9 @@ static void check_charges_and_mana(void)
 {
     static const int spells[] = {20, 21, 23, 27};
     for (unsigned i = 0; i < sizeof(spells) / sizeof(spells[0]); ++i) {
-        setup(CSB_V1_VARIANT_AMIGA35_EN, THING_TYPE_WEAPON, 5u << 10, GHOST,
+        setup(spells[i] == 27 /* not on Amiga */ ?
+                  CSB_V1_VARIANT_ST21_EN : CSB_V1_VARIANT_AMIGA35_EN,
+              THING_TYPE_WEAPON, 5u << 10, GHOST,
               500u << 13);
         check(M11_GameView_TriggerNonMeleeActionByIndex(view, 0, spells[i]) == 1,
               "projectile item action is performed");
@@ -304,7 +306,7 @@ static void check_invoke(void)
     for (int n = 0; n < 60; ++n) {
         uint32_t seed = (uint32_t)n * 7919u + 1u, m11;
         unsigned roll;
-        setup(CSB_V1_VARIANT_AMIGA35_EN, THING_TYPE_WEAPON, 5u << 10, GHOST,
+        setup(CSB_V1_VARIANT_ST21_EN, THING_TYPE_WEAPON, 5u << 10, GHOST,
               500u << 13);
         raw[MAP + 3 * 7 + 2] = 0x20;
         boot->runtime.csbwin_random_seed = seed;
@@ -323,6 +325,27 @@ static void check_invoke(void)
         teardown();
     }
     check(seen == 63u, "INVOKE reaches all six rolls");
+}
+
+/* The Amiga program has no case for these in F0407: the common tail only. */
+static void check_amiga_has_no_firestaff_actions(void)
+{
+    static const int actions[] = {27, 35, 43}; /* INVOKE, FLUXCAGE, FUSE */
+    for (unsigned i = 0; i < 3u; ++i) {
+        uint32_t seed = 7919u;
+        setup(CSB_V1_VARIANT_AMIGA31_MULTI, THING_TYPE_WEAPON, 5u << 10, GHOST,
+              500u << 13);
+        raw[MAP + 3 * 7 + 2] = 0x20;
+        boot->runtime.csbwin_random_seed = seed;
+        (void)source_random(&seed); /* F0407 stamina, M005_RANDOM(2) */
+        (void)M11_GameView_TriggerNonMeleeActionByIndex(view, 0, actions[i]);
+        check(boot->runtime.projectiles.count == 0 &&
+              boot->runtime.explosions.count == 0,
+              "Amiga performs no INVOKE, FLUXCAGE or FUSE");
+        check(boot->runtime.csbwin_random_seed == seed,
+              "Amiga only draws the stamina number for them");
+        teardown();
+    }
 }
 
 static void check_closed_door(void)
@@ -438,6 +461,7 @@ int main(void)
 {
     check_party_death();
     check_invoke();
+    check_amiga_has_no_firestaff_actions();
     check_closed_door();
     check_endgame();
     check_freeze_life();

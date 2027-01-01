@@ -5716,6 +5716,31 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
          * for a front alcove. F0115:4809,5948,6095 uses G2029[D1C]=6
          * and the opposite-facing cell for rebirth. */
         int f31_center_rebirth = 0;
+        /* A wall reaches F0115 only behind its front alcove. The fuse action
+         * (PROJEXPL.C F0225) puts an explosion into the wall ahead. */
+        if (csb_v1_viewport_media720(cfg->runtime_profile) &&
+            explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1 &&
+            cfg->runtime_profile->dungeon_handle && cfg->wall_aspect_callback) {
+            int raw = csb_v1_dungeon_get_raw_square(
+                cfg->runtime_profile->dungeon_handle,
+                cfg->runtime_profile->current_level,
+                explosion->mapX, explosion->mapY);
+            if (raw >= 0 && (raw >> 5) == 0) {
+                int lines = 0;
+                int wall;
+                if (placement.forward < 1 || placement.forward > 3 ||
+                    placement.side < -1 || placement.side > 1 ||
+                    (placement.forward == 1 && placement.side != 0)) continue;
+                wall = placement.forward == 1 ? CSB_V1_VIEW_WALL_D1C_FRONT
+                    : (placement.forward == 2 ? CSB_V1_VIEW_WALL_D2C_FRONT
+                                              : 5 /* M578_VIEW_WALL_D3C_FRONT */) +
+                      placement.side;
+                if (!dm1_v1_wall_ornament_is_alcove_local_ordinal_pc34(
+                        cfg->wall_aspect_callback(cfg->wall_aspect_user_data,
+                            explosion->mapX, explosion->mapY, wall, &lines)))
+                    continue;
+            }
+        }
         if (csb_v1_viewport_media720(cfg->runtime_profile) &&
             (placement.forward >= 1 && placement.forward <= 3) && placement.side == 0 &&
             (explosion->explosionType == C100_EXPLOSION_REBIRTH_STEP1 ||
