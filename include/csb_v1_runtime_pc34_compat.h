@@ -902,6 +902,7 @@ typedef struct {
     int csb_f0193_panel_refresh_ordinal; /* selected F0300 owner, consumed by M11 */
     int csbwin_inventory_time_effect_panel; /* CSB_V1_INVENTORY_PANEL_* */
     uint8_t f0165_last_discarded_group_map; /* F0165 C04 search cursor */
+    uint32_t native_level_load_time; /* no C22 event before this */
     uint16_t g0380_group_thing; /* the last F0209 group on the party's map */
     uint16_t f0267_returning_group; /* group a teleporter sends back, + 1 */
     uint32_t f0267_returning_time; /* game time of that move */
@@ -3059,6 +3060,10 @@ int csb_v1_runtime_group_record_creature_cell(
     const uint8_t *record,
     int size,
     int creature_index);
+
+/* F0003's C22 event on Atari ST and Amiga: call before F0195. */
+void csb_v1_runtime_native_level_load_event(
+    CSB_V1_RuntimeProfile *profile, int game_loaded);
 
 /* ReDMCSB GROUP.C F0195: materialize C04 groups on the current map in the
  * runtime active-group table. Returns the number newly activated, or -1 when

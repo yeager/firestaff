@@ -79,6 +79,115 @@ static void test_open_square_resident_objects(void)
           "F0249 moves both linked C10 records in source order");
 }
 
+/* F0003 puts a C22 event in the timeline before the groups of a new level, at
+ * most once in 500 ticks, and only on Atari ST and Amiga. */
+static void test_level_load_event(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    int n;
+
+    memset(&profile, 0, sizeof(profile));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.current_level = 4;
+    profile.game_time = 19u;
+    n = profile.timeline_queue.eventCount;
+    csb_v1_runtime_native_level_load_event(&profile, 1);
+    CHECK(profile.timeline_queue.eventCount == n + 1 &&
+              profile.timeline_queue.events[0].type == DM1_EVENT_CPSE &&
+              profile.timeline_queue.events[0].map_time ==
+                  DM1_MAP_TIME_MAKE(4, 22u),
+          "a loaded game gets C22 three ticks later");
+    profile.game_time = 520u;
+    csb_v1_runtime_native_level_load_event(&profile, 0);
+    CHECK(profile.timeline_queue.eventCount == n + 1,
+          "500 ticks after the last one there is no new C22");
+    profile.game_time = 521u;
+    csb_v1_runtime_native_level_load_event(&profile, 0);
+    CHECK(profile.timeline_queue.eventCount == n + 2,
+          "after more than 500 ticks there is");
+    profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    profile.game_time = 5000u;
+    csb_v1_runtime_native_level_load_event(&profile, 0);
+    CHECK(profile.timeline_queue.eventCount == n + 2,
+          "FM Towns has no C22");
+}
+
+/* A teleporter opens under a group and sends it to the party's map. F0267
+ * calls F0183 there, and F0179(false) gives the group its first pose with
+ * five draws of a single creature of type 2 (Atari ST 2.1, returns to
+ * 0x17c6e), before F0180 queues its C37. */
+static void test_open_square_group_reaches_party_map(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct DM1_Event_V1 event;
+    unsigned char raw[176];
+    unsigned short group = (unsigned short)(THING_TYPE_GROUP << 10);
+    uint32_t seed;
+    int i, active = -1, draws = 0;
+
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = (int)sizeof(raw);
+    dungeon.level_count = 2;
+    dungeon.level_widths[0] = 1;
+    dungeon.level_heights[0] = 1;
+    dungeon.level_widths[1] = 9;
+    dungeon.level_heights[1] = 1;
+    dungeon.level_offsets[1] = 1;
+    dungeon.map_creature_type_count[1] = 1;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 100;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[THING_TYPE_TELEPORTER] = 110;
+    dungeon.thing_type_counts[THING_TYPE_TELEPORTER] = 1;
+    dungeon.thing_data_bases[THING_TYPE_GROUP] = 120;
+    dungeon.thing_type_counts[THING_TYPE_GROUP] = 1;
+    raw[0] = 0xb0u;              /* Closed C05 with the group on it. */
+    raw[1] = 0x30u;              /* Its target on map 1. */
+    for (i = 2; i < 10; ++i) raw[i] = 0x20u;
+    raw[10] = 2u;                /* Map 1 admits creature type 2. */
+    for (i = 0; i < 10; ++i) put_le16(raw, 76 + 2 * i, i ? i > 1 ? 2 : 1 : 0);
+    put_le16(raw, 100, (unsigned short)(THING_TYPE_TELEPORTER << 10));
+    put_le16(raw, 102, THING_ENDOFLIST);
+    put_le16(raw, 110, group);
+    put_le16(raw, 112, 0x6000u); /* Everything, target (0, 0). */
+    put_le16(raw, 114, 0x0100u); /* Map 1. */
+    put_le16(raw, 120, THING_ENDOFLIST);
+    put_le16(raw, 122, THING_ENDOFLIST);
+    raw[124] = 2u;
+    raw[125] = 0xffu;
+    put_le16(raw, 126, 100u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 1;
+    profile.party_x = 8;
+    profile.champion_count = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = seed = 1u;
+    memset(&event, 0, sizeof(event));
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    event.type = DM1_EVENT_TELEPORTER;
+    event.c_effect = DM1_EFFECT_SET;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              read_le16(raw + 102) == group,
+          "the opened C05 sends its group to the party's map");
+    while (seed != profile.csbwin_random_seed && draws < 100) {
+        seed = seed * 0xbb40e62du + 11u;
+        ++draws;
+    }
+    CHECK(draws == 5, "F0183 draws the first pose, and nothing else is drawn");
+    for (i = 0; i < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP; ++i)
+        if (profile.active_group_state[i].valid &&
+            profile.active_group_state[i].group_thing == group) active = i;
+    CHECK(active >= 0, "the group is active on the party's map");
+    if (draws != 5) printf("  drawn: %d\n", draws);
+}
+
 /* A native C15/C25 pair follows a single open C05. A stale owner
  * fingerprint must leave the square and event unchanged. */
 static void test_open_square_explosion(int stale)
@@ -410,6 +519,8 @@ static void test_hand_c15_link_refresh(void)
 
 int main(void)
 {
+    test_level_load_event();
+    test_open_square_group_reaches_party_map();
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
     CSB_V1_F0175GroupThingReceiptPc34 group_receipt;

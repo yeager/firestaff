@@ -7972,14 +7972,14 @@ static int csb_v1_runtime_f0267_finish_group(
     if (map_index != party_map) {
         if (active) csb_v1_runtime_f0184_release_active_group(profile, group_thing);
     } else if (source_level != party_map) {
-        /* F0183 starts the aspects with F0179(false). */
-        const int existed = active != NULL;
+        /* F0183 starts the aspects with F0179(false). The group may have got
+         * its active state from the move already, without aspects. */
         struct DM1CreatureInfo_Compat info;
         csb_v1_runtime_sync_active_group_state_from_record(
             profile, group_thing, group_record, map_index, map_x, map_y, 0, 0);
         active = csb_v1_runtime_active_group_state_for_thing(
             profile, group_thing);
-        if (!existed && active && csb_v1_runtime_creature_info(
+        if (active && csb_v1_runtime_creature_info(
                 profile, group_record[4], &info)) {
             memset(active->aspect, 0, sizeof(active->aspect));
             (void)csb_v1_runtime_update_creature_aspect_source(
@@ -16020,12 +16020,37 @@ int csb_v1_runtime_f0195_group_add_all_active_groups(
     return added;
 }
 
+/* The Atari ST and Amiga programs add a C22 event whenever they load a level,
+ * unless they did so in the last 500 ticks (F0003: CSBWin CSBCode.cpp
+ * LoadPartyLevel, seen in the running ST 2.1, and KAOS.FTL 3.3 at 0x2086; the
+ * FM Towns program has no such step). Its handler, once a copy check, does nothing. It still
+ * takes a place in the timeline before F0195 fills in the groups, and events of
+ * the same time, type and priority run in the order of their places. */
+void csb_v1_runtime_native_level_load_event(
+    CSB_V1_RuntimeProfile *profile, int game_loaded)
+{
+    struct DM1_Event_V1 event;
+
+    if (!profile || !csb_v1_runtime_native_words_are_big_endian(
+                        profile->variant_id)) return;
+    /* The time of the last one belongs to the program, not to the save. */
+    if (!game_loaded && profile->game_time < profile->native_level_load_time)
+        return;
+    profile->native_level_load_time = profile->game_time + 502u;
+    memset(&event, 0, sizeof(event));
+    event.map_time = DM1_MAP_TIME_MAKE(
+        profile->current_level, profile->game_time + 3u);
+    event.type = DM1_EVENT_CPSE;
+    (void)dm1v1_event_add(&profile->timeline_queue, &event);
+}
+
 int csb_v1_runtime_initialize_destination_groups(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_InputCommandRuntimeResult *result)
 {
     int initialized;
     if (!profile || !result) return -1;
+    csb_v1_runtime_native_level_load_event(profile, 0);
     initialized = csb_v1_runtime_f0195_group_add_all_active_groups(profile);
     if (initialized < 0) result->runtime_transition_failed = 1;
     return initialized;

@@ -1,3 +1,21 @@
+## The event that Atari ST and Amiga add when a level is loaded
+
+F0003 puts an empty event (C22, once a copy check) in the timeline when the
+party comes to another level, unless it did so in the last 500 ticks. It does
+nothing, but the groups of the level get the places after it, and creatures that
+act at the same moment act in the order of their places. With it, a round of
+500 moments over four levels equals the original to the end. FM Towns has no
+such event. Test: `csb_v1_f0249_open_square_group_receipt_pc34_compat`.
+
+## A teleporter that opens under a creature
+
+When a teleporter opens under a creature on another level and sends it to the
+party's level, F0267 calls F0183, which draws the creature's first pose
+(F0179). Firestaff left that out, so the five draws of chance were missing and
+everything after them went another way. Found in a random round of 500 moments
+against the original; that round is identical now. Test:
+`csb_v1_f0249_open_square_group_receipt_pc34_compat`.
+
 ## Party death in CSB Modern on every edition
 
 Looked at with the original files of Atari ST 2.1, Amiga 3.1, 3.3 and 3.5
