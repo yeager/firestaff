@@ -1,3 +1,14 @@
+## Sleep passes quickly
+
+While the party slept, CSB kept its waking pace. COMMAND.C F0380:2347 sets the
+longest wait (G0318) to 0 until CHAMPION.C F0314:1396-1399 wakes the party. The
+original Atari ST 2.1 game was timed in an emulator at four quiet places: 1.3 to
+2.3 screen blanks a tick asleep. Firestaff used 11 on Atari ST, 13 on Amiga and
+ten timer periods on FM Towns. A sleeping tick is now two blanks (40 ms) on Atari
+ST and Amiga and one timer period (16.6 ms) on FM Towns. Only the Atari ST value
+is measured; the other two follow the source (`M11_GameView_IdleTickIntervalMs`,
+tests `csb_v1_m11_startup_vblank_cadence` and `csb_fmtowns_game_clock`).
+
 ## The wide CSB Modern view sits in the HUD's opening
 
 From 16:10 up, CSB Modern scaled the dungeon by the height of the window and

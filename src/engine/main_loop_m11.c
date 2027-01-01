@@ -278,6 +278,14 @@ static M12_MenuInput m11_touch_layout_input_at(float normalizedX,
                      : M12_MENU_INPUT_NONE;
 }
 
+static int m11_csb_party_is_asleep(const M11_GameViewState *gameView)
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)gameView->csbBootProfile;
+    return gameView->resting ||
+           (profile && profile->runtime.csbwin_party_sleeping);
+}
+
 uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
                                          int speedMultiplier) {
     if (M11_GameView_GetTheronCampaignFrame(gameView, NULL, NULL, NULL))
@@ -438,13 +446,21 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
         gameView->csbBootProfile) {
         const CSB_V1_BootProfile *profile =
             (const CSB_V1_BootProfile *)gameView->csbBootProfile;
+        const int asleep = m11_csb_party_is_asleep(gameView);
         if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
             profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
             /* The loop retains the fractional part between ticks. */
             M11_CsbFmtownsGameClock clock;
             m11_csb_fmtowns_game_clock_reset(&clock, speedMultiplier);
+            m11_csb_fmtowns_game_clock_set_asleep(&clock, asleep);
             return m11_csb_fmtowns_game_clock_peek(&clock);
         }
+        /* Asleep, COMMAND.C F0380:2347 sets the wait maximum to 0 until
+         * CHAMPION.C F0314:1396-1399 wakes the party, and only the game's own
+         * work is left. The original Atari ST 2.1 game, timed in Hatari at
+         * four quiet places, then makes a tick in 1.3 to 2.3 PAL blanks. Two
+         * blanks are used; the Amiga, with the same rule and a like
+         * processor, could not be timed. */
         if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
             profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
             profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
@@ -452,7 +468,7 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
             /* GAMELOOP.C sets the wait maximum to 12. The Amiga
              * VBLANK.C:103-108 handler signals only after the count
              * exceeds 12, giving thirteen PAL blanks without input. */
-            const uint32_t sourceInterval = 13u * 20u;
+            const uint32_t sourceInterval = (asleep ? 2u : 13u) * 20u;
             return (sourceInterval * 100u + (uint32_t)speedMultiplier / 2u) /
                 (uint32_t)speedMultiplier;
         }
@@ -461,7 +477,7 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
             /* GAMELOOP.C sets the wait maximum to 10. BASE.C stops
              * waiting when the count exceeds it, on the eleventh PAL
              * VBlank. Accepted input can close the wait earlier. */
-            const uint32_t sourceInterval = 11u * 20u;
+            const uint32_t sourceInterval = (asleep ? 2u : 11u) * 20u;
             return (sourceInterval * 100u + (uint32_t)speedMultiplier / 2u) /
                 (uint32_t)speedMultiplier;
         }
@@ -22268,7 +22284,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
     uint32_t nexusViewClock = 0;
     uint32_t foodClockLastMs = (uint32_t)SDL_GetTicks();
     unsigned int observedLaunchSerial = 0;
-    M11_CsbFmtownsGameClock csbFmtownsGameClock = {0u, 0u};
+    M11_CsbFmtownsGameClock csbFmtownsGameClock = {0u, 0u, 0u};
     unsigned int csbFmtownsClockLaunchSerial = 0u;
     int csbFmtownsClockActive = 0;
     int csbFmtownsClockSpeed = 0;
@@ -22374,6 +22390,9 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                         csbFmtownsClockSpeed = speedMul;
                         csbFmtownsClockLaunchSerial = g_m11_sync_launch_serial;
                     }
+                    m11_csb_fmtowns_game_clock_set_asleep(
+                        &csbFmtownsGameClock,
+                        m11_csb_party_is_asleep(&gameView));
                     gameTickInterval = m11_csb_fmtowns_game_clock_peek(
                         &csbFmtownsGameClock);
                 }
@@ -22496,6 +22515,11 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 idleAccumulatorMs = 0;
             else
                 idleAccumulatorMs += loopDeltaMs;
+            /* A sleeping CSB tick may cost the host more than its short
+             * interval. Drop the surplus so that input stays alive. */
+            if (gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                m11_csb_party_is_asleep(&gameView) && idleAccumulatorMs > 100u)
+                idleAccumulatorMs = 100u;
             /* DM1 V1: feed elapsed time to VBlank simulation */
             if (!gameView.dm1Pc34F0446Phase)
                 DM1_V1_VBlankTiming_Update(&gameView.vblankTiming, loopDeltaMs);
@@ -23116,6 +23140,9 @@ native_end_return_to_menu:
                    !(M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
                      gameView.dialogOverlayActive && gameView.dm1SaveDiskMenuStage!=0) &&
                    idleAccumulatorMs >= (uint32_t)gameTickInterval) {
+                const int csbWasAsleep =
+                    gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                    m11_csb_party_is_asleep(&gameView);
                 M11_GameInputResult tickResult =
                     m11_current_mouse_AdvanceIdleTick(&gameView);
                 /* SKProject SKWINSPX/src/v5/startend.cpp::DM2_SHOW_MENU_SCREEN
@@ -23224,6 +23251,11 @@ native_end_return_to_menu:
                     m11_csb_fmtowns_game_clock_consume(&csbFmtownsGameClock);
                     gameTickInterval = m11_csb_fmtowns_game_clock_peek(
                         &csbFmtownsGameClock);
+                }
+                if (csbWasAsleep && !m11_csb_party_is_asleep(&gameView)) {
+                    /* Woken: the next tick waits at the waking pace. */
+                    idleAccumulatorMs = 0;
+                    break;
                 }
                 if (gameView.sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
                     nexus_v1_frame_clock_consume(&nexusFrameClock);

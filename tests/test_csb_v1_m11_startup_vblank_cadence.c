@@ -357,6 +357,21 @@ int main(void) {
         profile.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 166u,
                         "Japanese FM Towns gameplay uses the same Timer A");
+        /* COMMAND.C:2347: no wait beyond the first callback while asleep. */
+        profile.runtime.csbwin_party_sleeping = 1;
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 17u,
+                        "FM Towns sleeps one tick a Timer-A period");
+        profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 40u,
+                        "Atari ST sleeps one tick in two PAL blanks");
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 200), 20u,
+                        "sleep follows speed settings");
+        profile.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 40u,
+                        "Amiga sleeps one tick in two PAL blanks");
+        profile.runtime.csbwin_party_sleeping = 0;
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 260u,
+                        "Amiga awake waits thirteen PAL blanks");
         profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
         view.csbState.startup_title_active = 1;
         view.csbState.startup_entrance_active = 0;
