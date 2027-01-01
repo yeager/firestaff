@@ -216,7 +216,12 @@ int F0733b_COMBAT_GetChampionWoundDefenseRng_Compat(
     }
     randomVitality = F0732_COMBAT_RngRandom_Compat(rng, vitalityModulus);
     rngCalls++;
-    if (useSharpDefense) {
+    if (champ->theronRules) {
+        /* Theron's Quest (0x548B-0x5494) draws the number and then loads the
+         * edge flag over it: no vitality bonus, and half of the flag, 64,
+         * against a sharp blow. */
+        randomVitality = useSharpDefense ? 64 : 0;
+    } else if (useSharpDefense) {
         randomVitality >>= 1;
     }
 
@@ -320,6 +325,16 @@ int F0734_COMBAT_GetStatisticAdjustedAttack_Compat(
  *   1 = champion is lucky
  *   0 = champion is not lucky
  * The luck statistic is updated in-place on the snapshot. */
+/* Theron's Quest (0x0630) reduces one random byte to the range instead of
+ * scaling a wide number, which favours the low results. */
+static int combat_luck_random(
+    const struct CombatantChampionSnapshot_Compat* champ,
+    struct RngState_Compat* rng, int range)
+{
+    return champ->theronRules ? F0732_COMBAT_RngRandom_Compat(rng, 256) % range :
+        F0732_COMBAT_RngRandom_Compat(rng, range);
+}
+
 static int combat_champion_is_lucky(
     struct CombatantChampionSnapshot_Compat* champ,
     struct RngState_Compat* rng,
@@ -354,7 +369,7 @@ static int combat_champion_is_lucky(
     randShort = F0732_COMBAT_RngRandom_Compat(rng, 2);
     if (outRngCalls) *outRngCalls += 1;
     if (randShort != 0) {
-        randPct = F0732_COMBAT_RngRandom_Compat(rng, 100);
+        randPct = (unsigned int)combat_luck_random(champ, rng, 100);
         if (outRngCalls) *outRngCalls += 1;
         if (randPct > (unsigned int)percentage) {
             return 1;  /* early TRUE; luck statistic is left untouched */
@@ -371,8 +386,8 @@ static int combat_champion_is_lucky(
             if (range == 0u) {
                 isLucky = 0;
             } else {
-                unsigned int r = F0732_COMBAT_RngRandom_Compat(
-                    rng, (int)range);
+                unsigned int r = (unsigned int)combat_luck_random(
+                    champ, rng, (int)range);
                 if (outRngCalls) *outRngCalls += 1;
                 isLucky = (r > (unsigned int)percentage) ? 1 : 0;
             }

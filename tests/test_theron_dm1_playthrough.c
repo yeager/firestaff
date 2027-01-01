@@ -1210,7 +1210,7 @@ static int script(FILE *file) {
             continue;
         }
         if (sscanf(l, "nearly %d %d", &x, &y) == 2) { /* gives a hero experience in a skill */
-            st.world.lifecycle.champions[x].skills20[y].experience = 499;
+            st.world.lifecycle.champions[x].skills20[y].experience = 243; /* 244 is the second level */
             continue;
         }
         if (sscanf(l, "reads %199[^\n]", q) == 1) { /* among the messages */

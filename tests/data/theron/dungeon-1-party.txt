@@ -24,3 +24,7 @@ go 2 1 0
 touch
 click 130 120
 party
+# Tiran swings the morningstar; its first action is only a parry.
+pref 2 2
+# Theron kicks instead of punching.
+pref 0 2

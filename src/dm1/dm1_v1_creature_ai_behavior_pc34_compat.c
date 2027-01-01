@@ -1443,6 +1443,37 @@ int F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
     return sourceDistance;
 }
 
+/* Theron's Quest 0xF62D-0xF726. The original keeps its place in registers
+ * that other routines change, so this is not the walk of GROUP.C F0199:
+ *  - it stops as soon as its place is beside the party, which is after one
+ *    step, and never on an exact diagonal (that walk runs on until a wall);
+ *  - the first square it looks at has the slope, times 64, for a column
+ *    (column 0 when the party is straight ahead);
+ *  - the second, tried when the first is blocked, lies diagonally beside the
+ *    party, but the nose looks at row 0 of that column.
+ * The square reader gets the column in seven bits and the row in eight. */
+int F0817g_DM1_GROUP_GetTheronDistanceBetweenSquares_Compat(
+    int sourceMapX, int sourceMapY, int destinationMapX, int destinationMapY,
+    int smell, DM1GroupSquareBlockedCallback_Compat isBlocked, void* context)
+{
+    int distanceX = destinationMapX - sourceMapX;
+    int distanceY = destinationMapY - sourceMapY;
+    int sizeX = dm1_abs_int(distanceX);
+    int sizeY = dm1_abs_int(distanceY);
+    int slope;
+    int column;
+    int row;
+    if (sizeX + sizeY <= 1) return 1;
+    if (!isBlocked || sizeX == sizeY) return 0;
+    slope = sizeX < sizeY ? (distanceX * 64) / distanceY
+                          : (distanceY * 64) / distanceX;
+    column = destinationMapX + (distanceX >= 0 ? -1 : 1);
+    row = (destinationMapY + (distanceY >= 0 ? -1 : 1)) & 0xff;
+    if (isBlocked(slope & 0x7f, row, context) &&
+        isBlocked(column & 0x7f, smell ? 0 : row, context)) return 0;
+    return sizeX + sizeY;
+}
+
 int F0817a_DM1_GROUP_SetGroupDirectionsWithRng_Compat(
     struct DM1ActiveGroup_Compat* activeGroup,
     int direction,
@@ -1574,9 +1605,9 @@ int F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
                 sightRange = (sightRange - (ctx->dungeonViewPaletteIndex >> 1)) & 0xff;
             if (!sightRange) sightRange = 1;
             if (ctx->currentGroupDistanceToParty >= ((sightRange + 1) & 0xff)) return 0;
-            *outDistance = F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
+            *outDistance = F0817g_DM1_GROUP_GetTheronDistanceBetweenSquares_Compat(
                 ctx->currentGroupMapX, ctx->currentGroupMapY, ctx->partyMapX,
-                ctx->partyMapY, ctx->isViewSquareBlocked, ctx->viewBlockerContext);
+                ctx->partyMapY, 0, ctx->isViewSquareBlocked, ctx->viewBlockerContext);
             return *outDistance > 0;
         }
         if (ctx->partyInvisibilityEventCount &&
@@ -1739,9 +1770,13 @@ int F0819c_DM1_GROUP_BuildSmelledPartyDirectionPlanWithRoute_Compat(
         ctx->currentMapIndex != ctx->partyMapIndex) {
         return 0;
     }
-    smellRouteDistance = F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
-        ctx->currentGroupMapX, ctx->currentGroupMapY, ctx->partyMapX,
-        ctx->partyMapY, ctx->isSmellSquareBlocked, ctx->smellBlockerContext);
+    smellRouteDistance = ctx->theronRules
+        ? F0817g_DM1_GROUP_GetTheronDistanceBetweenSquares_Compat(
+              ctx->currentGroupMapX, ctx->currentGroupMapY, ctx->partyMapX,
+              ctx->partyMapY, 1, ctx->isSmellSquareBlocked, ctx->smellBlockerContext)
+        : F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
+              ctx->currentGroupMapX, ctx->currentGroupMapY, ctx->partyMapX,
+              ctx->partyMapY, ctx->isSmellSquareBlocked, ctx->smellBlockerContext);
     return F0819b_DM1_GROUP_BuildSmelledPartyDirectionPlan_Compat(
         ctx, smellRouteDistance, scent, rng, out);
 }

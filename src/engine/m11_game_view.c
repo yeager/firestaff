@@ -53670,6 +53670,8 @@ static int m11_dm1_mirror_edition_policy(const M11_GameViewState* state)
     /* GS retains its existing native candidate and equipment owner.
      * No policy is inferred from architecture or sibling graphics format. */
     if (!state || !m11_is_dm1_source_kind(state->sourceKind)) return M11_DM1_MIRROR_UNBOUND;
+    /* Theron's Quest 0x95E0-0x9610: raw values, and 10 as the least luck. */
+    if (state->theronCampaign) return M11_DM1_MIRROR_RAW_STATS;
     for (size_t i = 0; i < sizeof(editions) / sizeof(editions[0]); ++i)
         if (strcmp(state->bootAssetMd5, editions[i].md5) == 0) return editions[i].profile;
     return M11_DM1_MIRROR_UNBOUND;
@@ -54444,7 +54446,8 @@ static int m11_dm1_source_stage_mirror_candidate(
     }
     for (int i = 0; i < DM1_BASE_SKILL_COUNT; ++i) {
         candidate->skillExperience[i] = skillState.skills[i].experience;
-        candidate->skillLevels[i] = dm1_skill_get_level(&skillState, i, 1);
+        candidate->skillLevels[i] = dm1_skill_get_level_policy(
+            &skillState, i, 1, NULL, state->world.skillAccumulatorPolicy);
     }
 
     /* REVIVE.C F0280:234-245 MEDIA722 clamps I34/A36 stats to 30;

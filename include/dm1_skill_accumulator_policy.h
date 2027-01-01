@@ -7,13 +7,15 @@
  * Policy describes source arithmetic, not a rendering/preservation option. */
 enum DM1SkillAccumulatorPolicy {
     DM1_SKILL_ACCUMULATOR_SIGNED_EARLY = 0,
-    DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE = 1
+    DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE = 1,
+    /* Theron's Quest, file offsets 0x4E97-0x4F8D: unsigned. */
+    DM1_SKILL_ACCUMULATOR_THERON = 2
 };
 
 static inline uint32_t dm1_skill_temporary_bits(uint16_t word,
     enum DM1SkillAccumulatorPolicy policy)
 {
-    if (policy == DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE || word < 0x8000u)
+    if (policy != DM1_SKILL_ACCUMULATOR_SIGNED_EARLY || word < 0x8000u)
         return word;
     return UINT32_C(0xffff0000) | word;
 }
@@ -36,7 +38,9 @@ static inline int dm1_skill_accumulator_level(uint32_t experience,
     }
     if (policy == DM1_SKILL_ACCUMULATOR_SIGNED_EARLY &&
         (sum & UINT32_C(0x80000000))) return 1;
-    while (sum >= 500u) { sum >>= 1; ++level; }
+    /* Theron's Quest (0x4F0D-0x4F28) compares 500 byte by byte and takes any
+     * high byte above zero as enough, so the step is 244. */
+    while (sum >= (policy == DM1_SKILL_ACCUMULATOR_THERON ? 244u : 500u)) { sum >>= 1; ++level; }
     return level;
 }
 

@@ -567,6 +567,8 @@ static void m11_theron_campaign_import(M11_GameViewState* state,
     for (i = 0; i < LIFECYCLE_STAT_COUNT; ++i) {
         life->statistics[i][LIFECYCLE_STAT_CURRENT] = slot[7 + i];
         life->statistics[i][LIFECYCLE_STAT_MAXIMUM] = slot[7 + i];
+        life->statistics[i][LIFECYCLE_STAT_MINIMUM] =
+            i == LIFECYCLE_STAT_LUCK ? 10 : 30;
         if (i > LIFECYCLE_STAT_LUCK)
             champion->attributes[i - 1] = champion->attributeMaximums[i - 1] =
                 slot[7 + i];
@@ -585,7 +587,8 @@ static void m11_theron_campaign_import(M11_GameViewState* state,
     }
     for (i = 0; i < DM1_BASE_SKILL_COUNT; ++i) {
         champion->skillExperience[i] = skills.skills[i].experience;
-        champion->skillLevels[i] = dm1_skill_get_level(&skills, i, 1);
+        champion->skillLevels[i] = dm1_skill_get_level_policy(
+            &skills, i, 1, NULL, DM1_SKILL_ACCUMULATOR_THERON);
     }
 }
 
@@ -703,6 +706,7 @@ static int m11_theron_campaign_bind_rules(M11_GameViewState* state)
     const M11_TheronCampaign* c = m11_theron_campaign(state);
     if (!c) return 0;
     DM1_BindMeleeEdition_Compat(&state->world, DM1_MELEE_EDITION_THERON);
+    state->world.skillAccumulatorPolicy = DM1_SKILL_ACCUMULATOR_THERON;
     if (!c->screenReady) return 1;
     memcpy(state->world.editionCreatureRanges, c->screen.creatureRanges,
            sizeof(state->world.editionCreatureRanges));

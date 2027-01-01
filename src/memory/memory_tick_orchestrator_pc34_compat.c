@@ -84,7 +84,10 @@ int F0884_WORLD_AwardSkillExperience_Compat(
             life->statistics[attribute + 1][LIFECYCLE_STAT_MAXIMUM] =
                 (uint8_t)(party->attributeMaximums[attribute]
                     ? party->attributeMaximums[attribute] : party->attributes[attribute]);
-        (void)F0850_LIFECYCLE_ApplyLevelUpWithAntimagic_Compat(
+        if (world->skillAccumulatorPolicy == DM1_SKILL_ACCUMULATOR_THERON)
+            (void)F0850T_LIFECYCLE_ApplyTheronLevelUp_Compat(
+                life, base, after, &world->masterRng, marker);
+        else (void)F0850_LIFECYCLE_ApplyLevelUpWithAntimagic_Compat(
             life, base, after, modulus, &world->masterRng, marker);
         /* CHAMPION.C F0304:981 marks the visible base-skill row after a
          * late-edition level-up; PANEL.C F0353 clears it on eye release. */
@@ -675,6 +678,17 @@ struct OrchF0179SoundList_Compat {
     int count;
     int soundIndices[8];
 };
+
+/* ReDMCSB GROUP.C F0179:187-308 updates every creature for index -1. The
+ * loop in Theron's Quest (0xebbf-0xecc8) steps down the wrong counter
+ * (0xecc1 `dec $27b7` for `dec <$0b`) and so updates the last creature only:
+ * a companion's raised arm stays up when a neighbour changes places. */
+static int orch_f0179_whole_group_index_compat(
+    const struct GameWorld_Compat* world, const struct DungeonGroup_Compat* group)
+{
+    return world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON ?
+        (int)group->count : -1;
+}
 
 static void orch_record_f0179_sounds_compat(
     struct OrchF0179SoundList_Compat* list,
@@ -5575,12 +5589,64 @@ static int orch_f0198_square_blocks_smell_compat(
              world->dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS));
 }
 
+/* Theron's Quest 0xF5D5 (sight) and 0xF610 (smell). The column may lie
+ * outside the map: the table of columns goes on with the later maps, and
+ * after them come the squares of the first map, read as addresses. Those
+ * addresses mostly name memory that Firestaff does not have; they get the
+ * answer that the original gives most often for their kind. An open false
+ * wall stops both, a closed one does not: the original tests it that way. */
+static int orch_theron_square_blocks_compat(
+    const struct GameWorld_Compat* world, int mapIndex, int column, int row,
+    int smell)
+{
+    const struct DungeonDatState_Compat* dungeon = world ? world->dungeon : NULL;
+    int mapCount;
+    int map = mapIndex;
+    int offset;
+    int square;
+    int type;
+    if (!dungeon || !dungeon->tiles || !dungeon->maps || mapIndex < 0) return 1;
+    mapCount = (int)dungeon->header.mapCount;
+    while (map < mapCount && column >= (int)dungeon->maps[map].width)
+        column -= (int)dungeon->maps[map++].width;
+    if (map < mapCount) {
+        offset = column * (int)dungeon->maps[map].height + row;
+    } else {
+        int at[2] = {0, 0};
+        int i;
+        for (i = 0; i < 2; ++i) {
+            int k = 2 * column + i;
+            int m = 0;
+            while (m < mapCount && k >= dungeon->tiles[m].squareCount)
+                k -= dungeon->tiles[m++].squareCount;
+            if (m < mapCount && dungeon->tiles[m].squareData)
+                at[i] = dungeon->tiles[m].squareData[k];
+        }
+        offset = (at[1] << 8) + at[0] + row;
+        return offset < 0x1000 || (offset >= 0x2000 && offset < 0x4000);
+    }
+    while (map < mapCount && offset >= dungeon->tiles[map].squareCount)
+        offset -= dungeon->tiles[map++].squareCount;
+    if (map >= mapCount || !dungeon->tiles[map].squareData) return 1;
+    square = dungeon->tiles[map].squareData[offset];
+    type = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+    if (type == DUNGEON_ELEMENT_WALL) return 1;
+    if (type == DUNGEON_ELEMENT_FAKEWALL) return (square & 4) != 0;
+    if (smell || type != DUNGEON_ELEMENT_DOOR || !dungeon->maps[map].height) return 0;
+    return orch_f0200_closed_door_blocks_view_compat(world, map,
+        offset / (int)dungeon->maps[map].height,
+        offset % (int)dungeon->maps[map].height, (unsigned char)square);
+}
+
 static int orch_f0198_square_blocks_smell_callback_compat(
     int mapX, int mapY, void* context)
 {
     const struct GameWorld_Compat* world =
         (const struct GameWorld_Compat*)context;
     if (!world) return 1;
+    if (world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON)
+        return orch_theron_square_blocks_compat(
+            world, world->party.mapIndex, mapX, mapY, 1);
     return orch_f0198_square_blocks_smell_compat(
         world, world->party.mapIndex, mapX, mapY);
 }
@@ -5895,6 +5961,9 @@ static int orch_f0200_view_square_blocked_callback_compat(
     const struct OrchF0200ViewRouteContext_Compat* context =
         (const struct OrchF0200ViewRouteContext_Compat*)opaque;
     if (!context || !context->world) return 1;
+    if (context->world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON)
+        return orch_theron_square_blocks_compat(
+            context->world, context->mapIndex, mapX, mapY, 0);
     return orch_f0199_square_blocks_view_compat(
         context->world, context->mapIndex, mapX, mapY);
 }
@@ -19486,7 +19555,9 @@ static int orch_add_generated_group_active_state_compat(
         active.groupThingIndex = groupIndex;
         if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(world, group->creatureType, &info) ||
             !F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
-                &active, group, &info, -1, 0, world->gameTick, &rng, &receipt) ||
+                &active, group, &info,
+                orch_f0179_whole_group_index_compat(world, group), 0,
+                world->gameTick, &rng, &receipt) ||
             !receipt.valid) return 0;
         /* F0183 discards the returned aspect deadline; F0180 independently
          * schedules the first behavior event at game time plus one. */
@@ -22385,6 +22456,8 @@ static int orch_apply_f0207_creature_attack_compat(
         /* Preserve the existing backend-independent English admission.
          * F0304/PARRY has completed: read the actual current source bytes. */
         int sourceI34E=runtimeContext&&runtimeContext->f0230I34EProgramAdmitted==1&&
+            /* Runs on the PC timeline, but strikes by its own 0x8D22. */
+            world->dm1MeleeEdition!=DM1_MELEE_EDITION_THERON&&
             group->creatureType!=DM1_CREATURE_TYPE_GIGGLER;
         if (sourceI34E) {
             /* CHAMPION.C F0308:1123-1155/MEDIA722 reads signed char
@@ -23614,7 +23687,8 @@ set_event_37:
 
 update_aspect:
     if (!aspectTime &&
-        !orch_f0209_aspect_time_compat(run, -1, 0, &aspectTime)) return 0;
+        !orch_f0209_aspect_time_compat(run,
+            orch_f0179_whole_group_index_compat(world, run->group), 0, &aspectTime)) return 0;
 
 add_event:
     if (isReaction) nextTime += (uint32_t)ctx->eventTicks;
@@ -24021,7 +24095,8 @@ static int orch_handle_creature_reaction_event_compat(
             &world->masterRng, 4) + behavior.continuationMovementTicks - 1;
         if (behavior.nextEventDelayTicks < 1) behavior.nextEventDelayTicks = 1;
         if (!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
-                &activeGroup, group, &ctx.creatureInfo, -1, 0,
+                &activeGroup, group, &ctx.creatureInfo,
+                orch_f0179_whole_group_index_compat(world, group), 0,
                 world->gameTick, &world->masterRng, &aspect) || !aspect.valid) return 0;
         orch_record_f0179_sounds_compat(&f0179Sounds, &aspect);
         f0179UpdateTime = aspect.next_update_time + (uint32_t)ctx.eventTicks;
@@ -24064,7 +24139,8 @@ static int orch_handle_creature_reaction_event_compat(
         if (delay < 1) delay = 1;
         behavior.nextEventDelayTicks = delay + ctx.eventTicks;
         if (!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
-                &activeGroup, group, &ctx.creatureInfo, -1, 0,
+                &activeGroup, group, &ctx.creatureInfo,
+                orch_f0179_whole_group_index_compat(world, group), 0,
                 world->gameTick, &world->masterRng, &aspect) || !aspect.valid)
             return 0;
         orch_record_f0179_sounds_compat(&f0179Sounds, &aspect);
@@ -24116,7 +24192,8 @@ static int orch_handle_creature_reaction_event_compat(
             /* T0209135 updates the whole nonattacking group, including
              * C33-C36. Never reproduce the original C32 Aspect[-1] read. */
             int creatureIndex = attacking && ev->aux2 != DM1_EVENT_UPDATE_ASPECT_GROUP
-                ? ev->aux2 - DM1_EVENT_UPDATE_ASPECT_CREATURE_0 : -1;
+                ? ev->aux2 - DM1_EVENT_UPDATE_ASPECT_CREATURE_0 :
+                orch_f0179_whole_group_index_compat(world, group);
             /* A missile that kills a member during that member's own event
              * comes after F0190 has cleaned the queue, and F0209 then still
              * adds the member's next event. Animate the empty place like any
@@ -24127,6 +24204,7 @@ static int orch_handle_creature_reaction_event_compat(
             if (!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
                     &activeGroup, &withDeadMember, &ctx.creatureInfo, creatureIndex,
                     attacking && creatureIndex >= 0 &&
+                        ev->aux2 != DM1_EVENT_UPDATE_ASPECT_GROUP &&
                         (activeGroup.aspect[creatureIndex] & 0x80),
                     world->gameTick, &world->masterRng, &aspectReceipt) ||
                 !aspectReceipt.valid) return 0;

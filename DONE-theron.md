@@ -28,12 +28,11 @@ and now follows the original (`DM1_MELEE_EDITION_THERON`,
 Checked against the original: strength in 150 of 150 tries, one step of rest or
 hunger in 1,497 of 1,500 (the other three are damage that arrives one tick
 later), and the light at every magical strength and with up to three torches.
-The blow of a monster, a hero's blow, fear, and the wounds were read, not
-measured. `theron_dm1_rules` keeps a sample of the original's numbers.
+A hero's blow, fear and the wounds were read, not measured. `theron_dm1_rules` keeps a sample of the original's numbers.
 
 How monsters choose their steps (program offsets 0xE000-0xF9F8) was read line by
 line against the DM1 routine that Firestaff runs. Most of it is the same. These
-differ and now follow the original; none of them was measured:
+differ and now follow the original:
 
 - A monster that flees waits a quarter of its usual time between steps, where
   DM1 only takes a quarter off.
@@ -48,6 +47,27 @@ differ and now follow the original; none of them was measured:
   the object), with the sum kept in one byte. Lightning can therefore be weak.
 - A thrown club or stone club has no flying picture of its own and is drawn as
   it lies.
+
+Then monsters were measured. One group of a real dungeon was set beside a
+standing party, 40 times in the original and 40 times in Firestaff, and every
+step, turn and blow was written down for 120 to 200 ticks. Six kinds were
+tried (types 0, 10, 15, 19, 21 and 22, and type 10 both alone, four together and
+fleeing). Steps, the time between steps and blows, and the harm done now agree
+within the spread of the dice. That showed and fixed these:
+
+- In real play the blows of monsters used PC 3.4's rule for hitting. They follow
+  Theron's Quest now.
+- A group of several kept one clock: when one creature changes, the original
+  updates only the last of them (`orch_f0179_whole_group_index_compat`).
+- What a monster sees and smells (0xF62D). The original loses the column it was
+  looking at, so it checks a square beside the party instead of the squares
+  between them, never sees along an exact diagonal, and often overlooks a party
+  straight ahead in a corridor. Called 2,400 times on four levels: 1,953 of the
+  1,954 answers that depend on the map are the same. In the rest the original
+  reads memory outside the map, and Firestaff takes its most common answer.
+- Heroes reach a level at 244 points where DM1 wants 500, and gain other amounts
+  of health, stamina, wisdom and mana. The least luck is 10. The Sceptre of Lyf
+  does not help with healing, and sharp blows find 64 more armour.
 
 `theron_v1_m11_jp_fresh_start`, `theron_v1_m11_jp_empty_bram` and
 `theron_v1_m11_real_bram_continue` expected the pages of the retired machine and

@@ -10,3 +10,7 @@ go 1 2 3
 touch
 click 130 120
 party
+# The morningstar's first action is only a parry; this one swings it.
+pref 2 2
+# Theron kicks instead of punching.
+pref 0 2

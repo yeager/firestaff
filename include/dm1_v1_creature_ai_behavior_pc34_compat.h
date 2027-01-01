@@ -721,6 +721,11 @@ int F0817f_DM1_GROUP_GetDistanceBetweenUnblockedSquares_Compat(
     DM1GroupSquareBlockedCallback_Compat isBlocked,
     void* context);
 
+/* Theron's Quest's own walk, 0xF62D. Returns 0 when something is in the way. */
+int F0817g_DM1_GROUP_GetTheronDistanceBetweenSquares_Compat(
+    int sourceMapX, int sourceMapY, int destinationMapX, int destinationMapY,
+    int smell, DM1GroupSquareBlockedCallback_Compat isBlocked, void* context);
+
 /*
  * F0818: Get distance to visible party considering sight/LoS.
  *

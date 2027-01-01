@@ -4,6 +4,8 @@
 #include "dm1_v1_champion_needs_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
+#include "dm1_skill_accumulator_policy.h"
+#include "memory_champion_lifecycle_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include <assert.h>
@@ -88,6 +90,68 @@ static int smells(int range, int strength, uint32_t seed)
     return plan.usedStoredScent;
 }
 
+/* 0xF62D: who sees or smells whom over open and blocked squares. Calls of the
+ * original on three levels gave the same answers as this rule. */
+struct looked { int count; int blocked[2][2]; };
+
+static int look(int x, int y, void* user)
+{
+    struct looked* at = user;
+    int i = at->count++;
+    assert(i < 2);
+    at->blocked[i][0] = x;
+    at->blocked[i][1] = y;
+    return 1;
+}
+
+static void walks(void)
+{
+    struct looked at;
+#define WALK F0817g_DM1_GROUP_GetTheronDistanceBetweenSquares_Compat
+    assert(WALK(14, 14, 14, 13, 0, look, &at) == 1);
+    /* Straight ahead: column 0, then the square diagonally beside the party. */
+    memset(&at, 0, sizeof at);
+    assert(WALK(14, 14, 14, 11, 0, look, &at) == 0 && at.count == 2);
+    assert(at.blocked[0][0] == 0 && at.blocked[0][1] == 12);
+    assert(at.blocked[1][0] == 13 && at.blocked[1][1] == 12);
+    /* The nose looks at row 0 instead. */
+    memset(&at, 0, sizeof at);
+    assert(WALK(14, 14, 14, 11, 1, look, &at) == 0 && at.count == 2);
+    assert(at.blocked[1][0] == 13 && at.blocked[1][1] == 0);
+    /* A slope: one to the east, four to the north is -16, in seven bits. */
+    memset(&at, 0, sizeof at);
+    assert(WALK(5, 9, 6, 5, 0, look, &at) == 0);
+    assert(at.blocked[0][0] == 112 && at.blocked[0][1] == 6);
+    assert(at.blocked[1][0] == 5 && at.blocked[1][1] == 6);
+    /* An exact diagonal is never seen; anything else over open floor is. */
+    assert(WALK(5, 5, 8, 8, 0, clear_square, NULL) == 0);
+    assert(WALK(5, 5, 8, 7, 0, clear_square, NULL) == 5);
+#undef WALK
+}
+
+/* 0x4F0D and 0x507D: when a level comes, and what it gives. */
+static void levels(void)
+{
+    struct ChampionLifecycleState_Compat hero;
+    struct LevelUpMarker_Compat marker;
+    int most = 0;
+    for (uint32_t seed = 1; seed < 400; seed++) {
+        struct RngState_Compat rng = {seed};
+        memset(&hero, 0, sizeof hero);
+        hero.maxHealth = 100;
+        hero.maxStamina = 6400;       /* a sixteenth is 400, of which 144 stay */
+        assert(F0850T_LIFECYCLE_ApplyTheronLevelUp_Compat(&hero, 0, 4, &rng, &marker));
+        assert(hero.maxHealth >= 104 && hero.maxHealth <= 106); /* 4, not 12 */
+        assert(hero.maxStamina >= 6400 + 144 && hero.maxStamina <= 6400 + 216);
+        assert(hero.maxMana == 0);
+        if (hero.maxHealth > most) most = hero.maxHealth;
+    }
+    assert(most == 106);
+#define LEVEL(xp) dm1_skill_accumulator_level(xp, 0, 0, 0, 0, 0, DM1_SKILL_ACCUMULATOR_THERON)
+    assert(LEVEL(243) == 1 && LEVEL(244) == 2 && LEVEL(487) == 2 && LEVEL(488) == 3);
+#undef LEVEL
+}
+
 /* 0xC60C: the blow of a lightning bolt, its sum kept in one byte. */
 static void lightning(void)
 {
@@ -170,6 +234,18 @@ int main(void)
     memset(&things, 0, sizeof things);
     world->things = &things;
     world->dm1MeleeEdition = DM1_MELEE_EDITION_THERON;
+    /* 0x548B: a sharp blow finds 64 more armour and vitality never helps. */
+    for (int vitality = 0; vitality < 256; vitality += 51) {
+        struct CombatantChampionSnapshot_Compat hero;
+        struct RngState_Compat rng = {7};
+        int blunt = 0, sharp = 0;
+        memset(&hero, 0, sizeof hero);
+        hero.theronRules = 1;
+        hero.statisticVitality = vitality;
+        assert(F0733b_COMBAT_GetChampionWoundDefenseRng_Compat(&hero, 3, 0, &rng, &blunt, NULL));
+        assert(F0733b_COMBAT_GetChampionWoundDefenseRng_Compat(&hero, 3, 1, &rng, &sharp, NULL));
+        assert(blunt == 0 && sharp == 64);
+    }
     for (int magic = 0; magic < 16; magic++) {
         struct DungeonViewLight_Compat light;
         world->magic.magicalLightAmount = magic;
@@ -187,6 +263,8 @@ int main(void)
         assert(!smells(8, 23, seed));     /* needs 27 with at most 3 added */
         assert(smells(8, 27, seed));
     }
+    walks();
+    levels();
     lightning();
     puts("PASS theron_dm1_rules");
     return 0;

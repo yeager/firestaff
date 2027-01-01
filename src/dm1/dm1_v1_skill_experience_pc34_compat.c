@@ -156,7 +156,8 @@ int dm1_skill_build_query_from_champion_inventory(
 
 static int dm1_skill_apply_object_modifiers(int level,
                                             int skillIndex,
-                                            const DM1_SkillLevelQuery* query) {
+                                            const DM1_SkillLevelQuery* query,
+                                            enum DM1SkillAccumulatorPolicy policy) {
     int actionIcon;
     int neckIcon;
     if (!query) return level;
@@ -185,8 +186,11 @@ static int dm1_skill_apply_object_modifiers(int level,
             }
             break;
         case DM1_SKILL_IDX_HEAL:
+            /* Theron's Quest (0x4F6C-0x4F78) looks for the sceptre round the
+             * neck, where it cannot hang. */
             if (neckIcon == DM1_SKILL_ICON_JUNK_GEM_OF_AGES ||
-                actionIcon == DM1_SKILL_ICON_WEAPON_SCEPTRE_OF_LYF) {
+                (policy != DM1_SKILL_ACCUMULATOR_THERON &&
+                 actionIcon == DM1_SKILL_ICON_WEAPON_SCEPTRE_OF_LYF)) {
                 level += 1;
             }
             break;
@@ -224,7 +228,7 @@ int dm1_skill_get_level_policy(const DM1_ChampionSkillState* state,
         (uint16_t)baseSkill->temporaryExperience, hidden, ignoreTemp, policy);
 
     if ((flags & DM1_SKILL_FLAG_IGNORE_OBJECTS) == 0) {
-        level = dm1_skill_apply_object_modifiers(level, skillIndex, query);
+        level = dm1_skill_apply_object_modifiers(level, skillIndex, query, policy);
     }
 
     /* F0303 CHAMPION.C:765-770,822 does not cap the computed level;

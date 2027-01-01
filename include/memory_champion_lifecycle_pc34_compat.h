@@ -395,6 +395,12 @@ int F0850_LIFECYCLE_ApplyLevelUpWithAntimagic_Compat(
     struct RngState_Compat* rng,
     struct LevelUpMarker_Compat* outMarker);
 
+/* Theron's Quest's own gains at a new level. */
+int F0850T_LIFECYCLE_ApplyTheronLevelUp_Compat(
+    struct ChampionLifecycleState_Compat* champ,
+    int baseSkillIndex, int level, struct RngState_Compat* rng,
+    struct LevelUpMarker_Compat* outMarker);
+
 int F0851_LIFECYCLE_AwardCombatXP_Compat(
     struct ChampionLifecycleState_Compat* champ,
     int championIndex,

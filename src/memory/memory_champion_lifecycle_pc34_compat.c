@@ -753,7 +753,8 @@ int F0849_LIFECYCLE_AddSkillExperienceWithPolicy_Compat(
     award = experience < 0 ? 0 : (uint16_t)experience;
     if (skillIndex >= LIFECYCLE_SKILL_SWING &&
         skillIndex <= LIFECYCLE_SKILL_SHOOT &&
-        lastCreatureAttackTime < (uint32_t)(gameTime - LIFECYCLE_STALE_COMBAT_WINDOW)) {
+        lastCreatureAttackTime < (uint32_t)(gameTime - LIFECYCLE_STALE_COMBAT_WINDOW) +
+            (policy == DM1_SKILL_ACCUMULATOR_THERON ? 1u : 0u)) { /* 0x4FCE: 150 is stale */
         award >>= 1;
     }
     awardEligible = award != 0;
@@ -784,8 +785,14 @@ int F0849_LIFECYCLE_AddSkillExperienceWithPolicy_Compat(
     tempAdd = (int)award >> 3;
     if (tempAdd < 1) tempAdd = 1;
     if (tempAdd > 100) tempAdd = 100;
+    /* Theron's Quest (0x5035-0x5058) keeps one byte of the eighth and adds the
+     * carry of its own comparison with 100. */
+    if (policy == DM1_SKILL_ACCUMULATOR_THERON) {
+        tempAdd = ((int)award >> 3) & 0xff;
+        tempAdd = tempAdd < 1 ? 1 : tempAdd >= 100 ? 101 : tempAdd;
+    }
     if (awardEligible &&
-        (policy == DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE
+        (policy != DM1_SKILL_ACCUMULATOR_SIGNED_EARLY
             ? (int)(uint16_t)champ->skills20[skillIndex].temporaryExperience
             : (int)champ->skills20[skillIndex].temporaryExperience) < LIFECYCLE_TEMP_XP_CAP) {
         int newTemp = (int)champ->skills20[skillIndex].temporaryExperience + tempAdd;
@@ -945,6 +952,66 @@ int F0850_LIFECYCLE_ApplyLevelUpWithAntimagic_Compat(
     if (maxM > 65535) maxM = 65535;
     champ->maxMana = (uint16_t)maxM;
 
+    if (outMarker) {
+        outMarker->championIndex = -1; /* caller fills */
+        outMarker->baseSkillIndex = baseSkillIndex;
+        outMarker->previousLevel = level - 1;
+        outMarker->newLevel = level;
+    }
+    return 1;
+}
+
+/* F0304 in Theron's Quest, file offsets 0x507D-0x51E8. A fighter's health does
+ * not rise three times as fast, a priest's wisdom takes the larger step, and
+ * the sixteenth of the stamina is kept in one byte. */
+int F0850T_LIFECYCLE_ApplyTheronLevelUp_Compat(
+    struct ChampionLifecycleState_Compat* champ,
+    int baseSkillIndex, int level, struct RngState_Compat* rng,
+    struct LevelUpMarker_Compat* outMarker)
+{
+    static const int divisor[4] = {16, 21, 25, 32};
+    static const int first[4] = {LIFECYCLE_STAT_STRENGTH, LIFECYCLE_STAT_DEXTERITY,
+                                 LIFECYCLE_STAT_WISDOM, LIFECYCLE_STAT_WISDOM};
+    int minor, major, health = level, stamina, mana = 0, value, i;
+    int bump[LIFECYCLE_STAT_COUNT] = {0};
+    if (!champ || !rng || baseSkillIndex < 0 || baseSkillIndex > 3 || level < 2)
+        return 0;
+    minor = rng_next_mod(rng, 2);
+    major = 1 + rng_next_mod(rng, 2);
+    value = rng_next_mod(rng, 2);
+    bump[LIFECYCLE_STAT_VITALITY] =
+        baseSkillIndex == LIFECYCLE_SKILL_PRIEST ? value : value & level;
+    bump[LIFECYCLE_STAT_ANTIFIRE] = rng_next_mod(rng, 2) & ~level;
+    bump[first[baseSkillIndex]] = major;
+    stamina = ((int)champ->maxStamina / divisor[baseSkillIndex]) & 0xff;
+    if (baseSkillIndex == LIFECYCLE_SKILL_FIGHTER) {
+        bump[LIFECYCLE_STAT_DEXTERITY] = minor;
+    } else if (baseSkillIndex == LIFECYCLE_SKILL_NINJA) {
+        bump[LIFECYCLE_STAT_STRENGTH] = minor;
+        health = level * 2;
+    } else {
+        if (baseSkillIndex == LIFECYCLE_SKILL_PRIEST) {
+            mana = level;
+            health = level + ((level + 1) >> 1);
+        } else {
+            mana = level + (level >> 1);
+        }
+        value = rng_next_mod(rng, 4);
+        mana += value < level - 1 ? value : level - 1;
+        bump[LIFECYCLE_STAT_ANTIMAGIC] = rng_next_mod(rng, 4);
+    }
+    health = (health + rng_next_mod(rng, (health >> 1) + 1)) & 0xff;
+    stamina = (stamina + rng_next_mod(rng, (stamina >> 1) + 1)) & 0xff;
+    for (i = 0; i < LIFECYCLE_STAT_COUNT; ++i) if (bump[i]) {
+        uint8_t* maximum = &champ->statistics[i][LIFECYCLE_STAT_MAXIMUM];
+        *maximum = (uint8_t)clamp_int(*maximum + bump[i], 0, 255);
+    }
+    champ->maxHealth = (uint16_t)clamp_int((int)champ->maxHealth + health, 0,
+                                           LIFECYCLE_MAX_HEALTH_CAP);
+    champ->maxStamina = (uint16_t)clamp_int((int)champ->maxStamina + stamina, 0,
+                                            LIFECYCLE_MAX_STAMINA_CAP);
+    champ->maxMana = (uint16_t)clamp_int((int)champ->maxMana + mana, 0,
+                                         LIFECYCLE_MAX_MANA_CAP);
     if (outMarker) {
         outMarker->championIndex = -1; /* caller fills */
         outMarker->baseSkillIndex = baseSkillIndex;
