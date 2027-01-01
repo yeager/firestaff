@@ -229,6 +229,12 @@ Missiles have no record in the list, so `ease_flight` takes the nearest of the
 same kind in the scene before. Some need two ticks for a square. Each square
 therefore takes as long as the one before it, from one tick to two.
 
+A door opens in four steps of one tick. DM2 draws what is left of it in the
+doorway: the lower part of a panel that goes up, or two leaves that go aside.
+`ease_door` keeps the pictures from before and after a step and slides the
+larger one, also after the last step, when DM2 draws no door at all. It starts
+over when the party moves, and doors with a loose ornament show their steps.
+
 The game's own places do not change, and the last part of a move is always the
 place where DM2 has the creature or missile. `FIRESTAFF_DM2_MODERN_GLIDE=0`
 and runs without a clock show every jump as it comes.
