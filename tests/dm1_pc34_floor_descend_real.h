@@ -144,12 +144,13 @@ static int dm1fd_plan_square(M11_GameViewState *s,int map,int goalX,int goalY,in
  if(goal<0)return 0;int count=0,route[N];while(prev[goal]>=0){route[count++]=via[goal];goal=prev[goal];}if(firstAction)*firstAction=count?route[count-1]:-1;return 1;
 #undef FDS_NODE
 }
+static int dm1fd_evade_steps=256; /* Then the caller looks round again. */
 static int dm1fd_evade(M11_GameViewState *s,int map,int x,int y,int preference)
 {
  static const int moves[6]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT};
  static const M12_MenuInput inputs[6]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_TURN_RIGHT,M12_MENU_INPUT_TURN_LEFT};
  unsigned short visits[32][32]={{0}};
- for(int n=0;n<256&&dm1iron_party_alive(s);n++){
+ for(int n=0;n<dm1fd_evade_steps&&dm1iron_party_alive(s);n++){
   int px=s->world.party.mapX,py=s->world.party.mapY,action=-1;
   if(s->world.party.mapIndex!=map)return 0;
   if(px==x&&py==y)return 1;

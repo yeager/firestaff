@@ -357,6 +357,15 @@ static int dm1cf_approach_target_ui(M11_GameViewState *s, unsigned char *fb,
         if (best < 0) break;
         tried |= 1 << best;
         int x = tx + dx[best], y = ty + dy[best], face = (best + 2) & 3;
+        if (getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+            /* Play without help: no fights with his demons. Take a few
+             * steps round them, then look where he is now. */
+            int arrived;
+            dm1fd_evade_steps = 4;
+            arrived = dm1fd_evade(s, 12, x, y, 2);
+            dm1fd_evade_steps = 256;
+            if (!arrived) return 0;
+        } else
         if (!dm1fd_walk_with_native_route_combat(s, fb, 12, x, y)) continue;
         if (s->world.party.mapIndex != 12 || s->world.party.mapX != x ||
             s->world.party.mapY != y || !dm1cf_face_actor_ui(s, fb, face)) continue;
@@ -504,10 +513,21 @@ static int dm1_pc34_chaos_fuse_real(M11_GameViewState *s, unsigned char *fb)
      * square or earlier cage count survives into the next iteration. */
     int fused = 0;
     uint32_t lastPlanTick = s->world.gameTick + 1u;
-    for (int attempt = 0; attempt < 1024 && !fused; ++attempt) {
-        /* Play without help may save and load again, like a player. */
-        if (attempt % 12 == 0)
-            (void)dm1retry_checkpoint(s, "before Lord Chaos", 6, 5);
+    uint32_t nextSave = 0;
+    const int plans = getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") ? 16384 : 1024;
+    for (int attempt = 0; attempt < plans && !fused; ++attempt) {
+        /* Play without help: save, heal and sleep while he is away. */
+        if (getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+            if (s->world.gameTick >= nextSave) {
+                nextSave = s->world.gameTick + 30u;
+                (void)dm1retry_checkpoint(s, "before Lord Chaos", 5, 3);
+            }
+            if (dm1m4_nearest_group(s, 12, s->world.party.mapX,
+                                    s->world.party.mapY) >= 4) {
+                dm1fd_heal_hurt(s, fb);
+                if (dm1fd_weary(s)) (void)dm1_rest_while_safe(s, 12);
+            }
+        }
         /* No way to the missing side: wait for him to move or for a cage
          * to expire, as a player must. */
         if (s->world.gameTick == lastPlanTick && !dm1fd_test_refill_idle_tick(s))

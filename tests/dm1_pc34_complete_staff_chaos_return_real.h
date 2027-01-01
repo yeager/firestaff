@@ -141,11 +141,12 @@ static int dm1_pc34_complete_staff_chaos_return_real(
         return dm1cs_return_failed(s, __func__, __LINE__);
 
     doorStateBefore = (unsigned char)(*doorSquare & 0x07u);
-    /* The plate is a few steps away and the Red Dragon is near: go there
-     * before looking for a place to rest. */
-    dm1fd_press_on = 1;
-    const int reachedPlate = dm1fd_walk_with_native_route_combat(s, fb, 13, 24, 7);
-    dm1fd_press_on = 0;
+    /* Play without help: the Red Dragon stands between this room and the
+     * only way out, and it wins an open fight. Step round it. */
+    const int roundDragon = getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") != NULL;
+    if (roundDragon) (void)dm1retry_checkpoint(s, "beside the Red Dragon", 8, 5);
+    const int reachedPlate = roundDragon ? dm1fd_evade(s, 13, 24, 7, 2) :
+        dm1fd_walk_with_native_route_combat(s, fb, 13, 24, 7);
     if (!reachedPlate ||
         s->world.party.mapIndex != 13 || s->world.party.mapX != 24 ||
         s->world.party.mapY != 7 || s->partyDead || s->world.partyDead ||
@@ -178,7 +179,8 @@ static int dm1_pc34_complete_staff_chaos_return_real(
 
     /* The isolated TP80 square has four wall neighbours. Return through
      * the original up-stair at (6,9), whose only floor neighbour is (7,9). */
-    if (!dm1fd_walk_with_native_route_combat(s, fb, 13, 7, 9) ||
+    if ((roundDragon && !dm1fd_evade(s, 13, 7, 9, 2)) ||
+        !dm1fd_walk_with_native_route_combat(s, fb, 13, 7, 9) ||
         s->world.party.mapIndex != 13 || s->world.party.mapX != 7 ||
         s->world.party.mapY != 9 || !dm1fd_face_with_test_refill(s, 3) ||
         s->world.party.direction != 3 || !(*portalSquare & 0x08u) ||
