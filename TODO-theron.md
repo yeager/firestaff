@@ -11,9 +11,10 @@ and `src/engine/m11_theron_campaign.inc`.
    of the US edition have been played as one campaign, from a new game, but by a
    scripted player (`theron_dm1_playthrough_dungeon_*`). It uses only the
    game's own input calls, but it knows the maps and follows a fixed route.
-   The optional rooms have not been walked through, but every floor plate,
-   button, lock and alcove in all seven dungeons has been tried in the original
-   program and in Firestaff (see DONE-theron.md). The same scripted player also
+   A test has also walked the optional rooms, with doors opened and heroes healed
+   for it, so nobody has yet reached each of them by the game's own means. Every
+   floor plate, button, lock and alcove in all seven dungeons has been tried in
+   the original program and in Firestaff (see DONE-theron.md). The same scripted player also
    plays the Japanese edition (`theron_dm1_playthrough_jp_dungeon_*`).
 2. Verify the Japanese letters. Their places were compared with the original
    program (see DONE-theron.md), but the letters come from a built-in public

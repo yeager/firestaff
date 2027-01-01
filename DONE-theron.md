@@ -91,6 +91,17 @@ The sounds of the same fights were written down as well. Steps, blows, cries,
 spells and explosions start in the same order and the same number of ticks apart
 in both programs, for a skeleton, the spell caster and the dragon.
 
+A test player has walked every level of all seven dungeons of the US edition,
+the optional rooms included: 2,284 of the 2,637 squares that are not wall. Most
+of the other 353 cannot be stood on: 176 pits, 103 teleporters and 58 stairs. It
+also stepped into 31 open pits and 69 teleporters and came out where the dungeon
+data says, except at teleporters that do not take the party. The event list
+never stopped and nothing crashed or froze. This was help, not play: the test
+set the party down in 81 places, opened 124 doors or false walls itself, gave
+every monster one point of health, kept healing the heroes, and carried the party
+past the monsters that weapons cannot hurt. It says that the rooms work, not that
+a player can get into each of them.
+
 `theron_v1_m11_jp_fresh_start`, `theron_v1_m11_jp_empty_bram` and
 `theron_v1_m11_real_bram_continue` expected the pages of the retired machine and
 are gone. New games are played by `theron_dm1_playthrough_*`; the new
