@@ -575,6 +575,13 @@ static int lateral_stone_mesh(const Dm1ModernCamera *camera,Dm1ModernPrimitive *
     float extent=0.75f*p->width*size*STONE_FOCAL/z;
     /* The strict walk never cuts a mesh at the edge of the source canvas. */
     if(whole && center+extent>=LATERAL_CENTER_X && center-extent<=LATERAL_CENTER_X+320)return 0;
+    if(!whole && p->sourceItemMesh && !p->sourceItemFlight){
+        /* The central view has no picture of this thing. Lay it a little
+         * farther out instead of cutting it at the edge of that view. */
+        float half=0.52f*p->width*size*STONE_FOCAL/z;
+        float over=side<0?center+half-LATERAL_CENTER_X:LATERAL_CENTER_X+320-(center-half);
+        if(over>0.0f)side+=(side<0?-1.0f:1.0f)*fminf(0.25f,over*z/STONE_FOCAL);
+    }
     float lift=p->y+0.5f,floorY=(68.0f-37.1f)*z/STONE_FOCAL-0.518f;
     p->x=p->previousX=camera->x+fx*depth-fz*side;
     p->z=p->previousZ=camera->z+fz*depth+fx*side;
@@ -593,6 +600,13 @@ static int lateral_stone_central(const Dm1ModernCamera *camera,Dm1ModernPrimitiv
     float dx=p->x-camera->x,dz=p->z-camera->z,depth=dx*fx+dz*fz;
     if(depth<0.1f)return 0;
     float size=(depth+STONE_BACK)*focal/(STONE_FOCAL*depth);
+    if(p->sourceItemMesh){
+        /* The source picture may put a thing lower than the stone floor at
+         * its distance. Bring it nearer until the floor no longer hides it. */
+        float rise=(68.0f-37.1f)/focal,low=p->y-0.5f*p->height,radius=0.5f*p->width;
+        float buried=rise*(depth+radius)-low;
+        if(buried*size>0.518f)size=0.518f/buried;
+    }
     p->x=p->previousX=camera->x+dx*size;
     p->z=p->previousZ=camera->z+dz*size;
     p->y*=size;p->previousY=p->y;
@@ -1022,13 +1036,26 @@ static int lateral_item_model(const M11_GameViewState *view,unsigned short thing
     float focal,Dm1ModernPrimitive *p)
 {
     const struct DungeonThings_Compat *things=view->world.things;
+    unsigned type,subtype;
+    unsigned short w,h;
+    int raw=dm1_v1_dungeon_get_object_subtype_pc34(things,thing);
+    if(raw<0)return 0;
+    unsigned graphic=dm1_item_sprite_index(THING_GET_TYPE(thing),raw);
+    memset(p,0,sizeof(*p));
+    /* The scans lie as they do in the central view. */
+    if(dm1_modern_item_identity(things,thing,graphic,&type,&subtype) &&
+       M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&w,&h) && w && h){
+        if(type==THING_TYPE_ARMOUR)subtype=dm1_modern_folded_twin((int)graphic,subtype);
+        p->kind=DM1_MODERN_ITEM;p->materialId=13;
+        p->sourceItemMesh=1;p->sourceItemType=(uint8_t)type;
+        p->sourceItemSubtype=(uint8_t)subtype;
+        p->sourceItemFacing=(uint8_t)((view->world.party.direction+2)&3);
+        p->width=w/focal;p->height=h/focal;
+        if(type==THING_TYPE_WEAPON?dm1_modern_fit_floor_weapon(p,graphic,2500,w,h,0):
+           dm1_modern_fit_floor_scan(p,graphic,2500,w,h,0))return 1;
+    }
     memset(p,0,sizeof(*p));
     if(!lateral_floor_model(view,thing,focal,p)){
-        unsigned type,subtype;
-        unsigned short w,h;
-        int raw=dm1_v1_dungeon_get_object_subtype_pc34(things,thing);
-        if(raw<0)return 0;
-        unsigned graphic=dm1_item_sprite_index(THING_GET_TYPE(thing),raw);
         if(!dm1_modern_item_identity(things,thing,graphic,&type,&subtype) ||
            !dm1_modern_floor_item_import_checked(type,subtype) ||
            !M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&w,&h) ||
@@ -1962,7 +1989,11 @@ static int lateral_queue_at(const M11_GameViewState *view,
             workspace.lateralOuter=(uint16_t)outer;
             workspace.lateralInner=LATERAL_CENTER_X+LATERAL_MARGIN;
         }
-        if(scene->carvedStone)lateral_stone_open(&side,&workspace);
+        if(scene->carvedStone){
+            lateral_stone_open(&side,&workspace);
+            /* Things on the floor darken the stone as in the centre. */
+            if(filled)workspace.primitiveContactShadowStrength=scene->primitiveContactShadowStrength;
+        }
         int placedCount=0;
         for(int i=0;i<meshCount;i++){
             Dm1ModernPrimitive placed=meshes[i];

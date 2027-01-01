@@ -467,6 +467,54 @@ static int check_roof_and_plate(float *hdr)
     return 0;
 }
 
+/* A flask on the floor. The shadow touches it, fades out a little further
+ * away, and vanishes when the flask hangs in the air. */
+static int lying_picture(uint8_t *rgba,float *hdr,float lift,float shadow)
+{
+    static float depth[N],normal[N*3],velocity[N*2];
+    static uint16_t ids[N];
+    Dm1ModernCamera camera={0};
+    Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,ids};
+    Dm1ModernPostFx post={0};
+    Dm1ModernPrimitive p={0};
+    static uint8_t clear[4]={0,0,0,0};
+    p.kind=DM1_MODERN_ITEM;p.materialId=13;p.sourceItemMesh=1;
+    p.sprite=(Dm1ModernTexture){clear,1,1,4};
+    p.sourceItemType=8;p.sourceItemSubtype=2;p.sourceItemFacing=2;p.sourceMaskY=33;
+    p.width=0.12f;p.height=0.16f;
+    p.x=p.previousX=6.25f;p.z=p.previousZ=5.5f;
+    /* The stone floor lies 42 source pixels below the horizon here. */
+    p.y=p.previousY=-0.18f+0.5f*p.height+lift;
+    scene.primitiveCount=0;scene.primitiveContactShadowStrength=shadow;
+    if(!dm1_modern_scene_add_primitive(&scene,&p))return 0;
+    camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=5.5f;
+    camera.fieldOfViewRadians=1.1f;
+    return dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame) &&
+           dm1_modern_gl_adapter_present(&adapter,&scene,&camera,rgba,W*4,1.0f,&post,0.0f,1);
+}
+
+static int check_lying(float *hdr)
+{
+    static uint8_t without[N*4],with[N*4];
+    for(int air=0;air<2;air++){
+        int darker=0,brighter=0,left=W,right=0;
+        if(!lying_picture(without,hdr,air?0.3f:0.0f,0.0f) ||
+           !lying_picture(with,hdr,air?0.3f:0.0f,0.6f))return 60;
+        for(int i=0;i<N;i++){
+            int change=with[i*4]-without[i*4];
+            if(change<-4){darker++;if(i%W<left)left=i%W;if(i%W>right)right=i%W;}
+            if(change>1)brighter++;
+        }
+        printf("flask %s: %d pixels darker, columns %d to %d\n",air?"in the air":"on the floor",
+               darker,left,right);
+        if(brighter)return 61;
+        if(air?darker!=0:(darker<300 || darker>N/20 || left<W/4 || right>3*W/4)){
+            fputs("wrong shadow under the flask\n",stderr);return 62;}
+    }
+    scene.primitiveCount=0;scene.primitiveContactShadowStrength=0;
+    return 0;
+}
+
 int main(void)
 {
     float *base=calloc(N*3,sizeof(float)),*carved=calloc(N*3,sizeof(float));
@@ -560,6 +608,8 @@ int main(void)
     if(roof)return roof;
     int corner=check_corner(again);
     if(corner){fprintf(stderr,"wall corner failed: %d\n",corner);return corner;}
+    int lying=check_lying(again);
+    if(lying){fprintf(stderr,"flask on the floor failed: %d\n",lying);return lying;}
     int side=check_bands();
     if(side){fprintf(stderr,"side bands failed: %d\n",side);return side;}
     dm1_modern_gl_adapter_destroy(&adapter);

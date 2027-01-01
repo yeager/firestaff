@@ -5,6 +5,7 @@
 - In CSB Modern, things in the inventory, in the hands and under the pointer are rounded and lit too, on FM Towns, Atari ST and Amiga. They were flat.
 - In DM1 Modern, a large monster close to the party costs less graphics time. Only the parts of it that show are drawn in full.
 - In DM1 Modern, arrows, daggers, swords, axes, clubs and throwing stars are real 3D objects while they fly, and point the way they go. They were flat pictures. On wide screens this also holds for everything thrown beside the original view.
+- In DM1 Modern, flasks are made of glass, and things on the floor cast a soft shadow where they touch it. On wide screens, things beside the original view look the same as in it and are no longer cut at its edge.
 - DM1 Modern is now in 3D for the Atari ST and Amiga editions too, with the original HUD. Before, the launcher offered it only for the PC version.
 - In Dungeon Master on Atari ST and Amiga 2.x, texts carved in the wall ahead, such as "NONE SHALL PASS", show. They were missing. Teleporters show as blue sparks instead of noise.
 - In Dungeon Master II, arrows, runes, hands, actions and other buttons look pressed for a moment when you click them, as in the original.

@@ -1226,6 +1226,21 @@ static const char fragment_shader[]=
  " brdf=textureLod(brdfMap,vec2(nv,rough),0.0).rg;}\n"
  " linear+=skinRelief.b*(envDiffuse*base*(1.0-metal)*(linen||skinned?0.92:0.55)+envSpec*(f0*brdf.x+brdf.y));\n"
  " if(wool)linear+=envDiffuse*base*0.035*pow(1.0-nv,3.0);\n"
+ /* A full flask. The torch light goes through the glass and gathers on the
+  * far side of the liquid, so that side glows and the near one stays deep.
+  * The glass adds a small sharp highlight, a second one from the stone floor
+  * and a pale rim. The stone rooms have no lit background to refract. */
+ "#ifdef CARVED_STONE\n"
+ " if(stoneMapsReady!=0&&vTint< -2.40625&&vTint> -2.46875){\n"
+ "  float clear=smoothstep(0.45,0.12,max(max(base.r,base.g),base.b)-min(min(base.r,base.g),base.b))*smoothstep(0.15,0.4,base.g);\n"
+ "  base=mix(base,vec3(0.30,0.21,0.13),0.85*clear);\n"
+ "  vec3 torch=keyColor*directPower,deep=mix(base*base*(1.0+0.6*(1.0-base)),0.45*base,clear);\n"
+ "  float through=clamp(0.5-0.5*dot(n,normalize(l+0.35*v)),0.0,1.0),rim=pow(1.0-nv,3.0);\n"
+ "  linear=torch*(deep*(0.07+mix(2.4*pow(through,4.0),0.9*through*through,clear)*nv+0.08*nl)+0.008*base);\n"
+ "  linear*=1.0-mix(0.5,0.75,clear)*smoothstep(0.60,0.12,nv);\n"
+ "  linear+=torch*(3.2*pow(nh,700.0)+0.10*pow(nh,40.0)+0.10*base*pow(max(dot(reflectDir,normalize(vec3(-l.x,-0.55,-l.z))),0.0),12.0));\n"
+ "  linear+=torch*pow(rim,2.0)*(0.06*vec3(0.85,0.92,1.0)+0.15*base);}\n"
+ "#endif\n"
  " float room=(sourceMaterial==0.0||sourceMaterial==1.0||vTint< -1.5||vSpriteLayer< -1.5||\n"
  "  (sourceMaterial==12.0&&sourceFramePaint==1)||(sourceMaterial==7.0&&sourceCeilingReference==0.0))?roomScale:1.0;\n"
  " linear*=room;\n"
@@ -1495,6 +1510,20 @@ static const char *present_fragment_shader=
  "   for(int i=0;i<contactCount;i++){\n"
  "    vec4 object=contactPrimitives[i];\n"
  "    if(object.z==0.0)continue;\n"
+ /* A rectangle around the part of an item that lies on carved stone. Each
+  * floor pixel is darkened by how much of the item is drawn close to it. */
+ "    if(object.z<-1.5){\n"
+ "     vec4 lying=texelFetch(contactGround,ivec2(2*i,0),0);float reach=object.x;\n"
+ "     if(ny>0.0&&float(p.x)>lying.x-reach&&float(p.x)<lying.z+reach&&\n"
+ "        float(p.y)>lying.y-reach&&float(p.y)<lying.w+reach){\n"
+ "      float turn=6.2831853*fract(52.9829189*fract(dot(vec2(p),vec2(0.06711056,0.00583715)))),near=0.0;\n"
+ "      for(int k=0;k<24;k++){\n"
+ "       float ring=sqrt((float(k)+0.5)/24.0),angle=turn+2.3999632*float(k);\n"
+ "       ivec2 q=p+ivec2(round(reach*ring*vec2(cos(angle),0.55*sin(angle))));\n"
+ "       if(float(q.y)<=lying.w&&all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))&&\n"
+ "          texelFetch(materialMap,q,0).r==13u)near+=1.4-ring;}\n"
+ "      hdr*=1.0-object.w*smoothstep(0.0,0.38,near/17.6);}\n"
+ "     continue;}\n"
  "    if(object.z<0.0){\n"
  "     if(ny>0.0)for(int j=0;j<2;j++){\n"
  "      vec4 foot=texelFetch(contactGround,ivec2(2*i+j,0),0);\n"
@@ -3148,6 +3177,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
      (scene->primitiveCount==1 || stack) && scene->sourceSurfaceLuminance &&
      dm1_modern_item_glass(p->sourceItemType,p->sourceItemSubtype,point->material))
    v.tint=-2.25f;
+  /* -2.4375 is the glass of a flask in a stone room. Material 1 is its stopper. */
+  else if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_POTION&&point->material!=1&&
+          stone_maps_active(state,scene))v.tint=-2.4375f;
   /* Meshes sample the full-screen writer mask, independently of the
    * original sprite rectangle and alpha. */
   v.modelX=0.0f;v.modelY=0.0f;v.modelZ=(float)(224+256*136);
@@ -4800,6 +4832,43 @@ int dm1_modern_gl_present_effects_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                  bloomStrength,bloomThreshold,motionBlurStrength,0.0f);
 }
 
+/* The pixels where the lowest part of an item is drawn: left, bottom, right
+ * and top, counted from the lower left corner. Its thickness tells how far the
+ * shadow reaches. */
+static float stone_item_footprint(const GlState *s,const Dm1ModernCamera *camera,
+                                  const Dm1ModernPrimitive *p,int side,float rect[4]){
+ const DM1ModernItemImport *asset=dm1_modern_item_pose(p);
+ const float unit=0.5f*s->width/tanf(camera->fieldOfViewRadians*0.5f);
+ const float ch=cosf(camera->yawRadians),sh=sinf(camera->yawRadians);
+ Dm1ModernPrimitive posed=*p;
+ float depth,scale,low=1.0e30f;
+ if(!asset||p->sourceWallRing||p->sourceItemFlight||p->sourceItemFacing>3u)return 0;
+ scale=dm1_creature_horizontal_scale(asset->rest,p->width);
+ depth=(p->x-camera->x)*ch+(p->z-camera->z)*sh;
+ if(!isfinite(scale)||scale<=0.0f||!(depth>0.1f))return 0;
+ /* A thing in the air casts none. The stone camera stands 1.3125 squares
+  * back with a focal length of 290. The side bands use its own distances. */
+ const float focal=112.0f/tanf(1.10f*0.5f);
+ const float away=side?depth*290.0f/focal:depth+1.3125f;
+ if(p->y-0.5f*p->height>depth*(68.0f-37.1f-0.518f*290.0f/away)/focal+0.12f)return 0;
+ posed.sourceCreatureFacing=p->sourceItemFacing;
+ rect[0]=rect[1]=1.0e30f;rect[2]=rect[3]=-1.0e30f;
+ for(int pass=0;pass<2;pass++)for(unsigned i=0;i<asset->rest->vertexCount;i++){
+  const DM1ModernCreatureVertex *v=asset->rest->vertices+i;
+  float at[3],normal[3];
+  if(!pass){low=fminf(low,v->y);continue;}
+  dm1_creature_transform(&posed,v,scale,at,normal);
+  const float ahead=(at[0]-camera->x)*ch+(at[2]-camera->z)*sh;
+  const float across=(at[2]-camera->z)*ch-(at[0]-camera->x)*sh;
+  if(!(ahead>0.1f))return 0;
+  const float x=0.5f*s->width+camera->jitterX+unit*across/ahead;
+  const float y=0.5f*s->height-camera->jitterY+unit*at[1]/ahead;
+  rect[0]=fminf(rect[0],x);rect[2]=fmaxf(rect[2],x);
+  if(v->y<=low+0.45f){rect[1]=fminf(rect[1],y);rect[3]=fmaxf(rect[3],y);}
+ }
+ return 0.060f*unit/depth;
+}
+
 static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
                                       const Dm1ModernCamera *camera,float strength){
  int i;
@@ -4815,6 +4884,13 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
  for(i=0;i<s->contactCount;i++){
   const Dm1ModernPrimitive *object=&scene->primitives[i];
   float ground[4];
+  if(object->sourceItemMesh&&stone_maps_active(s,scene)){
+   memset(s->contactGround+i*8,0,8u*sizeof(float));
+   const float reach=stone_item_footprint(s,camera,object,stone_side_view(s,scene),s->contactGround+i*8);
+   s->contactData[i*4]=reach;s->contactData[i*4+1]=0.0f;
+   s->contactData[i*4+2]=reach>0.0f?-2.0f:0.0f;s->contactData[i*4+3]=fminf(1.0f,1.25f*strength);
+   continue;
+  }
   if(dm1_contact_mummy_floor(scene,camera,s->width,s->height,s->contactGround+i*8)){
    /* Negative radius marks two raster-space soles. Zero still disables
     * a caster, positive radii retain the world-space floor test. */

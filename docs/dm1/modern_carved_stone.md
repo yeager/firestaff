@@ -163,6 +163,24 @@ the course instead, with the length of the side bitmap. F0115's bitmaps and
 flips still decide which way it points and which end is up. From behind and
 from ahead the model is drawn at an angle, as the original bitmaps are.
 
+## Things on the floor
+
+Things on the stone floor darken it around the place where they touch it. The
+present shader counts item pixels near each floor pixel, within a reach from
+`stone_item_footprint`. A thing in the air casts no such shadow. Flasks are
+glass: the vertex tint -2.4375 selects deep colored liquid, sharp highlights
+and a dark edge, and the stopper keeps its own material.
+
+Beside the original view a thing has the same model, size and pose as in it
+(`lateral_item_model`). The source picture may put a thing lower than the
+stone floor at its distance, so `lateral_stone_central` brings it nearer until
+the floor no longer hides its lower part. A thing that only the side view
+shows is laid up to a quarter square farther out if the edge of the original
+view would cut it. In the capture tool, `witem5_18+8_2+6_10+5_8` puts an axe,
+a flask, a shirt and a dagger on the square to the left.
+
+## Side views
+
 The wide side views have no source pixels. `dm1_modern_side_marks.c` puts the
 bitmap of view wall D1C (F0107) on every wall face there, in perspective and
 in the light of the stone around it. `M11_GameView_CopyDm1ModernSideEffects`
@@ -251,7 +269,8 @@ checks the side views for gaps, black floor specks, the floor edge and an
 open pit. It draws marked stone, wood, metal and pit pixels and checks
 their color, the smooth outline and the shaft. It opens every kind of alcove
 and stairs in a wall and checks the shadow inside, the edges of the steps and
-the untouched wall beside them. The CPU renderer draws side views without the stone.
+the untouched wall beside them. It puts a flask on the floor and in the air and
+checks the shadow. The CPU renderer draws side views without the stone.
 `dm1_modern_dungeon_capture` saves views through the game's presenter:
 
     dm1_modern_dungeon_capture ARCHIVE OUTPUT 1280 800 wall:2:1:7:1:60

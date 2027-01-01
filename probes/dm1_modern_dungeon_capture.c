@@ -15,6 +15,7 @@
 #include "dm1_modern_gl_adapter.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "m11_game_view.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "main_loop_m11.h"
 #include "render_sdl_m11.h"
 
@@ -147,6 +148,36 @@ int main(int argc,char **argv)
             }
             view.world.magic.scentCount=scents->count;
             view.world.magic.lastScentIndex=scents->count;
+        }
+        /* "item5_27+10_2" puts the first things of those types and subtypes on
+         * the floor one square ahead: front left, front right, then the back.
+         * A digit before "item" is another distance, and w or e the squares
+         * to the left or right, as in "w2item5_27". */
+        for(const char *at=strstr(name,"item");at;){
+            static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0},cells[4]={0,1,3,2};
+            const struct DungeonThings_Compat *t=view.world.things;
+            int type,subtype,length,place=0,ahead=1,lane=0;
+            for(const char *c=name;c<at;c++){
+                if(*c>='0' && *c<='3')ahead=*c-'0';
+                lane+=(*c=='e')-(*c=='w');
+            }
+            at+=4;
+            while(place<4 && sscanf(at,"%d_%d%n",&type,&subtype,&length)==2){
+                const int many=type==THING_TYPE_WEAPON?t->weaponCount:type==THING_TYPE_ARMOUR?t->armourCount:
+                    type==THING_TYPE_SCROLL?t->scrollCount:type==THING_TYPE_POTION?t->potionCount:
+                    type==THING_TYPE_CONTAINER?t->containerCount:type==THING_TYPE_JUNK?t->junkCount:0;
+                int n=0;
+                for(;n<many;n++)
+                    if(dm1_v1_dungeon_get_object_subtype_pc34(t,(unsigned short)(type<<10|n))==subtype)break;
+                if(n==many || !F0514_DUNGEON_LinkThingToList_Compat(view.world.dungeon,view.world.things,
+                       (unsigned short)(((cells[place]+dir)&3)<<14|type<<10|n),THING_ENDOFLIST,
+                       map,x+dx[dir&3]*ahead-dy[dir&3]*lane,y+dy[dir&3]*ahead+dx[dir&3]*lane))
+                    fprintf(stderr,"%s: no item %d_%d\n",name,type,subtype);
+                place++;at+=length;
+                if(*at!='+')break;
+                at++;
+            }
+            break;
         }
         /* "spell80" flies a projectile and "burst00" shows an explosion of
          * that hexadecimal type, one square ahead. A final digit after "_"
