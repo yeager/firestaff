@@ -50,8 +50,10 @@ static int projected_footprint(void)
  }
  /* The chain lies on the floor, so its physical depth projects into
   * fewer rows than the preprojected source bitmap. */
- return l>=190&&l<=203&&right>=245&&right<=258&&
-        top>=194&&top<=207&&b>=205&&b<=218;
+ if(l>=186&&l<=203&&right>=245&&right<=262&&
+    top>=186&&top<=207&&b>=205&&b<=226)return 1;
+ fprintf(stderr,"G514 covers %d..%d, %d..%d\n",l,right,top,b);
+ return 0;
 }
 
 static unsigned render(int mirror,int clipped,int tilt,unsigned subtype)

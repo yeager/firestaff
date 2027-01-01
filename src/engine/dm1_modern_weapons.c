@@ -48,6 +48,21 @@ typedef struct {
 #include "dm1_modern_weapon_g550.inc"
 #include "dm1_modern_weapon_g564.inc"
 #include "dm1_modern_weapon_g581.inc"
+#include "dm1_modern_container_g498.inc"
+#include "dm1_modern_junk_g503.inc"
+#include "dm1_modern_junk_g514.inc"
+#include "dm1_modern_junk_g517.inc"
+#include "dm1_modern_junk_g525.inc"
+#include "dm1_modern_junk_g533.inc"
+#include "dm1_modern_junk_g539.inc"
+#include "dm1_modern_junk_g557.inc"
+#include "dm1_modern_junk_g558.inc"
+#include "dm1_modern_junk_g561.inc"
+#include "dm1_modern_junk_g572.inc"
+#include "dm1_modern_junk_g574.inc"
+#include "dm1_modern_junk_g575.inc"
+#include "dm1_modern_junk_g577.inc"
+#include "dm1_modern_junk_g582.inc"
 #include "dm1_modern_armour_g507.inc"
 #include "dm1_modern_armour_g519.inc"
 #include "dm1_modern_armour_g528.inc"
@@ -108,7 +123,10 @@ static const WeaponScan weapon_scans[]={
 /* G0237 armour and junk rows. The plain, Lyte and Darc torso plates share
  * G519 and keep the finishes of their F0033 icons 77, 78 and 79. The G518 rows are
  * the folded twins of all mail and hosen on the floor. */
-typedef struct { unsigned type,subtype; WeaponScan scan; float gain; } FloorScan;
+/* hue multiplies the three colours. All zeroes leave them alone. */
+typedef struct { unsigned type,subtype; WeaponScan scan; float gain,hue[3]; } FloorScan;
+/* G503 shows the copper and the gold coin alike. */
+#define COPPER {0.52f,0.30f,0.60f}
 static const FloorScan floor_scans[]={
     {THING_TYPE_ARMOUR,4,SCAN(507,74,24),1.0f},{THING_TYPE_ARMOUR,15,SCAN(556,48,25),1.0f},
     {THING_TYPE_ARMOUR,18,SCAN(528,74,24),1.0f},{THING_TYPE_ARMOUR,38,SCAN(551,34,20),1.0f},
@@ -156,7 +174,24 @@ static const FloorScan floor_scans[]={
     {THING_TYPE_JUNK,43,SCAN(562,15,13),1.0f},{THING_TYPE_JUNK,44,SCAN(563,30,13),1.0f},
     {THING_TYPE_JUNK,45,SCAN(571,32,15),1.0f},{THING_TYPE_JUNK,47,SCAN(573,16,15),1.0f},
     {THING_TYPE_JUNK,51,SCAN(573,16,15),1.0f},{THING_TYPE_JUNK,33,SCAN(570,21,24),1.0f},
-    {THING_TYPE_JUNK,34,SCAN(569,30,23),1.0f},{THING_TYPE_JUNK,36,SCAN(565,25,10),1.0f}
+    {THING_TYPE_JUNK,34,SCAN(569,30,23),1.0f},{THING_TYPE_JUNK,36,SCAN(565,25,10),1.0f},
+    {THING_TYPE_JUNK,2,SCAN(514,32,9),1.0f},{THING_TYPE_JUNK,3,SCAN(514,32,9),1.0f},
+    {THING_TYPE_JUNK,37,SCAN(514,32,9),1.0f},{THING_TYPE_JUNK,38,SCAN(514,32,9),1.0f},
+    {THING_TYPE_JUNK,0,SCAN(533,16,7),1.0f},{THING_TYPE_JUNK,4,SCAN(539,48,14),1.0f},
+    {THING_TYPE_JUNK,6,SCAN(503,10,4),1.0f,COPPER},{THING_TYPE_JUNK,7,SCAN(582,9,4),1.0f},
+    {THING_TYPE_JUNK,8,SCAN(503,10,4),1.0f},{THING_TYPE_JUNK,9,SCAN(517,16,4),1.0f},
+    {THING_TYPE_JUNK,10,SCAN(517,16,4),1.0f},{THING_TYPE_JUNK,11,SCAN(517,16,4),1.0f},
+    {THING_TYPE_JUNK,12,SCAN(517,16,4),1.0f},{THING_TYPE_JUNK,13,SCAN(517,16,4),1.0f},
+    {THING_TYPE_JUNK,14,SCAN(517,16,4),1.0f},{THING_TYPE_JUNK,15,SCAN(517,16,4),1.0f},
+    {THING_TYPE_JUNK,16,SCAN(517,16,4),1.0f},{THING_TYPE_JUNK,17,SCAN(561,16,5),1.0f},
+    {THING_TYPE_JUNK,18,SCAN(561,16,5),1.0f},{THING_TYPE_JUNK,19,SCAN(561,16,5),1.0f},
+    {THING_TYPE_JUNK,20,SCAN(561,16,5),1.0f},{THING_TYPE_JUNK,21,SCAN(561,16,5),1.0f},
+    {THING_TYPE_JUNK,22,SCAN(561,16,5),1.0f},{THING_TYPE_JUNK,23,SCAN(561,16,5),1.0f},
+    {THING_TYPE_JUNK,24,SCAN(561,16,5),1.0f},{THING_TYPE_JUNK,25,SCAN(575,23,14),1.0f},
+    {THING_TYPE_JUNK,32,SCAN(525,29,15),1.0f},{THING_TYPE_JUNK,39,SCAN(557,16,8),1.0f},
+    {THING_TYPE_JUNK,40,SCAN(558,16,7),1.0f},{THING_TYPE_JUNK,41,SCAN(558,16,7),1.0f},
+    {THING_TYPE_JUNK,46,SCAN(572,16,7),1.0f},{THING_TYPE_JUNK,48,SCAN(574,15,9),1.0f},
+    {THING_TYPE_JUNK,50,SCAN(577,17,9),1.0f},{THING_TYPE_CONTAINER,0,SCAN(498,47,27),1.0f}
 };
 #undef SCAN
 enum { FLOOR_SCANS=sizeof(floor_scans)/sizeof(floor_scans[0]) };
@@ -189,7 +224,7 @@ static int weapon_index(unsigned subtype)
     return -1;
 }
 
-static int unpack_scan(const WeaponScan *scan,float tone,WeaponModel *out)
+static int unpack_scan(const WeaponScan *scan,float tone,const float hue[3],WeaponModel *out)
 {
     /* Heat 0 to 2 lights the flames around the complete Firestaff.
      * dm1_modern_item_glass draws the flask roles 0 and 2 as clear glass.
@@ -225,6 +260,7 @@ static int unpack_scan(const WeaponScan *scan,float tone,WeaponModel *out)
         s->metallic=flame?0:SCAN_METAL*v->metallic/255.0f;
         for(int c=0;c<3;c++){
             float shade=v->color[c]/255.0f,gain=flame?1.0f:SCAN_GAIN*tone;
+            if(!flame&&hue&&hue[c]>0)gain*=hue[c];
             s->baseColor[c]=fminf(0.90f,fmaxf(0.010f,gain*shade*shade));
             s->normal[c]=n[c]/length;
         }
@@ -272,7 +308,7 @@ static const WeaponModel *weapon_model(unsigned subtype)
     WeaponModel *model=weapon_models+i;
     if(!model->tried){
         model->tried=1;
-        (void)unpack_scan(weapon_scans+i,1.0f,model);
+        (void)unpack_scan(weapon_scans+i,1.0f,NULL,model);
     }
     return model->mesh?model:NULL;
 }
@@ -297,11 +333,12 @@ static const WeaponModel *floor_scan_model(unsigned type,unsigned subtype)
     /* Rows with the same graphic and tone share one model. */
     for(int j=0;j<i;j++)
         if(floor_scans[j].scan.graphic==floor_scans[i].scan.graphic&&
-           floor_scans[j].gain==floor_scans[i].gain){i=j;break;}
+           floor_scans[j].gain==floor_scans[i].gain&&
+           floor_scans[j].hue[0]==floor_scans[i].hue[0]){i=j;break;}
     WeaponModel *model=floor_scan_models+i;
     if(!model->tried){
         model->tried=1;
-        (void)unpack_scan(&floor_scans[i].scan,floor_scans[i].gain,model);
+        (void)unpack_scan(&floor_scans[i].scan,floor_scans[i].gain,floor_scans[i].hue,model);
     }
     return model->mesh?model:NULL;
 }
@@ -411,7 +448,7 @@ static const FlightScan flight_scans[]={
     {543,468,{-0.974f,-0.225f},58.0f,1.10f,1,0},/* Stone club */
     {542,471,{1.0f,0.0f},58.0f,1.40f,1,0},      /* Club */
     {547,474,{-1.0f,0.0f},28.0f,1.50f,0,0},     /* Poison dart */
-    {511,477,{1.0f,0.0f},84.0f,1.70f,0,0},      /* Swords */
+    {511,477,{1.0f,0.0f},84.0f,1.05f,0,0},      /* Swords */
     {541,477,{1.0f,0.0f},84.0f,1.20f,0,0},
     {548,480,{1.0f,0.0f},14.0f,1.00f,0,1}       /* Throwing star */
 };

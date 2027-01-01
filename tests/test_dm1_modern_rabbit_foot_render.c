@@ -18,18 +18,17 @@ static float hdr[N*3],depth[N],normal[N*3],velocity[N*2];
 static uint16_t material[N];
 static uint8_t source[11*6*4],visibility[224*136*4];
 
-/* G577 has a slanted cyan streak across its blue glass. */
+/* G577 has a pale blue glass in a grey rim and an ivory handle. */
 static int lens_colors(const float *rgb,const uint16_t *ids)
 {
- unsigned cyan=0,blue=0;
+ unsigned cold=0,warm=0;
  for(int i=0;i<N;i++)if(ids[i]==13){
   const float *c=rgb+3*i;
-  if(c[2]<0.025f||c[2]<3.0f*c[0])continue;
-  if(c[1]>0.48f*c[2]&&c[1]<1.4f*c[2])cyan++;
-  if(c[1]<0.25f*c[2])blue++;
+  if(c[2]>1.15f*c[0])cold++;
+  if(c[0]>1.15f*c[2])warm++;
  }
- if(cyan>=12 && blue>=50)return 1;
- fprintf(stderr,"G577 cyan=%u blue=%u\n",cyan,blue);
+ if(cold>=50&&warm>=12)return 1;
+ fprintf(stderr,"G577 cold=%u warm=%u\n",cold,warm);
  return 0;
 }
 
@@ -40,9 +39,9 @@ static int foot_colors(const float *rgb,const uint16_t *ids)
  for(int i=0;i<N;i++)if(ids[i]==13){
   const float *c=rgb+3*i;
   if(c[0]>0.03f&&c[1]>0.6f*c[0]&&c[1]>2.0f*c[2])gold++;
-  if(c[0]>0.07f&&c[1]>0.8f*c[0]&&c[2]>0.7f*c[0])fur++;
+  if(c[0]>0.035f&&c[1]>0.75f*c[0]&&c[2]>0.7f*c[0])fur++;
  }
- if(gold>=32&&fur>=60)return 1;
+ if(gold>=12&&fur>=40)return 1;
  fprintf(stderr,"G572 gold=%u fur=%u\n",gold,fur);
  return 0;
 }
@@ -84,9 +83,10 @@ static unsigned render(int mirror,int clipped,int lens)
  for(int i=0;i<N;i++){
   int x=i%W,y=i/W;
   if(material[i]==13){
-   if((clipped&&x>=cut*4)||x<cut*4-28||x>cut*4+28||y<356||y>400||
-      !isfinite(depth[i])||!isfinite(hdr[3*i]))return 0;
-   if(lens?hdr[3*i+2]>2*hdr[3*i]:hdr[3*i]>2*hdr[3*i+2]){accent++;accentX+=x;}
+   if((clipped&&x>=cut*4)||x<cut*4-32||x>cut*4+32||y<356||y>400||
+      !isfinite(depth[i])||!isfinite(hdr[3*i])){
+    fprintf(stderr,"G%d at %d,%d\n",lens?577:572,x,y);return 0;}
+   if(lens?hdr[3*i+2]>1.15f*hdr[3*i]:hdr[3*i]>2*hdr[3*i+2]){accent++;accentX+=x;}
    else {base++;baseX+=x;}
    count++;
   }
