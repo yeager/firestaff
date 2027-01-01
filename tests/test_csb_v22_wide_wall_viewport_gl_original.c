@@ -262,6 +262,28 @@ int main(int argc, char **argv)
             memcmp(plain,decorated,sizeof(plain))) FAIL();
         printf("F31%s original light row round trip, CPU/shared equal\n",argv[4]);
     }
+    /* PANEL.C F0337 has six light rows. Each must be darker than the one
+     * before, and the weakest torchlight, row 4, must still show the room:
+     * its original palette keeps about a fifth of the full brightness. */
+    {
+        double light[6]={0};
+        for (int row=0;row<6;++row) {
+            uint8_t colors[256][3];
+            int row_quads;
+            runtime->dungeon_view_palette_index=row;
+            if (!csb_v22_fmtowns_base_palette_rgb6(exe,exe_size,row,colors) ||
+                !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,colors,
+                    projection,plain,sizeof(plain),W*4,&row_quads)) FAIL();
+            for (size_t i=0;i<sizeof(plain);i+=4)
+                light[row]+=plain[i]+plain[i+1]+plain[i+2];
+            if (row && light[row]>=light[row-1]) FAIL();
+        }
+        runtime->dungeon_view_palette_index=0;
+        printf("F31%s light rows: %.3f %.3f %.3f %.3f %.3f\n",argv[4],
+            light[1]/light[0],light[2]/light[0],light[3]/light[0],
+            light[4]/light[0],light[5]/light[0]);
+        if (light[4]<light[0]*0.12 || light[4]>light[0]*0.30) FAIL();
+    }
     /* F0172 skips random F0171 decoration on closed fake walls. Explicit
      * C03 still selects the ornament on the matching face. */
     /* Bit 1 would allow the selected random ordinary-wall ornament. */

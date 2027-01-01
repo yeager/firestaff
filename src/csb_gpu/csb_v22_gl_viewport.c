@@ -6904,6 +6904,14 @@ static const CSB_V22_LiveMaterialF31 *viewport_refresh_material(
     return next;
 }
 
+/* PANEL.C F0337 selects G0304 from DATA.C G0040's light amounts: 99, 75, 50,
+ * 25, 1 and 0. Row 4 covers amounts 1 to 24 with one palette, whose colors
+ * are about a fifth as bright as row 0. Its lowest amount, 1, would leave the
+ * view almost black, so the row uses 10, which matches that palette. */
+static const float viewport_source_light[6] = {
+    1.0f, 75.0f / 99.0f, 50.0f / 99.0f, 25.0f / 99.0f, 10.0f / 99.0f, 0.0f
+};
+
 static int draw_wide_contents_internal(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
@@ -6919,7 +6927,6 @@ static int draw_wide_contents_internal(
     const uint8_t *graphics;
     size_t graphics_size;
     int count, decal_count, wall_count, level;
-    static const float light_floor[6] = {99.0f,75.0f,50.0f,25.0f,1.0f,0.0f};
     if (!state || !state->healthy || (state->shared_output && !texture) || !profile ||
         !runtime || !runtime->dungeon_handle || !active_palette_rgb6 ||
         !view_projection || (!texture && !output_rgba) || !out_quads) return 0;
@@ -7207,9 +7214,9 @@ static int draw_wide_contents_internal(
         }
         if (count < 0 ||
             !csb_v22_gl_renderer_set_source_specular_light(&state->renderer,
-                light_floor[runtime->dungeon_view_palette_index] / light_floor[0]) ||
+                viewport_source_light[runtime->dungeon_view_palette_index]) ||
             !csb_v22_gl_renderer_set_source_fog_light(&state->renderer,
-                light_floor[runtime->dungeon_view_palette_index] / light_floor[0]) ||
+                viewport_source_light[runtime->dungeon_view_palette_index]) ||
             !csb_v22_gl_renderer_set_horizontal_source_flip(&state->renderer,
                 csb_v22_source_horizontal_flip(runtime->party_x, runtime->party_y,
                                                runtime->party_dir)) ||
@@ -8085,13 +8092,12 @@ int csb_v22_gl_viewport_draw(
      * otherwise stay bright in a dark source row. This is a Modern estimate,
      * not a physical intensity encoded by the original palette. */
     {
-        static const float light_floor[6] = {99.0f,75.0f,50.0f,25.0f,1.0f,0.0f};
         int row = runtime->dungeon_view_palette_index;
         if (row < 0 || row >= 6 ||
             !csb_v22_gl_renderer_set_source_specular_light(
-                &state->renderer, light_floor[row] / light_floor[0]) ||
+                &state->renderer, viewport_source_light[row]) ||
             !csb_v22_gl_renderer_set_source_fog_light(
-                &state->renderer, light_floor[row] / light_floor[0]))
+                &state->renderer, viewport_source_light[row]))
             return reject_frame(state);
     }
     /* ReDMCSB DUNGEON.C F0150 defines north/east/south/west as the
