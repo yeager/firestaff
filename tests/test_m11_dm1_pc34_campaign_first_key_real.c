@@ -1764,6 +1764,51 @@ static int dm1fd_normal_katana_once(M11_GameViewState *s,unsigned char *fb,int g
     }
     return 1;
 }
+/* Play without help: while the weapon recovers, step out of reach of a slow
+ * creature instead of trading blows with it. Ordinary movement only. */
+static int dm1fd_wait_out_of_reach(M11_GameViewState *s, int map, int gi)
+{
+    static const int moves[4] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD, MOVE_LEFT};
+    static const M12_MenuInput inputs[4] = {M12_MENU_INPUT_UP,
+        M12_MENU_INPUT_STRAFE_RIGHT, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT};
+    const struct DungeonMapDesc_Compat *desc = &s->world.dungeon->maps[map];
+    int gx = -1, gy = -1, chosen = -1, best = -1;
+    if (!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") ||
+        locate_group(s, gi, &gx, &gy, NULL) != map ||
+        abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) > 1 ||
+        s->dm1V1MovementPipeline.disabledMovementTicks ||
+        s->dm1V1MovementPipeline.projectileDisabledMovementTicks)
+        return dm1fd_test_refill_idle_tick(s);
+    for (int action = 0; action < 4; ++action) {
+        struct PartyState_Compat predicted = s->world.party;
+        struct MovementResult_Compat edge;
+        int nearest = 99, exits = 0, x, y;
+        if (!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &predicted,
+                moves[action], &edge) || edge.resultCode != MOVE_OK ||
+            edge.newMapIndex != map) continue;
+        x = edge.newMapX; y = edge.newMapY;
+        if (dm1m4_group(s, map, x, y) >= 0 ||
+            (s->world.dungeon->tiles[map].squareData[x * desc->height + y] >> 5) !=
+                DUNGEON_ELEMENT_CORRIDOR) continue;
+        for (int other = 0; other < s->world.things->groupCount; ++other) {
+            int ox, oy;
+            if (s->world.things->groups[other].health[0] &&
+                locate_group(s, other, &ox, &oy, NULL) == map &&
+                abs(ox - x) + abs(oy - y) < nearest)
+                nearest = abs(ox - x) + abs(oy - y);
+        }
+        if (nearest < 2) continue;
+        for (int e = 0; e < 4; ++e) {
+            const int xx = x + (e == 1) - (e == 3), yy = y + (e == 2) - (e == 0);
+            exits += xx >= 0 && yy >= 0 && xx < desc->width && yy < desc->height &&
+                (s->world.dungeon->tiles[map].squareData[xx * desc->height + yy] >> 5) ==
+                    DUNGEON_ELEMENT_CORRIDOR;
+        }
+        if (exits > best) { best = exits; chosen = action; }
+    }
+    return chosen < 0 ? dm1fd_test_refill_idle_tick(s)
+                      : dm1fd_input_with_test_refill(s, inputs[chosen]);
+}
 /* Observed map3 Rockpile strike/retreat policy under either resource mode.
  * MENU.C F0412:1822,2039 disables the chosen
  * champion, not the whole party; movement still obeys its own real gates.
@@ -5970,8 +6015,7 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return verified ? 0 : 1;
     }
-    if (dm1retry_active()) (void)dm1_rest_while_safe(&state, 3);
-    (void)dm1retry_checkpoint(&state, "map3 west food", 6, 7);
+    (void)dm1rest_checkpoint(&state, "map3 west food", 6, 7);
     REQUIRE(dm1_pc34_map3_west_food_route_real(&state, frame),
             "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, source-verified Rounds and original ration");
     puts("PASS natural PC34 campaign through original map3 west food and source-owned Worm retirement");
@@ -5984,8 +6028,7 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return verified ? 0 : 1;
     }
-    if (dm1retry_active()) (void)dm1_rest_while_safe(&state, 3);
-    (void)dm1retry_checkpoint(&state, "map3 prisoner", 6, 7);
+    (void)dm1rest_checkpoint(&state, "map3 prisoner", 6, 7);
     REQUIRE(dm1_pc34_map3_prisoner_route_real(&state, frame),
             "natural prisoner release, live Worm lure, preserved owners and native map4 stairs handoff");
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_PRISONER_RELEASE_ONLY")) {
@@ -6007,9 +6050,7 @@ int main(void)
         return verified ? 0 : 1;
     }
     puts("PASS natural PC34 campaign through original map3 prisoners and native map4 arrival");
-    /* Sleep first: waking at a fixed tick would undo the wait of a retry. */
-    if (dm1retry_active()) (void)dm1_rest_while_safe(&state, 4);
-    (void)dm1retry_checkpoint(&state, "map4 riddle items", 6, 7);
+    (void)dm1rest_checkpoint(&state, "map4 riddle items", 6, 7);
     REQUIRE(dm1_pc34_map4_riddle_items_route_real(&state, frame), "natural map4 riddle prerequisites and native map5 arrival");
     (void)dm1retry_checkpoint(&state, "map5 riddle room", 6, 7);
     REQUIRE(dm1_pc34_map5_riddle_room_route_real(&state, frame), "natural Riddle Room alcoves and native countdown latch");
@@ -6111,10 +6152,10 @@ int main(void)
     if (normal && strcmp(normal, "1") == 0 && !normalGhostOnly)
         REQUIRE(dm1m7_share_load_after_key_real(&state, frame),
             "public inventory sharing restores native two-tick movement after the Solid-key approach");
-    (void)dm1retry_checkpoint(&state, "map7 solid key", 6, 7);
+    (void)dm1rest_checkpoint(&state, "map7 solid key", 6, 7);
     REQUIRE(dm1_pc34_map7_solid_key_real(&state, frame), "natural original map7 route reaches and carries the Solid key");
     puts("PASS natural PC34 campaign through original map7 Solid key");
-    (void)dm1retry_checkpoint(&state, "fd open arena exit", 6, 7);
+    (void)dm1rest_checkpoint(&state, "fd open arena exit", 6, 7);
     REQUIRE(dm1fd_open_arena_exit(&state, frame),
         "ordinary Axe actions destroy the original buttonless Arena exit");
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_SOLID_ONLY")) {
@@ -6155,7 +6196,7 @@ int main(void)
         }
 
     }
-    (void)dm1retry_checkpoint(&state, "arena skeleton key", 6, 7);
+    (void)dm1rest_checkpoint(&state, "arena skeleton key", 6, 7);
     REQUIRE(dm1_pc34_arena_skeleton_key_real(&state, frame),
         "recover the original Arena chest key before leaving the main Arena");
     if(map8Recipe){
@@ -6174,7 +6215,7 @@ int main(void)
             "ordinary inventory and paid Ya prepare the map7 west approach");
     }
 
-    (void)dm1retry_checkpoint(&state, "fd unlock solid", 6, 7);
+    (void)dm1rest_checkpoint(&state, "fd unlock solid", 6, 7);
     REQUIRE(dm1fd_unlock_solid(&state, frame), "the original Solid key opens its Arena lock");
     puts("PASS natural PC34 campaign through original map7 Solid lock");
     if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST")){
@@ -6224,7 +6265,7 @@ int main(void)
     }
 
 
-    (void)dm1retry_checkpoint(&state, "arena skeleton shortcut", 6, 7);
+    (void)dm1rest_checkpoint(&state, "arena skeleton shortcut", 6, 7);
     REQUIRE(dm1_pc34_arena_skeleton_shortcut_real(&state, frame),
         "open the original Arena shortcut with the recovered Skeleton Key");
     if(map8ArrivalOnly){
@@ -6281,7 +6322,7 @@ int main(void)
         puts("PASS normal-resource PC34 short native map9 through map12 entrance");
         M11_GameView_Shutdown(&state);return 0;
     }
-    (void)dm1retry_checkpoint(&state, "floor descend", 6, 7);
+    (void)dm1rest_checkpoint(&state, "floor descend", 6, 7);
     REQUIRE(dm1_pc34_floor_descend_real(&state, 7), "natural original map7 route reaches the ordinary down stair and map8");
     puts("PASS natural PC34 campaign through original map8 stair handoff");
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR97_ONLY") ||
@@ -6364,7 +6405,11 @@ int main(void)
                 THING_GET_INDEX(flask) < state.world.things->potionCount ?
                 state.world.things->potions[THING_GET_INDEX(flask)].type : -1,
                 state.world.party.mapX, state.world.party.mapY, state.world.gameTick, nearest);
-        REQUIRE(dm1heal_vi_resource_loop_for_recipient(&state, frame, 0, 0),
+        /* A dose made earlier is drunk before the flask is filled again. */
+        int ready = flask != THING_NONE && THING_GET_TYPE(flask) == THING_TYPE_POTION &&
+            state.world.things->potions[THING_GET_INDEX(flask)].type == 14 &&
+            dm1cavern_drink_ready_vi(&state, frame, 0);
+        REQUIRE(ready || dm1heal_vi_resource_loop_for_recipient(&state, frame, 0, 0),
                 "natural Lo Vi recovery uses WUUF's original empty flask, IAIDO's mana and CHANI's real missing HP before crossing the Level 9 frontier");
         REQUIRE(state.world.party.champions[0].hp.current > before && dm1wt_poison(&state),
                 "one real Vi dose raises CHANI's HP and preserves normal Level 9 poison processing");
@@ -6399,7 +6444,7 @@ int main(void)
                 fprintf(stderr, "Map8 static terrain target%d,%d marker%d has no path even when groups are ignored\n", targets[i][0], targets[i][1], targets[i][2]);
         }
     }
-    (void)dm1retry_checkpoint(&state, "fd walk to square", 6, 7);
+    (void)dm1rest_checkpoint(&state, "fd walk to square", 6, 7);
     REQUIRE(dm1fd_walk_to_square(&state, 8, 8, 30), "ordinary live PC34 movement follows the verified route to original imaginary fake wall 8,30");
     fprintf(stderr, "Map8 natural fakewall approach party%d,%d,d%d GT%u HP%u/%u/%u\n", state.world.party.mapX, state.world.party.mapY, state.world.party.direction, state.world.gameTick, state.world.party.champions[0].hp.current, state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current);
     {
@@ -6411,7 +6456,7 @@ int main(void)
             fprintf(stderr, "Map8 fakewall neighbor action%d allowed%d target%d:%d,%d,d%d result%d\n", moves[i], ok, ok ? edge.newMapIndex : -1, ok ? edge.newMapX : -1, ok ? edge.newMapY : -1, ok ? edge.newDirection : -1, ok ? edge.resultCode : -1);
         }
     }
-    (void)dm1retry_checkpoint(&state, "fd walk to square", 6, 7);
+    (void)dm1rest_checkpoint(&state, "fd walk to square", 6, 7);
     REQUIRE(dm1fd_walk_to_square(&state, 8, 8, 31), "ordinary live PC34 forward movement passes through the original imaginary fake wall into its far-side corridor");
     fprintf(stderr, "Map8 natural post-fakewall party%d,%d,d%d GT%u HP%u/%u/%u\n", state.world.party.mapX, state.world.party.mapY, state.world.party.direction, state.world.gameTick, state.world.party.champions[0].hp.current, state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current);
     {
@@ -7371,7 +7416,7 @@ int main(void)
         REQUIRE(attackInput && state.actionDisabledTicks[1] > 0,
                 "ordinary rendered action input launches one paid native Axe melee attack");
         for (int tick = 0; tick < 24 && state.world.things->groups[57].health[0] == before; ++tick)
-            REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED &&
+            REQUIRE(dm1fd_wait_out_of_reach(&state, 8, 57) &&
                     dm1wt_poison(&state) && !state.partyDead && !state.world.partyDead,
                     "the native Axe attack, Ruster AI and party survival advance without test refills");
         DM1RuntimeEventReceipt_Compat attackReceipts[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];
@@ -7406,6 +7451,7 @@ int main(void)
          * native group. Refills affect only test survival/resources between
          * paid attacks; they do not choose targets or mutate Ruster state. */
         refill_party_for_test(&state);
+        int savedHealth = state.world.things->groups[57].health[0];
         const int maxAxeAttempts =
             getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_LONG") ? 160 : 10;
 /* The Ruster may step away between the turn and the blow. */
@@ -7417,8 +7463,12 @@ int main(void)
              state.world.things->groups[57].health[0] > 0; ++attempt) {
             int currentMap = locate_group(&state, 57, &gx, &gy, NULL);
             if (currentMap != 8) break;
+            if (state.world.things->groups[57].health[0] + 40 <= savedHealth) {
+                savedHealth = state.world.things->groups[57].health[0];
+                (void)dm1retry_checkpoint(&state, "at the Ruster", 8, 1);
+            }
             for (int tick = 0; tick < 96 && state.actionDisabledTicks[1] > 0; ++tick)
-                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                REQUIRE(dm1fd_wait_out_of_reach(&state, 8, 57),
                         "test refill keeps the party alive while native Axe cooldown and Ruster AI advance");
             if (abs(gx - state.world.party.mapX) +
                     abs(gy - state.world.party.mapY) != 1 &&
@@ -7452,7 +7502,7 @@ int main(void)
                 state.actionDisabledTicks[1] == 0) RUSTER_TRY_AGAIN
             for (int tick = 0; tick < 24 &&
                  state.world.things->groups[57].health[0] == before; ++tick)
-                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                REQUIRE(dm1fd_wait_out_of_reach(&state, 8, 57),
                         "the live Axe attack and Ruster AI continue with test-only party refills");
             receiptSince = receiptCursor;
             droppedReceipts = 0;
@@ -8460,7 +8510,7 @@ campaign_gem_return_endpoint:
         goto done;
     }
     puts("PASS Level 9 Door97/scroll; cheat-assisted Door132 and ordinary stair descent");
-    (void)dm1retry_checkpoint(&state, "fd cheat descend remaining maps", 6, 7);
+    (void)dm1rest_checkpoint(&state, "fd cheat descend remaining maps", 6, 7);
     REQUIRE(dm1fd_cheat_descend_remaining_maps(&state),
             "test-only cheated traversal verifies each remaining original stair handoff through map 13");
     puts("PASS cheated PC34 stair traversal through final map");

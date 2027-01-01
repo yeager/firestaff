@@ -18,18 +18,21 @@ static int dm1m4_nearest_group(const M11_GameViewState *s,int map,int x,int y)
    if(dm1m4_group(s,map,gx,gy)>=0){int d=abs(gx-x)+abs(gy-y);if(d<best)best=d;}
  return best;
 }
+static int dm1_rested(const M11_GameViewState *s)
+{
+ for(int i=0;i<3;i++)
+  if(s->world.party.champions[i].hp.current*5<s->world.party.champions[i].hp.maximum*4||
+     s->world.party.champions[i].mana.current*2<s->world.party.champions[i].mana.maximum)return 0;
+ return 1;
+}
 static int dm1_rest_while_safe(M11_GameViewState *s,int map)
 {
  int x=s->world.party.mapX,y=s->world.party.mapY;
  unsigned start=s->world.gameTick;
- if(dm1m4_nearest_group(s,map,x,y)<4)return 1;
+ if(dm1_rested(s)||dm1m4_nearest_group(s,map,x,y)<4)return 1;
  if(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||!s->resting)return 0;
  while(s->world.gameTick-start<2048&&s->resting&&dm1m4_nearest_group(s,map,x,y)>=4&&dm1iron_party_alive(s)){
-  int ready=1;
-  for(int i=0;i<3;i++)
-   if(s->world.party.champions[i].hp.current*5<s->world.party.champions[i].hp.maximum*4||
-      s->world.party.champions[i].mana.current*2<s->world.party.champions[i].mana.maximum)ready=0;
-  if(ready)break;
+  if(dm1_rested(s))break;
   if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
  }
  if(s->resting&&(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||s->resting))return 0;
@@ -38,6 +41,12 @@ static int dm1_rest_while_safe(M11_GameViewState *s,int map)
   s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,
   dm1m4_nearest_group(s,map,x,y));
  return dm1iron_party_alive(s);
+}
+/* Sleep first: waking at a fixed tick would undo the wait of a retry. */
+static int dm1rest_checkpoint(M11_GameViewState *s,const char *place,int attempts,int wait)
+{
+ if(dm1retry_active())(void)dm1_rest_while_safe(s,s->world.party.mapIndex);
+ return dm1retry_checkpoint(s,place,attempts,wait);
 }
 static int dm1_pc34_map4_riddle_items_route_real(M11_GameViewState *s,unsigned char *fb)
 {
