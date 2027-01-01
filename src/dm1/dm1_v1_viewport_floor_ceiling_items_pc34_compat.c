@@ -262,6 +262,10 @@ int dm1_item_sprite_blit_plan(DM1_ItemSpriteBlitPlan *out_plan,
     DM1_ItemSpriteBlitPlan plan;
     int zoneX = 0;
     int zoneY = 0;
+    static const signed char lane_by_row[12] = {
+        0, -1, 1, -1, 1, 0, -1, 1, 0, -1, 1, 0
+    };
+    int lane;
     int is_alcove;
     int view_cell;
     int depth;
@@ -282,10 +286,15 @@ int dm1_item_sprite_blit_plan(DM1_ItemSpriteBlitPlan *out_plan,
     plan.aspect_index = dm1_item_aspect_index(thingType, subtype);
     is_alcove = sourceZoneRow >= 2548 && sourceZoneRow < 2569;
     view_cell = is_alcove ? 4 : relativeCell;
+    /* DUNVIEW.C F0115:4995: the right lane always flips, the left lane never,
+     * and the centre lane flips view cells 1 (front right) and 2 (back right).
+     * The lane of each C2500 row follows from G2028. */
+    lane = sourceZoneRow >= 0 && sourceZoneRow < 12 ? lane_by_row[sourceZoneRow] : 0;
     plan.use_mirror = !is_alcove &&
         (plan.aspect_index >= 0 &&
          (dm1_object_aspect_graphic_info(plan.aspect_index) & 0x0001u) &&
-         (relativeCell == 1 || relativeCell == 3)) ? 1 : 0;
+         (lane > 0 || (lane == 0 &&
+                       (relativeCell == 1 || relativeCell == 2)))) ? 1 : 0;
     plan.transparent_color = 10;
 
     /* ReDMCSB DUNVIEW.C F0115 lines 4820-5075 resolves object aspect,

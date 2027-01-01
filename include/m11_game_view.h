@@ -1400,6 +1400,11 @@ typedef struct M11_GameViewState {
     unsigned int dm1ActingActionListOwnerOrdinal;
     int dm1ActingActionCount;
     int dm1ActingNativeMenuBox[4]; /* selected C560 x,y,width,height */
+    /* DM1 keeps the menu that was open when the party fell asleep on the
+     * screen until it wakes (GAMELOOP.C:84-87, F0390:751-760). */
+    unsigned int dm1RestingMenuOrdinal;
+    unsigned char dm1RestingMenuActions[3];
+    int dm1RestingNativeMenuBox[4];
     /* ReDMCSB MENU.C G0491 + F0407 / TIMELINE.C F0253 bounded
      * action-lock mirror.  DM1 disables a champion's action icon
      * after most F0407 actions and re-enables it when the action

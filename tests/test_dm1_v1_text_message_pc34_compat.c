@@ -351,7 +351,23 @@ static void test_linefeed_refreshes_previous_row(void) {
     DM1_V1_TextMessageState state;
     const DM1_V1_MessageRow* row;
 
+    /* PC 3.4 renews the new row, Atari ST none: the old text keeps its time. */
+    for (int renews = DM1_V1_TEXT_FEED_RENEWS_NEW_ROW;
+         renews <= DM1_V1_TEXT_FEED_RENEWS_NOTHING; renews += 2) {
+        dm1_v1_text_init(&state);
+        state.feedRenews = renews;
+        dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, "ONE");
+        dm1_v1_text_set_game_time(&state, 30);
+        dm1_v1_text_print_linefeed(&state);
+        row = dm1_v1_text_get_row(&state, DM1_V1_MESSAGE_AREA_ROW_COUNT - 2);
+        ASSERT_STR_EQ(row->text, "ONE", "linefeed preserves previous text");
+        ASSERT_EQ(row->expirationTime, 70, "linefeed keeps the old deadline");
+        row = dm1_v1_text_get_row(&state, DM1_V1_MESSAGE_AREA_ROW_COUNT - 1);
+        ASSERT_EQ(row->expirationTime, renews ? -1 : 100, "new row");
+    }
+
     dm1_v1_text_init(&state);
+    state.feedRenews = DM1_V1_TEXT_FEED_RENEWS_OLD_ROW;
     dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, "ONE");
     dm1_v1_text_set_game_time(&state, 30);
     dm1_v1_text_print_linefeed(&state);

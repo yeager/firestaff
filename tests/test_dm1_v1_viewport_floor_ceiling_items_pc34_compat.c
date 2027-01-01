@@ -579,8 +579,22 @@ static void test_item_sprite_blit_plan_ownership(void)
                "M612 + G0209 container native object graphic");
     expect_int("item.blit.c2500.aspect", plan.aspect_index, 0,
                "G0208 container object-info aspect");
-    expect_int("item.blit.c2500.mirror", plan.use_mirror, 1,
-               "DUNVIEW.C G0209 mirror-on-right flag");
+    expect_int("item.blit.c2500.mirror", plan.use_mirror, 0,
+               "F0115:4995 flips view cells 1 and 2 only, and 3 is back left");
+    {
+        /* F0115:4995: row 8 is D1C, 9 is D1L and 10 is D1R. */
+        static const int expected[3][4] = {{0, 1, 1, 0}, {0, 0, 0, 0}, {1, 1, 1, 1}};
+        for (int lane = 0; lane < 3; ++lane) {
+            for (int cell = 0; cell < 4; ++cell) {
+                DM1_ItemSpriteBlitPlan chest;
+                memset(&chest, 0, sizeof(chest));
+                (void)dm1_item_sprite_blit_plan(&chest, 9, 0, cell, 1, 1, 8 + lane,
+                                                0, 0, 0, 0, 224, 136, 32, 16);
+                expect_int("item.blit.flip.lane.cell", chest.use_mirror,
+                           expected[lane][cell], "DUNVIEW.C F0115:4995");
+            }
+        }
+    }
     expect_int("item.blit.c2500.transparent", plan.transparent_color, 10,
                "DUNVIEW.C F0791 C10 transparent blit");
     expect_int("item.blit.c2500.scale", plan.scale_index, 0,

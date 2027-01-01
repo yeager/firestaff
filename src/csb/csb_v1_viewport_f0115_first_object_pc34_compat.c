@@ -112,7 +112,7 @@ int csb_v1_viewport_f0115_native_floor_mirror_pc34(
     lane = lane_by_row[source_zone_row];
     if (native_graphic != 498 && native_graphic != 562 &&
         native_graphic != 578) return 0;
-    return lane > 0 || (lane == 0 && (view_cell == 1 || view_cell == 3));
+    return lane > 0 || (lane == 0 && (view_cell == 1 || view_cell == 2));
 }
 
 const uint8_t *csb_v1_viewport_f0115_amiga_object_palette_pc34(int scale_index)

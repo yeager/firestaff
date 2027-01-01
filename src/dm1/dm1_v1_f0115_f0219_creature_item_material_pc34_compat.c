@@ -130,7 +130,7 @@ int dm1_v1_f0115_f0219_creature_item_material_receipt_pc34(
         receipt.flipHorizontal =
             (dm1_object_aspect_graphic_info(dm1_item_aspect_index(
                 request->thingType, request->subtype)) & 1u) != 0 &&
-            (request->relativeCell == 1 || request->relativeCell == 3);
+            (request->relativeCell == 1 || request->relativeCell == 2);
         palette_for_depth(1, receipt.paletteMap);
     } else {
         DM1_CreatureDrawPlacement placement;

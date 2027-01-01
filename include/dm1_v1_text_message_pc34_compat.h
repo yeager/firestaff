@@ -127,7 +127,18 @@ typedef struct {
     int messageAreaWidth;
     /* FM Towns English prints the start of a word that does not fit. */
     int printsScannedPrefix;
+    /* Which row a line feed gives another 70 ticks (DM1_V1_TEXT_FEED_*). */
+    int feedRenews;
 } DM1_V1_TextMessageState;
+
+/* TEXT.C F0047 prints its empty buffer after the new row in PC 3.4 and
+ * Amiga 3.6, before it in FM Towns, and not at all in Atari ST and
+ * Amiga 2.x. F0046:1663 renews the row it prints on. */
+enum {
+    DM1_V1_TEXT_FEED_RENEWS_NEW_ROW = 0,
+    DM1_V1_TEXT_FEED_RENEWS_OLD_ROW = 1,
+    DM1_V1_TEXT_FEED_RENEWS_NOTHING = 2
+};
 
 /* ── API ────────────────────────────────────────────────────────────── */
 

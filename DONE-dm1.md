@@ -94,7 +94,7 @@ fixed this way:
   alcove the original shows it (F0115); Firestaff did not.
 
 Then the same clicks were sent to both programs, from eight saved games on
-Levels 4 to 12, and every picture compared. Found and fixed:
+Levels 9 to 12, and every picture compared. Found and fixed:
 
 - An original save (or an export) got the wall, floor and door ornaments of
   the launched DUNGEON.DAT's tables, read from a wrong place, so levers,
@@ -117,6 +117,24 @@ Levels 4 to 12, and every picture compared. Found and fixed:
 - The casters' names are hatched too while the party sleeps.
 - The overdue stamina bar is drawn when a champion becomes or stops being
   leader or changes place (F0368, F0070).
+
+Random clicks over the whole screen followed, the same in both programs, with
+the party, creatures, random numbers and pictures compared. Found and fixed:
+
+- The movement arrows are hatched while an inventory is open, but a click on
+  them still moved or turned the party on PC (PANEL.C F0355, G0449).
+- An open action menu stays on the screen, hatched, while the party sleeps
+  (F0456, F0390). Firestaff showed the three hands instead.
+- A chest in the back left corner of a square was mirrored and one in the back
+  right corner was not (F0115:4995). The same holds for the two other things
+  the original mirrors, and for things on the squares to the left and right.
+- The star with the damage of a blow picked other pixels of the picture than
+  F0129 does.
+- A new message gave the line above it another 70 ticks. In PC 3.4 and Amiga
+  3.6 the old line keeps its time (TEXT.C F0047), and on Atari ST and Amiga
+  2.x too.
+- Opening or closing an action menu draws an overdue stamina bar (F0388,
+  F0389).
 
 ## Wall slabs and empty corners at 32:9 in DM1 Modern
 

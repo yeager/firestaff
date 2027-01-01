@@ -114,8 +114,7 @@ static void dm1_v1_text_print_string(DM1_V1_TextMessageState* state,
     if (!text) return;
 
     row = &state->rows[state->cursorRow];
-    /* TEXT.C F0047:1746 calls F0046 even for the empty buffer before LF.
-     * F0046:1662-1664 refreshes the row lifetime without drawing glyphs. */
+    /* F0046:1663 renews the row's lifetime also when nothing is printed. */
     if (!text[0]) {
         row->expirationTime = state->gameTime + DM1_V1_MESSAGE_ROW_EXPIRATION_TICKS;
         return;
@@ -253,11 +252,16 @@ void dm1_v1_text_print_message(DM1_V1_TextMessageState* state,
          * start of that word in its buffer and prints it on both rows. */
         if (lastSpace && *scan && *scan != '\n' && !state->printsScannedPrefix)
             segment[lastSpace - text] = '\0';
-        dm1_v1_text_print_string(state, color, segment);
+        if (segment[0] || *scan != '\n' ||
+            state->feedRenews == DM1_V1_TEXT_FEED_RENEWS_OLD_ROW)
+            dm1_v1_text_print_string(state, color, segment);
         if (*scan == '\n') {
             /* F0047:1752-1762 creates a row even at (0,0) and resets
              * the column. F0051 passes its line feed through F0047. */
             dm1_v1_text_create_new_row(state);
+            if (!segment[0] &&
+                state->feedRenews == DM1_V1_TEXT_FEED_RENEWS_NEW_ROW)
+                dm1_v1_text_print_string(state, color, segment);
             state->cursorColumn = 0;
             text = scan + 1;
         } else if (!*scan) {

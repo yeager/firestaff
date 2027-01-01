@@ -173,7 +173,7 @@ int dm1_v1_f0115_near_object_decoration_material_receipt_pc34(
         receipt.flipHorizontal =
             (dm1_object_aspect_graphic_info(dm1_item_aspect_index(
                 request->thingType, request->subtype)) & 1u) != 0 &&
-            (request->sourceCellOwner == 1 || request->sourceCellOwner == 3);
+            (request->sourceCellOwner == 1 || request->sourceCellOwner == 2);
         break;
     }
 

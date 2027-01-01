@@ -1375,6 +1375,11 @@ static int m11_is_dm1_media009(const M11_GameViewState* state);
 static void m11_dm1_bind_melee_edition(M11_GameViewState *state)
 {
     if (strcmp(state->sourceId, "dm1") != 0) return;
+    state->dm1V1TextMessage.feedRenews =
+        state->theronCampaign || state->assetLoader.dm1Fmtowns
+            ? DM1_V1_TEXT_FEED_RENEWS_OLD_ROW
+        : m11_is_dm1_media009(state) ? DM1_V1_TEXT_FEED_RENEWS_NOTHING
+        : DM1_V1_TEXT_FEED_RENEWS_NEW_ROW;
     if (m11_theron_campaign_bind_rules(state)) return;
     DM1_BindMeleeEdition_Compat(&state->world,
         state->assetLoader.dm1Fmtowns ? DM1_MELEE_EDITION_FMTOWNS
@@ -50957,6 +50962,7 @@ static M11_GameInputResult m11_enqueue_terminal_mouse(M11_GameViewState *,int,in
 
 static M11_GameInputResult m11_csb_fmtowns_source_command(
     M11_GameViewState *state, int command, int x, int y);
+static void m11_dm1_hold_menu_for_rest(M11_GameViewState *state);
 static void m11_csb_drain_command_queue(M11_GameViewState *state);
 static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* state) {
     int mouthRedraw;
@@ -58152,7 +58158,8 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             state->mapOverlayActive = 0;
             state->inventoryPanelActive = 0;
             state->spellPanelOpen = 0;
-            /* MENU.C F0390:751-754 returns to hatched icons during rest. */
+            /* MENU.C F0390:751-754 clears G0506 during rest. */
+            m11_dm1_hold_menu_for_rest(state);
             M11_GameView_ClearActingChampion(state);
             state->resting = 1;
             state->world.partyIsResting = 1;
@@ -59748,7 +59755,8 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
              * not just the M11 presentation flag.  Save/resume, F0230's
              * attack wake path, and F0303 skill queries consume the world
              * and lifecycle mirrors on later ticks. */
-            /* MENU.C F0390:751-754 returns to hatched icons during rest. */
+            /* MENU.C F0390:751-754 clears G0506 during rest. */
+            m11_dm1_hold_menu_for_rest(state);
             M11_GameView_ClearActingChampion(state);
             state->resting = 1;
             state->world.partyIsResting = 1;
@@ -65203,6 +65211,9 @@ static int m11_source_mouse_parent(const M11_GameViewState *state,int x,int y,in
     event.kind=DM1_V1_INPUT_KIND_MOUSE;event.x=x;event.y=y;event.buttonMask=buttonMask;
     if(!DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(&probe,event)||!probe.count)return 0;
     int command=probe.commands[0].command;
+    /* PANEL.C F0355:2445 puts G0449 in place of G0448: the hatched arrows
+     * do nothing while an inventory is open. */
+    if(state->inventoryPanelActive&&command>=1&&command<=6)return 0;
     if(command!=80&&command!=83)return command;
     /* COMMAND.C G0449: C070/C071 precede the C081 panel rectangle,
      * including while F0346 owns a candidate. Do not flatten all viewport
@@ -86951,6 +86962,19 @@ static int m11_csb_is_atari_st_action_owner(const M11_GameViewState *state)
                        profile->variant_id == CSB_V1_VARIANT_ST21_EN);
 }
 
+/* Keeps the open menu for the painter before C145 clears its owner. */
+static void m11_dm1_hold_menu_for_rest(M11_GameViewState *state)
+{
+    state->dm1RestingMenuOrdinal = 0;
+    if (m11_is_dm1_source_kind(state->sourceKind) &&
+        state->actingChampionOrdinal != 0 &&
+        M11_GameView_GetActingActionIndices(state, state->dm1RestingMenuActions)) {
+        state->dm1RestingMenuOrdinal = state->actingChampionOrdinal;
+        memcpy(state->dm1RestingNativeMenuBox, state->dm1ActingNativeMenuBox,
+               sizeof(state->dm1RestingNativeMenuBox));
+    }
+}
+
 int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) {
     unsigned int setIdx;
     if (!state) return 0;
@@ -87066,6 +87090,8 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
     }
     /* DM1 stores an ORDINAL (1-based), matching G0506. */
     state->actingChampionOrdinal = (unsigned int)(championIndex + 1);
+    /* F0389:730 redraws the box, and with it an overdue stamina bar. */
+    state->dm1Pc34MovementBar[championIndex].pending = 0;
     return 1;
 }
 
@@ -87091,6 +87117,10 @@ void M11_GameView_ClearActingChampion(M11_GameViewState* state) {
             profile->runtime.party_state.Champions[ordinal - 1].Attributes |= 0x8000u;
         (void)csb_v1_runtime_set_acting_champion_ordinal(&profile->runtime, 0);
     }
+    /* F0388:690 redraws the box, and with it an overdue stamina bar. */
+    if (state->actingChampionOrdinal > 0 &&
+        state->actingChampionOrdinal <= CHAMPION_MAX_PARTY)
+        state->dm1Pc34MovementBar[state->actingChampionOrdinal - 1].pending = 0;
     state->actingChampionOrdinal = 0;
     state->dm1ActingActionListOwnerOrdinal = 0;
     state->dm1ActingActionCount = 0;
@@ -92320,7 +92350,7 @@ int M11_GameView_ObjectUsesFlipOnRight(int thingType, int subtype,
     int aspectIndex = dm1_item_aspect_index(thingType, subtype);
     if (aspectIndex < 0) return 0;
     return ((dm1_object_aspect_graphic_info(aspectIndex) & 0x0001u) &&
-            (relativeCell == 1 || relativeCell == 3)) ? 1 : 0;
+            (relativeCell == 1 || relativeCell == 2)) ? 1 : 0;
 }
 
 int M11_GameView_GetCreaturePaletteChange(int depthPaletteIndex,
@@ -96966,18 +96996,30 @@ static int m11_draw_dm_action_menu(const M11_GameViewState* state,
     char nameBuf[16];
     const struct ChampionState_Compat* champ;
     if (!state) return 0;
-    actingIndex = state->actingChampionOrdinal > 0
-                      ? (int)state->actingChampionOrdinal - 1
+    /* C145 hatches the open menu (F0456), and F0390 then leaves the action
+     * area alone until F0457 redraws it after the party wakes. */
+    const int heldMenu = state->resting && state->actingChampionOrdinal == 0 &&
+                         state->dm1RestingMenuOrdinal > 0 &&
+                         m11_is_dm1_source_kind(state->sourceKind);
+    const unsigned int ordinal = heldMenu ? state->dm1RestingMenuOrdinal
+                                          : state->actingChampionOrdinal;
+    actingIndex = ordinal > 0
+                      ? (int)ordinal - 1
                       : -1;
     champ = (actingIndex >= 0 && actingIndex < CHAMPION_MAX_PARTY)
                 ? &state->world.party.champions[actingIndex]
                 : NULL;
 
-    gotActions = M11_GameView_GetActingActionIndices(state, actions);
+    if (heldMenu) {
+        memcpy(actions, state->dm1RestingMenuActions, sizeof(actions));
+        gotActions = 1;
+    } else {
+        gotActions = M11_GameView_GetActingActionIndices(state, actions);
+    }
     if (!gotActions) return 0;
     visibleRows = m11_count_source_action_menu_rows(actions);
     if (visibleRows <= 0) return 0;
-    menuState.acting_champion_ordinal = (int)state->actingChampionOrdinal;
+    menuState.acting_champion_ordinal = (int)ordinal;
     menuState.champion_count = state->world.party.championCount;
     menuState.acting_champion_present = champ && champ->present;
     menuState.action_row_count = visibleRows;
@@ -96997,7 +97039,8 @@ static int m11_draw_dm_action_menu(const M11_GameViewState* state,
     if (state->assetLoader.atariStDm1) {
         /* ACTIDRAW.C F0387 MEDIA009: M520 uses the selected C560 box,
          * 96-pixel C010 stride and 45-line source, never PC's 87-pixel zone. */
-        const int *box = state->dm1ActingNativeMenuBox;
+        const int *box = heldMenu ? state->dm1RestingNativeMenuBox
+                                  : state->dm1ActingNativeMenuBox;
         if (box[0] != 224 || box[1] != 77 || box[2] != 96 ||
             box[3] != 9 + visibleRows * 12) return 0;
         selectedGraphic.x = box[0]; selectedGraphic.y = box[1];
@@ -99595,7 +99638,8 @@ static void m11_draw_v1_action_area_overlay(const M11_GameViewState* state,
         return;
     }
 
-    if (state->actingChampionOrdinal != 0 &&
+    if ((state->actingChampionOrdinal != 0 ||
+         (state->resting && state->dm1RestingMenuOrdinal != 0)) &&
         m11_draw_dm_action_menu(state, framebuffer,
                                 framebufferWidth, framebufferHeight)) {
         return;
@@ -104877,10 +104921,16 @@ static void m11_draw_dm1_action_result_f0385(
             if (result > 40)
                 M11_AssetLoader_BlitRegion(slot, 0, 0, 96, 45, framebuffer,
                     framebufferWidth, framebufferHeight, 224, 77, -1);
-            else
-                M11_AssetLoader_BlitScaled(slot, framebuffer, framebufferWidth,
-                    framebufferHeight, result > 15 ? 242 : 251, 81,
-                    result > 15 ? 64 : 42, 37, -1);
+            else {
+                unsigned char burst[64 * 37];
+                const int burst_w = result > 15 ? 64 : 42;
+                if (!dm1_v1_early_shrink(slot->pixels, 96, 96, 45, burst,
+                                         burst_w, 37, NULL)) return;
+                for (int row = 0; row < 37 && 81 + row < framebufferHeight; ++row)
+                    memcpy(framebuffer + (81 + row) * framebufferWidth +
+                               (result > 15 ? 242 : 251),
+                           burst + row * burst_w, (size_t)burst_w);
+            }
             snprintf(text, sizeof(text), "%d", result);
             goto draw_text;
         }
@@ -104899,9 +104949,11 @@ static void m11_draw_dm1_action_result_f0385(
             M11_AssetLoader_BlitRegion(slot, 0, 0,
                 width < area.w ? width : area.w, height, framebuffer,
                 framebufferWidth, framebufferHeight, x, y, -1);
-        else
-            M11_AssetLoader_BlitScaled(slot, framebuffer, framebufferWidth,
-                framebufferHeight, x, y, width, height, -1);
+        else if (!dm1_v1_f0129_blit_indexed_clipped_pc34(
+                     slot->pixels, (int)slot->width, (int)slot->height,
+                     framebuffer, framebufferWidth, framebufferWidth,
+                     framebufferHeight, x, y, width, height, NULL, 0, -1))
+            return;
         snprintf(text, sizeof(text), "%d", result);
     } else {
         snprintf(text, sizeof(text), "%s",
