@@ -1,3 +1,34 @@
+## The castle with an ordinary party (2026-12)
+
+PC DOS. The four champions of the original program's own save `sksave3.dat`
+(137 to 264 health) walked the whole way from map 8 to the platforms before
+Dragoth on map 38 without endless health. This was not one sitting:
+
+- The way was cut into 57 stretches. Each starts in a world whose levers, valves
+  and doors had been worked earlier by the scripted player with endless health;
+  the ordinary party was put there and had to reach the end of the stretch with
+  all four alive.
+- Steps, blows, spells, doors and ladders were real clicks, chosen by a search
+  that tries many continuations and keeps the best, so a person will lose
+  champions more often. Food and water were topped up to 1200 between stretches.
+- All 57 were passed. The final fight was won in the same way before
+  ("Weapon blows, the final fight and its end").
+
+Places that kill an ordinary party at once turned out to be puzzles that work as
+the data says, not faults:
+
+- Map 8: the fireballs circling the turning squares come from four wall sockets.
+  Take off each cover plate and the Techeye behind it, two from the room in the
+  north, two through the false wall at 5,20. A thing thrown on the plate at
+  7,12 opens the door at 5,15 for a moment.
+- Map 2: the shooters in the long corridor fire every ten ticks. With Aura of
+  Speed one gets through behind a salvo; the lever at 5,8 turns them off.
+- Map 9: the pit at 11,10 opens and closes while somebody stands on the plate at
+  11,8, and Aura of Speed gets one across.
+- Map 4: blinking teleporters throw one into pits; step on them just after they
+  go out.
+- Map 38: platforms move one square every other tick; one rides them.
+
 ## Champions from the cells, flashes and summoners (2026-12)
 
 List 20 of the comparison with the DOS program. The diagnostic version agreed

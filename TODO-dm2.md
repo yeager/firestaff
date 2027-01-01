@@ -26,10 +26,12 @@ The DOS viewport has been compared with the original program in an emulator
 (`DONE-dm2.md`, "Viewport compared with the original program"); the known
 differences are item 11. Most important first:
 
-1. Play the castle without endless health. The route from map 9 to level 38 has
-   only been walked with health, stamina, food and water refilled, so the
-   difficulty there is untried. The final fight itself has been won without
-   help (`DONE-dm2.md`, "Weapon blows, the final fight and its end").
+1. Play the game in one sitting without endless health. The castle has been
+   walked by an ordinary party in 57 separate stretches (`DONE-dm2.md`, "The
+   castle with an ordinary party"), but the way from New Game to the castle
+   beyond the village has only been played with health and stamina refilled.
+   Since new champions no longer have ten times their health, its difficulty is
+   untried.
 2. Play Macintosh, Amiga and FM Towns past the village. All three share the
    PC rules, interface and mouse table now (`DONE-dm2.md`, "The Macintosh,
    Amiga and FM Towns editions"), but only the first maps have been played
