@@ -15132,3 +15132,11 @@ pits of a fitting on a side wall follow that wall instead of smearing along it.
 Looked at in 55 views with 35 ornament numbers on PC 3.4, and in
 two of them on Atari ST 1.2, Amiga 2.0 and 3.6. Software OpenGL only. The mean
 brightness on both sides of the edge differs by less than 1 percent (median).
+
+## Teleporter beside the party
+
+ReDMCSB DUNVIEW.C F0125 and F0126 end with F0113 for a visible teleporter on
+D0L and D0R. The square table of the F0128 scheduler refused that step, so the
+field was missing in Original and Modern. Seen at map 7, 26 17 facing north and
+south on PC 3.4, and facing south in Modern on Atari ST 1.2, Amiga 2.0 and 3.6.
+Not compared with the running original program.

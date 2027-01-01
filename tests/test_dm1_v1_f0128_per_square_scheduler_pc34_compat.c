@@ -187,6 +187,16 @@ static void test_class_table(void)
     expect_int("d0c.field", d0c ? d0c->fieldCapable : 0, 1,
                "ReDMCSB DUNVIEW.C:8315-8317 F0127 D0C F0113 field");
 
+    for (int side = 0; side < 2; ++side) {
+        const DM1_V1_F0128SquareClassPc34 *beside =
+            DM1_V1_F0128_PerSquareSchedulerClassForSquarePc34Compat(
+                side ? DM1_V1_F0128_VIEW_SQUARE_D0R
+                     : DM1_V1_F0128_VIEW_SQUARE_D0L);
+        expect_int(side ? "d0r.field" : "d0l.field",
+                   beside ? beside->fieldCapable : 0, 1,
+                   "ReDMCSB DUNVIEW.C F0125/F0126 draw a visible teleporter field");
+    }
+
     expect_int("contract.mentions_f0128",
                strstr(DM1_V1_F0128_PerSquareSchedulerSourceContractPc34Compat(),
                       "F0128") != NULL,
