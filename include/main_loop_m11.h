@@ -306,6 +306,9 @@ float M11_GamepadPointerStep(int processedValue, uint32_t elapsedMs, int windowH
 /* How far a place dx,dy away is for a push in direction stepX,stepY, straight
  * ahead counting much less than sideways; negative when it does not lie that way. */
 float M11_GamepadJumpCost(float dx, float dy, int stepX, int stepY);
+/* The hero whose weapon a face button stands for: 0 to 3 clockwise from the
+ * left button, or -1. */
+int M11_GamepadWeaponButton(int button);
 int M11_InputHeldMotionCandidateIndex(int last, int offset, int count);
 /* Resolve CSB gameplay movement through the configured host bindings. Returns
    1 for a movement key (including a deliberately unbound default key). */

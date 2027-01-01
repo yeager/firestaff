@@ -230,6 +230,7 @@ A gamepad works too, in Dungeon Master, Chaos Strikes Back and Theron's Quest:
 | Left trigger held, with the right stick | Steer the pointer. On a champion's page the right stick always does |
 | Left trigger held, with the D-pad | Jump to the next thing that can be clicked |
 | Right trigger | Click with the pointer |
+| Left trigger held, with X, Y, B or A | Use the weapon of the first, second, third or fourth champion. Press again for the first, second or third way to strike; A passes |
 | A | Choose in menus, and enter the dungeon |
 | B | Close a champion's page, otherwise ask to leave the game |
 

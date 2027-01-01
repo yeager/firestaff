@@ -2171,6 +2171,7 @@ static int m11_map_normalized_touch_to_game_source(
  * button. The original games take, throw, cast and press by pointing. */
 static struct {
     int steering, pressed, moving, jumped;
+    int striking; /* the face button that holds the mouse button down, plus one */
     int stickWasPointer; /* let go of the trigger first: no turn until the middle */
     float x, y;
     Uint64 lastMs;
@@ -2190,6 +2191,12 @@ static int m11_gamepad_confirms(const SDL_Event *event)
         M12_GamepadMap_ActionForButton(g_m11_pad_map,
             (SDL_GamepadButton)event->gbutton.button) == M12_ACTION_ACCEPT;
 }
+static int m11_gamepad_left_trigger(const M12_GamepadStatus *status, const M12_GamepadMap *map)
+{
+    return status && status->handle && map && map->enabled &&
+        map->axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER].role == M12_AXIS_ROLE_NONE &&
+        SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) >= 8000;
+}
 static int m11_gamepad_right_stick_points(const M11_GameViewState *view,
     const M12_GamepadStatus *status, const M12_GamepadMap *map)
 {
@@ -2200,8 +2207,7 @@ static int m11_gamepad_right_stick_points(const M11_GameViewState *view,
     y = M12_GamepadAxis_Process(&map->axes[SDL_GAMEPAD_AXIS_RIGHTY],
         SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_RIGHTY));
     if ((view && view->active && view->inventoryPanelActive) ||
-        (map->axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER].role == M12_AXIS_ROLE_NONE &&
-         SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) >= 8000)) {
+        m11_gamepad_left_trigger(status, map)) {
         g_m11_pad_pointer.stickWasPointer = x || y;
         return 1;
     }
@@ -2215,18 +2221,16 @@ static int m11_gamepad_dpad_jumps(const M11_GameViewState *view,
     return view && view->active && M11_GameView_UsesDm1Pointer(view) &&
         m11_gamepad_right_stick_points(view, status, map);
 }
-/* The D-pad, while the right stick is the pointer: on to the next thing in that
- * direction that a click would reach. 0 when this picture has none. */
-static int m11_gamepad_pointer_jump(const M11_GameViewState *view, int button)
+/* Everything in the window that a click would reach, by the number of its
+ * target. */
+enum { M11_PAD_TARGETS = 256 };
+typedef struct { float x, y, best; int count, atX, atY; } M11_PadTarget;
+static const M11_PadTarget *m11_gamepad_targets(const M11_GameViewState *view)
 {
-    enum { TARGETS = 256 };
-    static struct { float x, y, best; int count, atX, atY; } t[TARGETS];
+    static M11_PadTarget t[M11_PAD_TARGETS];
     SDL_Window *window = M11_Render_GetWindow();
-    const int stepX = (button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - (button == SDL_GAMEPAD_BUTTON_DPAD_LEFT);
-    const int stepY = (button == SDL_GAMEPAD_BUTTON_DPAD_DOWN) - (button == SDL_GAMEPAD_BUTTON_DPAD_UP);
-    int w = 0, h = 0, grid, here = 0, found = 0, next = 0, sx, sy;
-    float fromX = g_m11_pad_pointer.x, fromY = g_m11_pad_pointer.y, least = 0.0f;
-    if ((!stepX && !stepY) || !view || !window || !SDL_GetWindowSize(window, &w, &h)) return 0;
+    int w = 0, h = 0, grid, found = 0, sx, sy;
+    if (!view || !window || !SDL_GetWindowSize(window, &w, &h)) return NULL;
     grid = SDL_max(h / 60, 1);
     memset(t, 0, sizeof(t));
     /* Ask the window itself, so that every output mode and shape agrees with
@@ -2238,33 +2242,66 @@ static int m11_gamepad_pointer_jump(const M11_GameViewState *view, int button)
                 int id;
                 if (!m11_map_window_pointer_to_game_source(view, x, y, &sx, &sy)) continue;
                 id = M11_GameView_PointerTarget(view, sx, sy);
-                if (id <= 0 || id >= TARGETS) continue;
+                if (id <= 0 || id >= M11_PAD_TARGETS) continue;
                 if (!pass) {
                     t[id].x += (float)x; t[id].y += (float)y; ++t[id].count;
                 } else {
                     const float dx = (float)x - t[id].x / (float)t[id].count;
                     const float dy = (float)y - t[id].y / (float)t[id].count;
                     const float off = dx * dx + dy * dy;
-                    if (!found || t[id].best == 0.0f || off + 1.0f < t[id].best) {
+                    if (t[id].best == 0.0f || off + 1.0f < t[id].best) {
                         t[id].best = off + 1.0f; t[id].atX = x; t[id].atY = y;
                     }
                     found = 1;
                 }
             }
-    if (!found) return 0;
+    return found ? t : NULL;
+}
+static void m11_gamepad_point_at(const M11_PadTarget *target)
+{
+    g_m11_pad_pointer.x = (float)target->atX;
+    g_m11_pad_pointer.y = (float)target->atY;
+    g_m11_pad_pointer.jumped = 1;
+    SDL_WarpMouseInWindow(M11_Render_GetWindow(), g_m11_pad_pointer.x, g_m11_pad_pointer.y);
+}
+/* The D-pad, while the right stick is the pointer: on to the next thing in that
+ * direction that a click would reach. 0 when this picture has none. */
+static int m11_gamepad_pointer_jump(const M11_GameViewState *view, int button)
+{
+    const int stepX = (button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - (button == SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+    const int stepY = (button == SDL_GAMEPAD_BUTTON_DPAD_DOWN) - (button == SDL_GAMEPAD_BUTTON_DPAD_UP);
+    const M11_PadTarget *t = stepX || stepY ? m11_gamepad_targets(view) : NULL;
+    const float fromX = g_m11_pad_pointer.x, fromY = g_m11_pad_pointer.y;
+    int here = 0, next = 0, sx, sy;
+    float least = 0.0f;
+    if (!t) return 0;
     if (m11_map_window_pointer_to_game_source(view, (int)fromX, (int)fromY, &sx, &sy))
         here = M11_GameView_PointerTarget(view, sx, sy);
-    for (int id = 1; id < TARGETS; ++id) {
+    for (int id = 1; id < M11_PAD_TARGETS; ++id) {
         float cost;
         if (!t[id].count || id == here) continue;
         cost = M11_GamepadJumpCost((float)t[id].atX - fromX, (float)t[id].atY - fromY, stepX, stepY);
         if (cost >= 0.0f && (!next || cost < least)) { next = id; least = cost; }
     }
-    if (next) {
-        g_m11_pad_pointer.x = (float)t[next].atX;
-        g_m11_pad_pointer.y = (float)t[next].atY;
-        g_m11_pad_pointer.jumped = 1;
-        SDL_WarpMouseInWindow(window, g_m11_pad_pointer.x, g_m11_pad_pointer.y);
+    if (next) m11_gamepad_point_at(&t[next]);
+    return 1;
+}
+/* With the left trigger held, the face buttons click on the weapons of the four
+ * heroes, clockwise from the left one. While the ways to use a weapon are shown
+ * they choose the first, second and third, and the last one passes. */
+static int m11_gamepad_strikes(const M11_GameViewState *view, const M12_GamepadStatus *status,
+    const M12_GamepadMap *map, int button)
+{
+    const int number = M11_GamepadWeaponButton(button);
+    const M11_PadTarget *t;
+    int id;
+    if (number < 0 || !view || !view->active || !M11_GameView_UsesDm1Pointer(view) ||
+        !m11_gamepad_left_trigger(status, map)) return 0;
+    t = m11_gamepad_targets(view);
+    id = !view->actingChampionOrdinal ? 205 + number : number < 3 ? 201 + number : 200;
+    if (t && t[id].count) {
+        m11_gamepad_point_at(&t[id]);
+        g_m11_pad_pointer.striking = button + 1;
     }
     return 1;
 }
@@ -2294,6 +2331,13 @@ static void m11_gamepad_pointer_update(const M11_GameViewState *view,
         if (map->axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER].role == M12_AXIS_ROLE_NONE)
             pressed = M11_GamepadTriggerHeld(g_m11_pad_pointer.pressed,
                 SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+        if (g_m11_pad_pointer.striking) {
+            pressed = 1;
+            if (g_m11_pad_pointer.pressed &&
+                !SDL_GetGamepadButton(status->handle,
+                    (SDL_GamepadButton)(g_m11_pad_pointer.striking - 1)))
+                pressed = g_m11_pad_pointer.striking = 0;
+        }
         /* Start from where the mouse left the pointer. While the stick moves it,
          * SDL's own position lags one warp behind. */
         (void)SDL_GetMouseState(&x, &y);
@@ -2317,7 +2361,7 @@ static void m11_gamepad_pointer_update(const M11_GameViewState *view,
             g_m11_pad_pointer.y = SDL_clamp(g_m11_pad_pointer.y + dy, 0.0f, (float)(h - 1));
             SDL_WarpMouseInWindow(window, g_m11_pad_pointer.x, g_m11_pad_pointer.y);
         }
-    }
+    } else g_m11_pad_pointer.striking = 0;
     if (pressed != g_m11_pad_pointer.pressed) {
         SDL_Event ev;
         g_m11_pad_pointer.pressed = pressed;
@@ -19681,6 +19725,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                                          gameView && gameView->active);
             if (m11_gamepad_dpad_jumps(gameView, gamepadStatus, gamepadMap) &&
                 m11_gamepad_pointer_jump(gameView, ev.gbutton.button)) continue;
+            if (m11_gamepad_strikes(gameView, gamepadStatus, gamepadMap, ev.gbutton.button)) continue;
             /* On a hero's page the button for back closes the page. */
             if (gpadInput == M12_MENU_INPUT_BACK && gameView && gameView->active &&
                 gameView->inventoryPanelActive && !gameView->dialogOverlayActive &&

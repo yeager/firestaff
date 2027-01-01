@@ -715,6 +715,17 @@ float M11_GamepadJumpCost(float dx, float dy, int stepX, int stepY)
     return ahead <= 0.0f ? -1.0f : ahead + aside * aside / ahead;
 }
 
+int M11_GamepadWeaponButton(int button)
+{
+    switch (button) {
+    case SDL_GAMEPAD_BUTTON_WEST: return 0;
+    case SDL_GAMEPAD_BUTTON_NORTH: return 1;
+    case SDL_GAMEPAD_BUTTON_EAST: return 2;
+    case SDL_GAMEPAD_BUTTON_SOUTH: return 3;
+    default: return -1;
+    }
+}
+
 int M11_InputHeldMotionCandidateIndex(int last, int offset, int count)
 {
     if (count <= 0 || last < -1 || last >= count || offset < 0 || offset >= count)

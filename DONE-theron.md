@@ -122,7 +122,9 @@ and fixed these:
   entrance, which no button did. Steering alone made a fight almost four times
   as slow as with a mouse, so while the right stick is the pointer the D-pad jumps
   to the next thing a click would reach (`M11_GameView_PointerTarget`), in every
-  output mode. A controller plugged in while the program was starting did nothing
+  output mode, and the face buttons use the four heroes' weapons
+  (`m11_gamepad_strikes`): about 15 ticks for a round of blows, against 25 with
+  the jumps and 9 with a mouse. A controller plugged in while the program was starting did nothing
   in the start menu; now it is found within half a second. Tried with a virtual controller in Theron's
   Quest, in Dungeon Master for the PC and in Chaos Strikes Back for the Amiga, not
   with a real one.

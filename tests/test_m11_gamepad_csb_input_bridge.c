@@ -73,6 +73,11 @@ static void check_csb_keyboard_cadence(void) {
         CHECK(M11_GamepadJumpCost(-10.0f, 0.0f, 1, 0) < 0.0f);
         CHECK(M11_GamepadJumpCost(0.0f, -10.0f, 0, -1) == 10.0f);
         CHECK(M11_GamepadJumpCost(10.0f, 20.0f, 1, 0) > M11_GamepadJumpCost(30.0f, 0.0f, 1, 0));
+        CHECK(M11_GamepadWeaponButton(SDL_GAMEPAD_BUTTON_WEST) == 0);
+        CHECK(M11_GamepadWeaponButton(SDL_GAMEPAD_BUTTON_NORTH) == 1);
+        CHECK(M11_GamepadWeaponButton(SDL_GAMEPAD_BUTTON_EAST) == 2);
+        CHECK(M11_GamepadWeaponButton(SDL_GAMEPAD_BUTTON_SOUTH) == 3);
+        CHECK(M11_GamepadWeaponButton(SDL_GAMEPAD_BUTTON_DPAD_UP) == -1);
     }
     CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_W) == M11_ACTION_MOVE_FORWARD);
     CHECK(M11_Input_ActionForScancode(SDL_SCANCODE_S) == M11_ACTION_MOVE_BACKWARD);
