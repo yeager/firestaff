@@ -55,7 +55,7 @@ typedef struct {
 
 static void bw_init(BitWriter* bw) {
     bw->cap = 1024;
-    bw->buf = (uint8_t*)malloc(bw->cap);
+    bw->buf = (uint8_t*)calloc(1u, bw->cap); /* Bits are only ever set. */
     bw->bit_pos = 0;
 }
 
@@ -63,6 +63,7 @@ static void bw_grow(BitWriter* bw) {
     size_t new_cap = bw->cap * 2;
     uint8_t* new_buf = (uint8_t*)realloc(bw->buf, new_cap);
     if (!new_buf) { free(bw->buf); bw->buf = NULL; bw->cap = 0; return; }
+    memset(new_buf + bw->cap, 0, new_cap - bw->cap);
     bw->buf = new_buf;
     bw->cap = new_cap;
 }

@@ -141,7 +141,12 @@ static int dm1_pc34_complete_staff_chaos_return_real(
         return dm1cs_return_failed(s, __func__, __LINE__);
 
     doorStateBefore = (unsigned char)(*doorSquare & 0x07u);
-    if (!dm1fd_walk_with_native_route_combat(s, fb, 13, 24, 7) ||
+    /* The plate is a few steps away and the Red Dragon is near: go there
+     * before looking for a place to rest. */
+    dm1fd_press_on = 1;
+    const int reachedPlate = dm1fd_walk_with_native_route_combat(s, fb, 13, 24, 7);
+    dm1fd_press_on = 0;
+    if (!reachedPlate ||
         s->world.party.mapIndex != 13 || s->world.party.mapX != 24 ||
         s->world.party.mapY != 7 || s->partyDead || s->world.partyDead ||
         !dm1fd_inventory_has_thing(s, 0x9450u) ||

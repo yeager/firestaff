@@ -21462,6 +21462,7 @@ static void m11_theron_place(int kind, int graphic, int* x, int* y, int w, int h
     }
 }
 
+static int m11_dm1_hatch_pattern(const M11_GameViewState *state);
 static void m11_hatch_rect(unsigned char* framebuffer,
                            int framebufferWidth,
                            int framebufferHeight,
@@ -21485,12 +21486,7 @@ static void m11_hatch_rect(unsigned char* framebuffer,
     for (yy = y; yy < y + h; ++yy) {
         int xx;
         for (xx = x; xx < x + w; ++xx) {
-            if (sourceColorPattern == 3) {
-                /* The PC checkers below in another color than black. */
-                if (((xx ^ yy) & 1) == 0)
-                    m11_put_pixel(framebuffer, framebufferWidth,
-                                  framebufferHeight, xx, yy, sourceColor);
-            } else if (sourceColorPattern == 2) {
+            if (sourceColorPattern == 2) {
                 /* VIDEO.C F135 on Atari ST keeps 0xAAAA of an even row and
                  * 0x5555 of an odd one: the other half of the checkers. */
                 if (((xx ^ yy) & 1) != 0)
@@ -105716,11 +105712,14 @@ static int m11_draw_dm1_v1_top_row_receipt(
                 &state->world.party.champions[selected], framebuffer,
                 framebufferWidth, framebufferHeight,
                 DM1_ChampionPanel_PortraitScreenX(selected), 0);
-            /* PANEL.C F0354:2238 hatches the portrait of an invisible party. */
+            /* PANEL.C F0354:2238 hatches the portrait of an invisible party.
+             * It names C12 darkest gray, which only the Amiga uses. */
             if (state->world.magic.event71CountInvisibility > 0)
                 m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
                                DM1_ChampionPanel_PortraitScreenX(selected), 0,
-                               32, 29, M11_COLOR_DARK_GRAY, 3);
+                               32, 29,
+                               m11_dm1_hatch_pattern(state) == 1 ? 12u : 0u,
+                               m11_dm1_hatch_pattern(state));
         }
     }
 

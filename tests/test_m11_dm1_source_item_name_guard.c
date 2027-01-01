@@ -38,7 +38,11 @@ static int check_pc34_bones_name(M11_GameViewState *state)
     state->dm1ObjectNameTableValid = 1;
     strcpy(state->bootAssetMd5, "other-edition");
     if (!DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(state, name, sizeof(name)) ||
-        strcmp(name, "BONES") != 0) goto done;
+        strcmp(name, "12345678BONES") != 0) goto done;
+    /* Atari ST 1.2 English puts a space between them. */
+    strcpy(state->bootAssetMd5, "9ce2eaf7a9e78620e3f17594437caffa");
+    if (!DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(state, name, sizeof(name)) ||
+        strcmp(name, "12345678 BONES") != 0) goto done;
     ok = 1;
 done:
     state->world.things = NULL;

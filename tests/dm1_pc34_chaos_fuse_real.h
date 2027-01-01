@@ -505,6 +505,9 @@ static int dm1_pc34_chaos_fuse_real(M11_GameViewState *s, unsigned char *fb)
     int fused = 0;
     uint32_t lastPlanTick = s->world.gameTick + 1u;
     for (int attempt = 0; attempt < 1024 && !fused; ++attempt) {
+        /* Play without help may save and load again, like a player. */
+        if (attempt % 12 == 0)
+            (void)dm1retry_checkpoint(s, "before Lord Chaos", 6, 5);
         /* No way to the missing side: wait for him to move or for a cage
          * to expire, as a player must. */
         if (s->world.gameTick == lastPlanTick && !dm1fd_test_refill_idle_tick(s))

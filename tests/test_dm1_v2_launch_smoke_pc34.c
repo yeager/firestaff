@@ -269,9 +269,14 @@ int main(void) {
     /* The menu saves on each arrow. Keep the 4K row at its historical
      * index and preserve CSB's independent per-game setting. */
     static const int wide[][3] = {
+        {M12_RES_4096x2160, 4096, 2160},
         {M12_RES_3840x1080, 3840, 1080},
         {M12_RES_5120x1440, 5120, 1440},
-        {M12_RES_7680x2160, 7680, 2160}
+        {M12_RES_7680x2160, 7680, 2160},
+        {M12_RES_2560x1080, 2560, 1080},
+        {M12_RES_3440x1440, 3440, 1440},
+        {M12_RES_3840x1600, 3840, 1600},
+        {M12_RES_5120x2160, 5120, 2160}
     };
     CHECK(M12_RES_3840x2160 == 9);
     menu.view = M12_MENU_VIEW_GAME_OPTIONS;
@@ -297,7 +302,7 @@ int main(void) {
     M12_StartupMenu_HandleInput(&menu, M12_MENU_INPUT_RIGHT);
     CHECK(menu.gameOptions[0].resolution == M12_RES_320x200);
     M12_StartupMenu_HandleInput(&menu, M12_MENU_INPUT_LEFT);
-    CHECK(menu.gameOptions[0].resolution == M12_RES_7680x2160);
+    CHECK(menu.gameOptions[0].resolution == M12_RES_5120x2160);
 
     M12_StartupMenu_Destroy(&reloaded);
     M12_StartupMenu_Destroy(&menu);

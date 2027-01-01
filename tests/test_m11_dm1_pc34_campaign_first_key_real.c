@@ -2085,6 +2085,7 @@ static int dm1fd_wants_mana;
 /* Play without help: creatures do not use stairs, so a hurt party that is
  * hunted takes the nearest staircase, sleeps on the other side and returns,
  * as players do. Every step is an ordinary key. */
+static int dm1fd_press_on; /* A goal at hand comes before a rest. */
 static void dm1fd_rest_over_stairs(M11_GameViewState *s, int map)
 {
     static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
@@ -2093,7 +2094,7 @@ static void dm1fd_rest_over_stairs(M11_GameViewState *s, int map)
     int bestX = -1, bestY = -1, bestD = 0, best = 40, other;
     const int px = s->world.party.mapX, py = s->world.party.mapY;
     uint32_t start = s->world.gameTick;
-    if (!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") || map < 8 ||
+    if (!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") || map < 8 || dm1fd_press_on ||
         s->world.party.mapIndex != map || start < notBefore ||
         !(dm1fd_weary(s) || dm1fd_wants_mana) ||
         dm1m4_nearest_group(s, map, px, py) >= 4) return;
