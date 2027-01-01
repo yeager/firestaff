@@ -4,6 +4,7 @@
 #include "dm1_v1_group_state_bundle_pc34_compat.h"
 #include "dm1_v1_skill_experience_pc34_compat.h"
 #include "dm1_v1_event_timer_pc34_compat.h"
+#include "dm1_v1_inventory_slot_placement_pc34_compat.h"
 #include "memory_champion_lifecycle_pc34_compat.h"
 
 #include "dm1_v1_sound_pc34_compat.h"
@@ -134,9 +135,18 @@ static int atari_dungeon_tail_layout(const uint8_t *tail, size_t tail_size,
     if ((size_t)raw_map_bytes > SIZE_MAX - expected_size) return 0;
     expected_size += raw_map_bytes;
 
-    /* Atari v1.0 precedes F0422's appended dungeon checksum. The complete
-     * source stream must end exactly at the last raw-map byte. */
-    if (expected_size != tail_size) return 0;
+    /* Atari 1.0 and 1.1 end at the last raw-map byte. From 1.2 on, F0433
+     * (CHANGE3_15) adds the sum of all the dungeon's bytes. */
+    if (tail_size != expected_size) {
+        uint16_t sum = 0u;
+        size_t index;
+
+        if (tail_size != expected_size + 2u) return 0;
+        for (index = 0u; index < expected_size; ++index) {
+            sum = (uint16_t)(sum + tail[index]);
+        }
+        if (sum != read_be16(tail + expected_size)) return 0;
+    }
     receipt->dungeon_ornament_seed = read_be16(tail);
     receipt->dungeon_raw_map_byte_count = raw_map_bytes;
     receipt->dungeon_text_word_count = text_words;
@@ -381,8 +391,8 @@ int dm1_v1_original_save_atari_f0435_materialize_dungeon_bytes(
     }
     memcpy(tail, bytes + receipt.dungeon_offset, receipt.dungeon_byte_count);
     /* ReDMCSB LOADSAVE.C F0435/F0434 loads Atari FormatID 1's big-endian
-     * dungeon tail without the later F0422 checksum trailer. Its boundary
-     * was authenticated above before the shared body decoder is called. */
+     * dungeon tail. Its end, and the checksum after it from 1.2 on, were
+     * checked above before the shared body decoder is called. */
     if (!F0505_DUNGEON_LoadAtariV10TailBuffer_Compat(
             tail, (int)receipt.dungeon_byte_count, dungeon, things)) {
         result = DM1_V1_ATARI_SAVE_ERR_DUNGEON;
@@ -655,6 +665,90 @@ static int atari_event_is_before(const struct DM1_Event_V1 *a, int index_a,
     return index_a <= index_b;
 }
 
+int dm1_v1_original_save_68000_scents(
+    const uint8_t *party_info, int first_field_high, const struct DungeonDatState_Compat *dungeon,
+    DM1_V1_NeedsScentListPc34Compat *out_scents, uint32_t *out_fingerprint)
+{
+    DM1_V1_NeedsScentListPc34Compat scents;
+    unsigned int index;
+
+    if (!party_info || !dungeon || !out_scents || !out_fingerprint) return 0;
+    memset(&scents, 0, sizeof(scents));
+    /* DEFS.H PARTY_INFO:861-866: ScentCount at 10, First and LastScentIndex
+     * at 12 and 13, 24 scents at 14 and their strengths at 62. */
+    scents.count = party_info[10u];
+    scents.firstScentIndex = party_info[12u];
+    scents.lastScentIndex = party_info[13u];
+    if (scents.count > DM1_V1_NEEDS_SCENT_CAPACITY ||
+        scents.firstScentIndex > scents.count ||
+        scents.lastScentIndex > scents.count) return 0;
+    for (index = 0u; index < scents.count; ++index) {
+        uint16_t packed_location = read_be16(party_info + 14u + index * 2u);
+        DM1_V1_NeedsScentPc34Compat *scent = &scents.entries[index];
+        const struct DungeonMapDesc_Compat *map;
+        /* DEFS.H SCENT is MapX:5, MapY:5, MapIndex:6. The Atari ST compiler
+         * puts the first field in the lowest bits, the Amiga one in the
+         * highest. */
+        if (first_field_high) {
+            packed_location = (uint16_t)((packed_location >> 11u) |
+                (((packed_location >> 6u) & 0x1fu) << 5u) |
+                ((packed_location & 0x3fu) << 10u));
+        }
+        scent->mapX = (uint16_t)(packed_location & 0x1fu);
+        scent->mapY = (uint16_t)((packed_location >> 5u) & 0x1fu);
+        scent->mapIndex = (uint16_t)((packed_location >> 10u) & 0x3fu);
+        scent->strength = party_info[62u + index];
+        if (scent->mapIndex >= dungeon->header.mapCount) return 0;
+        map = &dungeon->maps[scent->mapIndex];
+        if (scent->mapX >= map->width || scent->mapY >= map->height) return 0;
+    }
+    *out_scents = scents;
+    *out_fingerprint = scents.count != 0u
+        ? atari_scent_receipt_fingerprint(&scents) : 0u;
+    return 1;
+}
+
+int dm1_v1_original_save_68000_active_group_slots(
+    const uint8_t *rows, unsigned int row_count,
+    int16_t *out_slots, int slot_capacity)
+{
+    unsigned int index;
+    int count = 0;
+
+    if ((!rows && row_count) || !out_slots) return -1;
+    for (index = 0u; index < row_count; ++index) {
+        /* F0184 leaves GroupThingIndex at -1 in a slot no longer used. */
+        if (read_be_i16(rows + (size_t)index *
+                        DM1_V1_ATARI_SAVE_ACTIVE_GROUP_BYTES) < 0) continue;
+        if (count >= slot_capacity) return -1;
+        out_slots[count++] = (int16_t)index;
+    }
+    return count;
+}
+
+int dm1_v1_original_save_atari_f0435_use_event_pool_bytes(
+    const uint8_t *bytes, size_t size,
+    const struct DM1_EventQueue_V1 *queue, struct GameWorld_Compat *world)
+{
+    Dm1V1AtariSaveF0435Receipt receipt;
+    int16_t slots[DM1_PC34_ACTIVE_GROUP_CAPACITY];
+    uint8_t *rows = NULL;
+    size_t rows_size = 0u;
+    int count;
+
+    if (!bytes || !queue || !world ||
+        dm1_v1_original_save_atari_f0435_receipt_bytes(
+            bytes, size, &receipt) != DM1_V1_ATARI_SAVE_OK ||
+        atari_f0435_plain_part(bytes, size, &receipt, 1u, &rows, &rows_size) !=
+            DM1_V1_ATARI_SAVE_OK) return 0;
+    count = dm1_v1_original_save_68000_active_group_slots(
+        rows, (unsigned int)(rows_size / DM1_V1_ATARI_SAVE_ACTIVE_GROUP_BYTES),
+        slots, DM1_PC34_ACTIVE_GROUP_CAPACITY);
+    free(rows);
+    return count >= 0 && dm1_v1_original_save_68000_use_event_pool(
+        queue, slots, count, DM1_NATIVE_EDITION_ATARI_ST, world);
+}
+
 int dm1_v1_original_save_atari_f0435_materialize_party_bytes(
     const uint8_t *bytes, size_t size,
     struct GameWorld_Compat *in_out_world,
@@ -699,38 +793,10 @@ int dm1_v1_original_save_atari_f0435_materialize_party_bytes(
     result = dm1_v1_original_save_atari_f0435_party_receipt_bytes(
         bytes, size, &source_party, NULL);
     if (result != DM1_V1_ATARI_SAVE_OK) return result;
-    if (source_party.scent_count > DM1_V1_NEEDS_SCENT_CAPACITY ||
-        source_party.first_scent_index > source_party.scent_count ||
-        source_party.last_scent_index > source_party.scent_count) {
+    if (!dm1_v1_original_save_68000_scents(
+            source_party.raw_party_info, 0, in_out_world->dungeon,
+            &candidate_scents, &candidate_scent_fingerprint)) {
         return DM1_V1_ATARI_SAVE_ERR_COUNTS;
-    }
-    memset(&candidate_scents, 0, sizeof(candidate_scents));
-    candidate_scents.count = source_party.scent_count;
-    candidate_scents.firstScentIndex = source_party.first_scent_index;
-    candidate_scents.lastScentIndex = source_party.last_scent_index;
-    for (champion = 0u; champion < source_party.scent_count; ++champion) {
-        const uint8_t *info = source_party.raw_party_info;
-        const uint16_t packed_location = read_be16(info + 14u + champion * 2u);
-        DM1_V1_NeedsScentPc34Compat *scent =
-            &candidate_scents.entries[champion];
-        const struct DungeonMapDesc_Compat *map;
-        /* ReDMCSB DEFS.H SCENT overlays MapX:bits0..4, MapY:5..9,
-         * MapIndex:10..15 on Atari ST's 16-bit bitfield ABI. */
-        scent->mapX = (uint16_t)(packed_location & 0x1fu);
-        scent->mapY = (uint16_t)((packed_location >> 5u) & 0x1fu);
-        scent->mapIndex = (uint16_t)((packed_location >> 10u) & 0x3fu);
-        scent->strength = info[62u + champion];
-        if (scent->mapIndex >= in_out_world->dungeon->header.mapCount) {
-            return DM1_V1_ATARI_SAVE_ERR_COUNTS;
-        }
-        map = &in_out_world->dungeon->maps[scent->mapIndex];
-        if (scent->mapX >= map->width || scent->mapY >= map->height) {
-            return DM1_V1_ATARI_SAVE_ERR_COUNTS;
-        }
-    }
-    if (candidate_scents.count != 0u) {
-        candidate_scent_fingerprint =
-            atari_scent_receipt_fingerprint(&candidate_scents);
     }
 
     memset(&candidate_party, 0, sizeof(candidate_party));
@@ -789,7 +855,9 @@ int dm1_v1_original_save_atari_f0435_materialize_party_bytes(
                     return DM1_V1_ATARI_SAVE_ERR_COUNTS;
                 }
             }
-            dst->inventory[index] = thing;
+            /* DEFS.H C00_SLOT_READY_HAND..C29: the file has the hands first. */
+            dst->inventory[dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(
+                (int)index + 8)] = thing;
         }
         if (!dm1_v1_original_save_atari_portrait_to_runtime_bytes(
                 src->planar_portrait, dst->portraitBitmap)) {
@@ -1042,25 +1110,25 @@ static int atari_group_on_square(const struct GameWorld_Compat *world,
     return 1;
 }
 
-static int atari_group_is_active(const struct GameWorld_Compat *world,
-                                 int group_index)
+/* GROUP.C F0209:1911-1914: a group on another level is not active, and one
+ * that died or left after the event was made is no error: the event finds
+ * nobody and is dropped when it is due. The host event still has to name a
+ * group, so name the first one. */
+static int atari_event_group(const struct GameWorld_Compat *world,
+                             int map_index, const struct DM1_Event_V1 *source,
+                             int *out_group_index)
 {
-    int index;
-    if (!world || group_index < 0 || world->creatureAICount < 0 ||
-        world->creatureAICount > DM1_PC34_ACTIVE_GROUP_CAPACITY) return 0;
-    for (index = 0; index < world->creatureAICount; ++index) {
-        const int owner = world->creatureAI[index].reserved0;
-        if (owner == group_index ||
-            ((unsigned int)owner <= 0x03ffu &&
-             (owner & 0x03ff) == group_index)) return 1;
-    }
-    return 0;
+    if (!world || !world->things || !world->things->groups ||
+        world->things->groupCount < 1) return 0;
+    if (!atari_group_on_square(world, map_index, source->b_mapX,
+                               source->b_mapY, out_group_index))
+        *out_group_index = 0;
+    return 1;
 }
 
-static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
-                                   int source_event_index,
-                                   struct GameWorld_Compat *world,
-                                   struct TimelineEvent_Compat *event)
+int dm1_v1_original_save_68000_event_to_timeline(
+    const struct DM1_Event_V1 *source, int source_event_index,
+    struct GameWorld_Compat *world, struct TimelineEvent_Compat *event)
 {
     int map_index;
     if (!source || !world || !event) return 0;
@@ -1073,6 +1141,15 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         event->kind = TIMELINE_EVENT_WATCHDOG;
         event->aux0 = DM1_EVENT_WATCHDOG;
         event->aux2 = DM1_EVENT_WATCHDOG;
+        return 1;
+    }
+    if (source->type == DM1_EVENT_CPSE) {
+        /* NEWMAP.C schedules C22 with Map_Time only when the party changes
+         * level. Nothing in the game acts on it. */
+        event->kind = TIMELINE_EVENT_CPSE_CHECK;
+        event->mapIndex = map_index;
+        event->aux0 = DM1_EVENT_CPSE;
+        event->aux2 = DM1_EVENT_CPSE;
         return 1;
     }
     if (source->type == DM1_EVENT_ENABLE_CHAMPION_ACTION) {
@@ -1410,9 +1487,7 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
         /* ReDMCSB GROUP.C F0209 C29-C31 locates its source group from
          * B.Location. C is not part of these event union arms, so use the
          * authenticated C04 and ACTIVE_GROUP owners as the M10 identities. */
-        if (!atari_group_on_square(world, map_index, source->b_mapX,
-                                   source->b_mapY, &group_index) ||
-            !atari_group_is_active(world, group_index)) return 0;
+        if (!atari_event_group(world, map_index, source, &group_index)) return 0;
         event->kind = TIMELINE_EVENT_CREATURE_REACTION;
         event->mapIndex = map_index;
         event->mapX = source->b_mapX;
@@ -1427,23 +1502,7 @@ static int atari_event_to_timeline(const struct DM1_Event_V1 *source,
     if (source->type >= DM1_EVENT_UPDATE_ASPECT_GROUP &&
         source->type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
         int group_index;
-        int creature_index = -1;
-        if (source->type >= DM1_EVENT_UPDATE_ASPECT_CREATURE_0 &&
-            source->type <= DM1_EVENT_UPDATE_ASPECT_CREATURE_3) {
-            creature_index = source->type -
-                             DM1_EVENT_UPDATE_ASPECT_CREATURE_0;
-        } else if (source->type >= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 &&
-                   source->type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
-            creature_index = source->type -
-                             DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
-        }
-        if (!atari_group_on_square(world, map_index, source->b_mapX,
-                                   source->b_mapY, &group_index) ||
-            !atari_group_is_active(world, group_index)) return 0;
-        if (creature_index >= 0 &&
-            creature_index > world->things->groups[group_index].count) {
-            return 0;
-        }
+        if (!atari_event_group(world, map_index, source, &group_index)) return 0;
         event->kind = TIMELINE_EVENT_CREATURE_REACTION;
         event->mapIndex = map_index;
         event->mapX = source->b_mapX;
@@ -1570,7 +1629,7 @@ int dm1_v1_original_save_atari_f0435_materialize_session_bytes(
         const uint16_t event_index = candidate_queue.timeline[index];
         struct TimelineEvent_Compat event;
         if (event_index >= candidate_queue.maxEvents ||
-            !atari_event_to_timeline(
+            !dm1_v1_original_save_68000_event_to_timeline(
                 &candidate_queue.events[event_index], event_index, &candidate_world,
                 &event) ||
             !F0721_TIMELINE_Schedule_Compat(&candidate_world.timeline,

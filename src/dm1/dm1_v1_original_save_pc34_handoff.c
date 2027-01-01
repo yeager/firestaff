@@ -7141,17 +7141,33 @@ static int materialize_original_pc34_timeline(
     return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
 }
 
+/* A saved EVENT pool and the ACTIVE_GROUP slots in use, by any edition.
+ * The EVENT bytes are laid out as PC 3.4 stores them. */
+struct dm1_saved_event_pool {
+    enum DM1_EventOrderPolicy_V1 policy;
+    int32_t edition;
+    uint32_t game_time;
+    int capacity;
+    int decoded_count;
+    int scheduled_count;
+    const struct DM1_Event_V1 *events;
+    const struct TimelineEvent_Compat *payloads; /* NULL: made from events */
+    const uint16_t *heap;
+    const int16_t *active_slots;
+    int active_count;
+};
+
 /* GROUP.C F0183:417-447: a group on the party map lives in ACTIVE_GROUP.
  * GROUP.Cells holds its array slot there, and only the square lists tell
  * where it stands: Prior is where it came from. Counts the groups whose
  * place is known; `publish` writes them. */
-static int bind_original_pc34_active_groups(
-    const DM1OriginalSavePC34HandoffReport *report,
+static int bind_saved_active_groups(
+    const struct dm1_saved_event_pool *pool,
     struct GameWorld_Compat *world,
     int publish)
 {
     const int map_index = world->partyMapIndex;
-    int index, map_x, map_y, slot, group_index, found = 0;
+    int index, map_x, map_y, group_index, found = 0;
 
     for (map_x = 0; map_x < (int)world->dungeon->maps[map_index].width; ++map_x) {
         for (map_y = 0; map_y < (int)world->dungeon->maps[map_index].height;
@@ -7162,15 +7178,16 @@ static int bind_original_pc34_active_groups(
                 struct CreatureAIState_Compat *ai = &world->creatureAI[index];
 
                 if (ai->reserved0 != group_index) continue;
-                (void)original_pc34_live_active_group(report, index, &slot);
-                if (slot < 0 || !world->pc34ActiveGroupHistory[index].valid) return -1;
+                if (index >= pool->active_count ||
+                    !world->pc34ActiveGroupHistory[index].valid) return -1;
                 ++found;
                 if (!publish) break;
                 ai->groupMapX = map_x;
                 ai->groupMapY = map_y;
                 world->things->groups[group_index].cells =
                     (unsigned char)ai->groupCells;
-                world->pc34ActiveGroupSourceSlot[index] = (int16_t)slot;
+                world->pc34ActiveGroupSourceSlot[index] =
+                    pool->active_slots[index];
                 world->pc34ActiveGroupSourceSlotValid[index] = 1;
                 break;
             }
@@ -7184,45 +7201,57 @@ static int bind_original_pc34_active_groups(
  * their order and creatures keep all their events. The queue made above has
  * room for neither. Returns 0 and leaves the world alone if the saved pool
  * does not describe a runnable timeline. */
-int dm1_v1_original_save_pc34_use_event_pool(
-    const DM1OriginalSavePC34HandoffReport *report,
+static int use_saved_event_pool(
+    const struct dm1_saved_event_pool *pool,
     struct GameWorld_Compat *world)
 {
-    struct TimelineQueue_Compat *queue, *before;
-    int capacity, slot, last = -1, result = 0;
+    struct saved_event_pool_undo {
+        struct TimelineQueue_Compat timeline;
+        struct ProjectileList_Compat projectiles;
+        struct ExplosionList_Compat explosions;
+        int32_t edition;
+    } *before;
+    struct TimelineQueue_Compat *queue;
+    int slot, last = -1, result = 0;
 
-    if (!report || !world || !world->dungeon || !world->things ||
+    if (!world || !world->dungeon || !world->things ||
         !world->things->groups || world->partyMapIndex < 0 ||
         world->partyMapIndex >= (int)world->dungeon->header.mapCount ||
         F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
-        world->creatureAICount != report->original_current_active_group_count ||
-        bind_original_pc34_active_groups(report, world, 0) !=
-            world->creatureAICount) {
+        world->creatureAICount != pool->active_count ||
+        bind_saved_active_groups(pool, world, 0) != world->creatureAICount ||
+        pool->capacity < 1 || pool->capacity > TIMELINE_QUEUE_STORAGE_CAPACITY ||
+        pool->scheduled_count < 0 || pool->scheduled_count > pool->capacity ||
+        pool->decoded_count > pool->capacity) {
         return 0;
     }
-    capacity = report->original_event_maximum_count;
-    if (capacity < 1 || capacity > TIMELINE_QUEUE_STORAGE_CAPACITY ||
-        report->original_event_count < 0 ||
-        report->original_event_count > capacity ||
-        report->decoded_event_count > capacity) {
-        return 0;
-    }
-    queue = (struct TimelineQueue_Compat *)calloc(2u, sizeof(*queue));
-    if (!queue) return 0;
-    before = queue + 1;
-    if (!F0730_TIMELINE_InitNativePC34_Compat(
-            queue, report->original_game_time, capacity)) {
+    queue = (struct TimelineQueue_Compat *)calloc(1u, sizeof(*queue));
+    before = (struct saved_event_pool_undo *)malloc(sizeof(*before));
+    if (!queue || !before) {
         free(queue);
+        free(before);
         return 0;
+    }
+    before->timeline = world->timeline;
+    before->projectiles = world->projectiles;
+    before->explosions = world->explosions;
+    before->edition = world->dm1NativeEdition;
+    if (!F0730E_TIMELINE_InitNativeWithPolicy_Compat(
+            queue, pool->game_time, pool->capacity, pool->policy)) goto done;
+    if (!pool->payloads) {
+        /* Every projectile and explosion in flight has an event, which puts
+         * it in these lists again. */
+        memset(&world->projectiles, 0, sizeof(world->projectiles));
+        memset(&world->explosions, 0, sizeof(world->explosions));
     }
     queue->nativePool.firstUnusedIndex = (int)DM1_EVENT_FREE_SLOT_END;
-    for (slot = 0; slot < capacity; ++slot) {
+    for (slot = 0; slot < pool->capacity; ++slot) {
         struct TimelineEvent_Compat *payload = &queue->events[slot];
         const struct DM1_Event_V1 *source = &queue->nativePool.events[slot];
 
         queue->nativePool.pc34FreeNext[slot] = DM1_EVENT_FREE_SLOT_END;
-        if (slot < report->decoded_event_count) {
-            queue->nativePool.events[slot] = report->events[slot];
+        if (slot < pool->decoded_count) {
+            queue->nativePool.events[slot] = pool->events[slot];
         }
         if (source->type == DM1_EVENT_NONE) {
             /* F0651 chains the free slots in ascending order. */
@@ -7232,7 +7261,13 @@ int dm1_v1_original_save_pc34_use_event_pool(
             last = slot;
             continue;
         }
-        *payload = report->event_payloads[slot];
+        if (pool->payloads) {
+            *payload = pool->payloads[slot];
+        } else if (dm1_v1_original_save_pc34_event_payload(
+                       source, slot, world, payload) !=
+                   DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+            goto done;
+        }
         if (source->type == DM1_EVENT_LIGHT ||
             source->type == DM1_EVENT_HIDE_DAMAGE_RECEIVED) {
             /* These two never use Location; its saved bytes are leftovers. */
@@ -7259,34 +7294,136 @@ int dm1_v1_original_save_pc34_use_event_pool(
             int priority = -1;
             const int raw = payload->aux0;
             const int semantic = DM1_AtariSoundReceipt(raw, &priority);
-            if (semantic < 0 || priority != (int)source->priority) {
-                free(queue);
-                return 0;
-            }
+            if (semantic < 0 || priority != (int)source->priority) goto done;
             payload->aux0 = semantic;
             payload->aux1 = raw;
             payload->aux3 = DM1_ATARI_C20_RECEIPT;
         }
     }
-    for (slot = 0; slot < report->original_event_count; ++slot) {
-        queue->nativePool.timeline[slot] = report->timeline_indices[slot];
+    if (pool->policy != DM1_EVENT_ORDER_PC34_MEDIA707 && last < 0) {
+        /* F0238 looks for the lowest free slot and there is none. */
+        queue->nativePool.firstUnusedIndex = pool->capacity;
     }
-    queue->count = queue->nativePool.eventCount = report->original_event_count;
+    for (slot = 0; slot < pool->scheduled_count; ++slot) {
+        queue->nativePool.timeline[slot] = pool->heap[slot];
+    }
+    queue->count = queue->nativePool.eventCount = pool->scheduled_count;
     if (F0729a_TIMELINE_ValidateNativePC34_Compat(queue)) {
-        *before = world->timeline;
         world->timeline = *queue;
+        world->dm1NativeEdition = pool->edition;
         result = F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, queue);
         if (result) {
-            (void)bind_original_pc34_active_groups(report, world, 1);
+            (void)bind_saved_active_groups(pool, world, 1);
             DM1_PC34_C12_Bind(world);
             if (!F0884_ORCH_SourceInputBoundaryReady_Compat(world)) {
                 DM1_PC34_C12_Clear(world);
                 result = 0;
             }
         }
-        if (!result) world->timeline = *before;
     }
+done:
+    if (!result) {
+        world->timeline = before->timeline;
+        world->projectiles = before->projectiles;
+        world->explosions = before->explosions;
+        world->dm1NativeEdition = before->edition;
+    }
+    free(before);
     free(queue);
+    return result;
+}
+
+int dm1_v1_original_save_pc34_use_event_pool(
+    const DM1OriginalSavePC34HandoffReport *report,
+    struct GameWorld_Compat *world)
+{
+    struct dm1_saved_event_pool pool;
+    int16_t slots[DM1_ORIGINAL_SAVE_PC34_HANDOFF_ACTIVE_GROUP_REPORT_CAP];
+    int slot, count = 0;
+
+    if (!report) return 0;
+    for (slot = 0; slot < report->reported_active_group_count &&
+                   count < report->original_current_active_group_count; ++slot) {
+        if (report->active_groups[slot].group_thing_index >= 0)
+            slots[count++] = (int16_t)slot;
+    }
+    if (count != report->original_current_active_group_count) return 0;
+    memset(&pool, 0, sizeof(pool));
+    pool.policy = DM1_EVENT_ORDER_PC34_MEDIA707;
+    pool.edition = DM1_NATIVE_EDITION_PC34;
+    pool.game_time = report->original_game_time;
+    pool.capacity = report->original_event_maximum_count;
+    pool.decoded_count = report->decoded_event_count;
+    pool.scheduled_count = report->original_event_count;
+    pool.events = report->events;
+    pool.payloads = report->event_payloads;
+    pool.heap = report->timeline_indices;
+    pool.active_slots = slots;
+    pool.active_count = count;
+    return use_saved_event_pool(&pool, world);
+}
+
+/* DEFS.H EVENT: the 68000 editions store the words in the B and C unions with
+ * the high byte first. */
+static void saved_event_words_to_pc34(struct DM1_Event_V1 *event)
+{
+    const int type = event->type;
+    const int word_b = type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
+        type == DM1_EVENT_MOVE_PROJECTILE ||
+        (type >= DM1_EVENT_LIGHT && type <= DM1_EVENT_FOOTPRINTS);
+    const int word_c = word_b || type == DM1_EVENT_PLAY_SOUND ||
+        type == DM1_EVENT_REMOVE_FLUXCAGE || type == DM1_EVENT_EXPLOSION ||
+        type == DM1_EVENT_MOVE_GROUP_SILENT ||
+        type == DM1_EVENT_MOVE_GROUP_AUDIBLE;
+    uint8_t high;
+
+    if (word_b) {
+        high = event->b_mapX;
+        event->b_mapX = event->b_mapY;
+        event->b_mapY = high;
+    }
+    if (word_c) {
+        high = event->c_cell;
+        event->c_cell = event->c_effect;
+        event->c_effect = high;
+    }
+    /* C.Ticks is a byte; the one after it holds leftovers. */
+    if (original_pc34_event_type_is_group_reaction(type)) event->c_effect = 0;
+}
+
+int dm1_v1_original_save_68000_use_event_pool(
+    const struct DM1_EventQueue_V1 *saved,
+    const int16_t *active_slots, int active_count,
+    int native_edition, struct GameWorld_Compat *world)
+{
+    struct dm1_saved_event_pool pool;
+    struct DM1_Event_V1 *events;
+    int index, result;
+
+    if (!saved || !world || active_count < 0 ||
+        (active_count > 0 && !active_slots) ||
+        saved->maxEvents < 1 || saved->maxEvents > DM1_EVENT_MAX_COUNT ||
+        saved->eventCount < 0 || saved->eventCount > saved->maxEvents) return 0;
+    events = (struct DM1_Event_V1 *)calloc((size_t)saved->maxEvents,
+                                           sizeof(*events));
+    if (!events) return 0;
+    for (index = 0; index < saved->maxEvents; ++index) {
+        events[index] = saved->events[index];
+        saved_event_words_to_pc34(&events[index]);
+    }
+    memset(&pool, 0, sizeof(pool));
+    pool.policy = native_edition == DM1_NATIVE_EDITION_AMIGA36
+        ? DM1_EVENT_ORDER_PC34_MEDIA707 : DM1_EVENT_ORDER_MEDIA203_STRICT;
+    pool.edition = native_edition;
+    pool.game_time = saved->gameTick;
+    pool.capacity = pool.decoded_count = saved->maxEvents;
+    pool.scheduled_count = saved->eventCount;
+    pool.events = events;
+    pool.heap = saved->timeline;
+    pool.active_slots = active_slots;
+    pool.active_count = active_count;
+    result = use_saved_event_pool(&pool, world);
+    free(events);
     return result;
 }
 

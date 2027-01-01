@@ -19609,6 +19609,12 @@ static void m11_apply_dm1_original_save_scents(M11_GameViewState *state)
     unsigned int index;
 
     memset(&state->championScents, 0, sizeof(state->championScents));
+    if (!party->pc34PartyInfoBytesValid &&
+        state->world.pc34PartyScentReceiptValid) {
+        /* An Atari ST or Amiga save. */
+        state->championScents = state->world.pc34PartyScentReceipt;
+        return;
+    }
     if (!party->pc34PartyInfoBytesValid ||
         info[10] > DM1_V1_NEEDS_SCENT_CAPACITY ||
         info[12] > info[10] || info[13] > info[10]) return;
@@ -19646,6 +19652,19 @@ static void m11_dm1_restore_leader_hand_load(M11_GameViewState *state)
     }
 }
 
+/* CHAMPRST.C F0278:26 chooses the leader anew on a resumed game, and
+ * CLIKCHAM.C F0368 turns a new leader to the party's direction. */
+static void m11_dm1_align_resumed_leader(M11_GameViewState *state)
+{
+    struct PartyState_Compat *party = &state->world.party;
+    const int leader = party->activeChampionIndex;
+
+    if (leader >= 0 && leader < party->championCount &&
+        leader < CHAMPION_MAX_PARTY && party->champions[leader].hp.current > 0) {
+        party->champions[leader].direction = (unsigned char)party->direction;
+    }
+}
+
 static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
                                              const M11_Dm1OriginalSaveHost *host)
 {
@@ -19667,6 +19686,7 @@ static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
     /* LOADSAVE.C F0435: G0525 becomes the saved game's own number. */
     if (host->gameId) state->dm1GameID = host->gameId;
 
+    m11_dm1_align_resumed_leader(state);
     m11_apply_dm1_original_save_scents(state);
     dm1_spell_init(&state->dm1SpellCasting);
     if (host->magicCaster >= 0 &&
@@ -29763,6 +29783,11 @@ static int m11_dm1_native_edition(const M11_GameViewState* state)
     return state && state->world.dm1NativeEdition != DM1_NATIVE_EDITION_PC34 &&
         F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline);
 }
+static int m11_dm1_f0224_program(const M11_GameViewState* state)
+{
+    return m11_dm1_native_edition(state) ||
+        DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5);
+}
 /* The rebirth altar: PC 3.4 frees the bones it took (F0255), the older
  * editions leave them unusable. */
 static int m11_dm1_c13_profile(const M11_GameViewState* state)
@@ -31215,10 +31240,8 @@ int M11_GameView_LoadDm1OriginalAtariSaveBytes(M11_GameViewState* state,
     struct DM1SaveResumeReceipt resumeReceipt;
     Dm1V1AtariSaveF0435Receipt saveReceipt;
     Dm1V1AtariSavePartyReceipt partyReceipt;
-    struct Dm1V1MovementPipelinePc34Compat loadedMovement;
-    DM1_SpellCastingState loadedSpellCasting;
-    int leaderHandPresent;
-    int result;
+    M11_Dm1OriginalSaveHost host;
+    int champion;
 
     if (!state || !state->active || !bytes || size == 0u ||
         !DM1_SaveResumeSourceAllowed(state->sourceId) ||
@@ -31247,8 +31270,7 @@ int M11_GameView_LoadDm1OriginalAtariSaveBytes(M11_GameViewState* state,
         return 0;
     }
 
-    leaderHandPresent = saveReceipt.leader_hand_thing != THING_NONE;
-    if (leaderHandPresent) {
+    if (saveReceipt.leader_hand_thing != THING_NONE) {
         const unsigned int type =
             (saveReceipt.leader_hand_thing >> 10u) & 0x0fu;
         const unsigned int index = saveReceipt.leader_hand_thing & 0x03ffu;
@@ -31260,29 +31282,24 @@ int M11_GameView_LoadDm1OriginalAtariSaveBytes(M11_GameViewState* state,
         }
     }
 
-    DM1_V1_MovementPipeline_InitPc34Compat(&loadedMovement);
-    loadedMovement.disabledMovementTicks = saveReceipt.disabled_movement_ticks;
-    loadedMovement.projectileDisabledMovementTicks =
+    memset(&host, 0, sizeof(host));
+    host.gameTime = saveReceipt.game_time;
+    host.lastPartyMovementTime = saveReceipt.last_party_movement_time;
+    host.disabledMovementTicks = saveReceipt.disabled_movement_ticks;
+    host.projectileDisabledMovementTicks =
         saveReceipt.projectile_disabled_movement_ticks;
-    loadedMovement.lastProjectileDisabledMovementDirection =
+    host.lastProjectileDisabledMovementDirection =
         saveReceipt.last_projectile_disabled_movement_direction;
-    loadedMovement.lastPartyMovementTime =
-        (uint32_t)saveReceipt.last_party_movement_time;
-    loadedMovement.gameTick = saveReceipt.game_time;
-
-    dm1_spell_init(&loadedSpellCasting);
-    loadedSpellCasting.magicCasterIndex =
-        saveReceipt.magic_caster_champion_index;
-    {
-        unsigned int champion;
-        for (champion = 0u; champion < CHAMPION_MAX_PARTY; ++champion) {
-            loadedSpellCasting.input[champion].symbolStep =
-                partyReceipt.champions[champion].symbol_step;
-            memcpy(loadedSpellCasting.input[champion].symbols,
-                   partyReceipt.champions[champion].symbols,
-                   sizeof(loadedSpellCasting.input[champion].symbols));
-        }
+    host.leaderHandObject = saveReceipt.leader_hand_thing;
+    host.magicCaster = saveReceipt.magic_caster_champion_index;
+    for (champion = 0; champion < CHAMPION_MAX_PARTY; ++champion) {
+        host.symbolSteps[champion] = partyReceipt.champions[champion].symbol_step;
+        memcpy(host.symbols[champion], partyReceipt.champions[champion].symbols,
+               sizeof(host.symbols[champion]));
     }
+    if (!dm1_v1_original_save_atari_f0435_use_event_pool_bytes(
+            bytes, size, &loadedQueue, &loadedWorld))
+        fprintf(stderr, "firestaff: the saved DM1 event pool was not used\n");
 
     memset(&resumeRequest, 0, sizeof(resumeRequest));
     memset(&resumeReceipt, 0, sizeof(resumeReceipt));
@@ -31308,25 +31325,15 @@ int M11_GameView_LoadDm1OriginalAtariSaveBytes(M11_GameViewState* state,
     state->world = loadedWorld;
     memset(&loadedWorld, 0, sizeof(loadedWorld));
     dm1_g0380_program_session_apply(&state->world, &session);
-    state->dm1V1MovementPipeline = loadedMovement;
-    state->dm1SpellCasting = loadedSpellCasting;
-    state->lastPartyMovementTick =
-        (uint32_t)saveReceipt.last_party_movement_time;
-    state->leaderHandIconIndex = -1;
-    state->leaderHandObjectName[0] = '\0';
-    state->leaderHandThing = saveReceipt.leader_hand_thing;
-    state->leaderHandObjectPresent = leaderHandPresent;
-    m11_dm1_restore_leader_hand_load(state);
     state->dm1ViewportRuntimeOrigin =
         DM1_V1_VIEWPORT_RUNTIME_ORIGIN_ORIGINAL_SAVE_ATARI;
+    m11_apply_dm1_original_save_host(state, &host);
     m11_dm1_c13_visible_runtime_handoff_clear(state);
-    m11_dm1_spell_sync_caster_to_legacy(state);
     memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
     m11_discard_transient_dm1_action_effects_after_resume(state);
     m11_refresh_hash(state);
     m11_mark_explored(state);
-    result = m11_apply_dm1_save_resume_receipt(state, &resumeReceipt);
-    return result;
+    return m11_apply_dm1_save_resume_receipt(state, &resumeReceipt);
 }
 
 int M11_GameView_LoadDm1OriginalAmigaSaveBytes(M11_GameViewState* state,
@@ -31393,6 +31400,12 @@ int M11_GameView_LoadDm1OriginalAmigaSaveBytes(M11_GameViewState* state,
         F0883_WORLD_Free_Compat(&loadedWorld);
         return 0;
     }
+    if (!dm1_v1_original_save_amiga_f0435_use_event_pool_bytes(
+            bytes, size,
+            state->assetLoader.dm1Amiga36 ? DM1_NATIVE_EDITION_AMIGA36
+                                          : DM1_NATIVE_EDITION_AMIGA2,
+            &loadedQueue, &loadedWorld))
+        fprintf(stderr, "firestaff: the saved DM1 event pool was not used\n");
     /* The verified A20 candidate owns a distinct F0434 dungeon allocation.
      * M11 does not borrow the PC34 launch dungeon and never reopens the
      * source path, so a later archive mutation cannot affect this resume. */
@@ -33410,7 +33423,7 @@ static int m11_native_f0224_profile_admit(M11_GameViewState* state)
 {
     if(state&&F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&
         (strcmp(state->sourceId,"dm1") || !m11_pc34_source_sound_admitted(state) ||
-         !m11_dm1_c13_profile(state))) {
+         !m11_dm1_f0224_program(state))) {
         state->world.pc34NativeTimelineFault=1;return 0;
     }
     return 1;
@@ -52705,6 +52718,19 @@ static int m11_process_dm1_v1_pipeline_tick_source(M11_GameViewState* state,
         m11_set_status(state, actionLabel, "STAMINA DAMAGE REJECTED");
         m11_publish_dm1_v1_movement_outcome(state);
         return 0;
+    }
+
+    /* CLIKMENU.C F0366: before Atari ST CSB 2.1 and Amiga 3.x (MEDIA346) a
+     * step also costs dead champions stamina. They carry nothing: cost 1. */
+    if ((state->world.dm1MeleeEdition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
+         state->world.dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS) &&
+        state->lastDm1V1MovementPipelineResult.core.staminaAffectedCount > 0) {
+        for (int c = 0; c < state->world.party.championCount &&
+                        c < CHAMPION_MAX_PARTY; ++c) {
+            struct ChampionState_Compat* champ = &state->world.party.champions[c];
+            if (champ->present && !champ->hp.current && champ->stamina.current)
+                --champ->stamina.current;
+        }
     }
 
     m11_pc34_defer_movement_bar(state, &beforeParty);
@@ -89275,7 +89301,7 @@ static int m11_spawn_fluxcage_f0224(M11_GameViewState* state,
     if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
         int created=0;
         if(strcmp(state->sourceId,"dm1") || !m11_pc34_source_sound_admitted(state) ||
-            !m11_dm1_c13_profile(state) ||
+            !m11_dm1_f0224_program(state) ||
             !DM1_PC34_C24CreateFluxcage(&state->world,mapIndex,mapX,mapY,&created)) {
             state->world.pc34NativeTimelineFault=1;
             return 0;
@@ -105939,6 +105965,17 @@ static int m11_draw_dm1_v1_top_row_receipt(
             }
             pendingParty.champions[i].stamina.current = bar->displayed;
         }
+    }
+    for (int i = 0; i < displayParty->championCount && i < CHAMPION_MAX_PARTY; ++i) {
+        /* F0287 draws no bar when Current is not above zero and never looks at
+         * the maximum then. Altered saves have a mana of -32651 out of that. */
+        if ((int16_t)displayParty->champions[i].mana.maximum >= 0) continue;
+        if (displayParty != &pendingParty) {
+            pendingParty = state->world.party;
+            displayParty = &pendingParty;
+        }
+        pendingParty.champions[i].mana.current =
+            pendingParty.champions[i].mana.maximum = 0;
     }
     if (m11_dm1_bars_round_up(state)) {
         if (displayParty != &pendingParty) pendingParty = state->world.party;

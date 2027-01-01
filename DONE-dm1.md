@@ -50,13 +50,41 @@ GPU variant and `dm1_atari_names_real` (bitmap size on original media) pass.
 `dm1_amiga_names_real` rejected the Amiga 2.0 archive at hand before its checks.
 Known limit: three squares ahead the middle view shows black beside that wall,
 while the band shows the wall behind it.
+## Saves made by the original Atari ST and Amiga programs
+
+They load and continue on the original's event list, as those of PC 3.4 do.
+Checked with genuine saves: Atari ST 1.2 saves made in Hatari, two Atari ST 1.0
+saves from a disk image and one Amiga 2.0 save. Nine ST 1.2 saves were loaded
+both in the original and in Firestaff and played on with the same clicks for 76
+to 469 ticks: the random numbers, creatures and champions are equal after every
+tick.
+
+- Atari ST 1.2 and later end a save with the sum of the dungeon's bytes.
+  Firestaff took it for damage and refused every such save. A wrong sum is now
+  what makes it refuse one.
+- On Atari ST, things carried by the champions came back in the wrong places:
+  the file begins with the hands.
+- The party's trail, which creatures follow, was lost on Atari ST and read from
+  the wrong bytes on Amiga. The Amiga's C compiler fills bit fields from the
+  highest bit, Atari ST's from the lowest.
+- Amiga saves were refused unless the only event was the play time counter.
+- The copy protection event (C22), and events for creature groups that no
+  longer exist, are accepted, as by the originals.
+- The leader turns to the party's direction when an original save is resumed,
+  in PC 3.4 saves too (F0278, F0368).
+- Champions with a negative mana maximum, in an altered save, no longer make
+  the boxes at the top disappear (F0287).
+
+`m11_dm1_atari12_original_save_{dat,bak}_panels_real` and
+`m11_dm1_amiga20_original_save_panels_real` load genuine saves. No genuine
+Amiga 3.6 save was at hand.
+
 ## Atari ST and Amiga play on the original's event list
 
 Random clicks were played in Dungeon Master 1.2 for Atari ST in Hatari, held
-between game ticks, and given to Firestaff in the same ticks. In 30 rounds of
-150 to 740 ticks, at least one on every level, all random numbers, creatures, timers and
-champions are equal after every tick. Two short rounds were recorded without
-the numbers that the picture takes, and are only equal up to that.
+between game ticks, and given to Firestaff in the same ticks. In all 33 rounds of
+150 to 740 ticks, at least one on every level, the random numbers, creatures,
+timers and champions are equal after every tick.
 
 - A new game on Atari ST, Amiga 2.x and Amiga 3.6 now starts on the original's
   own event list, as PC 3.4 did. Slots decide which of two simultaneous events
@@ -71,6 +99,7 @@ the numbers that the picture takes, and are only equal up to that.
   the experience and not double, and champions turn back to the party's
   direction (F0304, F0331).
 - Lord Chaos' double move starts from his second direction to the party (F0209).
+- Before Amiga 3.x and PC 3.4 a step also costs dead champions stamina (F0366).
 - The last creature of a generated group gets the first random health (F0185),
   in every edition.
 - Creatures that fall and die leave their things where they land, and the sound
@@ -81,7 +110,7 @@ the numbers that the picture takes, and are only equal up to that.
 `m11_dm1_atari12_round_*_real` replays five of these rounds, once straight and
 once with a save and a load before every long wait, and compares every tick.
 The scripted game with help, on this event list, reaches the end with Lord
-Chaos fused on Atari ST. Nobody has played the whole game by hand.
+Chaos fused on Atari ST, Amiga 2.0 and Amiga 3.6. Nobody has played the whole game by hand.
 
 ## Piles of things, shadows in alcoves, empty flasks and green gems
 

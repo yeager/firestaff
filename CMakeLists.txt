@@ -16797,6 +16797,17 @@ if(BUILD_TESTING)
     add_test(NAME m11_dm1_amiga20_original_save_panels_real
         COMMAND test_m11_dm1_panels_real 6a2f135b53c2220f0251fa103e2a6e7e
             "Dungeon Master v2.0 (1988)(FTL)[save disk].zip::Dungeon Master v2.0 (1988)(FTL)[save disk].adf::DMGAMEG.DAT")
+    # The saves on a disk of Atari ST 1.0, in the 1.2 game.
+    foreach(save_file DAT BAK)
+        string(TOLOWER ${save_file} save_name)
+        add_test(NAME m11_dm1_atari12_original_save_${save_name}_panels_real
+            COMMAND test_m11_dm1_panels_real 9ce2eaf7a9e78620e3f17594437caffa
+                "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN.zip::Dungeon Master (1987)(FTL)[cr 42-Crew].zip::Dungeon Master (1987)(FTL)[cr 42-Crew].st::DMGAME.${save_file}")
+        set_tests_properties(m11_dm1_atari12_original_save_${save_name}_panels_real PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 180
+            ENVIRONMENT "SDL_AUDIODRIVER=dummy;SDL_VIDEODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
+            LABELS "dm1;atari-st;real-media;save;skip-safe")
+    endforeach()
     add_test(NAME m11_dm1_amiga36_panels_real
         COMMAND test_m11_dm1_panels_real 7f9458e4a3972d06e649a6fa85a7f34b)
     add_test(NAME m11_dm1_atari12_panels_real
@@ -16960,7 +16971,7 @@ if(BUILD_TESTING)
                     ${round_mode})
             set_tests_properties(m11_dm1_atari12_round_${round_number}_${round_mode}_real PROPERTIES
                 SKIP_RETURN_CODE 77 TIMEOUT 300
-                ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_QUICKSAVE_PATH=${CMAKE_CURRENT_BINARY_DIR}/round_${round_number}_${round_mode}.sav;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
+                ENVIRONMENT "SDL_AUDIODRIVER=dummy;SDL_VIDEODRIVER=dummy;FIRESTAFF_QUICKSAVE_PATH=${CMAKE_CURRENT_BINARY_DIR}/round_${round_number}_${round_mode}.sav;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
                 LABELS "dm1;atari-st;real-media;save;skip-safe")
         endforeach()
     endforeach()

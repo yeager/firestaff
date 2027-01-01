@@ -1,6 +1,7 @@
 #ifndef DM1_V1_ORIGINAL_SAVE_ATARI_HANDOFF_H
 #define DM1_V1_ORIGINAL_SAVE_ATARI_HANDOFF_H
 
+#include "dm1_v1_champion_needs_pc34_compat.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -192,6 +193,34 @@ int dm1_v1_original_save_atari_f0435_materialize_active_groups_bytes(
     const uint8_t *bytes, size_t size,
     struct GameWorld_Compat *in_out_world,
     Dm1V1AtariSaveF0435Receipt *out_receipt);
+
+/* Runs the session made above on the saved EVENT pool and heap themselves,
+ * as the original does. Returns 0 and changes nothing when it cannot. */
+int dm1_v1_original_save_atari_f0435_use_event_pool_bytes(
+    const uint8_t *bytes, size_t size,
+    const struct DM1_EventQueue_V1 *queue, struct GameWorld_Compat *world);
+
+/* Shared with the Amiga saves, which have the same 68000 records. */
+
+struct TimelineEvent_Compat;
+struct DM1_Event_V1;
+struct DungeonDatState_Compat;
+
+/* One saved EVENT as a host event (TIMELINE.C F0261). */
+int dm1_v1_original_save_68000_event_to_timeline(
+    const struct DM1_Event_V1 *source, int source_event_index,
+    struct GameWorld_Compat *world, struct TimelineEvent_Compat *event);
+
+/* The party's trail out of the 128 bytes of PARTY_INFO. `first_field_high`
+ * says that the compiler packed bit fields from the highest bit down. */
+int dm1_v1_original_save_68000_scents(
+    const uint8_t *party_info, int first_field_high, const struct DungeonDatState_Compat *dungeon,
+    DM1_V1_NeedsScentListPc34Compat *out_scents, uint32_t *out_fingerprint);
+
+/* The ACTIVE_GROUP slots in use, in order. Returns how many, or -1. */
+int dm1_v1_original_save_68000_active_group_slots(
+    const uint8_t *rows, unsigned int row_count,
+    int16_t *out_slots, int slot_capacity);
 
 const char *dm1_v1_original_save_atari_f0435_result_name(int result);
 

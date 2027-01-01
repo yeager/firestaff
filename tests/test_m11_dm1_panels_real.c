@@ -7,6 +7,7 @@
 #include "asset_find_by_hash.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_mouse_routes_pc34_compat.h"
+#include "dm1_v1_original_save_atari_handoff.h"
 #include "firestaff_po_loader.h"
 #include "m11_game_view.h"
 
@@ -653,7 +654,77 @@ static int check_save(const char *path)
             return 0;
         }
     }
+    /* The game goes on with the saved events themselves (F0435), and the
+     * carried things are where CHAMPION.Slots has them: hands first. */
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&game.world.timeline)) {
+        fputs("FAIL: the saved events were not taken over\n", stderr);
+        return 0;
+    }
+    if (game.world.magic.scentCount != game.championScents.count) {
+        fputs("FAIL: the saved trail was not taken over\n", stderr);
+        return 0;
+    }
+    for (slot = 0; slot < 4; ++slot) {
+        static const int body[3][2] = {{CHAMPION_SLOT_HEAD, 0x0002},
+            {CHAMPION_SLOT_TORSO, 0x0008}, {CHAMPION_SLOT_FEET, 0x0020}};
+        int part;
+        for (part = 0; part < 3; ++part) {
+            const unsigned short thing =
+                game.world.party.champions[slot].inventory[body[part][0]];
+            if (thing != THING_NONE &&
+                !(dm1_v1_dungeon_get_object_allowed_slots_pc34(
+                      game.world.things, thing) & body[part][1])) {
+                fprintf(stderr, "FAIL: thing %04x in slot %d of champion %d\n",
+                        (unsigned)thing, body[part][0], slot);
+                return 0;
+            }
+        }
+    }
+    /* CHAMPRST.C F0278 chooses the leader anew, which turns him (F0368). */
+    slot = game.world.party.activeChampionIndex;
+    if (slot >= 0 && game.world.party.champions[slot].direction !=
+                         game.world.party.direction) {
+        fputs("FAIL: the leader did not turn with the party\n", stderr);
+        return 0;
+    }
+    for (slot = 0; slot < 50; ++slot) M11_GameView_AdvanceIdleTick(&game);
+    if (game.world.pc34NativeTimelineFault ||
+        !F0729_TIMELINE_IsNativePC34_Compat(&game.world.timeline)) {
+        fputs("FAIL: the saved events did not go on\n", stderr);
+        return 0;
+    }
     return 1;
+}
+
+/* LOADSAVE.C F0433 from Atari ST 1.2 on (CHANGE3_15) puts the sum of the
+ * dungeon's bytes at the end of the file, which 1.0 has not. */
+static int check_save_checksum(const char *path)
+{
+    Dm1V1AtariSaveF0435Receipt receipt;
+    uint8_t *bytes = NULL, *longer;
+    size_t size = 0u, i;
+    unsigned int sum = 0u;
+    int ok;
+
+    if (!asset_read_virtual_path_alloc(path, &bytes, &size)) return 0;
+    longer = (uint8_t *)malloc(size + 2u);
+    ok = longer && dm1_v1_original_save_atari_f0435_receipt_bytes(
+                       bytes, size, &receipt) == DM1_V1_ATARI_SAVE_OK;
+    if (ok) {
+        memcpy(longer, bytes, size);
+        for (i = receipt.dungeon_offset; i < size; ++i) sum += bytes[i];
+        longer[size] = (uint8_t)(sum >> 8);
+        longer[size + 1u] = (uint8_t)sum;
+        ok = M11_GameView_LoadDm1OriginalAtariSaveBytes(
+            &game, longer, size + 2u, "1.2");
+        ++longer[size + 1u];
+        ok = ok && !M11_GameView_LoadDm1OriginalAtariSaveBytes(
+            &game, longer, size + 2u, "1.2 damaged");
+    }
+    free(longer);
+    free(bytes);
+    if (!ok) fputs("FAIL: dungeon checksum of a 1.2 save\n", stderr);
+    return ok;
 }
 
 /* MENUS.C F0385 tells why an attack did no damage, in the words of the
@@ -1011,8 +1082,10 @@ int main(int argc, char **argv)
     if (!ok) fputs("FAIL: the game did not start\n", stderr);
     if (ok && argc > 2) {
         static char save[ASSET_PATH_MAX];
-        snprintf(save, sizeof(save), "%s::%s", archive, argv[2]);
-        ok = check_save(save);
+        if (argv[2][0] == '/') snprintf(save, sizeof(save), "%s", argv[2]);
+        else snprintf(save, sizeof(save), "%s::%s", archive, argv[2]);
+        ok = check_save(save) &&
+            (!game.assetLoader.atariStDm1 || check_save_checksum(save));
     } else if (ok) {
         ok = check_panels() && check_name_colors(argv[1]) && check_fireball() && check_inventory() && check_food_labels() &&
             check_bones(argv[1]) &&

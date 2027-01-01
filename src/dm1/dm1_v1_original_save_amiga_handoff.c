@@ -1,6 +1,8 @@
 #include "dm1_v1_resurrection_pc34_compat.h"
 #include "dm1_v1_original_save_amiga_handoff.h"
 #include "dm1_v1_original_save_atari_handoff.h"
+#include "dm1_v1_original_save_pc34_handoff.h"
+#include "dm1_v1_skill_experience_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "memory_champion_lifecycle_pc34_compat.h"
@@ -633,8 +635,11 @@ int dm1_v1_original_save_amiga_f0435_party_receipt_bytes(
         out_party->spell_shield_defense = read_be_i16(info + 8u);
         out_party->scent_count = info[10u];
         out_party->freeze_life_ticks = info[11u];
-        out_party->first_scent_index = info[84u];
+        out_party->first_scent_index = info[12u];
+        out_party->last_scent_index = info[13u];
         out_party->invisibility_count = info[86u];
+        memcpy(out_party->raw_party_info, info,
+               sizeof(out_party->raw_party_info));
     }
     return DM1_V1_AMIGA_SAVE_F0435_OK;
 }
@@ -693,7 +698,8 @@ int dm1_v1_original_save_amiga_f0435_materialize_party_bytes(
         dst->cell = src->cell & 3u;
         dst->actionDefense = src->action_defense;
         dst->actionIndex = src->action_index;
-        dst->poisonDose = src->poison_dose;
+        /* The file has PoisonEventCount here, a number of events. */
+        dst->poisonDose = 0u;
         dst->wounds = src->wounds;
         dst->hp.current = src->health_current;
         dst->hp.maximum = src->health_maximum;
@@ -980,6 +986,7 @@ int dm1_v1_original_save_amiga_f0435_materialize_event_queue_bytes(
         free(events); free(heap);
         return DM1_V1_AMIGA_SAVE_F0435_ERR_CAPACITY;
     }
+    candidate.maxEvents = receipt.event_maximum_count;
     candidate.eventCount = receipt.event_count;
     candidate.firstUnusedIndex = receipt.first_unused_event_index;
     for (index = 0u; index < receipt.event_maximum_count; ++index) {
@@ -1140,9 +1147,7 @@ int dm1_v1_original_save_amiga_f0435_materialize_session_bytes(
     if (result != DM1_V1_AMIGA_SAVE_F0435_OK) goto done;
     /* A20 C2's 128-byte PARTY_INFO is an authenticated, big-endian source
      * record.  Bind every named status scalar directly from that record;
-     * these are not PC34 defaults and must not be cleared on resume.  The
-     * scent arrays, rest state, RNG, and last-attack time remain unavailable
-     * here and therefore stay fail-closed rather than being reconstructed. */
+     * these are not PC34 defaults and must not be cleared on resume. */
     result = dm1_v1_original_save_amiga_f0435_party_receipt_bytes(
         bytes, size, &source_party, NULL);
     if (result != DM1_V1_AMIGA_SAVE_F0435_OK) goto done;
@@ -1158,6 +1163,16 @@ int dm1_v1_original_save_amiga_f0435_materialize_session_bytes(
     candidate_world.magic.scentCount = source_party.scent_count;
     candidate_world.magic.freezeLifeTicks = source_party.freeze_life_ticks;
     candidate_world.magic.firstScentIndex = source_party.first_scent_index;
+    candidate_world.magic.lastScentIndex = source_party.last_scent_index;
+    if (!dm1_v1_original_save_68000_scents(
+            source_party.raw_party_info, 1, candidate_world.dungeon,
+            &candidate_world.pc34PartyScentReceipt,
+            &candidate_world.pc34PartyScentReceiptFingerprint)) {
+        result = DM1_V1_AMIGA_SAVE_F0435_ERR_BODY;
+        goto done;
+    }
+    candidate_world.pc34PartyScentReceiptValid =
+        candidate_world.pc34PartyScentReceipt.count != 0u;
     candidate_world.freezeLifeTicks = source_party.freeze_life_ticks;
     /* GLOBAL_DATA.LastRandomNumber is G0349's exact LCG state (BASE.C),
      * not a host-selected seed. Preserve it before any M10 consumer can
@@ -1198,28 +1213,30 @@ int dm1_v1_original_save_amiga_f0435_materialize_session_bytes(
         result = DM1_V1_AMIGA_SAVE_F0435_ERR_BODY;
         goto done;
     }
+    /* DEFS.H EVENT.C.Projectile (MapX:5, MapY:5, Direction:2, StepEnergy:4)
+     * starts at the highest bit here and at the lowest on the Atari ST, whose
+     * layout the rest of the import expects. */
+    for (index = 0u; index < (unsigned int)candidate_queue.maxEvents; ++index) {
+        struct DM1_Event_V1 *event = &candidate_queue.events[index];
+        unsigned int motion;
+        if (event->type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS &&
+            event->type != DM1_EVENT_MOVE_PROJECTILE) continue;
+        motion = ((unsigned int)event->c_cell << 8u) | event->c_effect;
+        motion = (motion >> 11u) | (((motion >> 6u) & 0x1fu) << 5u) |
+            (((motion >> 4u) & 3u) << 10u) | ((motion & 15u) << 12u);
+        event->c_cell = (uint8_t)(motion >> 8u);
+        event->c_effect = (uint8_t)motion;
+    }
     for (index = 0u; index < candidate_queue.eventCount; ++index) {
         const uint16_t event_index = candidate_queue.timeline[index];
-        const struct DM1_Event_V1 *source;
         struct TimelineEvent_Compat event;
-        if (event_index >= candidate_queue.maxEvents) {
+        if (event_index >= candidate_queue.maxEvents ||
+            !dm1_v1_original_save_68000_event_to_timeline(
+                &candidate_queue.events[event_index], event_index,
+                &candidate_world, &event)) {
             result = DM1_V1_AMIGA_SAVE_F0435_ERR_BODY;
             goto done;
         }
-        source = &candidate_queue.events[event_index];
-        /* ReDMCSB TIMELINE.C F0256 C53 uses only Type and low 24 bits of
-         * Map_Time.  Its otherwise populated B/C bytes in this real save
-         * are not adopted as invented watchdog state. */
-        if (source->type != DM1_EVENT_WATCHDOG ||
-            (source->map_time >> 24) != 0u) {
-            result = DM1_V1_AMIGA_SAVE_F0435_ERR_BODY;
-            goto done;
-        }
-        memset(&event, 0, sizeof(event));
-        event.kind = TIMELINE_EVENT_WATCHDOG;
-        event.fireAtTick = source->map_time & 0x00ffffffu;
-        event.aux0 = DM1_EVENT_WATCHDOG;
-        event.aux2 = DM1_EVENT_WATCHDOG;
         if (!F0721_TIMELINE_Schedule_Compat(&candidate_world.timeline,
                                             &event)) {
             result = DM1_V1_AMIGA_SAVE_F0435_ERR_BODY;
@@ -1245,8 +1262,20 @@ int dm1_v1_original_save_amiga_f0435_materialize_session_bytes(
             &source_party.champions[index];
         struct ChampionLifecycleState_Compat *live =
             &candidate_world.lifecycle.champions[index];
+        DM1_ChampionSkillState skills;
         unsigned int skill;
 
+        dm1_skill_state_init(&skills);
+        for (skill = 0u; skill < LIFECYCLE_SKILL_COUNT &&
+                         skill < DM1_TOTAL_SKILL_COUNT; ++skill) {
+            skills.skills[skill].temporaryExperience =
+                saved->temporary_experience[skill];
+            skills.skills[skill].experience = saved->experience[skill];
+        }
+        for (skill = 0u; skill < CHAMPION_SKILL_COUNT; ++skill) {
+            candidate_world.party.champions[index].skillLevels[skill] =
+                (unsigned short)dm1_skill_get_level(&skills, (int)skill, 0);
+        }
         memcpy(live->statistics, saved->statistics, sizeof(live->statistics));
         for (skill = 0u; skill < LIFECYCLE_SKILL_COUNT; ++skill) {
             live->skills20[skill].temporaryExperience =
@@ -1282,6 +1311,35 @@ done:
         free_unpublished_world(&candidate_world);
     }
     return result;
+}
+
+int dm1_v1_original_save_amiga_f0435_use_event_pool_bytes(
+    const uint8_t *bytes, size_t size, int native_edition,
+    const struct DM1_EventQueue_V1 *queue, struct GameWorld_Compat *world)
+{
+    Dm1V1AmigaSaveF0435Receipt receipt;
+    int16_t slots[DM1_PC34_ACTIVE_GROUP_CAPACITY];
+    uint8_t *rows;
+    size_t rows_size = 0u;
+    int count = -1;
+
+    if (!bytes || !queue || !world ||
+        dm1_v1_original_save_amiga_f0435_receipt_bytes(
+            bytes, size, &receipt) != DM1_V1_AMIGA_SAVE_F0435_OK) return 0;
+    rows = (uint8_t *)malloc(receipt.part_byte_counts[1u]
+                                 ? receipt.part_byte_counts[1u] : 1u);
+    if (!rows) return 0;
+    if (dm1_v1_original_save_amiga_f0435_part_bytes(
+            bytes, size, 1u, rows, receipt.part_byte_counts[1u],
+            &rows_size, NULL) == DM1_V1_AMIGA_SAVE_F0435_OK) {
+        count = dm1_v1_original_save_68000_active_group_slots(
+            rows, (unsigned int)(rows_size /
+                      DM1_V1_AMIGA_SAVE_F0435_ACTIVE_GROUP_BYTES),
+            slots, DM1_PC34_ACTIVE_GROUP_CAPACITY);
+    }
+    free(rows);
+    return count >= 0 && dm1_v1_original_save_68000_use_event_pool(
+        queue, slots, count, native_edition, world);
 }
 
 const char *dm1_v1_original_save_amiga_f0435_result_name(int result)

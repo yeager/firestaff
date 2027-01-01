@@ -152,7 +152,9 @@ typedef struct {
     uint8_t thieves_eye_count, footprints_count;
     int16_t shield_defense, fire_shield_defense, spell_shield_defense;
     uint8_t scent_count, freeze_life_ticks, first_scent_index;
+    uint8_t last_scent_index;
     uint8_t invisibility_count;
+    uint8_t raw_party_info[128];
 } Dm1V1AmigaSavePartyReceipt;
 
 /* C1/C3/C4 receipt for the A20 F0435 runtime queues.  It preserves no host
@@ -289,6 +291,13 @@ int dm1_v1_original_save_amiga_f0435_materialize_session_bytes(
     struct GameWorld_Compat *out_world,
     struct DM1_EventQueue_V1 *out_event_queue,
     Dm1V1AmigaSaveF0435Receipt *out_receipt);
+
+/* Runs the session on the saved EVENT pool and heap themselves, as the
+ * original does. `native_edition` is a DM1_NativeEdition_Compat value.
+ * Returns 0 and changes nothing when it cannot. */
+int dm1_v1_original_save_amiga_f0435_use_event_pool_bytes(
+    const uint8_t *bytes, size_t size, int native_edition,
+    const struct DM1_EventQueue_V1 *queue, struct GameWorld_Compat *world);
 
 const char *dm1_v1_original_save_amiga_f0435_result_name(int result);
 

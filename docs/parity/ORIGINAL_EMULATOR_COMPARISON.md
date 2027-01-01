@@ -61,6 +61,10 @@ timers, creatures and champions are saved with each random draw and its caller.
 Firestaff then replays the same save, seed and actions offline, and the replay
 stops at the first tick that differs.
 
+To save DM1 Atari ST 1.2: the disk icon is at (178,40) in the inventory, and
+the file is DMGAME.DAT on a formatted floppy. To load it, press RESUME at the
+entrance with that floppy in the drive, then put the game disk back.
+
 ## Pitfalls that gave false differences
 
 - Copy the whole champion: luck, all 20 skills, wounds and magical light.
@@ -91,6 +95,8 @@ stops at the first tick that differs.
   drawn (`F0113`). They come after the tick's events and before the party's next step.
 - The Megamax compiler of the Atari ST programs compares `unsigned long` values
   as signed. Look at the program itself where a clock can be "before" another.
+- A game that is saved and goes on is not the game that the save gives: loading
+  starts every creature group afresh. Load it in the original too.
 - Creatures turn and missiles fly while pictures are taken. Save the memory
   with the picture and load both into Firestaff.
 

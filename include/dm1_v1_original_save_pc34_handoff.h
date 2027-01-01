@@ -334,6 +334,15 @@ int dm1_v1_original_save_pc34_use_event_pool(
     const DM1OriginalSavePC34HandoffReport *report,
     struct GameWorld_Compat *world);
 
+/* The same for a save by the original Atari ST or Amiga program. `saved` has
+ * the EVENT bytes as they are in the file; `active_slots` names the
+ * ACTIVE_GROUP slots in use, in order; `native_edition` is a
+ * DM1_NativeEdition_Compat value. */
+int dm1_v1_original_save_68000_use_event_pool(
+    const struct DM1_EventQueue_V1 *saved,
+    const int16_t *active_slots, int active_count,
+    int native_edition, struct GameWorld_Compat *world);
+
 /* The host payload of one saved PC 3.4 EVENT (TIMELINE.C). */
 int dm1_v1_original_save_pc34_event_payload(
     const struct DM1_Event_V1 *src, int source_index,
