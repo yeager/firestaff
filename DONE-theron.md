@@ -122,7 +122,8 @@ and fixed these:
   entrance, which no button did. Steering alone made a fight almost four times
   as slow as with a mouse, so while the right stick is the pointer the D-pad jumps
   to the next thing a click would reach (`M11_GameView_PointerTarget`), in every
-  output mode. Tried with a virtual controller in Theron's
+  output mode. A controller plugged in while the program was starting did nothing
+  in the start menu; now it is found within half a second. Tried with a virtual controller in Theron's
   Quest, in Dungeon Master for the PC and in Chaos Strikes Back for the Amiga, not
   with a real one.
 - Outside Original mode, a hero lifted from the four icons in the top right

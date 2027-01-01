@@ -2275,7 +2275,15 @@ static void m11_gamepad_pointer_update(const M11_GameViewState *view,
     SDL_Window *window = M11_Render_GetWindow();
     const Uint64 now = SDL_GetTicks();
     const uint32_t elapsed = (uint32_t)(now - g_m11_pad_pointer.lastMs);
+    static Uint64 lookedMs;
     int w = 0, h = 0, pressed = 0;
+    /* The start of the program and the title loops drop the event of a
+     * controller that is plugged in or out, so look for one now and then. */
+    if (g_m11_pad_status && now - lookedMs >= 500u &&
+        !(g_m11_pad_status->handle && SDL_GamepadConnected(g_m11_pad_status->handle))) {
+        lookedMs = now;
+        M12_GamepadStatus_Update(g_m11_pad_status);
+    }
     g_m11_pad_pointer.lastMs = now;
     g_m11_pad_pointer.steering = 0;
     if (status && status->handle && map && map->enabled && window &&
@@ -8786,12 +8794,6 @@ static int m11_intro_wait_for_focus(void) {
     int quit = m11_intro_wait_for_focus_impl();
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     if (!quit && g_m11_pad_status) {
-        static Uint64 lookedMs;
-        /* These loops drop the event of a controller that is plugged in. */
-        if (!g_m11_pad_status->handle && SDL_GetTicks() - lookedMs >= 500u) {
-            lookedMs = SDL_GetTicks();
-            M12_GamepadStatus_Update(g_m11_pad_status);
-        }
         m11_gamepad_pointer_update(NULL, g_m11_pad_status, g_m11_pad_map);
     }
 #endif
