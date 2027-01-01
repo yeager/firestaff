@@ -9218,6 +9218,7 @@ set(NEXUS_M11_RUNTIME_SOURCES
 if(NEXUS_SOURCES)
     add_library(firestaff_nexus STATIC ${NEXUS_SOURCES} ${NEXUS_M11_RUNTIME_SOURCES}
         src/shared/asset_find_by_hash.c
+        src/shared/fs_portable_compat.c
         src/shared/firestaff_amiga_mfm.c)
     target_include_directories(firestaff_nexus PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_definitions(firestaff_nexus PRIVATE FIRESTAFF_NEXUS_PRODUCTION=1)

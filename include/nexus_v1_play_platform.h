@@ -30,6 +30,12 @@ uint32_t nx_platform_sound(uint32_t request);
 enum { NX_FILM_OPENING = 1, NX_FILM_MIDDLE = 2, NX_FILM_ENDING = 3 };
 void nx_platform_film(uint32_t which);
 
+/* Kept games: store 0 holds one, number 0, and store 1 four. Every function
+ * returns 0 when it could not be done. */
+int nx_platform_keep_there(void);
+int nx_platform_keep_read(uint32_t store, uint32_t number, uint32_t to, uint32_t size);
+int nx_platform_keep_write(uint32_t store, uint32_t number, uint32_t from, uint32_t size);
+
 #ifdef __cplusplus
 }
 #endif

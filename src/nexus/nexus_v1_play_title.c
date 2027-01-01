@@ -300,6 +300,7 @@ void nx_title_run(s32 ticks)
         if ((r32s(0x0607987cu) < 2 && r32(NEXT) != 2u) || r16s(FADING) || r32s(0x0607987cu) < 2) return;
         nx_events_stop(); nx_cycle_colours(0);
         w32(STATE, GAMES_CLOSE); w32(0x06049b58u, 0);
+        w32(0x06079888u, 0);                         /* the original forgets this, and START is dead on the title */
         nx_flash(2, 8);
         return;
     }
@@ -313,7 +314,7 @@ void nx_title_run(s32 ticks)
     case GAMES:
         if (r16s(FADING)) break;
         nx_panel_reset();
-        nx_failed();                                 /* 06027342: kept games come later */
+        nx_games_show();
         w32(STATE, GAMES_OPEN);
         nx_events_start();
         nx_sprites_on(); nx_layer_on(0); nx_layer_on(1); nx_layer_on(2);

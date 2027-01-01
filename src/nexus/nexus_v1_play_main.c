@@ -110,7 +110,7 @@ void nx_level_start(u32 why)
         w32(0x06049b48u, 0);
     } else if (why == 2u || why == 3u) {
         nx_cursor_set(HAND, why == 2u ? 0 : r8s(HAND + 0x13u));
-        nx_failed();                                 /* 0602250E: kept games come later */
+        nx_game_unpack(0x00204000u);
         kept = 1;
     }
     w32(0x06079224u, r16u(PLACE) != 0);
@@ -130,7 +130,7 @@ void nx_level_end(u32 why)
     if (nx_track_playing() || r32(MUSIC_HELD) == 1u) { nx_track_stop(); w32(MUSIC_HELD, 0); }
     nx_sound_stop(1);
     nx_level_after(why);
-    if (why == 3u) nx_failed(); else nx_level_keep();
+    nx_level_keep();
     nx_level_unload();
     w8(0x06079e4cu, 0);
 }
@@ -267,6 +267,9 @@ static u32 event(u32 type, u32 a, u32 b, s32 *speed, u32 *turned, u32 *leave)
         add16(body + 6u, (u32)(i + ((s32)(b * 2u) < 1 ? 0x80 : -0x80)));
         break;
     case 0x36: w32(0x06080970u, r32(0x06080970u) ^ 1u); w32(REDRAW, r32(REDRAW) | 0x10u); break;
+    case 0x38:
+        if (a) nx_games_load(b >> 16, b & 0xffffu); else nx_games_save(b >> 16, b & 0xffffu);
+        break;
     case 0x39: if (r32(0x060797a4u)) nx_call(r32(0x060797a4u), 0, 0, 0, 0); break;
     case 0x3a: nx_letters_toggle(); break;
     case 0x3b: nx_title_key((s32)a); break;
@@ -417,6 +420,7 @@ void nx_boot(void)
     u32 t, c = HAND, limits = 0x06097450u;
     nx_video_setup();
     nx_memory_init();
+    nx_games_scan(0x5000);
     w32(0x0604be2cu, 1);
     w32(0x06080ad4u, NX_NONE); w32(0x06080ad8u, NX_NONE);           /* no control pads yet */
     t = nx_push(8);

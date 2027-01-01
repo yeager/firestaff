@@ -4,10 +4,13 @@
  * FIRESTAFF_NEXUS_PLAY_DATA (a CUE sheet, image, ZIP or folder) the title
  * must lead to the first level, where walking changes the picture and is
  * heard. FIRESTAFF_NEXUS_PLAY_SOUND names a file for the raw sound (16 bits,
- * two channels, 44100 Hz). The music reader is checked on a made-up disc. */
+ * two channels, 44100 Hz). The music reader is checked on a made-up disc.
+ * A game with one champion is then kept, and a second start goes on with it;
+ * a damaged file must leave the player in the title's list. */
 
 #include "nexus_v1_play_music.h"
 #include "nexus_v1_play_session.h"
+#include "../src/nexus/nexus_v1_play_internal.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -109,6 +112,93 @@ static int music(void)
     return ok;
 }
 
+enum { KEEP_LEVEL = 1, KEEP_X = 20, KEEP_Y = 14 };
+static const char *const keep_file = "nexus_play_keep_test/memory-DMNEXUS__01.bin";
+
+static void hold(Nexus_V1_PlayInput *in, long at, long from, long frames, uint16_t buttons)
+{
+    if (at >= from && at < from + frames) in->held |= buttons;
+}
+
+static void pick(Nexus_V1_PlayInput *in, long at, long from, int x, int y)
+{
+    if (at == from) { in->pick = 1; in->x = x; in->y = y; }
+}
+
+typedef struct Kept { long frame, level_at; int x, y, level, champions, health, games; } Kept;
+
+static void see(Kept *k, const Nexus_V1_PlayState *s)
+{
+    u32 place = r32(0x06064564u);
+    k->x = r16s(place); k->y = r16s(place + 2u); k->health = r32s(0x0607fba0u);
+    k->level = s->level; k->champions = s->champions; k->games = s->games;
+}
+
+/* New Game, to the first mirror, take the champion, keep the game. */
+static int keep(void *user, const Nexus_V1_PlayVideo *v, const Nexus_V1_PlayState *s, Nexus_V1_PlayInput *in)
+{
+    Kept *k = user;
+    long at = ++k->frame;
+    (void)v;
+    if (!k->level_at) {
+        if (s->title || s->level != 1) { if (at > 350 && at % 100 < 6) in->held = NEXUS_V1_PLAY_START; return at > 6000; }
+        k->level_at = at;
+    }
+    at -= k->level_at;
+    if (at == 600) {                                 /* beside the mirror, as if a stair led there */
+        w32(0x06079300u, 18u << 24 | 14u << 16 | 0x4000u); w32(0x060792fcu, 0x003c0d01u);
+        w32(0x060792f8u, 0); w32(0x060792f4u, 0x401u);
+    }
+    hold(in, at, 1001, 149, NEXUS_V1_PLAY_UP); hold(in, at, 1201, 5, NEXUS_V1_PLAY_Z);
+    hold(in, at, 1241, 5, NEXUS_V1_PLAY_Y); hold(in, at, 1281, 5, NEXUS_V1_PLAY_C); hold(in, at, 1401, 5, NEXUS_V1_PLAY_A);
+    hold(in, at, 1920, 6, NEXUS_V1_PLAY_B);
+    pick(in, at, 2000, 298, 200); pick(in, at, 2060, 268, 185); pick(in, at, 2130, 268, 185);
+    pick(in, at, 2200, 80, 60);
+    if (at == 2300) see(k, s);
+    return at > 2300;
+}
+
+/* Continue on the title, and the only kept game. */
+static int go_on(void *user, const Nexus_V1_PlayVideo *v, const Nexus_V1_PlayState *s, Nexus_V1_PlayInput *in)
+{
+    Kept *k = user;
+    long at = ++k->frame;
+    (void)v;
+    hold(in, at, 400, 6, NEXUS_V1_PLAY_START); hold(in, at, 500, 6, NEXUS_V1_PLAY_START);
+    hold(in, at, 600, 6, NEXUS_V1_PLAY_START); hold(in, at, 760, 6, NEXUS_V1_PLAY_DOWN);
+    hold(in, at, 800, 6, NEXUS_V1_PLAY_START);
+    pick(in, at, 1010, 80, 60);
+    if (at == 1500) see(k, s);
+    return at > 1500;
+}
+
+static int kept_games(const char *data)
+{
+    Nexus_V1_PlayHost host = {0};
+    Kept a = {0}, b = {0}, c = {0};
+    FILE *f;
+    int byte;
+    remove(keep_file);
+    host.save_folder = "nexus_play_keep_test";
+    host.user = &a; host.interval = keep;
+    if (nexus_v1_play_session(data, &host) != NEXUS_V1_PLAY_LEFT_GAME) return 0;
+    host.user = &b; host.interval = go_on;
+    if (nexus_v1_play_session(data, &host) != NEXUS_V1_PLAY_LEFT_GAME) return 0;
+    f = fopen(keep_file, "r+b");
+    if (!f) { fprintf(stderr, "nothing was kept\n"); return 0; }
+    fseek(f, 0, SEEK_END);
+    if (ftell(f) != 20480 || fseek(f, 200, SEEK_SET)) { fclose(f); return 0; }
+    byte = fgetc(f);
+    fseek(f, 200, SEEK_SET); fputc(byte ^ 1, f); fclose(f);
+    host.user = &c;
+    if (nexus_v1_play_session(data, &host) != NEXUS_V1_PLAY_LEFT_GAME) return 0;
+    remove(keep_file); remove("nexus_play_keep_test");
+    printf("kept on level %d at %d,%d with %d champion and %d health; again %d at %d,%d with %d and %d; damaged: level %d, list %d\n",
+           a.level, a.x, a.y, a.champions, a.health, b.level, b.x, b.y, b.champions, b.health, c.level, c.games);
+    return a.level == KEEP_LEVEL && a.x == KEEP_X && a.y == KEEP_Y && a.champions == 1 && b.level == a.level &&
+           b.x == a.x && b.y == a.y && b.champions == 1 && b.health == a.health && c.level == 0 && c.games;
+}
+
 int main(void)
 {
     Nexus_V1_PlayHost host = {0};
@@ -132,5 +222,6 @@ int main(void)
     if (run.raw) fclose(run.raw);
     printf("film %d title %d level %d walked %d turned %d after %ld intervals, heard in %ld and %ld on the level\n",
            run.film_seen, run.title_seen, run.level_seen, run.walked, run.turned, run.frame, run.heard, run.heard_level);
+    if (!kept_games(data)) { fprintf(stderr, "a kept game did not come back\n"); return 1; }
     return !(run.heard_level && run.film_seen && run.title_seen && run.level_seen && run.walked && run.turned);
 }

@@ -715,9 +715,7 @@ void nx_stock_menu(u32 m, u32 choice)
         nx_redraw_add(0x80000);
         return;
     }
-    /* Keeping the game is not part of this port yet; the original refuses the
-     * choice the same way where keeping is not allowed. */
-    if (choice == 3u) return;
+    if (choice == 3u && r32(0x06079880u)) return;
     w32(HELP, choice);
     if (choice == 5u) {
         w = stock_window(0x06048128u, 20, 0x20000, 0x060261f8u, 0x060264f0u, 0x0602606au);
@@ -745,6 +743,7 @@ void nx_stock_menu(u32 m, u32 choice)
             nx_stock_list(r32(w + LIST), count, 2, 1);
             nx_list_seek(w, count);
         } else if (choice == 4u) w32(sub + M_CLOSED, 0x06025c9eu);
+        else if (choice == 3u) nx_games_open(sub);
         if (w) { nx_event_mode_set(5); w32(sub + M_CLOSED, 0x06025f66u); w32(sub + M_WINDOW, w); }
     }
     nx_screen_kind(1);

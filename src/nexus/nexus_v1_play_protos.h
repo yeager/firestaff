@@ -232,6 +232,7 @@ u32 nx_event_mode(void);
 void nx_stick_directions(u32 pad);
 
 /* nexus_v1_play_join.c */
+s32 nx_name_pick(s32 col, s32 row);
 void nx_name_cell(u32 w, s32 col, s32 row);
 void nx_name_moved(u32 w);
 void nx_name_chosen(u32 w);
@@ -243,7 +244,41 @@ void nx_join_open(u32 who, u32 done);
 void nx_over_sprite(u32 texture, u32 at);
 void nx_over_load(void);
 void nx_over_end(void);
+void nx_over_events(void);
+u32 nx_over_games(void);
 u32 nx_game_over(void);
+
+/* nexus_v1_play_keep.c */
+u32 nx_items_pack(u32 to, u32 from, s32 count);
+u32 nx_items_unpack(u32 to, u32 from);
+u32 nx_party_pack(u32 to);
+void nx_party_unpack(u32 from);
+u32 nx_flags_pack(u32 to);
+u32 nx_flags_unpack(u32 from);
+u32 nx_game_sum_right(u32 p);
+u32 nx_game_sum(u32 p);
+u32 nx_game_pack(u32 out);
+u32 nx_game_unpack(u32 b);
+u32 nx_games_scan(u32 size);
+u32 nx_game_read(u32 store, u32 row);
+u32 nx_game_write(u32 store, u32 row);
+u32 nx_games_enter(u32 store);
+void nx_games_said(void);
+void nx_games_ask_save(void);
+void nx_games_ask_load(void);
+void nx_games_save(u32 store, u32 row);
+void nx_games_load(u32 store, u32 row);
+void nx_games_menu(u32 m, u32 choice);
+void nx_games_close(u32 m);
+void nx_games_store(u32 m, u32 choice);
+void nx_games_choice_close(u32 m);
+void nx_games_over(u32 m, u32 choice);
+void nx_games_over_close(void);
+u32 nx_games_row(u32 w);
+void nx_games_list_close(u32 w);
+u32 nx_games_row_draw(u32 w, s32 x, s32 y, u32 at);
+void nx_games_open(u32 m);
+void nx_games_show(void);
 
 /* nexus_v1_play_layers.c */
 void nx_copy_words(u32 to, u32 from, u32 size);
@@ -429,6 +464,7 @@ void nx_menu_close(void);
 void nx_menus_clear(void);
 void nx_menu_tip(u32 m, u32 n);
 void nx_menu_key(s32 key);
+void nx_menu_pick(s32 x, s32 y);
 void nx_button_draw(u32 depth, u32 b, s32 scale, u32 framed);
 void nx_menu_draw(u32 m);
 u32 nx_message(u32 n);
@@ -701,6 +737,7 @@ void nx_effect_ahead(u32 what, u32 opens, u32 stage, u32 power);
 
 /* nexus_v1_play_session.c */
 void nx_platform_vblank(void);
+void nx_platform_film(uint32_t which);
 
 /* nexus_v1_play_spark.c */
 void nx_sparks_load(void);

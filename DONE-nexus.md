@@ -1,5 +1,16 @@
 # Firestaff DONE — Nexus
 
+## 2027-01-01 — Saving and loading
+
+- Ported from `DM.BIN`: packing and unpacking a game (0602233A, 0602250E, 0602E7B4, 0602EB4C and the parts they call), the save and load screen (06026A88 to 06027342), Continue on the title, and the choice between CONTINUE and END after the party has died (060319A0, 06031C84, 06031DD6). The backup memory of the console (one place) and of a cartridge (four) are files in Firestaff's data folder with the original's 20,480 bytes. A new file is written completely before it takes the place of the old one.
+- Compared with the original code on the same memory, 3,720 calls with random parties, items, timers, levels and choices: no difference on level 1. On levels 2, 5, 9 and 12 the packing and unpacking was compared as well. What differs there is a number the original leaves in a block it has freed, and one the original leaves in the buffer after loading. Not compared: the calls to the console's backup library (06021CFC, 060220C0, 0602211C), which the port replaces, and the two loops after the party has died.
+- Tried in the port with the Japanese disc, by scripts: a party jumped from level to level with items in the bag, saved on levels 2, 4, 7, 8, 10, 13 and 15, and a second start of the game went on with it. Packed again at once, the kept levels were the same byte for byte. What had changed was the time, hunger and thirst, and the creatures on the level where the party stood.
+- A game saved by the original in Yabause (development only) goes on in the port, and a game saved by the port on level 4 goes on in the original, at the same place with the same levels kept.
+- Also tried: saving over another game with No and Yes, loading in the middle of a game, leaving the title's list five times and then loading, and going on after the party has died. A file with one changed byte is refused and the list stays open. A file whose parts point outside the game is refused too; the original would read them.
+- In Firestaff's own window on Linux, with pointer and key events from `xdotool`: Continue, loading, and saving to the second place of the cartridge by clicks, and going back with Escape. Not tried on Windows or macOS.
+- One deliberate difference: after leaving the title's list the original (going by its code) keeps its mark that the list is open, and the START button does nothing on the title any more. The port clears it.
+- `nexus_v1_play_session` saves a game with one champion, starts again, goes on with it, and then damages the file (needs the disc; run with the Japanese and the English edition).
+
 ## 2027-01-01 — Parts that no comparison had reached
 
 - Line coverage of the port was measured during the comparisons with the original code, and comparisons were written for the lines that had never run: items in the hand, filled alcoves, pressed switches, items on the floor, the party in the way of moving pieces, doors that close on somebody, returning to a level already visited, and the pages of the menus. Three faults came out of that:

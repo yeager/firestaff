@@ -245,12 +245,60 @@ void nx_over_end(void)
     nx_screen_clear(); nx_frames_flush(); nx_mix(0x100, 0); nx_view_tint(0, 0, 0);
 }
 
-/* 060319A0: the party is dead. Returns what comes next: 8 back to the title.
- * The original also offers a kept game when there is one. */
+/* 06031C84: what is pressed while a kept game is chosen after the end. */
+void nx_over_events(void)
+{
+    u32 e = nx_push(12), a, b;
+    while (nx_event_next(e)) {
+        a = r32(e + 4u); b = r32(e + 8u);
+        switch (r32(e)) {
+        case NX_EVENT_PICK: nx_menu_pick((s32)a, (s32)b); break;
+        case 0x26: break;
+        case 0x27: nx_menu_key(a); break;
+        case 0x28: nx_window_key(a, b); break;
+        case 0x31: nx_message_end(); break;
+        case 0x34: nx_event_send(0x27, ((0x9000u - (u32)nx_atan2((s32)(a << 16), (s32)(b << 16))) & 0xffffu) >> 13, 0); break;
+        case 0x38:
+            if (a) nx_games_load(b >> 16, b & 0xffffu); else nx_games_save(b >> 16, b & 0xffffu);
+            break;
+        case 0x39: if (r32(0x060797a4u)) nx_call(r32(0x060797a4u), 0, 0, 0, 0); break;
+        default: break;
+        }
+    }
+    nx_pop(12);
+}
+
+/* 06031DD6: choose a kept game after the end. Returns 2 for a kept game, 8
+ * for the title. */
+u32 nx_over_games(void)
+{
+    enum { NEXT = 0x06064634, STEP = 0x0607987c };
+    u32 done = 0;
+    nx_panel_reset(); nx_games_show(); nx_events_start();
+    while (!done) {
+        nx_frame_begin(1);
+        nx_cmd_system_clip(1, 0x0604b63cu);
+        nx_over_events();
+        nx_panel_draw(1);
+        if (r32(STEP) == 3u) done = !r16s(0x06080af6u);
+        else if (r32(STEP) == 2u || r32(NEXT) == 2u) { nx_flash(2, 1); w32(STEP, 3); }
+        nx_frame_end();
+        w32(0x060797a0u, 1);
+        nx_frame_wait();
+    }
+    nx_events_stop(); nx_screen_clear(); nx_frames_flush(); nx_view_tint(0, 0, 0); nx_panel_reset();
+    w32(0x06049b58u, 0); w32(0x06079888u, 0);
+    if (r32(NEXT) == 2u) return 2;
+    w32(NEXT, 8);
+    return 8;
+}
+
+/* 060319A0: the party is dead. Returns what comes next: 8 back to the title,
+ * 2 a kept game. */
 u32 nx_game_over(void)
 {
     s32 state = 0, count = 0, light = 0x1f;
-    u32 pressed;
+    u32 pressed, other = 0, answer = 2, games = r32(0x06079530u) || r32(0x06079570u);
     nx_hand_empty(); nx_cycle_colours(0); nx_frame_wait();
     nx_layer_off_now(0);
     nx_target_screen(); nx_over_load();
@@ -265,18 +313,31 @@ u32 nx_game_over(void)
         if (state == 0) { if (count > 0x3c) { count = 0; state = 1; } }
         else if (state == 1) {
             if (count > 6) { nx_mix(0x100, (u32)light--); count = 0; if (light < 0) state = 2; }
-        } else if (state == 2) { if (count > 0x258 || pressed) state = 4; }
+        } else if (state == 2) {
+            if (count > 0x258) state = 4;
+            if (pressed) { if (games) { count = 0; state = 3; } else state = 4; }
+        } else if (state == 3) {                     /* another try or the title */
+            if (count > 0x258) { answer = 2; state = 4; }
+            if (pressed) { state = 4; answer = other + 1u; }
+            if (r16u(0x0604b992u) & 0x3000u) { other ^= 1u; count = 0; }
+        }
         else if (state == 4) { nx_flash(2, 2); state = 5; }
         else if (!r16s(0x06080af6u)) state = 6;
         if (state < 2 && pressed) { nx_flash(0, 0); nx_mix(0x100, 0); count = 0; state = 2; }
         nx_frame_begin(1);
         nx_cmd_system_clip(1, 0x0604b960u); nx_cmd_user_clip(1, 0x0604b95cu); nx_cmd_origin(1, 0x0604b95cu);
         nx_over_sprite(0x330, 0x0604b620u);
+        if (state > 2 && games) {
+            nx_over_sprite(other ? 0x332u : 0x331u, 0x0604b630u);
+            nx_over_sprite(other ? 0x333u : 0x334u, 0x0604b634u);
+        }
         nx_frame_end();
         nx_frame_wait();
         if (state > 5) break;
     }
     nx_over_end();
-    w32(0x060797a8u, 0); w32(0x06064634u, 8);
+    w32(0x060797a8u, 0);
+    if (answer != 2u) return nx_over_games();
+    w32(0x06064634u, 8);
     return 8;
 }

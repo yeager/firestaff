@@ -4,6 +4,7 @@
 #include "nexus_v1_play_session.h"
 
 #include "asset_find_by_hash.h"
+#include "fs_portable_compat.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_iso_reader.h"
 #include "nexus_v1_play_film.h"
@@ -177,14 +178,65 @@ static Session *session_new(const char *path)
     return NULL;
 }
 
+/* ---- kept games ---- */
+
+int nx_platform_keep_there(void)
+{
+    const Nexus_V1_PlayHost *h = g_session->host;
+    return h && h->save_folder && h->save_folder[0];
+}
+
+static int keep_path(char *out, size_t room, uint32_t store, uint32_t number, const char *end)
+{
+    if (!nx_platform_keep_there() || number > (store ? 3u : 0u)) return 0;
+    return snprintf(out, room, "%s/%s-DMNEXUS__%02u.bin%s", g_session->host->save_folder,
+                    store ? "cartridge" : "memory", (unsigned)number + 1u, end) < (int)room;
+}
+
+int nx_platform_keep_read(uint32_t store, uint32_t number, uint32_t to, uint32_t size)
+{
+    char path[1024];
+    uint8_t *data;
+    uint32_t i;
+    FILE *f;
+    int done;
+    if (!keep_path(path, sizeof path, store, number, "") || !(f = fopen(path, "rb"))) return 0;
+    data = malloc(size);
+    done = data && fread(data, 1, size, f) == size && fgetc(f) == EOF;
+    fclose(f);
+    for (i = 0; done && i < size; i++) nx_w8(to + i, data[i]);
+    free(data);
+    return done;
+}
+
+int nx_platform_keep_write(uint32_t store, uint32_t number, uint32_t from, uint32_t size)
+{
+    char path[1024], other[1024];
+    uint8_t *data;
+    uint32_t i;
+    FILE *f;
+    int done;
+    if (!keep_path(path, sizeof path, store, number, "") || !keep_path(other, sizeof other, store, number, ".new")) return 0;
+    if (!FSP_CreateDirectoryRecursive(g_session->host->save_folder) || !(data = malloc(size))) return 0;
+    for (i = 0; i < size; i++) data[i] = nx_ru8(from + i);
+    f = fopen(other, "wb");
+    done = f && fwrite(data, 1, size, f) == size && !fflush(f);
+    if (f && fclose(f)) done = 0;
+    free(data);
+    if (done) done = FSP_ReplaceFile(other, path);
+    if (!done && f) remove(other);
+    return done;
+}
+
 /* ---- display interval ---- */
 
 static void state(Nexus_V1_PlayState *p)
 {
     u32 mode = nx_event_mode();
     memset(p, 0, sizeof *p);
-    p->title = r32(TITLE) != 0;
-    p->paused = r32(0x06049b54u) != 0;
+    p->games = r32(0x06079888u) && (!r32(TITLE) || r32(0x0607987cu) == 1u);
+    p->title = r32(TITLE) != 0 && !p->games;
+    p->paused = r32(0x06049b54u) != 0 && !p->games;
     p->pointer = nx_pointer_is_on() != 0;
     p->panel = r32(OPEN) != 0;
     p->choosing = r32(SCREEN) == 4u || r32(SCREEN) == 5u;

@@ -9,8 +9,8 @@ and reverse-engineering records and in [DONE-nexus.md](DONE-nexus.md).
 What works today: New Game from the original title menu, the first level,
 champion mirrors, inventory, spell menu, pause and combat, drawn by a port of
 the original program. A known Nexus disc starts that port directly. An unknown
-disc, and `FIRESTAFF_NEXUS_PLAY=0`, still use the older scene viewer. There is
-no saved game. The three films play: the opening, the one in the middle of
+disc, and `FIRESTAFF_NEXUS_PLAY=0`, still use the older scene viewer. Games are
+saved and loaded on the original's own screens, five places in all. The three films play: the opening, the one in the middle of
 level 14, after which the game goes on with the same party, and the ending. All
 16 levels load and run. An automatic player has played them from entrance to
 exit with help (see step 7); no person has yet played the game through. The older `*_runtime_noop.c` files belong to the scene viewer and are not
@@ -45,7 +45,11 @@ Work order:
    person with normal health and normal creatures, so that fights, food, water,
    levels gained and the balance of the game are tried as well.
 
-Not planned here: save games, which are deferred for the whole project.
+8. Done: saving and loading. Open: reading a whole backup memory image (`.bkr`
+   of an emulator or a cartridge dump) straight into the five places. Until then
+   its 20,480 byte file `DMNEXUS__0n` can be copied to
+   `saves/nexus/memory-DMNEXUS__01.bin` or `cartridge-DMNEXUS__0n.bin` in
+   Firestaff's data folder. Saving has not been tried on Windows or macOS.
 
 Known deliberate differences: a few original collision routines read leftover
 registers or stack values when a feeler touches nothing. The port uses defined

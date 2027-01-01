@@ -2,7 +2,8 @@
 
 Firestaff is a native C11/SDL3 engine for DM1, CSB, DM2, Nexus and Theron's
 Quest. Prioritize DM1, then CSB, DM2, Nexus and Theron. Savegame work is
-currently deferred. Consult [the project guide](docs/PROJECT_GUIDE.md) only
+currently deferred, except for the original save and load screens of Nexus.
+Consult [the project guide](docs/PROJECT_GUIDE.md) only
 when its architecture or reference material is relevant to the task.
 
 ## Required boundaries

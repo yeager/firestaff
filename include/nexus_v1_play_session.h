@@ -40,6 +40,7 @@ typedef struct Nexus_V1_PlayState {
     int panel;               /* the inventory is open */
     int choosing;            /* the page of a champion in a mirror */
     int magic;               /* the ring of symbols or another menu */
+    int games;               /* kept games, in the dungeon or from the title */
     int menu;                /* buttons or a list that pick can choose from */
     int film;                /* a film; START, A, B or C goes on */
     int level;               /* 1 and up in the dungeon, 0 at the title */
@@ -55,6 +56,10 @@ typedef struct Nexus_V1_PlayHost {
     /* The sound of one display interval, pairs at 44100 Hz; NULL for none. */
     void (*sound)(void *user, const int16_t *pairs, int count);
     int effect_volume, music_volume;     /* 0 to 128 */
+    /* Folder for kept games, made when the first one is kept; NULL for none.
+     * A file holds the 20,480 bytes that the original writes to the backup
+     * memory of a Saturn as DMNEXUS__01 to DMNEXUS__04. */
+    const char *save_folder;
 } Nexus_V1_PlayHost;
 
 typedef enum Nexus_V1_PlayEnd {

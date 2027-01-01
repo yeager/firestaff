@@ -4,6 +4,7 @@
 #include "nexus_play_host_m11.h"
 
 #include "firestaff_audio_device.h"
+#include "fs_portable_compat.h"
 #include "nexus_v1_play_session.h"
 #include "render_sdl_m11.h"
 
@@ -266,6 +267,7 @@ M11_NexusPlayResult M11_NexusPlay_Run(const char *path, int master, int music, i
     Nexus_V1_PlayEnd end;
     Host *h = calloc(1, sizeof *h);
     const char *frames = getenv("FIRESTAFF_NEXUS_PLAY_FRAMES");
+    char saves[FSP_PATH_MAX];
     int quit;
     if (!h) return M11_NEXUS_PLAY_NOT_STARTED;
     h->rgba = malloc((size_t)NEXUS_V1_PLAY_MAX_W * NEXUS_V1_PLAY_MAX_H * 4u);
@@ -282,6 +284,8 @@ M11_NexusPlayResult M11_NexusPlay_Run(const char *path, int master, int music, i
     if (master > 0 && (music > 0 || effects > 0)) open_speaker(h);
     if (h->speaker) host.sound = sound;
     host.music_volume = music; host.effect_volume = effects;
+    if (FSP_GetUserDataDir(saves, sizeof saves) && FSP_JoinPath(saves, sizeof saves, saves, "saves") &&
+        FSP_JoinPath(saves, sizeof saves, saves, "nexus")) host.save_folder = saves;
     end = nexus_v1_play_session(path, &host);
     if (h->speaker) SDL_DestroyAudioStream(h->speaker);
     if (h->gamepad) SDL_CloseGamepad(h->gamepad);
