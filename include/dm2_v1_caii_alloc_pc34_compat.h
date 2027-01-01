@@ -842,6 +842,13 @@ typedef struct {
   char source_evidence[512];
 } DM2_V1_CaiiMoverecActivationReceipt;
 
+/* DM2_SET_MINION_RECENT_OPEN_DOOR_LOCATION (c_moverec.cpp:312-353): the
+ * orders a creature carries note its tile, or the one it waits for.
+ * Returns how many there were. */
+int dm2_v1_caii_note_minion_place(DM2_V1_RecordPoolSet *pool_set,
+                                  int16_t record_handle, int map_id, int x,
+                                  int y, int waiting);
+
 /*
  * The CAII activation site inside DM2_moverec_3CE7D
  * (skproject/SKULLWIN/c_moverec.cpp:960-985), the MOVE_RECORD_TO path

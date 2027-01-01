@@ -29,6 +29,33 @@ the data says, not faults:
   go out.
 - Map 38: platforms move one square every other tick; one rides them.
 
+## Magic maps and creatures without room (2027-01)
+
+List 21 of the comparison with the DOS program, items 157 to 168. The same code
+agreed with every earlier recording and 49 new ones, eight of them with magic
+maps and about 40 with creatures that arrive where somebody stands.
+
+- An open magic map costs a point of mana every 25 ticks, more often with its
+  runes lit, and goes dark without mana (`c_gui_draw.cpp:5233-5276`,
+  `5670-5690`). Only the first point was taken. The New Game playthrough test
+  opens Torham's map in all four editions.
+- The map remembers the creature it has summoned (`c_engage.cpp:796-805`), and
+  commands 45 and 46, which always failed, change that creature's kind or create
+  it (`c_engage.cpp:578-613`). Command 47 looks for room where the champion
+  looks. Without room there is a harmless cloud, half the wait and a quarter of
+  the practice (`c_engage.cpp:806-824`).
+- A missile that hits a champion also hits a minion on the party's square
+  (`c_move.cpp:1455-1520`). Not done for a party that walks into a missile.
+- A creature without room notes the square it waits for in its orders and sets
+  bit 0 of byte 6. Pits and teleporters come before the question of room, and
+  the timer is 0x3d after a loud teleporter, otherwise 0x3c
+  (`c_moverec.cpp:365-385`, `760-1005`).
+- A creature that falls on the party or is pushed into it pushes it on. It used
+  to end up on top of the party, or stay above the pit.
+- One that walks through a pit or teleporter with somebody at the far end pushes
+  or waits in the same way. This is read from `c_creature.cpp:1698`, not seen.
+- A creature nothing can hurt still spends the blow (`c_ai.cpp:5681-5689`).
+
 ## Champions from the cells, flashes and summoners (2026-12)
 
 List 20 of the comparison with the DOS program. The diagnostic version agreed
@@ -55,8 +82,7 @@ out of cells; it is the code used here, apart from the third item below.
   costs (`c_events.cpp:2840-2870`).
 - Three of the four summoning commands have their own strength
   (`c_engage.cpp:663-683`), and a summoned creature with orders forgets the door
-  it was sent to when it moves (`c_moverec.cpp:312-353`). The variant that waits
-  (timer 0x3d) is still missing.
+  it was sent to when it moves (`c_moverec.cpp:312-353`).
 - Missiles that land on a staircase going down end up below it
   (`c_move.cpp:2735-2785`).
 

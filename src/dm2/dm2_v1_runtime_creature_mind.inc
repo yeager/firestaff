@@ -169,6 +169,19 @@ static DM2_MindMemory g_dm2_mind_stored[256];
 static uint16_t g_dm2_mind_shift = 1u; /* v1d62ec */
 static int g_dm2_mind_start_command; /* v1e056e */
 
+static int dm2_runtime_make_room(DM2_V1_RuntimeState *rt,
+                                 DM2_V1_DungeonData *dungeon, int map,
+                                 int16_t comer, int *x, int *y);
+static void dm2_runtime_creature_waits(DM2_V1_RuntimeState *rt, int map,
+                                       int x, int y, int16_t creature,
+                                       int sound);
+static int dm2_runtime_creature_leaves(DM2_V1_RuntimeState *rt,
+                                       DM2_V1_DungeonData *dungeon,
+                                       int16_t creature, int map, int x, int y,
+                                       int give_up_slot);
+static void dm2_runtime_creature_gives_up_slot(DM2_V1_RuntimeState *rt,
+                                               DM2_V1_DungeonData *dungeon,
+                                               int16_t creature);
 static int dm2_runtime_record_tile_destination(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int16_t record,
     int direction, int *map, int *x, int *y, int *out_direction,
@@ -4268,8 +4281,8 @@ static int mind_move_to(DM2_Mind *m, int map, int x, int y)
 {
     DM2_V1_RuntimeState *rt = m->rt;
     const int from_map = m->map, from_x = m->x, from_y = m->y;
-    const int facing = mind_facing(m);
-    int dir = facing, sound = 0, damage;
+    const int facing = mind_facing(m), to_map = map, to_x = x, to_y = y;
+    int dir = facing, sound = 0, damage, pushed = 0;
     g_dm2_destination_falls = 0;
     (void)dm2_runtime_record_tile_destination(rt, m->dungeon, m->handle,
                                               facing, &map, &x, &y, &dir,
@@ -4290,9 +4303,24 @@ static int mind_move_to(DM2_Mind *m, int map, int x, int y)
             ((m->ai->w0AIFlags & 0x8000u) == 0u &&
              map == mind_party_map(m) && x == mind_party_x(m) &&
              y == mind_party_y(m));
-        if (occupied) return 0;
+        if (occupied) {
+            /* At the far end of a pit or teleporter it makes room for itself,
+             * or waits outside until there is some (c_moverec.cpp:760-1005). */
+            if (map == to_map && x == to_x && y == to_y) return 0;
+            if (!dm2_runtime_creature_leaves(rt, m->dungeon, m->handle,
+                                             from_map, from_x, from_y, 0))
+                return 0;
+            if (!dm2_runtime_make_room(rt, m->dungeon, map, m->handle, &x,
+                                       &y)) {
+                dm2_runtime_creature_gives_up_slot(rt, m->dungeon, m->handle);
+                dm2_runtime_creature_waits(rt, map, x, y, m->handle, sound);
+                m->gone = 1;
+                return 1;
+            }
+            pushed = 1;
+        }
         ++rt->dynamic_move_queue_admissions;
-        if (map == from_map) {
+        if (map == from_map && !pushed) {
             DM2_V1_SourceTimer timer;
             memset(&timer, 0, sizeof(timer));
             timer.ticks_and_map = ((uint32_t)map << 24) |
@@ -4310,12 +4338,20 @@ static int mind_move_to(DM2_Mind *m, int map, int x, int y)
                 return 0;
             }
         } else {
-            if (!dm2_runtime_move_record_between_tiles(
-                    &rt->record_pools, m->dungeon, from_map, from_x, from_y,
-                    map, x, y, m->handle, m->handle)) {
+            DM2_V1_MoveRecordToReceipt arrival;
+            if (pushed ? !dm2_v1_move_record_to(
+                             &rt->record_pools, m->dungeon, &rt->timer_queue,
+                             m->handle, -4, 0, (int16_t)x, (int16_t)y, -1, map,
+                             (uint32_t)rt->tick_count, &arrival) ||
+                             !arrival.record_appended
+                       : !dm2_runtime_move_record_between_tiles(
+                             &rt->record_pools, m->dungeon, from_map, from_x,
+                             from_y, map, x, y, m->handle, m->handle)) {
                 (void)mind_refresh(m);
                 return 0;
             }
+            (void)dm2_v1_caii_note_minion_place(&rt->record_pools, m->handle,
+                map, x, y, 0);
             ++rt->dynamic_move_timer_consumptions;
             ++rt->dynamic_move_successes;
             dm2_runtime_note_creature_move(rt, m->handle, from_map, from_x,

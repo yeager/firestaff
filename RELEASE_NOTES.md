@@ -33,6 +33,7 @@
 - The Spell Reflector spell in Dungeon Master II works on an empty square.
 - In Dungeon Master II, creatures strike the square they aimed at, so stepping aside saves you, and they can hit doors and each other. Traps, item teleporters, summoners and shop pictures on side walls behave as in the original.
 - Champions you take out of their cells in Dungeon Master II have the health, stamina and mana of the original. They had ten times as much, so a new game was far too easy. Champions in games you have already saved keep what they have.
+- Magic maps in Dungeon Master II cost mana while they are open, and the commands that send the summoned helper to fetch or guard work. Creatures that fall on your party push it aside.
 - Explosions light up the Hall of Champions in Dungeon Master II, things thrown down a staircase land below it, and three weapons show their missing third command.
 - Nimble champions in Dungeon Master II dodge blows, as in the original. They were always hit, so every fight was too hard.
 - Weapons in Dungeon Master II hit as hard as in the original, darkness makes blows miss, and creatures turn round when struck. They were too weak.

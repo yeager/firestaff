@@ -487,7 +487,8 @@ int dm2_v1_engage_command(
                 minion_type_map[action_case], power, dir,
                 request->party_x, request->party_y,
                 request->party_map, request->item_handle,
-                (int8_t)(request->party_dir & 0xff));
+                (int8_t)((action_case == 46 ? request->hero_abs_dir
+                                            : request->party_dir) & 0xff));
             if (!r) {
                 receipt->success = 0;
             } else {

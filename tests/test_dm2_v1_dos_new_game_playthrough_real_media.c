@@ -238,6 +238,42 @@ static int water(void)
     return dm2_v1_runtime_get_source_hero_state(0, &hero) ? hero.water : -1;
 }
 
+static int mana(void)
+{
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    return dm2_v1_runtime_get_source_hero_state(0, &hero) ? hero.cur_mp : -1;
+}
+
+/* An open magic map takes a point of mana at once and another every 25 ticks
+ * (SKULLWIN c_gui_draw.cpp:5233-5276, 5670-5690); a closed one takes none. */
+static void magic_map(void)
+{
+    const int before = mana();
+    press(M12_MENU_INPUT_INVENTORY_TOGGLE);
+    click(185, 65);
+    EXPECT(held() == 9);
+    click(70, 104);
+    EXPECT(held() == -1);
+    press(M12_MENU_INPUT_INVENTORY_TOGGLE);
+    EXPECT(before > 3);
+    EXPECT(mana() == before);
+    click(251, 40);
+    EXPECT(mana() == before - 1);
+    ticks(26);
+    EXPECT(mana() == before - 2);
+    ticks(25);
+    EXPECT(mana() == before - 3);
+    click(311, 44);
+    ticks(26);
+    EXPECT(mana() >= before - 3);
+    press(M12_MENU_INPUT_INVENTORY_TOGGLE);
+    click(70, 104);
+    EXPECT(held() == 9);
+    click(185, 65);
+    EXPECT(held() == -1);
+    press(M12_MENU_INPUT_INVENTORY_TOGGLE);
+}
+
 /* PERFORM_MOVE (SKULLWIN c_move.cpp:264-300) waits half the walk delay before
  * the party leaves its square, and a step that comes too early is kept
  * (c_input.cpp:908). An unladen party walks one square every other tick. */
@@ -309,6 +345,8 @@ static void play(void)
         click(60, 20);
         EXPECT(held() == -1);
     }
+
+    magic_map();
 
     /* The key opens the lock, the button behind it the door. */
     EXPECT(walk(3, 5));

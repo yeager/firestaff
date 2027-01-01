@@ -1635,6 +1635,36 @@ int dm2_v1_caii_animate_activation(
   return 1;
 }
 
+/* DM2_SET_MINION_RECENT_OPEN_DOOR_LOCATION (c_moverec.cpp:312-353, 964):
+ * every DB14 order the creature carries notes the tile it came to, or with
+ * waiting set the one it waits to come to.  Returns how many. */
+int dm2_v1_caii_note_minion_place(DM2_V1_RecordPoolSet *pool_set,
+                                  int16_t record_handle, int map_id, int x,
+                                  int y, int waiting) {
+  const uint8_t *record = dm2_v1_record_pool_address(pool_set, record_handle);
+  int budget = 256, marked = 0;
+  int16_t link, next;
+  if (record == NULL) return 0;
+  link = (int16_t)dm2_v1_read_u16le(record + 2);
+  while (!DM2_V1_RECORD_HANDLE_IS_NONE(link) && budget-- > 0) {
+    if (dm2_v1_record_handle_pool(link) == 14) {
+      uint8_t *order = dm2_v1_record_pool_address_mut(pool_set, link);
+      if (order != NULL) {
+        const unsigned at = ((unsigned)x & 0x1fu) |
+                            (((unsigned)y & 0x1fu) << 5) |
+                            (((unsigned)map_id & 0x3fu) << 10);
+        order[4] = (uint8_t)at;
+        order[5] = (uint8_t)(at >> 8);
+        order[6] = (uint8_t)((order[6] & 0xfeu) | (waiting ? 1u : 0u));
+        ++marked;
+      }
+    }
+    if (!dm2_v1_record_pool_next_link(pool_set, link, &next)) break;
+    link = next;
+  }
+  return marked;
+}
+
 int dm2_v1_caii_moverec_activation(
     DM2_V1_RecordPoolSet *pool_set,
     const DM2_V1_DungeonData *dungeon,
@@ -1677,28 +1707,8 @@ int dm2_v1_caii_moverec_activation(
   }
   receipt->record_handle = record_handle;
 
-  /* DM2_SET_MINION_RECENT_OPEN_DOOR_LOCATION (c_moverec.cpp:312-353, 964):
-   * every DB14 order the creature carries notes the tile it came to. */
-  {
-    int16_t link = (int16_t)dm2_v1_read_u16le(record + 2);
-    int budget = 256;
-    while (!DM2_V1_RECORD_HANDLE_IS_NONE(link) && budget-- > 0) {
-      int16_t next;
-      if (dm2_v1_record_handle_pool(link) == 14) {
-        uint8_t *order = dm2_v1_record_pool_address_mut(pool_set, link);
-        if (order != NULL) {
-          const unsigned at = (unsigned)x | ((unsigned)y << 5) |
-                              ((unsigned)map_id << 10);
-          order[4] = (uint8_t)at;
-          order[5] = (uint8_t)(at >> 8);
-          order[6] &= 0xfeu;
-          ++receipt->minion_orders_marked;
-        }
-      }
-      if (!dm2_v1_record_pool_next_link(pool_set, link, &next)) break;
-      link = next;
-    }
-  }
+  receipt->minion_orders_marked =
+      dm2_v1_caii_note_minion_place(pool_set, record_handle, map_id, x, y, 0);
 
   if (record[5] != 0xffu) {
     /* c_moverec.cpp:966-979: the creature already owns a CAII slot;

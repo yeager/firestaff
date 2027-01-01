@@ -352,6 +352,7 @@ struct DM2_V1_RuntimeState {
     int magic_map_marker_state;
     int magic_map_marker_map[3], magic_map_marker_x[3], magic_map_marker_y[3];
     int16_t source_v1e0b4e;
+    int16_t magic_map_ticks; /* v1e0b99: ticks to the next mana point */
     int source_drag_in_progress;
     int16_t source_drag_position;
     int16_t source_event_hero_index;
@@ -5236,8 +5237,8 @@ int dm2_v1_runtime_bind_boot_profile(DM2_V1_BootProfile *boot_profile) {
  * the failed-summon cloud.
  * This covers its DB15 subtype 0x0e and expiry timer; incoming spell-bounce
  * behavior remains a separate source owner. */
-static int dm2_runtime_spell_create_cloud(
-    DM2_V1_RuntimeState *rt, int cloud_spell, int strength,
+static int dm2_runtime_create_cloud_at(
+    DM2_V1_RuntimeState *rt, int cloud_spell, int strength, int x, int y,
     int *out_record, uint32_t *out_ticket)
 {
     DM2_V1_DungeonData *dungeon;
@@ -5249,7 +5250,7 @@ static int dm2_runtime_spell_create_cloud(
     DM2_V1_SourceTimerResult result;
     DM2_V1_SoundQueueEnv sound_env;
     DM2_V1_SoundQueueReceipt sound_receipt;
-    int map, x, y;
+    int map;
     int16_t head, record_handle;
     uint8_t *record = NULL;
 
@@ -5264,8 +5265,6 @@ static int dm2_runtime_spell_create_cloud(
     }
     dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
     map = rt->dungeon_level;
-    x = dm2_v1_runtime_get_party_x();
-    y = dm2_v1_runtime_get_party_y();
     /* SKWINDOS/dm2bye.cpp:4291 creates 0xff8e for Spell Reflector and :4076
      * 0xffa8 when a summon finds no free cell. Other cloud selectors attack
      * or send messages and are not owned here. */
@@ -5314,8 +5313,8 @@ static int dm2_runtime_spell_create_cloud(
     memset(&sound_env, 0, sizeof(sound_env));
     sound_env = rt->sound_env;
     sound_env.current_map = (int16_t)map;
-    sound_env.party_x = (int16_t)x;
-    sound_env.party_y = (int16_t)y;
+    sound_env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
+    sound_env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
     sound_env.facing = (uint16_t)rt->view_dir;
     sound_env.gametick = (int32_t)rt->tick_count;
     memset(&sound_receipt, 0, sizeof(sound_receipt));
@@ -5359,6 +5358,15 @@ cloud_cast_rollback:
     free(raw_before);
     if (out_ticket) *out_ticket = 0u;
     return 0;
+}
+
+static int dm2_runtime_spell_create_cloud(
+    DM2_V1_RuntimeState *rt, int cloud_spell, int strength,
+    int *out_record, uint32_t *out_ticket)
+{
+    return dm2_runtime_create_cloud_at(
+        rt, cloud_spell, strength, dm2_v1_runtime_get_party_x(),
+        dm2_v1_runtime_get_party_y(), out_record, out_ticket);
 }
 
 static uint16_t dm2_runtime_record_rd16(const DM2_V1_RuntimeState *rt,
@@ -10893,8 +10901,14 @@ static int dm2_runtime_wound_creature(
         return 0;
     slot = rt->caii.slots + (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
     /* c_creature.cpp:176-177 — byte@2 == 0xff has no woundable defense. */
-    if (ai->ArmorClass == 0xffu)
+    if (ai->ArmorClass == 0xffu) {
+        /* The thought has spent the blow all the same (c_ai.cpp:5681-5689). */
+        if (dm2_runtime_missile_rd16(&rt->record_pools, record + 6) == 0u)
+            dm2_runtime_record_wr16(rt, record + 6, 1u);
+        slot[0x14] = 0u;
+        slot[0x15] = 0u;
         return 1;
+    }
     /* Preserve the last meaningful source damage receipt across the many
      * think timers that have no pending ATTACK_CREATURE amount. */
     memset(&g_dm2_last_creature_damage, 0,
@@ -11761,20 +11775,15 @@ typedef struct {
     int failed;
 } DM2_RuntimeFloorCreatureGeneratorContext;
 
-static int dm2_runtime_make_room(DM2_V1_RuntimeState *rt,
-                                 DM2_V1_DungeonData *dungeon, int map,
-                                 int16_t comer, int *x, int *y);
-static void dm2_runtime_creature_waits(DM2_V1_RuntimeState *rt, int map,
-                                       int x, int y, int16_t creature,
-                                       int sound);
 static int16_t dm2_runtime_creature_arrives(
     DM2_RuntimeFloorCreatureGeneratorContext *generator,
     DM2_V1_DungeonData *dungeon, int16_t creature, uint16_t x, uint16_t y);
 
-/* A creature that stands on no tile: it is waiting for room. */
+/* A creature that stands on no tile: it is waiting for room. Otherwise at
+ * gets its map, x and y. */
 static int dm2_runtime_creature_homeless(const DM2_V1_RuntimeState *rt,
                                          const DM2_V1_DungeonData *dungeon,
-                                         int16_t creature)
+                                         int16_t creature, int at[3])
 {
     for (int map = 0; map < dungeon->level_count; ++map)
         for (int x = 0; x < dungeon->level_widths[map]; ++x)
@@ -11782,8 +11791,12 @@ static int dm2_runtime_creature_homeless(const DM2_V1_RuntimeState *rt,
                 const int16_t there = dm2_v1_get_creature_at(
                     &rt->record_pools, dungeon, map, x, y);
                 if (!DM2_V1_RECORD_HANDLE_IS_NONE(there) &&
-                    ((there ^ creature) & 0x3fff) == 0)
+                    ((there ^ creature) & 0x3fff) == 0) {
+                    at[0] = map;
+                    at[1] = x;
+                    at[2] = y;
                     return 0;
+                }
             }
     return 1;
 }
@@ -11883,13 +11896,32 @@ static int dm2_runtime_process_moverec_timer(
      * tries again (c_moverec.cpp:760-1005). */
     if (record_handle != (int16_t)0xffff &&
         rt->dynamic_move_pending_record != record_handle) {
+        /* A pit or teleporter takes it along first; then it is the far end
+         * that needs room, and a teleporter's noise stays with the timer. */
+        int facing, sound = timer->type == 0x3du, at[3];
+        const int homeless =
+            dm2_runtime_creature_homeless(rt, dungeon, record_handle, at);
+        if (homeless) {
+            facing = (dm2_runtime_record_rd16(rt, record + 14) >> 8) & 3;
+            int direction = facing;
+            sound = 0;
+            if (dm2_runtime_record_tile_destination(
+                    rt, dungeon, record_handle, facing, &map, &x, &y,
+                    &direction, &sound) && direction != facing)
+                dm2_runtime_turn_creature(rt, dungeon, record_handle,
+                                          direction);
+        }
         if (!dm2_runtime_make_room(rt, dungeon, map, record_handle, &x, &y)) {
-            dm2_runtime_creature_waits(rt, map, x, y, record_handle, 0);
+            /* One that stood on a tile that opened waits outside too. */
+            if (!homeless)
+                dm2_runtime_creature_leaves(rt, dungeon, record_handle, at[0],
+                                            at[1], at[2], 1);
+            dm2_runtime_creature_waits(rt, map, x, y, record_handle, sound);
             if (receipt && receipt->handler_rejected_count > 0)
                 receipt->handler_rejected_count--;
             return 1;
         }
-        if (dm2_runtime_creature_homeless(rt, dungeon, record_handle)) {
+        if (homeless) {
             DM2_RuntimeFloorCreatureGeneratorContext generator;
             DM2_V1_MoveRecordToReceipt move;
             memset(&generator, 0, sizeof(generator));
@@ -14451,8 +14483,6 @@ static void dm2_runtime_creature_tile_opened(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int16_t creature,
     int map, int x, int y)
 {
-    const DM2_V1_GameState *gs =
-        (const DM2_V1_GameState *)rt->boot->dm2_state;
     uint8_t *record = dm2_v1_record_pool_address_mut(&rt->record_pools,
                                                      creature);
     DM2_V1_SourceTimer timer;
@@ -14470,8 +14500,6 @@ static void dm2_runtime_creature_tile_opened(
     }
     if (dm2_runtime_creature_banished(rt, dungeon, creature, from_map, from_x,
                                       from_y, map, x, y))
-        return;
-    if ((gs->current_level == map && gs->party_x == x && gs->party_y == y))
         return;
     memset(&timer, 0, sizeof(timer));
     timer.ticks_and_map = ((uint32_t)map << 24) |
@@ -16907,6 +16935,36 @@ static void dm2_runtime_party_pushed(DM2_V1_RuntimeState *rt, int map, int x,
     rt->source_creature_push_force = 0xfe;
 }
 
+static void dm2_runtime_creature_gives_up_slot(DM2_V1_RuntimeState *rt,
+                                               DM2_V1_DungeonData *dungeon,
+                                               int16_t creature)
+{
+    const uint8_t *record = dm2_v1_record_pool_address(&rt->record_pools,
+                                                       creature);
+    DM2_V1_CaiiFreeReceipt freed;
+    if (!rt->caii_ready || !record || record[5] == 0xffu) return;
+    memset(&freed, 0, sizeof(freed));
+    (void)dm2_v1_caii_free_slot(&rt->record_pools, dungeon, &rt->caii,
+                                &rt->timer_queue, (int)record[5], &freed);
+}
+
+/* Takes a creature off its tile (c_moverec.cpp:640-700), for one that then
+ * waits without its slot and thoughts as well (:990). */
+static int dm2_runtime_creature_leaves(DM2_V1_RuntimeState *rt,
+                                       DM2_V1_DungeonData *dungeon,
+                                       int16_t creature, int map, int x, int y,
+                                       int give_up_slot)
+{
+    DM2_V1_MoveRecordToReceipt move;
+    if (!dm2_v1_move_record_to(
+            &rt->record_pools, dungeon, &rt->timer_queue, creature,
+            (int16_t)x, (int16_t)y, -1, 0, -1, map, (uint32_t)rt->tick_count,
+            &move) || !move.record_cut)
+        return 0;
+    if (give_up_slot) dm2_runtime_creature_gives_up_slot(rt, dungeon, creature);
+    return 1;
+}
+
 /* MOVE_RECORD_TO for a creature that arrives where somebody stands already
  * (c_moverec.cpp:760-1005).  The one in the way is hurt and pushed to a free
  * neighbour; a light newcomer is put beside a heavy fixture instead.  Returns
@@ -16939,7 +16997,8 @@ static int dm2_runtime_make_room(DM2_V1_RuntimeState *rt,
     solid = (own->w0AIFlags & 1u) != 0u && own->Weight > 0xfdu;
     solid_there = (other->w0AIFlags & 1u) != 0u && other->Weight > 0xfdu;
     if (solid_there)
-        return !solid && dm2_runtime_push_place(rt, dungeon, map, 0, x, y);
+        return !solid && dm2_runtime_push_place(rt, dungeon, map, 0, x, y) &&
+               dm2_runtime_make_room(rt, dungeon, map, comer, x, y);
     if (!dm2_runtime_push_place(rt, dungeon, map, 0, &nx, &ny)) return 0;
     wound = own->Weight >> 2;
     wound += dm2_v1_drops_rand16(&rt->session_rng, (uint16_t)(wound / 2 + 1));
@@ -16954,7 +17013,24 @@ static int dm2_runtime_make_room(DM2_V1_RuntimeState *rt,
         dm2_runtime_missile_reschedule_creature(rt, dungeon, map, there,
                                                 &attack);
     }
-    if (!dm2_runtime_move_record_between_tiles(
+    if (map == rt->dungeon_level && nx == dm2_v1_runtime_get_party_x() &&
+        ny == dm2_v1_runtime_get_party_y()) {
+        /* It moves by MOVE_RECORD_TO as well: off its tile first, then it
+         * pushes the party on, maybe to where it stood, or waits outside. */
+        DM2_V1_MoveRecordToReceipt move;
+        if (!dm2_runtime_creature_leaves(rt, dungeon, there, map, *x, *y, 0))
+            return 0;
+        if (!dm2_runtime_make_room(rt, dungeon, map, there, &nx, &ny)) {
+            dm2_runtime_creature_gives_up_slot(rt, dungeon, there);
+            dm2_runtime_creature_waits(rt, map, nx, ny, there, 0);
+            return 1;
+        }
+        if (!dm2_v1_move_record_to(
+                &rt->record_pools, dungeon, &rt->timer_queue, there, -4, 0,
+                (int16_t)nx, (int16_t)ny, -1, map, (uint32_t)rt->tick_count,
+                &move) || !move.record_appended)
+            return 0;
+    } else if (!dm2_runtime_move_record_between_tiles(
             &rt->record_pools, dungeon, map, *x, *y, map, nx, ny, there,
             there))
         return 0;
@@ -16974,6 +17050,8 @@ static void dm2_runtime_creature_waits(DM2_V1_RuntimeState *rt, int map,
         (((uint32_t)rt->tick_count + 5u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
     again.value_a = (int16_t)(uint16_t)(x | (y << 8));
     again.value_b = creature;
+    (void)dm2_v1_caii_note_minion_place(&rt->record_pools, creature,
+        map, x, y, 1);
     (void)dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &again,
                                                 NULL, NULL);
 }
@@ -17855,7 +17933,9 @@ static int dm2_runtime_step_missile_timer(
     /* 075f_0af9 (SKULLWIN/c_move.cpp:1635-1838): the creature on the missile's
      * own tile. A new 0x1D missile has not left its launch tile yet and strikes
      * nothing (SKWINDOS/dm2bye.cpp:3652-3695). */
-    if (!struck && !reflected && timer->type != 0x1du) {
+    /* The party's square is asked for both, so a minion that shares it is struck
+     * by the missile that has just hit a champion (c_move.cpp:1455-1520). */
+    if (!reflected && timer->type != 0x1du) {
         int hit_x = x, hit_y = y;
         const int16_t creature = dm2_runtime_missile_creature_at(
             rt, dungeon, map, x, y, record_direction, &hit_x, &hit_y);
@@ -18207,6 +18287,7 @@ missile_rollback:
  * and missing-owner branches remain fail-closed. */
 
 static void dm2_runtime_tick_hand_cooldowns(DM2_V1_RuntimeState *rt);
+static void dm2_runtime_tick_magic_map(DM2_V1_RuntimeState *rt);
 static void dm2_runtime_recompute_light(DM2_V1_RuntimeState *rt);
 static int dm2_v1_runtime_proceed_hand_command_variant(
     int slot_index, DM2_V1_CommandSlotVariant variant,
@@ -19010,6 +19091,7 @@ static void dm2_runtime_tick(void) {
      * still meet the guard of a hand that gets ready in it, and a champion
      * who has just died keeps the command and the guard. */
     dm2_runtime_tick_hand_cooldowns(rt);
+    dm2_runtime_tick_magic_map(rt);
 
     /* SKULLWIN/startend.cpp:884-889: the byte that holds the creatures still
      * (c_ai.cpp:5356) is counted down after the tick's timers, so its last
@@ -33398,6 +33480,55 @@ static int dm2_runtime_read_chest(uint16_t object_id,
                                   uint16_t *out_object_id,
                                   uint16_t out_items[8]);
 
+/* UPDATE_RIGHT_PANEL charges one mana on first opening the map. */
+static void dm2_runtime_open_magic_map(DM2_V1_RuntimeState *rt,
+                                       DM2_V1_Hero *hero)
+{
+    uint16_t item;
+    const uint8_t *r;
+    if (!dm2_runtime_active_magic_map(rt, &item)) return;
+    rt->source_v1e0b62 = (int16_t)0x8000;
+    rt->source_v1e0b4e = 1;
+    rt->magic_map_ticks = 25;
+    if (hero->curMP > 0) {
+        --hero->curMP;
+        hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x0800u);
+        rt->source_v1e0b62 = (int16_t)0x8200;
+    }
+    rt->source_v1e0b62 |= 0x0090;
+    r = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)item);
+    if (r && (dm2_runtime_record_rd16(rt, r + 4) >> 13) != 3u)
+        rt->source_v1e0b62 |= 0x0800;
+}
+
+/* An open map costs a point of mana every 25 ticks, and as many times more
+ * often as its runes cost (c_gui_draw.cpp:5233-5276). Without mana it goes
+ * dark, and comes back with the next point. */
+static void dm2_runtime_tick_magic_map(DM2_V1_RuntimeState *rt)
+{
+    DM2_V1_Hero *hero;
+    const int index = rt->source_party.curacthero - 1;
+    if (!(rt->source_v1e0b62 & 0x8000) || index < 0 ||
+        index >= rt->source_party.heros_in_party) return;
+    if (!dm2_runtime_active_magic_map(rt, NULL)) return;
+    hero = &rt->source_party.hero[index];
+    if (rt->source_v1e0b62 & 0x0200) {
+        if (--rt->magic_map_ticks != 0) return;
+        if (hero->curMP != 0) {
+            --hero->curMP;
+            hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x0800u);
+            rt->magic_map_ticks = (int16_t)(25 /
+                (rt->source_v1e0b4e != 0 ? rt->source_v1e0b4e : 1));
+            return;
+        }
+    } else if (hero->curMP == 0) {
+        return;
+    }
+    rt->source_v1e0b62 = 0;
+    rt->source_v1e0b6c = 1;
+    dm2_runtime_open_magic_map(rt, hero);
+}
+
 int dm2_v1_runtime_activate_action_hand(int hero_index, int hand) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     DM2_V1_Hero *hero;
@@ -33486,24 +33617,7 @@ int dm2_v1_runtime_activate_action_hand(int hero_index, int hand) {
         return 0;
     }
     if (dos_chest_transition) dm2_v1_record_pool_set_free(&chest_before);
-    if (dm2_runtime_active_magic_map(rt, NULL)) {
-        /* UPDATE_RIGHT_PANEL charges one mana on first opening the map. */
-        rt->source_v1e0b62 = (int16_t)0x8000;
-        if (hero->curMP > 0) {
-            --hero->curMP;
-            hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x0800u);
-            rt->source_v1e0b62 = (int16_t)0x8200;
-        }
-        rt->source_v1e0b62 |= 0x0090;
-        {
-            uint16_t item;
-            if (dm2_runtime_active_magic_map(rt, &item)) {
-                const uint8_t *r = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)item);
-                if (r && (dm2_runtime_record_rd16(rt, r + 4) >> 13) != 3u)
-                    rt->source_v1e0b62 |= 0x0800;
-            }
-        }
-    }
+    dm2_runtime_open_magic_map(rt, hero);
     /* ACTIVATE_ACTION_HAND calls CHAMPION_SQUAD_RECOMPUTE_POSITION after
      * publishing its selection. That source helper feeds the pending slot
      * back through CHANGE_PLAYER_POS with the direction-update bit clear. */
@@ -37704,6 +37818,8 @@ typedef struct {
     int failed;
     int waiting;    /* no room yet; it comes with a 0x3C timer */
     int at_x, at_y; /* where it ended up */
+    int16_t creature; /* the record of the new one */
+    int asked, asked_x, asked_y; /* where a minion was to appear */
 } DM2_RuntimeCreateMinionContext;
 
 /* SKULLWIN/c_dballoc.cpp::DM2_ALLOC_NEW_CREATURE and the DOS/SPX variants.
@@ -38268,6 +38384,7 @@ static int dm2_runtime_create_minion(
     }
     dm2_v1_record_pool_set_free(&pool_backup);
     free(raw_backup);
+    context->creature = created;
     return 1;
 }
 
@@ -38285,27 +38402,9 @@ static int dm2_runtime_mind_minion(DM2_V1_RuntimeState *rt, uint8_t type,
                                      (int8_t)facing);
 }
 
-/* No source preserved-GFX table is populated by the production runtime.
- * Therefore ALLOCATION11's two 1c9a_0247 lookups are cache misses. */
-static int dm2_runtime_dballoc_lookup_empty(uint32_t key,
-                                             uint16_t *out_index,
-                                             void *ctx)
-{
-    (void)key;
-    (void)ctx;
-    if (out_index) *out_index = 0xffffu;
-    return 0;
-}
-
-static void dm2_runtime_dballoc_free_empty(uint16_t index, void *ctx)
-{
-    (void)index;
-    (void)ctx;
-}
-
-/* SKULLWIN/c_engage.cpp:579-614 and skengage.cpp:578-613. Existing DB14
- * missiles receive the source action byte followed by the 1c9a_0247 cache
- * flush. If absent, both cases create minion type 0x32. */
+/* SKULLWIN/c_engage.cpp:578-613: commands 45 and 46 of the magic maps.  A
+ * minion the map still speaks to changes its kind; without one they create
+ * it, at the party or on the square the map has marked. */
 static int dm2_runtime_minion_missile(void *user, int *out_created,
                                       int action_case,
                                       uint16_t minion_record,
@@ -38319,21 +38418,14 @@ static int dm2_runtime_minion_missile(void *user, int *out_created,
     DM2_V1_DungeonData *dungeon;
     DM2_V1_RecordChainAccess chain;
     DM2_V1_ItemMissileReceipt query_receipt;
-    DM2_V1_Skproject1c9a0247Receipt flush_receipt;
-    uint16_t actual_missile;
-    uint16_t word4;
-    uint8_t *record;
-    uint8_t *raw;
-    int raw_size = 0;
-    int action_byte;
+    const uint8_t type = action_case == 44 ? 0x32u : 0x33u;
+    const uint8_t *map_record;
+    int created;
 
     if (out_created) *out_created = 0;
     if (!context || !(rt = context->runtime) || !rt->boot ||
         !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
         !rt->record_pools_valid || !rt->record_pools.record_graph_complete ||
-        map != rt->dungeon_level || map < 0 || map >= dungeon->level_count ||
-        minion_record == 0xffffu ||
-        dm2_v1_record_handle_pool((int16_t)minion_record) != 9 ||
         (action_case != 44 && action_case != 45))
         return 0;
 
@@ -38343,44 +38435,76 @@ static int dm2_runtime_minion_missile(void *user, int *out_created,
     chain.record_word = dm2_runtime_hand_record_word;
     chain.next_link = dm2_runtime_hand_next_link;
     chain.context = &query;
-    actual_missile = dm2_v1_GET_MISSILE_REF_OF_MINION(
-        &chain, minion_record, missile_ref, &query_receipt);
-    if (query_receipt.blocked) return 0;
-    if (actual_missile != DM2_V1_ITEM_MISSILE_NULL_REF) {
-        if (dm2_v1_record_handle_pool((int16_t)actual_missile) != 14 ||
-            !dm2_runtime_hand_record_word(&query, actual_missile, 4u,
-                                          &word4) ||
-            !(record = dm2_v1_record_pool_address_mut(
-                  &rt->record_pools, (int16_t)actual_missile)) ||
-            rt->record_pools.pools[14].record_size < 8)
-            return 0;
-        raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
-            dungeon, actual_missile, NULL, NULL, &raw_size);
-        if (!raw || raw_size < 8) return 0;
-        action_byte = action_case == 44 ? 0x33 : 0x32;
-        if ((record[4] == (uint8_t)action_byte &&
-             raw[4] == (uint8_t)action_byte))
-            return 1;
-        memset(&flush_receipt, 0, sizeof(flush_receipt));
-        if (!dm2_v1_skproject_1c9a_0247(
-                word4, 0u, dm2_runtime_dballoc_lookup_empty,
-                dm2_runtime_dballoc_free_empty, NULL, &flush_receipt) ||
-            !flush_receipt.valid ||
-            flush_receipt.blocked_missing_callback)
-            return 0;
-        record[4] = (uint8_t)action_byte;
-        raw[4] = (uint8_t)action_byte;
+    if (minion_record != 0xffffu &&
+        dm2_v1_GET_MISSILE_REF_OF_MINION(&chain, minion_record, missile_ref,
+                                         &query_receipt) !=
+            DM2_V1_ITEM_MISSILE_NULL_REF) {
+        /* The minion lives: it changes its kind, and so its errand. */
+        uint8_t *record = dm2_v1_record_pool_address_mut(
+            &rt->record_pools, (int16_t)minion_record);
+        int raw_size = 0;
+        uint8_t *raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+            dungeon, minion_record, NULL, NULL, &raw_size);
+        if (!record) return 0;
+        record[4] = type;
+        if (raw && raw_size > 4) raw[4] = type;
         return 1;
     }
-
-    context->map = map;
-    {
-        int created = dm2_runtime_create_minion(
-        context, 0x32u, power, direction,
-        x, y, map, minion_record, facing);
-        if (created && out_created) *out_created = 1;
-        return created;
+    if (action_case == 45) {
+        /* A fetcher starts on the marked square, as the party looks. */
+        uint16_t w6;
+        if (!(map_record = dm2_v1_record_pool_address(
+                  &rt->record_pools, (int16_t)missile_ref))) return 0;
+        w6 = dm2_runtime_record_rd16(rt, map_record + 6);
+        x = (int16_t)(w6 & 0x1f);
+        y = (int16_t)((w6 >> 5) & 0x1f);
+        map = (int16_t)(w6 >> 10);
+        direction = (int16_t)((direction + 2) & 3);
+        facing = -1;
     }
+    context->map = map;
+    context->asked = 1;
+    context->asked_x = x;
+    context->asked_y = y;
+    created = dm2_runtime_create_minion(context, type, power, direction,
+                                        x, y, map, missile_ref, facing);
+    if (created && out_created) *out_created = 1;
+    return created;
+}
+
+/* c_engage.cpp:796-805: the map remembers the creature it has summoned, and
+ * the first kind also marks the square where that one stands. */
+static void dm2_runtime_bind_minion_to_map(DM2_V1_RuntimeState *rt,
+                                           uint16_t item, int16_t creature,
+                                           int mark)
+{
+    DM2_V1_DungeonData *dungeon =
+        (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    uint8_t *record, *raw;
+    const uint8_t *minion;
+    int raw_size = 0, steps = 0;
+    int16_t cursor;
+    if (dm2_v1_record_handle_pool((int16_t)item) != 9 ||
+        !(record = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                                  (int16_t)item)) ||
+        !(minion = dm2_v1_record_pool_address(&rt->record_pools, creature)))
+        return;
+    raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        dungeon, item, NULL, NULL, &raw_size);
+    dm2_runtime_record_wr16(rt, record + 2, (uint16_t)creature);
+    cursor = (int16_t)dm2_runtime_record_rd16(rt, minion + 2);
+    while (mark && !DM2_V1_RECORD_HANDLE_IS_NONE(cursor) && steps++ < 256) {
+        const uint8_t *order =
+            dm2_v1_record_pool_address(&rt->record_pools, cursor);
+        if (order && dm2_v1_record_handle_pool(cursor) == 14) {
+            dm2_runtime_record_wr16(rt, record + 6,
+                                    dm2_runtime_record_rd16(rt, order + 4));
+            break;
+        }
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, cursor, &cursor))
+            break;
+    }
+    if (raw && raw_size >= 8) memcpy(raw, record, 8u);
 }
 
 typedef struct {
@@ -39915,8 +40039,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         uint16_t minion_record = 0xffffu;
         if (!dm2_runtime_hand_container_type(&hand_query, item, &item_type,
                                               NULL, NULL, &minion_record) ||
-            item_type != 2u || minion_record == 0xffffu ||
-            dm2_v1_record_handle_pool((int16_t)minion_record) != 4) {
+            item_type != 1u) {
             receipt->fail_closed = 1;
             return 0;
         }
@@ -39968,6 +40091,26 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
             (int8_t)request.cmd.defense_class;
         if (!dm2_runtime_engage_weapon(rt, &request, effect, receipt, &result))
             result = dm2_v1_runtime_engage_command(&request, receipt);
+        if (receipt->minion_created && request.cmd.action_id >= 45 &&
+            request.cmd.action_id <= 47)
+            dm2_runtime_bind_minion_to_map(rt, item, minion_context.creature,
+                                           request.cmd.action_id == 47);
+        /* c_engage.cpp:806-824: with no room for the minion there is a
+         * harmless cloud, half the wait and a quarter of the practice. */
+        if (!result && !receipt->fail_closed &&
+            (is_create_minion_action || minion_context.asked)) {
+            int cloud = -1;
+            uint32_t ticket = 0u;
+            (void)dm2_runtime_create_cloud_at(
+                rt, (int)(int16_t)0xffa8, 0x6e,
+                minion_context.asked ? minion_context.asked_x
+                                     : request.party_x,
+                minion_context.asked ? minion_context.asked_y
+                                     : request.party_y, &cloud, &ticket);
+            receipt->hand_cooldown_delay =
+                (int16_t)((uint16_t)receipt->hand_cooldown_delay >> 1);
+            receipt->skill_exp_gained >>= 2;
+        }
         if (result && receipt->door_attacked)
             dm2_runtime_hero_hits_door(rt, request.hero_index, request.hand,
                 item, request.cmd.skill_type, wield.target_x, wield.target_y);
