@@ -129,6 +129,35 @@ static int side_doors(void)
     return good;
 }
 
+/* At the edge of a map only the stone beyond the grid fills the lower corners
+ * of the bands. They once kept the single color of an empty picture. */
+static int map_edges(void)
+{
+    static const int edge[][4]={{1,0,0,1},{1,0,0,2},{1,1,0,1}};
+    int good=1;
+    for(unsigned i=0;i<sizeof(edge)/sizeof(edge[0]);i++){
+        const int *e=edge[i];
+        place(e[0],e[1],e[2],e[3]);
+        SDL_Surface *s=frame();
+        int plain=0;
+        for(int x=0;s && x+40<=s->w;x+=40){
+            if(x+40>350 && x<930)continue;
+            const uint8_t *first=(const uint8_t *)s->pixels+(size_t)(s->h-20)*(size_t)s->pitch+x*4;
+            int same=1;
+            for(int y=0;same && y<16;y++)for(int k=0;same && k<40;k++)
+                same=!memcmp(first+(size_t)y*(size_t)s->pitch+k*4,first,3);
+            plain+=same;
+        }
+        if(!s || plain){
+            fprintf(stderr,"map edge map=%d x=%d y=%d dir=%d: %d empty blocks\n",
+                    e[0],e[1],e[2],e[3],plain);
+            good=0;
+        }
+        SDL_DestroySurface(s);
+    }
+    return good;
+}
+
 static int same_canvas(const SDL_Surface *a,const SDL_Surface *b,int x,int w)
 {
     for(int y=0;y<a->h;y++)
@@ -249,7 +278,7 @@ int main(void)
     if(!open_window(W,H,M11_DISPLAY_ASPECT_32_9))return 1;
     backend(1);
     if(dump)view.world.magic.magicalLightAmount=99; /* Lit pictures for review. */
-    const int doors=side_doors();
+    const int doors=side_doors(),edges=map_edges();
     int poses=0,filled=0,failed=0,changed=0,compared=0,strict=0,at=0;
     for(int m=0;m<view.world.dungeon->header.mapCount;m++){
         const struct DungeonMapDesc_Compat *map=&view.world.dungeon->maps[m];
@@ -312,5 +341,5 @@ int main(void)
     backend(0);
     M11_Render_Shutdown();
     M11_GameView_Shutdown(&view);
-    return doors && poses && filled==poses && !changed && !failed ? 0 : 1;
+    return doors && edges && poses && filled==poses && !changed && !failed ? 0 : 1;
 }

@@ -18,9 +18,6 @@ typedef struct CSB_V22_WideCell {
 
 typedef struct CSB_V22_WideCells {
     int count;
-    /* Whether the wall to the left and right of the party goes on behind the
-     * party, where the outer ends of a wide picture still see it. */
-    int wall_behind[2];
     CSB_V22_WideCell cells[CSB_V22_WIDE_MAX_CELLS];
 } CSB_V22_WideCells;
 

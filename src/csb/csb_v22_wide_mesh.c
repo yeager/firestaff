@@ -3,9 +3,10 @@
 
 #include <string.h>
 
-/* The front face of the wall beside the party closes the outer ends of a wide
- * picture. Where the wall goes on behind the party, that face is inside the
- * wall. Put the next length of the wall in its place. */
+/* The eye lies behind the party's square, so the outer ends of a wide picture
+ * see past the near end of the walls beside the party. Their front face would
+ * close the view there as a dark slab. Put the next length of the wall in its
+ * place, also where a passage opens behind the party, which it cannot see. */
 static void continue_wall_behind(CSB_V22_SceneMesh *mesh, int lateral)
 {
     CSB_V22_MeshQuad *front = NULL;
@@ -119,7 +120,6 @@ int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
         }
         if (!csb_v22_scene_mesh_build_cell(&cell, direction, &cell_mesh)) return 0;
         if (wide->depth == 0 && (wide->lateral == -1 || wide->lateral == 1) &&
-            cells->wall_behind[wide->lateral > 0] &&
             (cell.square_type == 0 ||
              (cell.square_type == 6 && !(cell.raw_square & 4))))
             continue_wall_behind(&cell_mesh, wide->lateral);

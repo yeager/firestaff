@@ -25518,7 +25518,8 @@ rebirth on an open square no longer refuses the view.
 The eye lies behind the party's square, so a 32:9 picture sees past the near
 end of the walls beside the party. Where such a wall goes on behind the
 party, its next length now stands there instead of its inner front face. A
-side passage behind the party still shows the corner of the wall.
+side passage behind the party first still showed the corner of the wall. It was a
+dark slab too, so the wall now goes on there as well.
 `csb_v22_wide_mesh` and `csb_v22_wide_mesh_original_E` cover this.
 The stone shader also accepts the pixels just outside a face that complete
 its last 2 x 2 block. Without them, software OpenGL drew a two pixel wide

@@ -1,3 +1,17 @@
+## Wall slabs and empty corners at 32:9 in DM1 Modern
+
+The stone camera stands behind the party, so the side bands see past the near
+end of the walls beside it. Where a passage opened behind the party, the inner
+end of such a wall filled up to a whole band as a dark slab. The party cannot
+see that passage, so the lit wall now goes on to the edge of the picture
+(`lateral_stone_open`). Before and after were compared in 16 places, and 80
+places were looked at.
+
+With the party at the edge of a map, the lower corner of a band could stay
+empty and show one blue-gray color. The plane behind the grid was too low there
+after the warp of the side bands. `m11_dm1_modern_side_fill_real` checks three
+such places.
+
 ## Lit inventory icons in Modern
 
 Modern replaced some inventory icons with pictures of 3D models. Objects that

@@ -615,15 +615,34 @@ static int lateral_stone_central(const Dm1ModernCamera *camera,Dm1ModernPrimitiv
     return 1;
 }
 
+static int lateral_stone_inside(int x,int z)
+{
+    return x>=0 && z>=0 && x<DM1_MODERN_GRID_SIZE && z<DM1_MODERN_GRID_SIZE;
+}
+
 /* The stone camera stands in the square behind the party. Open it, so
- * that the walls on both sides of the camera are drawn. */
+ * that the walls on both sides of the camera are drawn. Walls beside the
+ * party go on there. The party cannot see a passage behind it, and the
+ * inner end of its wall would fill the whole side as a dark slab. */
 static void lateral_stone_open(const Dm1ModernCamera *camera,Dm1ModernScene *workspace)
 {
-    int x=(int)floorf(camera->x-cosf(camera->yawRadians));
-    int z=(int)floorf(camera->z-sinf(camera->yawRadians));
-    if(x<0 || z<0 || x>=DM1_MODERN_GRID_SIZE || z>=DM1_MODERN_GRID_SIZE)return;
+    const int forwardX=(int)lrintf(cosf(camera->yawRadians));
+    const int forwardZ=(int)lrintf(sinf(camera->yawRadians));
+    const int partyX=(int)floorf(camera->x),partyZ=(int)floorf(camera->z);
+    const int x=partyX-forwardX,z=partyZ-forwardZ;
+    if(!lateral_stone_inside(x,z))return;
     workspace->solid[z][x]=0;
     workspace->sourceClass[z][x]=1;
+    for(int side=-1;side<=1;side+=2){
+        const int dx=-forwardZ*side,dz=forwardX*side;
+        if(!lateral_stone_inside(partyX+dx,partyZ+dz) ||
+           !lateral_stone_inside(x+dx,z+dz) ||
+           !workspace->solid[partyZ+dz][partyX+dx] ||
+           workspace->sourceClass[partyZ+dz][partyX+dx]==4)continue;
+        workspace->solid[z+dz][x+dx]=1;
+        workspace->sourceClass[z+dz][x+dx]=workspace->sourceClass[partyZ+dz][partyX+dx];
+        workspace->materialId[z+dz][x+dx]=workspace->materialId[partyZ+dz][partyX+dx];
+    }
 }
 
 /* Walk every side ray. Accept one reviewed mesh placement, one hidden

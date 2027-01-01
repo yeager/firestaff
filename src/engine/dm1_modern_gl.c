@@ -3575,10 +3575,11 @@ static int build_vertices(const Dm1ModernScene *scene,
   * can shade that wall even when the ray leaves the grid. Supply the same
   * boundary to the GL depth pass for source-backed views. */
  if(flat||(axial&&scene->narrowWallX)){
-  /* Give the stone shader every pixel that the grid leaves empty. */
+  /* Give the stone shader every pixel that the grid leaves empty. The warp
+   * of the side bands shrinks heights this far away to a third. */
   float x=camera->x+fx*40.0f,z=camera->z+fz*40.0f,rx=-fz*80.0f,rz=fx*80.0f;
-  if(!quad(list,V(0,x-rx,-60.0f,z-rz,-fx,0,-fz),V(0,x+rx,-60.0f,z+rz,-fx,0,-fz),
-     V(0,x+rx,60.0f,z+rz,-fx,0,-fz),V(0,x-rx,60.0f,z-rz,-fx,0,-fz)))return 0;
+  if(!quad(list,V(0,x-rx,-400.0f,z-rz,-fx,0,-fz),V(0,x+rx,-400.0f,z+rz,-fx,0,-fz),
+     V(0,x+rx,400.0f,z+rz,-fx,0,-fz),V(0,x-rx,400.0f,z-rz,-fx,0,-fz)))return 0;
  }
  /* The stone camera stands behind the party. The grid edge at its back
   * must not cover the view. */

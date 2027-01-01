@@ -3,12 +3,6 @@
 #include <stdint.h>
 #include <string.h>
 
-/* DUNGEON.C F0172 presents a closed fake wall as a wall. */
-static int wall_square(int raw)
-{
-    return raw >= 0 && ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4)));
-}
-
 int csb_v22_wide_cells_build(CSB_V22_ReadSquare read_square, void *context,
                              int level, int party_x, int party_y, int direction,
                              int width, int height, CSB_V22_WideCells *output)
@@ -46,18 +40,6 @@ int csb_v22_wide_cells_build(CSB_V22_ReadSquare read_square, void *context,
             cell->raw_square = read_square(context, level, cell->map_x, cell->map_y);
             if (cell->raw_square < 0 || cell->raw_square > 255) return 0;
         }
-    }
-    /* The eye lies behind the party's square. If that square is a wall, the
-     * eye is inside it, and the walls beside the party simply go on. */
-    for (int side = 0; side < 2; ++side) {
-        const int lateral = side ? 1 : -1;
-        const int back_x = party_x - forward_x[direction];
-        const int back_y = party_y - forward_y[direction];
-        next.wall_behind[side] =
-            wall_square(read_square(context, level, back_x, back_y)) ||
-            wall_square(read_square(context, level,
-                back_x + lateral * forward_x[(direction + 1) & 3],
-                back_y + lateral * forward_y[(direction + 1) & 3]));
     }
     *output = next;
     return 1;

@@ -104,15 +104,13 @@ int main(void)
         if (q->source_square==other && q->surface==CSB_V22_MESH_WALL) ++other_walls;
     }
     assert(center_count==2 && other_walls==4 && cells.cells[center].raw_square==0xc1);
-    /* A wall beside the party goes on behind it, or shows its front face
-     * where a side passage opens there. */
-    for (int behind=0;behind<2;++behind) {
+    /* A wall beside the party goes on behind it. Two squares away it shows
+     * its front face. */
+    for (int lateral=1;lateral<3;++lateral) {
         assert(csb_v22_wide_cells_build(corridor,NULL,0,10,10,0,32,9,&cells));
-        assert(!cells.wall_behind[0] && !cells.wall_behind[1]);
         for (int i=0;i<cells.count;++i)
-            if (!cells.cells[i].depth && cells.cells[i].lateral==1)
+            if (!cells.cells[i].depth && cells.cells[i].lateral==lateral)
                 cells.cells[i].raw_square=0;
-        cells.wall_behind[1]=behind;
         assert(csb_v22_wide_mesh_build(&cells,0,0,NULL,NULL,NULL,&mesh));
         int front=0,back_wall=0;
         for (int i=0;i<mesh.quad_count;++i) {
@@ -124,7 +122,7 @@ int main(void)
                 ++back_wall;
             }
         }
-        assert(front==!behind && back_wall==behind);
+        assert(front==(lateral==2) && back_wall==(lateral==1));
     }
     puts("Wide mesh: bounded corridors, door failures, atomicity and field exclusion passed");
     return 0;

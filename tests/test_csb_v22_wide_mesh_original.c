@@ -92,11 +92,11 @@ static int compare_pose(CSB_V1_DungeonData *d, int level, int x, int y, int dir,
                 }
                 ++n;
             }
-            /* A wall that goes on behind the party has its next length in
-             * place of the front face, which then lies inside the wall. */
-            if (!found && c->local.depth == 0 && c->local.lateral &&
-                a.surface == CSB_V22_MESH_WALL && a.normal[2] > 0.5f &&
-                cells.wall_behind[c->local.lateral > 0])
+            /* The wall beside the party has its next length in place of
+             * the front face. */
+            if (!found && c->local.depth == 0 &&
+                (c->local.lateral == -1 || c->local.lateral == 1) &&
+                a.surface == CSB_V22_MESH_WALL && a.normal[2] > 0.5f)
                 for (int j = 0; j < wide.quad_count; ++j) {
                     const CSB_V22_MeshQuad *b = &wide.quads[j];
                     float z = 0;
