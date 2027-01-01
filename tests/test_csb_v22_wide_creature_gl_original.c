@@ -243,7 +243,7 @@ int main(int argc, char **argv)
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,first,sizeof(first),W*4,&quads)) goto done;
     dungeon.raw_data[group_offset]=0xfe; dungeon.raw_data[group_offset+1]=0xff;
-    runtime->active_group_state_count=0;
+    runtime->active_group_state_count=0; owner->valid=0;
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,second,sizeof(second),W*4,&quads)) goto done;
     dungeon.raw_data[group_offset]=(uint8_t)handle;
@@ -269,7 +269,7 @@ int main(int argc, char **argv)
      * only its type and count in this private in-memory fixture. DUNGEON.C
      * G0243 and DEFS.H GROUP define types 0 through 26 and the count bits.
      * This checks visible 3D dispatch, not each creature's natural pose. */
-    runtime->active_group_state_count=1;
+    runtime->active_group_state_count=1; owner->valid=1;
     owner->cells=0xffu;
     uint8_t old_type=dungeon.raw_data[record_offset+4];
     uint8_t old_count=dungeon.raw_data[record_offset+14];
@@ -297,7 +297,7 @@ int main(int argc, char **argv)
     }
     dungeon.raw_data[record_offset+4]=old_type;
     dungeon.raw_data[record_offset+14]=old_count;
-    runtime->active_group_state_count=0;
+    runtime->active_group_state_count=0; owner->valid=0;
     printf("F31%s wide GPU: all 27 creature types visibly dispatched\n",argv[4]);
     printf("F31%s wide GPU: off-source creature changed=%zu quads=%d unresolved=rejected\n",
            argv[4],changed,quads);
