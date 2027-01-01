@@ -69,7 +69,13 @@ as in the original (`c_events.cpp:734-945`).
   were searched with many restarts from a save, as a patient player would do.
   The Vexirk King was not beaten. He turns into a Dark Vexirk and back
   (commands 0x3B and 0x3C, CREATURE_TRANSFORM) and is at full health after each
-  change, as in the source.
+  change. The comparison thread recorded the same in the DOS game (415 health).
+  It happens by the altar at map 8 (9,9). The party took too little from him,
+  also when it was kept away from there. An ordinary player needs better
+  weapons or more training than this party had.
+- List 25 (findings 185-186): no enchantment lifts luck in a blow
+  (`c_hero.cpp:81-98`), and enchantment timers are removed in the order of their
+  slots (`c_hero.cpp:767-800`).
 
 ## Shops, food and the choice after a defeat (2027-01)
 

@@ -2611,23 +2611,25 @@ static void dm2_runtime_spell_recalc_light(void *context)
 static void dm2_runtime_remove_enchant_timer_mask(
     DM2_V1_SourceTimerQueue *queue, uint8_t mask)
 {
-    size_t i = 0;
-
     if (!queue || mask == 0u) return;
-    while (i < queue->count) {
-        DM2_V1_SourceTimer *timer = &queue->timers[i];
-        if (timer->type != 0x48 || (timer->actor & mask) == 0u) {
-            ++i;
-            continue;
-        }
+    /* c_hero.cpp:767-800 goes through the slots from 0 up. The slot freed last
+     * is the one taken next, so the order decides the new timer's slot. */
+    for (;;) {
+        DM2_V1_SourceTimer *timer;
+        size_t found = queue->count;
+        for (size_t i = 0; i < queue->count; ++i)
+            if (queue->timers[i].type == 0x48 &&
+                (queue->timers[i].actor & mask) != 0u &&
+                (found == queue->count ||
+                 queue->source_indices[i] < queue->source_indices[found]))
+                found = i;
+        if (found == queue->count) return;
+        timer = &queue->timers[found];
         timer->actor = (uint8_t)(timer->actor & (uint8_t)~mask);
-        if (timer->actor != 0u) {
-            ++i;
-            continue;
-        }
-        /* Return the source slot to the allocator, including for imported
-         * timers sharing a source index. The ticket identifies this entry. */
-        if (!dm2_v1_source_timer_cancel(queue, queue->tickets[i])) return;
+        /* The ticket identifies this entry, also among imported timers that
+         * share a slot. */
+        if (timer->actor == 0u &&
+            !dm2_v1_source_timer_cancel(queue, queue->tickets[found])) return;
     }
 }
 
@@ -37487,7 +37489,6 @@ static int dm2_runtime_attack_creature_at(
                     ((uint16_t)request.power_random & 0x7fffu));
                 int randbit = dm2_v1_drops_randbit(&rt->session_rng);
                 int16_t rand16_100 = 0;
-                int16_t rand16_luck_aura = 0;
                 uint32_t rand24_luck_roll = 0;
                 int shortcut = 0;
                 if (randbit != 0) {
@@ -37496,24 +37497,13 @@ static int dm2_runtime_attack_creature_at(
                     shortcut = (uint16_t)rand16_100 > (uint16_t)input;
                 }
                 if (!shortcut) {
-                    if (hero->ench_power != 0 && hero->ench_aura == 6) {
-                        int16_t power = hero->ench_power > 100
-                            ? 100 : hero->ench_power;
-                        int32_t range =
-                            ((int32_t)power *
-                             hero->ability[DM2_ABILITY_LUCK][DM2_CUR] >> 7)
-                            + 1;
-                        if (range > 0 && range <= UINT16_MAX)
-                            rand16_luck_aura = (int16_t)
-                                dm2_v1_drops_rand16(&rt->session_rng,
-                                    (uint16_t)range);
-                    }
+                    /* No aura lifts luck: 3 to 6 stand for the abilities
+                     * 1 to 4 (c_hero.cpp:88-94), so nothing is drawn here. */
                     rand24_luck_roll = dm2_v1_drops_rand24(
                         &rt->session_rng);
                 }
                 request.luck_gate_passed = dm2_v1_hero_use_luck_raw(
-                    hero, input, randbit, rand16_100,
-                    rand16_luck_aura, rand24_luck_roll);
+                    hero, input, randbit, rand16_100, 0, rand24_luck_roll);
             }
         }
     }
