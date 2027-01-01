@@ -151,7 +151,8 @@ wait 6
 go 11 2
 go 11 3
 cross 11 11 600
-go 11 20 3
+# The monster's key lands on one side of the pillar by chance.
+pillar 10 20 6 53
 alc
 cross 11 3 900
 go 11 1

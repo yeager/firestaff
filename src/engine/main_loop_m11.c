@@ -599,7 +599,7 @@ static int DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat(int token) {
            token == M12_MENU_INPUT_STRAFE_LEFT ||
            token == M12_MENU_INPUT_STRAFE_RIGHT;
 }
-static int m11_csb_held_motion_token(int token) {
+static int m11_held_motion_token(int token) {
     return DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat(token) ||
            token == M12_MENU_INPUT_TURN_LEFT || token == M12_MENU_INPUT_TURN_RIGHT;
 }
@@ -17057,7 +17057,7 @@ static int m11_csb_keydown_input(const M11_GameViewState *view, int key,
     M12_MenuInput native = M12_MENU_INPUT_NONE;
     int handled = m11_csb_sdl_key_to_menu_input(view, key, ctrlDown, &native);
     if (!modified && m11_game_view_supports_held_motion_input(view) &&
-        (!handled || m11_csb_held_motion_token((int)native))) {
+        (!handled || m11_held_motion_token((int)native))) {
         const CSB_V1_BootProfile *profile =
             (const CSB_V1_BootProfile *)view->csbBootProfile;
         const int amiga = profile &&
@@ -19935,7 +19935,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     /* Native arrow events arrive before the shared repeat
                      * filter. CSB's tick owns held movement instead. */
                     if (ev.key.repeat && m11_game_view_supports_held_motion_input(gameView) &&
-                        m11_csb_held_motion_token((int)csbInput))
+                        m11_held_motion_token((int)csbInput))
                         return M12_MENU_INPUT_NONE;
                     return csbInput;
                 }
@@ -19969,9 +19969,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 }
                 if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
                     repeatInput != M12_MENU_INPUT_NONE) return M12_MENU_INPUT_NONE;
-                if (DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat((int)repeatInput) ||
-                    (m11_game_view_is_csb(gameView) &&
-                     m11_csb_held_motion_token((int)repeatInput))) {
+                if (m11_held_motion_token((int)repeatInput)) {
                     /* ReDMCSB COMMAND.C F0361 -> F0380 consumes one
                      * keyboard command at a source boundary.  Ignore the
                      * OS autorepeat copy; m11_held_motion_input_from_keyboard
@@ -20799,7 +20797,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         (ev.key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI)) != 0,
                         &csbInput)) {
                     if (ev.key.repeat && m11_game_view_supports_held_motion_input(gameView) &&
-                        m11_csb_held_motion_token((int)csbInput))
+                        m11_held_motion_token((int)csbInput))
                         return M12_MENU_INPUT_NONE;
                     return csbInput;
                 }
@@ -20823,9 +20821,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 }
                 if (gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
                     repeatInput != M12_MENU_INPUT_NONE) return M12_MENU_INPUT_NONE;
-                if (DM1_V1_InputMenuTokenUsesHeldRepeatPc34Compat((int)repeatInput) ||
-                    (m11_game_view_is_csb(gameView) &&
-                     m11_csb_held_motion_token((int)repeatInput))) {
+                if (m11_held_motion_token((int)repeatInput)) {
                     /* See the SDL3 branch above: held-key polling owns
                      * DM1's paced repeat after F0361/F0380. */
                     return M12_MENU_INPUT_NONE;

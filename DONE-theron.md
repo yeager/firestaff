@@ -94,10 +94,14 @@ in both programs, for a skeleton, the spell caster and the dragon.
 The real program was started on a virtual screen and driven by mouse clicks and
 key presses: the start menu, New Game, walking with the arrows on the screen and
 on the keyboard, a hero from his mirror, the pause, F10, a saved game, the map,
-the next dungeon and Modern. Only the first rooms were
-played this way; random clicks and keys in a later dungeon went on for four
-minutes in each of the American edition, the same in Modern and the Japanese
-edition, without a stop or a crash. It showed
+the next dungeon and Modern. Then the scripted player was put beside the real
+main loop, where it can act only through key presses and clicks at the game's own
+speed (Xvfb and xdotool, each dungeon from the save before it). It won all seven
+dungeons of the American edition that way, each in one or more of the four modes
+and dungeons 1, 6 and 7 in both Original and Modern, sometimes after losing and
+loading again. The Japanese edition's first dungeon is won in both as well. Nobody has played by hand. Random clicks and keys in a later dungeon went
+on for four minutes each in the American edition, the same in Modern and the
+Japanese edition, without a stop or a crash. It showed
 and fixed these:
 
 - The start menu searches for every game at once, and that search never looked
@@ -116,6 +120,10 @@ and fixed these:
 - Outside Original mode, a turn key held for 200 ms turned the party twice. A held
   key now repeats after 250 ms at the earliest, the PC keyboard's shortest delay
   (`M11_InputHeldMotionRepeats`), also in Dungeon Master.
+- Outside Original mode, a turn key held longer spun the party 25 times a second,
+  in Dungeon Master too, and every turn is a tick, so the monsters hurried as
+  well. The filter for the computer's own key repeat left out the two turn
+  commands (`m11_held_motion_token`). A held turn now takes about 220 ms.
 - Time ran too fast awake and too slowly asleep. The original, counted in the
   reference player, makes 375 ticks in 6,000 screen refreshes, the same on the
   five levels tried: 267 ms a tick, where Firestaff took Dungeon Master's 220 ms.

@@ -1341,7 +1341,25 @@ static int script(FILE *file) {
             ok = need(x, y);
             fetch = 0;
         }
-        else if (sscanf(l, "cross %d %d %d", &x, &y, &n) == 3) {
+        else if (sscanf(l, "pillar %d %d %d %d", &x, &y, &n, &z) == 4) {
+            /* alcoves on every side: stand before the one that holds thing N:Z */
+            unsigned short t;
+            int guard = 0;
+            for (t = first(P.mapIndex, x, y); t < 0xfffe && guard++ < 60; t = nx(t))
+                if ((int)(t >> 10 & 15) == n && sub(t) == z)
+                    break;
+            ok = t < 0xfffe;
+            if (ok && t >> 14 == 3 && !pass(x - 1, y)) {
+                /* a door on the west side, and its switch in the wall north of it */
+                ok = go(x - 2, y, 900) && face(0);
+                if (ok) {
+                    touch();
+                    tick(12);
+                }
+            }
+            if (ok) ok = go(x + DX[t >> 14], y + DY[t >> 14], 900);
+            if (ok) ok = face(((t >> 14) + 2) & 3);
+        } else if (sscanf(l, "cross %d %d %d", &x, &y, &n) == 3) {
             /* over pits that open and close: wait for a way and try again */
             z = P.mapIndex;
             while (n-- > 0 && !ended && P.mapIndex == z && (P.mapX != x || P.mapY != y))
