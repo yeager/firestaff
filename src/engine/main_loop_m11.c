@@ -2206,7 +2206,7 @@ static int m11_gamepad_right_stick_points(const M11_GameViewState *view,
         SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_RIGHTX));
     y = M12_GamepadAxis_Process(&map->axes[SDL_GAMEPAD_AXIS_RIGHTY],
         SDL_GetGamepadAxis(status->handle, SDL_GAMEPAD_AXIS_RIGHTY));
-    if ((view && view->active && view->inventoryPanelActive) ||
+    if ((view && view->active && view->inventoryPanelActive) || M11_GameView_PointerPage(view) ||
         m11_gamepad_left_trigger(status, map)) {
         g_m11_pad_pointer.stickWasPointer = x || y;
         return 1;
@@ -2218,7 +2218,8 @@ static int m11_gamepad_right_stick_points(const M11_GameViewState *view,
 static int m11_gamepad_dpad_jumps(const M11_GameViewState *view,
     const M12_GamepadStatus *status, const M12_GamepadMap *map)
 {
-    return view && view->active && M11_GameView_UsesDm1Pointer(view) &&
+    return view && view->active &&
+        (M11_GameView_UsesDm1Pointer(view) || M11_GameView_PointerPage(view)) &&
         m11_gamepad_right_stick_points(view, status, map);
 }
 /* Everything in the window that a click would reach, by the number of its
@@ -2303,6 +2304,27 @@ static int m11_gamepad_strikes(const M11_GameViewState *view, const M12_GamepadS
         m11_gamepad_point_at(&t[id]);
         g_m11_pad_pointer.striking = button + 1;
     }
+    return 1;
+}
+
+/* The confirm button on a page that only the pointer can use: a click where the
+ * pointer is, or first a jump to something to click on. */
+static int m11_gamepad_page_click(const M11_GameViewState *view, const M12_GamepadMap *map,
+    int button)
+{
+    const M11_PadTarget *t;
+    int sx, sy;
+    if (!M11_GameView_PointerPage(view) || !map || !map->enabled ||
+        M12_GamepadMap_ActionForButton(map, (SDL_GamepadButton)button) != M12_ACTION_ACCEPT)
+        return 0;
+    if (m11_map_window_pointer_to_game_source(view, (int)g_m11_pad_pointer.x,
+            (int)g_m11_pad_pointer.y, &sx, &sy) && M11_GameView_PointerTarget(view, sx, sy)) {
+        g_m11_pad_pointer.striking = button + 1;
+        return 1;
+    }
+    t = m11_gamepad_targets(view);
+    for (int id = 1; t && id < M11_PAD_TARGETS; ++id)
+        if (t[id].count) { m11_gamepad_point_at(&t[id]); break; }
     return 1;
 }
 
@@ -19725,7 +19747,8 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                                          gameView && gameView->active);
             if (m11_gamepad_dpad_jumps(gameView, gamepadStatus, gamepadMap) &&
                 m11_gamepad_pointer_jump(gameView, ev.gbutton.button)) continue;
-            if (m11_gamepad_strikes(gameView, gamepadStatus, gamepadMap, ev.gbutton.button)) continue;
+            if (m11_gamepad_strikes(gameView, gamepadStatus, gamepadMap, ev.gbutton.button) ||
+                m11_gamepad_page_click(gameView, gamepadMap, ev.gbutton.button)) continue;
             /* On a hero's page the button for back closes the page. */
             if (gpadInput == M12_MENU_INPUT_BACK && gameView && gameView->active &&
                 gameView->inventoryPanelActive && !gameView->dialogOverlayActive &&

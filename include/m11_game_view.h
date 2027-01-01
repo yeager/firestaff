@@ -3648,6 +3648,9 @@ int M11_GameView_GetV1ChampionIconZone(int slot,
 /* Which thing a click at this place of the 320x200 picture would reach, as a
  * number that differs between neighbours, or 0. For a gamepad's pointer, which
  * jumps between them; the click itself is still resolved by the mouse routes. */
+/* 1 on a page before the game where nothing but the pointer chooses: the
+ * language page and the FM Towns menu of Chaos Strikes Back. */
+int M11_GameView_PointerPage(const M11_GameViewState* state);
 /* 1 in a dungeon whose picture has Dungeon Master's places to click. */
 int M11_GameView_UsesDm1Pointer(const M11_GameViewState* state);
 int M11_GameView_PointerTarget(const M11_GameViewState* state, int x, int y);

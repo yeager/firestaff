@@ -65397,6 +65397,36 @@ static int m11_in_zone(int x, int y, int zx, int zy, int zw, int zh)
     return x >= zx && y >= zy && x < zx + zw && y < zy + zh;
 }
 
+int M11_GameView_PointerPage(const M11_GameViewState* state)
+{
+    return state && state->active && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        (state->csbAmigaAppbSelectionActive ||
+         (state->csbFmtownsSwitchBound && state->csbFmtownsSwitchVblanksRemaining == 0u));
+}
+
+/* The flags of the Amiga's language page (the boxes that
+ * m11_csb_handle_amiga_appb_pointer_press tests), or the lines of the FM Towns
+ * menu. */
+static int m11_csb_page_target(const M11_GameViewState* state, int x, int y)
+{
+    static const short flags[2][3][4] = {
+        { { 68, 28, 129, 71 }, { 68, 79, 129, 122 }, { 68, 130, 129, 173 } },
+        { { 122, 62, 153, 84 }, { 138, 136, 169, 158 }, { 194, 91, 225, 113 } }
+    };
+    CSB_V1_FmtownsSwitchInputReceipt receipt;
+    int i;
+    if (!state->csbAmigaAppbSelectionActive)
+        return csb_v1_fmtowns_switch_route_click(&state->csbFmtownsSwitchReceipt,
+            state->csbFmtownsSwitchLanguage, (int16_t)x, (int16_t)y, 1, &receipt)
+            ? 240 + (int)receipt.button_index : 0;
+    for (i = 0; i < 3; ++i) {
+        const short* box = flags[state->csbBootProfile && m11_csb_is_amiga_a35m_profile(
+            (const CSB_V1_BootProfile*)state->csbBootProfile)][i];
+        if (x >= box[0] && y >= box[1] && x <= box[2] && y <= box[3]) return 240 + i;
+    }
+    return 0;
+}
+
 int M11_GameView_UsesDm1Pointer(const M11_GameViewState* state)
 {
     return state && state->active && state->world.dungeon && !state->dialogOverlayActive &&
@@ -65409,6 +65439,7 @@ int M11_GameView_UsesDm1Pointer(const M11_GameViewState* state)
 int M11_GameView_PointerTarget(const M11_GameViewState* state, int x, int y)
 {
     int command, i, zx, zy, zw, zh;
+    if (M11_GameView_PointerPage(state)) return m11_csb_page_target(state, x, y);
     if (!M11_GameView_UsesDm1Pointer(state)) return 0;
     M11_GameView_TheronPointer(state, &x, &y); /* its panels lie elsewhere */
     if (state->resting)

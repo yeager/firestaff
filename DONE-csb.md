@@ -1,3 +1,12 @@
+## A gamepad on the pages before the game
+
+The language page of the Amiga editions could be used only with the pointer, so
+a gamepad's A did nothing there. The D-pad now goes from one flag to the next
+and A chooses (`M11_GameView_PointerPage`). The FM Towns menu works the same way
+in the code. Tried with a virtual gamepad on the older Amiga edition, from the
+title to the first square. The FM Towns menu was not tried, and nobody has used
+a real controller.
+
 ## Piles of things, empty flasks and green gems in CSB Modern
 
 Two flasks on the same spot became one body with two stoppers, and a helmet sank
