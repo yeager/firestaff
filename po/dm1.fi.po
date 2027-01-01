@@ -2449,12 +2449,12 @@ msgid "WAKE UP"
 msgstr "HERÄÄ"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:114828
+#: src/engine/m11_game_view.c:114951
 msgid "RESTART THIS GAME"
 msgstr "KÄYNNISTÄ TÄMÄ PELI UUDELLEEN"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:114829
+#: src/engine/m11_game_view.c:114952
 msgid "QUIT GAME"
 msgstr "LOPETA PELI"
 
