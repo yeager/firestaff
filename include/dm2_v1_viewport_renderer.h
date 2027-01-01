@@ -2093,8 +2093,11 @@ typedef struct {
     /* Items lying on a table creature, drawn right after the table. */
     struct {
         DM2_V1_SourceImageRender image;
+        DM2_V1_SourceImageRender chest_part; /* lid or inside, for clicks */
         int16_t map_x, map_y;
         uint16_t object_id;
+        /* In a fountain: the rectangle that can be clicked. Not drawn. */
+        uint16_t hidden;
     } table_items[DM2_MAX_TABLE_ITEMS];
     int table_item_count;
     DM2_ItemSprite carried_item;

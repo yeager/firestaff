@@ -11164,7 +11164,8 @@ static int dm2_v1_render_creature_picture(DM2_V1_ViewportState *s,
     /* skguidrw.cpp:4838-4841: DRAW_ITEMS_WITHIN_OBJECT. */
     for (int t = 0; t < s->table_item_count; ++t)
         if (s->table_items[t].map_x == c->map_x &&
-            s->table_items[t].map_y == c->map_y)
+            s->table_items[t].map_y == c->map_y &&
+            !s->table_items[t].hidden)
             (void)dm2_v1_draw_source_image(
                 s, &s->table_items[t].image, DM2_COLOR_TRANSPARENT);
     return 1;
@@ -11351,7 +11352,8 @@ static int dm2_v1_render_creature_row(DM2_V1_ViewportState *s,
                     /* skguidrw.cpp:4838-4841: DRAW_ITEMS_WITHIN_OBJECT. */
                     for (int t = 0; t < s->table_item_count; ++t) {
                         if (s->table_items[t].map_x == c->map_x &&
-                            s->table_items[t].map_y == c->map_y)
+                            s->table_items[t].map_y == c->map_y &&
+                            !s->table_items[t].hidden)
                             (void)dm2_v1_draw_source_image(
                                 s, &s->table_items[t].image,
                                 DM2_COLOR_TRANSPARENT);

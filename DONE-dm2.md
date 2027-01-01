@@ -33,6 +33,27 @@ as in the original (`c_events.cpp:734-945`).
   with the same bounds and teleporter test), used for pits, ladders and the map
   view in every edition, not a rule for steps. Taking it out was right.
 
+## Tables, fountains and statues (2027-01)
+
+- List 23 of the comparison with DOS (findings 172-180), seen in recordings of
+  the original unless noted. What lies in a fountain is not drawn but can be
+  taken out (`c_gui_vp.cpp:3996-4016`), and a far fountain that holds something
+  swallows the click (`c_events.cpp:1003-1006`). Nothing can be laid on the
+  floor beside a statue (`c_events.cpp:1077-1099`). A chest on a table opens,
+  closes, takes and gives (`c_events.cpp:736-960`); a full chest and a thing too
+  big for one are read from the source only.
+- Each quarter of a table has one zone around its things
+  (`c_gui_vp.cpp:3816-3890`). Things on the floor come before the table, and a
+  click with something in the hand never turns or pushes it
+  (`c_events.cpp:1478`, `1672-1776`). A solid point of a picture is looked up
+  where it was drawn.
+- A thrown chest hits with the weight of what it holds (`c_item.cpp:496`). A
+  pushed table keeps its think timer (`c_move.cpp:614-722`). A step back off a
+  gate between levels goes at once (`c_move.cpp:273`).
+- `test_dm2_v1_dos_new_game_playthrough_real_media` checks the fountain, the
+  statue and the chest with clicks in the PC, Macintosh, Amiga and FM Towns
+  editions; the party is put beside them.
+
 ## Shops, food and the choice after a defeat (2027-01)
 
 - The choice after a defeat shows its two buttons. They were missing, and one

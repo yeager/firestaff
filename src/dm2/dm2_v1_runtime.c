@@ -498,9 +498,10 @@ struct DM2_V1_RuntimeState {
     int source_floor_click_selection_valid;
     /* Items on tables in the last frame, for picking them up. */
     struct {
-        DM2_V1_SourceImageRender image;
+        DM2_V1_SourceImageRender image, chest_part;
         int16_t map_x, map_y;
         uint16_t object_id;
+        uint16_t hold_rect_id; /* the rectangle of a fountain, or 0 */
     } table_clicks[DM2_MAX_TABLE_ITEMS];
     int table_click_count;
     int table_click_dir;
@@ -8912,10 +8913,11 @@ static int dm2_runtime_item_record_class(const DM2_V1_DungeonData *dungeon,
 /* skguidrw.cpp:4736-4800 DRAW_PUT_DOWN_ITEM and :4035-4133 DRAW_ITEM for an
  * item in the possession of a table creature (checked against
  * SKULLWIN/c_gui_vp.cpp:2078-2330). */
-static void dm2_runtime_append_table_item(
-    const DM2_V1_RuntimeState *rt, DM2_V1_ViewportState *viewport,
+static int dm2_runtime_place_table_item(
+    const DM2_V1_RuntimeState *rt, const DM2_V1_ViewportState *viewport,
     const DM2_AIDefinition *ai, uint8_t creature_type, uint16_t handle,
-    int cell, int distance, int lateral, int slot, int map_x, int map_y)
+    int cell, int distance, int lateral, int slot, int part,
+    DM2_V1_SourceImageRender *render)
 {
     static const uint8_t stretch_table[17] = {
         0x60, 0x57, 0x4e, 0x47, 0x40, 0x3a, 0x34, 0x2f, 0x2b,
@@ -8935,17 +8937,18 @@ static void dm2_runtime_append_table_item(
     const int row = 4 - pos / 5;
     const int stretch = stretch_table[1 + 4 * distance + row];
     DM2_V1_QueryGdatSummaryImageReceipt image;
-    DM2_V1_SourceImageRender *render;
     uint16_t height_word = 0u, offset = 0u;
     uint8_t category, item, field;
     int open, chest, flip = 0, x, y;
 
-    if (viewport->table_item_count >= DM2_MAX_TABLE_ITEMS || !loader ||
+    if (!loader ||
         !dm2_runtime_item_record_class(
             (const DM2_V1_DungeonData *)rt->boot->dungeon_data, handle,
-            &category, &item, &open)) return;
+            &category, &item, &open)) return 0;
     chest = category == 0x14u && item < 8u;
-    field = open ? 4u : 0u;
+    if (part && !chest) return 0;
+    /* table1d6d6e: the chest itself, or its lid (0x48) or inside (0x44). */
+    field = part ? (open ? 0x44u : 0x48u) : open ? 4u : 0u;
     if (lateral == 0) {
         DM2_V1_QueryGdatSummaryImageReceipt front;
         if (pos % 5 == 2 && dm2_v1_query_gdat_summary_image_receipt(
@@ -8957,7 +8960,7 @@ static void dm2_runtime_append_table_item(
         flip = 1;
     }
     if (!dm2_v1_query_gdat_summary_image_receipt(
-            loader, category, item, field, &image) || !image.accepted) return;
+            loader, category, item, field, &image) || !image.accepted) return 0;
     (void)dm2_v1_asset_load_word_value(loader, DM2_GDAT_CATEGORY_CREATURES,
                                        creature_type, 0x41, &height_word);
     if (height_word == 0u) height_word = single ? 0x35u : 0x3au;
@@ -8966,14 +8969,49 @@ static void dm2_runtime_append_table_item(
         (int8_t)(offset >> 8);
     y = image.metadata.query_offset_y - (int)(int16_t)height_word +
         (int8_t)offset;
-    render = &viewport->table_items[viewport->table_item_count].image;
-    if (!dm2_runtime_place_source_picture(loader, &image, category, item, field,
-            (uint16_t)(0x8000u | (5000 + cell * 25 + pos)), 0, stretch, x, y,
-            flip, distance, render)) return;
-    viewport->table_items[viewport->table_item_count].map_x = (int16_t)map_x;
-    viewport->table_items[viewport->table_item_count].map_y = (int16_t)map_y;
-    viewport->table_items[viewport->table_item_count].object_id = handle;
+    return dm2_runtime_place_source_picture(loader, &image, category, item,
+            field, (uint16_t)(0x8000u | (5000 + cell * 25 + pos)), 0, stretch,
+            x, y, flip, distance, render);
+}
+
+static void dm2_runtime_append_table_item(
+    const DM2_V1_RuntimeState *rt, DM2_V1_ViewportState *viewport,
+    const DM2_AIDefinition *ai, uint8_t creature_type, uint16_t handle,
+    int cell, int distance, int lateral, int slot, int map_x, int map_y,
+    int hidden)
+{
+    const int n = viewport->table_item_count;
+    if (n >= DM2_MAX_TABLE_ITEMS) return;
+    memset(&viewport->table_items[n], 0, sizeof(viewport->table_items[n]));
+    if (!dm2_runtime_place_table_item(rt, viewport, ai, creature_type, handle,
+            cell, distance, lateral, slot, 0, &viewport->table_items[n].image)
+        && !hidden) return;
+    if (distance == 1 && lateral == 0)
+        (void)dm2_runtime_place_table_item(rt, viewport, ai, creature_type,
+            handle, cell, distance, lateral, slot, 1,
+            &viewport->table_items[n].chest_part);
+    viewport->table_items[n].map_x = (int16_t)map_x;
+    viewport->table_items[n].map_y = (int16_t)map_y;
+    viewport->table_items[n].object_id = handle;
+    viewport->table_items[n].hidden = hidden ? ai->w32 : 0u;
     ++viewport->table_item_count;
+}
+
+/* Fountains that are surely drawn: those beside the square ahead and those
+ * straight ahead with no wall between. */
+static int dm2_runtime_hidden_holder_seen(const DM2_V1_DungeonData *dungeon,
+    int level, int x, int y, int dir, int forward, int lateral)
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    if (forward == 1) return lateral >= -1 && lateral <= 1;
+    if (lateral != 0) return 0;
+    for (int n = 1; n < forward; ++n) {
+        const int raw = dm2_v1_dungeon_get_tile_raw(
+            dungeon, level, x + dx[dir] * n, y + dy[dir] * n);
+        if (raw < 0 || (raw >> 5) == 0) return 0;
+    }
+    return 1;
 }
 
 /* skguidrw.cpp:4838-4841 SUMMARY_DRAW_CREATURE: only a static creature with a
@@ -9002,7 +9040,7 @@ static void dm2_runtime_populate_table_items(
         for (int lateral = -2; lateral <= 2; ++lateral) {
             const int map_x = party_x + dx[dir] * forward + dx[right] * lateral;
             const int map_y = party_y + dy[dir] * forward + dy[right] * lateral;
-            int cell, pass, thing, guard = 0;
+            int cell, pass, thing, guard = 0, hidden;
             if (!dm2_v1_viewport_static_object_cell_for_map(
                     map_x, map_y, party_dir, party_x, party_y, &cell, &pass) ||
                 cell < 3 || cell > 15) continue;
@@ -9018,12 +9056,15 @@ static void dm2_runtime_populate_table_items(
                 if (!record || !(ai = dm2_v1_creature_ai_spec(record[4])) ||
                     (ai->w0AIFlags & DM2_AIFLAG_STATIC) == 0u ||
                     (ai->w30 & 15u) == 0u) continue;
-                /* SKULLWIN c_gui_vp.cpp DM2_DRAW_PUT_DOWN_ITEM (m_4243x): a
+                /* SKULLWIN c_gui_vp.cpp:3996-4016 DM2_DRAW_PUT_DOWN_ITEM: of a
                  * creature whose item places cannot be taken from (word
-                 * 0x1e bits 4-7 clear, bit 0x400 clear) only gets the click
-                 * rectangle of word 0x20. Nothing is drawn. */
-                if ((ai->w30 & 0x400u) == 0u && (ai->w30 & 0xf0u) == 0u)
-                    continue;
+                 * 0x1e bits 4-7 clear, bit 0x400 clear), such as a fountain,
+                 * the items are not drawn, but a click in the rectangle of
+                 * word 0x20 finds them. */
+                hidden = (ai->w30 & 0x4f0u) == 0u;
+                if (hidden && !dm2_runtime_hidden_holder_seen(
+                        dd, rt->dungeon_level, party_x, party_y, dir,
+                        forward, lateral)) continue;
                 for (int corner = 0; corner < 4; ++corner) {
                     const int want = order[order_row[cell]][corner];
                     int link = dm2_v1_dungeon_read_record_u16(dd, record + 2);
@@ -9036,7 +9077,7 @@ static void dm2_runtime_populate_table_items(
                             (((link >> 14) - dir) & 3) != want) continue;
                         dm2_runtime_append_table_item(rt, viewport, ai,
                             record[4], (uint16_t)link, cell, forward,
-                            lateral, slot, map_x, map_y);
+                            lateral, slot, map_x, map_y, hidden);
                         slot = (slot + 1) & 15;
                     }
                 }
@@ -24072,6 +24113,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
     rt->table_click_dir = rt->view_dir;
     for (int i = 0; i < rt->table_click_count; ++i) {
         rt->table_clicks[i].image = viewport.table_items[i].image;
+        rt->table_clicks[i].chest_part = viewport.table_items[i].chest_part;
+        rt->table_clicks[i].hold_rect_id = viewport.table_items[i].hidden;
         rt->table_clicks[i].map_x = viewport.table_items[i].map_x;
         rt->table_clicks[i].map_y = viewport.table_items[i].map_y;
         rt->table_clicks[i].object_id = viewport.table_items[i].object_id;
@@ -25515,9 +25558,21 @@ int dm2_v1_runtime_route_viewport_click(
         g_dm2_runtime.source_click_target_count == 0u) {
         return 0;
     }
-    for (int i = 0; i < (int)g_dm2_runtime.source_click_target_count; ++i) {
+    /* c_events.cpp:1478 looks at the zones by number. Things on the floor have
+     * 0 to 3, one for each quarter seen from the party (c_gui_vp.cpp:3957), so
+     * they come before a creature or a wall behind them. */
+    for (int n = 0; n < 5 * (int)g_dm2_runtime.source_click_target_count; ++n) {
+        const int i = n % (int)g_dm2_runtime.source_click_target_count;
+        const int zone = n / (int)g_dm2_runtime.source_click_target_count;
         const DM2_V1_ViewportClickTarget *target =
             &g_dm2_runtime.source_click_targets[i];
+        if (zone != (target->target_kind != 1u ? 4 :
+                     (int)((((uint16_t)target->object_id >> 14) -
+                            (unsigned)g_dm2_runtime.view_dir) & 3u))) continue;
+        /* c_events.cpp:1672-1776: with something in the hand CLICK_VWPT never
+         * comes to the part that turns or pushes a table. */
+        if (target->target_kind == 5u && g_dm2_runtime.leader_hand_object != 0u
+            && g_dm2_runtime.leader_hand_object != 0xffffu) continue;
         if (screen_x < target->x || screen_y < target->y ||
             screen_x >= target->x + target->w ||
             screen_y >= target->y + target->h) {
@@ -26194,6 +26249,19 @@ int dm2_v1_runtime_place_hand_on_floor(int screen_x, int screen_y)
             (!pc && type != 1) ||
             (cell >= 2 && (type == 0 || (type == 6 && !(raw & 4)))))
             return 0;
+    }
+    if (pc) {
+        /* _121e_0222, c_events.cpp:1077-1099: nothing can be laid on the
+         * floor beside a still creature, such as a statue, unless bit 0x2000
+         * of its word 0x1e is set. */
+        const int16_t creature = dm2_v1_get_creature_at(
+            &rt->record_pools, dungeon, rt->dungeon_level, x, y);
+        const uint8_t *record = creature == DM2_V1_RECORD_HANDLE_NULL ? NULL
+            : dm2_v1_record_pool_address(&rt->record_pools, creature);
+        const DM2_AIDefinition *ai =
+            record ? dm2_v1_creature_ai_spec(record[4]) : NULL;
+        if (ai && (ai->w0AIFlags & DM2_AIFLAG_STATIC) != 0u &&
+            (ai->w30 & 0x2000u) == 0u) return 0;
     }
 
     held = (int16_t)(uint16_t)rt->leader_hand_object;
@@ -29524,8 +29592,8 @@ int dm2_v1_runtime_move(int dir)
 /* PERFORM_MOVE (c_move.cpp:264-300) runs twice for a step forward or back: it
  * first only starts a wait of half the walk delay, and the party leaves its
  * square when that has passed (dm2_runtime_tick_creature_push). A step to the
- * side and a step back down a stair go at once. Returns 1 when the step waits,
- * 0 when it goes now and -1 when it may not start. */
+ * side and a step back down a stair or off a gate go at once. Returns 1 when
+ * the step waits, 0 when it goes now and -1 when it may not start. */
 static int dm2_runtime_step_waits(DM2_V1_RuntimeState *rt, int dir)
 {
     int16_t weight[DM2_MAX_HEROES] = {0, 0, 0, 0};
@@ -29543,6 +29611,14 @@ static int dm2_runtime_step_waits(DM2_V1_RuntimeState *rt, int dir)
             rt->dungeon_level, dm2_v1_runtime_get_party_x(),
             dm2_v1_runtime_get_party_y()) == 3)
         return 0;
+    if (side == 2) {
+        /* v1e0234, c_move.cpp:273: nor does a step back off a gate wait. */
+        DM2_V1_SkprojectTeleporterDetail gate;
+        if (dm2_runtime_gate_at(rt, rt->dungeon_level,
+                                dm2_v1_runtime_get_party_x(),
+                                dm2_v1_runtime_get_party_y(), &gate))
+            return 0;
+    }
     if (!dm2_runtime_source_party_walk_delay(rt, &delay, weight)) return -1;
     if (delay <= 1) return 0;
     rt->pushed_step_dir = dir & 3;
@@ -29854,6 +29930,23 @@ static void dm2_runtime_push_pull_failed_lift_followup(
     }
 }
 
+/* DM2_move_12b4_0d75, c_move.cpp:614-722: the timer of a table that thinks
+ * goes with it to its new square. */
+static int dm2_runtime_push_pull_shove(DM2_V1_RuntimeState *rt,
+                                       const DM2_V1_PushPullPending *pending)
+{
+    const uint8_t *record = dm2_v1_record_pool_address(
+        &rt->record_pools, (int16_t)pending->creature);
+    const DM2_AIDefinition *ai =
+        record ? dm2_v1_creature_ai_spec(record[4]) : NULL;
+    const int dir = pending->to_y < pending->from_y ? 0 :
+        pending->to_x > pending->from_x ? 1 :
+        pending->to_y > pending->from_y ? 2 : 3;
+    return ai && dm2_runtime_shove_creature(
+        rt, (DM2_V1_DungeonData *)rt->boot->dungeon_data, pending->map,
+        (int16_t)pending->creature, ai, pending->from_x, pending->from_y, dir);
+}
+
 /* SKProject v5 skmove.cpp::DM2_PERFORM_MOVE (308-344) checks the saved pose
  * and creature on delayed reentry before moving command 3's body. */
 static int dm2_runtime_execute_push_pull(
@@ -29885,9 +29978,7 @@ static int dm2_runtime_execute_push_pull(
     rt->source_push_pull_execution_level = pending->map;
     rt->source_push_pull_execution_command = pending->command;
     if (pending->command == 3 &&
-        !dm2_runtime_push_pull_move_creature(
-            rt, pending->map, pending->from_x, pending->from_y,
-            pending->to_x, pending->to_y)) {
+        !dm2_runtime_push_pull_shove(rt, pending)) {
         rt->source_push_pull_execution_active = 0;
         return 0;
     }
@@ -29899,9 +29990,7 @@ static int dm2_runtime_execute_push_pull(
         (void)dm2_v1_runtime_turn(turn_delta);
     }
     if (moved_party && pending->command != 3)
-        (void)dm2_runtime_push_pull_move_creature(
-            rt, pending->map, pending->from_x, pending->from_y,
-            pending->to_x, pending->to_y);
+        (void)dm2_runtime_push_pull_shove(rt, pending);
     rt->source_push_pull_execution_active = 0;
     return 1;
 }
@@ -32888,9 +32977,10 @@ static int dm2_runtime_floor_chest_part_hit(
     if (x < 0 || y < 0 || x >= part.dst_rect.w || y >= part.dst_rect.h ||
         dm2_v1_boot_gdat_image_asset_fetch(rt->boot, 0x14, cls2, field,
             &pixels, &width, &height, &stride) != 0 || !pixels) return 0;
-    if (part.mirror_flip & 1) x = part.dst_rect.w - 1 - x;
-    x = part.src_rect.x + x * part.src_rect.w / part.dst_rect.w;
-    y = part.src_rect.y + y * part.src_rect.h / part.dst_rect.h;
+    x = dm2_v1_stretch_clipped(x, part.stretch.x, width, part.stretch.w,
+                               (part.mirror_flip & 1u) != 0u);
+    y = dm2_v1_stretch_clipped(y, part.stretch.y, height, part.stretch.h,
+                               (part.mirror_flip & 2u) != 0u);
     if (x >= 0 && y >= 0 && x < width && y < height)
         hit = pixels[y * stride + x] != 10u; /* DRAW_ITEM color key */
     dm2_v1_boot_gdat_image_asset_free(pixels);
@@ -36000,7 +36090,9 @@ static int dm2_runtime_projectile_query_word(
 static int dm2_runtime_projectile_query_weight(
     int record_link, void *userdata)
 {
-    return dm2_runtime_projectile_query_word(record_link, 1, userdata);
+    /* With what a container holds (c_item.cpp:496). */
+    return dm2_runtime_item_weight((DM2_V1_RuntimeState *)userdata,
+                                   (uint16_t)record_link);
 }
 
 static int dm2_runtime_projectile_rand_mask(int mask, void *userdata)

@@ -577,11 +577,11 @@ static int dm2_runtime_picture_hit(DM2_V1_RuntimeState *rt,
     pixels = dm2_v1_asset_load_image_field(dm2_v1_boot_asset_loader(rt->boot),
         image->category, image->index, image->field, &width, &height, &format);
     if (!pixels) return 0;
-    sx = (x - image->dst_rect.x) * image->src_rect.w / image->dst_rect.w;
-    sy = (y - image->dst_rect.y) * image->src_rect.h / image->dst_rect.h;
-    if (image->mirror_flip) sx = image->src_rect.w - 1 - sx;
-    sx += image->src_rect.x;
-    sy += image->src_rect.y;
+    /* The same point of the picture that was drawn there. */
+    sx = dm2_v1_stretch_clipped(x - image->dst_rect.x, image->stretch.x,
+        width, image->stretch.w, (image->mirror_flip & 1u) != 0u);
+    sy = dm2_v1_stretch_clipped(y - image->dst_rect.y, image->stretch.y,
+        height, image->stretch.h, (image->mirror_flip & 2u) != 0u);
     if (sx >= 0 && sy >= 0 && sx < width && sy < height)
         hit = pixels[sy * width + sx] != 10u;
     free(pixels);
@@ -611,41 +611,201 @@ static void dm2_runtime_table_changed(DM2_V1_RuntimeState *rt,
     rt->source_floor_click_selection_valid = 0;
 }
 
-/* _121e_013a: take the clicked item off the table ahead. */
+/* DM2_MAKE_PUT_DOWN_ITEM_CLICKABLE_ZONE, c_gui_vp.cpp:3816: one rectangle
+ * around all the items of one quarter of the table. A first item that is very
+ * small gets at least 14 x 11 points. */
+static void dm2_runtime_table_zone_add(DM2_V1_InterfaceRect *zone,
+                                       const DM2_V1_ViewportRect *rect)
+{
+    int right, bottom;
+    if (zone->w <= 0 || zone->h <= 0) {
+        zone->x = (int16_t)(rect->x + (rect->w < 14 ? rect->w / 2 - 7 : 0));
+        zone->y = (int16_t)(rect->y + (rect->h < 15 ? rect->h / 2 - 7 : 0));
+        zone->w = (int16_t)(rect->w < 14 ? 14 : rect->w);
+        zone->h = (int16_t)(rect->h < 11 ? 11 : rect->h);
+        return;
+    }
+    right = zone->x + zone->w;
+    bottom = zone->y + zone->h;
+    if (rect->x + rect->w > right) right = rect->x + rect->w;
+    if (rect->y + rect->h > bottom) bottom = rect->y + rect->h;
+    if (rect->x < zone->x) zone->x = (int16_t)rect->x;
+    if (rect->y < zone->y) zone->y = (int16_t)rect->y;
+    zone->w = (int16_t)(right - zone->x);
+    zone->h = (int16_t)(bottom - zone->y);
+}
+
+/* DM2_CLICK_VWPT, c_events.cpp:1478-1513, _121e_013a and _32cb_03a6
+ * (c_events.cpp:736-960): take something off the table ahead, or out of the
+ * fountain. The first quarter whose rectangle holds the point counts. In it
+ * the last item with a solid point there is taken. When no item has one it
+ * is the item that made the rectangle: the last one on a table, the first one
+ * in a fountain. The lid of a chest opens it, its inside gives what was put
+ * there last and the rest of an open chest closes it. */
 static int dm2_runtime_table_take(DM2_V1_RuntimeState *rt, int x, int y)
 {
     DM2_V1_DungeonData *dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
     const DM2_AIDefinition *ai = NULL;
     uint16_t creature, item = 0xffffu;
-    uint8_t *record, *taken;
+    uint8_t *record, *taken, *holder;
     int16_t head;
-    int tx, ty;
+    int tx, ty, hidden, part = 0, side = 0;
     creature = dm2_runtime_front_table(rt, dungeon, &tx, &ty, &ai);
-    if (creature == 0xffffu || rt->view_dir != rt->table_click_dir) return 0;
-    for (int i = 0; i < rt->table_click_count; ++i) {
-        const uint16_t handle = rt->table_clicks[i].object_id;
-        if (rt->table_clicks[i].map_x != tx || rt->table_clicks[i].map_y != ty ||
-            !dm2_runtime_table_side_open(ai->w30,
-                ((handle >> 14) - rt->view_dir) & 3) ||
-            !dm2_runtime_picture_hit(rt, &rt->table_clicks[i].image, x, y))
-            continue;
-        item = handle;
-    }
+    if (creature == 0xffffu || rt->view_dir != rt->table_click_dir ||
+        (ai->w30 & 15u) == 0u) return 0;
     record = dm2_v1_record_pool_address_mut(&rt->record_pools,
                                             (int16_t)creature);
-    if (item == 0xffffu || !record) return 0;
-    head = (int16_t)dm2_runtime_record_rd16(rt, record + 2);
+    if (!record) return 0;
+    hidden = (ai->w30 & 0x4f0u) == 0u;
+    /* Every fountain has the same rectangle, near or far, and the far ones
+     * come first. A click that finds one of them does nothing
+     * (c_events.cpp:1003-1006). */
+    for (int i = 0; hidden && i < rt->table_click_count; ++i) {
+        DM2_V1_InterfaceRect zone;
+        if (rt->table_clicks[i].hold_rect_id == 0u ||
+            (rt->table_clicks[i].map_x == tx && rt->table_clicks[i].map_y == ty)
+            || !dm2_v1_boot_query_scale_rect(rt->boot,
+                rt->table_clicks[i].hold_rect_id, 10000, 10000, &zone) ||
+            x < zone.x || y < zone.y || x >= zone.x + zone.w ||
+            y >= zone.y + zone.h) continue;
+        return 1;
+    }
+    /* What lies on the floor has the lower zone numbers and comes first. */
+    for (int i = 0; i < (int)rt->source_floor_click_target_count; ++i) {
+        const DM2_V1_ViewportClickTarget *floor =
+            &rt->source_floor_click_targets[i];
+        if (x >= floor->x && y >= floor->y && x < floor->x + floor->w &&
+            y < floor->y + floor->h) return 0;
+    }
+    for (int n = 0; n < 4; ++n) {
+        /* A table has a fixed zone for each quarter (4 to 7); a fountain's
+         * zones come in the order things are drawn. */
+        static const uint8_t drawn[4] = { 0, 1, 3, 2 };
+        DM2_V1_InterfaceRect zone;
+        uint16_t maker = 0xffffu;
+        side = hidden ? drawn[n] : n;
+        memset(&zone, 0, sizeof(zone));
+        if (!hidden && !dm2_runtime_table_side_open(ai->w30, side)) continue;
+        for (int i = 0; i < rt->table_click_count; ++i) {
+            if (rt->table_clicks[i].map_x != tx ||
+                rt->table_clicks[i].map_y != ty ||
+                (((rt->table_clicks[i].object_id >> 14) - rt->view_dir) & 3) !=
+                    side) continue;
+            if (!hidden || maker == 0xffffu)
+                maker = rt->table_clicks[i].object_id;
+            if (!hidden)
+                dm2_runtime_table_zone_add(&zone,
+                    &rt->table_clicks[i].image.dst_rect);
+        }
+        if (maker == 0xffffu || (hidden && !dm2_v1_boot_query_scale_rect(
+                rt->boot, ai->w32, 10000, 10000, &zone)) ||
+            x < zone.x || y < zone.y || x >= zone.x + zone.w ||
+            y >= zone.y + zone.h) continue;
+        item = maker;
+        break;
+    }
+    if (item == 0xffffu) return 0;
+    for (int i = 0; i < rt->table_click_count; ++i) {
+        int hit;
+        if (rt->table_clicks[i].map_x != tx || rt->table_clicks[i].map_y != ty ||
+            (((rt->table_clicks[i].object_id >> 14) - rt->view_dir) & 3) != side)
+            continue;
+        hit = dm2_runtime_picture_hit(rt, &rt->table_clicks[i].chest_part, x, y)
+            ? 2 : dm2_runtime_picture_hit(rt, &rt->table_clicks[i].image, x, y);
+        if (!hit) continue;
+        item = rt->table_clicks[i].object_id;
+        part = hit == 2 ? 2 : rt->table_clicks[i].chest_part.valid ? 1 : 0;
+    }
+    holder = record;
+    if (part) {
+        holder = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                                (int16_t)item);
+        if (!holder) return 0;
+        if (part == 1 ? (holder[4] & 1u) != 0u : (holder[4] & 1u) == 0u) {
+            holder[4] ^= 1u;
+            dm2_runtime_pools_to_image(rt, dungeon);
+            return 1;
+        }
+    }
+    if (part == 1) {
+        part = 0;
+        holder = record;
+    } else if (part) {
+        int16_t link, next;
+        link = (int16_t)dm2_runtime_record_rd16(rt, holder + 2);
+        if (link == DM2_V1_RECORD_HANDLE_END) return 1;
+        for (int guard = 0; guard < 1024 &&
+                 dm2_v1_record_pool_next_link(&rt->record_pools, link, &next) &&
+                 next != DM2_V1_RECORD_HANDLE_END; ++guard)
+            link = next;
+        item = (uint16_t)link;
+    }
+    head = (int16_t)dm2_runtime_record_rd16(rt, holder + 2);
     if (!dm2_v1_record_pool_cut_from_list(&rt->record_pools, &head,
                                           (int16_t)item) ||
         !(taken = dm2_v1_record_pool_address_mut(&rt->record_pools,
                                                  (int16_t)item))) return 0;
-    dm2_runtime_record_wr16(rt, record + 2, (uint16_t)head);
+    dm2_runtime_record_wr16(rt, holder + 2, (uint16_t)head);
     dm2_runtime_record_wr16(rt, taken, 0xfffeu);
-    if (dm2_runtime_floor_moneybox(rt, item)) taken[7] &= (uint8_t)~0x04u;
+    if (!part && dm2_runtime_floor_moneybox(rt, item))
+        taken[7] &= (uint8_t)~0x04u;
     (void)dm2_runtime_set_cursor_hand_object(rt, item & 0x3fffu);
     rt->session_snapshot.original_leader_hand_object = item & 0x3fffu;
+    if (part) {
+        dm2_runtime_pools_to_image(rt, dungeon);
+        return 1;
+    }
     dm2_runtime_table_changed(rt, dungeon, item, tx, ty, 0);
     return 1;
+}
+
+/* DM2_events_32cb_03a6 with something in the hand, c_events.cpp:736-960: a
+ * click on an open chest on the table puts it in there and returns 2. On the
+ * rest of a chest, on a full one or with a thing that may not lie in one, it
+ * goes beside the chest: 1. Anything else gives 0. */
+static int dm2_runtime_table_chest_put(DM2_V1_RuntimeState *rt,
+    DM2_V1_DungeonData *dungeon, int16_t held, int tx, int ty, int side,
+    int x, int y)
+{
+    uint16_t chest = 0xffffu;
+    int inside = 0, count = 0;
+    int16_t head, link;
+    uint8_t *record;
+    if (rt->view_dir != rt->table_click_dir) return 0;
+    for (int i = 0; i < rt->table_click_count; ++i) {
+        int in;
+        if (rt->table_clicks[i].map_x != tx || rt->table_clicks[i].map_y != ty ||
+            (((rt->table_clicks[i].object_id >> 14) - rt->view_dir) & 3) != side
+            || !(record = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                    (int16_t)rt->table_clicks[i].object_id))) continue;
+        in = rt->table_clicks[i].chest_part.valid && (record[4] & 1u) != 0u &&
+            dm2_runtime_picture_hit(rt, &rt->table_clicks[i].chest_part, x, y);
+        if (!in && !dm2_runtime_picture_hit(rt, &rt->table_clicks[i].image,
+                                            x, y)) continue;
+        inside = in;
+        chest = rt->table_clicks[i].chest_part.valid
+            ? rt->table_clicks[i].object_id : 0xffffu;
+    }
+    if (chest == 0xffffu) return 0;
+    if (!inside) return 1;
+    record = dm2_v1_record_pool_address_mut(&rt->record_pools, (int16_t)chest);
+    if (!record ||
+        ((unsigned)dm2_runtime_projectile_query_word(held, 4, rt) & 0x8000u))
+        return 1;
+    head = link = (int16_t)dm2_runtime_record_rd16(rt, record + 2);
+    while (count < 8 && !DM2_V1_RECORD_HANDLE_IS_NONE(link)) {
+        ++count;
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, link, &link))
+            return 1;
+    }
+    if (count >= 8 ||
+        !dm2_v1_record_pool_append_to_list(&rt->record_pools, &head, held))
+        return 1;
+    dm2_runtime_record_wr16(rt, record + 2, (uint16_t)head);
+    (void)dm2_runtime_set_cursor_hand_object(rt, 0xffffu);
+    rt->session_snapshot.original_leader_hand_object = 0xffffu;
+    dm2_runtime_pools_to_image(rt, dungeon);
+    return 2;
 }
 
 /* CREATURE_121e_0222: put the item in the hand on the table ahead. */
@@ -666,11 +826,14 @@ static int dm2_runtime_table_put(DM2_V1_RuntimeState *rt, int x, int y)
         DM2_V1_InterfaceRect zone;
         uint16_t item;
         int16_t head;
+        const int chest = dm2_runtime_table_chest_put(rt, dungeon,
+            (int16_t)(creature_hand & 0x3fffu), tx, ty, (place + 2) & 3, x, y);
+        if (chest == 2) return 1;
         memset(&zone, 0, sizeof(zone));
-        if (!dm2_v1_boot_query_blit_rect_for_dimensions(rt->boot,
+        if (!chest && (!dm2_v1_boot_query_blit_rect_for_dimensions(rt->boot,
                 (uint16_t)(ai->w32 + place), DM2_VP_WIDTH, DM2_VP_HEIGHT, &zone) ||
             x < zone.x || y < zone.y ||
-            x >= zone.x + zone.w || y >= zone.y + zone.h)
+            x >= zone.x + zone.w || y >= zone.y + zone.h))
             continue;
         item = (uint16_t)((creature_hand & 0x3fffu) |
             ((uint16_t)((place + 2 + rt->view_dir) & 3) << 14));

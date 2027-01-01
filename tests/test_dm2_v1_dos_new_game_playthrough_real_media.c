@@ -566,6 +566,159 @@ static void throw_on_own_teleporter(void)
     EXPECT(things_at(8, 8, 19) == before + 1);
 }
 
+/* Puts the party in front of the first still creature with these bits of the
+ * words 0x1e (c_creature.cpp table, AIDefinition w30), or returns NULL. */
+static uint8_t *stand_before(uint16_t mask, uint16_t bits, int surface)
+{
+    static const int dx[4] = { 0, 1, 0, -1 }, dy[4] = { -1, 0, 1, 0 };
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_RecordPoolSet *pools;
+    const DM2_V1_AssetLoader *loader;
+    if (!dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools,
+                                                      &loader)) return NULL;
+    for (int map = 0; map < dungeon->level_count; ++map)
+        for (int x = 1; x < dungeon->level_widths[map] - 1; ++x)
+            for (int y = 1; y < dungeon->level_heights[map] - 1; ++y) {
+                const int16_t at_xy =
+                    dm2_v1_get_creature_at(pools, dungeon, map, x, y);
+                uint8_t *record = DM2_V1_RECORD_HANDLE_IS_NONE(at_xy) ? NULL
+                    : dm2_v1_record_pool_address_mut(
+                        (DM2_V1_RecordPoolSet *)(uintptr_t)pools, at_xy);
+                const DM2_AIDefinition *ai =
+                    record ? dm2_v1_creature_ai_spec(record[4]) : NULL;
+                if (!ai || !(ai->w0AIFlags & DM2_AIFLAG_STATIC) ||
+                    (ai->w30 & mask) != bits ||
+                    ((ai->w30 & 15u) != 0u) != surface ||
+                    (!surface && things_at(map, x, y) != 1)) continue;
+                for (int dir = 0; dir < 4; ++dir) {
+                    /* plain floor with nothing on it */
+                    if (dm2_v1_dungeon_get_tile_raw(dungeon, map,
+                            x - dx[dir], y - dy[dir]) != 0x20) continue;
+                    dm2_v1_runtime_set_position(map, x - dx[dir], y - dy[dir],
+                                                dir);
+                    ticks(2);
+                    return record;
+                }
+            }
+    return NULL;
+}
+
+/* What is laid in a fountain is not seen, but a click there finds it again
+ * (SKULLWIN c_gui_vp.cpp:3996-4016). */
+static void fountain_gives_back(void)
+{
+    DM2_V1_InterfaceRect rect = { 0 };
+    const uint8_t *fountain;
+    int thing;
+    if (held() < 0) click(13, 23);
+    thing = held();
+    EXPECT(thing >= 0);
+    fountain = stand_before(0x4f0u, 0u, 1);
+    EXPECT(fountain != NULL);
+    if (failed) return;
+    EXPECT(dm2_v1_boot_query_scale_rect(view.dm2BootProfile,
+        dm2_v1_creature_ai_spec(fountain[4])->w32, 10000, 10000, &rect));
+    rect.x = (int16_t)(rect.x + rect.w / 2);
+    rect.y = (int16_t)(rect.y + rect.h / 2 + 40);
+    click(rect.x, rect.y);
+    EXPECT(held() < 0);
+    click(rect.x, rect.y);
+    EXPECT(held() == thing);
+    /* and it is gone from there */
+    click(rect.x, rect.y);
+    EXPECT(held() < 0);
+    click(rect.x, rect.y);
+    EXPECT(held() == thing);
+}
+
+/* Nothing can be laid on the floor beside a statue: it stays in the hand
+ * (c_events.cpp:1077-1099). Rectangles 762 and 763 are the far floor. */
+static void statue_refuses(void)
+{
+    int map, x, y, dir, thing;
+    if (held() < 0) click(13, 23);
+    thing = held();
+    EXPECT(thing >= 0);
+    EXPECT(stand_before(0x2000u, 0u, 0) != NULL);
+    EXPECT(dm2_v1_runtime_get_party_pose(&map, &x, &y, &dir));
+    x += (dir == EAST) - (dir == WEST);
+    y += (dir == SOUTH) - (dir == NORTH);
+    for (int rect_id = 762; rect_id < 764; ++rect_id) {
+        DM2_V1_BootExpandedRectReceipt rect;
+        EXPECT(dm2_v1_boot_query_expanded_rect_receipt(
+            view.dm2BootProfile, (uint16_t)rect_id, &rect));
+        click(rect.rect.x + rect.rect.w / 2, 40 + rect.rect.y + rect.rect.h / 2);
+        EXPECT(held() == thing);
+        EXPECT(things_at(map, x, y) == 1);
+    }
+}
+
+/* Clicks on the chest's picture, 38 x 32 points at 127,78, until it is open
+ * (1) or closed (0). A click beside it would turn or push the table. */
+static int chest_lid(const uint8_t *chest, int wanted, int back_x, int back_y)
+{
+    for (int y = 80; y < 110; y += 3)
+        for (int x = 129; x < 165; x += 4) {
+            click(x, y);
+            if ((chest[4] & 1) == wanted) return 1;
+            if (held() >= 0) click(back_x, back_y); /* lifted it */
+            if (held() >= 0) return 0;
+        }
+    return 0;
+}
+
+/* A chest on a table opens, takes a thing, gives it back and closes again
+ * (_32cb_03a6, c_events.cpp:736-960). The chest and the
+ * flask are put in the hand by the test, so this comes last. */
+static void chest_on_table(void)
+{
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_InterfaceRect rect = { 0 };
+    const uint8_t *table;
+    uint8_t *chest = NULL;
+    const uint32_t thing = 0x2000u; /* a flask; weapons are too big */
+    int id;
+    table = stand_before(0x4f0u, 0x440u, 1);
+    EXPECT(table != NULL);
+    EXPECT(dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools,
+                                                        &loader));
+    if (failed) return;
+    for (id = 0; id < 64 && !chest; ++id) {
+        chest = dm2_v1_record_pool_address_mut(
+            (DM2_V1_RecordPoolSet *)(uintptr_t)pools, (int16_t)(0x2400 | id));
+        /* the kind with a lid, GDAT 0x14/0 */
+        if (!chest || (chest[4] & 6) != 0 || (chest[5] & 0xe0) != 0)
+            chest = NULL;
+        else {
+            chest[2] = 0xfe;
+            chest[3] = 0xff;
+            chest[4] &= 0xfe;
+            break;
+        }
+    }
+    EXPECT(chest != NULL);
+    if (failed) return;
+    EXPECT(dm2_v1_runtime_set_leader_hand_object(0x2400u | (unsigned)id) == 0);
+    EXPECT(dm2_v1_boot_query_scale_rect(view.dm2BootProfile,
+        dm2_v1_creature_ai_spec(table[4])->w32, 10000, 10000, &rect));
+    rect.x = (int16_t)(rect.x + rect.w / 2);
+    rect.y = (int16_t)(rect.y + rect.h / 2 + 40);
+    click(rect.x, rect.y);
+    EXPECT(held() < 0);
+    EXPECT(chest_lid(chest, 1, rect.x, rect.y));
+    EXPECT(dm2_v1_runtime_set_leader_hand_object(thing & 0x3fffu) == 0);
+    click(145, 86); /* its inside */
+    EXPECT(held() < 0);
+    EXPECT(chest[2] != 0xfe);
+    click(145, 86);
+    EXPECT(held() >= 0);
+    EXPECT(chest[2] == 0xfe && chest[3] == 0xff);
+    EXPECT(dm2_v1_runtime_set_leader_hand_object(0xffffu) == 0);
+    EXPECT(chest_lid(chest, 0, rect.x, rect.y));
+}
+
 /* A game saved on any level has to load again on that level. The party is put
  * there; it has not walked. */
 static void save_and_load_every_level(M11_GameLaunchSpec spec,
@@ -666,8 +819,11 @@ int main(void)
     play();
     if (!failed) cross_gate();
     if (!failed) cell_lever();
+    if (!failed) fountain_gives_back();
+    if (!failed) statue_refuses();
     if (!failed) throw_on_own_teleporter();
     if (!failed) save_and_load_every_level(spec, archive);
+    if (!failed) chest_on_table();
     M11_GameView_Shutdown(&view);
     if (!failed)
         printf("PASS: from New Game to a torch bought and sold in the village, "
