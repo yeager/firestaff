@@ -872,6 +872,11 @@ Eight models (sack, quiver, scarab, tankard, bat, jicama, scythe and brown
 mushroom) were ordered for it. The debug map and the meteor metal keep their
 icons.
 
+Eight objects exist only in Theron's Quest and are named `theron-ICON.png`,
+from [render_theron_item_pictures.py](../../tools/render_theron_item_pictures.py).
+Taza's armor and Shield Defiant are modelled in that script, the rest reuses
+DM1's models.
+
 ## Pictures on the page
 
 The eye, the mouth, a champion's empty places with and without bandages, the
