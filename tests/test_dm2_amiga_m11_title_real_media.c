@@ -114,8 +114,15 @@ int main(void)
                 (DM2_V1_BootProfile *)view.dm2BootProfile,
                 (uint16_t)(0x00ddu + slot), &moneybox_rect) &&
                        moneybox_rect.valid && moneybox_rect.rect.w > 0 &&
-                       moneybox_rect.rect.h > 0 && moneybox_rect.rect.y == 220,
-                   "Amiga moneybox RAW4 hitboxes retain their native y=220 placement");
+                       moneybox_rect.rect.w == 27 &&
+                       moneybox_rect.rect.h == 32 &&
+                       moneybox_rect.rect.x == 231 + 30 * (slot % 3) &&
+                       moneybox_rect.rect.y == 57 + 35 * (slot / 3),
+                   /* The RAW4 rows are (0, 220, dx, dy): 220 is the link
+                    * to the 27x32 marker, not a y position. Resolved as in
+                    * SKULLWIN c_xrect.cpp DM2_QUERY_BLIT_RECT (commit
+                    * bf9f5438dc) the six boxes form a 3x2 grid. */
+                   "Amiga moneybox RAW4 hitboxes resolve to the original 3x2 grid");
         }
     }
     expect(view.dm2FmtownsTitleBound && view.dm2FmtownsSwooshActive &&

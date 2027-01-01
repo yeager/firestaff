@@ -58,6 +58,7 @@ static size_t build_skproject_chain_fixture(uint8_t *buf, size_t cap) {
     if (cap < raw_map_base + 4u) return 0;
     memset(buf, 0, cap);
 
+    put16le(buf + 2, 4);  /* File_header: size of the map data (required) */
     buf[4] = 1;          /* skproject File_header.nMaps */
     put16le(buf + 10, 1); /* File_header.cwListSize */
     put16le(buf + 12, 1); /* nRecords[dbDoor] */

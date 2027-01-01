@@ -268,6 +268,9 @@ static int check_dos_formation_auras(
             party.champions[0].state_source_bound = 1;
             party.champions[0].current_hp_source_bound = 1;
             party.champions[0].current_hp = 100;
+            /* The chrome pass needs the damage state bound (bc60075ef8);
+             * with no 0x800 hero flag nothing is drawn for it. */
+            party.champions[0].damage_source_bound = 1;
             party.champions[0].stat_scale_source_bound = 1;
             party.champions[0].stat_bar_color_source_bound = 1;
             party.champions[0].dos_party_position_source_bound = 1;

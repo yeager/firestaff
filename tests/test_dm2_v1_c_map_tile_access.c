@@ -48,6 +48,9 @@ static size_t build_fixture(uint8_t *buf, size_t cap)
 
     if (cap < raw_map_base + 6u) return 0;
     memset(buf, 0, cap);
+    /* File_header word 1 is the size of the map data; the loader requires it
+     * to cover every map (dm2_v1_try_load_skproject_layout). */
+    put16le(buf + 2, 6);
     buf[4] = 1;
     put16le(buf + 10, 3);
     put16le(buf + 12, 3);
@@ -86,6 +89,9 @@ static size_t build_3d93b_fixture(uint8_t *buf, size_t cap)
 
     if (cap < raw_map_base + 6u) return 0;
     memset(buf, 0, cap);
+    /* File_header word 1 is the size of the map data; the loader requires it
+     * to cover every map (dm2_v1_try_load_skproject_layout). */
+    put16le(buf + 2, 6);
     buf[4] = 1;
     put16le(buf + 10, 4);
     put16le(buf + 16, 3);

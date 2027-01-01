@@ -12,11 +12,13 @@ scratch_root=${FIRESTAFF_TEST_SCRATCH:-"$PWD/.codex-scratch"}
 mkdir -p "$scratch_root"
 capture=$(mktemp -d "$scratch_root/dm2-wall-object.XXXXXX")
 trap 'find "$capture" -depth -delete' EXIT HUP INT TERM
+# The player's own settings decide the window otherwise.
+export FIRESTAFF_CONFIG_PATH="$capture/startup-menu.toml"
 mkdir "$capture/start" "$capture/forward" "$capture/far_machine" "$capture/machine"
 
 start_output=$(FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$capture/start" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
-    --presentation-mode v1 --width 320 --height 200 \
+    --presentation-mode v1 --windowed --width 320 --height 200 \
     --game dm2 --platform pc --data-dir "$archive" \
     --boot-probe --boot-probe-frames 100 \
     --script 'key:enter,key:enter,key:enter' \
@@ -32,7 +34,7 @@ esac
 # at passes 15, 18 and 19. Capture the actual presented RGB page.
 output=$(FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$capture/forward" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
-    --presentation-mode v1 --width 320 --height 200 \
+    --presentation-mode v1 --windowed --width 320 --height 200 \
     --game dm2 --platform pc --data-dir "$archive" \
     --boot-probe --boot-probe-frames 100 \
     --script 'key:enter,key:enter,key:enter,up' \
@@ -48,7 +50,7 @@ esac
 # shows the original DOS machine at a distance; the next step reaches cell 8.
 far_output=$(FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$capture/far_machine" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
-    --presentation-mode v1 --width 320 --height 200 \
+    --presentation-mode v1 --windowed --width 320 --height 200 \
     --game dm2 --platform pc --data-dir "$archive" \
     --boot-probe --boot-probe-frames 100 \
     --script 'key:enter,key:enter,key:enter,up,up,up' \
@@ -60,7 +62,7 @@ case "$far_output" in
 esac
 machine_output=$(FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$capture/machine" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
-    --presentation-mode v1 --width 320 --height 200 \
+    --presentation-mode v1 --windowed --width 320 --height 200 \
     --game dm2 --platform pc --data-dir "$archive" \
     --boot-probe --boot-probe-frames 100 \
     --script 'key:enter,key:enter,key:enter,up,up,up,up' \
@@ -123,12 +125,13 @@ def crop_digest(directory, box):
 # This crop contains the near-left wall that the distant blue object covered
 # before the source-pass wall replay. Type-0 wall tiles no longer contribute
 # their DB5..DB10 records to the floor static-object pass. It is an
-# authentic-media Firestaff regression, not original-executable pixel parity.
+# authentic-media Firestaff regression. The start view was compared with a
+# frame of the original DOS game on 2027-01-01: no pixel differs.
 expected = {
     'start': ((40, 50, 100, 115),
-              '2062fa5ba5c1483516c88f4780a2ddda8a992a86af11babc655421523a7b303a'),
+              '5bc4d6063dff1ebf298b56ced3a5923b2b7a6dbf9fbd78090de0b050e6e4f965'),
     'forward': ((40, 70, 100, 130),
-                'a72ddc603faecee5efc547ee685cd88c1d7232c1a5be03da8cc47a9ae026e09d'),
+                '859e2dafc966539baad75b16ef7b2394b42802d67a8b29237fa7eae532119241'),
 }
 for pose, (box, digest) in expected.items():
     actual = crop_digest(pose, box)
@@ -138,8 +141,8 @@ for pose, (box, digest) in expected.items():
 # overdraw outside the small near-left crops, and future wall/object changes
 # can affect the center or right side without changing those crops.
 viewport = {
-    'start': '03c994990364f1b4401bb5da76c43d06d76c341e055d1236e6e86c26c5fdc587',
-    'forward': '2f5f8f38127a2a6d0f57632f7bec0d687c3c4b364c00450e2ae6d2c10a3fd72b',
+    'start': '2fee5884e6737476694aed3a49a11cf21245ea97c4a66f7797f8080b04ff706a',
+    'forward': 'baf1b25c57d42b076f904ba42812e7d1655032c6360a571d89b8cdff04a9e1ff',
 }
 for pose, digest in viewport.items():
     actual = crop_digest(pose, (0, 40, 224, 176))

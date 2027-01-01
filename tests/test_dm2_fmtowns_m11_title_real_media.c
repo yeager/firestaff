@@ -17,6 +17,13 @@ unsigned short G2157_;
 unsigned char* G2159_puc_Bitmap_Source;
 unsigned char* G2160_puc_Bitmap_Destination;
 
+/* M11_Render_SetIndexedPaletteRgb4 keeps a six-bit copy of the same
+ * brightness: 15 becomes 63, not 60. */
+static uint8_t rgb4_as_rgb6(uint8_t value)
+{
+    return (uint8_t)((value * 63u + 7u) / 15u);
+}
+
 static int failures;
 
 static void expect(int condition, const char* message)
@@ -73,9 +80,9 @@ static void expect_presented_stream_palette(const uint8_t* bytes,
         return;
     }
     for (color = 0; color < 16; ++color) {
-        if (presented[color][0] != (uint8_t)(expected.rgb4[color][0] << 2u) ||
-            presented[color][1] != (uint8_t)(expected.rgb4[color][1] << 2u) ||
-            presented[color][2] != (uint8_t)(expected.rgb4[color][2] << 2u)) {
+        if (presented[color][0] != rgb4_as_rgb6(expected.rgb4[color][0]) ||
+            presented[color][1] != rgb4_as_rgb6(expected.rgb4[color][1]) ||
+            presented[color][2] != rgb4_as_rgb6(expected.rgb4[color][2])) {
             expect(0, message);
             return;
         }
@@ -436,11 +443,11 @@ int main(void)
                    "HME-242 END presents a source palette at frame 100");
             for (color = 0; expected_palette.valid && color < 16; ++color) {
                 expect(presented_palette[color][0] ==
-                           (uint8_t)(expected_palette.rgb4[color][0] << 2u) &&
+                           rgb4_as_rgb6(expected_palette.rgb4[color][0]) &&
                            presented_palette[color][1] ==
-                           (uint8_t)(expected_palette.rgb4[color][1] << 2u) &&
+                           rgb4_as_rgb6(expected_palette.rgb4[color][1]) &&
                            presented_palette[color][2] ==
-                           (uint8_t)(expected_palette.rgb4[color][2] << 2u),
+                           rgb4_as_rgb6(expected_palette.rgb4[color][2]),
                        "HME-242 END frame palette remains the native PL record");
             }
         }

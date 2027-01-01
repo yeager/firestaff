@@ -90,6 +90,20 @@ int main(void)
             REQUIRE(dm2_v1_runtime_test_fill_enchant_timer_queue());
             REQUIRE(dm2_v1_runtime_test_set_hero_mp(0, 4));
             REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+            /* The first cast spent a charge of the item, and the command
+             * list drops entries whose charge is gone (IS_ITEM_HAND_ACTIVABLE),
+             * so look for an item that still offers HERO_ACT before taking
+             * its menu slot again. */
+            menu = -1;
+            for (int type = 5; type <= 10 && menu < 0; ++type)
+                for (int index = 0; index < 1024 && menu < 0; ++index) {
+                    uint16_t item = (uint16_t)((type << 10) | index);
+                    if (!dm2_v1_record_pool_address(pools, item) ||
+                        !dm2_v1_dungeon_get_thing_record(dungeon, item, NULL, NULL, NULL)) continue;
+                    REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, 0, item) == 0);
+                    menu = dm2_v1_runtime_test_hand_menu_slot(0, 0, action);
+                }
+            REQUIRE(menu >= 0);
             hand_before = dm2_v1_runtime_test_hand_dispatch_fingerprint();
             queue_before = dm2_v1_runtime_test_timer_queue_fingerprint();
             REQUIRE(!dm2_v1_runtime_proceed_hand_command(menu, &receipt));

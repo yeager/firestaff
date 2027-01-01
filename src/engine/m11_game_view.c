@@ -3338,6 +3338,8 @@ static int m11_dm2_user_save_root(const M11_GameViewState *state,
     case DM2_PLATFORM_MAC_EN: folder = "saves/dm2/mac-en"; break;
     case DM2_PLATFORM_MAC_FR: folder = "saves/dm2/mac-fr"; break;
     case DM2_PLATFORM_AMIGA_EN: folder = "saves/dm2/amiga-en"; break;
+    /* Its dungeon differs from the PC one, so the games must not mix. */
+    case DM2_PLATFORM_FMTOWNS_JA: folder = "saves/dm2/fmtowns-ja"; break;
     default: break;
     }
     if (override && override[0]) {
@@ -60889,8 +60891,7 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
             (const DM2_V1_BootProfile *)state->dm2BootProfile;
         /* SKProject SKWINSPX/src/v5/sksvgame.cpp::DM2_GAME_LOAD (1429-1465)
          * opens numbered SKSAVE<n>.DAT files.  Games saved in Firestaff are in
-         * PC order in every edition with this interface.  FM Towns saves are
-         * still unproven, so that edition does not get a list. */
+         * PC order in every edition with this interface. */
         if (!m11_dm2_profile_uses_pc_sksave(profile)) {
             return M11_GAME_INPUT_IGNORED;
         }

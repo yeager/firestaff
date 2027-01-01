@@ -1041,7 +1041,10 @@ int main(void)
     check(dm2_v1_boot_startup_menu_hud_gdat_receipt(
               (DM2_V1_BootProfile *)view.dm2BootProfile, &startup_hud) &&
               startup_hud.hud_static_plan_ready &&
-              startup_hud.hud_static_command_count == 4,
+              /* FM Towns takes the PC HUD route since dd17b1748a
+               * (dm2_v1_boot_gdat_hud_source_native_platform): six movement
+               * arrows on RAW4 rects 40..45. */
+              startup_hud.hud_static_command_count == 6,
           "FM Towns binds the native INTERFACE_GENERAL HUD chrome plan");
     {
         const DM2_V1_BootProfile *profile =
@@ -1136,8 +1139,13 @@ int main(void)
               &view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
               M11_GAME_INPUT_REDRAW,
           "FM Towns NEW GAME dispatches through the source pointer route");
-    check(view.dm2State.startup_menu_active && !view.dm2State.level_loaded,
-          "FM Towns NEW GAME enters source GAME_LOAD preselection");
+    /* New Game enters the dungeon at once: GAME_LOAD takes the first champion
+     * itself (STARTEND, SkWinCore.cpp:26367-26492), so no separate mirror
+     * click is needed any more (all editions since dd17b1748a). */
+    check(!view.dm2State.startup_menu_active && view.dm2State.level_loaded,
+          "FM Towns NEW GAME closes the menu only after GAME_LOAD commit");
+    check(view.world.party.championCount == 1,
+          "FM Towns New Game starts with GAME_LOAD's one champion");
     {
         const DM2_V1_BootProfile *boot =
             (const DM2_V1_BootProfile *)view.dm2BootProfile;
@@ -1152,12 +1160,6 @@ int main(void)
                   preselection_cell_matches(owner, DM2_SQ_D3R, 4, 1),
               "FM Towns GAME_LOAD projects deep side cells from SKProject cell 4/5");
     }
-    check(M11_GameView_HandlePointerButton(
-              &view, 100, 60, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
-              M11_GAME_INPUT_REDRAW,
-          "FM Towns source mirror pointer confirms the prepared champion");
-    check(!view.dm2State.startup_menu_active && view.dm2State.level_loaded,
-          "FM Towns NEW GAME closes the menu only after GAME_LOAD commit");
     memset(&runtime_receipt, 0, sizeof(runtime_receipt));
     check(view.dm2BootProfile &&
               ((DM2_V1_BootProfile *)view.dm2BootProfile)
@@ -1179,6 +1181,7 @@ int main(void)
         DM2_V1_RuntimeGraphicsSetSceneReceipt scene;
         DM2_V1_ViewportM11FrameReceipt frame_receipt;
         DM2_V1_InterfacePalette expected_palette;
+        DM2_V1_InterfacePalette interface_palette;
         uint8_t presented_palette[256][3];
         const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(
             (const DM2_V1_BootProfile *)view.dm2BootProfile);
@@ -1238,6 +1241,14 @@ int main(void)
                       scene.map_graphics_style, DM2_GDAT_GFXSET_FLOOR,
                       frame_receipt.c_light_level, &expected_palette) &&
                   expected_palette.hash != 0u &&
+                  /* Colours 16-31 carry the interface palette beside the
+                   * scene's 16 (m11_game_view.c, "The interface keeps its
+                   * own 16 colours beside the scene's", dd17b1748a). */
+                  dm2_v1_boot_interface_palette(
+                      (DM2_V1_BootProfile *)view.dm2BootProfile,
+                      &interface_palette) &&
+                  (memcpy(expected_palette.rgb6[16], interface_palette.rgb6[0],
+                          16u * sizeof(expected_palette.rgb6[0])), 1) &&
                   M11_Render_CopyIndexedPaletteRgb6(presented_palette) == 1 &&
                   memcmp(presented_palette, expected_palette.rgb6,
                          sizeof(expected_palette.rgb6)) == 0,
@@ -1358,10 +1369,17 @@ int main(void)
               "FM Towns computes complete source c_light on dynamic map 3 (8,4), outside the previous start-coordinate gate");
     }
     check(M11_GameView_HandleInput(&view, M12_MENU_INPUT_TURN_RIGHT) ==
-              M11_GAME_INPUT_REDRAW &&
-              M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) ==
-              M11_GAME_INPUT_REDRAW &&
-              dm2_v1_runtime_get_party_x() == 2 &&
+              M11_GAME_INPUT_REDRAW,
+          "FM Towns active session turns right");
+    /* A command after a turn waits for the move timer to run out. */
+    for (step = 0; step < 4; ++step)
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    check(M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) ==
+              M11_GAME_INPUT_REDRAW,
+          "FM Towns active session accepts the step forward");
+    for (step = 0; step < 4; ++step)
+        (void)M11_GameView_AdvanceIdleTick(&view);
+    check(dm2_v1_runtime_get_party_x() == 2 &&
               dm2_v1_runtime_get_party_y() == 8 &&
               dm2_v1_runtime_get_party_dir() == 1,
           "FM Towns active session turns and moves to the next source tile");
@@ -3229,9 +3247,7 @@ int main(void)
             check(M11_GameView_HandlePointerButton(
                       &view, new_game_x, new_game_y,
                       DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
-                  M11_GameView_HandlePointerButton(
-                      &view, 100, 60, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
-                      M11_GAME_INPUT_REDRAW && view.dm2State.level_loaded,
+                  view.dm2State.level_loaded,
                   "FM Towns fresh source GAME_LOAD commits a party for light rollback testing");
         }
         DM2_V1_BootProfile *fresh_profile =

@@ -83,6 +83,7 @@
 - Auras of strength, wisdom, dexterity and vitality in Dungeon Master II last until they run out instead of working once, and a champion who faces another way than the party strikes that way.
 - Combat in Dungeon Master II follows the original's rules for luck, armor, wounds, poison, thrown items, arrows and spells. Creatures cry out when hurt, and sounds are heard from as far away as in the original.
 - Loading a saved game in Dungeon Master II while a sound is heard no longer crashes the game.
+- A shop that restocks its glass case no longer risks crashing Dungeon Master II, and games saved in the FM Towns version have a folder of their own.
 - DM1 on Atari ST and Amiga shows the champions' status boxes, bars, party icons and damage pictures again, fireballs and thrown items fly in a new game, and the original's own screens appear when the party dies. An original Amiga save brings its portraits.
 - In DM1 the spell area no longer goes black after a spell cast while an attack menu is open.
 - The petrified miner, the gargoyle, the tomb knight, the skull, the horned masks, the strange plants, the toadstools, the oaks, the entwined trees and the stone gates of Dungeon Master II are sculpted figures in DM2 Modern. The merchants, the Tree Gorgon, the cave crawler, the barbarian and the axe warrior have new bodies that look more like the original.

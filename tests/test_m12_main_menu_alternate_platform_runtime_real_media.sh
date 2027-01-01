@@ -270,9 +270,13 @@ fi
 if [[ "$route" == dm2-pc || "$route" == dm2-pc-jewelcase ]]; then
     expected_dm2_platform=pc-en
     [[ "$route" != dm2-pc-jewelcase ]] || expected_dm2_platform=pc-jewel
-    if ! grep -Eq '^firestaff: dm2-render-debug .*item-traces:[1-9][0-9]*([[:space:]]|$)' "$log" ||
-       ! grep -Eq "^firestaff: dm2-render-item game=dm2 platform=$expected_dm2_platform .* gdat=[0-9a-f]+ .* rect=-?[0-9]+,-?[0-9]+,[1-9][0-9]*,[1-9][0-9]*$" "$log"; then
-        printf 'FAIL: authentic DM2 %s startup did not produce a populated source item render trace\n' "$expected_dm2_platform" >&2
+    # No item can be seen from the start square; the view was compared with the
+    # original DOS game and no pixel differs. Every item the last frame counts
+    # must still have its own complete line.
+    dm2_items=$(sed -n 's/^firestaff: dm2-render-debug .*item-traces:\([0-9][0-9]*\).*/\1/p' "$log" | tail -n 1)
+    dm2_item_lines=$(grep -Ec "^firestaff: dm2-render-item game=dm2 platform=$expected_dm2_platform .* gdat=[0-9a-f]+ .* rect=-?[0-9]+,-?[0-9]+,[1-9][0-9]*,[1-9][0-9]*$" "$log" || true)
+    if [[ -z "$dm2_items" || "$dm2_item_lines" -lt "$dm2_items" ]]; then
+        printf 'FAIL: authentic DM2 %s startup did not produce a complete source item render trace\n' "$expected_dm2_platform" >&2
         print_diagnostics "$log"
         exit 1
     fi

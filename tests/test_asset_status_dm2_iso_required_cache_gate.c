@@ -2,6 +2,7 @@
 #include "asset_status_m12.h"
 #include "fs_portable_compat.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -104,8 +105,8 @@ static int path_has_virtual_entry(const char* path,
 
 static int same_path(const char* a, const char* b) {
 #ifndef _WIN32
-    char ra[M12_ASSET_DATA_DIR_CAPACITY];
-    char rb[M12_ASSET_DATA_DIR_CAPACITY];
+    char ra[PATH_MAX]; /* what realpath() needs */
+    char rb[PATH_MAX];
     if (a && b && realpath(a, ra) && realpath(b, rb))
         return strcmp(ra, rb) == 0;
 #endif

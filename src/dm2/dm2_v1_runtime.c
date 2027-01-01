@@ -20757,6 +20757,12 @@ static int dm2_runtime_shop_glass_transition(
      * whether or not the ornament has a goods table. */
     dm2_runtime_shop_materialize_flagged_stock(
         rt, dungeon, loader, level, x, y, wall_gfx_index, current_item);
+    /* Restocking may replace the record pools. */
+    wall = dm2_v1_record_pool_address_mut(
+        &rt->record_pools, (int16_t)pair->wall_object);
+    floor = dm2_v1_record_pool_address_mut(
+        &rt->record_pools, (int16_t)pair->floor_object);
+    if (!wall || !floor) return 0;
     {
         int item_present = dm2_runtime_shop_tile_has_item(
             rt, dungeon, level, x, y, current_item);

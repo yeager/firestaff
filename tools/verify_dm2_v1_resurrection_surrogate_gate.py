@@ -1,14 +1,25 @@
 #!/usr/bin/env python3
-"""Keep hero-owned runtime timers fail-closed until c_hero is imported.
+"""Keep hero-owned runtime timers on the source c_hero.
 
 SKProject/SKULLWIN/c_tim_proc.cpp::DM2_PROCESS_TIMER_0C and
 DM2_PROCESS_TIMER_RESURRECTION mutate the original 263-byte c_hero. The
-bounded Firestaff session record is not c_hero, so runtime may consume either
-timer but must not mutate that surrogate.
+runtime keeps it as rt->source_party. The bounded Firestaff session record is
+not c_hero: the handlers may only mirror the source hero into it, never read
+it or change it directly.
 """
 
 from pathlib import Path
+import re
 import sys
+
+# The only ways the handlers may name the session record or an inventory.
+ALLOWED_STATEMENTS = (
+    r"if \(rt->session_snapshot_valid\)\s+"
+    r"dm2_runtime_copy_source_hero_to_snapshot\(\s*"
+    r"&rt->session_snapshot, hero_index, hero\);",
+    # c_hero.cpp DM2_BRING_CHAMPION_TO_LIFE empties the revived hero's items.
+    r"rt->champion_inventory_objects\[hero_index\]\[i\] = 0u;",
+)
 
 
 def function_body(source: str, marker: str) -> str:
@@ -41,6 +52,12 @@ def assert_surrogate_free(source: str, marker: str, timer_name: str) -> None:
         "cur_hp",
         "max_hp",
     )
+    if "rt->source_party.hero[hero_index]" not in body:
+        raise ValueError(f"{timer_name} handler no longer acts on the source c_hero")
+    if "!rt->source_party_valid" not in body:
+        raise ValueError(f"{timer_name} handler no longer requires a source party")
+    for statement in ALLOWED_STATEMENTS:
+        body = re.sub(statement, "", body)
     present = [token for token in forbidden if token in body]
     if present:
         raise ValueError(
@@ -68,7 +85,7 @@ def main() -> int:
         print("FAIL: runtime no longer routes source hero timers through ordered handlers")
         return 1
 
-    print("PASS: types 0x0C/0x0D remain ordered and fail-closed for non-source c_hero state")
+    print("PASS: types 0x0C/0x0D remain ordered and act on the source c_hero only")
     return 0
 
 

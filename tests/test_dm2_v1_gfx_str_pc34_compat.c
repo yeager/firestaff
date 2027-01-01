@@ -621,7 +621,9 @@ static void test_query_gdat_text_loaded_swedish_domain(void)
 
     snprintf(catalog, sizeof(catalog), "%s/po/dm2.sv.po",
              FIRESTAFF_SOURCE_DIR);
-    assert(fs_po_load(catalog) == 309);
+    /* 310 translated entries: dfc6d4f246 added "NEXT" for the resume slot
+     * picker. */
+    assert(fs_po_load(catalog) == 310);
     dm2_v1_gfx_str_init(&state);
     memset(&cb, 0, sizeof(cb));
     cb.query_gdat_text_override = mock_query_gdat_text_override;

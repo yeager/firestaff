@@ -81,6 +81,21 @@ as in the original (`c_events.cpp:734-945`).
   (`c_gui_vp.cpp:2963-2975`).
 - Loading a game while a sound was heard could crash: the voices' samples were
   freed while the audio thread still read them (found with AddressSanitizer).
+- A shop's glass case could write to freed memory when it restocked goods: the
+  record pools were replaced while two pointers into them were kept
+  (`dm2_runtime_shop_glass_transition`).
+- FM Towns games are saved in `saves/dm2/fmtowns-ja`. They went to the folder of
+  the English PC edition, whose dungeon is another one.
+- Random play with AddressSanitizer and UndefinedBehaviorSanitizer on PC DOS,
+  Macintosh, Amiga and FM Towns: clicks, steps, jumps to squares with things on
+  every map, saving and loading. About 100,000 steps; the faults above are what
+  it found. An audit after every tenth step found no item linked twice, no item
+  lost and no freed item left on a square.
+- All 674 DM2 tests were run, also those that need original media and are skipped
+  by CI. 25 tests with outdated expectations were corrected (doubled rectangles,
+  the start menu, window size from the player's own settings, keys pressed before
+  the launcher's scan was done). What still fails needs the Macintosh retail
+  disc, other media that is not at hand, or is listed in TODO-dm2.md.
 
 ## Shops, food and the choice after a defeat (2027-01)
 

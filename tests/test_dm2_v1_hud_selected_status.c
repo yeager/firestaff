@@ -67,12 +67,15 @@ static int test_towns_status_strips(void)
     viewport.gdat_interface_palette_hash = 1u;
     for (int i = 0; i < 16; ++i) viewport.gdat_interface_palette16[i] = (uint8_t)i;
     if (!dm2_v1_render_fmtowns_status_bars(&viewport) ||
-        framebuffer[14 * DM2_VP_WIDTH + 10] != 0x7eu) return 0;
+        framebuffer[28 * DM2_VP_WIDTH + 20] != 0x7eu) return 0;
     viewport.hud_party.champions[0].towns_current_hp = 1;
+    /* The layout rectangles are screen coordinates and are no longer halved
+     * (commit bf9f5438dc): the stamina bar (20,28,20,4) at 50% covers x 20-29,
+     * y 28-31, with its black shadow one pixel down and right. */
     return dm2_v1_render_fmtowns_status_bars(&viewport) &&
-        framebuffer[14 * DM2_VP_WIDTH + 10] == 7u &&
-        framebuffer[16 * DM2_VP_WIDTH + 15] == 0u &&
-        framebuffer[14 * DM2_VP_WIDTH + 19] == 0x7eu;
+        framebuffer[28 * DM2_VP_WIDTH + 20] == 7u &&
+        framebuffer[32 * DM2_VP_WIDTH + 30] == 0u &&
+        framebuffer[28 * DM2_VP_WIDTH + 38] == 0x7eu;
 }
 
 static int test_towns_live_event_hero(void)

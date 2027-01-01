@@ -82,6 +82,11 @@ differences are item 11. Most important first:
    doors, traps, food, light and sleep. Creatures that get their slot from a
    hit or by moving onto the party's level still start without the first
    animation step of DM2_CREATURE_SOMETHING.
+16. `dm2_fmtowns_m11_gameplay_real_media` and `dm2_fmtowns_real_media_corpus`
+    fail 61 checks. They expect the separate FM Towns panel that the game no
+    longer uses; it draws the same panel as on PC. Port the checks to that
+    panel, and look at why the test's own casts of Invisibility and Fireball
+    are refused.
 
 ## DOS HMP playback
 

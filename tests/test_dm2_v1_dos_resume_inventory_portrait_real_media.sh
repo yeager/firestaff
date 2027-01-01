@@ -12,8 +12,12 @@ trap 'find "$capture" -depth -delete' EXIT HUP INT TERM
 
 # SKSAVE1 is the retail TREV 1 slot. M12 Quick Resume reaches the ordinary
 # DOS M11 dungeon frame, with source V1E0976=0 (no open inventory).
+# The size is given explicitly: without it the capture has the window size
+# from the user's launcher settings.
+export FIRESTAFF_CONFIG_PATH="$capture/startup-menu.toml"
 FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$capture" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
+    --presentation-mode v1 --windowed --width 320 --height 200 \
     --menu --game dm2 --platform pc --data-dir "$archive" \
     --save "$archive::data/sksave1.dat" --script enter \
     --duration 3000 >/dev/null 2>&1
@@ -46,16 +50,24 @@ def rgb(x, y):
 # The old unconditional CHAMPIONS/255 fallback left 1,092 bright-green
 # pixels here on the same retail save. The regular DOS status bars still
 # appear elsewhere; this region covers only the other three hero slots.
+# The champions' hands now show what they carry, as in the original. The
+# fourth champion's sword has a green pommel: eight pixels inside that hand's
+# icon box, the only green allowed here.
 green = 0
+pommel = 0
 visible = 0
 for y in range(0, 40):
     for x in range(80, 320):
         r, g, b = rgb(x, y)
-        green += g > 100 and g > r * 1.35 and g > b * 1.2
+        if g > 100 and g > r * 1.35 and g > b * 1.2:
+            if 269 <= x <= 271 and 27 <= y <= 30:
+                pommel += 1
+            else:
+                green += 1
         visible += max(r, g, b) > 30
-if green or visible < 3000:
+if green or pommel != 8 or visible < 3000:
     raise SystemExit(
-        f"FAIL: DOS normal HUD contains {green} generic-green pixels "
-        f"or only {visible} visible pixels")
+        f"FAIL: DOS normal HUD contains {green} generic-green pixels, "
+        f"{pommel} pommel pixels and {visible} visible pixels")
 print("PASS: original DOS SKSAVE1 normal HUD has no generic portraits")
 PY

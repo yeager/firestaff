@@ -48,8 +48,10 @@ run_route() {
         args+=(--boot-probe --boot-probe-frames "$frames" --script "$inputs" --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 --duration 0)
     else
         export FIRESTAFF_EXIT_AFTER_LAUNCH=1
-        menu_inputs=key:enter,key:enter,key:enter
-        if [[ "$route" = unscoped-menu ]]; then menu_inputs=key:down,key:down,$menu_inputs; fi
+        # A key pressed before the scan is done finds no game to start.
+        menu_inputs=key:enter,wait20,key:enter,wait20,key:enter
+        if [[ "$route" = unscoped-menu ]]; then menu_inputs=key:down,wait20,key:down,wait20,$menu_inputs; fi
+        menu_inputs=wait-scan-complete,wait20,$menu_inputs
         args+=(--menu --script "$menu_inputs" --duration 10000)
     fi
     if ! HOME="$home" XDG_CONFIG_HOME="$home" APPDATA="$home" \

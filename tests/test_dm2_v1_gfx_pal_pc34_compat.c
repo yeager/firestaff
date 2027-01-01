@@ -177,8 +177,12 @@ static void test_select_palette_set(void) {
     assert(r0.applied == true);
     assert(r0.mode == 0);
     assert(immediate == false);
-    /* After fade to black, colors should be ~0 */
-    assert(mock_colors[0][0] < 0.01f);
+    /* The source fade counts k from 1000 down to 1 and never writes k = 0
+     * (SKULLWIN/c_gfx_pal.cpp:156-166), so the last step leaves 1/1000 of
+     * each colour. */
+    assert(mock_colors[0][0] > 0.0999f && mock_colors[0][0] < 0.1001f);
+    assert(mock_colors[0][1] > 0.1999f && mock_colors[0][1] < 0.2001f);
+    assert(mock_colors[0][2] > 0.0499f && mock_colors[0][2] < 0.0501f);
 
     /* Mode 1: restore */
     reset_mocks();

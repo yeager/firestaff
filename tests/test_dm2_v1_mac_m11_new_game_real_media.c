@@ -1029,10 +1029,12 @@ int main(void)
             DM2_V1_BootExpandedRectReceipt moneybox_rect;
             if (!dm2_v1_boot_query_expanded_rect_receipt(
                     profile, (uint16_t)(0x00ddu + slot), &moneybox_rect) ||
-                !moneybox_rect.valid || moneybox_rect.rect.w <= 0 ||
-                moneybox_rect.rect.h <= 0 || moneybox_rect.rect.y != 220) {
+                !moneybox_rect.valid || moneybox_rect.rect.w != 27 ||
+                moneybox_rect.rect.h != 32 ||
+                moneybox_rect.rect.x != 231 + 30 * (slot % 3) ||
+                moneybox_rect.rect.y != 57 + 35 * (slot / 3)) {
                 fprintf(stderr,
-                        "FAIL: Mac moneybox RAW4 rect 0x%04x did not retain its native y=220 placement (valid=%d xywh=%d,%d,%d,%d)\n",
+                        "FAIL: Mac moneybox RAW4 rect 0x%04x does not resolve to the original 3x2 grid (valid=%d xywh=%d,%d,%d,%d)\n",
                         0x00ddu + slot, moneybox_rect.valid,
                         moneybox_rect.rect.x, moneybox_rect.rect.y,
                         moneybox_rect.rect.w, moneybox_rect.rect.h);

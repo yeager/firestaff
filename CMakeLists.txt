@@ -23618,6 +23618,9 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         LABELS "dm2;fmtowns;title;real-media;native;m11;in-memory;skip-safe"
         ENVIRONMENT "FIRESTAFF_DM2_FMTOWNS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip;FIRESTAFF_DM2_ENGLISH_COMPANION=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_ENGLISH_COMPANION_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip")
+    # A saved game in the user's own folder would join the resume list.
+    set_property(TEST dm2_fmtowns_m11_title_real_media APPEND PROPERTY ENVIRONMENT
+        "FIRESTAFF_DM2_USER_SAVE_ROOT=${CMAKE_CURRENT_BINARY_DIR}/test-scratch/dm2-no-user-saves")
 
     add_test(
         NAME dm2_fmtowns_real_media_corpus
@@ -23632,6 +23635,9 @@ if(BUILD_TESTING)
         ENVIRONMENT
             "FIRESTAFF_DM2_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
     )
+    # A saved game in the user's own folder would join the resume list.
+    set_property(TEST dm2_fmtowns_real_media_corpus APPEND PROPERTY ENVIRONMENT
+        "FIRESTAFF_DM2_USER_SAVE_ROOT=${CMAKE_CURRENT_BINARY_DIR}/test-scratch/dm2-no-user-saves")
 
     # Opt-in: advances the selected original Amiga SWSH/TITL streams in M11
     # and proves their native menu handoff does not inherit the FM Towns
@@ -23920,6 +23926,9 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_DOS_FR_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip;FIRESTAFF_DM2_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip;FIRESTAFF_DM2_AMIGA_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_Amiga_EN.zip"
         LABELS "dm2;dos;fmtowns;amiga;new-game;resume;real-media;in-memory;native;skip-safe"
     )
+    # A saved game in the user's own folder would join the resume list.
+    set_property(TEST dm2_v1_dos_m11_new_game_real_media APPEND PROPERTY ENVIRONMENT
+        "FIRESTAFF_DM2_USER_SAVE_ROOT=${CMAKE_CURRENT_BINARY_DIR}/test-scratch/dm2-no-user-saves")
     add_test(NAME dm2_v2_live_door_dos_real_media
         COMMAND test_dm2_v1_dos_m11_new_game_real_media --v2-live-door-only)
     set_tests_properties(dm2_v2_live_door_dos_real_media PROPERTIES

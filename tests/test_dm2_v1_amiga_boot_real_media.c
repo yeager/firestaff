@@ -273,8 +273,8 @@ int main(void)
         expect(dm2_v1_boot_query_expanded_rect_receipt(
                    &profile, 47u, &squad_panel_rect) &&
                    squad_panel_rect.valid && squad_panel_rect.receipt_hash &&
-                   squad_panel_rect.rect.x == 506 &&
-                   squad_panel_rect.rect.y == 124 &&
+                   squad_panel_rect.rect.x == 253 &&
+                   squad_panel_rect.rect.y == 62 &&
                    squad_panel_rect.rect.w == 43 &&
                    squad_panel_rect.rect.h == 43,
                "Amiga squad-panel placement comes from authenticated RECT_47");
