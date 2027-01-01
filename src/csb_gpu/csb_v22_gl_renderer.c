@@ -4113,6 +4113,7 @@ static int draw_internal(
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         if (!actor->packet || !actor->rgba || !isfinite(actor->metallic) ||
             actor->metallic < 0 || actor->metallic > 1 || actor->metallic_bands > 31u ||
+            actor->metallic_bands == 16u ||
             (actor->chest_wood != 0 && actor->chest_wood != 1) ||
             (actor->sculpt_skin && (!actor->detail_rgba || !actor->texture_id ||
                 !(actor->sculpt_light >= 0.0f && actor->sculpt_light <= 1.0f))) ||
