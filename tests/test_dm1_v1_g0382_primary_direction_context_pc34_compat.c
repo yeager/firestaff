@@ -154,13 +154,16 @@ static int run_c37_attack_entry(int source_x, int source_y, int expected_primary
         CHECK(scheduled->kind != TIMELINE_EVENT_PROJECTILE_MOVE,
               "C37 direction regression has no projectile aftermath");
         if (scheduled->kind == TIMELINE_EVENT_CREATURE_REACTION &&
-            scheduled->aux2 == DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) {
+            (scheduled->aux2 == DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 ||
+             scheduled->aux2 == DM1_EVENT_UPDATE_ASPECT_CREATURE_0)) {
+            /* F0208 queues the picture change (C33) when that comes before
+             * the turn is finished; the strike then follows from it. */
             ++c38_count;
             CHECK(scheduled->fireAtTick == world.gameTick + 1u,
-                  "attack entry schedules C38 on the next timeline tick");
+                  "attack entry schedules C33 or C38 on the next timeline tick");
         }
     }
-    CHECK(c38_count == 1, "attack entry schedules one C38 reaction");
+    CHECK(c38_count == 1, "attack entry schedules one reaction");
     return 1;
 }
 

@@ -2,6 +2,16 @@
 
 #include <string.h>
 
+/* DUNVIEW.C F0107:3886-3891 counts every line up to the 0x81 end mark, an
+ * empty one too: "DANGER", a blank row and two more lines are four. */
+static int source_line_count(const DM1_V1_InscriptionHostMaterialReceiptPc34* material)
+{
+    int count = 1, i;
+    for (i = 0; i < material->glyphByteCount; ++i)
+        if (material->glyphBytes[i] == 0x80u) ++count;
+    return count;
+}
+
 int dm1_v1_wall_inscription_presentation_from_world_pc34(
     const struct DungeonThings_Compat* things,
     int preferredTextIndex,
@@ -26,7 +36,7 @@ int dm1_v1_wall_inscription_presentation_from_world_pc34(
     }
     receipt.valid = 1;
     receipt.textStringIndex = material.textStringIndex;
-    receipt.lineCount = material.lineCount;
+    receipt.lineCount = source_line_count(&material);
     receipt.textDataWordOffset = material.textDataWordOffset;
     receipt.textDataWordCount = material.textDataWordCount;
     receipt.textDataFNV1a = material.textDataFNV1a;
@@ -61,7 +71,7 @@ int dm1_v1_wall_inscription_presentation_from_selected_wall_pc34(
     }
     receipt.valid = 1;
     receipt.textStringIndex = material.textStringIndex;
-    receipt.lineCount = material.lineCount;
+    receipt.lineCount = source_line_count(&material);
     receipt.textDataWordOffset = material.textDataWordOffset;
     receipt.textDataWordCount = material.textDataWordCount;
     receipt.textDataFNV1a = material.textDataFNV1a;

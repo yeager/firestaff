@@ -33293,6 +33293,7 @@ static void m11_c72_record_status_redraw(M11_GameViewState* state,int hero,
         if(state)state->world.pc34NativeTimelineFault=1;
         return;
     }
+    state->dm1Pc34MovementBar[hero].pending = 0;
     state->dm1C72StatusRedraw.sequence++;state->dm1C72StatusRedraw.sourceTick=sourceTick;
     state->dm1C72StatusRedraw.championMask=(uint8_t)(1u<<hero);
     state->dm1C72StatusRedraw.championShieldDefense=(int16_t)championShield;
@@ -41326,6 +41327,13 @@ static int m11_dm1_f0328_spawn_thrown_thing(M11_GameViewState* state,
 
 /* Present one already-produced receipt batch. Unlike the public tick
  * wrapper below, this does not advance projectile/explosion frames. */
+/* F0293 draws every champion box, and with them the overdue stamina bars. */
+static void m11_pc34_draw_all_bars(M11_GameViewState* state)
+{
+    for (int i = 0; i < CHAMPION_MAX_PARTY; ++i)
+        state->dm1Pc34MovementBar[i].pending = 0;
+}
+
 static void m11_process_emissions_only(M11_GameViewState* state,
                                        const struct TickResult_Compat* result) {
     int i;
@@ -41339,6 +41347,13 @@ static void m11_process_emissions_only(M11_GameViewState* state,
     memset(amigaPending, 0, sizeof(amigaPending));
     amigaPending[0].soundIndex = -1;
     amigaPending[1].soundIndex = -1;
+    /* F0261 C77 and C78 and F0403 end in F0293 without an emission here. */
+    if (state->dm1Pc34ShieldsDrawn[0] != state->world.magic.spellShieldDefense ||
+        state->dm1Pc34ShieldsDrawn[1] != state->world.magic.fireShieldDefense) {
+        state->dm1Pc34ShieldsDrawn[0] = state->world.magic.spellShieldDefense;
+        state->dm1Pc34ShieldsDrawn[1] = state->world.magic.fireShieldDefense;
+        m11_pc34_draw_all_bars(state);
+    }
     for (i = 0; i < result->emissionCount; ++i) {
         const struct TickEmission_Compat* e = &result->emissions[i];
         if (e->kind == EMIT_SOUND_REQUEST_IMMEDIATE) {
@@ -41460,6 +41475,7 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                  * inventory STATUS_BOX and every champion ICON. Statistics
                  * are not source Attributes redraw bits. This is a concrete
                  * source request receipt, not cached original pixel proof. */
+                m11_pc34_draw_all_bars(state);
                 state->dm1C71Redraw.sequence++;
                 state->dm1C71Redraw.sourceTick=(uint32_t)e->payload[2];
                 state->dm1C71Redraw.oldCount=(uint8_t)old;state->dm1C71Redraw.newCount=(uint8_t)next;
@@ -41479,6 +41495,7 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                 int defense=(int)e->payload[0];
                 if(defense<-32768||defense>32767||state->world.party.championCount<0||
                    state->world.party.championCount>CHAMPION_MAX_PARTY) {state->world.pc34NativeTimelineFault=1;return;}
+                m11_pc34_draw_all_bars(state);
                 state->dm1C74StatusRedraw.sequence++;state->dm1C74StatusRedraw.sourceTick=(uint32_t)e->payload[1];
                 state->dm1C74StatusRedraw.partyShieldDefense=(int16_t)defense;state->dm1C74StatusRedraw.championMask=0;
                 for(int hero=0;hero<state->world.party.championCount;hero++)if(state->world.party.champions[hero].present)
@@ -69325,8 +69342,12 @@ static int m11_sample_viewport_cell_for_wall_face(
      * front ornament for center walls (what the player actually sees).
      * ────────────────────────────────────────────────────────────────── */
     /* I34E F0172:2565-2566,2660-2661 jumps past F0171 for
-     * closed fake walls. Explicit sensors are processed below. */
-    if (cell.elementType == DUNGEON_ELEMENT_WALL &&
+     * closed fake walls. Explicit sensors are processed below. The Atari ST
+     * and Amiga 2.x programs run F0171 there too, so a fake wall can carry a
+     * lever, manacles or a fountain. */
+    if ((cell.elementType == DUNGEON_ELEMENT_WALL ||
+         (cell.elementType == DUNGEON_ELEMENT_FAKEWALL &&
+          (square & 0x04) == 0 && m11_is_dm1_media009(state))) &&
         cell.wallOrnamentOrdinal < 0 &&
         state->world.dungeon &&
         state->world.party.mapIndex >= 0 &&
@@ -73746,14 +73767,15 @@ static int m11_draw_dm1_media009_door_frames(
             dm1_v1_g0168_table_pc34,dm1_v1_g0166_table_pc34};
         static const FrameGetter right[3] = {dm1_v1_g0171_table_pc34,
             dm1_v1_g0169_table_pc34,dm1_v1_g0167_table_pc34};
-        drawn += m11_dm1_media009_blit(state,86u+(unsigned)forward,base+(unsigned)forward,
-            left[forward-1](),0,framebuffer,fbW,fbH);
-        drawn += m11_dm1_media009_blit(state,86u+(unsigned)forward,base+(unsigned)forward,
-            right[forward-1](),1,framebuffer,fbW,fbH);
+        /* F0121 and F0124 draw the top first; the posts cover its ends. */
         if (forward < 3) drawn += m11_dm1_media009_blit(
             state,forward==1?91u:92u,base+(forward==1?5u:6u),forward==1?
                 dm1_v1_g0177_table_pc34():dm1_v1_g0174_table_pc34(),
             0,framebuffer,fbW,fbH);
+        drawn += m11_dm1_media009_blit(state,86u+(unsigned)forward,base+(unsigned)forward,
+            left[forward-1](),0,framebuffer,fbW,fbH);
+        drawn += m11_dm1_media009_blit(state,86u+(unsigned)forward,base+(unsigned)forward,
+            right[forward-1](),1,framebuffer,fbW,fbH);
     } else if (forward == 3) {
         drawn += m11_dm1_media009_blit(state,90u,base+4u,side<0?
             dm1_v1_g0164_table_pc34():dm1_v1_g0165_table_pc34(),side>0,
@@ -73788,6 +73810,40 @@ static int m11_dm1_media009_wall_pc34_graphic(DM1_ViewSquareIndex square)
     }
 }
 
+/* F0128:2693-2698 draws the outermost walls three squares ahead: the last
+ * picture of the wall set at the left edge, and the mirrored copy that F0095
+ * makes of it at the right edge. Neither follows the flipped walls. */
+static int m11_draw_dm1_media009_outer_wall(
+    const M11_GameViewState* state, unsigned char* framebuffer,
+    int fbW, int fbH, DM1_ViewSquareIndex square, int wallSet,
+    int transparentColor)
+{
+    enum { WIDTH = 16, HEIGHT = 49, TOP = 25 };
+    const int right = square == DM1_VIEW_SQUARE_D3R2;
+    const int left = right ? 224 - WIDTH : 0;
+    const M11_AssetSlot* source = M11_AssetLoader_Load(
+        &((M11_GameViewState*)state)->assetLoader, (unsigned int)wallSet * 13u + 89u);
+    M11_ViewportCell cell;
+    /* F0153 asks for a real wall: a closed fake wall out there stays unseen. */
+    if (m11_sample_viewport_cell(state, 3, right ? 2 : -2, &cell) &&
+        cell.valid && cell.elementType != DUNGEON_ELEMENT_WALL) return 0;
+    if (!source || !source->loaded || !source->pixels ||
+        source->width != WIDTH || source->height != HEIGHT) return 0;
+    for (int y = 0; y < HEIGHT; ++y)
+        for (int x = 0; x < WIDTH; ++x) {
+            const unsigned char pixel =
+                source->pixels[y * WIDTH + (right ? WIDTH - 1 - x : x)];
+            const int dy = M11_VIEWPORT_Y + TOP + y;
+            if (left + x >= fbW || dy >= fbH ||
+                (transparentColor >= 0 && pixel == (unsigned char)transparentColor))
+                continue;
+            framebuffer[dy * fbW + left + x] = pixel;
+            m11_dm1_modern_static_wall_pixel(state, left + x, TOP + y,
+                right ? M11_GFX_WALLSET0_D3R2 : M11_GFX_WALLSET0_D3L2, pixel);
+        }
+    return 1;
+}
+
 static int m11_draw_dm1_media009_wall(
     const M11_GameViewState* state, unsigned char* framebuffer,
     int fbW, int fbH, DM1_ViewSquareIndex square, int transparentColor)
@@ -73806,6 +73862,9 @@ static int m11_draw_dm1_media009_wall(
     const void* identity;
     if (!m11_is_dm1_media009(state) || !framebuffer ||
         !state->assetsAvailable || !m11_current_map_wall_set(state, &wallSet)) return 0;
+    if (square == DM1_VIEW_SQUARE_D3L2 || square == DM1_VIEW_SQUARE_D3R2)
+        return m11_draw_dm1_media009_outer_wall(state, framebuffer, fbW, fbH,
+            square, wallSet, transparentColor);
     switch (square) {
     case DM1_VIEW_SQUARE_D3L: case DM1_VIEW_SQUARE_D3C: case DM1_VIEW_SQUARE_D3R: member=0; break;
     case DM1_VIEW_SQUARE_D2L: case DM1_VIEW_SQUARE_D2C: case DM1_VIEW_SQUARE_D2R: member=1; break;
@@ -78774,11 +78833,13 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
                     alcoveBlit.dstY = plan->dstY;
                     alcoveBlit.width = plan->width;
                     alcoveBlit.height = plan->height;
-                    m11_draw_dm1_alcove_wall_items(state, framebuffer, fbW, fbH,
-                                                   &cell, &alcoveBlit,
-                                                   dm1_viewport_3d_f0115_c2500_c2900_row(
-                                                       spec.relForward,
-                                                       spec.relSide));
+                    /* F0119-F0124 ignore F0107's answer for a side wall:
+                     * only an alcove seen from the front shows objects. */
+                    if (faceDirection == 0)
+                        m11_draw_dm1_alcove_wall_items(state, framebuffer,
+                            fbW, fbH, &cell, &alcoveBlit,
+                            dm1_viewport_3d_f0115_c2500_c2900_row(
+                                spec.relForward, spec.relSide));
                     if (faceDirection == 0 && spec.viewWallIndex < 13) {
                         (void)m11_draw_dm1_alcove_rebirth(state, framebuffer,
                             fbW, fbH, spec.relForward, spec.relSide,
@@ -79778,6 +79839,54 @@ static unsigned int m11_door_button_graphic_index_for_state(
         : M11_GFX_DOOR_BUTTON_BASE;
 }
 
+/* F0110 colors the button like the wall ornaments at the same distance. The
+ * Atari ST and Amiga 2.x tables (G0198, G0199) differ from the PC 3.4 ones. */
+static const unsigned char* m11_dm1_door_button_palette(
+    const M11_GameViewState* state, int viewIndex, unsigned char map[16])
+{
+    if (viewIndex == DM1_VIEW_DOOR_BUTTON_D1C || !m11_is_dm1_media009(state) ||
+        !m11_dm1_media009_metadata((M11_GameViewState*)state))
+        return dm1_v1_viewport_get_door_button_palette_remap_pc34(viewIndex);
+    for (int i = 0; i < 16; ++i)
+        map[i] = state->dm1NativeWallPalettes[
+            viewIndex == DM1_VIEW_DOOR_BUTTON_D2C][i] / 10;
+    return map;
+}
+
+/* F0110's far buttons. F0129 on the Atari ST and Amiga 2.x rounds each sample
+ * up, unlike the PC 3.4 routine. */
+static void m11_draw_dm1_far_door_button(const M11_GameViewState* state,
+    const M11_AssetSlot* slot, const DM1_WallFrame* frame, int viewIndex,
+    unsigned char* framebuffer, int fbW, int fbH)
+{
+    unsigned char nativeMap[16];
+    const unsigned char* map =
+        m11_dm1_door_button_palette(state, viewIndex, nativeMap);
+    const int width = (int)frame->right_x - (int)frame->left_x + 1;
+    const int height = (int)frame->bottom_y - (int)frame->top_y + 1;
+    unsigned xstep, ystep;
+    if (map != nativeMap) {
+        m11_blit_f0129_palette_map_pc34(slot, framebuffer, fbW, fbH,
+            M11_VIEWPORT_X + frame->left_x, M11_VIEWPORT_Y + frame->top_y,
+            width, height, 10, map);
+        return;
+    }
+    xstep = (slot->width * 1024u / (unsigned)width) * 64u;
+    ystep = (slot->height * 1024u / (unsigned)height) * 64u;
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            const unsigned sx = (xstep / 2u + 32767u + (unsigned)x * xstep) >> 16;
+            const unsigned sy = (ystep / 2u + 32767u + (unsigned)y * ystep) >> 16;
+            const int dx = M11_VIEWPORT_X + frame->left_x + x;
+            const int dy = M11_VIEWPORT_Y + frame->top_y + y;
+            unsigned char pixel;
+            if (sx >= slot->width || sy >= slot->height || dx >= fbW || dy >= fbH)
+                continue;
+            pixel = map[slot->pixels[sy * slot->width + sx] & 15];
+            if (pixel != 10) framebuffer[dy * fbW + dx] = pixel;
+        }
+}
+
 static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
                                              unsigned char* framebuffer,
                                              int fbW,
@@ -79830,8 +79939,6 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
         {
             const int dstW = (int)frame->right_x - (int)frame->left_x + 1;
             const int dstH = (int)frame->bottom_y - (int)frame->top_y + 1;
-            const unsigned char *paletteMap =
-                dm1_v1_viewport_get_door_button_palette_remap_pc34(viewIndex);
             if (viewIndex == DM1_VIEW_DOOR_BUTTON_D1C) {
                 /* F0110 passes the native 8x9 bitmap to the D1C zone. */
                 m11_blit_scaled_palette_map_region(
@@ -79839,15 +79946,12 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
                     framebuffer, fbW, fbH,
                     M11_VIEWPORT_X + frame->left_x,
                     M11_VIEWPORT_Y + frame->top_y,
-                    dstW, dstH, 10, paletteMap, NULL);
+                    dstW, dstH, 10, NULL, NULL);
             } else {
                 /* D2/D3 use ReDMCSB's derived, palette-adjusted F0129
                  * button bitmaps; preserve F0129's centered Q16 sampling. */
-                m11_blit_f0129_palette_map_pc34(
-                    slot, framebuffer, fbW, fbH,
-                    M11_VIEWPORT_X + frame->left_x,
-                    M11_VIEWPORT_Y + frame->top_y,
-                    dstW, dstH, 10, paletteMap);
+                m11_draw_dm1_far_door_button(state, slot, frame, viewIndex,
+                                             framebuffer, fbW, fbH);
             }
             m11_dm1_progressive_button_rect(state,frame->left_x,frame->top_y,
                                              dstW,dstH,viewIndex==DM1_VIEW_DOOR_BUTTON_D1C?slot:NULL);
@@ -79899,15 +80003,8 @@ static void m11_draw_dm1_d3r_door_button(const M11_GameViewState* state,
         return;
     }
     /* G0208[0][C0_VIEW_DOOR_BUTTON_D3R], ReDMCSB F0110. */
-    m11_blit_f0129_palette_map_pc34(
-        slot, framebuffer, fbW, fbH,
-        M11_VIEWPORT_X + frame->left_x,
-        M11_VIEWPORT_Y + frame->top_y,
-        (int)frame->right_x - (int)frame->left_x + 1,
-        (int)frame->bottom_y - (int)frame->top_y + 1,
-        10,
-        dm1_v1_viewport_get_door_button_palette_remap_pc34(
-            DM1_VIEW_DOOR_BUTTON_D3R));
+    m11_draw_dm1_far_door_button(state, slot, frame, DM1_VIEW_DOOR_BUTTON_D3R,
+                                 framebuffer, fbW, fbH);
 }
 
 static M11_DM1ZoneBlit m11_dm1_side_door_blit_from_plan(
@@ -80764,7 +80861,7 @@ static int m11_dm1_media009_metadata(M11_GameViewState* state)
         return 1;
     }
     for (int i = 0; i < 32; ++i)
-        if (raw[1518+i] > 150 || raw[1518+i] % 10) return 0;
+        if (raw[1502+i] > 150 || raw[1502+i] % 10) return 0;
     for (int i = 0; i < 9; ++i)
         if (raw[3136+i] >= 3 || raw[3212+i] >= 6) return 0;
     for (int i = 0; i < 60; ++i) if (raw[3146+i] >= 8) return 0;
@@ -80779,7 +80876,9 @@ static int m11_dm1_media009_metadata(M11_GameViewState* state)
     memcpy(state->dm1NativeFloorBitmapIncrements, raw+3212, 9);
     memcpy(state->dm1NativeObjectCoordinates, raw+1156, 300);
     memcpy(state->dm1NativeObjectAspects, raw+1642, 510);
-    memcpy(state->dm1NativeObjectPalettes, raw+1518, 32);
+    /* C558 keeps G0214 (D2), G0213 (D3) and the smoke table in this order. */
+    memcpy(state->dm1NativeObjectPalettes, raw+1518, 16);
+    memcpy(state->dm1NativeObjectPalettes+16, raw+1502, 16);
     if (state->assetLoader.atariStDm1) {
         /* DUNVIEW.C:470-471 / STARTUP2.C:571-576: C558's G0193 singleton
          * is BE int16 at 3206, immediately after G0194[60] at 3146.
@@ -83106,6 +83205,9 @@ static int m11_draw_dm1_pc34_creature_step(
     x1 = left + w > M11_VIEWPORT_W ? M11_VIEWPORT_W : left + w;
     y1 = top + h > M11_VIEWPORT_H ? M11_VIEWPORT_H : top + h;
     if (x0 >= x1 || y0 >= y1) return 0;
+    /* DUNVIEW.C F0115 (MEDIA009) leaves out a creature that reaches only the
+     * outermost column. */
+    if (early && (x0 == M11_VIEWPORT_W - 1 || x1 == 1)) return 0;
     /* A mirrored bitmap loses the opposite end of its source rows. */
     for (row = y0; row < y1; ++row)
         memcpy(visible + (row - y0) * (x1 - x0),
@@ -83144,6 +83246,9 @@ static void m11_draw_dm1_pc34_f0115_square(
     const int thingOrder = cellOrder;
     int stepCount = 0;
     int position;
+    /* The Atari ST and Amiga 2.x programs draw only the wall of the two
+     * outermost far squares, never what lies there. */
+    if ((row == 3 || row == 4) && m11_dm1_early_c558(state)) return;
     /* Theron's Quest walks all four cells of D1L and D1R: a half square
      * creature on the cells away from the corridor still shows its edge. */
     if (s_m11_theron_screen && cell->relForward == 1)

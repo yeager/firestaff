@@ -51,8 +51,9 @@ int dm1_v1_f0115_creature_steps_pc34(
         const int cell = dm1_v1_f0115_ordered_cell_pc34(orderWord, position);
         const int next = dm1_v1_f0115_ordered_cell_pc34(orderWord, position + 1);
         const int last = next < 0;
-        /* 5202: this cell ends the back row. */
-        const int endsBackRow = (cell <= 1 || position == 1) &&
+        /* 5202: this cell ends the back row. The counter is already 1 at
+         * the first cell. */
+        const int endsBackRow = (cell <= 1 || position == 0) &&
             (last || next >= 2);
         int member, facing, sideView, viewCell;
         int completed = 0;

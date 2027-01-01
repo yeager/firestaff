@@ -400,6 +400,31 @@ static int teleporters(const char *archive, const char *md5)
     return 1;
 }
 
+/* DUNGEON.C F0172: the Atari ST and Amiga 2.x programs give a closed hidden
+ * door on Level 5 a fountain from F0171, the later ones leave it bare. */
+static int hidden_door(const char *archive, const char *md5)
+{
+    unsigned char *square;
+    int top, bottom, count;
+    M11_GameView_Shutdown(&game);
+    M11_GameView_Init(&game);
+    CHECK(start(archive, md5), "start");
+    game.world.party.mapIndex = game.world.partyMapIndex = 4;
+    game.world.party.mapX = game.world.party.mapY = 9;
+    game.world.party.direction = SOUTH;
+    game.world.newPartyMapIndex = -1;
+    game.world.magic.magicalLightAmount = 200;
+    square = &game.world.dungeon->tiles[4].squareData[
+        9 * game.world.dungeon->maps[4].height + 10];
+    CHECK(*square >> 5 == 6 && (*square & 0x0c) == 8, "hidden door is %02x", *square);
+    draw("hidden", 0, 1, 0);
+    *square &= (unsigned char)~8u;
+    M11_GameView_Draw(&game, empty, WIDTH, HEIGHT);
+    count = changed(&top, &bottom);
+    SHOWN(early_edition ? count > 500 : count == 0, "hidden door: %d pixels", count);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PANELS_ARCHIVE");
@@ -413,7 +438,8 @@ int main(int argc, char **argv)
     early_edition = game.assetLoader.atariStDm1 ||
         (game.assetLoader.legacyDm1 && game.assetLoader.legacyBigEndian);
     ok = wall_text(archive, argv[1]) && teleporters(archive, argv[1]) &&
-         spells(archive, argv[1]) && explosions(archive, argv[1]) && creatures() && !missing;
+         spells(archive, argv[1]) && explosions(archive, argv[1]) && creatures() &&
+         hidden_door(archive, argv[1]) && !missing;
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS");
     return !ok;

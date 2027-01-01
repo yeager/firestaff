@@ -1,7 +1,7 @@
 # Original games in emulators against Firestaff
 
-How Original mode was compared with the original programs on 2026-12-30 and
-2026-12-31. Emulators are a measuring tool here. Firestaff has no emulator or
+How Original mode was compared with the original programs from 2026-12-30 to
+2027-01-01. Emulators are a measuring tool here. Firestaff has no emulator or
 BIOS dependency at runtime, and no game data belongs in the repository.
 
 ## What was run
@@ -9,6 +9,7 @@ BIOS dependency at runtime, and no game data belongs in the repository.
 | Game | Original | Emulator |
 | --- | --- | --- |
 | DM1 | PC 3.4 English | DOSBox 0.74 |
+| DM1 | Atari ST 1.2 English | Hatari, with the free EmuTOS 1.3 (192 KB) |
 | CSB | Atari ST 2.1 | Hatari, with a TOS image owned by the user |
 | DM2 | DOS English | DOSBox 0.74 |
 
@@ -29,6 +30,11 @@ ROM was available.
 DM1 PC 3.4 in DOSBox, relative to DGROUP (0x2bd80): party x 3c94, y 3ce0,
 direction 3c92, next party map 1a7e, seed 1a80, stop flag G0321 1a7c, G0301
 3c9c, champions 3592 (319 bytes each), thing data pointers 33f0 + 4 * type.
+
+DM1 Atari ST 1.2 in Hatari: map 3369a, direction 3369c, y 3369e, x 336a0, new
+map 33672, game time 33690, event count 3318e, thing data pointers 33936 + 4 *
+type, map data e0b22, active groups pointer 33186. Writing 7fffffff to 30a36
+stops the disk check that otherwise ends the game.
 
 CSB Atari ST 2.1 in Hatari (A4 = 0x35c58): map 32e9c, direction 32e9e, y 32ea0,
 x 32ea2, next party map 32e74, game time 32e92, seed 32d86, champions 31bf6
@@ -73,8 +79,13 @@ stops at the first tick that differs.
 - DM2: things poked into a hand leave the load and the light as they were.
 - Above the creature count, the original leaves old bits in the group's cells.
 
+- Creatures turn and missiles fly while pictures are taken. Save the memory
+  with the picture and load both into Firestaff.
+
 ## Results and limits
 
+- DM1 Atari ST 1.2: every open square in four directions on all 14 levels,
+  25,500 pictures of the dungeon. Results in `DONE-dm1.md`.
 - DM1: 47 scenarios on all 14 maps, 120 ticks each. With diagnostic patches 45
   were identical for all 120 ticks and one for the 87 ticks the original ran.
 - CSB, 160 ticks per run. Main at 2ae0ca34: maps 1 and 5 identical. With the

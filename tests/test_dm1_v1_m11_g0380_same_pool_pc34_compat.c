@@ -55,11 +55,13 @@ int main(int argc,char **argv)
     view.world.pc34F0209CurrentGroupPhase=DM1_G0380_PHASE_PARTY_1997;
     CHECK(read_type(&view.world,OLD_TYPE_A));
     CHECK(M11_GameView_LoadDm1SavePath(&view,argv[1],NULL));
-    CHECK(view.world.things->rawThingData[THING_TYPE_GROUP]==oldPool);
-    CHECK(view.world.things->groups[0].creatureType==OLD_TYPE_A);
+    /* The saved group comes back; the program's own G0380 is not in
+     * the save and stays. The loader may keep or replace the pool. */
+    CHECK(view.world.things->rawThingData[THING_TYPE_GROUP]!=NULL);
+    CHECK(view.world.things->groups[0].creatureType==NEW_TYPE_B);
     CHECK(view.world.pc34F0209CurrentGroupThing==0x9000);
     CHECK(view.world.pc34F0209CurrentGroupPhase==DM1_G0380_PHASE_PARTY_1997);
-    CHECK(read_type(&view.world,OLD_TYPE_A));CHECK(!read_type(&view.world,NEW_TYPE_B));
+    CHECK(read_type(&view.world,NEW_TYPE_B));CHECK(!read_type(&view.world,OLD_TYPE_A));
     oldPool=view.world.things->rawThingData[THING_TYPE_GROUP];
     oldThing=view.world.pc34F0209CurrentGroupThing;
     oldPhase=view.world.pc34F0209CurrentGroupPhase;
@@ -71,7 +73,7 @@ int main(int argc,char **argv)
     CHECK(view.world.things->rawThingData[THING_TYPE_GROUP]==oldPool);
     CHECK(view.world.pc34F0209CurrentGroupThing==oldThing);
     CHECK(view.world.pc34F0209CurrentGroupPhase==oldPhase);
-    CHECK(read_type(&view.world,OLD_TYPE_A));
+    CHECK(read_type(&view.world,NEW_TYPE_B));
     M11_GameView_Shutdown(&view);
     CHECK(setup()); /* Actual F0881, not a save-provided session phase. */
     CHECK(M11_GameView_LoadDm1SavePath(&view,argv[1],NULL));
@@ -81,13 +83,11 @@ int main(int argc,char **argv)
     CHECK(setup());strcpy(view.sourceId,"csb");
     view.world.pc34F0209CurrentGroupThing=0x9000;
     view.world.pc34F0209CurrentGroupPhase=DM1_G0380_PHASE_PARTY_1997;
-    /* Shared builtin catalog must not carry the DM1 program receipt.
-     * F0898 restores no transient G0380 fields, so memset yields UNBOUND,
-     * not the DM1 F0881 BOOT phase. apply(carry0) must leave it untouched. */
-    CHECK(M11_GameView_QuickLoad(&view));
-    fprintf(stderr,"CSB shared-catalog loaded phase%u Thing%04x (deserialized transient fields, no DM1 carry)\n",view.world.pc34F0209CurrentGroupPhase,view.world.pc34F0209CurrentGroupThing);
-    CHECK(view.world.pc34F0209CurrentGroupThing==0);
-    CHECK(view.world.pc34F0209CurrentGroupPhase==DM1_G0380_PHASE_UNBOUND);
+    /* Chaos Strikes Back reads its own saves: the DM1 quicksave is refused
+     * and the world stays as it was. */
+    CHECK(!M11_GameView_QuickLoad(&view));
+    CHECK(view.world.pc34F0209CurrentGroupThing==0x9000);
+    CHECK(view.world.pc34F0209CurrentGroupPhase==DM1_G0380_PHASE_PARTY_1997);
     M11_GameView_Shutdown(&view);
     CHECK(unlink(argv[1])==0);
     puts("PASS public M11 same-pool adoption/failure/fresh/CSB scope");

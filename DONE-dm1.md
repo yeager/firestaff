@@ -23,6 +23,32 @@ picture, and `csb_v22_gl_sculpt` checks CSB's clock.
 Compared from the front and from both sides, two squares away in DM1 (PC 3.4)
 and in CSB (FM Towns), with software OpenGL. Not seen in live play yet.
 
+## Every view against the Atari ST original
+
+Dungeon Master 1.2 was started in Hatari with EmuTOS, the party was put on
+every open square in all four directions on all 14 levels, and the 25,500
+pictures were compared with Firestaff. Creatures and things came from the
+memory of the original. Found and fixed (the first three in every edition):
+
+- Two worms, rats or other creatures of that size, side by side and seen from
+  the front or behind, were invisible on the squares left and right of the
+  corridor. F0115 counts the first cell as 1, Firestaff counted it as 0.
+- A wall text with an empty line lost its last row when seen from the side or
+  from two or three squares away. F0107 counts empty lines too.
+- A thing behind the front of a wall showed beside an alcove on the wall's
+  side. Only an alcove seen from the front shows things (F0119 to F0124).
+- On Atari ST and Amiga 2.x a hidden door that looks like a wall can carry a
+  lever, manacles or a fountain (F0172, F0171). Firestaff left the wall bare.
+- There the walls of the two outermost far squares were missing (D3L2, D3R2),
+  and things lying there showed although the original leaves them out.
+- There the colours of far things, door buttons and the order of the door
+  frame's pieces followed PC 3.4, and a creature showed when only its last
+  column of pixels was in view.
+
+What still differs is motion between the two pictures, the random specks of
+magic fields, creatures on the party's own square, which cannot happen in
+play, and one column of the mirrors in the Hall (`TODO-dm1.md`).
+
 ## Water in the modelled fountain
 
 The basin of the Medusa fountain is filled and a thin stream runs into it in
@@ -150,7 +176,8 @@ swapping things and sleeping, on Levels 3 to 12. Found and fixed:
   invisible (F0354).
 - A full water or food bar was one pixel short (F0344).
 - An overdue stamina bar is drawn when the damage star goes away or the hand
-  is ready again (F0254, F0253).
+  is ready again (F0254, F0253), and for the whole party when a shield or
+  invisibility begins or ends (F0293).
 
 The save menu names the drive as each program does: DF0: on Amiga, "PUT GAME
 SAVE DISK IN DRIVE A:" on Atari ST (DIALOG.C). Clicks no longer reach the game

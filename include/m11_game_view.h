@@ -2398,6 +2398,7 @@ typedef struct M11_GameViewState {
     int csbAtariCandidatePointerReenabled; /* F0457 resets F0456 candidate arrow */
     unsigned short dm1Pc34F0446ChaosThing; /* F0446 retains the GROUP handle. */
     M11_Pc34MovementBar dm1Pc34MovementBar[CHAMPION_MAX_PARTY];
+    int dm1Pc34ShieldsDrawn[2]; /* spell and fire shield at the last F0293 */
     /* ENDGAME.C F0444 after the whole CSB party dies, nonserialized. */
     int csbLossPhase;             /* M11_CsbLossPhase, 0 when inactive */
     unsigned int csbLossTicks;    /* VBlanks spent in that phase */

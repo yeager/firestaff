@@ -81,6 +81,14 @@ int main(void)
     check(&s[0], 1, 1, 2, 2);
     check(&s[1], 3, 0, 2, 4);
 
+    /* Beside the corridor only two cells are visited. The cell counter is 1
+     * at the first of them, so a pair of worms seen from the front waits for
+     * the second and is not lost. */
+    assert(dm1_v1_f0115_creature_steps_pc34(&pair, 0, 1, -1, 0x0032, s) == 2);
+    assert(s[0].position == 1 && s[1].position == 1 && s[0].viewCell != s[1].viewCell);
+    assert(dm1_v1_f0115_creature_steps_pc34(&pair, 0, 1, 1, 0x0041, s) == 2);
+    assert(s[0].position == 1 && s[1].position == 1 && s[0].viewCell != s[1].viewCell);
+
     assert(dm1_v1_f0115_creature_steps_pc34(&four, 0, 1, 0, 0, s) == 0);
 
     assert(dm1_v1_f0115_creature_row_pc34(3, 0) == 0);

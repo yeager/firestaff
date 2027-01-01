@@ -54,16 +54,13 @@ and after that the outline of a side creature differs too much.
 
 Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
 
-1. Play it with normal resources. The scripted run now goes from New Game to
-   THE END on the event list that the menu starts, but it tops up health,
-   stamina and mana. Without help the script, which may save and reload like
-   a player, has reached map 13 (Level 14 of 14) and joined the Firestaff.
-   It sleeps when hurt, drinks at fountains, carries food, brews healing
-   potions, throws fireballs while there is mana and steps round the Red
-   Dragon, which wins an open fight. It is out of food from map 10 on.
-   `FIRESTAFF_TEST_DM1_RETRY_PATH` repeats an earlier run without its losses.
-   With help it also plays Atari ST 1.2, Amiga 2.0 and Amiga 3.6 until Lord
-   Chaos is fused. No person has played the whole game in Firestaff yet.
+1. Play it by hand. On the event list that the menu starts, a script goes from
+   New Game to THE END without any help. It saves and reloads like a player
+   (698 tries), sleeps when hurt, drinks at fountains, carries food, brews
+   healing potions, throws fireballs while there is mana and steps round the
+   Red Dragon. `FIRESTAFF_TEST_DM1_RETRY_PATH` repeats such a run. With help
+   it also plays Atari ST 1.2, Amiga 2.0 and Amiga 3.6 until Lord Chaos is
+   fused. No person has played the whole game in Firestaff yet.
 2. Find events that the game rejects (`pc34NativeTimelineFault`). The safety
    net steps back a few seconds, and stderr then says "DM1 stopped at tick".
    Each such line is a fault to fix. Random play
@@ -84,6 +81,16 @@ source; the deviations found are fixed. The PC 3.4 code compares sight as an
 unsigned word, so Invisibility does not hide the party there. Drawing of floor and wall ornaments
 has not been compared line by line.
 
+On Atari ST the shrunken mirror of the Hall differs by one column of pixels at
+its right edge. The original keeps the picture it shrank for the left side,
+ten pixels wide, and shows it on the right, where there is room for eleven.
+Which one it keeps depends on what was seen first, so this was left alone. Far
+creatures and things may keep the colours of the level before in the same way.
+
+On PC 3.4 a movement arrow stays lit, in a hatched form, when an inventory is
+opened by a click in the same tick as the step, until the inventory closes
+(F0362, F0355, F0363). Firestaff shows the plain hatched arrow.
+
 ## DM1 tests that still fail on main
 
 Run in a cloud container on 2026-12-30 with original PC34, Amiga and Atari
@@ -95,6 +102,10 @@ Setup, not Firestaff:
 - FM Towns, STX and full retail manifest tests need media that was absent.
 - The `m12_main_menu_dm1-*` routes and `dm1_motion_present_diagnostics`
   need the whole DM1/CSB/DM2 collection and a real display.
+
+- `dm1_v1_hud_glyph_source_gate`, `hud_status_name_source_gate`,
+  `runtime_presentation_source_gate` and `title_launcher_handoff_gate` search
+  for code text that has moved.
 
 Outdated expectations left to repair:
 
