@@ -64,14 +64,11 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    net steps back a few seconds, and stderr then says "DM1 stopped at tick".
    Each such line is a fault to fix. Random play
    (`test_m11_dm1_pc34_soak_real <seeds> <ticks>`) finds none now.
-3. Diagnose the import of original Amiga saves
-   (`test_dm1_v1_amiga_graphics_dat`, `real_save_primary_amiga_m11_*`).
-   `dm1_v1_f0206_packed_directions_runtime` stops at an F0219 check on the
-   older event list.
-4. Draw creature groups on FM Towns in the cell order of PC 3.4, as Atari ST
-   and Amiga already do (no FM Towns DM1 media was at hand), and give Modern
-   mode flight models in the left squares.
-5. Give the other DM1 editions what still works only in PC 3.4 English: the
+3. Draw creature groups on FM Towns in the cell order of PC 3.4, as Atari ST
+   and Amiga already do (no FM Towns DM1 media was at hand). Give Modern mode
+   models for the weapons the original shows from behind in flight (arrow,
+   dagger, axe, club); they are still drawn as the original's pixels.
+4. Give the other DM1 editions what still works only in PC 3.4 English: the
    delayed movement bars at the top, and the source command queue. They have
    the older queue of waiting steps, so fast keys do not speed up the game.
    The original's screens when the party dies are missing on FM Towns and

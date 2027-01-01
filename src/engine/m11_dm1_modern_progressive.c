@@ -4412,6 +4412,9 @@ static void progressive_bind_thrown(const M11_GameViewState *view,
         p.kind=DM1_MODERN_ITEM;p.materialId=13;
         dm1_modern_bind_floor_mesh(&p,&item,type,subtype,direction);
         if(!p.sourceItemMesh)continue;
+        /* The mask holds the visible part only. A start left of the view
+         * makes the renderers refuse the whole frame. */
+        p.sourceMaskX=r.destinationX;
         if(item.sourcePaletteIndex==2)
             dm1_modern_apply_floor_palette(&p,&item,M11_GameView_GetDungeonPaletteIndex(view));
         p.sourceVisibility=(Dm1ModernTexture){all,SOURCE_W,SOURCE_H,SOURCE_W*4};

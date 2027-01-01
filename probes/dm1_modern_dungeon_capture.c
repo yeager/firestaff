@@ -184,7 +184,8 @@ int main(int argc,char **argv)
                 if(!F0212_ORCH_CreateSourceProjectile_Compat(&view.world,&in,&slot))
                     fprintf(stderr,"%s: no projectile\n",name);
             }
-            /* "throw0006_1" throws the thing with that hexadecimal value. */
+            /* "throw0006_1" throws the thing with that hexadecimal value; an l
+             * or r at the end puts it one square to the left or right. */
             const char *thrown=strstr(name,"throw");
             if(thrown){
                 const int thing=(int)strtol(thrown+5,NULL,16)&0xFFFF;
@@ -194,7 +195,10 @@ int main(int argc,char **argv)
                 in.category=PROJECTILE_CATEGORY_KINETIC;
                 in.subtype=PROJECTILE_SUBTYPE_KINETIC_ARROW;
                 in.ownerKind=PROJECTILE_OWNER_CHAMPION;
-                in.mapIndex=map;in.mapX=x+dx[dir&3]*ahead;in.mapY=y+dy[dir&3]*ahead;
+                const int lane=mark && mark[1]?(mark[2]=='r')-(mark[2]=='l'):0;
+                in.mapIndex=map;
+                in.mapX=x+dx[dir&3]*ahead+dx[(dir+1)&3]*lane;
+                in.mapY=y+dy[dir&3]*ahead+dy[(dir+1)&3]*lane;
                 in.cell=(dir+(ahead==3?3:0))&3;in.direction=dir&3;
                 in.kineticEnergy=100;in.attack=50;in.stepEnergy=5;
                 in.associatedThing=thing;

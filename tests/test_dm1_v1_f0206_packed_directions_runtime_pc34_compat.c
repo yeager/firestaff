@@ -1496,7 +1496,16 @@ static int test_f0219_rejects_drifted_shifted_c14_before_reschedule(void)
     projectiles[1].attack = 30;
     projectiles[1].eventIndex = 0;
     world.things = &things;
+    /* The second missile waits at index 0. The first one is due earlier, so
+     * its new event moves the waiting one to index 1. */
     event.kind = TIMELINE_EVENT_PROJECTILE_MOVE;
+    event.fireAtTick = 110u;
+    event.aux0 = 1;
+    if (!F0721_TIMELINE_Schedule_Compat(&world.timeline, &event)) return 1;
+    world.projectiles.entries[1].slotIndex = 1;
+    world.projectiles.entries[1].reserved1 = THING_NONE;
+    world.projectiles.entries[1].reserved3 = 1;
+    world.projectiles.entries[1].scheduledAtTick = 110;
     event.fireAtTick = 100u;
     event.aux0 = 0;
     {

@@ -27,6 +27,12 @@ Faults found on the way, all when an original save is loaded:
 `test_m11_dm1_pc34_soak_real` checks the export, the import and the restart
 every 200 ticks.
 
+## Thrown things cut off by the left edge in Modern
+
+A torch or staff thrown to the left, partly outside the view, made the
+renderer refuse the frame, and the whole dungeon flickered back to the flat
+picture while it flew. `m11_dm1_pc34_spell_flight_real` checks it.
+
 ## Walls and Modern mode on Atari ST and Amiga
 
 Compared on original media with PC 3.4 English: 560 random places and the 43
@@ -502,9 +508,9 @@ records the source comparison and the remaining gaps.
 - Fireballs and harm spells are drawn in every visible square, not only
   straight ahead and to the right. A missile just beside the view is not
   counted as a missing picture.
-- Checked on the original files by `m11_dm1_pc34_f0115_draw_real`. The Amiga,
-  Atari ST and FM Towns editions keep the older group plan, and Modern mode
-  has flight models for the centre and right only.
+- Checked on the original files by `m11_dm1_pc34_f0115_draw_real`. FM Towns
+  keeps the older group plan. Modern mode shows thrown things as models in
+  every lane.
 
 ## DM1 saves the whole game
 

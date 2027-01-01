@@ -3,6 +3,8 @@
  * G2028 row; F0142 maps the seven explosion Things to their bitmaps.
  * The squares ahead are opened in memory. No original media is written. */
 #include "m11_game_view.h"
+#include "m11_dm1_modern_progressive.h"
+#include "dm1_modern_backend_registry.h"
 #include "asset_status_m12.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "memory_projectile_pc34_compat.h"
@@ -115,6 +117,51 @@ static int check_side(const char *archive)
     return 0;
 }
 
+/* Modern lifts thrown things only for a graphics card. This one declines,
+ * so the software renderer draws the frame with the model in it. */
+static int no_card(void *user, const Dm1ModernScene *scene, const Dm1ModernCamera *camera,
+                   uint8_t *rgba, int stride, float exposure, const Dm1ModernPostFx *post,
+                   float history, int cut)
+{
+    (void)user; (void)scene; (void)camera; (void)rgba; (void)stride;
+    (void)exposure; (void)post; (void)history; (void)cut;
+    return 0;
+}
+
+/* A torch thrown to the left reaches over the edge of the view. Its model
+ * must not make the renderer refuse the whole Modern frame. */
+static int check_cut_torch(const char *archive)
+{
+    static unsigned char rgba[1280 * 800 * 4];
+    dm1_modern_backend_register_present(no_card, NULL);
+    for (int side = -1; side <= 1; side += 2) {
+        struct ProjectileCreateInput_Compat in = {0};
+        M11_Dm1ProjectileHostPresentationReceipt draw;
+        int slot = -1, thing = -1;
+        if (start(archive)) return 1;
+        for (int i = 0; thing < 0 && i < view.world.things->weaponCount; i++)
+            if (view.world.things->weapons[i].type == 2) thing = THING_TYPE_WEAPON << 10 | i;
+        REQUIRE(thing >= 0, "no torch in the dungeon");
+        in.category = PROJECTILE_CATEGORY_KINETIC;
+        in.ownerKind = PROJECTILE_OWNER_CHAMPION;
+        in.mapIndex = 1; in.mapX = X - side; in.mapY = Y + 2;
+        in.cell = side < 0 ? 2 : 3; in.direction = 2;
+        in.kineticEnergy = 200; in.attack = 100; in.stepEnergy = 5;
+        in.associatedThing = thing;
+        REQUIRE(F0212_ORCH_CreateSourceProjectile_Compat(&view.world, &in, &slot), "throw");
+        view.presentationMode = M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        REQUIRE(M11_GameView_GetDm1ProjectileDrawCount() == 1, "torch on side %d", side);
+        M11_GameView_GetDm1ProjectileHostPresentationReceipt(&draw);
+        REQUIRE(side > 0 || draw.destinationX == 0, "the torch starts at %d", draw.destinationX);
+        REQUIRE(M11_Dm1ModernProgressiveComposeForDisplay(&view, frame, rgba, sizeof(rgba), 4, 4),
+                "the Modern frame with a torch on side %d", side);
+        M11_GameView_Shutdown(&view);
+    }
+    dm1_modern_backend_register_present(NULL, NULL);
+    return 0;
+}
+
 int main(void)
 {
     /* Open door shares the default spell bitmap; poison bolt and cloud share
@@ -128,6 +175,7 @@ int main(void)
     struct stat st;
     int drawn = 0, clipped = 0;
     if (!archive || stat(archive, &st)) { puts("SKIP original PC34 archive missing"); return 77; }
+    if (check_cut_torch(archive)) return 1;
     for (int s = 0; s < 7; s++) for (int f = 0; f <= 3; f++)
     for (int side = -1; side <= 1; side++) for (int cell = 0; cell < 4; cell++) {
         /* Fireball and lightning visit every position, the rest one square. */
