@@ -1,3 +1,17 @@
+## Piles of things, empty flasks and green gems in CSB Modern
+
+Two flasks on the same spot became one body with two stoppers, and a helmet sank
+into the clothes under it. Now `place_in_pile` lays a thing on a low pile, such
+as clothes or a loaf, and puts it in front of a high one, such as a flask, by the
+distance that the two shapes need. Empty flasks were white as plaster and are
+clear glass with a faint shadow. Loaves and clubs no longer have a round shadow
+several times their size. The green gems in the walls have a green facet instead
+of a white one. Things in alcoves keep their places.
+
+Looked at with software OpenGL: 41 views of piles and 3 of empty flasks on FM
+Towns, 4 of them on Atari ST, Amiga 3.1 and 3.5 too. In 207 views of walls only
+the gems changed. `csb_v22_gl_scan` checks that the glass follows the stopper.
+
 ## The Firestaff and a throw with the mouse
 
 The Firestaff raises every skill by one, the complete Firestaff by two (F0303).

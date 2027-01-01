@@ -186,6 +186,16 @@ enum { FOOD_VARIANTS = 8, FOOD_SHAPE_COUNT = 2*FOOD_VARIANTS };
  * slots and a single G622 strike that already fits a quarter square. */
 enum { SKELETON_STRIKE_SLOT = 16, TRIPO_TEMPLATE_COUNT };
 
+/* What the things on one spot show from above and to the party. */
+#define PILE_CELL 0.02f /* Squares. */
+#define PILE_CELLS 48
+#define PILE_LOW 0.12f
+#define PILE_REACH 0.25f
+typedef struct PileSpot {
+    int place;
+    float x, z, side[2][PILE_CELLS * PILE_CELLS];
+} PileSpot;
+
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
     int shared_output;
@@ -279,6 +289,8 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t food_texture_id[FOOD_VARIANTS];
     uint8_t food_color[FOOD_VARIANTS][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[FOOD_VARIANTS][CSB_V22_CHEST_TEXTURE_BYTES];
+    PileSpot piles[CSB_V22_GL_MAX_ACTORS];
+    int pile_count;
     float *potion_template, *round_potion_template[2], *scroll_template, *coin_template[3];
     float *key_template[2], *waterskin_template[2], *amulet_template, *wooden_shield_template, *round_shield_template, *iron_helmet_template;
     int wooden_shield_vertex_count, round_shield_vertex_count, wooden_shield_texture_valid;
@@ -2668,6 +2680,12 @@ static int viewport_scan_object(CSB_V22_GLViewportState *state, int slot,
     for (int c = 0; c < 3; ++c)
         white = fmaxf(white, (float)active_palette_rgb6[15][c] / 63.0f);
     draw->sculpt_light = viewport_linear(white);
+    draw->veil_start = scan->clear_from;
+    draw->veil_opacity = scan->clear_from ? 0.22f : 0.0f;
+    if (scan->clear_from) {
+        draw->veil_hem[0] = CSB_V22_GL_GLASS_HEM;
+        draw->veil_hem[1] = CSB_V22_GL_GLASS_HEM + 1.0f;
+    }
     return 1;
 }
 
@@ -2687,6 +2705,82 @@ static void shrink_near_item(CSB_V22_GLViewportState *state, int slot,
         at[2] = z - 0.05f + scale * (at[2] - z);
     }
     packet->extended_shape_id ^= 0x20000000u;
+}
+
+/* Where a triangle meets the cells of a pile, seen along one axis: 1 from
+ * above, 2 from the party. reach is its extent along that axis. */
+static int pile_cells(const float *face, const PileSpot *pile, int along,
+                      int first[2], int last[2], float reach[2])
+{
+    const int across[2] = {0, 3 - along};
+    const float start[2] = {pile->x - 0.5f * PILE_CELLS * PILE_CELL,
+        along == 1 ? pile->z - 0.5f * PILE_CELLS * PILE_CELL : 0.0f};
+    for (int k = 0; k < 2; ++k) {
+        const float *at = face + across[k];
+        first[k] = (int)floorf((fminf(at[0], fminf(at[8], at[16])) - start[k]) / PILE_CELL);
+        last[k] = (int)floorf((fmaxf(at[0], fmaxf(at[8], at[16])) - start[k]) / PILE_CELL);
+        if (first[k] < 0) first[k] = 0;
+        if (last[k] >= PILE_CELLS) last[k] = PILE_CELLS - 1;
+        if (first[k] > last[k]) return 0;
+    }
+    face += along;
+    reach[0] = fminf(face[0], fminf(face[8], face[16]));
+    reach[1] = fmaxf(face[0], fmaxf(face[8], face[16]));
+    return 1;
+}
+
+/* How far a model must go along the axis to clear what lies there, or, with
+ * add, put the model there. */
+static float pile_clear(PileSpot *pile, const float *world, int vertex_count,
+                        int along, int add)
+{
+    int first[2], last[2];
+    float reach[2], move = 0.0f;
+    for (int v = 0; v < vertex_count; v += 3) {
+        if (!pile_cells(world + v * 8, pile, along, first, last, reach)) continue;
+        for (int r = first[1]; r <= last[1]; ++r)
+            for (int c = first[0]; c <= last[0]; ++c) {
+                float *side = &pile->side[along - 1][r * PILE_CELLS + c];
+                if (add) *side = fmaxf(*side, reach[1]);
+                else move = fmaxf(move, *side - reach[0]);
+            }
+    }
+    /* The cells are a little larger than the shapes in them. */
+    return fmaxf(0.0f, move - 0.5f * PILE_CELL);
+}
+
+/* F0115 draws the things of a square over each other. Their models have
+ * bodies, so lay each one on those that already lie on its spot when they are
+ * low, or else in front of them. */
+static void place_in_pile(CSB_V22_GLViewportState *state, int slot, int place,
+                          float x, float z)
+{
+    CSB_V22_ActorPacket *packet = &state->actor_packets[slot];
+    float *world = packet->extended_vertices ? state->scan_world[slot] : packet->vertices;
+    PileSpot *pile = state->piles;
+    while (pile < state->piles + state->pile_count && pile->place != place) ++pile;
+    if (pile == state->piles + CSB_V22_GL_MAX_ACTORS) return;
+    if (pile == state->piles + state->pile_count) {
+        ++state->pile_count;
+        pile->place = place;
+        pile->x = x;
+        pile->z = z;
+        for (int k = 0; k < 2; ++k)
+            for (int i = 0; i < PILE_CELLS * PILE_CELLS; ++i) pile->side[k][i] = -9999.0f;
+    } else {
+        float top = 0.0f;
+        for (int i = 0; i < PILE_CELLS * PILE_CELLS; ++i) top = fmaxf(top, pile->side[0][i]);
+        const float lift = pile_clear(pile, world, packet->vertex_count, 1, 0);
+        const float step = pile_clear(pile, world, packet->vertex_count, 2, 0);
+        /* Nothing lies steadily on a bottle, and a short step is enough for
+         * thin things such as arrows. */
+        const int along = top <= PILE_LOW && step > 0.05f && step > 1.3f * lift ? 1 : 2;
+        const float move = along == 1 ? lift : step;
+        for (int v = 0; v < packet->vertex_count; ++v)
+            world[v * 8 + along] += fminf(move, PILE_REACH);
+    }
+    (void)pile_clear(pile, world, packet->vertex_count, 1, 1);
+    (void)pile_clear(pile, world, packet->vertex_count, 2, 1);
 }
 
 /* Add the scanned models that lie on alcove shelves. The recess is part of the
@@ -3018,6 +3112,7 @@ static int prepare_scene_actors(
     memset(draws, 0, CSB_V22_GL_MAX_ACTORS * sizeof(draws[0]));
     csb_v22_sculpt_begin_scene();
     state->volume_count = 0;
+    state->pile_count = 0;
     memset(state->torch_fire, 0, sizeof(state->torch_fire));
     state->actors_full = 0;
     graphics = csb_v22_scene_graphics(profile, &graphics_size);
@@ -3157,6 +3252,10 @@ static int prepare_scene_actors(
                 if (scanned) {
                     if (group->depth == 0 && !lit)
                         shrink_near_item(state, count, actor_x, actor_z);
+                    if (!lit)
+                        place_in_pile(state, count,
+                            (wide ? wide->cell_indices[item] : group->view_square) * 4 +
+                                group->cell, actor_x, actor_z);
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;

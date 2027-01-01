@@ -96,7 +96,8 @@ typedef struct CSB_V22_GLActorDraw {
     float sculpt_light;
     /* Vertices from veil_start on let the scene behind them through. Zero
      * opacity means that there are none. veil_hem holds the heights where
-     * the cloth is gone and where it is whole. */
+     * the cloth is gone and where it is whole. Glass has no hem and sets
+     * CSB_V22_GL_GLASS_HEM there, which also keeps its shine whole. */
     int veil_start;
     float veil_opacity, veil_hem[2];
     /* Lies in a wall alcove, so it casts no shadow on the wall below. */
@@ -110,6 +111,8 @@ typedef struct CSB_V22_GLActorDraw {
  * without an eight-actor cap. Keep draw capacity separate from the
  * smaller per-frame lighting and shadow budgets. */
 #define CSB_V22_GL_MAX_ACTORS 32
+/* Below every floor: see veil_hem. */
+#define CSB_V22_GL_GLASS_HEM (-3000.0f)
 
 /* Fire, embers and rifts for the next draw, blended over the opaque scene.
  * The renderer copies them. The list is empty again after that draw. */

@@ -22,6 +22,7 @@ typedef struct CSB_V22_Scan {
     uint8_t *color, *detail;
     float *vertices;     /* Position, uv and normal, resting on y = 0. */
     int vertex_count;
+    int clear_from;      /* Clear glass from this vertex on, or 0. */
     float height, half_width; /* The width of wall fittings only. */
     int width;           /* The size of a page, or twice that. */
     unsigned metallic_bands; /* Quarters of the page that hold metal. */

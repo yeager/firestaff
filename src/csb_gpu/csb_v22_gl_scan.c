@@ -201,8 +201,8 @@ static void paint_fine(CSB_V22_Scan *scan, const Fine *fine, uint8_t *owned,
         }
 }
 
-/* DM1 draws the flasks as clear glass. This scene has no clear surfaces, so
- * paint what glass shows: a hard shine, light that gathers low in the drink
+/* DM1 draws the flasks as clear glass. Here only an empty one is clear, so
+ * paint what a full one shows: a hard shine, light that gathers low in the drink
  * and a darker empty part above its surface. */
 static float glass(DM1ModernCreatureSurface *s, float height)
 {
@@ -219,6 +219,30 @@ static float glass(DM1ModernCreatureSurface *s, float height)
     for (int k = 0; k < 3; ++k)
         s->baseColor[k] *= drink ? 1.25f - 1.1f * height : 0.8f;
     return drink ? 0.28f * (1.0f - height / 0.46f) : 0.0f;
+}
+
+/* Put the glass of an empty flask after its stopper. The caller blends it over
+ * the finished scene. */
+static int glass_last(CSB_V22_Scan *scan, float stopper)
+{
+    const size_t face = 24u * sizeof(float);
+    float *sorted = malloc((size_t)scan->vertex_count * 8u * sizeof(float));
+    int at = 0;
+    if (!sorted) return 0;
+    for (int pass = 0; pass < 2; ++pass) {
+        if (pass) scan->clear_from = at;
+        for (int i = 0; i < scan->vertex_count; i += 3) {
+            const float *v = scan->vertices + (size_t)i * 8u;
+            if ((v[1] + v[9] + v[17] > 3.0f * stopper) == !pass) {
+                memcpy(sorted + (size_t)at * 8u, v, face);
+                at += 3;
+            }
+        }
+    }
+    memcpy(scan->vertices, sorted, (size_t)scan->vertex_count * 8u * sizeof(float));
+    free(sorted);
+    if (scan->clear_from == scan->vertex_count) scan->clear_from = 0;
+    return 1;
 }
 
 int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_graphic)
@@ -334,7 +358,12 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
             tinted[k] = *surfaces[k];
             surfaces[k] = &tinted[k];
             for (int c = 0; c < 3; ++c) tinted[k].baseColor[c] *= gain;
-            if (type == 8) glow[k] = glass(&tinted[k], v->y / 1.8f);
+            if (type == 8 && subtype == 20 && v->y <= 0.80f * 1.8f) {
+                /* Clear glass: nearly all that is seen of it is its shine. */
+                for (int c = 0; c < 3; ++c) tinted[k].baseColor[c] *= 0.16f;
+                tinted[k].roughness = 0.10f;
+                glow[k] = 0.0f;
+            } else if (type == 8) glow[k] = glass(&tinted[k], v->y / 1.8f);
             out[0] = v->x * scale[0] * SCAN_PIXEL;
             out[1] = v->y * rise * squash * SCAN_PIXEL;
             out[2] = v->z * scale[0] * deepen * SCAN_PIXEL;
@@ -360,7 +389,9 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
     free(order);
     free(owned);
     fine_free(&fine);
-    return 1;
+    /* ReDMCSB DEFS.H C20_POTION_EMPTY_FLASK. */
+    return type != 8 || subtype != 20 ||
+        glass_last(scan, 0.80f * 1.8f * rise * squash * SCAN_PIXEL);
 }
 
 int csb_v22_scan_load_fitting(CSB_V22_Scan *scan, unsigned kind)

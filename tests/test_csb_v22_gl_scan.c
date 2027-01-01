@@ -124,6 +124,21 @@ int main(void)
         green += c[3] && c[1] > 2 * c[0] && c[3] < 255;
     }
     CHECK(shiny > 1000 && green > 1000);
+    CHECK(!flask.clear_from);
+    csb_v22_scan_free(&flask);
+    /* An empty flask keeps its solid stopper first and its clear glass last. */
+    graphic = 579;
+    CHECK(csb_v22_scan_load(&flask, 8, 20, graphic));
+    CHECK(flask.clear_from > 0 && flask.clear_from < flask.vertex_count &&
+          flask.clear_from % 3 == 0);
+    float stopper = 9.0f, glass = 0.0f;
+    for (int i = 0; i < flask.vertex_count; i += 3) {
+        const float *v = flask.vertices + i * 8;
+        const float middle = (v[1] + v[9] + v[17]) / 3.0f;
+        if (i < flask.clear_from) stopper = fminf(stopper, middle);
+        else glass = fmaxf(glass, middle);
+    }
+    CHECK(stopper >= glass);
     csb_v22_scan_free(&flask);
     /* The wall fittings are one graphic high, with their back on the wall. */
     for (unsigned kind = 1; kind <= DM1_FITTING_TORCH; ++kind) {

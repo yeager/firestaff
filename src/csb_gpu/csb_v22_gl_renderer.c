@@ -668,7 +668,15 @@ static const char scene_fragment_source[] =
     "float slime=(moss>0.0?0.0:1.0-smoothstep(0.42,0.46,world_pos.y))*smoothstep(1.3,1.7,albedo.g/max(max(albedo.r,albedo.b),0.005))*smoothstep(0.01,0.04,albedo.g);"
     "albedo=mix(albedo,vec3(0.01,0.15,0.06)*(0.5+1.2*abs(fract(world_pos.y*5.0)-0.5)),emerald);"
     "albedo=mix(albedo,vec3(0.065,0.135,0.028)*(0.7+0.6*dent.w),slime);"
-    "metal*=1.0-emerald;detail.a=mix(detail.a,0.12,emerald);growth=slime;}"
+    "metal*=1.0-emerald;detail.a=mix(detail.a,0.12,emerald);growth=slime;"
+    /* White beside a green stone is the light on its upper facet. */
+    "vec4 broad=textureLod(albedo_atlas,uv,4.0);"
+    "float set=smoothstep(1.05,1.3,plate.g/max(max(plate.r,plate.b),0.001))*step(0.46,world_pos.y)*(moss>0.0?0.0:1.0);"
+    "float shine=set*rock*smoothstep(0.24,0.42,low)*smoothstep(1.02,1.2,broad.g/max(max(broad.r,broad.b),0.001));"
+    "albedo=mix(albedo,vec3(0.20,0.62,0.44),shine);metal*=1.0-shine;detail.a=mix(detail.a,0.12,shine);ao=mix(ao,1.0,shine);"
+    /* The black line around it is the shadow of the hole it sits in. */
+    "albedo=max(albedo,set*rock*vec3(0.040,0.034,0.026)*step(top,0.12));"
+    "slope.xy=mix(slope.xy,vec2(-0.25,0.30),shine);}"
     /* The red stones on a door are rubies with one bright and one dark side. */
     "else if(gem){metal=0.0;detail.a=0.12;if(albedo.r>2.0*max(albedo.g,albedo.b))"
     "albedo=vec3(0.50,0.012,0.016)*top*(0.45+0.9*smoothstep(-0.03,0.03,fract(world_pos.y*4.0+0.5)-0.5));}"
@@ -1121,7 +1129,10 @@ static const char scene_fragment_source[] =
     /* Thin cloth and wings are clearest where they face the camera. */
     "\n#ifndef CSB_STRUCTURE\nif(veil_opacity>0.0){float edge=1.0-abs(dot(n,v));"
     "result.a=smoothstep(veil_hem.x,veil_hem.y,world_pos.y)*"
-    "max(mix(veil_opacity,0.9,edge*edge*edge),clamp(emission,0.0,1.0));}\n#endif\n"
+    "max(mix(veil_opacity,0.9,edge*edge*edge),clamp(emission,0.0,1.0));"
+    /* Clear glass shows its shine and little else. */
+    "if(veil_hem.x<-2500.0)result.a=clamp(mix(veil_opacity,0.80,edge*edge)+"
+    "2.5*max(dot(radiance,vec3(0.3))-0.1,0.0),0.0,1.0);}\n#endif\n"
     "vec4 old=previous_view_projection*"
     "vec4(deformation_motion!=0?previous_world_pos:"
     "world_pos+previous_offset_owner.xyz,1.0);"
@@ -4362,6 +4373,8 @@ static int draw_internal(
                 weight *= 1.9f;
             }
             for (int k = 0; k < patches; ++k)
+                /* Clear glass lets most of the light through. */
+                if (actor->veil_hem[0] == CSB_V22_GL_GLASS_HEM) weight *= 0.45f;
                 actor_contact_weights[contact_count++] = weight;
         }
         actor_order[actor_index] = actor_index;
@@ -4402,11 +4415,13 @@ static int draw_internal(
         if (state->torch_actor_shadows || state->key_actor_shadows) {
             for (i = 0; i < actor_count; ++i) {
                 float bounds[5];
-                if (!actors[i].recessed &&
+                if (!actors[i].recessed && actors[i].veil_hem[0] != CSB_V22_GL_GLASS_HEM &&
                     csb_v22_actor_shadow_bounds(actors[i].packet, bounds)) {
                     /* The proxy is as round as the object is long, which is
-                     * wrong for a staff. On the floor its contact is enough. */
-                    if (actors[i].sculpt_skin && bounds[3] < 0.12f)
+                     * wrong for a staff or a loaf. On the floor its contact is enough. */
+                    if (actors[i].sculpt_skin && (bounds[3] < 0.12f ||
+                            (!actors[i].dof_subject &&
+                             bounds[3] - bounds[4] < 1.5f * bounds[2])))
                         continue;
                     /* Coincident proxies obscure the same part of a flame.
                      * Counting them twice would darken the penumbra. */
