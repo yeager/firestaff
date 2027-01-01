@@ -816,7 +816,9 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                     encounter, gx, gy, s->world.things->groups[79].health[0],
                                                                     s->world.party.mapX, s->world.party.mapY, adjacent);
                                                                 if (adjacent) {
-                                                                    int defeated = dm1fd_kill_group_with_native_spell(s, fb, 9, 79, 1);
+                                                                    int defeated = getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") ?
+                                                                        dm1fd_strike_and_step(s, fb, 9, 79) :
+                                                                        dm1fd_kill_group_with_native_spell(s, fb, 9, 79, 1);
                                                                     if (!defeated && s->world.things->groups[79].health[0])
                                                                         (void)dm1fd_kill_group_with_native_melee(s, fb, 9, 79);
                                                                 } else {
