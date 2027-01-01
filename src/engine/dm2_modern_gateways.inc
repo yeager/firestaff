@@ -238,9 +238,22 @@ static void gate_beasts(const Dm2Frame *frame, const DM2_ModernFixture *f)
 }
 
 /* 29, 32 and 50: two old trees lean together over the way. */
+static int gate_oak(const DM2_ModernFixture *f, float x, float turn)
+{
+    DM2_ModernBody *body = &s_dm2gl.masks[s_dm2gl.mask_count];
+    float at[3];
+    if (s_dm2gl.mask_count >= DM2_MASKS) return 0;
+    wall_at(f, x, STAND_FLOOR + 1.0f, -4, at);
+    *body = (DM2_ModernBody){ .model = 213, .x = at[0], .y = at[1], .z = at[2],
+        .turn = turn, .size = 118, .tint = { 0.84f, 0.80f, 0.60f } };
+    if (!dm2_modern_body_known(body)) return 0;
+    ++s_dm2gl.mask_count;
+    return 1;
+}
+
 static void gate_trees(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint bark = { {0.88f, 0.52f, 0.25f}, 0 };
+    static const Dm2Paint bark = { {0.50f, 0.31f, 0.17f}, 0 };
     static const float crown[][3] = { {24, 34, 20}, {38, 16, 22}, {58, 2, 22}, {82, -8, 22}, {112, -13, 22},
         {142, -8, 22}, {166, 2, 22}, {186, 16, 22}, {200, 34, 20}, {36, 50, 15}, {188, 50, 15},
         {60, 24, 13}, {164, 24, 13}, {96, 6, 13}, {128, 6, 13} };
@@ -251,13 +264,14 @@ static void gate_trees(const Dm2Frame *frame, const DM2_ModernFixture *f)
             {112 + 8 * s, 14, 1, 2.6f} };
         const float bough[4][4] = { {112 + 57 * s, 58, 2, 10}, {112 + 63 * s, 36, -4, 8}, {112 + 58 * s, 12, -3, 4},
             {112 + 40 * s, -8, 0, 2.5f} };
-        for (int i = 0; i + 1 < 7; ++i)
+        const int oak = gate_oak(f, 112 + 66 * s, side ? 2.6f : 0.45f);
+        for (int i = oak ? 4 : 0; i + 1 < 7; ++i)
             wall_bar(f, trunk[i][0], trunk[i][1], trunk[i][2], trunk[i + 1][0], trunk[i + 1][1], trunk[i + 1][2],
                      trunk[i][3], trunk[i + 1][3], 0, &bark);
-        for (int i = 0; i + 1 < 4; ++i)
+        for (int i = oak ? 3 : 0; i + 1 < 4; ++i)
             wall_bar(f, bough[i][0], bough[i][1], bough[i][2], bough[i + 1][0], bough[i + 1][1], bough[i + 1][2],
                      bough[i][3], bough[i + 1][3], 0, &bark);
-        for (int i = 0; i < 9; ++i) {
+        for (int i = 0; i < (oak ? 0 : 9); ++i) {
             /* Roots grip the ground. */
             const float a = 0.698f * (float)i + (float)side, reach = 29 + 9 * sinf(2.6f * (float)i);
             const float x = 112 + 63 * s;

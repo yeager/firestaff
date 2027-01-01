@@ -342,7 +342,7 @@ static void stand_reactor(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* A broken case of glass around two switches. */
 static void stand_case(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint blue = { {0.05f, 0.55f, 1.4f}, 2 };
+    static const Dm2Paint blue = { {0.03f, 0.10f, 0.80f}, 1 };
     static const Dm2Paint shard = { {0.95f, 0.82f, 0.04f}, 2 };
     static const Dm2Paint jade = { {0.18f, 0.75f, 0.42f}, 1 };
     static const float edge[7][2] = { {68, 88}, {82, 90}, {92, 84}, {104, 80}, {120, 80}, {134, 87}, {156, 78} };

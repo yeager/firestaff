@@ -216,7 +216,7 @@ static const char s_stoneFragment[] =
     "flat in vec4 vCorners,vPaint;flat in int vKind;\n"
     "out vec4 color;\n"
     "uniform sampler2DArray stoneMaps;uniform vec2 cameraXZ;\n"
-    "uniform float eye,light,sky,hedge;uniform vec3 tint[3];uniform vec3 fog;\n"
+    "uniform float eye,light,sky,hedge,roof;uniform vec3 tint[3];uniform vec3 fog;\n"
     "uniform int grid[8];uniform vec4 blobs[48];uniform int blobCount;\n"
 #include "dm1_modern_stone_shade_gl.inc"
     DM2_LIGHT_GLSL
@@ -243,7 +243,9 @@ static const char s_stoneFragment[] =
     " float lit=seen(carried(vec3(0.16,0.02,0.10)).xz,vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
     " vec3 c=base*vec3(1.0,0.72,0.47)*1.2*light*lit*vCorners.y+base*0.05*light;\n"
     " c+=base*zenith*sky*(0.55+0.60*max(n.y,0.0)+0.35*max(-n.z,0.0))*vCorners.y*2.2;\n"
-    " c*=mix(1.0,0.45,(1.0-mist)*smoothstep(2.2,5.5,far));c=distant(c,fog,far,vAt.y,0.13);color=vec4(tone(c),1);}\n"
+    " c*=mix(1.0,0.28,(1.0-mist)*smoothstep(1.9,5.2,far));\n"
+    /* The ground under the mist is a deep green. */
+    " if(vKind==6&&mist>0.0)c*=vec3(0.50,0.50,0.30);c=distant(c,fog,far,vAt.y,0.13);color=vec4(tone(c),1);}\n"
     "void main(){if(vAt.y>-0.49&&hidden(vAt,eye))discard;if(vKind>=5){foliage();return;}\n"
     " float layer=float(vKind*2),far=seen_from(vAt).z+eye;vec3 toward=normalize(carried(vec3(0,0,-eye))-vAt);\n"
     " vec3 level=normalize(vNormal);vec3 side=normalize(vAcross-level*dot(vAcross,level));\n"
@@ -279,6 +281,7 @@ static const char s_stoneFragment[] =
     "  form=vec4(fine*0.75*c/max(r,0.05)*clamp((r-0.36)*6.0,-1.0,1.0),0.35,mix(0.62,0.16+0.84*wire,fine));skin.rgb=vec3(mix(0.62,0.12+0.80*wire,fine));}\n"
     " vec3 n=normalize(side*form.x+up*form.y+level*sqrt(max(0.05,1.0-dot(form.xy,form.xy))));\n"
     " vec3 albedo=pow(skin.rgb,vec3(2.2))*(vPaint.a>0.0?vPaint.rgb*2.0:vKind==4?vec3(2.3,1.0,0.26):tint[vKind==3?0:vKind]*(vKind==3?1.25:hedge>0.0&&vKind==0?0.22:1.0));\n"
+    " if(vKind==1&&hedge>0.0&&mist>0.0)albedo*=vec3(0.45,0.45,0.27);\n"
     /* Dark where surfaces meet. */
     " float ao=corner(vLocal.x,vCorners.x)*corner(1.0-vLocal.x,vCorners.y)*\n"
     "  corner(vLocal.y,vCorners.z)*corner(1.0-vLocal.y,vCorners.w);\n"
@@ -306,11 +309,13 @@ static const char s_stoneFragment[] =
     " result+=albedo*(vec3(0.022,0.026,0.032)*(0.6+0.4*light)+zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
     " result+=albedo*lamplight(vAt,n,vLevel.xz);\n"
     " result*=mix(0.55,1.0,ao);\n"
-    " if(vPaint.a>0.2&&vPaint.a<0.3)result+=vPaint.rgb*0.9*min(0.25+1.6*light,1.0)*mix(1.0,0.16,smoothstep(1.7,4.9,seen_from(vAt).z+eye));\n"
+    " if(vPaint.a>0.2&&vPaint.a<0.3)result+=vPaint.rgb*0.9*min(0.12+1.7*light,1.0)*mix(1.0,0.16,smoothstep(1.7,4.9,seen_from(vAt).z+eye));\n"
     /* Little light gets into an alcove. */
     " if(vCorners.y>1.2)result*=0.62;\n"
     /* Shafts above and below fade into the dark. */
     " result*=exp(-7.0*max(0.0,max(vLevel.y-0.18,-0.50-vLevel.y)));\n"
+    /* The battlements are lost in the dark, though there is a sky. */
+    " result*=mix(1.0,vPaint.a>0.0?max(roof,0.35):roof,smoothstep(1.0,4.2,far));\n"
     " result=distant(result,fog,far,vAt.y,0.16);\n"
     " color=vec4(tone(result),1.0);}\n";
 
@@ -331,7 +336,7 @@ static const char s_meshVertex[] =
 static const char s_meshFragment[] =
     "#version 330 core\n"
     "in vec3 vAt,vNormal,vColor,vSurface;in vec2 vUv;out vec4 color;\n"
-    "uniform float eye,light,sky,gone;uniform vec3 fog;uniform int grid[8],skinned;\n"
+    "uniform float eye,light,sky,gone,roof;uniform vec3 fog;uniform int grid[8],skinned;\n"
     "uniform vec2 stand;uniform sampler2D skin,form;uniform vec3 tint,bounce;\n"
     DM2_LIGHT_GLSL
     DM2_CAMERA_GLSL
@@ -377,7 +382,7 @@ static const char s_meshFragment[] =
     " result*=mix(0.6,1.0,ao);\n"
     /* The weak glow of a drink is light that it gathers, so it needs some. */
     " result+=albedo*glow*(skinned!=1&&glow<0.11?min(1.2*light,1.0):1.0);\n"
-    " float far=seen_from(vAt).z+eye;result=distant(result,fog,far,vAt.y,0.16);\n"
+    " float far=seen_from(vAt).z+eye;result*=mix(1.0,roof,smoothstep(1.0,4.2,far));result=distant(result,fog,far,vAt.y,0.16);\n"
     " color=vec4(tone(result),1.0);}\n";
 
 /* Rain falls through the squares ahead. Every fifth drop is a splash instead. */
@@ -473,21 +478,28 @@ static const char s_spriteFragment[] =
     " vec3 c=mix(rim,mid,smoothstep(0.10,0.55,heat));c=mix(c,core,smoothstep(0.55,1.15,heat));\n"
     " float shine=0.42*exp(-3.2*r*r)*smoothstep(1.0,0.70,r);\n"
     " return vec4(mix(mid,c,a),max(a,shine));}\n"
-    /* A funnel of wind: threads and leaves that run round it, first those on
-     * its back and then those in front. */
-    "vec4 whirl(){float h=1.0-uv.y,c=0.5+0.08*sin(4.5*h-2.6*seconds)*(1.2-h);\n"
-    " float r=mix(0.03,0.42,pow(h,1.35)),u=(uv.x-c)/r;vec4 sum=vec4(0);\n"
+    /* A funnel of wind: torn streaks of dust that climb as they run round it,
+     * first those on its back and then those in front, with leaves in them. */
+    "vec4 whirl(){float h=1.0-uv.y,c=0.5+0.07*sin(4.5*h-2.6*seconds)*(1.2-h);\n"
+    " float r=mix(0.035,0.40,pow(h,1.2))*(0.80+0.45*smoke(vec2(5.0*h-1.7*seconds,3.0))),u=(uv.x-c)/r;vec4 sum=vec4(0);\n"
     " if(abs(u)<1.0)for(int side=0;side<2;side++){float a=side==0?3.14159-asin(u):asin(u);\n"
-    "  float round_=a/6.28318-seconds*(1.1-0.45*h),up=h+0.20*r*cos(a),lift=up*38.0;\n"
-    "  float ring=floor(lift),w=fract(round_+0.37*ring);\n"
-    "  float thread=smoothstep(0.55,0.75,cloud(vec2(w*7.0,ring*3.7)))*smoothstep(0.55,0.15,abs(fract(lift)-0.5))*smoothstep(0.0,0.08,w)*smoothstep(1.0,0.92,w);\n"
-    "  vec3 tone=mix(vec3(0.50,0.53,0.52),vec3(0.85,0.88,0.84),pick(vec2(ring,3.0)));\n"
-    "  vec2 cell=vec2(w*9.0,h*11.0+0.5*cos(a)),q=fract(cell)-0.5;float lot=pick(floor(cell)+17.0);\n"
-    "  float leaf=lot>0.72?smoothstep(0.26,0.18,length(q*mat2(0.8,0.6,-0.9,1.2)+0.12*sin(lot*90.0+4.0*seconds))):0.0;\n"
-    "  tone=mix(tone,lot>0.86?vec3(0.42,0.27,0.06):vec3(0.10,0.42,0.12),leaf);\n"
-    "  float dim=side==0?0.45:1.0,mist=(side==0?0.22:0.55)*smoke(vec2(w*5.0,h*5.0-seconds));\n"
-    "  float cover=max(max(thread*0.90,leaf),mist)*smoothstep(0.97,0.90,up);\n"
-    "  sum=vec4(mix(sum.rgb,tone*dim,cover/max(cover+sum.a*(1.0-cover),0.001)),cover+sum.a*(1.0-cover));}\n"
+    "  float turn=a/6.28318-seconds*(1.3-0.55*h),climb=h+0.16*r*cos(a)-0.075*a/6.28318;\n"
+    "  float fine=smoke(vec2(turn*9.0,climb*46.0)),wide=smoke(vec2(turn*3.5+5.0,climb*13.0-0.6*seconds));\n"
+    "  float streak=smoothstep(0.42,0.66,fine*0.62+wide*0.46),dust=0.20+0.45*smoothstep(0.25,0.75,wide);\n"
+    "  vec3 tone=mix(vec3(0.34,0.37,0.34),vec3(0.86,0.90,0.84),smoothstep(0.35,0.80,fine));\n"
+    "  tone=mix(tone,vec3(0.20,0.46,0.22),0.65*smoothstep(0.62,0.74,cloud(vec2(turn*4.0+19.0,climb*9.0))));\n"
+    "  vec2 cell=vec2(turn*13.0,climb*15.0),q=fract(cell)-0.5;float lot=pick(floor(cell)+17.0),tip=lot*90.0+5.0*seconds;\n"
+    "  q=mat2(cos(tip),sin(tip),-sin(tip),cos(tip))*q*vec2(1.0,1.15);\n"
+    "  float leaf=lot>0.72?smoothstep(0.14,0.08,abs(q.y)+1.1*q.x*q.x-0.02*sin(tip)):0.0;\n"
+    "  tone=mix(tone,(lot>0.92?vec3(0.50,0.36,0.08):vec3(0.13,0.40,0.10))*(0.75+0.5*sin(tip)*sin(tip)),leaf);\n"
+    "  float rim=smoothstep(1.0,0.72,abs(u)),ends=smoothstep(1.0,0.80,h+0.10*(fine-0.5))*smoothstep(0.0,0.05,h);\n"
+    "  float cover=max(max(streak*0.85,dust)*rim,leaf)*ends*(side==0?0.60:1.0);tone*=side==0?0.55:1.0;\n"
+    "  sum=vec4(mix(sum.rgb,tone,cover/max(cover+sum.a*(1.0-cover),0.001)),cover+sum.a*(1.0-cover));}\n"
+    /* What it has thrown out flies round it. */
+    " for(int i=0;i<14;i++){float k=float(i),b=6.28318*pick(vec2(k,61.0))+seconds*(3.0+2.0*pick(vec2(k,67.0)));\n"
+    "  float up=fract(pick(vec2(k,71.0))+0.13*seconds);vec2 q=uv-vec2(0.5+(0.12+0.34*up)*(1.05+0.25*pick(vec2(k,73.0)))*cos(b),1.0-up);\n"
+    "  float fleck=smoothstep(0.016,0.007,length(q*vec2(1.0,2.4+0.9*sin(3.0*b))))*smoothstep(0.0,0.1,up)*smoothstep(1.0,0.85,up);\n"
+    "  sum=mix(sum,vec4(i%3==0?vec3(0.75,0.78,0.72):vec3(0.16,0.38,0.12),1.0),fleck);}\n"
     " return sum;}\n"
     /* The living fire: a flame with two arms and, from in front, a grin. */
     "vec4 blaze(bool grin){float h=1.0-uv.y,x=2.0*uv.x-1.0;\n"
@@ -1891,6 +1903,8 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
         maps = maps && bind_item_skin(maps, scene->wait, since);
         g->Uniform1i(uniform(program, "skinned"), !body->kind ? 1 : maps ? 2 : 0);
         g->Uniform1f(uniform(program, "gone"), body->gone);
+        g->Uniform1f(uniform(program, "roof"), scene->top >= DM2_SCENE_ROOF ? 1.0f
+                     : still ? 0.10f : 0.45f);
         g->Uniform3fv(uniform(program, "tint"), 1, body->kind ? plain : body->tint);
         g->Uniform2f(uniform(program, "stand"), body->x,
                      body->z - (in_alcove(scene, body) ? 0.4f : 0.0f));
@@ -1937,6 +1951,7 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform1f(uniform(program, "light"), buffer == s_dm2gl.craftVbo
                  ? 1.35f * (0.09f + 0.91f * scene->light) : scene->light);
     g->Uniform1f(uniform(program, "hedge"), scene->style == 2 ? 1.0f : 0.0f);
+    g->Uniform1f(uniform(program, "roof"), scene->top < DM2_SCENE_ROOF ? 0.10f : 1.0f);
     g->Uniform1f(uniform(program, "sky"), !scene->sky ? 0.0f : buffer == s_dm2gl.craftVbo
                  ? 1.9f * scene->day : scene->day);
     g->Uniform3fv(uniform(program, "tint"), 3, tint);

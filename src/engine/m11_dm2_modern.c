@@ -598,6 +598,9 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
             return;
         }
         /* Each tree has a way of its own, which the leaves in add_tree need. */
+        if (scene->mist > 0 && f->type == 4)
+            /* Dead wood stands black in the mist. */
+            for (int i = 0; i < 3; ++i) body.tint[i] = i == 2 ? 0.22f : 0.25f;
         f->out = 0.7f * (float)((7 * mx + 13 * my) & 15) -
             1.5707963f * (float)scene->direction;
         body.turn = f->out;
@@ -860,7 +863,7 @@ static const CreatureTwin *creature_twin(int type)
         { 9, 109, 0, 1.0f, 0.0f, {1.9f, 1.4f, 2.0f} },   /* slime */
         { 14, 114, 0, 1.0f, 0.0f, {1.6f, 1.45f, 1.4f} },  /* barbarian */
         { 15, 115, 0, 1.0f, 0.0f, {1.15f, 1.55f, 0.75f} },  /* cave crawler */
-        { 18, 118, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* Tree Gorgon */
+        { 18, 118, 0, 1.0f, 0.0f, {0.42f, 0.38f, 0.36f} },  /* Tree Gorgon */
         { 34, 134, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.6f} },  /* merchants */
         { 67, 167, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
         { 68, 168, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },

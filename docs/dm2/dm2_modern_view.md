@@ -158,6 +158,10 @@ its square is, and depth only decides what hides what.
 - The cobweb (9/128) hangs flat on its wall and also across the corner below
   the ceiling, which is how Original draws it from the side.
 - Cave rock is darker than masonry, or orange turns yellow in the torchlight.
+- The battlements (GRAPHICSSET 4) get dark with the distance although there is a
+  sky (`roof` in the shaders), and so do hedges. Ground in the mist is darker.
+- The gates of two trees (10/29, 32 and 50) are two sculpted oaks, file 213. The
+  built trunks are only used without that file.
 - The statue on the grave (15/58) is a still figure. A negative tint in
   `s_figures` tells the mesh shader to draw it in plain stone.
 - What lies on a table (15/25, 59 and 60) stands on its top. The height of the
