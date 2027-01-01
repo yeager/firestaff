@@ -188,6 +188,76 @@ static void test_open_square_group_reaches_party_map(void)
     if (draws != 5) printf("  drawn: %d\n", draws);
 }
 
+/* A single approaching creature (behaviour 7) steps east into an open C05 that
+ * sends it straight back to its own square, faced south. F0267 then returns FALSE and F0209
+ * still calls F0206, so the creature faces the way it stepped. */
+static void test_group_returned_by_teleporter_turns(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct DM1_Event_V1 event;
+    unsigned char raw[176];
+    unsigned short group = (unsigned short)(THING_TYPE_GROUP << 10);
+    int i, direction = -1;
+
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = (int)sizeof(raw);
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 9;
+    dungeon.level_heights[0] = 1;
+    dungeon.map_creature_type_count[0] = 1;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 100;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[THING_TYPE_TELEPORTER] = 110;
+    dungeon.thing_type_counts[THING_TYPE_TELEPORTER] = 1;
+    dungeon.thing_data_bases[THING_TYPE_GROUP] = 120;
+    dungeon.thing_type_counts[THING_TYPE_GROUP] = 1;
+    for (i = 0; i < 9; ++i) raw[i] = 0x20u;
+    raw[0] = 0x30u;              /* The group's square. */
+    raw[1] = 0xb8u;              /* Open C05 with its record. */
+    raw[9] = 2u;
+    for (i = 0; i < 9; ++i) put_le16(raw, 76 + 2 * i, i > 1 ? 2 : i);
+    put_le16(raw, 100, group);
+    put_le16(raw, 102, (unsigned short)(THING_TYPE_TELEPORTER << 10));
+    put_le16(raw, 110, THING_ENDOFLIST);
+    put_le16(raw, 112, 0x7800u); /* Everything, faced south, target (0, 0). */
+    put_le16(raw, 120, THING_ENDOFLIST);
+    put_le16(raw, 122, THING_ENDOFLIST);
+    raw[124] = 2u;
+    raw[125] = 0xffu;
+    put_le16(raw, 126, 100u);
+    put_le16(raw, 134, 0x0107u); /* Behaviour 7, facing east. */
+    csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = 3;
+    profile.champion_count = 1;
+    profile.game_time = 100u;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 1u;
+    memset(&event, 0, sizeof(event));
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = group;
+    profile.active_group_state[0].cells = 0xffu;
+    profile.active_group_state[0].directions = 1u;
+    profile.active_group_state[0].target_map_x = 3;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              read_le16(raw + 100) == group,
+          "the C05 sends the group back to its own square");
+    for (i = 0; i < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP; ++i)
+        if (profile.active_group_state[i].valid &&
+            profile.active_group_state[i].group_thing == group)
+            direction = profile.active_group_state[i].directions & 3;
+    CHECK(direction == 1, "and F0206 turns it east all the same");
+    if (direction != 1) printf("  direction: %d\n", direction);
+}
+
 /* A native C15/C25 pair follows a single open C05. A stale owner
  * fingerprint must leave the square and event unchanged. */
 static void test_open_square_explosion(int stale)
@@ -521,6 +591,7 @@ int main(void)
 {
     test_level_load_event();
     test_open_square_group_reaches_party_map();
+    test_group_returned_by_teleporter_turns();
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
     CSB_V1_F0175GroupThingReceiptPc34 group_receipt;

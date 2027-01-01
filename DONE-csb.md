@@ -1,3 +1,12 @@
+## Creatures that a teleporter sends straight back
+
+A group that chases the party may step into a teleporter that leads back to the
+group's own square. F0267 then does not end its turn, and F0209 still calls
+F0206, which turns the group the way it stepped and draws one random number
+when two creatures stand there. Firestaff left the turn out. Found in a random
+round of 500 moments on level 2 against the Atari ST original; that round is
+identical now. Test: `csb_v1_f0249_open_square_group_receipt_pc34_compat`.
+
 ## Thieves' Eye in moving doors and behind clouds in CSB Modern
 
 F0111 cuts C16 into the door bitmap before it draws the panel, so the hole goes

@@ -12074,12 +12074,10 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         record->mapIndex, target_x, target_y);
                     if (moved) {
                         int group_alive = 1;
-                        int consequence_moves;
                         csb_v1_runtime_request_creature_movement_sound(
                             profile, (int)thing_record[4],
                             target_x, target_y);
-                        consequence_moves =
-                            csb_v1_runtime_apply_group_consequences_at_square(
+                        (void)csb_v1_runtime_apply_group_consequences_at_square(
                                 profile, &group_thing,
                                 &target_map_index, &target_x, &target_y,
                                 &group_alive, record->mapIndex, record->mapX, record->mapY);
@@ -12093,13 +12091,14 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         }
                         if (thing_record && thing_type == 4 &&
                             thing_size >= 16) {
-                            if (consequence_moves == 0) {
-                                csb_v1_runtime_set_active_group_direction_group(
-                                    profile, group_thing, thing_record,
-                                    target_map_index, target_x, target_y,
-                                    initial_move_direction,
-                                    creature_count, creature_size);
-                            }
+                            /* GROUP.C F0209 T0209061 to T0209073: unless F0267
+                             * ends the turn, F0206 turns the group, also one
+                             * a teleporter sent back to its own square. */
+                            csb_v1_runtime_set_active_group_direction_group(
+                                profile, group_thing, thing_record,
+                                target_map_index, target_x, target_y,
+                                initial_move_direction,
+                                creature_count, creature_size);
                             csb_v1_runtime_sync_active_group_state_from_record(
                                 profile, group_thing, thing_record,
                                 target_map_index, target_x, target_y, 1, 1);
@@ -12170,14 +12169,12 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     }
                     if (moved) {
                         int group_alive = 1;
-                        int consequence_moves;
                         csb_v1_runtime_request_creature_movement_sound(
                             profile,
                             (int)thing_record[4],
                             target_x,
                             target_y);
-                        consequence_moves =
-                            csb_v1_runtime_apply_group_consequences_at_square(
+                        (void)csb_v1_runtime_apply_group_consequences_at_square(
                             profile,
                             &group_thing,
                             &target_map_index,
@@ -12199,18 +12196,19 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         }
                         if (thing_record && thing_type == 4 &&
                             thing_size >= 16) {
-                            if (consequence_moves == 0) {
-                                csb_v1_runtime_set_active_group_direction_group(
-                                    profile,
-                                    group_thing,
-                                    thing_record,
-                                    target_map_index,
-                                    target_x,
-                                    target_y,
-                                    initial_move_direction,
-                                    creature_count,
-                                    creature_size);
-                            }
+                            /* GROUP.C F0209 T0209061 to T0209073: unless F0267
+                             * ends the turn, F0206 turns the group, also one
+                             * a teleporter sent back to its own square. */
+                            csb_v1_runtime_set_active_group_direction_group(
+                                profile,
+                                group_thing,
+                                thing_record,
+                                target_map_index,
+                                target_x,
+                                target_y,
+                                initial_move_direction,
+                                creature_count,
+                                creature_size);
                             csb_v1_runtime_sync_active_group_state_from_record(
                                 profile,
                                 group_thing,
