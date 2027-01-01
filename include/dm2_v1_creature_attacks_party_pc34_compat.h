@@ -50,6 +50,7 @@ typedef struct {
     int16_t heros_in_party;
     int16_t hero_hp[4];
     uint8_t hero_partypos[4];
+    uint8_t hero_b_29[4]; /* the hardest blow so far, plus one */
 
     /* Gametick */
     int32_t gametick;

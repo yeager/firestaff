@@ -32,6 +32,7 @@
 - The party in Dungeon Master II walks at the original pace. It used to walk twice as fast. A heavily loaded party is slower, and a key pressed a moment too early is kept.
 - The Spell Reflector spell in Dungeon Master II works on an empty square.
 - In Dungeon Master II, creatures strike the square they aimed at, so stepping aside saves you, and they can hit doors and each other. Traps, item teleporters, summoners and shop pictures on side walls behave as in the original.
+- Nimble champions in Dungeon Master II dodge blows, as in the original. They were always hit, so every fight was too hard.
 - Weapons in Dungeon Master II hit as hard as in the original, darkness makes blows miss, and creatures turn round when struck. They were too weak.
 - The final fight of Dungeon Master II follows the original, and you can keep moving until the final film.
 - Rain in Dungeon Master II leans the right way from both sides, also in the half-way picture of a step.

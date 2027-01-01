@@ -19,6 +19,9 @@ int dm2_v1_creature_attacks_party_full(
     }
 
     receipt->valid = 1;
+    /* The hero keeps the hardest blow until the hero's death; a weaker one
+     * asks for no direction and so draws nothing (c_creature.cpp:1237). */
+    memcpy(receipt->hero_b_29, state->hero_b_29, sizeof(receipt->hero_b_29));
 
     /* c_creature.cpp:1020-1028 — extract direction from spx_word_0e */
     int16_t direction = (int16_t)(((uint16_t)(state->spx_word_0e << 6)) >> 14);

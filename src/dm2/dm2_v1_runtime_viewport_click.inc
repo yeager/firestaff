@@ -54,15 +54,16 @@ static void dm2_runtime_hero_stamina(DM2_V1_RuntimeState *rt, int index,
 static int dm2_runtime_hero_ability(DM2_V1_RuntimeState *rt,
                                     const DM2_V1_Hero *hero, int ability)
 {
-    int value = hero->ability[ability][DM2_CUR];
+    int16_t roll = 0;
+    /* c_hero.cpp:81-98: an aura adds a roll, worn things add their part. */
     if (hero->ench_power != 0 && hero->ench_aura >= 3 && hero->ench_aura <= 6 &&
         hero->ench_aura - 2 == ability) {
         const int power = hero->ench_power > 100 ? 100 : hero->ench_power;
-        value += dm2_v1_drops_rand16(&rt->session_rng,
-                                     (uint16_t)(((value * power) >> 7) + 1)) +
-            4;
+        roll = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, (uint16_t)(
+            ((hero->ability[ability][DM2_CUR] * power) >> 7) + 1));
     }
-    return value < 10 ? 10 : value > 220 ? 220 : value;
+    return dm2_v1_hero_get_adj_ability1_raw(
+        (DM2_V1_Hero *)hero, (DM2_Ability)ability, DM2_CUR, roll);
 }
 
 /* CHAMPION_COMPUTE_ATTACK_OR_THROW_STRENGTH (SKULLWIN/c_querydb.cpp:2237)
@@ -76,7 +77,7 @@ static int dm2_runtime_hero_strength(DM2_V1_RuntimeState *rt, int index,
     const int luck = (int)(dm2_v1_drops_rand24(&rt->session_rng) & 15u);
     const uint8_t ability = (uint8_t)(luck + dm2_runtime_hero_ability(
         rt, hero, DM2_ABILITY_STRENGTH));
-    const uint16_t load = (uint16_t)dm2_v1_hero_get_max_load_raw(hero, 0);
+    const uint16_t load = (uint16_t)dm2_runtime_hero_max_load(rt, hero);
     const uint16_t weight = (uint16_t)dm2_runtime_item_weight(rt, item);
     const uint8_t level =
         (uint8_t)dm2_runtime_spell_skill_level(rt, hero, skill);

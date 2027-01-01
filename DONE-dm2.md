@@ -1,3 +1,25 @@
+## Dodging, shoves, clouds and castle fights (2026-12)
+
+67 more fights of the DOS program, 40 of them on the castle's levels 25 to 37,
+were recorded and compared tick by tick. They showed eight faults; with them
+corrected a diagnostic version agreed in every usable recording. This version is
+written from the same findings and has not been measured side by side yet.
+
+- A champion nimble enough to get out of the way was always hit. Three times of
+  four the blow misses, and else luck is tried (`c_creature.cpp:727-745`).
+  Every fight was harder than in the original.
+- Worn things count towards an ability (`c_hero.cpp:81-98`), and the load limit
+  asks for the strength once more in a blow or throw (`c_querydb.cpp:2266`).
+- A shove moves the party at once (`c_move.cpp:726-790`), and the thing on the
+  pointer counts in the load of the party (`c_hero.cpp:197`, source only).
+- Creatures that do not care about the dark walk without asking for darkness or
+  invisibility (`c_1c9a.cpp:6615-6625`, and the bytes behind `table1d6290`).
+- The hardest blow a champion took is remembered between attacks
+  (`c_creature.cpp:1237`).
+- A cloud spares a creature that nothing can strike (`c_cloud.cpp:662`).
+- After a cast only the first rune and the count are cleared
+  (`c_events.cpp:2775`), which shows in saved games.
+
 ## Rain compared with the original (2026-12)
 
 Pictures of the DOS program with known random numbers showed three faults in how

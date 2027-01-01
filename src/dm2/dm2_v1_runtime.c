@@ -903,6 +903,8 @@ int dm2_v1_runtime_light_source_identity(
 
 static void dm2_runtime_copy_source_hero_to_snapshot(
     DM2_V1_SessionState *session, int slot, const DM2_V1_Hero *hero);
+static void dm2_runtime_take_creature_push(DM2_V1_RuntimeState *rt);
+static int dm2_runtime_item_weight(DM2_V1_RuntimeState *rt, uint16_t item);
 
 /* ROTATE_SQUAD (skcore.cpp:11808-11846): the champions' squares and facings
  * turn with the party, so the formation looks the same from behind. */
@@ -6097,7 +6099,7 @@ int dm2_v1_runtime_cast_spell_player(
          * save/load snapshot in sync; M11's spell buffer is only a view of
          * this state and cannot stand in for the runtime mutation. */
         if (receipt.cast.valid && receipt.cast.failure.clears_runes) {
-            memset(hero->rune, 0, sizeof(hero->rune));
+            hero->rune[0] = 0; /* the rest stays (c_events.cpp:2775) */
             hero->nrunes = 0;
             dm2_runtime_copy_source_hero_to_snapshot(
                 &rt->session_snapshot, hero_index, hero);
@@ -10194,6 +10196,7 @@ static int32_t dm2_runtime_ccm_attack_party(
     for (int i = 0; i < DM2_MAX_HEROES; ++i) {
         state.hero_hp[i] = goal->runtime->source_party.hero[i].curHP;
         state.hero_partypos[i] = (uint8_t)goal->runtime->source_party.hero[i].partypos;
+        state.hero_b_29[i] = (uint8_t)goal->runtime->source_party.hero[i].b_29;
     }
     memset(&callbacks, 0, sizeof(callbacks));
     callbacks.abs_fn = dm2_runtime_ccm_abs16;
@@ -15470,6 +15473,20 @@ static void dm2_runtime_missile_reschedule_creature(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map,
     int16_t creature, DM2_V1_CaiiAttackReceipt *attack);
 
+static int dm2_runtime_creature_untouchable(DM2_V1_RuntimeState *rt,
+                                            const uint8_t *record,
+                                            const DM2_AIDefinition *ai);
+
+/* Nothing strikes a creature while its picture says so (DM2_1c9a_0958). */
+static int dm2_runtime_cloud_spares(DM2_V1_RuntimeState *rt, int16_t creature)
+{
+    const uint8_t *record =
+        dm2_v1_record_pool_address(&rt->record_pools, creature);
+    const DM2_AIDefinition *ai = NULL;
+    return record && dm2_v1_creature_ai_spec_def((int)record[4], &ai) && ai &&
+        dm2_runtime_creature_untouchable(rt, record, ai);
+}
+
 static int dm2_runtime_process_cloud_timer(
     void *user, const DM2_V1_SourceTimer *timer, uint16_t source_index,
     DM2_V1_ProceedTimersReceipt *receipt) {
@@ -15532,7 +15549,8 @@ static int dm2_runtime_process_cloud_timer(
         creature = dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x,
                                           y);
         if (!DM2_V1_RECORD_HANDLE_IS_NONE(creature) && rt->caii_ready &&
-            rt->caii.valid && rt->caii.slots) {
+            rt->caii.valid && rt->caii.slots &&
+            !dm2_runtime_cloud_spares(rt, creature)) { /* c_cloud.cpp:662 */
             const int damage = dm2_runtime_mind_cloud_damage(
                 rt, (uint16_t)cloud, creature);
             DM2_V1_CaiiAttackReceipt attack;
@@ -17552,6 +17570,9 @@ static void dm2_runtime_missile_shove(
         y == dm2_v1_runtime_get_party_y()) {
         rt->source_creature_push = (dir & 3) + 1;
         rt->source_creature_push_force = force;
+        /* c_move.cpp:726-790 calls PERFORM_MOVE here, which also asks for the
+         * champions' pace now; an aura of strength draws numbers for that. */
+        dm2_runtime_take_creature_push(rt);
     }
 }
 
@@ -28701,7 +28722,17 @@ static void dm2_runtime_take_creature_push(DM2_V1_RuntimeState *rt)
                     i < DM2_MAX_HEROES; ++i) {
         if (rt->source_party.hero[i].curHP == 0) continue;
         dm2_runtime_bump_noise(rt, i, x, y);
-        load += rt->source_party.hero[i].weight / 10;
+        {
+            /* get_player_weight (c_hero.cpp:197): the thing on the pointer
+             * weighs on the leader. */
+            int own = rt->source_party.hero[i].weight;
+            if (i == rt->source_event_hero_index &&
+                rt->leader_hand_object != 0u &&
+                rt->leader_hand_object < 0xfffeu)
+                own += dm2_runtime_item_weight(
+                    rt, (uint16_t)rt->leader_hand_object);
+            load += own / 10;
+        }
         ++alive;
     }
     if (alive == 0 || (force < 0xfe && force <= load / alive + 40)) return;
@@ -37191,6 +37222,9 @@ static int dm2_runtime_attack_creature_at(
                 (int)(dm2_v1_drops_rand24(&rt->session_rng) & 15u);
             request.hero_ability = (uint8_t)(luck_of_the_arm +
                 dm2_runtime_hero_ability(rt, hero, DM2_ABILITY_STRENGTH));
+            /* The load limit asks for the strength once more (2266). */
+            request.hero_max_load =
+                (uint16_t)dm2_runtime_hero_max_load(rt, hero);
             (void)dm2_v1_skproject_compute_player_attack_or_throw_strength(
                 request.hero_ability, request.hero_max_load,
                 request.item_weight, (uint8_t)request.hero_skill_level,
@@ -39040,7 +39074,7 @@ static void dm2_runtime_spell_finish(
             &dm2_runtime_adjust_skills_callbacks, rt);
         dm2_runtime_apply_spell_cooldown(rt, hero, cast->cooldown_ticks);
     }
-    memset(hero->rune, 0, sizeof(hero->rune));
+    hero->rune[0] = 0; /* the rest stays (c_events.cpp:2775) */
     hero->nrunes = 0;
     dm2_runtime_copy_source_hero_to_snapshot(
         &rt->session_snapshot, hero_index, hero);

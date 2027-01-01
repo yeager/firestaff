@@ -91,10 +91,12 @@ int32_t dm2_v1_creature_attacks_player_receipt(
             hit = 0;
         } else {
             int16_t rdir = cb->randdir ? cb->randdir(ctx) : 0;
-            if (rdir == 0)
-                hit = 0;
-            else
-                hit = 1;
+            /* c_creature.cpp:727-745: a champion who is nimble enough gets out
+             * of the way three times of four, and else has luck to try. */
+            if (rdir != 0) {
+                receipt->dodged = 1;
+                return 0;
+            }
         }
 
         if (!hit) {

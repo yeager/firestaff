@@ -2152,6 +2152,7 @@ static int mind_find_way(DM2_Mind *m, int x, int y, int mode, int count,
     int best = -1, longest = 0, wanted = 0, vertical = 0;
     int node_x = x, node_y = y, node_map = m->map;
     int turns = 1, turn = 0, wall = 0, winner = -1;
+    int keen;
     DM2_MindStep at;
 
     if (count <= 0) return -1;
@@ -2160,6 +2161,12 @@ static int mind_find_way(DM2_Mind *m, int x, int y, int mode, int count,
         goals[0].steps = 0;
         return 0;
     }
+    /* FIND_WALK_PATH (c_1c9a.cpp:6615-6625) looks the whole mode up in the nine
+     * bytes of table1d6290, the 0x20 of a careless creature included. The PC
+     * program then reads the words behind the table: 0xff for mode 0x20, zero
+     * for 0x24 and 0x25. Such a walk ignores darkness, invisibility and the
+     * rule that keeps the creature near its own map. */
+    keen = mode == 3 || mode == 7 || mode == 8 || mode == 0x20;
     memset(maps, 0, sizeof(maps));
     memset(states, 0, sizeof(states));
     for (int i = 0; i < count; ++i) {
@@ -2196,7 +2203,8 @@ static int mind_find_way(DM2_Mind *m, int x, int y, int mode, int count,
         } else if (goal->kind == 24u) {
             state->distance = 0x7fu;
         }
-        if (goal->kind < 28u && (traits[goal->kind] & 0x20u) != 0u) {
+        if (!keen && goal->kind < 28u &&
+            (traits[goal->kind] & 0x20u) != 0u) {
             const int unseen = mind_party_unseen(m);
             if (unseen == 1) goal->reach = (int8_t)(goal->reach >> 3);
             else if (unseen == 2) goal->reach = -1;
@@ -2232,7 +2240,7 @@ static int mind_find_way(DM2_Mind *m, int x, int y, int mode, int count,
                     !mind_goal_here(m, &goals[i], &states[i], maps, &at, x,
                                     y))
                     continue;
-                if ((m->flags & 0x2000u) != 0u && m->map != start_map &&
+                if (!keen && (m->flags & 0x2000u) != 0u && m->map != start_map &&
                     m->map != mind_party_map(m))
                     continue;
                 winner = i;
@@ -2364,7 +2372,7 @@ next:
                                                  node_x, node_y, tx, ty,
                                                  at.dir, &closed))
                                 continue;
-                            if ((m->flags & 0x2000u) != 0u &&
+                            if (!keen && (m->flags & 0x2000u) != 0u &&
                                 m->map != start_map &&
                                 m->map != mind_party_map(m))
                                 continue;
