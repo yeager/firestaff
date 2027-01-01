@@ -1,3 +1,13 @@
+## Rain seen through an opening (2026-12)
+
+When it rains, the DOS program fills the opening of some floor pictures with
+rain before it draws their frame (`c_gui_vp.cpp:993-1053`, `4735-4767`; word 99
+of the picture). These are the cave mouths and arches on maps 11, 18, 19, 22,
+23, 24, 28, 31, 32, 34 and 43, so rain is now seen from inside them. The two
+random numbers this takes are drawn as in the source; the order of the two is a
+guess, since the source leaves it to the compiler. Seen on DOS screenshots of
+Firestaff, not yet compared with the original. Modern mode does not show it.
+
 ## Three last differences in how creatures think (2026-12)
 
 - A creature that faces north turns to west when its blow asks for a left turn

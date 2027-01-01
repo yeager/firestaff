@@ -326,6 +326,9 @@ static void dm2_runtime_populate_floor_pictures(DM2_V1_RuntimeState *rt,
                     twice ? 0 : flip, distance, &out->frame)) continue;
             out->frame.colorkey = colorkey;
             out->frame.colorkey2 = hole;
+            out->weather_hole = distance != 0 &&
+                dm2_runtime_floor_picture_word(loader, index,
+                                               DM2_FLOOR_WORD_WEATHER_HOLE) != 0u;
         }
     }
 }

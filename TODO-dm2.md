@@ -51,8 +51,8 @@ differences are item 11. Most important first:
    nobody has listened to the new sound
    reach. When a pool of scrolls or containers is full, the source clears a
    record without unlinking it, and so does Firestaff.
-6. Presentation: pressed-state pictures of some panels and rain seen through
-   the hole of a gate are not drawn. The restart choice after a defeat keeps
+6. Presentation: pressed-state pictures of some panels are not drawn. Modern
+   does not show the rain seen through a cave mouth. The restart choice after a defeat keeps
    a grey strip whose source was not found.
 7. A champion's items that a creature carries off (bones included) can only be
    recovered by killing that creature. This follows the source, but was not

@@ -32,6 +32,7 @@
 - The party in Dungeon Master II walks at the original pace. It used to walk twice as fast. A heavily loaded party is slower, and a key pressed a moment too early is kept.
 - The Spell Reflector spell in Dungeon Master II works on an empty square.
 - In Dungeon Master II, creatures strike the square they aimed at, so stepping aside saves you, and they can hit doors and each other. Traps, item teleporters, summoners and shop pictures on side walls behave as in the original.
+- In Dungeon Master II, rain is seen through the mouth of a cave or an arch when you stand inside.
 - In Dungeon Master II, invisibility wears off as it should, the gates between areas take you through at once, also when you sidestep or turn in them, and creatures beyond a gate notice you. Missiles hit a champion who walks into them.
 - Chests in Dungeon Master II work as in the original. A chest on the floor opens at its lock, closes again and can be picked up, and an open chest in the hand can be used without opening the champion sheet.
 - Thrown items in Dungeon Master II hit a little harder, as in the original, spells fly the way the caster faces, and an item can be thrown through the whole view beside a door.

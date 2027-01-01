@@ -575,6 +575,7 @@ typedef struct {
     DM2_V1_SourceImageRender beyond[DM2_V1_FLOOR_PICTURE_BEYOND];
     uint8_t beyond_count;
     DM2_V1_SourceImageRender frame;
+    uint8_t weather_hole; /* rain falls in the hole (word 99 of the picture) */
 } DM2_V1_FloorPictureRender;
 
 #define DM2_MAX_TABLE_ITEMS 64

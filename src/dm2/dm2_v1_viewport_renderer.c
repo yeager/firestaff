@@ -11789,6 +11789,90 @@ static void dm2_v1_render_current_missiles_through(
     }
 }
 
+/* Rain in the hole of a floor picture (c_gui_vp.cpp:993-1053
+ * DM2_guivp_32cb_0c7d). The source fills a buffer as large as the picture with
+ * rain whose first colour is that of the hole, and draws the frame on it.
+ * Here the hole is found by drawing the frame once more with its hole painted:
+ * the two views differ only there. */
+static void dm2_v1_render_hole_rain(DM2_V1_ViewportState *s,
+                                    const DM2_V1_SourceImageRender *frame)
+{
+    const DM2_V1_ViewportRect *r = &frame->dst_rect;
+    DM2_V1_RainfallParamReceipt rainfall;
+    DM2_V1_SourceImageRender painted = *frame;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16], identity[16];
+    uint8_t *image, *packed = NULL, *rain = NULL, *view = NULL;
+    uint32_t palette_hash = 0u;
+    int width = 0, height = 0, start, end, count;
+    const int row = (r->w + 1) & ~1;
+
+    if (!s->source_rain_valid || !s->source_rain_flag || !s->source_rand24 ||
+        !frame->valid || frame->colorkey2 == 0u || r->w <= 0 || r->h <= 0 ||
+        !dm2_v1_weather_query_rainfall_param_receipt(
+            s->source_rain_flag, s->source_rain_wind,
+            s->source_rain_party_direction, &rainfall)) return;
+    image = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_ENVIRONMENT, s->source_rain_graphicsset,
+        rainfall.image_field, &width, &height, &format);
+    count = row * height;
+    if (!image || width <= 0 || height <= 0 || count <= 92 || count > 32767 ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_ENVIRONMENT, s->source_rain_graphicsset,
+            rainfall.image_field, palette, &palette_hash) || !palette_hash)
+        goto done;
+    start = (int)((s->source_rand24(s->source_rand_user) & 0xffffu) %
+                  (uint32_t)(count - 60));
+    end = count - 16 - (int)(s->source_rand24(s->source_rand_user) & 0x1fu);
+    /* Modern mode lets its own rain fall. */
+    if (start >= end || dm2_modern_tap_armed()) goto done;
+    packed = calloc((size_t)count / 2u, 1u);
+    rain = calloc((size_t)row * (size_t)r->h, 1u);
+    view = malloc((size_t)r->w * (size_t)r->h * 2u);
+    if (!packed || !rain || !view) goto done;
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < row && x < width; ++x) {
+            const uint8_t c = image[y * width +
+                (rainfall.mirror_phase ? width - 1 - x : x)] & 15u;
+            packed[(y * row + x) / 2] |= (uint8_t)(x & 1 ? c : c << 4);
+        }
+    {
+        DM2_V1_BlitRect rect = {0, 0, (int16_t)r->w, (int16_t)r->h};
+        DM2_V1_BlitterState blitter;
+        DM2_V1_BlitCallbacks callbacks = {0};
+        for (int i = 0; i < 16; ++i) identity[i] = (uint8_t)i;
+        callbacks.ctx = identity;
+        callbacks.update_blit_palette = dm2_v1_source_effect_palette_update;
+        callbacks.get_pal16to256 = dm2_v1_source_effect_palette_get;
+        dm2_v1_blit_init(&blitter, NULL, callbacks);
+        dm2_v1_blit_specialeffects(&blitter, packed, rain, NULL, &rect,
+            (int16_t)end, (int16_t)start, (int16_t)row, -1, identity);
+    }
+    for (int y = 0; y < r->h; ++y)
+        memcpy(view + y * r->w, s->framebuffer + (r->y + y) * s->fb_stride +
+               r->x, (size_t)r->w);
+    painted.colorkey2 = 0u;
+    (void)dm2_v1_draw_source_image(s, &painted, -1);
+    for (int y = 0; y < r->h; ++y) {
+        uint8_t *line = s->framebuffer + (r->y + y) * s->fb_stride + r->x;
+        memcpy(view + (r->h + y) * r->w, line, (size_t)r->w);
+        memcpy(line, view + y * r->w, (size_t)r->w);
+    }
+    for (int y = 0; y < r->h; ++y)
+        for (int x = 0; x < r->w; ++x) {
+            const int at = y * r->w + x;
+            const uint8_t drop = rain[y * row + x];
+            if (drop && view[at] != view[r->w * r->h + at])
+                s->framebuffer[(r->y + y) * s->fb_stride + r->x + x] =
+                    palette[drop];
+        }
+done:
+    free(view);
+    free(rain);
+    free(packed);
+    dm2_v1_asset_free_pixels(image);
+}
+
 /* c_gui_vp.cpp:4427-4800 DM2_DRAW_EXTERNAL_TILE. Returns 1 when drawn. */
 static int dm2_v1_render_floor_picture(DM2_V1_ViewportState *s, int cell)
 {
@@ -11808,6 +11892,7 @@ static int dm2_v1_render_floor_picture(DM2_V1_ViewportState *s, int cell)
     for (int i = 0; i < picture->beyond_count; ++i)
         drawn |= dm2_v1_draw_source_image(s, &picture->beyond[i], -1);
     drawn |= dm2_v1_draw_source_image(s, &picture->frame, -1);
+    if (picture->weather_hole) dm2_v1_render_hole_rain(s, &picture->frame);
     memcpy(s->active_asset_palette16, saved_palette, sizeof(saved_palette));
     s->active_asset_palette_hash = saved_hash;
     s->active_asset_palette_ready = saved_ready;
