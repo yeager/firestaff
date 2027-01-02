@@ -26679,3 +26679,16 @@ creatures are the same in every pixel, in software OpenGL. On a small Radeon
 1920 x 1080 and 13 to 17 percent faster at 3840 x 2160 in three views with
 spells or an explosion. A plain hall costs the same as before, and no color
 differs by more than 1 of 255.
+
+## Smooth full pages in Modern
+
+Title, menu, story, credits, entrance, THE END and the victory pages of CSB
+Modern go through `dm1_modern_title_draw`, as in DM1
+(`m11_present_csb_modern_full_page`). Seen in the real window at 1280 x 800,
+software OpenGL: FM Towns from the logo to the story and into the game, Atari ST
+and Amiga 3.1 from the logo through the prison doors, with real clicks. The
+endings of FM Towns and Amiga 3.1 played there too, with a game won by a probe;
+THE END and the Atari ST victory page were seen in test captures. The intro
+ends at most 0.4 seconds later than with plain pixels on four cores. Not seen:
+a real graphics card. The corridor behind the
+entrance doors is still the original's drawing. Tests: `m11_csb_v22_editions_*`.

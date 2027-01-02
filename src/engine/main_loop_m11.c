@@ -5942,6 +5942,24 @@ static int m11_present_csb_modern_page(const M11_GameViewState *view,
     return result==M11_RENDER_OK;
 }
 
+/* Title, entrance, credits, story, party page and endings of CSB in Modern
+ * (ReDMCSB TITLE.C F0437, ENTRANCE.C F0438/F0441, ENDGAME.C F0444). Each page
+ * is drawn from the original one without its steps, so the pace, clicks and
+ * palettes are those of the original. */
+static int m11_present_csb_modern_full_page(const M11_GameViewState *view,
+                                            const unsigned char *indexed)
+{
+    uint8_t palette[256][3],*rgba;
+    if (!view || !view->active || view->sourceKind!=M11_GAME_SOURCE_CSB_BOOT ||
+        view->presentationMode!=M12_PRESENTATION_V22_MODERN || m11_csb_game_page(view) ||
+        !m11_modern_hud_smooth_enabled() || !M11_Render_CopyIndexedPaletteRgb6(palette) ||
+        !(rgba=M11_Render_AcquireRGBA(320*DM1_TITLE_SCALE,200*DM1_TITLE_SCALE))) return 0;
+    for (int i=0; i<256; ++i) for (int c=0; c<3; ++c)
+        palette[i][c]=(uint8_t)((palette[i][c]<<2)|(palette[i][c]>>4));
+    dm1_modern_title_draw(indexed,(const uint8_t (*)[3])palette,rgba);
+    return m11_present_modern_startup(rgba,DM1_TITLE_SCALE);
+}
+
 /* Theron's Quest in the dungeon: smooth panels with the pictures of carried
  * things. The view keeps its enlarged pixels, as its walls and monsters are
  * the disc's own. */
@@ -6348,6 +6366,10 @@ static int m11_present_game_frame_now(const M11_GameViewState* gameView,
         return 1;
     }
     if (specialPalette < 0 && m11_present_csb_modern_page(gameView, presented_frame)) {
+        if (outPresentedFrame) *outPresentedFrame = presented_frame;
+        return 1;
+    }
+    if (specialPalette < 0 && m11_present_csb_modern_full_page(gameView, presented_frame)) {
         if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;
     }
@@ -11648,8 +11670,9 @@ cleanup:
  * its existing title/entrance path after this prelude. */
 static void m11_choose_modern_startup(const M12_StartupMenuState *menuState, const char *gameId)
 {
-    g_m11_dm1_modern_startup=menuState && gameId && !strcmp(gameId,"dm1") &&
-        menuState->gameOptions[m11_game_option_slot("dm1")]
+    g_m11_dm1_modern_startup=menuState && gameId &&
+        (!strcmp(gameId,"dm1") || !strcmp(gameId,"csb")) &&
+        menuState->gameOptions[m11_game_option_slot(gameId)]
             .presentationModeIndex==M12_PRESENTATION_V22_MODERN;
     g_m11_modern_entrance.known=0;
 }
@@ -11933,7 +11956,7 @@ static int m11_play_csb_st21_swoosh(const char *graphicsPath,
         } else {
             if (dirty) {
                 m11_swsh_indexed_to_rgba(pixels, rgba, palette);
-                if (M11_Render_PresentRGBA(rgba, 320, 200) != M11_RENDER_OK) {
+                if (m11_present_startup_rgba(rgba, 320, 200) != M11_RENDER_OK) {
                     ok = 0;
                     break;
                 }
@@ -11951,7 +11974,7 @@ static int m11_play_csb_st21_swoosh(const char *graphicsPath,
     }
     if (ok && dirty) {
         m11_swsh_indexed_to_rgba(pixels, rgba, palette);
-        ok = M11_Render_PresentRGBA(rgba, 320, 200) == M11_RENDER_OK;
+        ok = m11_present_startup_rgba(rgba, 320, 200) == M11_RENDER_OK;
     }
     if (ok) {
         /* SWSH.C leaves the finished logo on the screen and its Dosound

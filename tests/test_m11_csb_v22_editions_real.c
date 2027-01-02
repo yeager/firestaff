@@ -244,7 +244,24 @@ static int victory(void)
     if (M11_CsbV22Wide_MapPointer(1, 1, &x, &y) >= 0 || w * 200 != h * 320) return 0;
     /* The main loop asks for this after the 3D view has closed. */
     M11_CsbV22Present_Close();
-    return !M11_CsbV22Wide_Gliding();
+    if (M11_CsbV22Wide_Gliding()) return 0;
+    /* Smoothed, the page has more shades than the 32 colors of its palette,
+     * in the same places. */
+    (void)SDL_setenv_unsafe("FIRESTAFF_MODERN_HUD_SMOOTH", "1", 1);
+    (void)M11_MainLoop_TestPresentDm1ModernGameFrame(&view, 270, 150);
+    (void)SDL_setenv_unsafe("FIRESTAFF_MODERN_HUD_SMOOTH", "0", 1);
+    rgba = M11_Render_GetPresentedRGBA(&w, &h);
+    if (!rgba || w != 1280 || h != 800) return 0;
+    capture("victory-smooth", rgba, w, h);
+    uint8_t seen[4096] = { 0 };
+    int shades = 0;
+    for (int i = 0; i < w * h; ++i) {
+        const int color = (rgba[i * 4] >> 4) << 8 | (rgba[i * 4 + 1] >> 4) << 4 | rgba[i * 4 + 2] >> 4;
+        shades += !seen[color];
+        seen[color] = 1;
+    }
+    printf("%s victory: %d shades\n", edition, shades);
+    return shades > 32;
 }
 
 int main(int argc, char **argv)
