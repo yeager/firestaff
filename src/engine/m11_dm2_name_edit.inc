@@ -1,5 +1,5 @@
 /*
- * m11_dm2_name_edit.inc - a champion's name, typed on the DOS character sheet.
+ * m11_dm2_name_edit.inc - a champion's name, typed on the character sheet.
  *
  * Included once by m11_game_view.c.  Follows DM2_hero_39796
  * (SKULLWIN/c_hero.cpp:464-652) and its click table: event 72 is RECT 0x267,
@@ -36,7 +36,11 @@ static int m11_dm2_name_edit_open(M11_GameViewState *state, int x, int y)
 {
     DM2_V1_RuntimeSourceHeroStateReceipt hero;
     int champion, event_hero, next_champion;
+    /* The Amiga SKUL.FTL has the same routine (0x1572a, events 73 to 75). The
+     * FM Towns SKULL.EXP never uses the field of the last name (0x273). */
     if (!dm2_v1_boot_uses_pc_interface(state->dm2BootProfile) ||
+        ((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform ==
+            DM2_PLATFORM_FMTOWNS_JA ||
         !m11_dm2_name_edit_in_rect(state, 0x267u, x, y)) return 0;
     champion = dm2_v1_runtime_get_inventory_eye_champion_index();
     /* A champion on trial keeps the name. */

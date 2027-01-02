@@ -99,8 +99,15 @@ source lines (`skproject/SKULLWIN`).
   the party; beside or on a gate the party also stands on the level behind it.
 
 `test_dm2_v1_dos_m11_spell_cast_real_media` holds the renaming. The other points are held
-by the recordings, which are not in the repository. PC only: renaming and the sheet on
-Mac, Amiga and FM Towns were not compared.
+by the recordings, which are not in the repository.
+
+Random play with the memory checker found one fault in this batch: the button of a door
+on the outermost squares was read from beside its table. Corrected before release.
+
+The Amiga program has the same name editor (`SKUL.FTL` 0x1572a). The FM Towns program
+never uses the field of the last name, so a click on the name does nothing there
+(`dm2_v1_towns_hand_board_real_media` holds both). Mac follows PC and Amiga; its program
+was not read for this.
 
 ## The DOS rules and whole screens, findings 215 to 249 (2027-01)
 

@@ -130,6 +130,14 @@ static int play(const char *archive, const char *version, int towns)
             return 1;
         }
     }
+    /* Only the Amiga program lets the player type a new name. */
+    (void)click(&view, 40, 50, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    if (M11_GameView_Dm2NameEditActive(&view) != !towns) {
+        fprintf(stderr, "%s: a click on the name is answered wrongly\n", version);
+        return 1;
+    }
+    if (!towns) (void)click(&view, 100, 130, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    if (M11_GameView_Dm2NameEditActive(&view) || !view.inventoryPanelActive) return 1;
     (void)click(&view, 165, 50, DM1_V1_MOUSE_MASK_LEFT_PC34);
     (void)dm2_v1_runtime_get_sound_modes(&effects, &music);
     (void)dm2_v1_runtime_get_charsheet_option_mode_mask(&options);

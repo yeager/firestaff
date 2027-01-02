@@ -33,8 +33,6 @@ establish identical assets.
 - From findings 250 to 276, seen in the DOS game but not built: the eye has a red
   frame while it is held; things in flight and clouds seen through a gate; on the level behind
   a gate a shove does not push the party over (`c_moverec.cpp:777`, `c_move.cpp:742`).
-- Renaming a champion on the sheet is built for PC only. The source programs of Mac,
-  Amiga and FM Towns have not been checked for it.
 
 ## Remaining work after the 2026-12 audit
 

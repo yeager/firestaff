@@ -11013,8 +11013,13 @@ static void dm2_v1_render_doors_with_stair_capture(
             }
         }
         if (!split_side_frames || phase == 1) {
+            /* The outermost doors live in the second table of squares. */
             const DM2_V1_SourceImageRender *button =
-                &s->squares[door->view_square].door_side_button;
+                &(door->view_square < DM2_SQ_COUNT
+                      ? &s->squares[door->view_square]
+                      : &s->outer_wall_ornament_squares[
+                            door->view_square - DM2_SQ_COUNT])
+                     ->door_side_button;
             if (button->valid &&
                 dm2_v1_draw_source_image_captured(s, button, replay,
                                                   door->source_pass) &&
