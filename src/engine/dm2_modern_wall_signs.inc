@@ -108,7 +108,7 @@ static void wall_signpost(const DM2_ModernFixture *f)
 
 static void wall_ram(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint mask = { {0.52f, 0.17f, 0.025f}, 3 }, horn = { {0.62f, 0.56f, 0.42f}, 3 };
+    static const Dm2Paint mask = { {0.95f, 0.42f, 0.05f}, 3 }, horn = { {0.74f, 0.71f, 0.58f}, 3 };
     static const Dm2Paint eye = { {0.75f, 0.01f, 0.01f}, 2 };
     /* A horn from its root, out over the top, round and out to its point. */
     static const float turn[9][4] = { {7, 54, 4, 5.4f}, {15, 49, 6, 5.3f}, {25, 48.5f, 7, 5.0f}, {32, 55, 7, 4.6f},

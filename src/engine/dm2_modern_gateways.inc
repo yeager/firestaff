@@ -29,74 +29,158 @@ static void gate_pair(const DM2_ModernFixture *f, const float (*at)[2], int coun
     wall_plate(f, other, count, from, out, 1.0f, 3, 0, paint);
 }
 
-/* 6 and 2: the mouth of a cave. */
+/* The mouth of a cave is a rope of rock along its rim, with folds that run the
+ * way the rock has flowed. a goes round the rope and b along it. */
+typedef struct Dm2Mouth {
+    const DM2_ModernFixture *f;
+    const Dm2Frame *frame;
+} Dm2Mouth;
+
+static void mouth_point(const void *shape, float a, float b, float out[3])
+{
+    /* The middle line in x and y and how wide and deep the rock is. */
+    static const float rim[][4] = { {30, 116, 18, 22}, {31, 98, 16, 20}, {33, 74, 14, 17}, {37, 48, 12, 14}, {42, 25, 15, 17},
+        {62, 5, 18, 21}, {90, -3, 14, 24}, {124, -3, 14, 25}, {156, 4, 16, 21}, {180, 22, 15, 16}, {187, 48, 13, 15},
+        {192, 74, 15, 18}, {194, 98, 18, 21}, {195, 116, 20, 23} };
+    enum { LAST = 13 };
+    const Dm2Mouth *s = shape;
+    const Dm2Frame *f = s->frame;
+    const float t = b * (LAST - 0.001f), u = t - floorf(t), turn = 6.2831853f * a;
+    const int i = (int)t, before = i ? i - 1 : 0, after = i + 2 > LAST ? LAST : i + 2;
+    float p[4], way[2], map[3], at[3], bend, grow, length;
+    for (int k = 0; k < 4; ++k) {
+        const float *const r[4] = { rim[before], rim[i], rim[i + 1], rim[after] };
+        p[k] = 0.5f * (2 * r[1][k] + (r[2][k] - r[0][k]) * u +
+                       (2 * r[0][k] - 5 * r[1][k] + 4 * r[2][k] - r[3][k]) * u * u +
+                       (3 * r[1][k] - r[0][k] - 3 * r[2][k] + r[3][k]) * u * u * u);
+    }
+    way[0] = rim[i + 1][0] - rim[i][0];
+    way[1] = rim[i + 1][1] - rim[i][1];
+    if (u < 0.5f && i) {
+        way[0] = (0.5f + u) * way[0] + (0.5f - u) * (rim[i][0] - rim[i - 1][0]);
+        way[1] = (0.5f + u) * way[1] + (0.5f - u) * (rim[i][1] - rim[i - 1][1]);
+    } else if (u >= 0.5f && i + 2 <= LAST) {
+        way[0] = (1.5f - u) * way[0] + (u - 0.5f) * (rim[i + 2][0] - rim[i + 1][0]);
+        way[1] = (1.5f - u) * way[1] + (u - 0.5f) * (rim[i + 2][1] - rim[i + 1][1]);
+    }
+    length = sqrtf(way[0] * way[0] + way[1] * way[1]);
+    wall_at(s->f, p[0] - way[1] / length * p[2] * cosf(turn), p[1] + way[0] / length * p[2] * cosf(turn),
+            p[3] * sinf(turn), at);
+    map[0] = f->x + at[0] * f->right[0] + at[2] * f->ahead[0];
+    map[1] = at[1];
+    map[2] = f->y + at[0] * f->right[1] + at[2] * f->ahead[1];
+    /* Folds, then lumps. */
+    bend = turn + 1.3f * noise3(map, 2.6f, 2.6f, 171);
+    grow = 1 + 0.70f * noise3((float[3]){ 1.5f * cosf(bend), 0.35f * t, 1.5f * sinf(bend) }, 1.9f, 1.5f, 172) +
+        0.50f * noise3(map, 2.6f, 2.6f, 173) + 0.22f * noise3(map, 6.5f, 4.0f, 174) + 0.08f * noise3(map, 15.0f, 11.0f, 175);
+    wall_at(s->f, p[0] - way[1] / length * p[2] * cosf(turn) * grow, p[1] + way[0] / length * p[2] * cosf(turn) * grow,
+            p[3] * sinf(turn) * grow, out);
+}
+
+/* 6 and 2. */
 static void gate_cave(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    /* Its middle line in x and y. */
-    static const float rim[][2] = { {40, 108}, {38, 80}, {43, 50}, {47, 22}, {64, 4}, {92, -3}, {124, -2},
-        {152, 4}, {172, 20}, {182, 48}, {187, 80}, {184, 108} };
-    enum { STONES = 34 };
     /* In a cave it is the rock of the walls. */
-    const Dm2Paint *paint = f->type == 2 ? NULL : &s_paintRock;
-    for (int i = 0; i < STONES; ++i) {
-        const float t = (float)i * 11.0f / (STONES - 1) * 0.9999f, u = t - floorf(t);
-        const float *p = rim[(int)t], *q = rim[(int)t + 1];
-        const float size = 8 + 7 * hash3(i, 3, 7, 141), side = 7 * (hash3(i, 3, 7, 142) - 0.5f);
-        stand_block(frame, f, p[0] + (q[0] - p[0]) * u + side, p[1] + (q[1] - p[1]) * u - side,
-                    12 * (hash3(i, 3, 7, 143) - 0.5f), size + 3 * hash3(i, 3, 7, 144),
-                    size + 5 * hash3(i, 3, 7, 145), 17 + 6 * hash3(i, 3, 7, 146), 0.0f, 0.42f, paint);
+    static const Dm2Paint orange = { {1.42f, 0.70f, 0.13f}, 0 };
+    const Dm2Paint *paint = f->type == 2 ? NULL : &orange;
+    const Dm2Mouth mouth = { f, frame };
+    float middle[3];
+    const int first = s_dm2gl.count;
+    wall_at(f, 112, 60, 0, middle);
+    /* A rope has no inside that one point could stand for. All its normals turn
+     * like those of its first ring. */
+    add_patch(mouth_point, &mouth, 56, 150, 3, NULL, (float[2]){ 1, 4 }, paint, 0);
+    if (s_dm2gl.count > first) {
+        const int ring = 56 * 6;
+        float core[3] = { 0, 0, 0 }, away = 0;
+        for (int n = 0; n < ring; ++n)
+            for (int k = 0; k < 3; ++k) core[k] += s_dm2gl.vertices[first + n].at[k] / ring;
+        for (int n = 0; n < ring; ++n) {
+            const Dm2Vertex *v = &s_dm2gl.vertices[first + n];
+            for (int k = 0; k < 3; ++k) away += v->normal[k] * (v->at[k] - core[k]);
+        }
+        for (int n = first; away < 0 && n < s_dm2gl.count; ++n)
+            for (int k = 0; k < 3; ++k) s_dm2gl.vertices[n].normal[k] *= -1;
+    }
+    lay_around(f, first, middle, 0);
+    {
+        /* A slab leans out over it. */
+        const Dm2Block slab = { f, frame, 114, 0, 10, 92, 15, 29, 0.05f, 0.45f, 3.0f, 9 };
+        stand_stone(f, &slab, paint);
     }
     for (int i = 0; i < 9; ++i) {
         /* Stones hang from the roof and lie at the foot. */
         const float x = 62.0f + 12.5f * (float)i, tall = 5 + 6 * fabsf(sinf(2.7f * (float)i));
         wall_bar(f, x, 7, 4 * sinf(5.0f * (float)i), x + 1, 13 + tall, 4 * sinf(5.0f * (float)i), 3.8f, 0.4f, 3,
                  paint);
-        if (i < 3 || i > 5)
-            stand_block(frame, f, x - (i < 3 ? 6.0f : -6.0f), 108, 8 * sinf(3.0f * (float)i), 7, 5, 7, 0, 0.25f,
+        if (f->type == 2 && (i < 3 || i > 5))
+            wall_bar(f, x - (i < 3 ? 8.0f : -8.0f), 114, 7 * cosf(5.0f * (float)i), x - (i < 3 ? 8.5f : -8.5f),
+                     104 - 1.3f * tall, 7 * cosf(5.0f * (float)i), 6.5f, 0.4f, 3, paint);
+        else if (i < 3 || i > 5)
+            stand_block(frame, f, x - (i < 3 ? 6.0f : -6.0f), 110, 8 * sinf(3.0f * (float)i), 7, 4, 7, 0, 0.25f,
                         paint);
     }
+}
+
+/* A field stone, rounder than a block. */
+static void gate_cobble(const Dm2Frame *frame, const DM2_ModernFixture *f, float x, float y, float out,
+                        float wide, float tall, float deep, const Dm2Paint *paint)
+{
+    const Dm2Block stone = { f, frame, x, y, out, wide, tall, deep,
+        0.16f * (hash3((int)x, (int)y, 3, 158) - 0.5f), 0.30f, 2.7f, 0 };
+    stand_stone(f, &stone, paint);
 }
 
 /* 14 is a gate of boulders and 15 has a beam of wood across them. */
 static void gate_boulders(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint gray = { {0.92f, 0.90f, 0.76f}, 0 };
+    static const Dm2Paint tones[3] = { { {1.02f, 1.02f, 0.88f}, 0 }, { {0.84f, 0.85f, 0.76f}, 0 },
+        { {0.70f, 0.74f, 0.60f}, 0 } };
+    static const Dm2Paint earth = { {0.20f, 0.13f, 0.07f}, 0 };
     const int wood = f->type == 15;
     const float left = wood ? 42 : 30, right = wood ? 70 : 68, top = wood ? 26 : 14;
     for (int side = 0; side < 2; ++side) {
-        float y = 112;
-        for (int row = 0; y > top; ++row) {
+        float y = 113;
+        /* Earth and roots fill the joints. */
+        stand_box(f, side ? 224 - right + 3 : left + 3, top, -11, side ? 224 - left - 3 : right - 3, 112, 11, 3, &earth);
+        for (int row = 0; y > top - 4; ++row) {
             /* Large stones carry smaller ones. */
-            const float tall = (9 + 9 * hash3(row, side, f->type, 151)) * (1.15f - 0.004f * (112 - y));
-            const int count = hash3(row, side, f->type, 152) < 0.4f ? 1 : 2;
-            const float cut = left + (right - left) * (0.32f + 0.36f * hash3(row, side, f->type, 153));
+            const float tall = (8 + 6 * hash3(row, side, f->type, 151)) * (1.15f - 0.003f * (112 - y));
+            const int count = 2 + (hash3(row, side, f->type, 152) < 0.45f) - (tall > 13);
+            float a = left - 2 * hash3(row, side, 9, 154);
             for (int k = 0; k < count; ++k) {
-                const float a = (k ? cut : left) - 2 * hash3(row, side, k, 154);
-                const float b = (k || count == 1 ? right : cut) + 4 * (hash3(row, side, k, 155) - 0.4f);
-                const float x = 0.5f * (a + b), out = 9 * (hash3(row, side, k, 156) - 0.5f);
-                stand_block(frame, f, side ? 224 - x : x, y - 0.5f * tall, out, 0.54f * (b - a), 0.60f * tall,
-                            17 + 4 * hash3(row, side, k, 157), 0.12f * (hash3(row, side, k, 158) - 0.5f), 0.30f, &gray);
+                const float wide = (right + 4 * hash3(row, side, 8, 155) - a) / (float)(count - k) *
+                    (k + 1 < count ? 0.75f + 0.5f * hash3(row, side, k, 153) : 1.0f);
+                const float x = a + 0.5f * wide, out = 6 * (hash3(row, side, k, 156) - 0.5f);
+                gate_cobble(frame, f, side ? 224 - x : x, y - 0.5f * tall + 2 * (hash3(row, side, k, 159) - 0.5f),
+                            out, 0.60f * wide, 0.66f * tall, 15 + 4 * hash3(row, side, k, 157),
+                            &tones[(int)(2.99f * hash3(row, side, k, 160))]);
+                a += wide;
             }
             y -= tall;
         }
     }
-    if (wood) {
-        stand_box(f, 43, 13, -15, 181, 24, 15, 4, &s_paintOak);
-        for (int i = 0; i < 2; ++i) {
-            const float s = i ? 1.0f : -1.0f;
-            wall_bar(f, 112 + 50 * s, 40, 8, 112 + 34 * s, 23, 8, 3.4f, 3.4f, 4, &s_paintOak);
-            wall_bar(f, 112 + 50 * s, 40, -8, 112 + 34 * s, 23, -8, 3.4f, 3.4f, 4, &s_paintOak);
-        }
-    } else {
-        stand_block(frame, f, 52, 1, 2, 31, 13, 24, 0, 0.26f, &gray);
-        stand_block(frame, f, 114, -2, 0, 40, 12, 22, 0, 0.26f, &gray);
-        stand_block(frame, f, 176, 1, 3, 32, 14, 24, 0, 0.26f, &gray);
+    if (wood) stand_box(f, 43, 13, -15, 181, 24, 15, 4, &s_paintOak);
+    for (int i = 0; i < 2; ++i) {
+        const float s = i ? 1.0f : -1.0f;
+        for (int k = -1; k < 2; k += 2)
+            wall_bar(f, 112 + 50 * s, wood ? 40 : 36, 8.0f * (float)k, 112 + 34 * s, wood ? 23 : 15, 8.0f * (float)k,
+                     3.4f, 3.4f, 4, &s_paintOak);
+    }
+    if (!wood) {
+        gate_cobble(frame, f, 52, 1, 2, 32, 15, 24, &tones[0]);
+        gate_cobble(frame, f, 114, -2, 0, 42, 14, 22, &tones[1]);
+        gate_cobble(frame, f, 176, 1, 3, 33, 16, 24, &tones[0]);
+        for (int i = 0; i < 11; ++i)
+            /* The threshold. */
+            gate_cobble(frame, f, 72 + 8 * (float)i, 109 + 2 * hash3(i, 1, 14, 161), 5 * (hash3(i, 2, 14, 161) - 0.5f),
+                        5 + 2 * hash3(i, 3, 14, 161), 3.4f, 8, &tones[i % 3]);
     }
     for (int i = 0; i < 14; ++i) {
         /* Ivy. */
         const float s = i & 1 ? 1.0f : -1.0f;
         const float x = 112 + s * (40 + 24 * fabsf(sinf(1.9f * (float)i)));
-        gate_leaves(frame, f, i, x, 20 + 6.2f * (float)i, 21, 6, 26);
+        gate_leaves(frame, f, i, x, 20 + 6.2f * (float)i, 17, 6, 26);
     }
 }
 
@@ -346,6 +430,31 @@ static void mound_point(const void *shape, float a, float b, float out[3])
     out[2] = f->z + r * sinf(turn);
 }
 
+/* The crust on the fire in the mound: 1 is glowing and 0 is dark. */
+static float ember_heat(const Dm2Frame *frame, const DM2_ModernFixture *f, const float at[3])
+{
+    const float x = at[0] - f->x, z = at[2] - f->z;
+    const float map[3] = { x * frame->right[0] + z * frame->ahead[0], 0.3f * (float)f->heading,
+                           x * frame->right[1] + z * frame->ahead[1] };
+    const float crack = 1 - 2.6f * fabsf(noise3(map, 17.0f, 1.0f, 181) + 0.4f * noise3(map, 41.0f, 1.0f, 182));
+    return fminf(1.0f, fmaxf(0.0f, crack + 0.30f - 9.0f * (x * x + z * z)));
+}
+
+typedef struct Dm2Ember {
+    const DM2_ModernFixture *f;
+    const Dm2Frame *frame;
+} Dm2Ember;
+
+static void ember_point(const void *shape, float a, float b, float out[3])
+{
+    const Dm2Ember *s = shape;
+    const float r = 0.145f * (1 - b);
+    out[0] = s->f->x + r * cosf(6.2831853f * a);
+    out[2] = s->f->z + r * sinf(6.2831853f * a);
+    out[1] = 0.126f - 0.9f * r * r - DM2_SCENE_GROUND;
+    out[1] += 0.014f * (1 - ember_heat(s->frame, s->f, out));
+}
+
 static void gate_small_thing(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     static const Dm2Paint white = { {1.75f, 1.75f, 1.70f}, 0 };
@@ -355,7 +464,6 @@ static void gate_small_thing(const Dm2Frame *frame, const DM2_ModernFixture *f)
     static const float cone[][2] = { {0.33f, -0.01f}, {0.235f, 0.030f}, {0.175f, 0.080f}, {0.147f, 0.118f},
                                      {0.135f, 0.120f}, {0.120f, 0.05f} };
     static const Dm2Paint soot = { {0.34f, 0.15f, 0.035f}, 0 };
-    static const float embers[][2] = { {0.140f, 0.090f}, {0.120f, 0.128f}, {0.07f, 0.142f}, {0, 0.146f} };
     if (f->type == 1) {
         add_turned(frame, f->x, f->z + 0.12f, -DM2_SCENE_GROUND, stone, SDL_arraysize(stone), 32, 3, &white, 0);
     } else if (f->type == 8) {
@@ -363,7 +471,19 @@ static void gate_small_thing(const Dm2Frame *frame, const DM2_ModernFixture *f)
         const float heat = f->heading == 1 ? 1.0f : 0.75f;
         const Dm2Paint glow = { {1.0f * heat, 0.05f * heat, 0.01f}, 2 };
         add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, cone, SDL_arraysize(cone), 44, 3, &soot, 0);
-        add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, embers, 4, 24, 3, &glow, 0);
+        {
+            const Dm2Ember fire = { f, frame };
+            const int first = s_dm2gl.count;
+            add_patch(ember_point, &fire, 72, 20, 3, (float[3]){ f->x, -DM2_SCENE_GROUND, f->z },
+                      (float[2]){ 1, 0.2f }, &glow, 0);
+            for (int n = first; n < s_dm2gl.count; ++n) {
+                Dm2Vertex *v = &s_dm2gl.vertices[n];
+                const float hot = ember_heat(frame, f, v->at);
+                v->paint[0] = (uint8_t)(127 * heat * fminf(1.5f, 0.10f + 1.9f * hot));
+                v->paint[1] = (uint8_t)(127 * heat * 0.75f * hot * hot * hot);
+                v->paint[2] = (uint8_t)(127 * heat * 0.14f * hot * hot * hot * hot);
+            }
+        }
         add_patch(mound_point, f, 132, 10, 3, (float[3]){ f->x, -0.1f - DM2_SCENE_GROUND, f->z },
                   (float[2]){ 1.6f, 0.3f }, NULL, 0);
     } else {

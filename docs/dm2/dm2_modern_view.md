@@ -63,6 +63,9 @@ its square is, and depth only decides what hides what.
   see `floor_thing`. Most of these are gateways to another map. Behind a gateway
   stands its picture 202 with the land beyond. 26, 28, 31 and 50 have only a dark
   way painted behind them, so `add_floor_thing` opens the squares behind.
+  The stone gates 14 and 15 are field stones (`gate_cobble`) in earth, and the
+  mouths of caves 2 and 6 are one rope of rock along their rim (`mouth_point`).
+  `lay_around` lays the grain of a stone by the side that each triangle faces.
   Pictures 10 and 66 are parts of the cauldron and the reactor, and 61 are
   the roots of a built tree, so they are left out.
 - Ladders, climbing poles, iron fences, torches, the fireplace, pipes, valves,

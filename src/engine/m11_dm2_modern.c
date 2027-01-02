@@ -556,7 +556,7 @@ typedef struct Figure {
 
 static const Figure s_figures[] = {
     { 1, 94, 210, 109.0f, 92.0f, 3.0f, 62.0f, {1.0f, 1.0f, 1.0f} },   /* skeleton of a miner */
-    { 1, 129, 211, 113.5f, 107.0f, 14.0f, 58.0f, {1.0f, 1.0f, 1.0f} }, /* gargoyle */
+    { 1, 129, 211, 113.5f, 107.0f, 14.0f, 58.0f, {2.1f, 2.6f, 2.5f} }, /* gargoyle */
     { 1, 9, 212, 112.0f, 124.0f, 4.0f, 38.0f, {1.0f, 1.0f, 1.0f} },   /* knight on a slab */
     { 1, 113, 214, 112.0f, 72.5f, 4.0f, 17.0f, {1.0f, 1.0f, 1.0f} },  /* skull */
     { 1, 120, 216, 115.0f, 122.0f, 1.0f, 44.0f, {1.15f, 1.75f, 1.2f} }, /* globe plant */
@@ -755,6 +755,8 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         const int ahead = fabsf(f->z) + 0.01f > fabsf(f->x);
         f->heading = (scene->direction + (ahead ? (f->z > 0 ? 2 : 0) : f->x > 0 ? 3 : 1)) & 3;
     }
+    /* The gate machine has one picture for both sides. */
+    if (p->type == 70 && !(p->heading & 1)) f->heading = (scene->direction + 2) & 3;
     if (p->type == 24) {
         f->out = (float)p->field;
         return 1;
@@ -1052,9 +1054,9 @@ static const CreatureTwin *creature_twin(int type)
         { 14, 114, 0, 1.0f, 0.0f, {1.6f, 1.45f, 1.4f} },  /* barbarian */
         { 15, 115, 0, 1.0f, 0.0f, {0.84f, 1.20f, 0.42f} },  /* cave crawler */
         { 18, 118, 0, 1.0f, 0.0f, {0.42f, 0.38f, 0.36f} },  /* Tree Gorgon */
-        { 34, 134, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.6f} },  /* merchants */
-        { 67, 167, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
-        { 68, 168, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
+        { 34, 134, 0, 1.0f, 0.0f, {2.0f, 2.0f, 2.0f} },  /* merchants */
+        { 67, 167, 0, 1.0f, 0.0f, {2.0f, 2.0f, 2.0f} },
+        { 68, 168, 0, 1.0f, 0.0f, {2.4f, 2.2f, 2.5f} },
         { 44, 144, 0, 1.0f, 0.0f, {1.8f, 1.7f, 1.8f} },  /* horse-headed fighter */
         { 13, 113, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* beaked plant */
         { 23, 123, 0, 1.15f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horned warrior */

@@ -649,7 +649,7 @@ static void lip_point(const void *shape, float a, float b, float out[3])
 
 static void wall_lip(const DM2_ModernFixture *f, float x, float y, float wide, float tall)
 {
-    static const float ring[4][2] = { {1.70f, -1.5f}, {1.35f, 1.0f}, {1.0f, -1.5f}, {0.88f, -9} };
+    static const float ring[4][2] = { {1.80f, -5}, {1.35f, 1.0f}, {1.0f, -1.5f}, {0.88f, -9} };
     for (int i = 0; i < 3; ++i) {
         const Dm2Lip lip = { f, x, y, wide, tall, ring[i][0], ring[i][1], ring[i + 1][0],
                              ring[i + 1][1] };
@@ -1203,7 +1203,11 @@ static void wall_small_thing(const DM2_ModernFixture *f)
         break;
     case 46:
         wall_lip(f, 103, 49, 9, 11);
-        wall_ball(f, 102, 53, -6, 6, 5, 5, &(const Dm2Paint){ {0.25f, 1.1f, 1.7f}, 1 });
+        /* A cut blue stone that stands out of its hole, lit from within. */
+        wall_box(f, 97, 47, 108, 58, 5, &(const Dm2Paint){ {0.02f, 0.20f, 0.42f}, 2 });
+        wall_box(f, 99, 49, 106, 56, 6.5f, &(const Dm2Paint){ {0.05f, 0.42f, 0.62f}, 2 });
+        wall_bar(f, 99, 49, 6.6f, 106, 56, 6.6f, 0.5f, 0.5f, 3, &(const Dm2Paint){ {0.01f, 0.08f, 0.25f}, 2 });
+        wall_ball(f, 104.3f, 50.5f, 6.5f, 1.3f, 1.0f, 0.8f, &(const Dm2Paint){ {0.55f, 1.1f, 1.3f}, 2 });
         break;
     case 48:
         wall_roots(f);

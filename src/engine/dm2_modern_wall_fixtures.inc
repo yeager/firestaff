@@ -228,6 +228,9 @@ static void wall_climbing_pole(const Dm2Frame *frame, const DM2_ModernFixture *f
     wall_bar(f, 111, 121, 8, 111, top, 7, 4.2f, 3.2f, 4, &wood);
     for (float y = first; y < 115; y += 28) {
         wall_bar(f, 89, y + 0.7f, 11, 132, y - 0.7f, 11, 2.9f, 2.6f, 4, &wood);
+        /* The sawn ends, seen from the side. */
+        wall_bar(f, 89, y + 0.7f, 11, 88.4f, y + 0.72f, 11, 2.9f, 0.1f, 4, &wood);
+        wall_bar(f, 132, y - 0.7f, 11, 132.6f, y - 0.72f, 11, 2.6f, 0.1f, 4, &wood);
         /* A clamp of gray iron with four rivets, and a ring halfway down. */
         wall_box(f, 105, y - 4.3f, 117, y + 4.3f, 16, &iron);
         for (int i = 0; i < 4; ++i)

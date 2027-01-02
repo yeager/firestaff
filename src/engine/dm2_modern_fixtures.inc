@@ -45,7 +45,7 @@ static void add_patch(Dm2Shape shape, const void *arg, int across, int up, int k
             normalize3(v->normal);
             normalize3(v->across);
             normalize3(v->along);
-            for (int k = 0; k < 3; ++k) away += v->normal[k] * (v->at[k] - inside[k]);
+            for (int k = 0; inside && k < 3; ++k) away += v->normal[k] * (v->at[k] - inside[k]);
             if (away < 0) for (int k = 0; k < 3; ++k) v->normal[k] = -v->normal[k];
             v->uv[0] = a * size[0] / (kind == 4 ? 1.0f : 1.5f);
             v->uv[1] = b * size[1] / (kind == 4 ? 1.0f : 1.5f);

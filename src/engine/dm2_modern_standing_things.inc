@@ -24,7 +24,7 @@ static void stand_way(const Dm2Frame *frame, int heading)
 typedef struct Dm2Block {
     const DM2_ModernFixture *f;
     const Dm2Frame *frame;
-    float x, y, out, wide, tall, deep, taper, rough;
+    float x, y, out, wide, tall, deep, taper, rough, square, lean;
 } Dm2Block;
 
 static void block_point(const void *shape, float a, float b, float to[3])
@@ -32,29 +32,66 @@ static void block_point(const void *shape, float a, float b, float to[3])
     const Dm2Block *s = shape;
     const float turn = 6.2831853f * a, rise = 3.1415927f * (0.01f + 0.98f * b);
     float d[3] = { sinf(rise) * cosf(turn), -cosf(rise), sinf(rise) * sinf(turn) };
-    const float size = powf(powf(fabsf(d[0]), 5) + powf(fabsf(d[1]), 5) + powf(fabsf(d[2]), 5), -0.2f);
+    const float size = powf(powf(fabsf(d[0]), s->square) + powf(fabsf(d[1]), s->square) +
+                            powf(fabsf(d[2]), s->square), -1.0f / s->square);
     const Dm2Frame *f = s->frame;
     float at[3], map[3], grow;
+    float y = s->y;
     for (int k = 0; k < 3; ++k) d[k] *= size;
+    y += s->lean * d[0];
     grow = 1 + s->taper * d[1];
-    wall_at(s->f, s->x + s->wide * d[0] * grow, s->y + s->tall * d[1], s->out + s->deep * d[2] * grow, at);
+    wall_at(s->f, s->x + s->wide * d[0] * grow, y + s->tall * d[1], s->out + s->deep * d[2] * grow, at);
     map[0] = f->x + at[0] * f->right[0] + at[2] * f->ahead[0];
     map[1] = at[1];
     map[2] = f->y + at[0] * f->right[1] + at[2] * f->ahead[1];
     grow *= 1 + s->rough * (noise3(map, 4.0f, 4.0f, 95) + 0.5f * noise3(map, 11.0f, 11.0f, 96));
-    wall_at(s->f, s->x + s->wide * d[0] * grow, s->y + s->tall * d[1] * (0.4f + 0.6f * grow),
+    wall_at(s->f, s->x + s->wide * d[0] * grow, y + s->tall * d[1] * (0.4f + 0.6f * grow),
             s->out + s->deep * d[2] * grow, to);
+}
+
+/* Lays the grain of a stone flat on the side that each of its triangles faces. */
+static void lay_around(const DM2_ModernFixture *f, int first, const float middle[3], float shift)
+{
+    float axes[3][3] = { {0}, {0, -1, 0}, {0} };
+    wall_axes(f, axes[0], axes[2]);
+    for (int n = first; n + 2 < s_dm2gl.count; n += 3) {
+        Dm2Vertex *v = &s_dm2gl.vertices[n];
+        float most = -1;
+        int away = 2;
+        for (int axis = 0; axis < 3; ++axis) {
+            float sum = 0;
+            for (int i = 0; i < 3; ++i)
+                for (int k = 0; k < 3; ++k) sum += v[i].normal[k] * axes[axis][k];
+            if (fabsf(sum) > most) { most = fabsf(sum); away = axis; }
+        }
+        for (int i = 0; i < 3; ++i) {
+            const float *u = axes[away == 0 ? 2 : 0], *w = axes[away == 1 ? 2 : 1];
+            v[i].uv[0] = v[i].uv[1] = shift;
+            for (int k = 0; k < 3; ++k) {
+                v[i].uv[0] += (v[i].at[k] - middle[k]) * u[k] / 1.5f;
+                v[i].uv[1] += (v[i].at[k] - middle[k]) * w[k] / 1.5f;
+            }
+            memcpy(v[i].across, u, sizeof(v[i].across));
+            memcpy(v[i].along, w, sizeof(v[i].along));
+        }
+    }
+}
+
+static void stand_stone(const DM2_ModernFixture *f, const Dm2Block *block, const Dm2Paint *paint)
+{
+    const int first = s_dm2gl.count, large = block->wide > 24;
+    float middle[3];
+    wall_at(f, block->x, block->y, block->out, middle);
+    add_patch(block_point, block, large ? 48 : 28, large ? 28 : 16, 3, middle, (float[2]){ 1, 1 }, paint, 0);
+    lay_around(f, first, middle, 0.137f * block->x + 0.071f * block->y);
 }
 
 static void stand_block(const Dm2Frame *frame, const DM2_ModernFixture *f, float x, float y,
                         float out, float wide, float tall, float deep, float taper, float rough,
                         const Dm2Paint *paint)
 {
-    const Dm2Block block = { f, frame, x, y, out, wide, tall, deep, taper, rough };
-    float middle[3];
-    wall_at(f, x, y, out, middle);
-    add_patch(block_point, &block, 56, 32, 3, middle,
-              (float[2]){ 4 * (wide + deep) / 125.0f, 2 * tall / 125.0f }, paint, 0);
+    const Dm2Block block = { f, frame, x, y, out, wide, tall, deep, taper, rough, 5, 0 };
+    stand_stone(f, &block, paint);
 }
 
 /* A box with its own front and back. */
