@@ -96,14 +96,21 @@ key presses: the start menu, New Game, walking with the arrows on the screen and
 on the keyboard, a hero from his mirror, the pause, F10, a saved game, the map,
 the next dungeon and Modern. Then the scripted player was put beside the real
 main loop, where it can act only through key presses and clicks at the game's own
-speed (Xvfb and xdotool, each dungeon from the save before it). It won all seven
-dungeons of the American edition that way, each in one or more of the four modes
-and dungeons 1, 6 and 7 in both Original and Modern, sometimes after losing and
-loading again. The Japanese edition's first dungeon is won in both as well. Nobody has played by hand. Random clicks and keys in a later dungeon went
+speed (Xvfb and xdotool). It won one whole American game in Original, from New
+Game to the ending and the credits, each dungeon from the save that the same
+game wrote before it. It lost some fights on the way and loaded again. Starting
+from the save before each, it also won all seven dungeons of the Japanese
+edition, in one mode or another, and the American dungeons 1 and 3 to 7 in
+Modern. Nobody has played by hand. Random clicks and keys in a later dungeon went
 on for four minutes each in the American edition, the same in Modern and the
 Japanese edition, without a stop or a crash. It showed
 and fixed these:
 
+- Modern showed the hands, the hero's page and the thing on the pointer as
+  enlarged pixels. It now shows the same drawn pictures as Dungeon Master does.
+  Every icon of all seven dungeons was compared with Dungeon Master's: they are
+  the same but for eight things of Theron's own, which have their own pictures
+  (`theron-041.png` and so on).
 - The start menu searches for every game at once, and that search never looked
   into the original American archive
   (`Dungeon-Master-Therons-Quest_TurboGrafx-CD_EN.zip`). The game was reported as

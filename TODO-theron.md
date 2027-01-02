@@ -11,6 +11,8 @@ and `src/engine/m11_theron_campaign.inc`.
    of the US edition have been played as one campaign, from a new game, but by a
    scripted player (`theron_dm1_playthrough_dungeon_*`). It uses only the
    game's own input calls, but it knows the maps and follows a fixed route.
+   The same player has won a whole game in the real window with key presses and
+   clicks at the game's own speed. That too follows a fixed route.
    A test has also walked the optional rooms, with doors opened and heroes healed
    for it, so nobody has yet reached each of them by the game's own means. Every
    floor plate, button, lock and alcove in all seven dungeons has been tried in
