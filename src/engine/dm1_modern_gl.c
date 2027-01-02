@@ -817,7 +817,7 @@ static const char fragment_shader[]=
  /* The source leaves some pixels beside a nearer front black. Look past it.
   * The side of a wall ends where the grid says. */
  "   bool front=abs(dot(beyond.n.xz,cameraForward))>0.5;\n"
- "   for(int i=2;i<=16&&front&&beyond.kind==0&&beyond.far<4.7;i++){stoneAside=float(i/2)*(i%2==0?1.2:-1.2);beyond=stonePlace(frag,-1);}stoneAside=0.0;\n"
+ "   for(int i=2;i<=19&&front&&beyond.kind==0&&beyond.far<4.7;i++){stoneAside=float(i/2)*(i%2==0?1.2:-1.2);beyond=stonePlace(frag,-1);}stoneAside=0.0;\n"
  "   if(beyond.kind==0&&(beyond.far>4.7||!front)&&beyond.far<min(plane,9.0)){\n"
  "    bool door=stoneShutAt(ivec2(floor(beyond.at.xz-beyond.n.xz*0.05)));\n"
  "    if(!door||stoneFarDoor(beyond,frag)){place=beyond;sourceMaterial=0.0;sourceColor=sourceWallColor;}}}\n"

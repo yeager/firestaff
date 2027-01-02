@@ -1,3 +1,13 @@
+## Thin black strips at distant wall corners in DM1 Modern
+
+Where the original ends a wall three squares ahead short of its place in the
+grid, the shader looks past it for the next wall. It looked 8.4 source pixels to
+that side, but up to 8.5 are missing, so a strip two pixels wide stayed black
+(level 8, 7 6 west, and level 4, 18 5 north). It now looks 10.8 pixels. A
+script compared the columns at the horizon of 270 views with the map, and no
+other wall was missing. Looked at on PC 3.4 with software OpenGL. Tests:
+`dm1_modern_carved_stone_gl`, `dm1_modern_still_gl`.
+
 ## Firelight across the edge of the middle view in DM1 Modern
 
 At 32:9 the glow of a Black Flame or a Materializer stopped in a straight line
