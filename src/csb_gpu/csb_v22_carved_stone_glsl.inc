@@ -222,6 +222,23 @@
 "for(int i=0;i<n;i++)cut+=wall_text_at(at+across*((float(i)+0.5)/float(n)-0.5));cut/=float(n);"
 "float deep=smoothstep(0.22,0.58,cut.x),lit=0.55*smoothstep(0.2,0.7,cut.y)*(1.0-deep);"
 "result=vec4(vec3((1.0-0.86*deep)*(1.0+0.9*lit)*(1.0-0.4*deep)),1.0);motion=vec4(1.0);}\n"
+/* Scratches, dents and rust on a steel door (G451, G452). Single dots of the
+ * source picture become soft marks, which change the light of the steel
+ * below. The grain of the stone maps breaks their straight edges. */
+"void door_wear(vec2 uv){vec2 size=vec2(textureSize(albedo_atlas,0));"
+"vec2 wall=vec2(abs(world_normal.x)>0.5?world_pos.z:world_pos.x,world_pos.y);"
+"vec3 rough=textureLod(stoneMaps,vec3(wall*3.1,6.0),1.0).rgb;float fine=texture(stoneMaps,vec3(wall*7.3,6.0)).g;"
+"vec2 at=uv*size+(rough.rg-rough.bb)*6.0+(fine-0.5)*0.9;ivec2 cell=ivec2(floor(at));"
+"float dark=0.0,light=0.0,rust=0.0,all_w=0.0;"
+"for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ivec2 p=cell+ivec2(x,y);vec2 d=vec2(p)+0.5-at;"
+"float w=exp(-1.1*dot(d,d));all_w+=w;"
+"if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,ivec2(size))))continue;"
+"vec4 c=texelFetch(albedo_atlas,p,0);w*=c.a;float lum=dot(c.rgb,vec3(0.30,0.59,0.11));"
+"if(c.r>1.8*c.b+0.01)rust+=w;else{dark+=w*clamp(1.0-lum/0.22,0.0,1.0);light+=w*clamp((lum-0.22)/0.25,0.0,1.0);}}"
+"vec3 tone=vec3((1.0-0.55*smoothstep(0.05,0.6,dark/all_w))*(1.0+0.30*smoothstep(0.1,0.7,light/all_w)));"
+"float stain=smoothstep(0.12,0.55,rust/all_w+0.35*(fine-0.5)*step(0.02,rust/all_w));"
+"tone*=mix(vec3(1.0),vec3(0.74,0.40,0.22)*(0.65+0.7*fine),0.9*stain);"
+"result=vec4(tone,1.0);motion=vec4(1.0);}\n"
 /* The rays of G257, whole or behind the cutout of G439, as lightning. A
  * filter that is long along a line and narrow across it, in twelve directions,
  * joins the rows of single dots to threads, and a round one gives the thick

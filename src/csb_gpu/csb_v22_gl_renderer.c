@@ -528,6 +528,7 @@ static const char scene_fragment_source[] =
     "\n#ifdef CSB_STONE\n"
     "int stone_kind=stone_surface(uv,wall_px,wall_py);"
     "if(decal_mode==5){wall_text(uv);return;}"
+    "if(decal_mode==10){door_wear(uv);return;}"
     "if(stone_kind>=0){carved_stone(uv,stone_kind,wall_px,wall_py);return;}"
     /* Draw_energy_doors adds the lightning later. */
     "vec4 energy;if(source_mask!=0&&decal_mode==0&&planar_pass==0&&energy_rect(uv,energy))discard;"
@@ -3903,8 +3904,9 @@ _Static_assert(sizeof(frame_track)/sizeof(*frame_track) <= FRAME_QUAD_LIMIT &&
 static int door_fitting_mode(const CSB_V22_WallOrnamentWorld *world)
 {
     const int graphic = world->source_graphic;
-    if (world->zone_index != 2000 || graphic < 441 || graphic > 450)
+    if (world->zone_index != 2000 || graphic < 441 || graphic > 452)
         return 1;
+    if (graphic > 450) return 10;
     return graphic == 443 ? 6 : graphic == 444 ? 8 : graphic == 448 ? 9 : 7;
 }
 
@@ -5158,8 +5160,10 @@ static int draw_internal(
             float vertices[FRAME_QUAD_LIMIT * 6 * CSB_V22_DRAW_VERTEX_FLOATS];
             int vertex_count = 6, frame_vertices = 0, masonry = 0;
             const CSB_V22_WallClippedOrnament *clip = NULL;
-            const int cut = d >= decal_count && state->stone_maps &&
-                wall_decals[d - decal_count].world->source_graphic == CSB_V22_WALL_CUT_TEXT;
+            const int wear = d >= decal_count && state->stone_maps &&
+                door_fitting_mode(wall_decals[d - decal_count].world) == 10;
+            const int cut = wear || (d >= decal_count && state->stone_maps &&
+                wall_decals[d - decal_count].world->source_graphic == CSB_V22_WALL_CUT_TEXT);
             if (d < decal_count) {
                 const CSB_V22_GLFloorDecal *decal = &decals[d];
                 position = decal->world->position; uv = decal->world->uv;
@@ -5180,7 +5184,7 @@ static int draw_internal(
                 image.width = decal->width; image.height = decal->height;
             }
             glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"),
-                        cut ? 5 : frame_vertices ? (d >= decal_count &&
+                        wear ? 10 : cut ? 5 : frame_vertices ? (d >= decal_count &&
                             wall_decals[d-decal_count].world->source_graphic == 86 &&
                             wall_decals[d-decal_count].world->zone_index == 728 ? 3 :
                             masonry ? 2 : 4) :

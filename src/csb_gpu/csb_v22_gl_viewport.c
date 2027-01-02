@@ -7037,6 +7037,16 @@ static int append_wide_front_door_frames(
                 unsigned index=indices[iy*8+ix];
                 uint8_t *rgba=state->wall_rgba[count]+(y*width+x)*4;
                 if (index>=16) return -1;
+                /* The model and its light give the shades now: a bronze
+                 * button in a dark hole, and a rim of the same stone as the
+                 * frame, without the painted highlights. */
+                if (state->carved_stone) {
+                    static const uint8_t paint[3][3]={{112,68,36},{14,11,9},{150,142,130}};
+                    const uint8_t *c=paint[index==3 || index==5 || index==8 ? 0 : index ? 2 : 1];
+                    for (int k=0;k<3;++k) rgba[k]=c[k];
+                    rgba[3]=index==10 ? 0 : 255;
+                    continue;
+                }
                 if (depth==2) index=d2_palette[index];
                 if (depth==3) index=d3_palette[index];
                 for (int c=0;c<3;++c) {

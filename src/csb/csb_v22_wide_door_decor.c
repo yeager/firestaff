@@ -113,9 +113,9 @@ int csb_v22_wide_door_decor_build(
     int cell_index, int level, const uint8_t *graphics, size_t graphics_size,
     const uint8_t *layout, size_t layout_size, CSB_V22_WideDoorDecor *output)
 {
-    /* F31 DUNVIEW.C G0196 (1018-1030), not the PC34 table. The final
-     * implicit C initializer is zero. G0197 selects button coordinate set 0. */
-    static const int coord[12] = {0,1,1,1,0,1,2,1,1,1,1,0};
+    /* F31 DUNVIEW.C G0196 (1018-1030), not the Atari ST table.
+     * G0197 selects button coordinate set 0. */
+    static const int coord[12] = {0,1,1,1,0,1,2,1,1,1,1,1};
     CSB_V22_WideDoorDecor next;
     uint8_t pixels[96*88];
     CSB_V1_FmtownsItemDecodeReceipt receipt;

@@ -21,6 +21,7 @@
 - In DM1 Modern, wooden doors have real boards with grain, and grates and iron doors look like steel. They had gray strokes and black specks, or looked like stone. Things on the wall behind a grate no longer show in front of its bars.
 - In CSB Modern, steps and turns glide instead of jumping from picture to picture, as in DM2 Modern. The game reacts as quickly as before. Set `FIRESTAFF_CSB_MODERN_GLIDE=0` to turn it off.
 - In CSB Modern on 32:9 screens, a closed door right beside the party is set in a wall. Its leaf ended in the air with darkness behind.
+- In CSB Modern, worn iron doors show their scratches, dents and rust where the original has them. They had loose brown specks. Door buttons are bronze in a stone rim instead of having a white painted edge.
 - In CSB Modern, iron doors are smooth, cool steel. Their plates were brown and blotchy, with a row of black teeth below.
 - In CSB Modern, the beams, locks and barred windows on doors have straighter edges instead of pixel steps.
 - In DM1 and CSB Modern, the door frame seen from inside a doorway is a stone post with the black slot of the door. It was a dark slab.

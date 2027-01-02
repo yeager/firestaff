@@ -39,6 +39,13 @@ DM1 Modern. See "Hidden switches in DM1 and CSB Modern" in DONE-dm1.md.
   between neighbor pixels is left after 20 frames. Test: `csb_v22_temporal_gl`.
 - At 32:9 the leaf of a closed door beside the party ended in the air. The wall
   goes on from there now.
+- The scratches and rust of a steel door (G452, on six doors) were drawn 22
+  pixels too low in Modern, and as loose brown specks. They sit in their place
+  now and mark the steel below. Source: DUNVIEW.C G0196 (1018-1030).
+  Test: `csb_v22_wide_door_decor_original_*`.
+- Door buttons are bronze in a rim of stone. The painted highlights of the
+  original picture looked like a white frame. Seen in FM Towns, Atari ST 2.1 and
+  Amiga 3.1.
 - On 2 January 2027 every open square was drawn in all four directions in
   FM Towns, Atari ST 2.1 and Amiga 3.1, and FM Towns also at 32:9: about 71,000
   views, and none failed to draw.

@@ -85,7 +85,8 @@ int main(int argc, char **argv)
     uint8_t saved_door[2]={d.raw_data[door_offset],d.raw_data[door_offset+1]};
     d.raw_data[desc+12]=(saved_desc & 0xf0)|1;
     d.raw_data[door_offset]=(saved_door[0] & ~0x5e)|0x42; /* ordinal 1, button */
-    static const int sets[12]={0,1,1,1,0,1,2,1,1,1,1,0};
+    /* DUNVIEW.C G0196 (1018-1030). */
+    static const int sets[12]={0,1,1,1,0,1,2,1,1,1,1,1};
     for (int global=0; global<12; ++global) {
         d.raw_data[table]=(uint8_t)global;
         for (int state=0; state<=5; ++state) {
