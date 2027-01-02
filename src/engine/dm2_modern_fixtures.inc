@@ -581,7 +581,9 @@ static void add_crown(const Dm2Frame *frame, const DM2_ModernFixture *f)
     const int first = s_dm2gl.count;
     for (int i = 0; i < count && s_dm2gl.count <= s_dm2gl.limit; ++i) {
         const float *e = ends[i];
-        const float at[3] = { f->x + unit * (e[2] * s - e[0] * c), unit * (e[1] + (thin ? 0 : 0.03f)) - DM2_SCENE_GROUND,
+        /* The lowest boughs of the oak hide its trunk no more than in Original. */
+        const float lift = thin ? 0 : 0.03f + 0.50f * fmaxf(0.0f, 0.76f - e[1]);
+        const float at[3] = { f->x + unit * (e[2] * s - e[0] * c), unit * (e[1] + lift) - DM2_SCENE_GROUND,
                               f->z + unit * (e[2] * c + e[0] * s) };
         add_leaf_ball(frame, mx, my, i, at, (thin ? 0.075f : 0.16f) + 0.04f * hash3(mx, my, i, 106),
                       leaves, thin ? 1.8f * grow : grow);
@@ -867,14 +869,16 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         add_fountain(frame, x, z);
         break;
     case 57: {
-        static const Dm2Paint pale = { {1.32f, 1.32f, 1.18f}, 0 };
+        static const Dm2Paint pale = { {1.66f, 1.62f, 1.30f}, 0 };
+        static const Dm2Paint edge = { {1.92f, 1.88f, 1.55f}, 0 };
+        static const Dm2Paint worn = { {1.30f, 1.27f, 1.02f}, 0 };
         /* Two stones side by side, across the way they face, and the coffin
          * behind them. */
         static const float step[7][4] = { /* half its length, how high, half its depth, how tall */
-            {0.300f, 0.000f, 0.260f, 0.050f}, {0.275f, 0.050f, 0.235f, 0.022f},
-            {0.245f, 0.072f, 0.205f, 0.022f}, {0.218f, 0.094f, 0.178f, 0.150f},
-            {0.238f, 0.244f, 0.198f, 0.020f}, {0.262f, 0.264f, 0.222f, 0.045f},
-            {0.225f, 0.309f, 0.185f, 0.016f} };
+            {0.300f, 0.000f, 0.260f, 0.045f}, {0.268f, 0.045f, 0.228f, 0.028f},
+            {0.242f, 0.073f, 0.202f, 0.022f}, {0.218f, 0.095f, 0.178f, 0.140f},
+            {0.245f, 0.235f, 0.205f, 0.022f}, {0.228f, 0.257f, 0.188f, 0.036f},
+            {0.212f, 0.293f, 0.172f, 0.022f} };
         for (int side = -1; side <= 1; side += 2) {
             static const float turn[4][2] = { {1, 0}, {0, 1}, {-1, 0}, {0, -1} };
             float at[3];
@@ -884,7 +888,8 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
                    across * turn[d][1] + depth * turn[d][0], 0, at);
             add_slab(frame, at[0], at[2], 0.19f, 0.36f, 0.10f, d, &pale);
         }
-        for (int i = 0; i < 7; ++i) add_plinth(frame, x, z, 0.03f, step[i], f->heading, &pale);
+        for (int i = 0; i < 7; ++i) add_plinth(frame, x, z, 0.03f, step[i], f->heading,
+                                               i == 3 ? &worn : i & 1 ? &pale : &edge);
         stand_grave_signs(frame, f);
         break;
     }

@@ -824,6 +824,24 @@ static void stand_grave_signs(const Dm2Frame *frame, const DM2_ModernFixture *pl
             wall_bar(f, x + (i ? 6.0f : 5.0f), 60, o - 0.5f, x + 5, 68, o - 0.5f, 1.2f, 0.4f, 3, &rust);
         }
     }
+    /* Scrolls around the coffin. */
+    for (int side = 0; side < 4; ++side) {
+        static const Dm2Paint carved = { {0.80f, 0.78f, 0.62f}, 0 };
+        const float half = side & 1 ? 20.5f : 25.0f, o = side & 1 ? 27.0f : side ? 25.8f : 18.2f;
+        const float middle = side & 1 ? (side == 1 ? 3.7f : -3.7f) : 0;
+        const int count = side & 1 ? 6 : 8;
+        stand_way(frame, place->heading + side);
+        for (int i = 0; i < count; ++i) {
+            const float cx = 112 + middle + half * ((2 * (float)i + 1) / (float)count - 1), s = i & 1 ? -1.0f : 1.0f;
+            float px = cx - half / (float)count, py = 82.3f + 7.0f * s;
+            for (int k = 0; k < 12; ++k) {
+                const float a = 0.62f * (float)k, r = 6.2f - 0.48f * (float)k;
+                const float nx = cx - 0.62f * r * cosf(a), ny = 82.3f + s * r * (sinf(a) + 0.1f);
+                wall_bar(f, px, py, o, nx, ny, o, 0.62f, 0.55f, 3, &carved);
+                px = nx; py = ny;
+            }
+        }
+    }
 }
 
 /* The mark of a beetle on the neck of a pillar: a body, a round shield and

@@ -193,7 +193,7 @@ static void gate_boulders(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* 26, 27 and 28 are arches of dressed stone, with joints between the blocks. */
 static void gate_arch(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint pale = { {1.12f, 1.10f, 0.96f}, 0 };
+    static const Dm2Paint pale = { {1.42f, 1.32f, 0.98f}, 0 };
     static const float tall[][4] = { /* outer x, y and inner x, y */
         {29, 111, 50, 111}, {29, 88, 50, 88}, {29, 66, 50, 66}, {30, 45, 51, 47}, {34, 22, 55, 31},
         {44, 2, 63, 18}, {60, -13, 74, 8}, {84, -20, 90, 3}, {112, -22, 112, 2} };

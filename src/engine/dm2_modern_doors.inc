@@ -570,7 +570,7 @@ static void door_stone(const Dm2Frame *frame, const DM2_ModernFixture *f, float 
  * and in rock they are old stones, and there is no beam. */
 static void add_doorway(const Dm2Frame *frame, const DM2_ModernFixture *place)
 {
-    static const Dm2Paint old = { {0.62f, 0.64f, 0.56f}, 3 }, mossy = { {0.36f, 0.37f, 0.24f}, 3 };
+    static const Dm2Paint old = { {1.60f, 1.58f, 1.28f}, 0 }, mossy = { {0.36f, 0.37f, 0.24f}, 3 };
     DM2_ModernFixture fixture = *place;
     const DM2_ModernFixture *f = &fixture;
     /* As the masonry of the walls. */

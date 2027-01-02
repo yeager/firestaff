@@ -1283,6 +1283,51 @@ static void add_shaft(const Dm2Frame *frame, float x, float z, const float hole[
     }
 }
 
+/* A pit in a cave, or the hole above one: a round shaft with an uneven rim. */
+static void add_cave_shaft(const Dm2Frame *frame, float x, float z, float level, float end, int kind)
+{
+    enum { ROUND = 48, RINGS = 5, DOWN = 8, ROWS = RINGS + DOWN };
+    const float up = kind == 1 ? 1.0f : -1.0f;
+    const Dm2Face floor = { {x, level, z}, {1,0,0}, {0,0,1}, {0,up,0}, {0}, kind };
+    const Dm2Face bottom = { {x, end, z}, {1,0,0}, {0,0,1}, {0,up,0}, {1,1,1,1}, kind };
+    const int mx = (int)floorf(frame->x + (x + 0.5f) * frame->right[0] + (z + 0.5f) * frame->ahead[0] + 0.5f);
+    const int my = (int)floorf(frame->y + (x + 0.5f) * frame->right[1] + (z + 0.5f) * frame->ahead[1] + 0.5f);
+    const float first = 6.2831853f * hash3(mx, my, kind, 171), second = 6.2831853f * hash3(mx, my, kind, 172);
+    Dm2Vertex (*grid)[ROUND + 1], *v;
+    if (s_dm2gl.count > s_dm2gl.limit) return;
+    grid = malloc((ROWS + 2) * sizeof(*grid));
+    v = grid ? more_vertices(6 * ROUND * ROWS) : NULL;
+    if (!v) { free(grid); return; }
+    for (int i = 0; i <= ROUND; ++i) {
+        const float turn = 6.2831853f * (float)i / ROUND, c = cosf(turn), q = sinf(turn);
+        /* The shape belongs to the map, so that a turn does not change it. */
+        const float way = atan2f(c * frame->right[1] + q * frame->ahead[1], c * frame->right[0] + q * frame->ahead[0]);
+        const float rim = 0.435f + 0.015f * sinf(3 * way + first) + 0.010f * sinf(7 * way + second);
+        const float edge = 0.5f / fmaxf(fabsf(c), fabsf(q));
+        const Dm2Face side = { {x + 0.5f + rim * c, level, z + 0.5f + rim * q}, {-q,0,c}, {0,end - level,0},
+                               {-c,0,-q}, {0,0,0,1}, 0 };
+        for (int j = 0; j <= RINGS; ++j) {
+            const float r = edge + (rim - edge) * (float)j / RINGS;
+            put_vertex(frame, &floor, 0.5f + r * c, 0.5f + r * q, &grid[j][i]);
+        }
+        for (int j = 0; j <= DOWN; ++j) {
+            Dm2Vertex *p = &grid[RINGS + 1 + j][i];
+            put_vertex(frame, &side, 0, (float)j / DOWN, p);
+            p->across[0] = -q; p->across[1] = 0; p->across[2] = c;
+            p->uv[0] = turn * 0.405f / 1.5f;
+            p->local[0] = 0.5f;
+        }
+    }
+    for (int j = 0; j < ROWS + 1; ++j) {
+        static const int spots[6][2] = { {0,0}, {1,0}, {1,1}, {0,0}, {1,1}, {0,1} };
+        if (j == RINGS) continue; /* from the floor to the shaft */
+        for (int i = 0; i < ROUND; ++i)
+            for (int k = 0; k < 6; ++k) *v++ = grid[j + spots[k][1]][i + spots[k][0]];
+    }
+    free(grid);
+    add_face(frame, &bottom);
+}
+
 /* One leaf or blade: a card with its own outline in the shader. */
 static void add_card(const float root[3], const float u[3], const float v[3],
                      const float normal[3], float tone, float shade, int kind)
@@ -1772,14 +1817,18 @@ static int build_geometry(const DM2_ModernScene *scene)
                     (scene->cells[row][column] & DM2_SCENE_STAIRS_UP) != 0);
                 continue;
             }
-            if (scene->cells[row][column] & DM2_SCENE_PIT)
+            if (frame.cave && (scene->cells[row][column] & DM2_SCENE_PIT))
+                add_cave_shaft(&frame, x, z, ground, ground - 0.95f, 1);
+            else if (scene->cells[row][column] & DM2_SCENE_PIT)
                 add_shaft(&frame, x, z, pit, ground, ground - 0.95f, 1);
             else if (find_hatch(scene, x, z, 0, hatch))
                 add_shaft(&frame, x, z, hatch, ground, ground - 0.95f, 1);
             else
                 add_face(&frame, &(Dm2Face){ {x, ground, z}, {1,0,0}, {0,0,1},
                     {0,1,0}, {left, right, nearEnd, farEnd}, 1 });
-            if (scene->cells[row][column] & DM2_SCENE_HOLE)
+            if (frame.cave && (scene->cells[row][column] & DM2_SCENE_HOLE))
+                add_cave_shaft(&frame, x, z, roof, roof + 0.60f, 2);
+            else if (scene->cells[row][column] & DM2_SCENE_HOLE)
                 add_shaft(&frame, x, z, pit, roof, roof + 0.60f, 2);
             else if (!scene->sky && find_hatch(scene, x, z, 1, hatch))
                 add_shaft(&frame, x, z, hatch, roof, roof + 0.60f, 2);

@@ -285,7 +285,7 @@ static void wall_obelisk(const DM2_ModernFixture *place)
                                          {0.96f, 0.42f}, {1, 0} };
     static const float level[4][3] = { {126, 29.5f, 27}, {86, 27.6f, 25}, {45, 25.5f, 22},
                                        {17, 1.0f, 7} };
-    static const Dm2Paint pale = { {1.75f, 1.78f, 1.78f}, 0 };
+    static const Dm2Paint pale = { {1.95f, 1.84f, 1.46f}, 0 };
     static const float bolt[2][4][2] = { { {119, 68}, {106, 89}, {114, 88}, {117, 80} },
                                          { {106.5f, 107}, {121, 84}, {112, 85}, {109.5f, 93} } };
     static const Dm2Paint sign = { {2.3f, 1.45f, 0.30f}, 1 };

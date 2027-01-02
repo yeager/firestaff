@@ -564,7 +564,7 @@ static const Figure s_figures[] = {
     { 1, 69, 218, 115.0f, 124.0f, 1.0f, 31.0f, {1.0f, 1.0f, 1.0f} },  /* toadstools */
     { 1, 70, 218, 115.0f, 124.0f, 1.0f, 31.0f, {0.50f, 0.72f, 0.66f} },
     { 0, 4, 219, 0, 0, 0, 112.0f, {1.0f, 1.0f, 1.0f} },   /* entwined tree */
-    { 0, 20, 213, 0, 0, 0, 135.0f, {1.0f, 1.0f, 1.0f} }, /* oak */
+    { 0, 20, 213, 0, 0, 0, 135.0f, {1.45f, 1.15f, 0.85f} }, /* oak */
     { 0, 58, 134, 0, 0, 0, 0.85f, {-0.46f, -0.47f, -0.43f} } }; /* merchant in stone */
 
 /* The body for a fixture, when its files are there. */
@@ -2043,7 +2043,7 @@ static void add_door_button(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     body->y = (DM2_SCENE_HORIZON - ((float)p->y + 0.5f * (float)p->h)) * depth / DM2_SCENE_FOCAL -
         6.5f / DOOR_UNIT;
     body->z = (float)p->forward - 0.10f;
-    body->tint[0] = door_shade(scene, p);
+    body->tint[0] = door_shade(scene, p) * (scene->style == 2 ? 2.2f : 1.0f);
     if (scene->style && !p->side && !aside) {
         const float from = body->z, before = before_the_hedge(scene, p, out);
         if (before < from) {
