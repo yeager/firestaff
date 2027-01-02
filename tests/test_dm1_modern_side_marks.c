@@ -133,6 +133,15 @@ int main(void)
         CHECK(behind?changed>1000:!changed);
         CHECK(pixel(45*SCALE,100*SCALE)[2]!=40);
     }
+    /* Four squares ahead a field is faint, and after that it is gone. */
+    for(int away=0;away<2;away++){
+        for(int x=0;x<160*SCALE;x++)columns[x].depth=away?5.7f:4.8f;
+        clear();
+        dm1_modern_side_field_draw(canvas,SCALE,0,WIDTH,columns,3.0f,NULL);
+        int changed=0,bright=0;
+        for(int i=0;i<WIDTH*HEIGHT;i++){changed+=canvas[i*4+2]!=40;bright+=canvas[i*4+2]>225;}
+        CHECK(away?!changed:bright<changed/100);
+    }
     /* A door panel: 88 rows of 96 pixels with a hole in the middle. The door
      * square covers columns 0 to 160 at the depth of the wall ahead. */
     memset(pages[0],255,sizeof(pages[0]));

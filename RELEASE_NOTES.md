@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern on wide screens, teleporters and monsters four squares away or more are no longer cut in half at the edge of the middle view.
 - In DM1 Modern, wooden doors have real boards with grain, and grates and iron doors look like steel. They had gray strokes and black specks, or looked like stone. Things on the wall behind a grate no longer show in front of its bars.
 - In CSB Modern, iron doors are smooth, cool steel. Their plates were brown and blotchy, with a row of black teeth below.
 - In DM1 Modern, manacles, torches and other fittings on a wall three squares ahead no longer show through the wall beside you.

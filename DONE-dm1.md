@@ -15662,3 +15662,12 @@ doors of the side views at 32:9 match. Looked at on PC 3.4 in 30 views at 1280 x
 800 and 1920 x 540, and on Atari ST 1.2, Amiga 2.0 and 3.6 in four views each,
 in software OpenGL only. Tests: `dm1_modern_carved_stone_gl`,
 `dm1_modern_side_marks`.
+
+## Things far away beside the view
+
+At 32:9 in DM1 Modern, a teleporter, creature or thing four squares away or more
+showed beside the view and was cut at the edge of the middle view, which draws
+none there. Both now end at the same distance. Looked at on PC 3.4 in three views
+of map 7 at 1920 x 540, in software OpenGL only. Tests: `dm1_modern_side_marks`,
+and the creature part of `test_m11_dm1_modern_side_fill_real`. Its slow full run
+was not repeated.

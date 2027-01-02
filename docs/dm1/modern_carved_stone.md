@@ -312,6 +312,8 @@ Floor ornaments there are the bitmap of view square D1C (F0108), laid on each
 square in the same camera. A teleporter field (F0113) stands where the view
 ray enters an open, visible teleporter (F0172). Creatures in front of it hide
 it, and it falls back to standard range in HDR like the effects.
+Creatures and things there end three squares ahead, as in the middle view
+(F0128), so that none is cut at its edge. Fields fade out after that square.
 
 Doors there carry their D1 panel (F0111) with its ornament (F0109) or, when
 broken, its hole. A rising door hangs from the lintel and the halves of a

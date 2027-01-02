@@ -1322,6 +1322,9 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
     for(int z=cz-ring;z<=cz+ring;z++)for(int x=cx-ring;x<=cx+ring;x++){
         if((abs(x-cx)!=ring && abs(z-cz)!=ring) || x<0 || z<0 ||
            x>=map->width || z>=map->height || !(fill->seen[z]>>x&1u))continue;
+        /* F0128 draws Things up to three squares ahead. Further away the middle
+         * view shows none, so one in a band would be cut at its edge. */
+        if(scene->carvedStone && lroundf((x-cx)*fx+(z-cz)*fz)>3)continue;
         unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
         int pile[4]={0};
         const int first=fill->count;

@@ -599,6 +599,9 @@ void dm1_modern_side_field_draw(uint8_t *rgba,int scale,int first,int last,
         if(top<0)top=0;
         if(bottom>HEIGHT*scale)bottom=HEIGHT*scale;
         const int code=distance_code(column->depth);
+        /* The middle view shows no field more than three squares ahead. */
+        const float share=1.0f-ramp(4.0f,5.6f,column->depth);
+        if(share<=0.0f)continue;
         for(int y=top;y<bottom;y++){
             const size_t at=(size_t)y*WIDTH*scale+x;
             uint8_t *out=rgba+at*4u;
@@ -611,7 +614,7 @@ void dm1_modern_side_field_draw(uint8_t *rgba,int scale,int first,int last,
             spark((int)moved,iv,moved-(int)moved,v-iv,layer,seconds,add);
             spark(iu,(int)down,u-iu,down-(int)down,layer+1,seconds,add);
             for(int c=0;c<3;c++){
-                const float value=out[c]*0.92f+add[c];
+                const float value=out[c]*(1.0f-0.08f*share)+add[c]*share;
                 out[c]=(uint8_t)(value>255.0f?255.0f:value);
             }
         }
