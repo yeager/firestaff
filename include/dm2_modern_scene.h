@@ -177,6 +177,7 @@ typedef struct DM2_ModernScene {
     int style;            /* 0 masonry, 1 cave, 2 grass and hedges */
     int sixteen;          /* 1 for the editions with sixteen colors, Amiga and
                              FM Towns, which draw some things differently */
+    int towns;            /* 1 for the FM Towns edition */
     int hollow;           /* the last level: no stone, only glowing clouds */
     uint32_t land[DM2_SCENE_ROWS]; /* its squares with clouds, a bit a column */
     int sky;              /* open air: no ceiling */

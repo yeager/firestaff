@@ -1325,7 +1325,10 @@ static void wall_text_board(const DM2_ModernFixture *f)
 {
     static const Dm2Paint brown = { {0.46f, 0.245f, 0.045f}, 4 }, dark = { {0.60f, 0.32f, 0.055f}, 4 };
     static const Dm2Paint gray = { {0.30f, 0.20f, 0.08f}, 4 }, rock = { {1.1f, 0.50f, 0.16f}, 0 };
-    const Dm2Paint *paint = f->state == 1 ? &gray : &brown, *frame = f->state == 1 ? &gray : &dark;
+    static const Dm2Paint red = { {0.15f, 0.024f, 0.006f}, 4 }, edge = { {0.19f, 0.062f, 0.018f}, 4 };
+    const int old = s_dm2gl.sixteen;
+    const Dm2Paint *paint = old ? &red : f->state == 1 ? &gray : &brown;
+    const Dm2Paint *frame = old ? &edge : f->state == 1 ? &gray : &dark;
     if (f->state == 2) {
         wall_boss(f, 112, 64, 57, 29, (const float[5][2]){ {1, 0}, {0.98f, 1.5f}, {0.94f, 2.4f}, {0.86f, 2.8f}, {0, 2.8f} },
                   5, 40, 1, &rock);

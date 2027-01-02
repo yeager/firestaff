@@ -402,7 +402,7 @@ static void gate_beasts(const Dm2Frame *frame, const DM2_ModernFixture *f)
 static void gate_trees(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     const Dm2Paint bark = s_dm2gl.sixteen ? (Dm2Paint){ {1.15f, 0.52f, 0.21f}, 0 } : (Dm2Paint){ {0.50f, 0.31f, 0.17f}, 0 };
-    const float tint[3] = { s_dm2gl.sixteen ? 1.9f : 0.84f, s_dm2gl.sixteen ? 1.25f : 0.80f, 0.60f };
+    const float tint[3] = { s_dm2gl.sixteen ? 2.2f : 0.84f, s_dm2gl.sixteen ? 1.6f : 0.80f, s_dm2gl.sixteen ? 0.85f : 0.60f };
     static const float crown[][3] = { {24, 34, 20}, {38, 16, 22}, {58, 2, 22}, {82, -8, 22}, {112, -13, 22},
         {142, -8, 22}, {166, 2, 22}, {186, 16, 22}, {200, 34, 20}, {36, 50, 15}, {188, 50, 15},
         {60, 24, 13}, {164, 24, 13}, {96, 6, 13}, {128, 6, 13} };

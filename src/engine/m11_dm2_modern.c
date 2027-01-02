@@ -629,7 +629,7 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
             for (int i = 0; i < 3; ++i) body.tint[i] = i == 2 ? 0.22f : 0.25f;
         /* Trunks are red-brown in the Amiga and FM Towns editions. */
         else if (scene->sixteen && (f->type == 4 || f->type == 20))
-            for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 2.0f : i == 1 ? 1.0f : 0.55f;
+            for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 2.6f : i == 1 ? 1.75f : 1.05f;
         f->out = 0.7f * (float)((7 * mx + 13 * my) & 15) -
             1.5707963f * (float)scene->direction;
         body.turn = f->out;
@@ -1241,6 +1241,15 @@ static void add_sparks(DM2_ModernScene *scene, int type, const DM2_ModernBody *b
     }
 }
 
+/* Return which of its three heaps of earth a digging tusk plant shows, or -1.
+ * On the PC they are pictures 0x33 to 0x3E, in the older way poses 0 to 3. */
+static int digging(const DM2_ModernScene *scene, const DM2_ModernPicture *p)
+{
+    if (p->type != 56) return -1;
+    if (old_poses(scene, 56)) return p->field < 16 ? (p->field >> 2) % 3 : -1;
+    return p->field >= 0x33 && p->field < 0x3f ? (p->field - 0x33) / 4 : -1;
+}
+
 static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
 {
     DM2_ModernBody body = {0};
@@ -1249,15 +1258,20 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     const double seconds = s_milliseconds ? (double)(s_milliseconds % 4833000u) * 0.001
                                           : (double)scene->generation * 0.166;
     /* SKWIN CCM 08h and 26h are blows, 0Eh and 0Fh throw, 27h and 28h cast. */
+    const int old = old_poses(scene, p->type);
     const int hits = p->command == 0x08 || p->command == 0x26 || p->command == 0x0e ||
         p->command == 0x0f || p->command == 0x27 || p->command == 0x28;
     if (!twin || !s_known ||
         square_solidity(scene, p) || scene->body_count >= DM2_SCENE_BODY_MAX) return 0;
     /* The tusk plant waits with its mouths just out of the ground (picture
-     * 0x23) and then comes up (0x24 to 0x26). Its heaps of earth (0x33 on)
-     * have no model. */
-    if (p->type == 56 && p->field >= 0x33 && p->field < 0x3f) return 0;
-    if (p->type == 73) {
+     * 0x23) and then comes up (0x24 to 0x26). Its heaps of earth have
+     * no model. */
+    if (digging(scene, p) >= 0) return 0;
+    if (p->type == 73 && old) {
+        /* Unseen, then faint, whole and with its arms up. */
+        if (p->field < 16) return 1;
+        if (p->field < 20) body.gone = 0.5f;
+    } else if (p->type == 73) {
         /* The skeleton waits unseen (picture 0x0C). It fades in with 0x06 to
          * 0x0B, or 0x16 to 0x1B from the side. */
         const int part = p->field & 15;
@@ -1267,7 +1281,13 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     creature_place(p, &body.x, &body.z);
     body.model = twin->file;
     body.y = twin->lift - DM2_SCENE_GROUND;
-    if (p->type == 56 && p->field >= 0x23 && p->field <= 0x26)
+    if (p->type == 56 && old) {
+        /* Its pictures are all as high as the whole plant. This is how much of
+         * it is above the ground in poses 4 to 9. */
+        static const float up[6] = { 0.60f, 1.0f, 1.0f, 0.37f, 0.60f, 0.79f };
+        const int pose = p->field >> 2;
+        if (pose >= 4 && pose <= 9) body.y -= 0.68f * (1.0f - up[pose - 4]);
+    } else if (p->type == 56 && p->field >= 0x23 && p->field <= 0x26)
         body.y -= 0.68f * (1.0f - fminf(1.0f, ((float)p->source_h + 3.0f) / 97.0f));
     body.turn = 1.5707963f * (float)p->heading;
     /* The slime lies with an eye towards the party when it looks aside. */
@@ -1291,7 +1311,7 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     memcpy(body.tint, twin->tint, sizeof(body.tint));
     /* The walk repeats after 4.8 seconds. */
     body.phase = (float)(6.283185307 * fmod(seconds / 4.833 + 0.23 * (double)(p->object & 63u), 1.0));
-    if (!creature_act(p, &act)) act.strike = hits ? 1.0f : 0.0f;
+    if (!creature_act(scene, p, &act)) act.strike = hits ? 1.0f : 0.0f;
     ease_act(p->object, &act);
     body.attack = act.strike;
     body.tall = act.tall * (body.tall > 0 ? body.tall : 1.0f);
@@ -1309,7 +1329,7 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         /* Its order is a blow all the time, so its picture leads the blow. */
         static const float blow[6] = { 0.0f, 0.15f, 0.40f, 0.62f, 0.85f, 1.0f };
         const int part = p->field & 15;
-        body.attack = part < 6 ? blow[part] : 0.0f;
+        body.attack = old ? (p->field >> 2 == 6 ? 1.0f : 0.0f) : part < 6 ? blow[part] : 0.0f;
     }
     if (!s_known(&body)) return 0;
     scene->bodies[scene->body_count++] = body;
@@ -1917,8 +1937,8 @@ static void add_spirit(DM2_ModernScene *scene, const DM2_ModernPicture *p, DM2_M
     static const float glow[3] = { 1.0f, 0.52f, 0.20f };
     const float depth = quad->z + DM2_SCENE_EYE;
     if (p->type == 2) quad->effect = 9;
-    /* The tusk plant digs: pictures 0x33 to 0x3E show only earth. */
-    if (p->type == 56 && p->field >= 0x33 && p->field < 0x3f) quad->effect = 26 + (p->field - 0x33) / 4;
+    /* The tusk plant digs and shows only earth. */
+    if (digging(scene, p) >= 0) quad->effect = 26 + digging(scene, p);
     if (p->type == 55) {
         quad->effect = p->field < 4 || p->field == 7 || p->field == 8 || p->field == 9 ? 1 :
             p->field == 4 || p->field == 5 || p->field == 6 || (p->field >= 0x10 && p->field <= 0x15) ||
@@ -2359,6 +2379,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     scene->sky = dm2_v1_dungeon_is_outdoor(dungeon, map);
     scene->sixteen = profile->platform == DM2_PLATFORM_AMIGA_EN ||
         profile->platform == DM2_PLATFORM_FMTOWNS_JA;
+    scene->towns = profile->platform == DM2_PLATFORM_FMTOWNS_JA;
     scene->style = list->graphicsset == 2 ? 1 : list->graphicsset == 1 ||
         list->graphicsset == 5 ? 2 : 0;
     scene->top = list->graphicsset == 4 ? -0.012f : DM2_SCENE_ROOF;

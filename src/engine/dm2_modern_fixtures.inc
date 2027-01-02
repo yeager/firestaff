@@ -808,6 +808,8 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         {0.265f, 0.22f}, {0.26f, 0.32f}, {0.275f, 0.42f}, {0.32f, 0.54f}, {0.40f, 0.64f},
         {0.50f, 0.74f} };
     static const Dm2Paint clay = { {1.10f, 0.53f, 0.11f}, 0 };
+    static const Dm2Paint ocher = { {2.3f, 1.25f, 0.20f}, 0 }; /* with sixteen colors */
+    static const Dm2Paint amber = { {2.6f, 1.15f, 0.14f}, 0 };
     static const Dm2Paint drab = { {0.66f, 0.72f, 0.58f}, 3 };
     float boulder[21][2];
     const float base = -DM2_SCENE_GROUND, x = f->x, z = f->z;
@@ -824,7 +826,8 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         add_turned(frame, x, z, base, pipe, SDL_arraysize(pipe), 40, 3, &drab, 0);
         break;
     case 36:
-        add_turned(frame, x, z, base, bollard, SDL_arraysize(bollard), 40, 3, &s_paintStone, 0);
+        add_turned(frame, x, z, base, bollard, SDL_arraysize(bollard), 40, 3,
+                   s_dm2gl.sixteen ? &ocher : &s_paintStone, 0);
         for (int i = 0; i < 6; ++i) {
             const float turn = 1.0472f * (float)i;
             float from[3], mid[3], to[3];
@@ -848,7 +851,8 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
             boulder[i][0] = i < 20 ? 0.405f * powf(cosf(a), 0.85f) : 0.0f;
             boulder[i][1] = 0.20f + (a < 0 ? 0.32f : 0.385f) * sinf(a);
         }
-        if (frame->cave) add_turned(frame, x, z, base, boulder, SDL_arraysize(boulder), 64, 3, &clay, 0.13f);
+        if (frame->cave) add_turned(frame, x, z, base, boulder, SDL_arraysize(boulder), 64, 3,
+                                     s_dm2gl.sixteen ? &amber : &clay, 0.13f);
         else add_turned(frame, x, z, base, boulder, SDL_arraysize(boulder), 64, 3, &s_paintRock, 0.13f);
         break;
     case 25: case 59: case 60:

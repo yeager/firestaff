@@ -257,19 +257,21 @@ static void wall_fence(const DM2_ModernFixture *f)
 {
     enum { POSTS = 9 };
     static const Dm2Paint rust = { {0.42f, 0.31f, 0.235f}, 3 }, worn = { {0.62f, 0.56f, 0.48f}, 3 };
+    static const Dm2Paint mauve = { {0.24f, 0.17f, 0.19f}, 3 }, pale = { {0.38f, 0.30f, 0.33f}, 3 };
+    const Dm2Paint *post = s_dm2gl.sixteen ? &mauve : &rust, *tip = s_dm2gl.sixteen ? &pale : &worn;
     for (int i = 0; i < POSTS; ++i) {
         const float x = 32.0f + 160.0f * ((float)i + 0.5f) / POSTS;
-        wall_bar(f, x, 121, 3, x, 44, 3, 1.15f, 1.15f, 3, &rust);
-        wall_bar(f, x, 46, 3, x, 43.6f, 3, 2.1f, 2.1f, 3, &worn);
-        wall_bar(f, x, 43.6f, 3, x, 41, 3, 1.1f, 2.0f, 3, &worn);
-        wall_bar(f, x, 41, 3, x, 36, 3, 2.0f, 2.5f, 3, &worn);
-        wall_bar(f, x, 36, 3, x, 31, 3, 2.5f, 1.4f, 3, &worn);
-        wall_bar(f, x, 31, 3, x, 25, 3, 1.4f, 0.1f, 3, &worn);
+        wall_bar(f, x, 121, 3, x, 44, 3, 1.15f, 1.15f, 3, post);
+        wall_bar(f, x, 46, 3, x, 43.6f, 3, 2.1f, 2.1f, 3, tip);
+        wall_bar(f, x, 43.6f, 3, x, 41, 3, 1.1f, 2.0f, 3, tip);
+        wall_bar(f, x, 41, 3, x, 36, 3, 2.0f, 2.5f, 3, tip);
+        wall_bar(f, x, 36, 3, x, 31, 3, 2.5f, 1.4f, 3, tip);
+        wall_bar(f, x, 31, 3, x, 25, 3, 1.4f, 0.1f, 3, tip);
     }
     for (int i = 0; i < 3; ++i) {
         const float y = i == 0 ? 55.0f : i == 1 ? 84.0f : 109.0f;
-        wall_bar(f, 32, y, 3, 192, y, 3, 1.5f, 1.5f, 3, &worn);
-        for (int end = 0; end < 2; ++end) wall_bar(f, end ? 192 : 32, y, 3, end ? 192.5f : 31.5f, y, 3, 1.5f, 0.05f, 3, &worn);
+        wall_bar(f, 32, y, 3, 192, y, 3, 1.5f, 1.5f, 3, tip);
+        for (int end = 0; end < 2; ++end) wall_bar(f, end ? 192 : 32, y, 3, end ? 192.5f : 31.5f, y, 3, 1.5f, 0.05f, 3, tip);
     }
 }
 

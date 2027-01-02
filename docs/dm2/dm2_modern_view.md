@@ -102,7 +102,9 @@ its square is, and depth only decides what hides what.
   come, or how far the creature has fallen, sunk together or come apart.
   `ease_act` glides between them. A type without an entry strikes while its CCM
   command is a blow, a throw or a spell. `add_sparks` draws the lightning
-  between the hands of those who cast.
+  between the hands of those who cast. FM Towns numbers all creatures, and the
+  Amiga most, in an older way with four pictures for a pose; `old_poses` tells
+  which and `s_old_acts` has one letter for each pose.
 - DM2's other creatures have bodies of their own in the same format, see
   [Jointed creature bodies](../dm1/modern-creature-skins.md#dungeon-master-ii).
   File 100 plus the GDAT type: 0, 9, 13, 14, 15, 18, 23, 28 (also 35), 29, 31,

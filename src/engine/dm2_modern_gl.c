@@ -1403,10 +1403,11 @@ static void add_vine(const Dm2Face *face, int mx, int my, int id, int turned, in
 {
     static const Dm2Paint bark[2] = { { {0.60f, 0.47f, 0.29f}, 3 }, { {0.42f, 0.33f, 0.22f}, 3 } };
     const float wind = hash3(mx, my, id, 181) < 0.5f ? -1.0f : 1.0f, step = length / (float)(VINE_KNOTS - 1);
+    const int high = b > 0.3f; /* it starts among the leaves, so its foot shows */
     float knots[VINE_KNOTS][4];
     for (int n = 0; n < VINE_KNOTS; ++n) {
         const float t = (float)n / (float)(VINE_KNOTS - 1);
-        vine_knot(face, turned, a, b, out, thick * (1.0f - 0.78f * t), knots[n]);
+        vine_knot(face, turned, a, b, out, thick * (n + 1 == VINE_KNOTS || (high && !n) ? 0.06f : 1.0f - 0.78f * t), knots[n]);
         way += 1.5f * (hash3(mx, my, 64 * id + n, 182) - 0.5f) + wind * (0.10f + 1.3f * t * t * t);
         /* What sinks turns up again, and nothing leaves the wall. */
         if (b < 0.10f && n > 3 && sinf(way) < 0.2f) way += cosf(way) < 0 ? -0.7f : 0.7f;
@@ -1550,7 +1551,7 @@ static void add_roots(const Dm2Frame *frame, const float laid[DM2_LAID][3], int 
             knots[n][0] = x + wx * frame->right[0] + wy * frame->right[1];
             knots[n][1] = -DM2_SCENE_GROUND - 0.012f + 0.050f * sinf(3.1416f * t);
             knots[n][2] = z + wx * frame->ahead[0] + wy * frame->ahead[1];
-            knots[n][3] = thick * (1.0f - 0.7f * t);
+            knots[n][3] = thick * (n < 5 ? 1.0f - 0.7f * t : 0.06f);
             way += wind + 0.8f * (hash3(mx, my, 16 * i + n, 207) - 0.5f);
             wx += step * cosf(way);
             wy += step * sinf(way);
