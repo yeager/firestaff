@@ -627,6 +627,9 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
         if (scene->mist > 0 && f->type == 4 && !scene->sixteen)
             /* Dead wood stands black in the mist. */
             for (int i = 0; i < 3; ++i) body.tint[i] = i == 2 ? 0.22f : 0.25f;
+        else if (scene->mist > 0 && f->type == 4)
+            /* A dark purple in sixteen colors. */
+            for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 0.62f : i == 1 ? 0.20f : 0.24f;
         /* Trunks are red-brown in the Amiga and FM Towns editions. */
         else if (scene->sixteen && (f->type == 4 || f->type == 20))
             for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 2.6f : i == 1 ? 1.75f : 1.05f;
@@ -1098,6 +1101,7 @@ static const CreatureTwin *creature_twin(int type, int sixteen)
         { 44, 444, 0, 1.05f, 0.0f, {1.7f, 1.75f, 1.8f} },
         { 23, 423, 0, 1.06f, 0.0f, {1.1f, 1.1f, 1.1f} },
         { 56, 456, 0, 1.0f, 0.0f, {1.2f, 1.2f, 1.2f} },
+        { 82, 482, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.4f} },
         { 28, 328, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
         { 35, 328, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
         { 31, 331, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.35f} },

@@ -91,8 +91,10 @@ merchant = dict(
 )
 
 
-def merchant_paint(robe, trim, hair, grey=0.36):
-    """Dye the blue robe, its purple trim and the green hair. Each is a colour at that grey."""
+def merchant_paint(robe, trim, hair, grey=0.36, folds=1.0):
+    """Dye the blue robe, its purple trim and the green hair. Each is a colour at that grey.
+
+    Folds below one lift the shadows that are painted into the cloth."""
 
     def grade(colour):
         r, g, b = np.moveaxis(colour, -1, 0)
@@ -102,15 +104,15 @@ def merchant_paint(robe, trim, hair, grey=0.36):
         blue = soft(b - np.maximum(r, g) - 0.01) * (1 - purple)
         green = soft(g - np.maximum(r, b) - 0.005)
         for share, dye in ((blue, robe), (purple, trim), (green, hair)):
-            colour = colour * (1 - share) + share * np.clip(level * np.asarray(dye), 0, 1)
+            colour = colour * (1 - share) + share * np.clip(level**folds * np.asarray(dye), 0, 1)
         return colour
 
     return grade
 
 
-RIGS[134] = {**merchant, "grade": merchant_paint((0.25, 0.32, 0.66), (0.42, 0.14, 0.50), (0.17, 0.36, 0.18), 0.20)}
-RIGS[167] = {**merchant, "grade": merchant_paint((0.62, 0.54, 0.40), (0.62, 0.56, 0.14), (0.85, 0.20, 0.08), 0.20)}
-RIGS[168] = {**merchant, "grade": merchant_paint((0.20, 0.17, 0.21), (0.50, 0.08, 0.08), (0.16, 0.24, 0.52), 0.20)}
+RIGS[134] = {**merchant, "grade": merchant_paint((0.25, 0.32, 0.66), (0.42, 0.14, 0.50), (0.17, 0.36, 0.18), 0.20, 0.7)}
+RIGS[167] = {**merchant, "grade": merchant_paint((0.62, 0.54, 0.40), (0.62, 0.56, 0.14), (0.95, 0.10, 0.05), 0.20, 0.5)}
+RIGS[168] = {**merchant, "grade": merchant_paint((0.20, 0.17, 0.21), (0.50, 0.08, 0.08), (0.16, 0.24, 0.52), 0.20, 0.7)}
 
 
 # Horse-headed fighter: Tripo text-to-model.
@@ -171,7 +173,7 @@ RIGS[144] = dict(
         )(u)
     ),
     stretch=(1.15, 1, 1.15),
-    grade=merchant_paint((0.22, 0.27, 0.62), (0.42, 0.14, 0.44), (0.17, 0.36, 0.18)),
+    grade=merchant_paint((0.24, 0.31, 0.78), (0.46, 0.14, 0.50), (0.17, 0.36, 0.18), folds=0.7),
     **tall(92),
 )
 

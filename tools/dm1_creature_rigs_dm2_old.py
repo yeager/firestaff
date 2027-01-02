@@ -6,7 +6,7 @@ The keys are 400 plus the GDAT CREATURES type. The sculpts are Tripo text-to-mod
 import numpy as np
 
 from dm1_creature_poses import attitude, between_two, biped, biped_pose, chain, pitch, stance
-from dm1_creature_rigs_dm2 import bright, mirrored, swagger, tall, wave
+from dm1_creature_rigs_dm2 import RIGS as PC_RIGS, bright, mirrored, swagger, tall, wave
 from dm1_creature_rigs_robed import robed, robed_pose, side_limits, sleeve_limits
 from dm1_joints import turn
 
@@ -408,3 +408,7 @@ RIGS[456] = dict(
     grade=round_grade,
     **tall(84),
 )
+
+
+# The lion man is a gray beast with quills there. edit_dm1_creature.py makes it from the same sculpt.
+RIGS[482] = {**PC_RIGS[182], "name": "Quilled beast", "grade": bright(1.3), **tall(113)}

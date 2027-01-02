@@ -233,7 +233,7 @@ static const char s_stoneFragment[] =
     "   top=1.0-d;return uv+into*d;}\n"
     "  before=gap;last=d;}\n"
     " top=0.0;return uv+into;}\n"
-    "float corner(float d,float solid){return max(0.0,1.0-solid*0.55*exp(-d*7.0));}\n"
+    "float corner(float d,float solid){return max(0.0,1.0-max(solid,0.0)*0.55*exp(-d*7.0));}\n"
     /* Leaves and blades: an outline, a rib and light that shines through. */
     "void foliage(){float x=abs(vLocal.x),y=vLocal.y,shape=vKind==5?sin(3.1416*pow(y,0.75)):1.0-y;\n"
     " if(x>shape)discard;float far=seen_from(vAt).z+eye;vec3 n=normalize(vNormal),toward=normalize(carried(vec3(0,0,-eye))-vAt);\n"
@@ -327,7 +327,10 @@ static const char s_stoneFragment[] =
     " result*=mix(1.0,vPaint.a>0.0?max(roof,0.35):roof,smoothstep(1.0,4.2,far));\n"
     /* The vines sink into the dark behind the near ones. */
     " if(old>0.0&&hedge>0.0&&vKind==3&&vPaint.a>0.0)result*=mix(1.0,0.42,smoothstep(1.6,4.5,far));\n"
-    " result=distant(result,fog,far,vAt.y,0.16);\n"
+    /* In sixteen colors only the walls grow dark with distance, not what
+     * stands before them, and the mist does not cover it either. */
+    " if(vCorners.x<-0.5)result*=mix(1.0,2.6,smoothstep(1.4,3.6,far));\n"
+    " result=mix(result,distant(result,fog,far,vAt.y,0.16),vCorners.x<-0.5?0.45:1.0);\n"
     " color=vec4(tone(result),1.0);}\n";
 
 /* Creatures and items stand in the same light as the stone. */
@@ -347,7 +350,7 @@ static const char s_meshVertex[] =
 static const char s_meshFragment[] =
     "#version 330 core\n"
     "in vec3 vAt,vNormal,vColor,vSurface;in vec2 vUv;out vec4 color;\n"
-    "uniform float eye,light,sky,gone,roof;uniform vec3 fog;uniform int grid[8],skinned;\n"
+    "uniform float eye,light,sky,gone,roof,old;uniform vec3 fog;uniform int grid[8],skinned;\n"
     "uniform vec2 stand;uniform sampler2D skin,form;uniform vec3 tint,bounce;\n"
     DM2_LIGHT_GLSL
     DM2_CAMERA_GLSL
@@ -393,7 +396,7 @@ static const char s_meshFragment[] =
     " result*=mix(0.6,1.0,ao);\n"
     /* The weak glow of a drink is light that it gathers, so it needs some. */
     " result+=albedo*glow*(skinned!=1&&glow<0.11?min(1.2*light,1.0):1.0);\n"
-    " float far=seen_from(vAt).z+eye;result*=mix(1.0,roof,smoothstep(1.0,4.2,far));result=distant(result,fog,far,vAt.y,0.16);\n"
+    " float far=seen_from(vAt).z+eye;result*=mix(1.0,roof,smoothstep(1.0,4.2,far))*(old>0.0?mix(1.0,2.6,smoothstep(1.4,3.6,far)):1.0);result=distant(result,fog,far,vAt.y,0.16);\n"
     " color=vec4(tone(result),1.0);}\n";
 
 /* Rain falls through the squares ahead. Every fifth drop is a splash instead. */
@@ -2085,8 +2088,10 @@ static int build_geometry(const DM2_ModernScene *scene)
                 !find_hatch(scene, x, z, 0, hatch) && !find_hatch(scene, x, z, 1, hatch))
                 add_spikes(&frame, x + 0.5f, z + 0.5f, scene->sky);
         }
+    const int things = s_dm2gl.count;
     for (int i = 0; i < scene->fixture_count; ++i)
         if (!is_brush(&scene->fixtures[i])) add_fixture(&frame, &scene->fixtures[i]);
+    for (int i = things; scene->sixteen && i < s_dm2gl.count; ++i) s_dm2gl.vertices[i].corners[0] = -1;
     /* No geometry at all means a failure, so the void has a square behind the eye. */
     if (scene->hollow)
         add_face(&frame, &(Dm2Face){ {0, ground, -4}, {1,0,0}, {0,0,1}, {0,1,0}, {0, 0, 0, 0}, 1 });
@@ -2290,10 +2295,13 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform4fv(uniform(program, "lens"), 1, lens);
     g->Uniform4fv(uniform(program, "frame"), 1, frame);
     g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
+    g->Uniform1f(uniform(program, "old"), (float)s_dm2gl.sixteen);
     set_camera(program, scene);
     /* What moves stays visible in the dark. */
     g->Uniform1f(uniform(program, "light"), (still && scene->sky ? 0.02f : 0.09f) + 0.91f * scene->light);
     g->Uniform1f(uniform(program, "sky"), scene->sky ? scene->day : 0.0f);
+    /* DM2's mist covers the hedges, not the trees and creatures before them. */
+    g->Uniform1f(uniform(program, "mist"), 0.45f * scene->mist);
     g->Uniform3fv(uniform(program, "fog"), 1, scene->fog);
     /* Light that comes back from the walls and the floor. */
     for (int i = 0; i < 3; ++i) bounce[i] = 0.4f + 0.3f * (scene->wall[i] + scene->floor[i]);
@@ -2344,9 +2352,11 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     memcpy(tint + 3, scene->floor, sizeof(scene->floor));
     memcpy(tint + 6, scene->ceiling, sizeof(scene->ceiling));
     if (scene->sixteen && scene->style == 1) {
-        /* As the sixteen colors grow darker the rock of the caves turns red. */
-        const float dusk = 1.0f - fminf(1.0f, scene->light / 0.55f);
-        for (int i = 0; i < 9; ++i) tint[i] *= i % 3 == 0 ? 1.0f : 1.0f - (i % 3 == 1 ? 0.52f : 0.66f) * dusk;
+        /* As the light sinks, the sixteen colors make the rock of the caves
+         * first a little more yellow and then red. */
+        const float fall = 1.0f - fminf(1.0f, scene->light / 0.55f);
+        for (int i = 0; i < 9; ++i)
+            tint[i] *= i % 3 == 0 ? 1.0f : i % 3 == 1 ? 1.0f + fall * (1.3f - 2.0f * fall) : 1.0f - 0.66f * fall * fall;
     }
     grid_rows(scene, grid);
     g->BindBuffer(GL_ARRAY_BUFFER, buffer);

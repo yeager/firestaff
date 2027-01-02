@@ -321,22 +321,24 @@ static void wall_handle(const DM2_ModernFixture *f)
 
 static void wall_basin(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const float bowl[][2] = { {0.0f, 0.268f}, {0.045f, 0.275f}, {0.11f, 0.305f},
-        {0.165f, 0.345f}, {0.182f, 0.352f}, {0.182f, 0.364f}, {0.160f, 0.364f}, {0.13f, 0.34f} };
-    static const float pool[2][2] = { {0.158f, 0.356f}, {0.0f, 0.356f} };
-    static const Dm2Paint red = { {0.50f, 0.12f, 0.035f}, 3 };
+    static const float bowl[][2] = { {0.0f, 0.236f}, {0.045f, 0.242f}, {0.095f, 0.272f},
+        {0.145f, 0.325f}, {0.168f, 0.350f}, {0.170f, 0.364f}, {0.150f, 0.364f}, {0.12f, 0.34f} };
+    static const float pool[2][2] = { {0.148f, 0.356f}, {0.0f, 0.356f} };
+    static const Dm2Paint red = { {0.50f, 0.12f, 0.035f}, 3 }, gilt = { {1.9f, 0.80f, 0.06f}, 3 };
+    static const Dm2Paint water = { {0.03f, 0.42f, 0.95f}, 1 };
+    const Dm2Paint *flow = s_dm2gl.sixteen ? &s_paintWater : &water;
     float at[3];
     wall_at(f, 112, 60, 0, at);
     add_turned(frame, at[0], at[2], -DM2_SCENE_GROUND, bowl, SDL_arraysize(bowl), 40, 3,
-               s_dm2gl.sixteen ? &red : &s_paintBronze, 0);
-    for (int i = 0; i < 7 && s_dm2gl.sixteen; ++i) {
+               s_dm2gl.sixteen ? &red : &gilt, 0);
+    for (int i = 0; i < 7; ++i) {
         const float turn = 0.45f * (float)(i - 3);
-        wall_stud(f, 112 + 27 * sinf(turn), 69, 1.1f, 27 * cosf(turn), &s_paintSteel);
+        wall_stud(f, 112 + 23.5f * sinf(turn), 70.5f, 1.1f, 23.5f * cosf(turn), &s_paintSteel);
     }
-    add_turned(frame, at[0], at[2], -DM2_SCENE_GROUND, pool, 2, 36, 3, &s_paintWater, 0);
+    add_turned(frame, at[0], at[2], -DM2_SCENE_GROUND, pool, 2, 36, 3, flow, 0);
     wall_box(f, 101, 42, 123, 55, 5, &s_paintPlate);
     wall_bar(f, 112, 48, 4, 112, 50, 13, 3.6f, 3.0f, 3, &s_paintSteel);
-    wall_bar(f, 112, 50, 12, 112, 65, 14, 1.8f, 1.3f, 3, &s_paintWater);
+    wall_bar(f, 112, 50, 12, 112, 65, 14, 1.8f, 1.3f, 3, flow);
 }
 
 /* A curtain that hangs in folds from (x0, y0) down to y1. */

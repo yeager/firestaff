@@ -1013,7 +1013,78 @@ def ape_merchant(model, robe, hood):
     model.maps["colour"][row, column] = c
 
 
+def quilled_beast(model):
+    """DM2 in sixteen colours: the lion man is a gray beast there, with a coat of red-brown quills and a wide white grin."""
+    p, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    light = colour @ (0.3, 0.5, 0.2)
+    shag = lambda p, light: np.clip((0.44 - light) / 0.14, 0, 1) * ((np.abs(p[:, 0]) < 0.5) & (p[:, 1] > 0.3)) * (1 - ((np.abs(p[:, 0]) < 0.10) & (p[:, 2] > 0.33)))
+    hair = shag(p, light)
+    chest = ramp((1.30 - p[:, 1]) / 0.08) * ramp((p[:, 1] - 0.86) / 0.06) * ramp((p[:, 2] + 0.05) / 0.05) * hair
+    hair = hair * (1 - chest) * (1 - 0.75 * ramp((0.95 - p[:, 1]) / 0.10))
+    teeth = np.clip((colour.min(1) - 0.50) / 0.12, 0, 1) * (np.linalg.norm(p - (0.0, 1.40, 0.45), axis=1) < 0.16)
+    colour = dye(colour, (1 - hair) * (1 - teeth), (0.60, 0.50, 0.46), 0.50)
+    colour = dye(colour, chest * (1 - teeth), (0.42, 0.34, 0.31), 0.24)
+    colour = dye(colour, hair, (0.30, 0.08, 0.04), 0.24)
+    colour = dye(colour, teeth, (0.95, 0.95, 0.90), 0.62)
+    model.maps["colour"][at] = colour
+    away = lambda p: np.clip(np.linalg.norm(p - (0.0, 1.45, 0.45), axis=1) / 0.10 - 0.6, 0, 1)
+    fur(model, lambda p, tint: away(p), lambda p: np.stack([0.25 * np.sign(p[:, 0]), 0 * p[:, 0] - 1, 0 * p[:, 0] - 0.2], 1), length=0.055, shade=0.14, relief=0.7)
+    # A dyed strip for the quills: dark at the root, red-brown, and pale at the point.
+    left, top, right, bottom = model.free_patch(1.0)
+    size = model.maps["colour"].shape[0]
+    for name in MAPS:
+        # The maps differ in size.
+        m = model.maps[name]
+        part = m.shape[0] / size
+        at = (slice(int(top * part), int(bottom * part)), slice(int(left * part), int(right * part)))
+        v = np.linspace(0, 1, at[0].stop - at[0].start)[:, None]
+        if name == "colour":
+            tone = ((0.10, 0.24, 0.36, 0.50, 0.62), (0.03, 0.06, 0.10, 0.32, 0.52), (0.02, 0.035, 0.05, 0.24, 0.42))
+            m[at] = np.stack([np.interp(v, [0, 0.25, 0.7, 0.9, 1], t) for t in tone], -1)
+        elif name == "ao":
+            m[at] = np.clip(0.45 + 2 * v, 0, 1)[..., None]
+        else:
+            m[at] = (0.0, 0.5, 0.0) if name == "surface" else (0.5, 0.5, 1.0)
+    faces = np.flatnonzero(shag(model.middle(), model.sample("colour", model.uv.mean(1)) @ (0.3, 0.5, 0.2) * 0 + 0.2) > 0)
+    spot, place = model.cloud(faces, 60000)
+    across = rows(np.cross(model.p[model.f[faces, 1]] - model.p[model.f[faces, 0]], model.p[model.f[faces, 2]] - model.p[model.f[faces, 0]]))
+    from scipy.spatial import cKDTree
+
+    facing = rows(across[cKDTree(model.p[model.f[faces]].mean(1)).query(spot, k=6)[1]].sum(1))
+    # They stand on the head, the back and the shoulders, not in the face or on the belly.
+    back = spot[:, 1] - 1.02 - 1.6 * np.maximum(spot[:, 2] - 0.02, 0) * (spot[:, 1] < 1.42)
+    fine = (back > 0) & (facing[:, 1] > -0.35) & ((facing[:, 2] < 0.45) | (spot[:, 1] > 1.58)) & ((spot[:, 2] < 0.30) | (spot[:, 1] > 1.62))
+    fine &= np.abs(spot[:, 0]) < 0.42
+    spot, facing = spot[fine], facing[fine]
+    kept = []
+    for i in range(len(spot)):
+        if all(np.linalg.norm(spot[i] - spot[j]) > 0.062 for j in kept):
+            kept.append(i)
+    rng = np.random.default_rng(82)
+    sides, rings = 4, 4
+    i, j = [n.ravel() for n in np.mgrid[0 : rings - 1, 0:sides]]
+    n = sides + 1
+    shell = np.concatenate([np.stack([i * n + j, i * n + j + 1, i * n + n + j], 1), np.stack([i * n + j + 1, i * n + n + j + 1, i * n + n + j], 1)])
+    for k in kept:
+        way = rows(facing[k] * 0.75 + (0.25 * np.sign(spot[k, 0]), 0.30, -0.55) + 0.18 * rng.normal(size=3))
+        long = rng.uniform(0.15, 0.30) * (1.15 if spot[k, 1] > 1.5 else 1.0)
+        aside = rows(np.cross(way, (0.3, 0.1, 1.0)))
+        up = np.cross(way, aside)
+        t = np.linspace(0, 1, rings)
+        line = spot[k] - 0.02 * way + t[:, None] * long * way + (t**2)[:, None] * np.array((0, -0.05, 0))
+        girth = np.interp(t, [0, 0.5, 1], [0.017, 0.012, 0.0008])
+        a = np.linspace(0, 2 * np.pi, n)
+        ring = line[:, None] + girth[:, None, None] * (np.cos(a)[None, :, None] * aside + np.sin(a)[None, :, None] * up)
+        uv = np.stack(np.meshgrid(left + 4 + np.linspace(0, 1, n) * (right - left - 8), top + 4 + t * (bottom - top - 8)), -1) / size
+        q = ring.reshape(-1, 3)
+        out = np.einsum("ij,ij->i", np.cross(q[shell[:, 1]] - q[shell[:, 0]], q[shell[:, 2]] - q[shell[:, 0]]), q[shell].mean(1) - line[np.concatenate([i, i])]).sum()
+        turned = shell if out > 0 else shell[:, ::-1]
+        model.add(q, turned, uv.reshape(-1, 2)[turned])
+
+
 EDITS = {
+    482: quilled_beast,
     0: scorpion, 1: swamp_slime, 2: giggler, 16: trolin, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 14: vexirk,
     17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 54: csb_vexirk, 62: viper_demon, 56: ant_man, 57: muncher,
     109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 156: tusk_plant, 166: axe_warrior, 173: wraith, 182: lion_man, 414: gray_brute, 415: banded_crawler,
