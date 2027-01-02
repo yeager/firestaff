@@ -571,6 +571,7 @@ static void lighten_leaves(int first, float light, int mist)
         static const uint8_t greens[2][4] = { { 70, 147, 64, 200 }, { 84, 112, 52, 200 } };
         if (s_dm2gl.vertices[i].kind != 5) continue;
         s_dm2gl.vertices[i].corners[1] *= mist ? 0.5f * light : light;
+        s_dm2gl.vertices[i].corners[2] = -1; /* a tree, not a hedge */
         memcpy(s_dm2gl.vertices[i].paint, greens[mist != 0], sizeof(greens[0]));
     }
 }
@@ -831,7 +832,7 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         {0.50f, 0.74f} };
     static const Dm2Paint clay = { {1.10f, 0.53f, 0.11f}, 0 };
     static const Dm2Paint ocher = { {2.3f, 1.25f, 0.20f}, 0 }; /* with sixteen colors */
-    static const Dm2Paint amber = { {2.6f, 1.15f, 0.14f}, 0 };
+    static const Dm2Paint amber = { {2.1f, 0.82f, 0.09f}, 0 };
     static const Dm2Paint drab = { {0.66f, 0.72f, 0.58f}, 3 };
     float boulder[21][2];
     const float base = -DM2_SCENE_GROUND, x = f->x, z = f->z;

@@ -169,6 +169,8 @@ static const char s_bakeFragment[] =
     "vec3 lamplight(vec3 at,vec3 n,vec2 ground){vec3 sum=vec3(0);\n" \
     " for(int i=0;i<lampCount;i++){vec3 to=lamps[i].xyz-at;float d2=dot(to,to);\n" \
     "  if(d2>6.25)continue;float reach=1.0-d2/6.25,wrap=clamp((dot(n,to)/sqrt(d2)+0.15)/1.15,0.0,1.0);\n" \
+    /* The bowl and the stem under a fire glow evenly. */ \
+    "  if(to.y>0.0)wrap=mix(0.20,wrap,smoothstep(0.16,0.30,length(to.xz)));\n" \
     "  if(wrap>0.0)sum+=lampTones[i]*(lamps[i].w*wrap*reach*reach/(0.10+1.6*d2)*seen(lamps[i].xz,ground));}\n" \
     " return sum;}\n"
 
@@ -249,7 +251,7 @@ static const char s_stoneFragment[] =
     " float lit=seen(carried(vec3(0.16,0.02,0.10)).xz,vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
     " vec3 c=base*vec3(1.0,0.72,0.47)*1.2*light*lit*vCorners.y+base*0.05*light;\n"
     " c+=base*zenith*sky*(0.55+0.60*max(n.y,0.0)+0.35*max(-n.z,0.0))*vCorners.y*2.2;\n"
-    " c*=mix(1.0,0.28,(1.0-mist)*smoothstep(1.9,5.2,far));\n"
+    " c*=vCorners.z<-0.5&&old>0.0?mix(1.0,1.6,smoothstep(1.4,3.6,far)):mix(1.0,0.28,(1.0-mist)*smoothstep(1.9,5.2,far));\n"
     /* The ground under the mist is a deep green. */
     " if(vKind==6&&mist>0.0)c*=vec3(0.50,0.50,0.30);c=distant(c,fog,far,vAt.y,0.13);color=vec4(tone(c),1);}\n"
     "void main(){if(vAt.y>-0.49&&hidden(vAt,eye,vKind==2?0.0:vPaint.a>0.0?0.25:0.14))discard;if(vKind>=5){foliage();return;}\n"
@@ -532,8 +534,12 @@ static const char s_spriteFragment[] =
     "  q=mat2(cos(tip),sin(tip),-sin(tip),cos(tip))*q*vec2(1.0,1.15);\n"
     "  float leaf=lot>0.72?smoothstep(0.14,0.08,abs(q.y)+1.1*q.x*q.x-0.02*sin(tip)):0.0;\n"
     "  tone=mix(tone,(lot>0.92?vec3(0.50,0.36,0.08):vec3(0.13,0.40,0.10))*(0.75+0.5*sin(tip)*sin(tip)),leaf);\n"
+    /* Flecks of chaff catch the light, yellow and green where it turns. */
+    "  vec2 chaff=vec2(turn*34.0,climb*42.0);float fleck=pick(floor(chaff)+5.0),edge=smoothstep(0.55,0.9,abs(u));\n"
+    "  float spark=step(mix(0.80,0.58,edge),fleck)*step(abs(fract(chaff.y)-0.5),0.30);\n"
+    "  tone=mix(tone,pick(floor(chaff)+41.0)<0.55*edge?(fleck>0.8?vec3(0.95,0.82,0.20):vec3(0.15,0.75,0.30)):vec3(0.96,0.97,0.94),spark);leaf=max(leaf,spark);\n"
     "  float rim=smoothstep(1.0,0.72,abs(u)),ends=smoothstep(1.0,0.80,h+0.10*(fine-0.5))*smoothstep(0.0,0.05,h);\n"
-    "  float cover=max(max(streak*0.85,dust)*rim,leaf)*ends*(side==0?0.60:1.0);tone*=side==0?0.55:1.0;\n"
+    "  float cover=max(max(streak*0.85,dust)*rim,leaf*smoothstep(1.0,0.94,abs(u)))*ends*(side==0?0.60:1.0);tone*=side==0?0.55:1.0;\n"
     "  sum=vec4(mix(sum.rgb,tone,cover/max(cover+sum.a*(1.0-cover),0.001)),cover+sum.a*(1.0-cover));}\n"
     /* What it has thrown out flies round it. */
     " for(int i=0;i<14;i++){float k=float(i),b=6.28318*pick(vec2(k,61.0))+seconds*(3.0+2.0*pick(vec2(k,67.0)));\n"
@@ -654,7 +660,7 @@ static const char s_spriteFragment[] =
     "void main(){if((effect<13||effect>16)&&vStands.z<50.0&&hidden(vStands,eye,0.0))discard;if(effect!=0&&effect!=25){color=special();\n"
     " color.rgb*=shade;if(color.a<0.004)discard;\n"
     /* The whirlwind and the thrown earth have no light of their own. */
-    " if(effect==9||(effect>25&&effect<29)){float far=seen_from(vStands).z+eye;color.rgb=mix(color.rgb*mix(1.0,0.38,smoothstep(1.2,4.2,far)),fog,0.85*mist*smoothstep(1.6,5.0,far));}return;}\n"
+    " if(effect==9||(effect>25&&effect<29)){float far=seen_from(vStands).z+eye;color.rgb=mix(color.rgb*mix(1.0,old>0.0?0.9:0.55,smoothstep(1.2,4.2,far)),fog,(effect!=9?0.85:old>0.0?0.15:0.5)*mist*smoothstep(1.6,5.0,far));}return;}\n"
     " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
     /* The torch warms the painted colors a little. */
     " c.rgb=mix(c.rgb,c.rgb*vec3(1.07,0.98,0.84),relight);\n"
@@ -1760,7 +1766,7 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
         }
         if (rock && (side == 1 || side == 2)) face.kind = side == 1 ? 1 : 2;
         /* Above 1.2 it is dark inside, which a wide hollow in a cave is not. */
-        for (int k = 0; k < 4; ++k) face.corners[k] = rock && niche->half > 0.25f ? 0.9f : k == 1 && (round || niche->kind == 3) ? (round ? 2.1f : 1.75f) : 1.45f;
+        for (int k = 0; k < 4; ++k) face.corners[k] = rock && niche->half > 0.25f ? 0.9f : k == 1 && (round || niche->kind == 3) ? (round ? 2.1f : 1.75f) : s_dm2gl.sixteen && !rock ? 1.0f : 1.45f;
         /* Only the edges at the back are corners. */
         if (side == 1 || side == 2) face.corners[2] = 0;
         if (side > 2) face.corners[0] = 0;
@@ -2088,10 +2094,17 @@ static int build_geometry(const DM2_ModernScene *scene)
                 !find_hatch(scene, x, z, 0, hatch) && !find_hatch(scene, x, z, 1, hatch))
                 add_spikes(&frame, x + 0.5f, z + 0.5f, scene->sky);
         }
-    const int things = s_dm2gl.count;
-    for (int i = 0; i < scene->fixture_count; ++i)
-        if (!is_brush(&scene->fixtures[i])) add_fixture(&frame, &scene->fixtures[i]);
-    for (int i = things; scene->sixteen && i < s_dm2gl.count; ++i) s_dm2gl.vertices[i].corners[0] = -1;
+    for (int i = 0; i < scene->fixture_count; ++i) {
+        const DM2_ModernFixture *f = &scene->fixtures[i];
+        const int first = s_dm2gl.count;
+        if (is_brush(f)) continue;
+        add_fixture(&frame, f);
+        /* Columns and boulders grow dark with distance, as walls do. Leaves
+         * keep their shade. */
+        if (!scene->sixteen || (!f->wall && ((f->type >= 5 && f->type <= 8) || f->type == 39))) continue;
+        for (int k = first; k < s_dm2gl.count; ++k)
+            if (s_dm2gl.vertices[k].kind < 4.5f) s_dm2gl.vertices[k].corners[0] = -1;
+    }
     /* No geometry at all means a failure, so the void has a square behind the eye. */
     if (scene->hollow)
         add_face(&frame, &(Dm2Face){ {0, ground, -4}, {1,0,0}, {0,0,1}, {0,1,0}, {0, 0, 0, 0}, 1 });

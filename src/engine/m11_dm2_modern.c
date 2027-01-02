@@ -632,7 +632,8 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
             for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 0.62f : i == 1 ? 0.20f : 0.24f;
         /* Trunks are red-brown in the Amiga and FM Towns editions. */
         else if (scene->sixteen && (f->type == 4 || f->type == 20))
-            for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 2.6f : i == 1 ? 1.75f : 1.05f;
+            for (int i = 0; i < 3; ++i)
+                body.tint[i] = (i == 0 ? 2.6f : i == 1 ? 1.75f : 1.05f) * fminf(1.0f, 0.3f + 1.4f * scene->day);
         f->out = 0.7f * (float)((7 * mx + 13 * my) & 15) -
             1.5707963f * (float)scene->direction;
         body.turn = f->out;

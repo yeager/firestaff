@@ -475,12 +475,12 @@ static void stand_skull_brazier(const Dm2Frame *frame, const DM2_ModernFixture *
 {
     const DM2_ModernFixture standing = { .x = place->x, .z = place->z, .heading = place->heading, .wall = 4 };
     const DM2_ModernFixture *f = &standing;
-    static const float bowl[][2] = { {0.020f, 0.345f}, {0.045f, 0.362f}, {0.068f, 0.392f}, {0.108f, 0.430f},
-        {0.165f, 0.464f}, {0.213f, 0.496f}, {0.216f, 0.508f}, {0.200f, 0.506f}, {0.160f, 0.470f},
-        {0, 0.440f} };
+    static const float bowl[][2] = { {0.020f, 0.345f}, {0.040f, 0.362f}, {0.055f, 0.395f}, {0.080f, 0.430f},
+        {0.125f, 0.460f}, {0.185f, 0.478f}, {0.214f, 0.498f}, {0.216f, 0.508f}, {0.200f, 0.506f}, {0.160f, 0.480f},
+        {0, 0.450f} };
     static const float stem[][2] = { {0.070f, 0}, {0.072f, 0.010f}, {0.036f, 0.016f}, {0.034f, 0.030f},
         {0.028f, 0.046f}, {0.020f, 0.052f}, {0.020f, 0.36f} };
-    static const Dm2Paint bone = { {1.45f, 1.42f, 1.18f}, 0 }, old = { {1.20f, 1.17f, 0.96f}, 3 };
+    static const Dm2Paint bone = { {1.05f, 1.02f, 0.88f}, 3 }, old = { {0.80f, 0.79f, 0.70f}, 3 };
     static const Dm2Paint red = { {0.80f, 0.03f, 0.02f}, 3 }, blue = { {0.03f, 0.05f, 0.75f}, 3 };
     static const Dm2Paint green = { {0.03f, 0.42f, 0.09f}, 2 }, band = { {0.05f, 0.30f, 0.07f}, 3 };
     const float base = -DM2_SCENE_GROUND;
@@ -495,21 +495,31 @@ static void stand_skull_brazier(const Dm2Frame *frame, const DM2_ModernFixture *
     for (int side = 0; side < 4; ++side) {
         stand_way(frame, f->heading + side);
 #define UP(h) (STAND_FLOOR - 125.0f * (h))
-        wall_ball(f, 112, UP(0.462f), 13.5f, 9.6f, 7.0f, 8.0f, &bone);
-        wall_ball(f, 112, UP(0.418f), 13.0f, 5.6f, 4.6f, 6.0f, &bone);
-        wall_ball(f, 112, UP(0.492f), 21.0f, 2.9f, 2.9f, 1.7f, &green);
+        /* Forehead, cheeks and jaw, and the horn of bone at each temple that
+         * holds the rim. */
+        wall_ball(f, 112, UP(0.458f), 10.0f, 14.5f, 8.2f, 13.0f, &bone);
+        wall_ball(f, 112, UP(0.415f), 11.0f, 7.6f, 6.0f, 9.5f, &bone);
+        wall_ball(f, 112, UP(0.385f), 10.5f, 5.0f, 4.6f, 8.0f, &bone);
+        wall_plate(f, (const float[6][2]){ {107.4f, UP(0.497f)}, {112, UP(0.504f)}, {116.6f, UP(0.497f)},
+                   {115.6f, UP(0.468f)}, {112, UP(0.455f)}, {108.4f, UP(0.468f)} }, 6, 18, 24.6f, 1.6f, 3, 0, &green);
         for (int i = 0; i < 2; ++i) {
             const float s = i ? 1.0f : -1.0f;
-            wall_ball(f, 112 + 7.4f * s, UP(0.432f), 14.5f, 2.6f, 1.9f, 3.0f, &bone);
-            wall_ball(f, 112 + 4.1f * s, UP(0.449f), 20.0f, 3.1f, 2.3f, 2.2f, &s_paintDark);
-            wall_ball(f, 112 + 11.2f * s, UP(0.455f), 14.6f, 0.9f, 2.9f, 1.4f, &blue);
-            wall_ball(f, 112 + 1.0f * s, UP(0.423f), 19.0f, 0.7f, 1.3f, 0.9f, &s_paintDark);
+            const float horn[4][4] = { {112 + 12 * s, UP(0.440f), 14, 2.4f}, {112 + 17 * s, UP(0.462f), 14.5f, 2.8f},
+                {112 + 18.5f * s, UP(0.488f), 15, 2.4f}, {112 + 16 * s, UP(0.512f), 15, 1.0f} };
+            const float eye[5][2] = { {112 + 2.0f * s, UP(0.436f)}, {112 + 3.4f * s, UP(0.453f)}, {112 + 12.2f * s, UP(0.458f)},
+                {112 + 12.0f * s, UP(0.432f)}, {112 + 6.0f * s, UP(0.420f)} };
+            wall_limb(f, horn, 4, &bone);
+            wall_plate(f, eye, 5, 15, 22.6f, 0.8f, 3, 0, &s_paintDark);
+            wall_bar(f, 112 + 1.4f * s, UP(0.452f), 23.4f, 112 + 13.0f * s, UP(0.468f), 18.0f, 1.5f, 1.3f, 3, &bone);
+            wall_bar(f, 112 + 5.0f * s, UP(0.413f), 20.4f, 112 + 12.4f * s, UP(0.428f), 17.0f, 1.5f, 1.3f, 3, &bone);
+            wall_ball(f, 112 + 16.6f * s, UP(0.447f), 15.5f, 1.1f, 3.4f, 1.6f, &blue);
+            wall_ball(f, 112 + 1.1f * s, UP(0.410f), 20.3f, 0.9f, 1.9f, 0.9f, &s_paintDark);
             wall_ball(f, 112 + 2.5f * s, UP(0.315f), 3.0f, 0.9f, 2.0f, 0.9f, &red);
             wall_ball(f, 112 + 2.5f * s, UP(0.140f), 3.0f, 0.9f, 2.0f, 0.9f, &red);
         }
-        for (int i = 0; i < 5; ++i)
-            wall_bar(f, 109.2f + 1.4f * (float)i, UP(0.402f), 17.6f, 109.4f + 1.3f * (float)i, UP(0.380f),
-                     15.6f, 0.45f, 0.35f, 3, &s_paintDark);
+        for (int i = 0; i < 4; ++i)
+            wall_bar(f, 109.4f + 1.73f * (float)i, UP(0.385f), 18.6f, 109.6f + 1.6f * (float)i, UP(0.362f),
+                     16.8f, 0.45f, 0.35f, 3, &s_paintDark);
 #undef UP
     }
 }
