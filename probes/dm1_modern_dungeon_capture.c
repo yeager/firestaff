@@ -219,6 +219,14 @@ int main(int argc,char **argv)
          * the floor one square ahead: front left, front right, then the back.
          * A digit before "item" is another distance, and w or e the squares
          * to the left or right, as in "w2item5_27". */
+        static struct { unsigned short thing; int map,x,y; } laid[4];
+        static int laidCount;
+        /* The things of the last case go away again. */
+        while(laidCount>0){
+            laidCount--;
+            (void)F0515_DUNGEON_UnlinkThingFromList_Compat(view.world.dungeon,view.world.things,
+                laid[laidCount].thing,0,laid[laidCount].map,laid[laidCount].x,laid[laidCount].y);
+        }
         for(const char *at=strstr(name,"item");at;){
             static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0},cells[4]={0,1,3,2};
             const struct DungeonThings_Compat *t=view.world.things;
@@ -235,10 +243,15 @@ int main(int argc,char **argv)
                 int n=0;
                 for(;n<many;n++)
                     if(dm1_v1_dungeon_get_object_subtype_pc34(t,(unsigned short)(type<<10|n))==subtype)break;
+                const unsigned short thing=(unsigned short)(((cells[place]+dir)&3)<<14|type<<10|n);
+                const int ix=x+dx[dir&3]*ahead-dy[dir&3]*lane,iy=y+dy[dir&3]*ahead+dx[dir&3]*lane;
                 if(n==many || !F0514_DUNGEON_LinkThingToList_Compat(view.world.dungeon,view.world.things,
-                       (unsigned short)(((cells[place]+dir)&3)<<14|type<<10|n),THING_ENDOFLIST,
-                       map,x+dx[dir&3]*ahead-dy[dir&3]*lane,y+dy[dir&3]*ahead+dx[dir&3]*lane))
+                       thing,THING_ENDOFLIST,map,ix,iy))
                     fprintf(stderr,"%s: no item %d_%d\n",name,type,subtype);
+                else{
+                    laid[laidCount].thing=thing;laid[laidCount].map=map;
+                    laid[laidCount].x=ix;laid[laidCount++].y=iy;
+                }
                 place++;at+=length;
                 if(*at!='+')break;
                 at++;
