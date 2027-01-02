@@ -255,11 +255,12 @@ static const DM1ModernItemImport *load_item(const DM2_ModernBody *body,
 
 /* The items that dm2_modern_crafts.inc builds, by GDAT category. Low things
  * lean a little, so that one sees them from above as in their picture. The
- * spiked balls of category 15 are creatures that float about. */
+ * balls of category 15 are creatures that float about; 1000 more is one with
+ * its spikes out. */
 float dm2_modern_craft_tilt(int category, int type)
 {
     static const struct { uint8_t category, first, last; float tilt; } crafts[] = {
-        { 15, 27, 27, 1.0f }, { 15, 42, 43, 1.0f }, { 15, 49, 49, 1.0f }, { 15, 52, 52, 1.0f },
+        { 15, 27, 27, 1.0f }, { 15, 42, 43, 1.0f }, { 15, 48, 53, 1.0f },
         { 15, 69, 69, 1.0f }, { 15, 76, 76, 1.0f }, { 15, 87, 87, 1.0f },
         { 16, 7, 7, 0.55f }, { 16, 17, 17, 0.55f }, { 16, 27, 27, 0.55f }, { 16, 29, 29, 0.50f }, { 16, 35, 37, 0.50f },
         { 16, 39, 43, 0.55f }, { 17, 0, 1, 0.55f }, { 17, 9, 9, 0.60f }, { 17, 11, 11, 0.50f },
@@ -272,6 +273,7 @@ float dm2_modern_craft_tilt(int category, int type)
         { 21, 57, 57, 1.15f }, { 21, 58, 58, 0.70f }, { 21, 59, 59, 0.80f }, { 21, 60, 60, 1.30f },
         { 21, 61, 64, 0.60f }, { 21, 66, 66, 1.25f } };
     if (category == 14) return 1.5707963f;
+    if (category == 15) type %= 1000;
     for (size_t i = 0; i < sizeof(crafts) / sizeof(crafts[0]); ++i)
         if (crafts[i].category == category && type >= crafts[i].first && type <= crafts[i].last)
             return crafts[i].tilt;

@@ -603,7 +603,30 @@ static const char s_spriteFragment[] =
     "  c=mix(c,tone,on);a=max(a,on);}\n"
     " float body=smoothstep(0.02,0.14,edge);vec3 soil=vec3(0.17,0.082,0.02)*(0.5+1.1*smoke(vec2(x*9.0,h*11.0-t)));\n"
     " c=mix(soil,c,a);a=max(a,body)*smoothstep(0.0,0.05,h);return vec4(c,a);}\n"
-    "vec4 special(){if(effect>25)return earth();if(effect>16)return effect==17?heavens():effect==18?horizon():effect==19?battlement():effect==20?castle():effect==21?bolt():effect==22?ring():effect==23?outland():outlook();\n"
+    /* The living fire of the editions with sixteen colors: a ball that turns in
+     * itself, with tongues on top, two claws and angry eyes. */
+    "float to_bone(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.0,1.0));}\n"
+    "vec4 ember(bool face,bool blow){float h=1.0-uv.y,x=2.0*uv.x-1.0,t=seconds,ax=abs(x);\n"
+    " vec2 p=vec2(1.25*x,2.0*(h-0.42));float r=length(p),a=atan(p.y,p.x)+1.1*r-0.5*t+1.6*(smoke(2.6*p+vec2(4.0,-1.1*t))-0.5),up=smoothstep(-0.25,0.75,p.y);\n"
+    " float lick=smoke(vec2(11.0*uv.x+3.0+0.8*sin(4.0*h-2.0*t),2.2*h-2.0*t)),n=0.6*smoke(vec2(2.4*cos(a)+9.0,2.4*sin(a)+9.0)+vec2(1.6*r-0.7*t,0.0))+0.4*smoke(vec2(7.0*p.x+20.0,4.0*p.y-2.6*t));\n"
+    " float body=1.0-r/(0.62+up*min(1.9*lick-0.72,0.52))+0.22*(n-0.5);\n"
+    " vec2 q=vec2(1.25*ax,2.0*h+0.05*sin(3.1*t+2.0*sign(x)));vec2 k0=blow?vec2(0.50,1.00):vec2(0.45,0.72),k1=blow?vec2(0.86,1.42):vec2(0.88,0.66);\n"
+    " vec2 k2=blow?vec2(1.14,1.30):vec2(1.06,0.46),k3=blow?vec2(1.06,0.98):vec2(0.92,0.26);\n"
+    " float limb=max(1.0-to_bone(q,k0,k1)/0.125,max(1.0-to_bone(q,k1,k2)/0.105,1.0-to_bone(q,k2,k3)/mix(0.085,0.02,clamp((k2.y-q.y)/(k2.y-k3.y),0.0,1.0))));\n"
+    " limb=max(limb,1.0-to_bone(q,mix(k1,k2,0.55),k3+vec2(-0.13,0.05))/0.05)+0.5*(lick-0.5);\n"
+    " float heat=max(body*1.05,limb*0.45)+1.9*(n-0.5)+0.5*(lick-0.5),cover_=max(smoothstep(0.0,0.14,body),smoothstep(0.0,0.35,limb));\n"
+    " vec3 c=mix(vec3(0.38,0.015,0.0),vec3(0.95,0.13,0.01),smoothstep(-0.25,0.20,heat));\n"
+    " c=mix(c,vec3(1.0,0.60,0.05),smoothstep(0.25,0.62,heat));c=mix(c,vec3(1.0,0.95,0.55),smoothstep(0.75,1.15,heat));\n"
+    " if(face){vec2 e=vec2((ax-0.20)/0.155,(h-0.405-0.42*(ax-0.20))/0.062);float lid=1.0-max(length(e),0.0),dim_=smoothstep(0.0,0.30,lid+0.25*(lick-0.5));\n"
+    "  if(blow)dim_=max(dim_,smoothstep(0.0,0.3,1.0-length(vec2(x/0.30,(h-0.265+0.5*x*x)/0.070))+1.1*(smoke(vec2(16.0*uv.x,5.0*h-2.0*t))-0.5)));\n"
+    "  c=mix(c,mix(vec3(0.10,0.02,0.01),vec3(1.0,0.75,0.25),smoothstep(0.55,0.95,1.0-length(vec2((ax-0.17)/0.035,(h-0.395)/0.03)))),0.94*dim_);}\n"
+    " return vec4(c,cover_*smoothstep(1.0,0.96,max(ax,abs(2.0*h-1.0))));}\n"
+    /* What is left of some creatures there is a star that flies apart. */
+    "vec4 flash(int step_){vec2 p=2.0*uv-1.0;float r=length(p),k=float(step_),ray=max(exp(-38.0*abs(p.x))*exp(-2.6*abs(p.y)),exp(-38.0*abs(p.y))*exp(-2.6*abs(p.x)));\n"
+    " float bits=0.0;vec2 g=p*(1.0-0.13*k)*13.0,m=floor(g);bits=step(0.50+0.09*k,pick(m+3.0))*smoothstep(0.42,0.12,length(fract(g)-0.5-0.5*vec2(pick(m+11.0)-0.5,pick(m+17.0)-0.5)));\n"
+    " float core=exp(-9.0*abs(p.x*p.y)*4.0-3.2*r),light_=max((ray*1.4+core*1.3)*max(1.0-0.36*k,0.0)*smoothstep(0.10*k-0.02,0.10*k+0.10,r+0.02),bits*smoothstep(0.95,0.25,r)*(k>0.0?0.9:0.35)*smoothstep(0.10*k-0.05,0.10*k+0.10,r));\n"
+    " return vec4(mix(vec3(1.0,0.72,0.10),vec3(1.0,1.0,0.85),smoothstep(0.35,0.9,light_)),clamp(light_*1.6,0.0,1.0)*smoothstep(1.0,0.85,r));}\n"
+    "vec4 special(){if(effect>31)return flash(effect-32);if(effect>28)return ember(effect>29,effect==31);if(effect>25)return earth();if(effect>16)return effect==17?heavens():effect==18?horizon():effect==19?battlement():effect==20?castle():effect==21?bolt():effect==22?ring():effect==23?outland():outlook();\n"
     " if(effect==1)return flames();if(effect==12)return puff();if(effect==16)return sparks();if(effect>12)return veil();\n"
     " if(effect==4)return ball(vec3(0.62,0.07,0.01),vec3(1.0,0.42,0.05),vec3(1.0,0.95,0.70));\n"
     " if(effect==5)return ball(vec3(0.03,0.12,0.55),vec3(0.10,0.55,1.0),vec3(0.88,1.0,1.0));\n"
@@ -628,7 +651,7 @@ static const char s_spriteFragment[] =
     "void main(){if((effect<13||effect>16)&&vStands.z<50.0&&hidden(vStands,eye,0.0))discard;if(effect!=0&&effect!=25){color=special();\n"
     " color.rgb*=shade;if(color.a<0.004)discard;\n"
     /* The whirlwind and the thrown earth have no light of their own. */
-    " if(effect==9||effect>25){float far=seen_from(vStands).z+eye;color.rgb=mix(color.rgb*mix(1.0,0.38,smoothstep(1.2,4.2,far)),fog,0.85*mist*smoothstep(1.6,5.0,far));}return;}\n"
+    " if(effect==9||(effect>25&&effect<29)){float far=seen_from(vStands).z+eye;color.rgb=mix(color.rgb*mix(1.0,0.38,smoothstep(1.2,4.2,far)),fog,0.85*mist*smoothstep(1.6,5.0,far));}return;}\n"
     " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
     /* The torch warms the painted colors a little. */
     " c.rgb=mix(c.rgb,c.rgb*vec3(1.07,0.98,0.84),relight);\n"
@@ -2419,7 +2442,7 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
         g->Uniform4fv(uniform(program, "puffTone"), 1, quad->tone);
         /* All clouds share one clock. Flames must not keep time together. */
         g->Uniform1f(uniform(program, "seconds"), scene->seconds +
-                     (quad->effect >= 17 ? 0.0f : (float)i * 1.7f));
+                     (quad->effect >= 17 && quad->effect < 29 ? 0.0f : (float)i * 1.7f));
         if (quad->effect >= 17) {
             g->Uniform3fv(uniform(program, "dark"), 1, quad->dark);
             g->Uniform3fv(uniform(program, "bright"), 1, quad->bright);

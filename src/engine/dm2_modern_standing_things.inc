@@ -803,6 +803,84 @@ static void stand_chest(const DM2_ModernFixture *f)
     wall_keyhole(f, 112, lid + 1.2f, 0.75f, deep + 1.9f);
 }
 
+/* One of the twelve plates of a steel ball: a goes round it, b from its middle
+ * to its edge, which bends down to the seam. */
+typedef struct Dm2BallPlate {
+    const DM2_ModernFixture *f;
+    float y, round, up[3], side[3], over[3];
+} Dm2BallPlate;
+
+static void ball_plate_point(const void *shape, float a, float b, float out[3])
+{
+    const Dm2BallPlate *s = shape;
+    const float turn = 6.2831853f * a, fifth = 1.2566371f;
+    const float bend = turn - fifth * floorf(turn / fifth + 0.5f);
+    /* A five-sided plate with round corners, as far as its neighbors. */
+    const float edge = fminf(0.617f / cosf(bend), 0.70f) - 0.075f;
+    const float far_out = edge * (b < 0.8f ? b / 0.8f * 0.93f : 0.93f + 0.07f * sinf(7.853982f * (b - 0.8f)));
+    const float high = s->round * (b < 0.8f ? 1.0f : 1.0f - 0.10f * (1.0f - cosf(7.853982f * (b - 0.8f))));
+    const float c = cosf(turn) * far_out, d = sinf(turn) * far_out, long_way = high / sqrtf(1 + c * c + d * d);
+    float way[3];
+    for (int k = 0; k < 3; ++k) way[k] = long_way * (s->up[k] + c * s->side[k] + d * s->over[k]);
+    wall_at(s->f, 112 + way[0], s->y - way[1], way[2], out);
+}
+
+/* The balls of the Amiga and FM Towns editions: steel plates with green or red
+ * between them. The green ones have a lamp in front, and all put out spikes
+ * to strike, which `state` tells. */
+static void stand_steel_ball(const DM2_ModernFixture *f)
+{
+    static const Dm2Paint green = { {0.02f, 0.50f, 0.03f}, 2 }, red = { {0.90f, 0.02f, 0.01f}, 2 };
+    static const Dm2Paint light = { {2.0f, 1.75f, 0.25f}, 2 }, steel = { {0.60f, 0.62f, 0.66f}, 1 };
+    const int lamp = !(f->type >= 48 && f->type <= 53);
+    const float y = 40, round = f->state ? 12.5f : 16.5f;
+    float ways[12][3], middle[3];
+    wall_at(f, 112, y, 0, middle);
+    wall_ball(f, 112, y, 0, 0.91f * round, 0.91f * round, 0.91f * round, lamp ? &green : &red);
+    /* One plate looks ahead, one back and five lean from each of them. */
+    for (int i = 0; i < 12; ++i) {
+        const float a = 1.2566371f * (float)i + (i < 6 ? 0.31415927f : -0.31415927f);
+        const float out = i == 0 ? 1.0f : i == 11 ? -1.0f : i < 6 ? 0.4472136f : -0.4472136f;
+        const float r = sqrtf(fmaxf(0.0f, 1 - out * out));
+        ways[i][0] = r * cosf(a);
+        ways[i][1] = r * sinf(a);
+        ways[i][2] = out;
+    }
+    for (int i = 0; i < 12; ++i) {
+        Dm2BallPlate plate = { .f = f, .y = y, .round = round };
+        int next = -1;
+        float along = 0;
+        for (int k = 0; k < 12 && next < 0; ++k) {
+            along = ways[i][0] * ways[k][0] + ways[i][1] * ways[k][1] + ways[i][2] * ways[k][2];
+            if (k != i && along > 0.4f) next = k;
+        }
+        for (int k = 0; k < 3; ++k) {
+            plate.up[k] = ways[i][k];
+            plate.side[k] = ways[next][k] - along * ways[i][k];
+        }
+        normalize3(plate.side);
+        cross3(plate.up, plate.side, plate.over);
+        if (i == 0 && lamp) {
+            /* A ring of steel holds the lamp. */
+            wall_ring(f, 112, y, 0.90f * round, 0.46f * round, 0.46f * round, 0.11f * round, &s_paintSteel);
+            wall_ball(f, 112, y, 0.80f * round, 0.42f * round, 0.42f * round, 0.24f * round, &light);
+            continue;
+        }
+        add_patch(ball_plate_point, &plate, 30, 10, 3, middle, (float[2]){ 0.2f, 0.1f }, &steel, 0);
+    }
+    for (int i = 0; f->state && i < 27; ++i) {
+        /* To the sides, up and down, and half as thick between them. */
+        float way[3] = { (float)(i % 3 - 1), (float)(i / 3 % 3 - 1), (float)(i / 9 - 1) };
+        const int sides = (way[0] != 0) + (way[1] != 0) + (way[2] != 0);
+        const float reach = sides == 1 ? 24.0f : 21.0f;
+        if (sides != 1 && sides != 3) continue;
+        if (lamp && sides == 1 && way[2] > 0) continue;
+        normalize3(way);
+        wall_bar(f, 112 + 0.85f * round * way[0], y - 0.85f * round * way[1], 0.85f * round * way[2],
+                 112 + reach * way[0], y - reach * way[1], reach * way[2], sides == 1 ? 3.8f : 3.2f, 0.1f, 3, &s_paintSteel);
+    }
+}
+
 /* The balls with spikes that guards send out, and the living orb. */
 static void stand_ball(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
@@ -1073,9 +1151,13 @@ static int add_standing(const Dm2Frame *frame, const DM2_ModernFixture *place)
     case 81: stand_thorns(frame, f); break;
     case 84: stand_chest(f); break;
     case 27: case 42: case 43: case 48: case 49: case 52: case 69: case 76: case 87:
-        stand_ball(frame, f);
+        if (s_dm2gl.sixteen) stand_steel_ball(f);
+        else stand_ball(frame, f);
         break;
-    case 50: case 51: case 53: stand_moss(frame, f); break;
+    case 50: case 51: case 53:
+        if (s_dm2gl.sixteen) stand_steel_ball(f);
+        else stand_moss(frame, f);
+        break;
     default: return 0;
     }
     return 1;

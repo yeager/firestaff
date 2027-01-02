@@ -1120,7 +1120,8 @@ static void craft_item(int category, int type, float wide, float tall, float til
     if (category == 15) {
         /* A creature that looks away from the party, with its foot below the eye. */
         const Dm2Frame frame = { .right = {1, 0}, .ahead = {0, -1} };
-        fixture.type = type;
+        fixture.type = type % 1000;
+        fixture.state = type / 1000;
         (void)add_standing(&frame, f);
         return;
     }

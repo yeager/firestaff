@@ -77,7 +77,10 @@ typedef struct DM2_ModernQuad {
                              lightning in the ring of the reactor and 23 the
                              green gate at the end of the void; 24 the night
                              outside a window and 25 a picture of the
-                             land behind a gateway with rain over it */
+                             land behind a gateway with rain over it; 26 to
+                             28 the earth that the tusk plant throws up; with
+                             sixteen colors 29 living fire, 30 its face and 31
+                             its blow, and 32 to 35 a star that goes out */
     float tone[4];        /* 12 to 16: its color and how dense it is. 17 to 20:
                              its mean color, and 0 in the forest, 1 at the
                              castle, 2 at the graves. 21: which bolt. 25:

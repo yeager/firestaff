@@ -639,8 +639,10 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
     scene->bodies[scene->body_count++] = body;
 }
 
-static int spiked_ball(int type)
+static int spiked_ball(const DM2_ModernScene *scene, int type)
 {
+    /* Four more kinds are balls with sixteen colors. */
+    if (scene->sixteen && (type == 48 || type == 50 || type == 51 || type == 53)) return 1;
     return type == 27 || type == 42 || type == 43 || type == 49 || type == 52 || type == 69 ||
         type == 76 || type == 87;
 }
@@ -740,7 +742,7 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
 {
     DM2_ModernFixture *f;
     if (p->category != 15 || !dm2_modern_fixture_known(p->type)) return 0;
-    if (spiked_ball(p->type)) {
+    if (spiked_ball(scene, p->type)) {
         /* It floats from square to square, so it is no part of the stone. */
         DM2_ModernBody body = {0};
         if (!s_known || scene->body_count >= DM2_SCENE_BODY_MAX) return 0;
@@ -749,8 +751,15 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         body.subtype = p->type;
         body.width = body.size = body.part = 1;
         body.turn = 1.5707963f * (float)p->heading;
-        /* It gathers out of specks in its first five pictures. */
-        if (p->field < 5) {
+        if (scene->sixteen) {
+            /* Four pictures for a pose: 5 strikes, in 7 to 9 it gathers out of
+             * specks and from 11 on it goes the same way. */
+            static const float gone[8] = { 0.87f, 0.60f, 0.30f, 0, 0.30f, 0.60f, 0.87f, 0.95f };
+            const int pose = p->field >> 2;
+            if (pose == 5) body.subtype += 1000;
+            if (pose >= 7 && pose <= 14) body.gone = gone[pose - 7];
+        } else if (p->field < 5) {
+            /* It gathers out of specks in its first five pictures. */
             static const float gone[5] = { 0.95f, 0.87f, 0.72f, 0.50f, 0.28f };
             body.gone = gone[p->field];
         }
@@ -1340,6 +1349,9 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         add_effect(scene, 1, body.x, body.z + (twin->flames == 1 ? -0.09f : 0.05f), -0.01f,
                    twin->flames == 1 ? 0.17f + 0.60f * act.gone : 0.22f, 0.36f, 1.0f);
     if (act.sparks) add_sparks(scene, p->type, &body);
+    if (old && p->field >> 2 >= 11 && p->field >> 2 <= 14 &&
+        (p->type == 13 || p->type == 15 || p->type == 31 || p->type == 32))
+        add_effect(scene, 32 + (p->field >> 2) - 11, body.x, body.z - 0.1f, 0.10f, 0.90f, 0.80f, 1.0f);
     return 1;
 }
 
@@ -1943,6 +1955,13 @@ static void add_spirit(DM2_ModernScene *scene, const DM2_ModernPicture *p, DM2_M
         quad->effect = p->field < 4 || p->field == 7 || p->field == 8 || p->field == 9 ? 1 :
             p->field == 4 || p->field == 5 || p->field == 6 || (p->field >= 0x10 && p->field <= 0x15) ||
             p->field == 0x1c ? 10 : 11;
+        if (scene->sixteen) {
+            /* Four pictures for a pose: it flares up in 7 to 9 and goes out in
+             * 11 to 14. The third picture shows its face, in a blow (5) all. */
+            const int pose = p->field >> 2;
+            quad->effect = pose >= 11 && pose <= 14 ? 32 + pose - 11 : pose >= 7 && pose <= 9 ? 1 :
+                pose == 5 ? 31 : (p->field & 3) == 2 ? 30 : 29;
+        }
         add_lamp(scene, (quad->x + 0.5f * quad->w - DM2_SCENE_CENTER_X) * depth / DM2_SCENE_FOCAL,
                  (DM2_SCENE_HORIZON - quad->y - 0.5f * quad->h) * depth / DM2_SCENE_FOCAL, quad->z,
                  0.65f, glow);
