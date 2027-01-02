@@ -743,12 +743,10 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         body.subtype = p->type;
         body.width = body.size = body.part = 1;
         body.turn = 1.5707963f * (float)p->heading;
-        /* It gathers out of specks in the first four pictures: let it grow
-         * around its middle, which is at line 40 of the view one square ahead. */
-        if (p->field < 4) {
-            body.part = 0.18f * (float)(p->field + 1);
-            body.y = (1.0f - body.part) * (DM2_SCENE_HORIZON - 40.0f) *
-                (1.0f + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+        /* It gathers out of specks in its first five pictures. */
+        if (p->field < 5) {
+            static const float gone[5] = { 0.95f, 0.87f, 0.72f, 0.50f, 0.28f };
+            body.gone = gone[p->field];
         }
         creature_place(p, &body.x, &body.z);
         ease_place(scene, p->object, 1, &body);

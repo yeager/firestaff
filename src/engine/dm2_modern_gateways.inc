@@ -214,44 +214,58 @@ static void gate_arch(const DM2_ModernFixture *f)
     }
 }
 
-/* A raised line that winds along the frame. */
-static void gate_wave(const DM2_ModernFixture *f, float x0, float y0, float x1, float y1, int turns)
+/* Curls of gold along the frame: rings that hang in a winding line. */
+static void gate_curls(const DM2_ModernFixture *f, float x0, float y0, float x1, float y1, int turns)
 {
+    static const Dm2Paint gold = { {1.99f, 1.90f, 1.10f}, 3 }, gray = { {1.25f, 1.24f, 1.16f}, 3 };
     const float dx = x1 - x0, dy = y1 - y0, size = hypotf(dx, dy);
-    float px = 0, py = 0;
-    for (int i = 0; i <= 4 * turns; ++i) {
-        const float t = (float)i / (4.0f * (float)turns), wave = 2.4f * sinf(1.5707963f * (float)i);
-        const float x = x0 + dx * t - dy / size * wave, y = y0 + dy * t + dx / size * wave;
-        if (i) {
-            wall_bar(f, px, py, 14, x, y, 14, 0.9f, 0.9f, 3, &s_paintSteel);
-            wall_bar(f, 224 - px, py, 14, 224 - x, y, 14, 0.9f, 0.9f, 3, &s_paintSteel);
+    enum { STEPS = 12 };
+    for (int side = 0; side < 2; ++side) {
+        float px = 0, py = 0;
+        for (int i = 0; i <= STEPS * turns; ++i) {
+            /* A line that goes back on itself makes the loops. */
+            const float turn = 6.2831853f * (float)i / STEPS, t = (float)i / (float)(STEPS * turns) + 0.55f / (float)turns * sinf(turn);
+            const float wave = 2.9f * cosf(turn);
+            const float x = x0 + dx * t - dy / size * wave, y = y0 + dy * t + dx / size * wave;
+            if (i) wall_bar(f, side ? 224 - px : px, py, 13.4f, side ? 224 - x : x, y, 13.4f, 0.75f, 0.75f, 3, f->type == 54 ? &gold : &gray);
+            px = x;
+            py = y;
         }
-        px = x;
-        py = y;
     }
 }
 
 /* 54 and 55: the carved frame of a stronghold. */
 static void gate_carved(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint stone = { {0.30f, 0.30f, 0.33f}, 3 };
-    static const float leg[4][2] = { {40, 26}, {50, 30}, {50, 111}, {40, 111} };
-    static const float slope[4][2] = { {40, 26}, {60, 2}, {70, 11}, {50, 31} };
+    static const Dm2Paint light = { {1.20f, 1.21f, 1.15f}, 3 }, dull = { {0.34f, 0.34f, 0.33f}, 3 }, edge = { {0.16f, 0.16f, 0.17f}, 3 };
+    static const Dm2Paint panel = { {1.30f, 1.32f, 1.36f}, 3 }, sunk = { {0.42f, 0.43f, 0.46f}, 3 };
+    static const float leg[4][2] = { {40, 26}, {49, 30}, {49, 111}, {40, 111} };
+    static const float slope[4][2] = { {40, 26}, {60, 2}, {69, 11}, {49, 31} };
+    static const float reveal[4][2] = { {49, 30}, {54, 33}, {54, 111}, {49, 111} };
+    static const float bevel[4][2] = { {49, 30}, {68, 11}, {73, 15}, {54, 33} };
     const int outside = f->type == 54;
-    gate_pair(f, leg, 4, -13, 13, &stone);
-    gate_pair(f, slope, 4, -13, 13, &stone);
-    gate_wave(f, 45, 108, 45, 32, 7);
-    gate_wave(f, 46, 27, 64, 7, 3);
-    stand_box(f, 60, outside ? -20 : 4, -13, 164, outside ? 11 : 18, 13, 3, &stone);
-    wall_bar(f, 60, outside ? 10 : 17, 13, 164, outside ? 10 : 17, 13, 1.2f, 1.2f, 3, &s_paintSteel);
+    const Dm2Paint *stone = outside ? &light : &dull;
+    gate_pair(f, leg, 4, -13, 13, stone);
+    gate_pair(f, slope, 4, -13, 13, stone);
+    gate_pair(f, reveal, 4, -13, 9, &edge);
+    gate_pair(f, bevel, 4, -13, 9, &edge);
+    gate_curls(f, 44.6f, 107, 44.6f, 33, 9);
+    gate_curls(f, 46, 27, 63.5f, 7.5f, 3);
+    stand_box(f, 62, outside ? -20 : 4, -13, 162, outside ? 14 : 17, 12, 3, outside ? &edge : stone);
     if (!outside) return;
-    wall_bar(f, 60, -19, 13, 164, -19, 13, 1.2f, 1.2f, 3, &s_paintSteel);
-    for (int i = 0; i < 3; ++i) {
-        const float x = 82 + 30 * (float)i;
-        const float shield[5][2] = { {x - 9, -16}, {x + 9, -16}, {x + 8, -4}, {x, 7}, {x - 8, -4} };
-        wall_plate(f, shield, 5, 12, 16, 1.5f, 3, 0, &s_paintPlate);
-        wall_bar(f, x, -14, 16, x, 4, 16, 0.9f, 0.9f, 3, &s_paintSteel);
-        wall_bar(f, x - 7, -9, 16, x + 7, -9, 16, 0.9f, 0.9f, 3, &s_paintSteel);
+    stand_box(f, 67, 14, -13, 157, 17, 9, 3, &edge);
+    {
+        /* A bolt, a round shield and a leaf in relief on a pale panel. */
+        static const float board[4][2] = { {71, -18}, {153, -18}, {158, 13}, {66, 13} };
+        static const float bolt[6][2] = { {75, -9}, {85, 2}, {85, -5}, {94, 10}, {83, 3}, {83, 8} };
+        static const float leaf[6][2] = { {130, 7}, {135, -3}, {143, -8}, {150, -5}, {146, 5}, {138, 9} };
+        wall_plate(f, board, 4, 11, 14, 1.2f, 3, 0, &panel);
+        wall_plate(f, bolt, 6, 13, 16, 0.6f, 3, 0, &sunk);
+        wall_ring(f, 112, 0, 14.3f, 10.5f, 10.5f, 1.5f, &sunk);
+        wall_ball(f, 112, 0, 13, 8.5f, 8.5f, 3.5f, stone);
+        wall_bar(f, 112, -9, 16, 112, 9, 16, 0.9f, 0.9f, 3, &sunk);
+        wall_plate(f, leaf, 6, 13, 16, 0.9f, 3, 0, &sunk);
+        wall_bar(f, 131, 7, 16, 148, -4, 16, 0.6f, 0.6f, 3, &panel);
     }
     for (int side = 0; side < 2; ++side)
         for (int i = 0; i < 5; ++i) {

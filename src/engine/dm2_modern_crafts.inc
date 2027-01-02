@@ -1187,6 +1187,27 @@ static const Dm2Craft *find_craft(const DM2_ModernBody *body)
     return slot;
 }
 
+/* A spiked ball gathers out of specks: some of its triangles are there, still
+ * away from their places. Its middle is at line 40 of the view one square ahead. */
+static void scatter(Dm2Vertex *v, int triangle, float gone)
+{
+    const float middle = (DM2_SCENE_HORIZON - 40.0f) * (1.0f + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+    const float grow = 1.0f + gone * (0.1f + 1.1f * hash3(triangle, 3, 5, 191));
+    const int there = hash3(triangle, 7, 11, 192) >= gone;
+    float centre[3] = { 0, 0, 0 }, wide = 0;
+    for (int i = 0; i < 3; ++i)
+        for (int k = 0; k < 3; ++k) centre[k] += v[i].at[k] / 3.0f;
+    for (int i = 0; i < 3; ++i)
+        for (int k = 0; k < 3; ++k) wide = fmaxf(wide, fabsf(v[i].at[k] - centre[k]));
+    /* A speck is small, and a long splinter of a spike as well. */
+    wide = there ? fminf(1.0f, 0.011f / fmaxf(wide, 0.0001f)) : 0;
+    for (int i = 0; i < 3; ++i)
+        for (int k = 0; k < 3; ++k) {
+            const float from = k == 1 ? middle : 0;
+            v[i].at[k] = from + grow * (centre[k] - from) + wide * (v[i].at[k] - centre[k]);
+        }
+}
+
 /* Puts all crafted items of a scene into one list. Returns its length. */
 static int place_crafts(const DM2_ModernScene *scene, int *changed)
 {
@@ -1222,7 +1243,10 @@ static int place_crafts(const DM2_ModernScene *scene, int *changed)
         }
         for (int n = 0; n < craft->count; ++n) {
             Dm2Vertex *v = &s_crafts.moved[total++];
-            *v = craft->vertices[n];
+            if (n % 3 == 0) {
+                memcpy(v, craft->vertices + n, 3 * sizeof(*v));
+                if (body->gone > 0) scatter(v, n / 3, body->gone);
+            }
             if (body->turn) {
                 float *const turned[4] = { v->at, v->normal, v->across, v->along };
                 for (int k = 0; k < 4; ++k) {

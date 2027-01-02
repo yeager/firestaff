@@ -1647,7 +1647,8 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
                 : wall->u[k] * (side == 3 ? 1.0f : -1.0f);
         }
         if (niche->kind && (side == 1 || side == 2)) face.kind = side == 1 ? 1 : 2;
-        for (int k = 0; k < 4; ++k) face.corners[k] = 1.45f;
+        /* Above 1.2 it is dark inside, which a wide hollow in a cave is not. */
+        for (int k = 0; k < 4; ++k) face.corners[k] = niche->kind && niche->half > 0.25f ? 0.9f : 1.45f;
         /* Only the edges at the back are corners. */
         if (side == 1 || side == 2) face.corners[2] = 0;
         if (side > 2) face.corners[0] = 0;
