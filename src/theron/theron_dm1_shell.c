@@ -41,6 +41,11 @@ typedef struct {
 
 typedef struct {
     int x, y, w, h;
+    unsigned int pattern, attr;
+} ShellSprite;
+
+typedef struct {
+    int x, y, w, h;
     uint16_t cells[BAT_W * BAT_H];
 } ShellWindow;
 
@@ -66,7 +71,9 @@ typedef struct {
     uint16_t text;
     int x, y, startX, startY;
     int lines, linesLeft;
-    int fg, bg, typed, autoPage, held, pageWait, blink, wrap;
+    int fg, bg, typed, autoPage, held, pageWait, wrap;
+    int delay;             /* frames before the first letter */
+    int letGo;             /* the page is read: wait for the release */
     int window;            /* close and clear a window at the end */
     int innerX, innerY, innerW, innerH;
 } ShellText;
@@ -100,6 +107,9 @@ struct TheronDm1Shell {
     uint16_t fadeFrom[512];
     uint16_t backdrop;
     int displayOn, bgOn, spritesOn, objectsOn;
+    int blinkOff, blinkFrames;   /* the mark of a menu or a full page */
+    ShellSprite sprites[64];
+    int spriteCount;
     int scrollX, scrollY;
 
     int map;                /* file number, -1 when none */
@@ -469,6 +479,33 @@ yield:
     o->movePc = (uint16_t)pc;
 }
 
+/* The sprites that the animation shows now.  They stay on the screen when the
+ * animation stops ($74F2 in the scripts' memory clears only $27D9). */
+static void sprite_list(TheronDm1Shell* s, const ShellFile* f) {
+    ShellSprite* list = s->sprites;
+    int count = 0, i;
+    for (i = 0; i < OBJ_COUNT; ++i) {
+        const ShellObject* o = &s->objects[i];
+        unsigned int base, at;
+        if (!(o->flags & 0x80)) continue;
+        base = file16(f, file16(f, 4) + 2u * (unsigned int)i);
+        at = base + file16(f, base + 2u * o->frame);
+        while (count < 64 && at + 8 <= f->size && file8(f, at + 6) != 0xff) {
+            unsigned int attr = file16(f, at + 6);
+            int height = (int)(attr >> 12 & 3u);
+            list[count].y = (int)(int16_t)file16(f, at) + o->y - 64;
+            list[count].x = (int)(int16_t)file16(f, at + 2) + o->x - 32;
+            list[count].pattern = file16(f, at + 4) >> 1 & 0x3ffu;
+            list[count].attr = attr;
+            list[count].w = attr & 0x100u ? 32 : 16;
+            list[count].h = height == 0 ? 16 : height == 1 ? 32 : 64;
+            ++count;
+            at += 8;
+        }
+    }
+    s->spriteCount = count;
+}
+
 static void anim_tick(TheronDm1Shell* s) {
     const ShellFile* f;
     int i;
@@ -479,6 +516,7 @@ static void anim_tick(TheronDm1Shell* s) {
         frame_script(s, &s->objects[i], f);
         move_script(s, &s->objects[i], f);
     }
+    sprite_list(s, f);
 }
 
 /* --- colours ------------------------------------------------------------- */
@@ -500,6 +538,17 @@ static uint16_t colour_towards(uint16_t from, uint16_t to, int step) {
         out |= (unsigned int)v << shift;
     }
     return (uint16_t)out;
+}
+
+/* One step to white ($586E of the engine's second bank), with its faults: full
+ * blue fills red too, and full red falls back to none while green still
+ * rises. */
+static uint16_t colour_whiter(uint16_t from) {
+    unsigned int blue = (from + 1u) & 7u, red = (from + 8u) & 0x38u;
+    unsigned int green = (from >> 6 & 7u) + 1u;
+    unsigned int low = blue ? blue | red : 0xffu;
+    if (green > 7u) return (uint16_t)(0x100u | 0xc0u | low);
+    return (uint16_t)(green >> 2 << 8 | (green & 3u) << 6 | low);
 }
 
 static void cycle_tick(TheronDm1Shell* s) {
@@ -697,7 +746,7 @@ static void window_open(TheronDm1Shell* s, int x, int y, int w, int h, int fg,
             uint8_t rows[8];
             for (j = 0; j < 8; ++j) {
                 rows[j] = i % 3 == 0 ? left : i % 3 == 2 ? right : 0;
-                if ((i < 3 && j < 2) || (i >= 6 && j >= 6)) rows[j] = 0xff;
+                if ((i < 3 && j < 2) || (i >= 6 && j == 7)) rows[j] = 0xff;
             }
             put_tile(s, s->tilePtr, rows, fg, bg);
             s->tilePtr = (uint16_t)(s->tilePtr + 16);
@@ -805,6 +854,8 @@ static void text_commands(TheronDm1Shell* s, unsigned int at, int textIndex,
                         (int)file8(f, at + 6));
             tile_push(s);
             t->active = 1;
+            t->delay = 16;
+            s->blinkFrames = 0;
             t->innerX = t->startX = op == 10 ? x + 1 : x;
             t->innerY = t->startY = op == 10 ? y + 1 : y;
             t->innerW = op == 10 ? w - 2 : w;
@@ -834,12 +885,22 @@ static void text_commands(TheronDm1Shell* s, unsigned int at, int textIndex,
     }
 }
 
+/* The mark goes on and off while the program counts its key checks: about 24
+ * frames a turn in a menu, 26 under a text ($5C06).  The turn goes on from one
+ * menu or page to the next. */
+static int blink_turn(TheronDm1Shell* s, int frames) {
+    if (++s->blinkFrames < frames) return 0;
+    s->blinkFrames = 0;
+    s->blinkOff ^= 1;
+    return 1;
+}
+
 static int text_page_done(TheronDm1Shell* s, unsigned int pressed) {
     ShellText* t = &s->text;
     if (t->autoPage) return --t->pageWait <= 0;
-    if (++t->blink >= 16) t->blink = 0;
-    highlight(s, t->x > t->startX ? t->x - 1 : t->x, t->y, 1, is_jp(s) ? 2 : 1,
-              t->blink >= 8);
+    if (blink_turn(s, 26))
+        highlight(s, t->x > t->startX ? t->x - 1 : t->x, t->y, 1,
+                  is_jp(s) ? 2 : 1, !s->blinkOff);
     if (!pressed) return 0;
     highlight(s, t->x > t->startX ? t->x - 1 : t->x, t->y, 1,
               is_jp(s) ? 2 : 1, 0);
@@ -853,7 +914,13 @@ static int text_tick(TheronDm1Shell* s, unsigned int pressed) {
     int guard;
     if (!t->active) return 1;
     if (t->pageWait) {
-        if (!text_page_done(s, pressed)) return 0;
+        if (!t->letGo) {
+            if (!text_page_done(s, pressed)) return 0;
+            t->letGo = !t->autoPage;
+        }
+        if (t->letGo && s->held) return 0;     /* $5CB0 */
+        t->letGo = 0;
+        s->blinkFrames = 0;
         t->pageWait = 0;
         if (t->held == 2) {                /* pause inside the text */
             t->held = 0;
@@ -871,6 +938,10 @@ static int text_tick(TheronDm1Shell* s, unsigned int pressed) {
             window_close(s);
             return 1;
         }
+    }
+    if (t->delay > 0) {
+        --t->delay;
+        return 0;
     }
     for (guard = 0; guard < 512; ++guard) {
         unsigned int next = t->text, high = 0, low = 0;
@@ -947,6 +1018,7 @@ static void menu_mark(TheronDm1Shell* s, int on) {
             highlight(s, (int)file8(f, m + 2),
                       (int)file8(f, m + 17 + 4 * i),
                       (int)file8(f, m + 4), (int)file8(f, m + 5), on);
+    if (on) s->blinkFrames = 0;
 }
 
 static void menu_enter(TheronDm1Shell* s, int level, unsigned int record) {
@@ -1001,6 +1073,7 @@ static int menu_tick(TheronDm1Shell* s, unsigned int pressed) {
         if ((pressed & (0x80u >> i)) && !code) code = file8(f, m + 6 + i);
     if (code == 0xff) {
         unsigned int next = 0;
+        menu_mark(s, 1);
         for (i = 0; i < n; ++i)
             if (file8(f, m + 16 + 4 * i) == *value)
                 next = file8(f, m + 19 + 4 * i);
@@ -1016,6 +1089,12 @@ static int menu_tick(TheronDm1Shell* s, unsigned int pressed) {
         menu_leave(s);
         if (top) return 1;
         s->menu.released = 0;
+        return 0;
+    }
+    if (blink_turn(s, 24)) {
+        const int count = s->blinkFrames;
+        menu_mark(s, !s->blinkOff);
+        s->blinkFrames = count;
     }
     return 0;
 }
@@ -1342,6 +1421,7 @@ static void script_step(TheronDm1Shell* s) {
     }
     case 0x16:
         s->objectsOn = 0;
+        s->spriteCount = 0;
         memset(s->objects, 0, sizeof(s->objects));
         break;
     case 0x17:
@@ -1385,8 +1465,8 @@ static void script_step(TheronDm1Shell* s) {
     case 0x27:
     case 0x44: anim_open(s, (int)a); break;
     case 0x2a: {
-        static const uint8_t track[8] = {3, 4, 5, 6, 7, 8, 9, 10};
-        s->music = track[a & 7];
+        /* Sixteen tracks, 3 to 18 ($4B3C). */
+        s->music = 3 + (int)(a & 15);
         s->musicChanged = 1;
         s->musicPlaying = 1;
         s->musicFrames = 0;
@@ -1532,9 +1612,8 @@ static int wait_tick(TheronDm1Shell* s) {
         if (s->waitCount++ % s->waitTotal) return 0;
         if (s->waitStep++ >= 8) return 1;
         for (i = 0; i < 512; ++i)
-            s->cram[i] = colour_towards(s->fadeFrom[i],
-                                        s->waitArg == 1 ? 0x1ff : 0,
-                                        s->waitStep);
+            s->cram[i] = s->waitArg == 1 ? colour_whiter(s->cram[i])
+                : colour_towards(s->fadeFrom[i], 0, s->waitStep);
         return 0;
     case WAIT_FLASH:
         if (s->waitCount++ % 3) return 0;
@@ -1647,6 +1726,7 @@ void theron_dm1_shell_start(TheronDm1Shell* s, TheronDm1ShellEntry entry,
     s->status = THERON_DM1_SHELL_RUNNING;
     s->wait = WAIT_NONE;
     s->displayOn = s->bgOn = s->spritesOn = s->objectsOn = 0;
+    s->spriteCount = 0;
     s->holdPalette = 0;
     s->cycleOn = 0;
     s->map = s->anim = -1;
@@ -1655,6 +1735,7 @@ void theron_dm1_shell_start(TheronDm1Shell* s, TheronDm1ShellEntry entry,
     s->text.active = s->menu.active = 0;
     s->previous = 0xff;
     s->pointed = -1;
+    s->blinkOff = s->blinkFrames = 0;
     s->clickFrames = 0;
 }
 
@@ -1734,31 +1815,12 @@ void theron_dm1_shell_render_rgba(const TheronDm1Shell* shell,
     enum { W = THERON_DM1_SHELL_WIDTH, H = THERON_DM1_SHELL_HEIGHT };
     static uint16_t line[W];
     static uint8_t solid[W], sprite[W];
-    const ShellFile* f;
-    int x, y, i;
-    struct { int x, y, w, h; unsigned int pattern, attr; } list[64];
-    int count = 0;
+    const ShellSprite* list = NULL;
+    int x, y, i, count = 0;
     if (!rgba) return;
-    f = s && s->displayOn && s->spritesOn && s->objectsOn
-        ? shell_file(s, s->anim) : NULL;
-    for (i = 0; f && i < OBJ_COUNT; ++i) {
-        const ShellObject* o = &s->objects[i];
-        unsigned int base, at;
-        if (!(o->flags & 0x80)) continue;
-        base = file16(f, file16(f, 4) + 2u * (unsigned int)i);
-        at = base + file16(f, base + 2u * o->frame);
-        while (count < 64 && at + 8 <= f->size && file8(f, at + 6) != 0xff) {
-            unsigned int attr = file16(f, at + 6);
-            int height = (int)(attr >> 12 & 3u);
-            list[count].y = (int)(int16_t)file16(f, at) + o->y - 64;
-            list[count].x = (int)(int16_t)file16(f, at + 2) + o->x - 32;
-            list[count].pattern = file16(f, at + 4) >> 1 & 0x3ffu;
-            list[count].attr = attr;
-            list[count].w = attr & 0x100u ? 32 : 16;
-            list[count].h = height == 0 ? 16 : height == 1 ? 32 : 64;
-            ++count;
-            at += 8;
-        }
+    if (s && s->displayOn && s->spritesOn) {
+        count = s->spriteCount;
+        list = s->sprites;
     }
     for (y = 0; y < H; ++y) {
         for (x = 0; x < W; ++x) {
@@ -1805,9 +1867,9 @@ void theron_dm1_shell_render_rgba(const TheronDm1Shell* shell,
             }
         }
         for (x = 0; x < W; ++x) {
+            /* A screen that is switched off shows colour 0, so a fade goes on. */
             unsigned int colour = s ? s->cram[line[x]] : 0u;
             uint8_t* p = rgba + (y * W + x) * 4;
-            if (s && !s->displayOn) colour = 0;
             p[0] = (uint8_t)((colour >> 3 & 7u) * 255u / 7u);
             p[1] = (uint8_t)((colour >> 6 & 7u) * 255u / 7u);
             p[2] = (uint8_t)((colour & 7u) * 255u / 7u);

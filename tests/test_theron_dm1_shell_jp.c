@@ -38,17 +38,17 @@ int main(void) {
     for(unsigned frame=0;frame<20000 && status==THERON_DM1_SHELL_RUNNING;frame++) {
         /* Leave the question and the first page of the story up long enough. */
         unsigned held=frame%30<2 && (frame<13765 || frame>13800) &&
-            (frame<14105 || frame>14390)?THERON_DM1_BUTTON_I:0;
+            (frame<14105 || frame>14390) && (frame<14405 || frame>14790)?THERON_DM1_BUTTON_I:0;
         status=theron_dm1_shell_tick(shell,held);
         assert(!theron_dm1_shell_unknown_command(shell));
         /* The file question with its three choices, and a whole page of the
          * story.  Both have to show the letters, in the text colours. */
-        if(frame==13795 || frame==14380) {
+        if(frame==13795 || frame==14780) {
             uint8_t rgba[THERON_DM1_SHELL_WIDTH*THERON_DM1_SHELL_HEIGHT*4];
             uint32_t hash=2166136261u;
             theron_dm1_shell_render_rgba(shell,rgba);
             for(size_t i=0;i<sizeof rgba;i++) hash=(hash^rgba[i])*16777619u;
-            assert(hash==(frame==13795?0x95930ca6u:0x8633d27du));
+            assert(hash==(frame==13795?0x2c6a4386u:0x49641e06u));
         }
     }
     assert(status==THERON_DM1_SHELL_START_DUNGEON);

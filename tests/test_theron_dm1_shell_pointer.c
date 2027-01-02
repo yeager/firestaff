@@ -1,5 +1,5 @@
-/* The mouse in Theron's Quest's own scenes: the title, the file question and
- * the map of dungeons.  The argument names the variable that holds the path of
+/* Theron's Quest's own scenes: the mouse in the title, the file question and
+ * the map of dungeons, pictures of the opening and the music of every scene.  The argument names the variable that holds the path of
  * the player's own Track 02, as a loose file. */
 #include "theron_dm1_campaign.h"
 #include "theron_dm1_shell.h"
@@ -15,6 +15,49 @@ static int run(TheronDm1Shell* shell, int frames)
         assert(!theron_dm1_shell_unknown_command(shell));
     }
     return status;
+}
+
+static uint32_t picture(const TheronDm1Shell* shell)
+{
+    static uint8_t rgba[THERON_DM1_SHELL_WIDTH * THERON_DM1_SHELL_HEIGHT * 4];
+    uint32_t sum = 2166136261u;
+    size_t i;
+    theron_dm1_shell_render_rgba(shell, rgba);
+    for (i = 0; i < sizeof(rgba); ++i) sum = (sum ^ rgba[i]) * 16777619u;
+    return sum;
+}
+
+/* Plays scenes with the music as long as it is on the disc.  Notes the tracks
+ * in turn, and holds pictures against sums.  The pictures were compared with
+ * the original program's, frame by frame. */
+static void scenes(TheronDm1Shell* shell, TheronDm1ShellEntry entry, int dungeon,
+                   int press, const int* tracks, const uint32_t (*sums)[2])
+{
+    static const int seconds[19] = { [3] = 170, [4] = 90, [5] = 73, [14] = 33,
+                                     [15] = 186, [16] = 139, [18] = 80 };
+    int frame, ends = 0, track, at = 0;
+    theron_dm1_shell_start(shell, entry, dungeon);
+    for (frame = 0; tracks[at] || (sums && (*sums)[0]); ++frame) {
+        assert(frame < 40000);
+        track = theron_dm1_shell_take_music(shell);
+        if (track > 0) {
+            if (track != tracks[at]) printf("track %d at %d\n", track, frame);
+            assert(track == tracks[at]);
+            ++at;
+            ends = frame + seconds[track] * 60;
+        } else if (track == 0) {
+            ends = 0;
+        }
+        theron_dm1_shell_set_music_playing(shell, ends > frame);
+        assert(theron_dm1_shell_tick(shell, press && frame % press == press - 1
+            ? THERON_DM1_BUTTON_I : 0u) == THERON_DM1_SHELL_RUNNING);
+        if (sums && (*sums)[0] == (uint32_t)frame) {
+            const uint32_t sum = picture(shell);
+            if (sum != (*sums)[1]) printf("frame %d 0x%08xu\n", frame, (unsigned)sum);
+            assert(sum == (*sums)[1]);
+            ++sums;
+        }
+    }
 }
 
 int main(int argc, char** argv)
@@ -85,9 +128,29 @@ int main(int argc, char** argv)
     assert(status == THERON_DM1_SHELL_START_DUNGEON);
     assert(theron_dm1_shell_dungeon(shell) == 0);
     assert(theron_dm1_shell_slot(shell) == 1);
+
+    {
+        /* The black bars stay when the animation stops, and the picture turns
+         * white with the original's odd colours; much later a white screen
+         * that is already switched off still fades to black. */
+        static const uint32_t opening[2][5][2] = {
+            {{3587, 0x34461db3u}, {3605, 0xb33980f9u}, {3625, 0x47d63cc1u},
+             {15900, 0x447d1dc5u}, {0, 0}},
+            {{3587, 0xf78d2994u}, {3605, 0x4b3d31beu}, {3625, 0xbdb53f01u},
+             {15900, 0x447d1dc5u}, {0, 0}} };
+        static const int openingMusic[] = {3, 4, 0};
+        static const int returnedMusic[] = {14, 5, 0};
+        static const int itemMusic[] = {5, 0};
+        static const int endingMusic[] = {15, 16, 18, 0};
+        scenes(shell, THERON_DM1_SHELL_BOOT, 0, 0, openingMusic,
+               opening[disc.edition == THERON_DM1_EDITION_JP]);
+        scenes(shell, THERON_DM1_SHELL_RETURNED, 0, 700, returnedMusic, NULL);
+        scenes(shell, THERON_DM1_SHELL_QUEST_ITEM, 2, 700, itemMusic, NULL);
+        scenes(shell, THERON_DM1_SHELL_ENDING, 6, 700, endingMusic, NULL);
+    }
     theron_dm1_shell_destroy(shell);
     free(user);
     free(data);
-    puts("PASS: the mouse in the title, the file list and the map");
+    puts("PASS: the mouse, the pictures and the music of the scenes");
     return 0;
 }

@@ -18466,3 +18466,24 @@ boxes at the top and the spell panel were compared point by point.
   (Original mode, each dungeon from the save that game wrote). Dungeon 3 took
   four tries and dungeon 4 fourteen, twelve of them through a fault of the
   script's. Nobody has played it by hand.
+- The scenes between the dungeons were run in the original and in Firestaff with
+  the same button presses, and the pictures compared frame by frame: opening,
+  title, files and map (also with random presses), the stories, the returns, the
+  quest items, game over and the ending. What differed and is corrected:
+  - The ending and game over played other scenes' music. The command that starts
+    music knows sixteen tracks, and only eight were told apart; the ending is
+    tracks 15, 16 and 18, game over track 14.
+  - The black bars over and under a picture vanished when its animation stopped.
+  - Fades to white take the original's own odd colours, and a white screen that
+    is switched off is seen fading to black.
+  - The stories are typed letter by letter; a button must be let go before it
+    hurries them. A held button showed the whole page at once.
+  - The mark of a menu blinks (it stood still), and that of a full page blinks at
+    the original's pace.
+  - The lower edge of a text window is one line thick.
+  What is left: waiting for the disc, which the original does and Firestaff does
+  not, moves two independent animations against each other by a few frames. RUN
+  at the title also chooses. For each typed letter the original's program asks
+  the console's sound driver for a tick, but its scripts never load the sound
+  data it needs; no sound is played here. `theron_dm1_shell_pointer_*` holds the
+  music and four pictures of the opening, `theron_dm1_shell_jp` the typed text.

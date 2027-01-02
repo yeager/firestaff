@@ -39,9 +39,10 @@ and `src/engine/m11_theron_campaign.inc`.
    ahead stands two pixels nearer the middle than in the original, and the
    original's fire on the party's own square has white dots that come from
    reading past its own table; neither is copied. Sounds and music follow the
-   program (see DONE-theron.md); left are the short silence before the
-   background track starts over, which depends on the CD drive, and the exact
-   shape of the CD fade, which is the console BIOS's and here a straight line.
+   program, also in the scenes (see DONE-theron.md); left are the short silence
+   before the background track starts over, which depends on the CD drive, and
+   the exact shape of the CD fade, which is the console BIOS's and here a
+   straight line.
    The original also shows a hole in the ceiling of dungeon 1, level 2 at (5,0)
    and (5,1) because it reads outside the level above; that is not copied.
    An empty hand takes a thing out of an alcove wherever the alcove is clicked;
