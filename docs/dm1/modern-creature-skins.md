@@ -99,7 +99,7 @@ dissolves.
 
 ## Colors closer to the original
 
-Thirteen Tripo models were paler than the PC 3.4 graphics: a pink worm, a beige
+Seventeen Tripo models were paler than the PC 3.4 graphics: a pink worm, a beige
 demon, an orange dragon. [dm1_creature_dyes.py](../../tools/dm1_creature_dyes.py)
 moves their surface to the hue that Original draws and keeps its light and
 shade, and eyes, teeth, claws, wounds and the Skeleton's shield where the colors tell
