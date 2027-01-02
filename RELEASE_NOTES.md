@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In CSB Modern, the monsters shared with Dungeon Master have the original's colors in the torchlight: white Mummies, gray Stone Golems, steel armor and an ochre Oitu. They looked tan and red. In both games the Oitu has green claws.
 - The entrance of DM1 Modern has real depth: sandstone, iron doors with bronze edges, leaves, and a torchlit corridor behind the doors. The FTL logo, the title and the credits have smooth edges. All buttons and timings are those of the original. Set `FIRESTAFF_MODERN_HUD_SMOOTH=0` for the original pixels.
 - A click on Credits in the PC entrance of DM1 keeps the credits on screen until the next click or key. They vanished at once while the button was still held.
 - In DM1 Modern, the three lords of the final scene look more like the original. Lord Chaos has burning red eyes, Lord Order a red tunic, a steel helmet and blue shoulder pieces, and the Grey Lord golden braid on a gray robe. Lord Order and the Grey Lord always face you.

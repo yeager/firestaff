@@ -424,7 +424,10 @@ def oitu(model):
     p, _, at = model.texels()
     pale = np.clip(4 * model.maps["colour"][at].max(1) - 1, 0, 1)
     dirt = pale * np.clip(0.05 + 0.25 * stains(p, 0.08, 0.025) + 0.25 * np.clip(1 - p[:, 1], 0, 1), 0, 0.85)
-    model.maps["colour"][at] *= 1 + dirt[:, None] * (np.array((0.60, 0.46, 0.30)) - 1)
+    tint = model.maps["colour"][at] * (1 + dirt[:, None] * (np.array((0.60, 0.46, 0.30)) - 1))
+    # Green claws, as in the original.
+    claw = (ramp((0.46 - p[:, 1]) / 0.03) * ramp((0.34 - light(tint)) / 0.10))[:, None]
+    model.maps["colour"][at] = tint * (1 - claw) + claw * (light(tint)[:, None] + 0.04) * np.array((0.30, 1.50, 0.22))
 
 
 def wasp(model):

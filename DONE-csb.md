@@ -1,3 +1,13 @@
+## Dungeon Master's creatures in the torchlight of CSB Modern
+
+- The torch of CSB Modern is yellower than that of DM1 Modern, for which the shared
+  skins are painted. Linen looked tan, steel brown and the ochre Oitu red. The
+  loader now lifts green by 15 and blue by 40 percent in skins of DM1 (file numbers
+  below 40). Skins made for CSB stay as they are.
+- Twelve creatures were compared with FM Towns Original on the levels where they
+  live, with software OpenGL. The Oitu got green claws in its own skin, so DM1
+  Modern has them too. Made by Claude Opus 5.6.
+
 ## Colors of creatures that CSB paints in its own way, in CSB Modern
 
 - CSB Modern used Dungeon Master's colors for the Vexirk and the worm, and three of

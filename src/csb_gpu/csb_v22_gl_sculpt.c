@@ -108,6 +108,12 @@ int csb_v22_sculpt_load(CSB_V22_Sculpt *sculpt, int type)
         uint8_t *color = sculpt->color + i, *detail = sculpt->detail + i;
         const uint8_t rough = color[3], glow = detail[3];
         color[3] = rough < 5 ? 0 : (uint8_t)(255 - glow / 2);
+        /* The torch is yellower here than in DM1 Modern, for which the shared
+         * skins are painted. It turned linen tan and the ochre Oitu red. */
+        if (file < 40) {
+            color[1] = (uint8_t)fminf(255.0f, color[1] * 1.15f);
+            color[2] = (uint8_t)fminf(255.0f, color[2] * 1.40f);
+        }
         detail[3] = rough;
     }
     float scale = SCULPT_PIXEL * sculpt->body.span *
