@@ -278,9 +278,11 @@ and strengths are those of `viewport_creature_light` in CSB. The light does not
 flicker as in CSB, because every change would draw the kept picture of a quiet
 view again. `dm1_modern_body_place.h` finds their places on the stone.
 
-The side bands take the light of the creatures in the middle view, without the
-extra light of a blow. A creature that stands only in a side band does not
-light the middle view.
+The middle view and the side bands share one list of lights.
+`progressive_side_fires` adds the creatures that stand beside the view, and the
+bands take the whole list, without the extra light of a blow. They do not read
+it from their own creatures: those repeat the ones of the view at slightly other
+places, which lit the stone twice.
 
 ## Plates, grates and fire pits
 

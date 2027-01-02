@@ -1,3 +1,11 @@
+## Firelight across the edge of the middle view in DM1 Modern
+
+At 32:9 the glow of a Black Flame or a Materializer stopped in a straight line
+at the edge of the middle view. The side band counted the same flame twice, and
+a flame beside the view gave the view no light. Both now use one list
+(`progressive_side_fires`, `fire_lights`). Test: `dm1_modern_carved_stone_gl`.
+Looked at on PC 3.4 in eleven views of levels 12 and 13 with software OpenGL.
+
 ## Fittings behind the nearest side wall in DM1 Modern
 
 Half of the manacles on level 13, 6 5 west, hung on the wall beside the party.

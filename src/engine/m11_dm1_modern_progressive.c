@@ -1430,6 +1430,43 @@ static int progressive_bind_beside(const M11_GameViewState *view,
     return replaced;
 }
 
+/* Burning creatures beside the view light the stone inside it too. The view
+ * and the bands share this list, or the glow ends at the edge between them.
+ * The view's own flames come from its primitives in fire_lights. */
+static void progressive_side_fires(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    Dm1ModernScene *scene)
+{
+    enum { REACH=5 };
+    static LateralFill fill;
+    const struct DungeonThings_Compat *things=view->world.things;
+    const struct DungeonDatState_Compat *d=view->world.dungeon;
+    const int mapIndex=view->world.party.mapIndex,cx=(int)camera->x,cz=(int)camera->z;
+    int burning=0,own=0;
+    scene->fireCount=0;
+    if(!d || !d->maps || !things || !things->groups || mapIndex<0 || mapIndex>=d->header.mapCount)return;
+    /* Most maps have none, so look before the rays are cast. */
+    for(int z=cz-REACH;z<=cz+REACH;z++)for(int x=cx-REACH;x<=cx+REACH;x++){
+        if(x<0 || z<0 || x>=d->maps[mapIndex].width || z>=d->maps[mapIndex].height)continue;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
+        for(int guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+            const int index=THING_GET_INDEX(thing);
+            if(THING_GET_TYPE(thing)==THING_TYPE_GROUP && index<things->groupCount)
+                burning|=things->groups[index].creatureType==DM1_CREATURE_BLACK_FLAME ||
+                         things->groups[index].creatureType==19;
+            thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+        }
+    }
+    if(!burning || !lateral_fill_collect(view,scene,camera,&fill))return;
+    for(int i=0;i<scene->primitiveCount;i++)own+=creature_volume(&scene->primitives[i])>=0;
+    for(int i=fill.central;i<fill.count && scene->fireCount+own<DM1_MODERN_FIRES;i++){
+        const int kind=creature_volume(&fill.mesh[i]);
+        if(kind<0)continue;
+        fire_glow(kind,fill.mesh[i].x,fill.mesh[i].z,0.0f,
+                  scene->fireAt[scene->fireCount],scene->fireColor[scene->fireCount]);
+        scene->fireCount++;
+    }
+}
+
 static uint64_t lateral_fill_hash(uint64_t hash,const Dm1ModernScene *scene,const LateralFill *fill)
 {
     hash=lateral_hash(hash,&fill->count,sizeof(fill->count));
@@ -6637,6 +6674,7 @@ static int progressive_compose(const M11_GameViewState *view,
     memset(s_thrownSlots,0,sizeof(s_thrownSlots));
     if(live && s_effects.count)progressive_bind_thrown(view,&camera,&scene);
     const int thrownTo=scene.primitiveCount;
+    if(scene.carvedStone)progressive_side_fires(view,&camera,&scene);
     int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
         !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
     if(!allItems)scene.sourceFlaskStack=0;

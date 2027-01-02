@@ -898,6 +898,10 @@ static int check_fire(float *plain,float *lit)
     scene.primitiveCount=1;
     int fires=dm1_modern_resting_fires(&scene,&camera,at,color);
     printf("fire: %d, %.2f ahead and %.2f beside\n",fires,at[0][0]-5.5f,at[0][2]-5.5f);
+    /* A band repeats the flame, but the view has lit it already. */
+    scene.fireCount=1;
+    if(fire_lights(&scene,&camera,1).count!=1||fire_lights(&scene,&camera,0).count!=2)fires=0;
+    scene.fireCount=0;
     flame->sourceCreatureType=10;
     if(fires!=1||dm1_modern_resting_fires(&scene,&camera,at,color))fires=0;
     *flame=kept;scene.primitiveCount=count;

@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern on wide screens, the glow of burning creatures continues across the edge of the middle view instead of stopping in a straight line.
 - In DM1 Modern, the line where a wall meets the floor or the ceiling is a clean shadow. It was a dashed light line.
 - In DM1 Modern on wide screens, wooden doors beside the view have the same grain and the same stone above them on both sides of the edge of the middle view.
 - In DM1 Modern, the crossed beams on wooden doors stand out from the boards, with grain along the beam and a soft shadow below. They melted into the boards.

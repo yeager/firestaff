@@ -65,37 +65,36 @@ static inline void take_body(float frame,Dm1ModernPrimitive *p){
  * so that the kept picture of a quiet view stays valid. */
 enum { FIRES=DM1_MODERN_FIRES };
 typedef struct { int count; float at[FIRES][4],color[FIRES][4]; } FireLights;
-static inline FireLights fire_lights(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,int band){
+static inline void fire_glow(int kind,float x,float z,float strike,float at[4],float color[4]){
  static const float glow[2][5]={{1.0f,0.26f,0.045f,0.60f,0.35f},{1.0f,0.34f,0.06f,0.16f,0.24f}};
+ at[0]=x;at[1]=-0.518f+0.32f;at[2]=z;
+ at[3]=glow[kind][3]+glow[kind][4]*roundf(8.0f*fminf(1.0f,fmaxf(0.0f,strike)))/8.0f;
+ memcpy(color,glow[kind],3*sizeof(float));
+}
+/* The scene's own list holds the flames beside the view. A band gets the whole
+ * list of the view that way, and its primitives only repeat those flames. */
+static inline FireLights fire_lights(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,int band){
  const float ch=cosf(camera->yawRadians),sh=sinf(camera->yawRadians);
  const float focal=112.0f/tanf(camera->fieldOfViewRadians*0.5f);
  FireLights f;
  memset(&f,0,sizeof(f));
  f.count=scene->fireCount;
  memcpy(f.at,scene->fireAt,sizeof(f.at));memcpy(f.color,scene->fireColor,sizeof(f.color));
- for(int i=0;i<scene->primitiveCount&&f.count<FIRES;i++){
+ for(int i=0;!band&&i<scene->primitiveCount&&f.count<FIRES;i++){
   const int kind=creature_volume(&scene->primitives[i]);
   if(kind<0)continue;
   Dm1ModernPrimitive p=scene->primitives[i];
   take_body(64.0f,&p);
-  if(!band)stand_on_stone(camera,64.0f,&p);
+  stand_on_stone(camera,64.0f,&p);
   float depth=(p.x-camera->x)*ch+(p.z-camera->z)*sh,side=(p.z-camera->z)*ch-(p.x-camera->x)*sh;
   if(depth>5.0f)continue;
   /* stand_on_stone puts a body 0.4 squares behind its place on the stone. */
-  if(!band&&depth>0.1f){
+  if(depth>0.1f){
    side*=focal*(depth+0.9125f)/(290.0f*depth);depth-=0.4f;
   }
-  float *at=f.at[f.count],*color=f.color[f.count];
-  const float x=camera->x+depth*ch-side*sh,z=camera->z+depth*sh+side*ch;
-  /* The bands repeat the creatures of the view that reach into them. */
-  int known=0;
-  for(int k=0;k<scene->fireCount;k++)known|=hypotf(f.at[k][0]-x,f.at[k][2]-z)<0.35f;
-  if(known)continue;
+  fire_glow(kind,camera->x+depth*ch-side*sh,camera->z+depth*sh+side*ch,p.creatureAttack,
+            f.at[f.count],f.color[f.count]);
   f.count++;
-  const float strike=fminf(1.0f,fmaxf(0.0f,p.creatureAttack));
-  at[0]=x;at[1]=-0.518f+0.32f;at[2]=z;
-  at[3]=glow[kind][3]+glow[kind][4]*roundf(8.0f*strike)/8.0f;
-  memcpy(color,glow[kind],3*sizeof(float));
  }
  return f;
 }
