@@ -15671,3 +15671,11 @@ none there. Both now end at the same distance. Looked at on PC 3.4 in three view
 of map 7 at 1920 x 540, in software OpenGL only. Tests: `dm1_modern_side_marks`,
 and the creature part of `test_m11_dm1_modern_side_fill_real`. Its slow full run
 was not repeated.
+
+## Locks and windows on doors
+
+Locks, barred windows, hinges and gold fittings on the wooden doors of DM1 Modern
+have clean edges instead of black teeth. A creature behind a closed door no
+longer casts its shadow on the front of it. Looked at on PC 3.4 with 24 doors,
+and twelve half-open and broken ones, at 1280 x 800, in software OpenGL only.
+Tests: `dm1_modern_side_marks`, `dm1_modern_carved_stone_gl`.

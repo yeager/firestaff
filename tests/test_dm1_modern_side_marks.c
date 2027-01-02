@@ -235,14 +235,15 @@ int main(void)
         CHECK(plate>45*75*SCALE*SCALE && rivet>6*SCALE*SCALE && rivet<40*SCALE*SCALE);
     }
 
-    /* The dark gray grain of a wooden panel becomes brown wood, and a light
-     * gray lock on it stays gray. */
+    /* The dark gray grain of a wooden panel becomes brown wood, and so does the
+     * dark rim around a light gray lock. The lock and its hole stay gray. */
     {
         const Dm1ModernSideDoor closed={1.0f,1,0,0};
         static const uint8_t brown[3]={142,59,0},shade[3]={70,59,45},iron[3]={179,149,113};
         memcpy(palette[20],brown,3);memcpy(palette[21],shade,3);memcpy(palette[22],iron,3);
         for(int y=0;y<88;y++)for(int x=0;x<96;x++)
-            pages[0][y*224+x]=x>=40 && x<56 && y>=36 && y<52?22:x%4==0?21:20;
+            pages[0][y*224+x]=x==47 && y==40?21:x>=40 && x<56 && y>=36 && y<52?22:
+                x>=39 && x<57 && y>=35 && y<53?21:x%4==0?21:20;
         clear();
         for(int y=0;y<HEIGHT;y++)for(int x=20*SCALE;x<141*SCALE;x++)pixel(x,y)[3]=2;
         dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&closed,
@@ -254,6 +255,8 @@ int main(void)
         }
         for(int y=94*SCALE;y<99*SCALE;y++)for(int x=76*SCALE;x<84*SCALE;x++)
             lock+=pixel(x,y)[0]<pixel(x,y)[2]*3/2;
+        const uint8_t *rim=pixel((int)(69.2f*SCALE),97*SCALE);
+        CHECK(rim[0]>rim[2]*5/2);
         CHECK(wood==15*112*SCALE*SCALE && !gray && lock==5*8*SCALE*SCALE);
     }
 

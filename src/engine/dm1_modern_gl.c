@@ -1438,8 +1438,8 @@ static const char fragment_shader[]=
  "  vec3 eye=-normalize(place.ray),mid=normalize(eye+toLamp);\n"
  "  float facing=max(dot(n,toLamp),0.0),seen=1.0;\n"
  /* The source page can show a nearer wall than the mesh of the grid has
-  * here. A creature behind that wall casts no shadow on it. */
- "  if(meshShadows!=0&&pointIntensity>0.0&&(place.kind!=0||place.far-stoneBack>vDepth-0.8)){vec3 d=vWorldPosition-pointPosition;float far=length(d);\n"
+  * here. A creature behind that wall or a painted door casts no shadow on it. */
+ "  if(meshShadows!=0&&pointIntensity>0.0&&((place.kind!=0&&!framed)||place.far-stoneBack>vDepth-0.8)){vec3 d=vWorldPosition-pointPosition;float far=length(d);\n"
  "   if(far>0.001&&far<16.0)seen=mix(0.25,1.0,meshVisibility(d/far,far));}\n"
  "  if(facing>0.0&&stoneFade>0.0)seen*=mix(1.0,(place.kind==2?0.55:0.12)+(place.kind==2?0.45:0.88)*stoneShadow(stoneUv,stoneTop,\n"
  "   vec3(dot(toLamp,place.t),dot(toLamp,place.b),dot(toLamp,place.n)),stoneLayer,stoneLevel(place.gx,place.gy)),stoneFade*smoothstep(0.05,0.30,dot(toLamp,place.n)));\n"

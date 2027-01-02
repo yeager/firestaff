@@ -374,7 +374,7 @@ static float grain_of_wood(float x,float y)
 
 /* G0693's wooden panel draws its grain and the shade of its boards in the dark
  * gray of iron. Turn that gray into wood, and the white shine of gold into
- * gold. Gray with enough light gray around it is a fitting. */
+ * gold. Dark gray between light gray belongs to a fitting. */
 static int wooden_panel(const uint8_t *page,const uint8_t (*palette)[3],uint8_t *boards)
 {
     static uint8_t kinds[PAGE_W*88]; /* 1 wood, 2 dark, 3 bright, 4 gold */
@@ -398,15 +398,16 @@ static int wooden_panel(const uint8_t *page,const uint8_t (*palette)[3],uint8_t 
     memcpy(boards,page,PAGE_W*PAGE_H);
     for(int y=0;y<88;y++)for(int x=0;x<PAGE_W;x++){
         const int at=y*PAGE_W+x;
-        int light=0,yellow=0;
+        int sides=0,yellow=0;
         if(kinds[at]<2 || kinds[at]>3)continue;
         for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){
             if(x+i<0 || y+j<0 || x+i>=PAGE_W || y+j>=88)continue;
             const int kind=kinds[(y+j)*PAGE_W+x+i];
-            light+=kind>=3;yellow+=kind==4;
+            if((kind>=3 || !kind) && !(i && j))sides|=i<0?1:i>0?2:j<0?4:j>0?8:0;
+            yellow+=kind==4;
         }
         const uint8_t *c=palette[page[at]&31u];
-        if(kinds[at]==2 && c[1]>=20u && light<3)boards[at]=(uint8_t)brown;
+        if(kinds[at]==2 && c[1]>=20u && (sides&3)!=3 && (sides&12)!=12)boards[at]=(uint8_t)brown;
         if(kinds[at]==3 && c[1]>=200u && yellow>=3)boards[at]=(uint8_t)gold;
     }
     return 1;

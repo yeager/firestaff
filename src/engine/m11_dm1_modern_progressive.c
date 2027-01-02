@@ -6120,21 +6120,23 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
     int energy=doors && vivid*2u>doors;
     int woodDoor=doors && !energy && wooden*4u>doors;
     /* G0693's wooden panel draws its grain and the shade of its boards in the
-     * same dark gray as iron. Only gray with enough light gray around it is a
-     * fitting, such as a nail, a lock or a barred window. */
+     * same dark gray as iron. Only dark gray between light gray belongs to a
+     * fitting, such as a lock or a barred window. Around it, it is a shadow. */
     if(woodDoor){
         static uint8_t timber[SOURCE_W*SOURCE_H];
         memset(timber,0,sizeof(timber));
         for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++){
             const int i=y*SOURCE_W+x;
-            unsigned bright=0;
+            unsigned sides=0;
             if(!door[i] || (kind[i]!=1u && kind[i]!=4u) || light[i]>=23u)continue;
-            for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++){
-                const int px=x+dx,py=y+dy,at=py*SOURCE_W+px;
-                if(px<0 || py<0 || px>=SOURCE_W || py>=SOURCE_H || !door[at])continue;
-                bright+=kind[at]==3u || (kind[at]==1u && light[at]>=23u);
+            for(int way=0;way<4;way++)for(int step=1;step<=2;step++){
+                const int px=x+(way==0?-step:way==1?step:0),py=y+(way==2?-step:way==3?step:0);
+                const int at=py*SOURCE_W+px;
+                if(px<0 || py<0 || px>=SOURCE_W || py>=SOURCE_H)break;
+                /* A hole lies between the bars of a window. */
+                if(!door[at] || kind[at]==3u || (kind[at]==1u && light[at]>=23u)){sides|=1u<<way;break;}
             }
-            timber[i]=bright<3u;
+            timber[i]=(sides&3u)!=3u && (sides&12u)!=12u;
         }
         for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(timber[i])kind[i]=2u;
     }

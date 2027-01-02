@@ -95,7 +95,7 @@ progressive presenter sorts these pixels into materials:
   removes the speckles and keeps every step and joint.
 - Handrails and wooden doors become boards with fine grain. G0693's wooden
   panel draws its grain and shade in the dark gray of iron, so that gray counts
-  as wood unless light gray lies around it. The black joints remain.
+  as wood unless it lies between light gray or a hole. The black joints remain.
 - Plates and bars on wooden doors become metal, and white beside yellow is gold.
 - Grates and iron doors are rolled steel: cool, smooth and with a broad shine.
   They hide modelled fittings further away.
