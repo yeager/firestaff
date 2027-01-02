@@ -29,10 +29,13 @@ is cast, shot or thrown while playing, and what then explodes, lives in the
 lists of the runtime and has no C14 or C15, so the view showed nothing. The
 earlier pictures had been made with things put into the dungeon.
 `csb_v22_wide_things_add_live` adds them, once each when a loaded game has both.
+The rebirth of a champion in the Altar of Vi was missing in the same way.
 Looked at on FM Towns, Atari ST 2.1 and Amiga 3.1: a fireball and a lightning
 bolt, an explosion, a poison cloud on the party's square and a thrown weapon,
 and on FM Towns all spells from launch to impact with live game ticks. Software
-OpenGL. Nobody has played it by hand. Test: `csb_v22_wide_effects`.
+OpenGL. A fireball was also cast with real clicks in the real FM Towns window.
+The rebirth was looked at in FM Towns. Nobody has played it by hand.
+Test: `csb_v22_wide_effects`.
 
 ## Keys wait behind a step, like clicks
 

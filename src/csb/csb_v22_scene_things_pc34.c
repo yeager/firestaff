@@ -381,7 +381,7 @@ int csb_v22_wide_things_collect_pc34(
 /* Returns the new item on its cell, or NULL when the view does not hold it. */
 static CSB_V22_SceneThing *add_live(const CSB_V1_RuntimeProfile *runtime,
     const CSB_V22_WideCells *cells, CSB_V22_WideThings *things,
-    int type, int slot, int level, int x, int y, int cell)
+    int type, int slot, int level, int x, int y, int cell, int in_alcove)
 {
     CSB_V22_SceneThing *item;
     int at = -1;
@@ -390,7 +390,7 @@ static CSB_V22_SceneThing *add_live(const CSB_V1_RuntimeProfile *runtime,
     for (int i = 0; i < cells->count && at < 0; ++i)
         if (cells->cells[i].map_x == x && cells->cells[i].map_y == y) at = i;
     /* F0172 gives a closed false wall no list. */
-    if (at < 0 || (cells->cells[at].raw_square >> 5) == 0 ||
+    if (at < 0 || (!in_alcove && (cells->cells[at].raw_square >> 5) == 0) ||
         ((cells->cells[at].raw_square >> 5) == 6 && !(cells->cells[at].raw_square & 4)))
         return NULL;
     item = &things->items[things->count];
@@ -442,7 +442,7 @@ void csb_v22_wide_things_add_live(
                  (things->items[j].projectile_slot == slot &&
                   things->items[j].cell == (p->cell & 3)));
         if (known || !(item = add_live(runtime, cells, things, 14, i,
-                p->mapIndex, p->mapX, p->mapY, p->cell))) continue;
+                p->mapIndex, p->mapX, p->mapY, p->cell, 0))) continue;
         item->projectile_slot = slot;
         item->projectile_kinetic_energy = (uint8_t)p->kineticEnergy;
         item->projectile_attack = (uint8_t)p->attack;
@@ -459,7 +459,9 @@ void csb_v22_wide_things_add_live(
                 things->items[j].map_y == e->mapY &&
                 things->items[j].explosion_type == (e->explosionType & 0x7f);
         if (known || !(item = add_live(runtime, cells, things, 15, i,
-                e->mapIndex, e->mapX, e->mapY, e->centered ? 0 : e->cell))) continue;
+                e->mapIndex, e->mapX, e->mapY, e->centered ? 0 : e->cell,
+                /* A rebirth lies in the Altar of Vi. */
+                e->explosionType == 100 || e->explosionType == 101))) continue;
         item->explosion_type = (uint8_t)(e->explosionType & 0x7f);
         item->explosion_centered = !!e->centered;
         item->explosion_attack = (uint8_t)e->attack;

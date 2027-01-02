@@ -180,8 +180,17 @@ static int live(void)
     e[7].centered = 1;
     e[7].explosionType = 7;
     e[7].attack = 40;
+    e[8] = e[9] = e[7];
+    e[8].slotIndex = 8;
+    e[8].mapY = 3;          /* A rebirth in an alcove. */
+    e[8].centered = 0;
+    e[8].cell = 2;
+    e[8].explosionType = 100;
+    e[9].slotIndex = 9;
+    e[9].mapY = 3;          /* No other explosion has a place in a wall. */
     csb_v22_wide_things_add_live(&runtime, &cells, &things);
-    if (things.count != 3 ||
+    if (things.count != 4 || things.items[3].explosion_type != 100 ||
+        things.items[3].cell != 2 || things.items[3].depth != 2 ||
         things.items[0].type != 14 || things.items[0].projectile_slot != 0xff80 ||
         things.items[0].cell != 2 || things.items[0].projectile_kinetic_energy != 77 ||
         things.items[0].depth != 1 || things.items[0].view_square != 3 ||
@@ -196,7 +205,7 @@ static int live(void)
         return 0;
     /* Those of a loaded game are on their square as well. Show them once. */
     csb_v22_wide_things_add_live(&runtime, &cells, &things);
-    return things.count == 3;
+    return things.count == 4;
 }
 
 int main(int argc, char **argv)
