@@ -278,9 +278,232 @@ static void draw_ground(const M11_ModernHudScaler *s, int x, int y)
     }
 }
 
+/* The lines of a large picture, followed further than a cell can see. Curves
+ * that the original drew in steps of two to four pixels become even, while
+ * the colors still meet sharply. */
+enum { FLOW_STEPS = 4 };
+static const float FLOW_REACH = 5.5f;
+
+typedef struct FlowCell {
+    const M11_ModernHudScaler *scaler;
+    const M11_HudRect *box;
+    uint8_t slot[256], color[256];
+    int colors;
+    float match[16][16];
+} FlowCell;
+
+static int held(int v, int first, int size)
+{
+    return v < first ? first : v >= first + size ? first + size - 1 : v;
+}
+
+static float flow_at(const FlowCell *cell, int part, float x, float y)
+{
+    const M11_HudRect *b = cell->box;
+    const int ix = (int)floorf(x), iy = (int)floorf(y);
+    const float a = x - (float)ix, c = y - (float)iy;
+    float sum = 0.0f;
+    for (int j = 0; j < 2; ++j) for (int i = 0; i < 2; ++i)
+        sum += (i ? a : 1.0f - a) * (j ? c : 1.0f - c) * cell->scaler->flow[
+            (held(iy + j, b->y, b->height) * cell->scaler->width + held(ix + i, b->x, b->width)) * 2 + part];
+    return sum;
+}
+
+typedef float FlowPath[2 * FLOW_STEPS + 1][2];
+
+/* The line through x,y, as steps from there. */
+static void walk_flow(const FlowCell *cell, float x, float y, FlowPath path)
+{
+    float firstX = 0.0f, firstY = 0.0f;
+    path[FLOW_STEPS][0] = path[FLOW_STEPS][1] = 0.0f;
+    for (int way = -1; way <= 1; way += 2) {
+        float px = x, py = y, lastX = 0.0f, lastY = 0.0f;
+        for (int k = 1; k <= FLOW_STEPS; ++k) {
+            /* Half the angle of the vector, and a right angle to that. */
+            const float u = flow_at(cell, 0, px, py), v = flow_at(cell, 1, px, py);
+            const float whole = u * u + v * v, size = sqrtf(whole) + 1e-6f;
+            const float along = FLOW_REACH * whole / FLOW_STEPS;
+            const float c = sqrtf(fmaxf(0.5f + 0.5f * u / size, 0.0f));
+            const float d = sqrtf(fmaxf(0.5f - 0.5f * u / size, 0.0f));
+            float dx = (v < 0.0f ? d : -d) * along, dy = c * along;
+            if (k == 1 && way < 0) { firstX = dx; firstY = dy; }
+            if (k == 1 ? way > 0 && dx * firstX + dy * firstY >= 0.0f : dx * lastX + dy * lastY < 0.0f) {
+                dx = -dx;
+                dy = -dy;
+            }
+            px += lastX = dx;
+            py += lastY = dy;
+            path[FLOW_STEPS + way * k][0] = px - x;
+            path[FLOW_STEPS + way * k][1] = py - y;
+        }
+    }
+}
+
+/* As sample_cell, with the coverage summed along the line through x,y. */
+static float sample_flow(const FlowCell *cell, const FlowPath path, float x, float y, float sum[3])
+{
+    const M11_ModernHudScaler *s = cell->scaler;
+    const M11_HudRect *b = cell->box;
+    const float *rarity = s->weights + ((size_t)s->scale * GRID + 1u) * 2u * SIDE;
+    const float fine = (float)(s->scale * GRID);
+    const int colors = cell->colors;
+    float local[16] = {0.0f}, wide[16] = {0.0f}, score[16], mix[3] = {0.0f, 0.0f, 0.0f};
+    float all = 0.0f, total = 0.0f, rival = 0.0f, top = 0.0f;
+    int best = 0;
+    for (int k = -FLOW_STEPS; k <= FLOW_STEPS; ++k) {
+        const float weight = expf(-0.11f * (float)(k * k));
+        const float px = x + path[FLOW_STEPS + k][0], py = y + path[FLOW_STEPS + k][1];
+        const int cx = (int)floorf(px + 0.5f), cy = (int)floorf(py + 0.5f);
+        const float *across = s->weights + (int)((px - (float)cx + 0.5f) * fine + 0.5f) * 2 * SIDE;
+        const float *down = s->weights + (int)((py - (float)cy + 0.5f) * fine + 0.5f) * 2 * SIDE;
+        all += weight;
+        for (int j = 0; j < SIDE; ++j) {
+            const float here = weight * down[j], around = weight * down[SIDE + j];
+            const uint8_t *row = s->source + held(cy + j - RADIUS, b->y, b->height) * s->width;
+            for (int i = 0; i < SIDE; ++i) {
+                const int c = cell->slot[row[held(cx + i - RADIUS, b->x, b->width)]];
+                local[c] += across[i] * here;
+                wide[c] += across[SIDE + i] * around;
+            }
+        }
+    }
+    for (int c = 0; c < colors; ++c) {
+        const int step = (int)(wide[c] / all * RARITY_STEPS + 0.5f);
+        local[c] *= rarity[step > RARITY_STEPS ? RARITY_STEPS : step];
+    }
+    for (int a = 0; a < colors; ++a) {
+        score[a] = 0.0f;
+        for (int c = 0; c < colors; ++c) score[a] += local[c] * cell->match[a][c];
+        if (local[a] > 0.0f && score[a] > top) { top = score[a]; best = a; }
+    }
+    for (int c = 0; c < colors; ++c) {
+        float share = local[c] * cell->match[best][c];
+        if (cell->match[best][c] < 0.9f && score[c] > rival) rival = score[c];
+        share *= share;
+        total += share;
+        for (int k = 0; k < 3; ++k) mix[k] += share * s->palette[cell->color[c]][k];
+    }
+    for (int k = 0; k < 3; ++k) sum[k] += mix[k] / total;
+    return 1.0f - rival / top;
+}
+
+/* Returns zero where a cell is flat or its box has too many colors. */
+static int draw_flow(const M11_ModernHudScaler *s, const M11_HudRect *box, int x, int y)
+{
+    /* FLOW_REACH and RADIUS, and the rounding. What lies further off than FLAT
+     * never outweighs the color at the middle. */
+    enum { SEEN = 9, FLAT = 4 };
+    const int scale = s->scale;
+    const size_t stride = (size_t)s->width * (size_t)scale * 4u;
+    uint8_t *out = s->rgba + (size_t)y * (size_t)scale * stride + (size_t)x * (size_t)scale * 4u;
+    const uint8_t middle = s->source[y * s->width + x];
+    uint8_t known[256] = {0};
+    int flat = 1;
+    FlowCell cell;
+    cell.scaler = s;
+    cell.box = box;
+    cell.colors = 0;
+    for (int j = y - SEEN; j <= y + SEEN; ++j) for (int i = x - SEEN; i <= x + SEEN; ++i) {
+        const uint8_t value = s->source[held(j, box->y, box->height) * s->width + held(i, box->x, box->width)];
+        if (value != middle && abs(i - x) <= FLAT && abs(j - y) <= FLAT) flat = 0;
+        if (known[value]) continue;
+        if (cell.colors == 16) return 0;
+        known[value] = 1;
+        cell.slot[value] = (uint8_t)cell.colors;
+        cell.color[cell.colors++] = value;
+    }
+    if (flat) return 0;
+    for (int a = 0; a < cell.colors; ++a) for (int b = 0; b < cell.colors; ++b)
+        cell.match[a][b] = similarity(s->palette[cell.color[a]], s->palette[cell.color[b]]);
+    for (int py = 0; py < scale; ++py) for (int px = 0; px < scale; ++px) {
+        uint8_t *p = out + (size_t)py * stride + (size_t)px * 4u;
+        float sum[3] = {0.0f, 0.0f, 0.0f}, samples = 1.0f;
+        const float sx = (float)x - 0.5f + ((float)px + 0.5f) / (float)scale;
+        const float sy = (float)y - 0.5f + ((float)py + 0.5f) / (float)scale;
+        FlowPath path;
+        walk_flow(&cell, sx, sy, path);
+        if (sample_flow(&cell, (const float (*)[2])path, sx, sy, sum) < 2.0f / (float)scale) {
+            sum[0] = sum[1] = sum[2] = 0.0f;
+            samples = 4.0f;
+            for (int k = 0; k < 4; ++k)
+                (void)sample_flow(&cell, (const float (*)[2])path, sx + ((k & 1) ? 0.25f : -0.25f) / (float)scale,
+                                  sy + ((k & 2) ? 0.25f : -0.25f) / (float)scale, sum);
+        }
+        for (int k = 0; k < 3; ++k) p[k] = (uint8_t)(sum[k] / samples + 0.5f);
+        p[3] = 255u;
+    }
+    return 1;
+}
+
+/* The direction of the lines in a box: twice the angle of the steepest
+ * change, as a vector that is shorter the less the pixels around agree. */
+static void find_flow(M11_ModernHudScaler *s, const uint8_t *page, const uint8_t palette[256][3],
+                      const M11_HudRect *b)
+{
+    enum { REACH = 4 };
+    float weight[2 * REACH + 1];
+    for (int i = -REACH; i <= REACH; ++i) weight[i + REACH] = expf(-(float)(i * i) / 6.5f);
+    for (int y = b->y; y < b->y + b->height; ++y) for (int x = b->x; x < b->x + b->width; ++x) {
+        float xx = 0.0f, xy = 0.0f, yy = 0.0f;
+        for (int j = -REACH; j <= REACH; ++j) for (int i = -REACH; i <= REACH; ++i) {
+            const int cx = x + i, cy = y + j;
+            const float w = weight[i + REACH] * weight[j + REACH];
+            if (cx < b->x || cy < b->y || cx >= b->x + b->width || cy >= b->y + b->height) continue;
+            const uint8_t *c[3][3];
+            for (int v = 0; v < 3; ++v) for (int u = 0; u < 3; ++u)
+                c[v][u] = palette[page[held(cy + v - 1, b->y, b->height) * s->width + held(cx + u - 1, b->x, b->width)]];
+            for (int k = 0; k < 3; ++k) {
+                const float dx = (float)(c[0][2][k] + 2 * c[1][2][k] + c[2][2][k] - c[0][0][k] - 2 * c[1][0][k] - c[2][0][k]);
+                const float dy = (float)(c[2][0][k] + 2 * c[2][1][k] + c[2][2][k] - c[0][0][k] - 2 * c[0][1][k] - c[0][2][k]);
+                xx += w * dx * dx;
+                xy += w * dx * dy;
+                yy += w * dy * dy;
+            }
+        }
+        float *flow = s->flow + (y * s->width + x) * 2;
+        /* A dot on its own is no part of a line and would fade along it. */
+        int alike = 0;
+        for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i)
+            alike += page[held(y + j, b->y, b->height) * s->width + held(x + i, b->x, b->width)] ==
+                page[y * s->width + x];
+        const float sum = alike > 1 ? xx + yy + 1.0f : 1e30f;
+        flow[0] = (xx - yy) / sum;
+        flow[1] = 2.0f * xy / sum;
+    }
+}
+
+/* Name the boxes whose lines are followed on the page about to be drawn. */
+static int set_flowing(M11_ModernHudScaler *s, const uint8_t *page, const uint8_t palette[256][3],
+                       const M11_PagePart *parts, int count)
+{
+    M11_HudRect boxes[M11_HUD_FLOWING] = {{0, 0, 0, 0}};
+    int found = 0, changed;
+    for (int i = 0; i < count && found < M11_HUD_FLOWING; ++i)
+        if (parts[i].inked == M11_PAGE_FLOW)
+            boxes[found++] = (M11_HudRect){parts[i].x, parts[i].y, parts[i].width, parts[i].height};
+    changed = memcmp(boxes, s->flowing, sizeof(boxes)) != 0 ||
+        (found && memcmp(palette, s->palette, sizeof(s->palette)) != 0);
+    for (int i = 0; i < found && !changed; ++i)
+        for (int y = boxes[i].y; y < boxes[i].y + boxes[i].height && !changed; ++y)
+            changed = memcmp(page + y * 320 + boxes[i].x, s->source + y * 320 + boxes[i].x, (size_t)boxes[i].width) != 0;
+    if (!changed) return 1;
+    if (found && !s->flow && !(s->flow = malloc(320u * 200u * 2u * sizeof(*s->flow)))) return 0;
+    for (int k = 0; k < 2; ++k) { /* What the boxes were, and what they are. */
+        for (int i = 0; i < M11_HUD_FLOWING; ++i)
+            for (int y = s->flowing[i].y; y < s->flowing[i].y + s->flowing[i].height; ++y)
+                memset(s->source + 320 * 200 + y * 320 + s->flowing[i].x, CELL_STALE, (size_t)s->flowing[i].width);
+        memcpy(s->flowing, boxes, sizeof(boxes));
+    }
+    for (int i = 0; i < found; ++i) find_flow(s, page, palette, &boxes[i]);
+    return 1;
+}
+
 static void draw_cell(const M11_ModernHudScaler *s, int x, int y)
 {
-    draw_ground(s, x, y);
+    int drawn = 0;
+    for (int i = 0; i < M11_HUD_FLOWING && !drawn; ++i)
+        drawn = inside(&s->flowing[i], x, y) && draw_flow(s, &s->flowing[i], x, y);
+    if (!drawn) draw_ground(s, x, y);
     draw_ink(s, x, y);
 }
 
@@ -290,6 +513,7 @@ void m11_modern_hud_scaler_destroy(M11_ModernHudScaler *scaler)
     free(scaler->source);
     free(scaler->rgba);
     free(scaler->weights);
+    free(scaler->flow);
     memset(scaler, 0, sizeof(*scaler));
 }
 
@@ -538,7 +762,7 @@ static void uncover(M11_ModernHudScaler *s, const M11_PagePart *parts, int count
     if (!s->source || s->width != 320 || s->height != 200) return;
     memset(keep, 0, sizeof(keep));
     for (int i = 0; i < count; ++i)
-        for (int y = 0; y < parts[i].height; ++y)
+        for (int y = 0; y < parts[i].height && parts[i].inked != M11_PAGE_FLOW; ++y)
             memset(keep + (parts[i].y + y) * 320 + parts[i].x, 1, (size_t)parts[i].width);
     for (size_t at = 0; at < sizeof(keep); ++at)
         if (ready[at] == CELL_COVERED && !keep[at]) ready[at] = CELL_STALE;
@@ -567,7 +791,7 @@ static int cover(M11_ModernHudScaler *s, const M11_PagePart *part,
 static void clear_rim(uint8_t *page, const M11_PagePart *part)
 {
     const int right = part->x + part->width - 1, bottom = part->y + part->height - 1;
-    if (part->over || part->inked == M11_PAGE_WORD || part->inked == M11_PAGE_LINE) return;
+    if (part->over || part->inked == M11_PAGE_FLOW || part->inked == M11_PAGE_WORD || part->inked == M11_PAGE_LINE) return;
     for (int y = part->y; y <= bottom; ++y) {
         uint8_t *row = page + y * 320;
         if (part->x > 0) row[part->x] = row[part->x - 1];
@@ -585,7 +809,7 @@ int m11_modern_hud_draw_page(M11_ModernHudScaler *scaler,
     uint8_t colors[256][3];
     M11_PagePart parts[M11_PAGE_PARTS];
     const M11_HudRect viewport = {viewportX, viewportY, 224, 136};
-    if (!indexed || !palette || scale < M11_HUD_SCALE_MIN) return 0;
+    if (!indexed || !palette || scale < M11_HUD_SCALE_MIN || scale > M11_HUD_SCALE_MAX) return 0;
     memcpy(page, indexed, sizeof(page));
     memcpy(colors, palette, sizeof(colors));
     fill_hatched(page, colors, viewportY == 31);
@@ -598,9 +822,12 @@ int m11_modern_hud_draw_page(M11_ModernHudScaler *scaler,
                                        parts[i].width, parts[i].height);
     (void)m11_modern_page_text(page, (const uint8_t (*)[3])colors, viewportX, viewportY,
                                skipViewport ? viewport.width : 0, viewport.height, viewportY == 31, ink, tint);
+    if (!scaler || !prepare(scaler, 320, 200, scale, &viewport) ||
+        !set_flowing(scaler, page, (const uint8_t (*)[3])colors, parts, count)) return 0;
     if (!draw_lettered(scaler, page, ink, tint, 320, 200, (const uint8_t (*)[3])colors,
             &viewport, skipViewport, scale, NULL, 0)) return 0;
     for (int i = 0, below = 0; i < count; ++i) {
+        if (parts[i].inked == M11_PAGE_FLOW) continue;
         const int drawn = cover(scaler, &parts[i], (const uint8_t (*)[3])colors, below);
         if (!parts[i].over) below = drawn;
     }

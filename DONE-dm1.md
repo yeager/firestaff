@@ -1,3 +1,11 @@
+## Even curves on the Resurrect and Reincarnate buttons
+
+The lamp and the wheel are still the original's pixels, drawn along their lines
+(`modern_display_scaling.md`, "Smooth HUD"). Looked at on PC 3.4, Atari ST 1.2 and
+Amiga 3.6; the panel has the same pixels on Amiga 2.0. Not seen: FM Towns and Apple
+IIGS. Opening the page at 3840x2400 took 0.12 s before and 0.28 s after, in
+software on four processor cores, once for each time it opens.
+
 ## The page of a champion in a mirror, DM1
 
 - `CHAMPION.C` F0281 leaves out C04 of the rename panel, prints typed text from the
@@ -15,7 +23,10 @@ On a busy Ryzen 9 9950X3D's own graphics the glide gave up after a few moves at
 it. Such a picture now waits until the party has arrived. In the real window at
 1280x800 with software drawing, eight moves showed no picture on the way before;
 after the change each move showed 9 to 11, except while shaders were compiled.
-Not yet measured again on the graphics chip.
+Measured again on that chip, with the processor 91 to 99 percent busy: 16, 12, 32
+and 28 of 32 moves glided at 1280x800, 1920x1080, 3840x1080 and 3840x2160, with 6 to
+10 pictures each, 16 to 22 ms apart. The others fell in the pause after two late
+glides. A closed door took 94, 150, 131 and 171 ms, other views 89, 135, 104 and 167.
 
 ## Save dialogs in DM1 Modern
 

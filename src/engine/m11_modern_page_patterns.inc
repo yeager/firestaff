@@ -43,6 +43,9 @@
 {0x2E3AF0C80EC3C256u, "page-sleep", -2, 2, 19, 11, -1, 0, 0, 0, 0, 0},
 {0x6318477E6AECFD9Au, "page-close", 4, 2, 9, 9, -1, 0, 0, 0, 0, 0},
 {0x9EE6D9392C4B41E6u, "page-music", 2, 3, 9, 9, 0, 0, 0, 0, 0, 0},
+/* The lamp and the wheel where a champion is reborn, alike on every computer */
+{0xC5E594CB7181072Au, "", -21, -6, 55, 49, 0, 0, 0, 0, 6, 0},
+{0xE2F605CFEE3F8309u, "", -17, -14, 55, 45, 0, 0, 0, 0, 6, 0},
 /* DM2 for PC; a pressed board comes before the other */
 {0x6CC5D733074F05E0u, "page-board-turn-left-pressed", -6, -3, 29, 23, 0, 0, 17, 3, 0, 254},
 {0x1F24A721DE292C2Eu, "page-board-turn-left", -6, -3, 29, 23, 0, 0, 0, 0, 0, 0},

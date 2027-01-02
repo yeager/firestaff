@@ -347,6 +347,14 @@ colors meet at sharp contours and close shades blend. Flat areas keep their
 exact palette color. No artwork is added or replaced. The dungeon viewport
 and the HUD do not affect each other.
 
+The lamp and the wheel on the Resurrect and Reincarnate buttons (C040) are
+larger drawings, whose curves climb in steps of two to four pixels. That is
+further than a 5×5 neighborhood sees. Their coverage is therefore summed along
+the line through each output pixel (`draw_flow`). The direction of the line
+comes from the changes in color around it, and a single dot has none, so that
+it stays. The two are recognized by their original pixels, which are the same
+on PC, Atari ST and Amiga (`M11_PAGE_FLOW`).
+
 BLITFILL.C F0136 draws a disabled control box as a checkerboard. Modern
 shows the same box filled in at 60% brightness.
 

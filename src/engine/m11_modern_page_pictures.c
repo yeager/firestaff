@@ -126,8 +126,10 @@ static int list_found(void *context, int x, int y, uint64_t pattern)
             if (part.x < other->x + other->width && other->x < part.x + part.width &&
                 part.y < other->y + other->height && other->y < part.y + part.height) return 0;
         }
-        part.rgba = m11_modern_page_picture(known->name, &part.pictureWidth, &part.pictureHeight);
-        if (!part.rgba) continue;
+        if (part.inked != M11_PAGE_FLOW) {
+            part.rgba = m11_modern_page_picture(known->name, &part.pictureWidth, &part.pictureHeight);
+            if (!part.rgba) continue;
+        }
         part.ground = list->page[ground_y * W + ground_x];
         part.ink = list->page[ink_y * W + ink_x];
         list->parts[list->count++] = part;

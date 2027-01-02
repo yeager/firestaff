@@ -9,7 +9,7 @@
  * and animation state stay those of the original frame. Original mode must
  * not call this. */
 
-enum { M11_HUD_SCALE_MIN = 2, M11_HUD_SCALE_MAX = 16 };
+enum { M11_HUD_SCALE_MIN = 2, M11_HUD_SCALE_MAX = 16, M11_HUD_FLOWING = 2 };
 
 typedef struct M11_HudRect { int x, y, width, height; } M11_HudRect;
 
@@ -20,6 +20,8 @@ typedef struct M11_ModernHudScaler {
     int partitioned;
     M11_HudRect partition;
     M11_HudRect strips[3]; /* All zero when unused. */
+    M11_HudRect flowing[M11_HUD_FLOWING]; /* Large pictures whose lines are followed. */
+    float *flow; /* The direction of the lines there, two numbers a source pixel. */
     uint8_t palette[256][3];
     uint8_t *source; /* Last page, then the state, ink and tint of each source pixel. */
     uint8_t *rgba;

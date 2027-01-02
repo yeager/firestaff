@@ -56,6 +56,7 @@ int main(void)
 
     for (size_t i = 0; i < sizeof(GAME) / sizeof(GAME[0]); ++i) {
         int width = 0, height = 0, solid = 0;
+        if (GAME[i].inked == M11_PAGE_FLOW) continue;
         const uint8_t *rgba = m11_modern_page_picture(GAME[i].name, &width, &height);
         for (int k = 0; rgba && k < width * height; ++k) solid += rgba[4 * k + 3] > 40;
         if (!rgba || solid < width * height / 20) {
@@ -191,6 +192,49 @@ int main(void)
         page[70 * 320 + 230] = 4;
         CHECK(!m11_modern_page_parts(page, page, 0, 40, 1, parts));
         m11_modern_page_note_squad(page, 320, NULL);
+    }
+
+    /* The lines of a large picture become even: a coarse ring lies closer to
+     * the circle it was drawn from than without. */
+    {
+        static uint8_t plain[320 * 200];
+        const M11_HudRect view = {0, 33, 224, 136};
+        M11_ModernHudScaler flat = {0};
+        double error[2] = {0, 0};
+        memset(page, 0, sizeof(page));
+        for (int row = 60; row < 76; ++row) for (int column = 100; column < 116; ++column)
+            page[row * 320 + column] = (row * row + 3 * column) % 7 < 3 ? 1 : 0;
+        /* A ring of 2x1 pixels, 21 wide, around 140,90. */
+        for (int row = 60; row < 120; ++row) for (int column = 110; column < 170; ++column) {
+            const int dx = (column & ~1) + 1 - 140, dy = 2 * row + 1 - 180;
+            if (4 * dx * dx + dy * dy < 4 * 21 * 21) page[row * 320 + column] = 5;
+        }
+        memcpy(plain, page, sizeof(plain));
+        CHECK(m11_modern_page_parts(page, page, 0, 33, 0, parts) == 1 && parts[0].inked == M11_PAGE_FLOW);
+        CHECK(draw(&s, 0, out));
+        CHECK(m11_modern_hud_scaler_draw(&flat, plain, 320, 200, (const uint8_t (*)[3])palette,
+            &view, 0, S, again, LINE));
+        for (int k = 0; k < 2; ++k) for (int row = 60 * S; row < 120 * S; ++row) for (int column = 118 * S; column < 168 * S; ++column) {
+            const double dx = (column + 0.5) / S - 140, dy = (row + 0.5) / S - 90;
+            const int in = dx * dx + dy * dy < 21 * 21, seen = (k ? again : out)[row * LINE + column * 4] > 100;
+            error[k] += in != seen;
+        }
+        if (error[0] > error[1] * 0.8) {
+            fprintf(stderr, "ring: %g pixels off, %g without\n", error[0], error[1]);
+            ++failures;
+        }
+        CHECK(same_outside(&parts[0]) && !same_outside(NULL));
+        /* Nothing is drawn again while it stands, and a change is followed. */
+        CHECK(draw(&s, 0, out) && s.rendered == 0);
+        palette[5][1] ^= 64;
+        page[90 * 320 + 140] = 0;
+        m11_modern_hud_scaler_destroy(&fresh);
+        CHECK(draw(&s, 0, out) && draw(&fresh, 0, again) && !memcmp(out, again, sizeof(out)));
+        memset(page + 60 * 320, 0, 16 * 320);
+        m11_modern_hud_scaler_destroy(&fresh);
+        CHECK(!m11_modern_page_parts(page, page, 0, 33, 0, parts));
+        CHECK(draw(&s, 0, out) && draw(&fresh, 0, again) && !memcmp(out, again, sizeof(out)));
+        m11_modern_hud_scaler_destroy(&flat);
     }
 
     /* An inked picture takes the page's color, and keeps its clear corners. */
