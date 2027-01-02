@@ -42,3 +42,15 @@ wait 2
 point 42 97
 wait 2
 looks 233 53 70 10 0x3a4b9a4d
+# The lines under the eye, six rows apart with a gap after the ranks.
+point 42 15
+wait 1
+press at 20 62
+looks 104 92 116 72 0x2c3f557c
+let go
+# A scroll in the hand: rolled up, an arrow, plain letters, no attack.
+hold scroll 4
+point 72 108
+wait 1
+looks 60 90 164 72 0x7c5cbd94
+looks 233 72 87 57 0x6365bdc7

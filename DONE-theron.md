@@ -18418,3 +18418,16 @@ boxes at the top and the spell panel were compared point by point.
 - A thing in the fourth place of the pack no longer leaves a stray line beside
   it. 120 things, one in each of the 30 places of each hero, now look the same
   in both programs.
+- A fallen hero's box showed scraps of the skull; it now has the whole one.
+- The American scrolls were written in Dungeon Master's ornate letters, two
+  columns too far right and one row too low. All 16 scrolls of the seven
+  dungeons and all seven chests now look as in the original.
+- A scroll in the hand got the eye instead of the arrow beside it. PANEL.C
+  F0347 passes FALSE there, so Dungeon Master gets the arrow as well. The
+  scroll shows rolled up on the open page, as in the original (ReDMCSB calls
+  that fault BUG2_00).
+- The ranks and abilities under the eye stand six rows apart, with a gap
+  between them (American edition).
+- An attack button is switched off when the thing in the hand has no action.
+- Object notes under the eye (18 things) and a sleeping party of four were the
+  same in both programs already.

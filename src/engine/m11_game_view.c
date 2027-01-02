@@ -95758,6 +95758,11 @@ static int m11_v1_inventory_slot_icon_index_for_thing(const M11_GameViewState* s
     if (championSlot == CHAMPION_SLOT_ACTION_HAND && iconIndex == 144) {
         return 145;
     }
+    /* Theron's Quest adds one to an open scroll there as well, so that it
+     * shows rolled up. ReDMCSB calls this BUG2_00 in the editions that have it. */
+    if (s_m11_theron_screen && championSlot == CHAMPION_SLOT_ACTION_HAND && iconIndex == 30) {
+        return 31;
+    }
     return iconIndex;
 }
 
@@ -96842,6 +96847,9 @@ static int m11_draw_v1_inventory_champion_stats_panel(
     DM1_V1_F0351StatsMaterialReceiptPc34 materialReceipt;
     int panelX = 0, panelY = 0, panelW = 0, panelH = 0;
     int skillY, skillFirst;
+    /* Theron's Quest sets the lines six rows apart, with a gap after the
+     * fourth and the ranks one column in.  Its Japanese page is redrawn. */
+    const int theron = s_m11_theron_screen && !m11_theron_jp(state);
     int i;
 
     if (!state || !framebuffer || !state->v1ChampionStatsPanelActive ||
@@ -96910,7 +96918,7 @@ static int m11_draw_v1_inventory_champion_stats_panel(
                                materialReceipt.panelTransparentColor);
 
     /* PANEL.C F0351:2020-2060 starts skill text at the C557 zone origin. */
-    skillY = panelY + 2;
+    skillY = panelY + (theron ? 5 : 2);
     skillFirst = !strcmp(fs_po_language_in_domain("dm1"), "fr") ||
         !strcmp(fs_po_language_in_domain("dm1"), "de");
     for (i = 0; i < CHAMPION_SKILL_COUNT; ++i) {
@@ -96928,13 +96936,13 @@ static int m11_draw_v1_inventory_champion_stats_panel(
                  m11_translate_for_state(state, skillFirst ? levelName : skillNames[i]));
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
-                                  M11_VIEWPORT_X + panelX + 28,
+                                  M11_VIEWPORT_X + panelX + 28 + theron,
                                   M11_VIEWPORT_Y + skillY,
                                   line,
                                   state->world.skillRecentlyUpgraded[
                                       m11_inventory_champion_index(state)][i]
                                       ? M11_COLOR_LIGHT_GREEN : M11_COLOR_SILVER);
-        skillY += DM1_PANEL_TEXT_LINE_HEIGHT;
+        skillY += DM1_PANEL_TEXT_LINE_HEIGHT - theron;
     }
 
     for (i = 0; i < CHAMPION_ATTR_COUNT; ++i) {
@@ -96947,6 +96955,7 @@ static int m11_draw_v1_inventory_champion_stats_panel(
                 i, (int)current, (int)maximum, &row)) {
             continue;
         }
+        if (theron) row.y = 31 + 6 * i;
 
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
@@ -107907,7 +107916,10 @@ static void m11_draw_v1_scroll_text_line(unsigned char* framebuffer,
         return;
     }
 
-    dm1_v1_text_scroll_encode_line(line, encoded, sizeof(encoded));
+    if (s_m11_theron_screen) /* Theron's Quest keeps its plain letters. */
+        snprintf((char*)encoded, sizeof(encoded), "%s", line);
+    else
+        dm1_v1_text_scroll_encode_line(line, encoded, sizeof(encoded));
     {
         int len = (int)strlen((const char*)encoded);
         /* TEXT.C F0645: the PC source starts at -G2084_C1_ and
@@ -108066,6 +108078,10 @@ static int m11_draw_v1_inventory_action_hand_scroll_panel(
         centerX = M11_VIEWPORT_X + 163;
         sourceMeasuredWidth = 1;
         layout.firstLineY = 86 - ((7 * layout.lineCount - 2) / 2) + 6 - 4;
+        if (s_m11_theron_screen) { /* Measured on sixteen of its scrolls. */
+            centerX -= 2;
+            --layout.firstLineY;
+        }
     } else if (state->assetLoader.atariStDm1 ||
                (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian)) {
         /* PANEL.C F0341's 92-based Y is a baseline. Atari and Amiga
@@ -109577,12 +109593,16 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                 state, framebuffer, framebufferWidth, framebufferHeight)) {
             return;
         }
-        /* PANEL.C F0342:1472 finishes with F0339 for a scroll as well. */
+        /* PANEL.C F0342:1472 finishes with F0339 for a scroll as well. Only a
+         * scroll held under the eye has the eye: F0347:1686 passes FALSE for
+         * the one in the action hand, which gets the arrow. */
         if (m11_draw_v1_inventory_action_hand_scroll_panel(
                 state, framebuffer, framebufferWidth, framebufferHeight)) {
             (void)m11_draw_v1_inventory_panel_arrow_or_eye(
                 state, framebuffer, framebufferWidth, framebufferHeight,
-                state->v1ScrollPanelActive);
+                state->v1ScrollPanelActive &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) ==
+                    state->v1ScrollPanelThing);
         }
         (void)m11_draw_v1_mouth_visual_frame(
             state, framebuffer, framebufferWidth, framebufferHeight);

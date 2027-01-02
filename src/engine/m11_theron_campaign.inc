@@ -1161,6 +1161,14 @@ static void m11_theron_status_box(const M11_GameViewState* state, unsigned char*
         /* A portrait instead of a name and hands. */
         m11_theron_move(to, from, x, 0, 42, 29, toX + 1, 0);
     }
+    if (!hero->hp.current) {
+        /* A fallen hero keeps the name; the skull stands five columns on. */
+        m11_fill_rect(to, 320, 200, toX + 38, 0, 5, 7, 1u);
+        m11_fill_rect(to, 320, 200, toX, 7, 44, 22, 12u);
+        m11_theron_move(to, from, x + 39, 0, 26, 29, toX + 44, 0);
+        m11_theron_name_colours(to, toX, 0, 43, 7);
+        return;
+    }
     for (i = 0; i < 3; ++i) {
         m11_draw_rect(to, 320, 200, toX + 43, 7 + 7 * i, 7, 6, 1u);
         /* No bar at all where Dungeon Master keeps one line. */
@@ -1307,10 +1315,14 @@ static void m11_theron_actions(const M11_GameViewState* state, const M11_TheronC
     }
     for (i = 0; i < 4; ++i) {
         const int x = 233 + 22 * i;
-        const unsigned char colour = from[86 * 320 + x];
+        unsigned char colour = from[86 * 320 + x];
+        int k = 0;
         if (!colour) continue;
+        /* A thing without any action leaves the button switched off. */
+        while (k < 256 && from[(96 + k / 16) * 320 + x + 2 + k % 16] == colour) ++k;
+        if (k == 256) colour = (unsigned char)((colour & 15u) | THERON_DM1_DIM_LEVEL << 4);
         m11_fill_rect(to, 320, 200, x, 72 + jp, 20, 56, colour);
-        m11_theron_move(to, from, x + 2, 96, 16, 16, x + 3, 94);
+        if (k < 256) m11_theron_move(to, from, x + 2, 96, 16, 16, x + 3, 94);
     }
 }
 
@@ -1588,7 +1600,7 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
         m11_theron_name_colours(sheet, 0, 40, 150, 12);
         /* The name one line down, the statistics two. */
         for (y = 49; y > 42; --y) memcpy(&sheet[y * 320], &sheet[(y - 1) * 320], 150);
-        for (y = 174; y > 151; --y) memcpy(&sheet[y * 320], &sheet[(y - 2) * 320], 103);
+        for (y = 174; y > 151; --y) memcpy(&sheet[y * 320], &sheet[(y - 2) * 320], 96);
         /* The grid of the pack has its fourth line one column to the left. */
         for (y = 56; y < 89; ++y) {
             unsigned char* at = &sheet[y * 320 + 132];
