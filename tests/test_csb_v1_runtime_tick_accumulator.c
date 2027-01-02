@@ -9472,7 +9472,9 @@ static void test_c33_attack_entry_interleaves_aspect_and_timing(void)
           "C33 attack-entry queues each creature's earlier F0208 boundary");
 }
 
-static void test_c33_fleeing_group_preserves_aspect_deadline(void)
+/* creature_index 2 names a third creature that has died: F0209 still works
+ * its C35 off and puts the next event in line. */
+static void test_c33_fleeing_group_preserves_aspect_deadline(int creature_index)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -9534,7 +9536,7 @@ static void test_c33_fleeing_group_preserves_aspect_deadline(void)
               &active, &group, &info, -1, 0, profile.game_time,
               &rng, &aspect), "F0179 source whole-group oracle succeeds");
     memset(&ev, 0, sizeof(ev));
-    ev.type = DM1_EVENT_UPDATE_ASPECT_CREATURE_0;
+    ev.type = (uint8_t)(DM1_EVENT_UPDATE_ASPECT_CREATURE_0 + creature_index);
     ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
     ev.priority = 234u;
     ev.c_effect = 5u;
@@ -9548,7 +9550,8 @@ static void test_c33_fleeing_group_preserves_aspect_deadline(void)
     CHECK(profile.csbwin_random_seed == rng.seed,
           "C33 fleeing group draws F0228 and the whole-group F0179");
     {
-        int idx = find_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0);
+        int idx = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0 + creature_index);
         CHECK(idx >= 0 &&
                   DM1_MAP_TIME_TIME(profile.timeline_queue.events[idx].map_time) ==
                       aspect.next_update_time &&
@@ -35395,7 +35398,8 @@ int main(int argc, char **argv)
     test_c32_approach_preserves_source_deadlines();
     test_c33_wander_detects_distant_party();
     test_c37_approach_attack_source_rng();
-    test_c33_fleeing_group_preserves_aspect_deadline();
+    test_c33_fleeing_group_preserves_aspect_deadline(0);
+    test_c33_fleeing_group_preserves_aspect_deadline(2);
     test_c33_attack_entry_interleaves_aspect_and_timing();
     test_c37_attack_entry_interleaves_aspect_and_timing();
     test_c37_attack_entry_turns_active_group_per_creature();

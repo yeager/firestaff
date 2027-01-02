@@ -8295,7 +8295,8 @@ static void csb_v1_runtime_apply_creature_aspect_timeline_record(
                 (flags & 0x000Fu) != 6u &&
                 (flags & 0x000Fu) != 7u)
                 return;
-            if (creature_index > (int)((flags >> 5) & 0x03u)) return;
+            /* C33..C36 of a creature that has died since is not dropped:
+             * only F0209's C38..C41 compare the ordinal with the count. */
 
             active_group = csb_v1_runtime_active_group_state_for_thing(
                 profile, (uint16_t)thing);
@@ -8471,7 +8472,10 @@ static void csb_v1_runtime_apply_creature_aspect_timeline_record(
                         active_group,
                         (uint16_t)thing,
                         thing_record,
-                        (int)((flags >> 5) & 0x03u) + 1,
+                        /* F0179 works on that aspect, whatever the count. */
+                        creature_index > (int)((flags >> 5) & 0x03u)
+                            ? creature_index + 1
+                            : (int)((flags >> 5) & 0x03u) + 1,
                         creature_index,
                         &creature_info,
                         (active_group->aspect[creature_index] & 0x80u) != 0);

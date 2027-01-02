@@ -1,3 +1,15 @@
+## The next step of a creature that dies in its group
+
+- A blast that killed some creatures of a group also took the next aspect
+  event (C33 to C36) of a creature whose number no longer fits the group out
+  of the timeline. The original does not compare that number with the count:
+  F0209 works the event off, draws its random numbers and puts the next one
+  in line. Only the behaviour events C38 to C41 end there. Found by playing
+  section 3 of the scripted walk in the original Atari ST program and in
+  Firestaff side by side: three fireballs in a group of four, and everything
+  after them went differently. All 288 ticks of that stretch are now alike.
+  Source: GROUP.C F0209. Test: `test_csb_v1_runtime_tick_accumulator`.
+
 ## Distant walls in CSB Modern
 
 Corridors and halls ended in a black box behind the third row. The walls, floor,
