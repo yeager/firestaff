@@ -30,6 +30,8 @@ typedef struct M11_PagePart {
     const uint8_t *object;
     int objectTone; /* Percent of the object's brightness, without its colors. 0 keeps both. */
     int greyed;     /* The whole part is dimmed. */
+    int over;       /* Percent of the picture shown over what is drawn, without a ground. */
+    int mirrored;   /* Left and right exchanged. */
     float line[4];  /* From x,y to x,y, where whole numbers are pixel centers. */
 } M11_PagePart;
 
@@ -48,6 +50,16 @@ void m11_modern_page_note_shape(const uint8_t *page, int width, int height,
  * page. The number is that of the object on it, or -1. */
 void m11_modern_page_note_board(const uint8_t *page, int stride, int x, int y,
     int object, int tone, int pressed, int greyed);
+
+/* Remember the party's board of Dungeon Master II, 43x43 pixels from x,y, that
+ * was just drawn on a page. */
+typedef struct M11_PageSquad {
+    int x, y, ground; /* 0 clouds, 1 sand, 2 earth, 3 cobbles, 4 cobbles in water, 5 grass. */
+    struct { int shown, x, y, direction, faint; uint8_t cloth; } champions[4];
+    /* The bubble that casts spells and the hand that leads, 24x19 pixels. */
+    struct { int shown, x, y, low, mirrored, chosen, leader, dimBubble, dimCard; } corners[4];
+} M11_PageSquad;
+void m11_modern_page_note_squad(const uint8_t *page, int stride, const M11_PageSquad *squad);
 
 /* List the known parts on a 320x200 page, and the noted shapes that `drawn`
  * still shows, also with every second pixel black. `drawn` is the page as the

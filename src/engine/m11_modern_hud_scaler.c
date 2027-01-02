@@ -544,20 +544,22 @@ static void uncover(M11_ModernHudScaler *s, const M11_PagePart *parts, int count
         if (ready[at] == CELL_COVERED && !keep[at]) ready[at] = CELL_STALE;
 }
 
-/* A picture is drawn again only when one of its cells was. */
-static void cover(M11_ModernHudScaler *s, const M11_PagePart *part,
-                  const uint8_t palette[256][3])
+/* A picture is drawn again only when one of its cells was, or when it lies
+ * over a picture that was. Returns whether it was drawn. */
+static int cover(M11_ModernHudScaler *s, const M11_PagePart *part,
+                 const uint8_t palette[256][3], int below)
 {
     uint8_t *ready = s->source + 320 * 200 + part->y * 320 + part->x;
     int whole = 1;
     for (int y = 0; y < part->height; ++y)
         for (int x = 0; x < part->width; ++x) whole &= ready[y * 320 + x] == CELL_COVERED;
-    if (whole) return;
+    if (whole && !(part->over && below)) return 0;
     if (part->inked == M11_PAGE_WORD)
         for (int y = 0; y < part->height; ++y)
             for (int x = 0; x < part->width; ++x) draw_cell(s, part->x + x, part->y + y);
     m11_modern_page_draw(part, palette, s->scale, s->rgba);
     for (int y = 0; y < part->height; ++y) memset(ready + y * 320, CELL_COVERED, (size_t)part->width);
+    return 1;
 }
 
 int m11_modern_hud_draw_page(M11_ModernHudScaler *scaler,
@@ -582,7 +584,10 @@ int m11_modern_hud_draw_page(M11_ModernHudScaler *scaler,
                                skipViewport ? viewport.width : 0, viewport.height, viewportY == 31, ink, tint);
     if (!draw_lettered(scaler, page, ink, tint, 320, 200, (const uint8_t (*)[3])colors,
             &viewport, skipViewport, scale, NULL, 0)) return 0;
-    for (int i = 0; i < count; ++i) cover(scaler, &parts[i], (const uint8_t (*)[3])colors);
+    for (int i = 0, below = 0; i < count; ++i) {
+        const int drawn = cover(scaler, &parts[i], (const uint8_t (*)[3])colors, below);
+        if (!parts[i].over) below = drawn;
+    }
     if (rgba) copy_page(scaler, skipViewport ? &viewport : NULL, rgba,
                         (size_t)320 * (size_t)scale * 4u);
     return 1;

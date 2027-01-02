@@ -913,8 +913,13 @@ paints them from formulas; no model and no original pixel is used.
 
 - `page-champion` is a marching champion seen from above, who faces the same
   way as the party. Cloth and shield are pure grey and take the champion's
-  color. The three other directions, and Dungeon Master II's figures, are
-  enlarged as before.
+  color. The three other directions are enlarged as before.
+- Dungeon Master II's party board is not recognised but noted by the renderer
+  as it draws (`DM2_V1_SquadBoard`): `page-squad-ground-N` for the six kinds of
+  ground, `page-squad-champion-N` for the four directions in the champion's own
+  color, and `page-squad-bubble-*` and `page-squad-card-*` for the corners. The
+  noted pixels must still be on the page, so a sleeping party, or the light of
+  a spell around a champion, keeps the enlarged original.
 - The slanting blue lines between the places are drawn as straight lines
   (`list_line`), when the page shows a champion.
 

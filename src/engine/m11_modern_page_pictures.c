@@ -220,6 +220,80 @@ static void list_board(Listing *list, const uint8_t *drawn, int i)
     if (part.rgba && list->count < M11_PAGE_PARTS) list->parts[list->count++] = part;
 }
 
+enum { SQUAD = 43, CORNER_W = 24, CORNER_H = 19 };
+static struct { M11_PageSquad squad; int noted; uint8_t page[W * H]; } party;
+
+static int on_page(int x, int y, int width, int height)
+{
+    return x >= 0 && y >= 0 && x + width <= W && y + height <= H;
+}
+
+void m11_modern_page_note_squad(const uint8_t *page, int stride, const M11_PageSquad *squad)
+{
+    party.noted = 0;
+    if (!page || !squad || stride != W || squad->ground < 0 || squad->ground > 5 ||
+        !on_page(squad->x, squad->y, SQUAD, SQUAD)) return;
+    for (int i = 0; i < 4; ++i)
+        if ((squad->champions[i].shown && (squad->champions[i].direction & ~3)) ||
+            (squad->corners[i].shown &&
+             !on_page(squad->corners[i].x, squad->corners[i].y, CORNER_W, CORNER_H))) return;
+    party.squad = *squad;
+    party.noted = 1;
+    memcpy(party.page, page, sizeof(party.page));
+}
+
+static int still_shown(const uint8_t *drawn, int x, int y, int width, int height)
+{
+    for (int row = y; row < y + height; ++row)
+        if (memcmp(party.page + row * W + x, drawn + row * W + x, (size_t)width)) return 0;
+    return 1;
+}
+
+static void list_picture(Listing *list, M11_PagePart part, const char *name)
+{
+    part.rgba = m11_modern_page_picture(name, &part.pictureWidth, &part.pictureHeight);
+    if (part.rgba && list->count < M11_PAGE_PARTS && on_page(part.x, part.y, part.width, part.height))
+        list->parts[list->count++] = part;
+}
+
+static void list_squad(Listing *list, const uint8_t *drawn)
+{
+    static const char *const grounds[6] = {
+        "page-squad-ground-0", "page-squad-ground-1", "page-squad-ground-2",
+        "page-squad-ground-3", "page-squad-ground-4", "page-squad-ground-5"};
+    static const char *const champions[4] = {
+        "page-squad-champion-0", "page-squad-champion-1",
+        "page-squad-champion-2", "page-squad-champion-3"};
+    static const char *const bubbles[2][2] = {
+        {"page-squad-bubble-ready-high", "page-squad-bubble-ready-low"},
+        {"page-squad-bubble-chosen-high", "page-squad-bubble-chosen-low"}};
+    static const char *const cards[2][2] = {
+        {"page-squad-card-plain-high", "page-squad-card-plain-low"},
+        {"page-squad-card-hand-high", "page-squad-card-hand-low"}};
+    const M11_PageSquad *squad = &party.squad;
+    if (!party.noted) return;
+    for (int i = 0; i < 4; ++i) {
+        const int x = squad->corners[i].x, y = squad->corners[i].y;
+        const int low = squad->corners[i].low != 0, mirrored = squad->corners[i].mirrored != 0;
+        if (!squad->corners[i].shown || !still_shown(drawn, x, y, CORNER_W, CORNER_H)) continue;
+        list_picture(list, (M11_PagePart){.x = x, .y = y, .width = CORNER_W, .height = CORNER_H,
+            .ground = drawn[(y + low * (CORNER_H - 1)) * W + x + mirrored * (CORNER_W - 1)],
+            .mirrored = mirrored, .greyed = squad->corners[i].dimCard},
+            cards[squad->corners[i].leader != 0][low]);
+        list_picture(list, (M11_PagePart){.x = x + mirrored * (CORNER_W - 18), .y = y + (low ? 0 : 6),
+            .width = 18, .height = 13, .over = 100, .mirrored = mirrored,
+            .greyed = squad->corners[i].dimBubble}, bubbles[squad->corners[i].chosen != 0][low]);
+    }
+    if (!still_shown(drawn, squad->x, squad->y, SQUAD, SQUAD)) return;
+    list_picture(list, (M11_PagePart){.x = squad->x, .y = squad->y, .width = SQUAD, .height = SQUAD,
+        .ground = drawn[squad->y * W + squad->x + SQUAD / 2]}, grounds[squad->ground]);
+    for (int i = 0; i < 4; ++i)
+        if (squad->champions[i].shown)
+            list_picture(list, (M11_PagePart){.x = squad->champions[i].x - 1, .y = squad->champions[i].y - 1,
+                .width = 19, .height = 19, .ink = squad->champions[i].cloth, .inked = M11_PAGE_CLOTH,
+                .over = squad->champions[i].faint ? 45 : 100}, champions[squad->champions[i].direction]);
+}
+
 /* The slanting lines between the places on a champion's page: steps of one or
  * two pixels across a single color, read as one straight line. */
 static void list_line(Listing *list, int x, int y)
@@ -303,6 +377,7 @@ int m11_modern_page_parts(const uint8_t *page, const uint8_t *drawn, int viewpor
     scan(page, sieve, list_found, &list);
     for (int i = 0; i < shape_count; ++i) list_shape(&list, drawn, i);
     for (int i = 0; i < board_count; ++i) list_board(&list, drawn, i);
+    list_squad(&list, drawn);
     /* They belong to a champion's page, which shows an eye or an empty place. */
     for (int i = 0; i < list.count; ++i) {
         if (parts[i].width != 16 || parts[i].inked) continue;
@@ -354,7 +429,8 @@ void m11_modern_page_draw(const M11_PagePart *part, const uint8_t palette[256][3
         for (int x = 0; x < width; ++x, to += 4) {
             int sum[3] = {0}, alpha = 0;
             for (int k = 0; k < n * n; ++k) {
-                const int sx = (2 * (n * x + k % n) + 1) * part->pictureWidth / (2 * n * width);
+                const int along = (2 * (n * x + k % n) + 1) * part->pictureWidth / (2 * n * width);
+                const int sx = part->mirrored ? part->pictureWidth - 1 - along : along;
                 const int sy = (2 * (n * y + k / n) + 1) * part->pictureHeight / (2 * n * height);
                 const uint8_t *from = part->rgba + 4 * (sy * part->pictureWidth + sx);
                 int seen[3] = {from[0], from[1], from[2]};
@@ -371,9 +447,13 @@ void m11_modern_page_draw(const M11_PagePart *part, const uint8_t palette[256][3
                 }
                 alpha += from[3];
             }
+            if (part->over) { /* Some of it, over what is there. */
+                for (int c = 0; c < 3; ++c) sum[c] = sum[c] * part->over / 100;
+                alpha = alpha * part->over / 100;
+            }
             for (int c = 0; c < 3; ++c)
                 to[c] = (uint8_t)((sum[c] + (n * n * 255 - alpha) *
-                    (part->inked == M11_PAGE_WORD ? to[c] : ground[c])) / (n * n * 255));
+                    (part->inked == M11_PAGE_WORD || part->over ? to[c] : ground[c])) / (n * n * 255));
             to[3] = 255;
         }
     }

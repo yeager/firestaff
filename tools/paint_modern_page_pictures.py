@@ -1224,14 +1224,14 @@ def paint_words(o):
         c.save(np.repeat(grey[..., None], 3, 2), np.maximum(letter, 0.8 * shadow), 'word-' + name, o)
 
 
-def paint_figure(o):
+def paint_figure(o, name='champion', w=20, h=14, put=lambda x, y: (x - 1, y)):
     """A champion seen from above, sword and shield ready. Cloth and shield are
-    pure grey, which the display turns into the champion's own color."""
+    pure grey, which the display turns into the champion's own color. `put`
+    takes a place of the picture to its place on the figure that faces up."""
     from PIL import ImageFilter
-    w, h = 20, 14  # One pixel more on the left than the original.
     q = Q // 2
     yy, xx = (np.mgrid[0:h * q, 0:w * q] + 0.5) / q
-    xx = xx - 1
+    xx, yy = put(xx, yy)
 
     def soft(a, s):
         im = Image.fromarray(np.uint8(np.clip(a, 0, 1) * 255)).filter(ImageFilter.GaussianBlur(s * q))
@@ -1295,8 +1295,189 @@ def paint_figure(o):
         rgb = np.where((mask > 0.5)[..., None], piece, rgb)
         alpha = np.maximum(alpha, mask)
     out = np.dstack([rgb, alpha])
-    Image.fromarray(np.uint8(np.clip(out, 0, 1) * 255 + 0.5), 'RGBA').save(o / 'page-champion.png', optimize=True)
+    Image.fromarray(np.uint8(np.clip(out, 0, 1) * 255 + 0.5), 'RGBA').save(o / f'page-{name}.png', optimize=True)
 
+
+
+def paint_squad(o):
+    """Dungeon Master II's party board: six grounds, the figures that face the
+    four ways, and the bubble and the hand in the corners."""
+    for i, put in enumerate((
+        lambda x, y: (x - 0.3, y - 1.7), lambda x, y: (y + 0.7, 12.0 - x),
+        lambda x, y: (17.6 - x, 13.4 - y), lambda x, y: (16.2 - y, x - 3.2),
+    )):
+        paint_figure(o, f'squad-champion-{i}', 19, 19, put)
+    for i, paint in enumerate((cloud_ground, sand_ground, earth_ground, cobble_ground,
+                               lambda c: cobble_ground(c, True), grass_ground)):
+        c = Canvas(43, 43)
+        rgb = paint(c)
+        x, y = np.abs(c.X - 21.5), np.abs(c.Y - 21.5)
+        cross = np.exp(-(np.minimum(x, y) / 0.35) ** 2) * (i != 0)
+        rgb = rgb * (1 - 0.30 * cross)[..., None]
+        # A dent in the middle of each side, and worn edges.
+        dent = np.minimum(np.hypot(x, 23.0 - y), np.hypot(23.0 - x, y)) - 2.6
+        edge = np.minimum(21.5 - np.maximum(x, y) + 0.25 * crumble(c, 0.5, 90 + i), dent)
+        if i == 0:
+            edge = np.minimum(edge, 8.0 - np.hypot(np.maximum(x - 13.5, 0), np.maximum(y - 13.5, 0))
+                              + 0.5 * np.sin(c.X * 1.3) * np.sin(c.Y * 1.3))
+        rgb = rgb * (0.35 + 0.65 * sm(0.0, 1.3, edge))[..., None]
+        c.save(rgb, sm(0.0, 0.3, edge), f'squad-ground-{i}', o, 8)
+    paint_corners(o)
+
+
+def crumble(c, size, seed):
+    """Smooth noise over a canvas, one grain `size` source pixels wide."""
+    a = np.random.default_rng(seed).standard_normal(c.X.shape).astype(np.float32)
+    a = gf(a, size * Q, mode='wrap')
+    return a / a.std()
+
+
+def sand_ground(c):
+    ripple = np.sin(c.Y * 1.5 + c.X * 0.35 + 1.1 * crumble(c, 3.0, 11)) * 0.12
+    h = ripple + 0.10 * crumble(c, 1.2, 12) + 0.018 * crumble(c, 0.10, 13) + 0.03 * crumble(c, 0.3, 14)
+    tone = lin(0.68, 0.47, 0.20) * (1 + 0.07 * crumble(c, 1.6, 15) + 0.05 * crumble(c, 0.1, 16))[..., None]
+    return c.lit(h, tone, 0.05, 12, 0.45)
+
+
+def stones(c, count, seed, least, most):
+    """Scattered pebbles: height and a number for each."""
+    r = np.random.default_rng(seed)
+    h, n = np.zeros_like(c.X), np.zeros_like(c.X)
+    for _ in range(count):
+        x, y, size, turn, long = (*r.uniform(1, 42, 2), r.uniform(least, most), r.uniform(0, 3.1), r.uniform(0.6, 1))
+        dx, dy = c.X - x, c.Y - y
+        u = (dx * math.cos(turn) + dy * math.sin(turn)) / size
+        v = (dy * math.cos(turn) - dx * math.sin(turn)) / size / long
+        d = 1 - u * u - v * v
+        on = d > 0
+        h[on] = np.maximum(h[on], size * 0.8 * np.sqrt(d[on]))
+        n[on] = r.uniform(0.7, 1.2)
+    return h, n
+
+
+def earth_ground(c):
+    h = 0.20 * crumble(c, 1.4, 21) + 0.09 * crumble(c, 0.45, 22) + 0.03 * crumble(c, 0.14, 23)
+    tone = lin(0.44, 0.25, 0.10) * (1 + 0.14 * crumble(c, 1.8, 24) + 0.10 * crumble(c, 0.3, 25))[..., None]
+    up, n = stones(c, 150, 26, 0.22, 0.75)
+    grey = lin(0.46, 0.43, 0.39) * (n * (1 + 0.07 * crumble(c, 0.2, 27)))[..., None]
+    tone = np.where((up > 0)[..., None], grey, tone)
+    return c.lit(h + up, tone, 0.07, 14, 0.38)
+
+
+def cobble_ground(c, wet=False):
+    """Rounded stones, each around its own point of a jittered grid."""
+    r = np.random.default_rng(31)
+    points = [(i * 4.9 + (j % 2) * 2.4 + r.uniform(-1, 1), j * 4.4 + r.uniform(-0.9, 0.9))
+              for j in range(-1, 11) for i in range(-1, 10)]
+    bent = c.X + 0.22 * crumble(c, 0.9, 32), c.Y + 0.22 * crumble(c, 0.9, 33)
+    d = np.stack([np.hypot(bent[0] - x, bent[1] - y) for x, y in points])
+    order = np.argpartition(d, 1, 0)[:2]
+    near, next_ = np.take_along_axis(d, order, 0)
+    gap = next_ - near
+    shade = r.uniform(0.75, 1.15, len(points))[order[0]]
+    h = 1.5 * np.sqrt(np.clip(gap - (0.75 if wet else 0.35), 0, 3) / 3) + 0.06 * crumble(c, 0.5, 34)
+    h = h + 0.022 * crumble(c, 0.12, 35)
+    tone = lin(0.50, 0.50, 0.50) * (shade * (1 + 0.07 * crumble(c, 0.25, 36)))[..., None]
+    joint = 1 - sm(0.3, 0.8, gap) if not wet else 1 - sm(0.65, 1.1, gap)
+    if wet:
+        wave = 0.12 * np.sin(c.X * 2.1 + 1.4 * crumble(c, 0.9, 37)) * np.sin(c.Y * 1.8 + c.X)
+        water = c.lit(wave, lin(0.06, 0.20, 0.50) * (1 + 0.15 * crumble(c, 1.0, 38))[..., None], 0.9, 60, 0.6)
+        return mix(c.lit(h, tone, 0.18, 24, 0.38), water, joint)
+    return c.lit(h, mix(tone, lin(0.20, 0.19, 0.17), joint), 0.14, 20, 0.38)
+
+
+def grass_ground(c):
+    ground = earth_ground(c)
+    r = np.random.default_rng(41)
+    thick = crumble(c, 2.4, 42)
+    im = Image.fromarray(np.uint8(np.clip(ground, 0, 1) ** (1 / 2.2) * 255))
+    d = ImageDraw.Draw(im)
+    for _ in range(7500):
+        x, y = r.uniform(0, 43, 2)
+        t = thick[min(int(y * Q), thick.shape[0] - 1), min(int(x * Q), thick.shape[1] - 1)]
+        if t < r.uniform(-1.3, 0.5):
+            continue
+        turn, long = r.uniform(0, 6.3), r.uniform(0.5, 1.6)
+        bx, by = x + long * math.cos(turn), y + long * math.sin(turn)
+        v = r.uniform(0.55, 1.15)
+        color = tuple(int(255 * v * k) for k in (r.uniform(0.20, 0.38), 0.50, 0.12))
+        side = (-math.sin(turn) * 0.13, math.cos(turn) * 0.13)
+        d.polygon([((x + side[0] + 0.2) * Q, (y + side[1] + 0.25) * Q), ((x - side[0] + 0.2) * Q, (y - side[1] + 0.25) * Q),
+                   ((bx + 0.2) * Q, (by + 0.25) * Q)], fill=(18, 22, 6))
+        d.polygon([((x + side[0]) * Q, (y + side[1]) * Q), ((x - side[0]) * Q, (y - side[1]) * Q), (bx * Q, by * Q)],
+                  fill=color)
+    return (np.asarray(im) / 255.0) ** 2.2
+
+
+def cloud_ground(c):
+    """The world of clouds: puffs in blue and white."""
+    r = np.random.default_rng(51)
+    h = np.zeros_like(c.X)
+    for _ in range(70):
+        x, y, size = *r.uniform(2, 41, 2), r.uniform(3, 7)
+        d = 1 - ((c.X - x) ** 2 + (c.Y - y) ** 2) / size ** 2 + 0.06 * crumble(c, 0.8, int(r.integers(1 << 30)))
+        h = np.maximum(h, np.sqrt(np.clip(d, 0, None)) * size * 0.42 + r.uniform(0, 1.2) * (d > 0))
+    h = gf(h, 0.35 * Q)
+    high = np.clip((h - h.min()) / (h.max() - h.min()), 0, 1)
+    tone = mix(np.broadcast_to(lin(0.08, 0.16, 0.62), c.X.shape + (3,)), lin(0.62, 0.72, 0.92), sm(0.45, 1.0, high))
+    return c.lit(h, tone, 0.08, 10, 0.55)
+
+
+def paint_corners(o):
+    """The bubble that casts spells and the hand that leads, above and below.
+    The display mirrors them for the other two corners."""
+    for low in (0, 1):
+        for name in ('ready', 'chosen'):
+            c = Canvas(18, 13)
+            shape = curve([(0.4, 5.6), (1.6, 1.6), (5.4, 0.4), (9.0, 1.7), (10.9, 5.0), (12.3, 8.1), (14.8, 10.0),
+                                (17.6, 10.9), (13.6, 11.5), (9.4, 10.7), (5.4, 11.7), (1.5, 10.0)])
+            if low:
+                shape = [(x, 13 - y) for x, y in shape]
+            d = c.sd([shape])
+            q = np.clip(d / 2.2, 0, 1)
+            h = 2.0 * np.sqrt(np.clip(1 - (1 - q) ** 2, 0, 1))
+            rgb = c.lit(h, np.broadcast_to(lin(0.90, 0.89, 0.85), c.X.shape + (3,)), 0.25, 30, 0.5)
+            y = 13 - c.Y if low else c.Y
+            if name == 'ready':
+                up = (c.Y - 3.0) / 4.6
+                mark = np.minimum(0.95 - 0.30 * np.clip(up, 0, 1) - np.abs(c.X - 6.0), 0.5 - np.abs(up - 0.5) - 0.0)
+                mark = np.maximum(mark, 0.85 - np.hypot(c.X - 6.0, c.Y - 9.1))
+            else:
+                dx, dy = c.X - 6.0, y - 6.3
+                mark = np.full(c.X.shape, -9.0)
+                for k in range(8):
+                    a = k * math.pi / 4
+                    along, off = dx * math.cos(a) + dy * math.sin(a), np.abs(dy * math.cos(a) - dx * math.sin(a))
+                    size = 3.5 if k % 2 == 0 else 2.9
+                    mark = np.maximum(mark, np.where((along > 0) & (along < size), 0.62 * (1 - along / size) + 0.08 - off, -9))
+            rgb = mix(rgb, lin(0.03, 0.03, 0.05), sm(-0.05, 0.05, mark))
+            c.save(rgb, sm(0.0, 0.14, d), f'squad-bubble-{name}-' + ('low' if low else 'high'), o)
+        for name in ('hand', 'plain'):
+            c = Canvas(24, 19)
+            d = c.sd([[(5, 19), (24, 19), (24, 0)] if low else [(5, 0), (24, 0), (24, 19)]])
+            h = 0.5 * sm(0, 0.9, d) + 0.02 * crumble(c, 0.12, 61) + 0.03 * crumble(c, 0.7, 62)
+            rgb = c.lit(h, lin(0.60, 0.59, 0.57) * (1 + 0.05 * crumble(c, 0.9, 63))[..., None], 0.3, 26, 0.42)
+            if name == 'hand':
+                # A pointing hand: the finger, its root, the palm, the thumb and three bent fingers.
+                tubes = (((9.0, 2.1), (11.5, 3.6), 0.72, 0.95), ((11.5, 3.6), (14.2, 6.2), 1.6, 2.3),
+                         ((14.2, 6.2), (16.0, 9.6), 2.1, 1.35), ((11.2, 6.3), (13.0, 6.6), 0.75, 1.0),
+                         ((12.6, 8.0), (14.5, 7.8), 0.8, 1.0), ((13.6, 9.5), (15.3, 9.0), 0.75, 0.95),
+                         ((14.9, 10.9), (16.2, 10.0), 0.7, 0.9))
+                up = np.full(c.X.shape, -1.0)
+                near = np.full(c.X.shape, -9.0)
+                x, y = c.X - 5, 19 - c.Y if low else c.Y
+                for (x0, y0), (x1, y1), r0, r1 in tubes:
+                    dx, dy = x1 - x0, y1 - y0
+                    t = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+                    r, e = r0 + (r1 - r0) * t, np.hypot(x - x0 - t * dx, y - y0 - t * dy)
+                    near = np.maximum(near, r - e)
+                    up = np.maximum(up, np.sqrt(np.clip(r * r - e * e, 0, None)) + (0.9 if r0 < 0.9 else 0.4))
+                shade = np.roll(sm(-0.9, 0.3, near), (Q // 2, Q // 3), (0, 1))
+                rgb = rgb * (1 - 0.6 * shade)[..., None]
+                flesh = c.lit(gf(up, 0.05 * Q) + 0.015 * crumble(c, 0.15, 64), lin(0.84, 0.58, 0.44)
+                              * (1 + 0.05 * crumble(c, 0.6, 65))[..., None], 0.18, 18, 0.45)
+                rgb = mix(rgb, flesh, sm(-0.04, 0.06, near))
+            c.save(rgb, sm(0.0, 0.1, d), f'squad-card-{name}-' + ('low' if low else 'high'), o)
 
 if __name__ == '__main__':
     target = Path(sys.argv[1])
@@ -1306,3 +1487,4 @@ if __name__ == '__main__':
     paint_dm2(target)
     paint_words(target)
     paint_figure(target)
+    paint_squad(target)

@@ -133,6 +133,40 @@ int main(void)
     page[100 * 320 + 258] = 7;
     CHECK(!m11_modern_page_parts(page, page, 0, 33, 1, parts));
 
+    /* Dungeon Master II's party board: its ground, a champion and a corner. */
+    {
+        M11_PageSquad squad = {.x = 253, .y = 62, .ground = 2};
+        const size_t shoulder = (size_t)((66 + 9) * S + S / 2) * LINE + (256 * S + S / 2) * 4;
+        squad.champions[0].shown = squad.corners[0].shown = 1;
+        squad.champions[0].x = 254;
+        squad.champions[0].y = 65;
+        squad.champions[0].cloth = 5;
+        squad.corners[0].x = 229;
+        squad.corners[0].y = 62;
+        memset(page, 0, sizeof(page));
+        page[70 * 320 + 260] = 3;
+        m11_modern_page_note_squad(page, 320, &squad);
+        CHECK(m11_modern_page_parts(page, page, 0, 40, 1, parts) == 4);
+        CHECK(parts[0].x == 229 && parts[2].width == 43 && parts[3].over == 100 && parts[3].ink == 5);
+        m11_modern_hud_scaler_destroy(&fresh);
+        CHECK(draw(&fresh, 1, out));
+        CHECK(out[shoulder] > out[shoulder + 1] * 3 / 2); /* In the color of the clothes. */
+        /* Drawn again over what was there, it looks the same. */
+        page[70 * 320 + 260] = 6;
+        m11_modern_page_note_squad(page, 320, &squad);
+        CHECK(draw(&fresh, 1, again) && !memcmp(out, again, sizeof(out)));
+        squad.champions[0].faint = 1;
+        m11_modern_page_note_squad(page, 320, &squad);
+        m11_modern_hud_scaler_destroy(&fresh);
+        CHECK(draw(&fresh, 1, again));
+        CHECK(memcmp(again + shoulder, out + shoulder, 3) && !memcmp(again, out, 62 * S * LINE));
+        page[70 * 320 + 260] = 4; /* Something else was drawn on the board. */
+        CHECK(m11_modern_page_parts(page, page, 0, 40, 1, parts) == 2);
+        page[70 * 320 + 230] = 4;
+        CHECK(!m11_modern_page_parts(page, page, 0, 40, 1, parts));
+        m11_modern_page_note_squad(page, 320, NULL);
+    }
+
     /* An inked picture takes the page's color, and keeps its clear corners. */
     {
         static const uint8_t grey[2][2][4] = {{{64, 64, 64, 255}, {0, 0, 0, 0}},

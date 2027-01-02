@@ -111288,6 +111288,30 @@ static void m11_dm2_note_hand_board(const uint8_t *page, int stride, const DM2_V
                                board->category == 1 ? 0 : 60, board->pressed, board->grey);
 }
 
+/* And the party's board. */
+static void m11_dm2_note_squad_board(const uint8_t *page, int stride, const DM2_V1_SquadBoard *board)
+{
+    M11_PageSquad squad = {.x = board->x, .y = board->y, .ground = board->ground};
+    for (int i = 0; i < 4; ++i) {
+        squad.champions[i].shown = board->champions[i].shown;
+        squad.champions[i].x = board->champions[i].x;
+        squad.champions[i].y = board->champions[i].y;
+        squad.champions[i].direction = board->champions[i].direction;
+        squad.champions[i].faint = board->champions[i].faint;
+        squad.champions[i].cloth = board->champions[i].cloth;
+        squad.corners[i].shown = board->corners[i].shown;
+        squad.corners[i].x = board->corners[i].x;
+        squad.corners[i].y = board->corners[i].y;
+        squad.corners[i].low = board->corners[i].low;
+        squad.corners[i].mirrored = board->corners[i].mirrored;
+        squad.corners[i].chosen = board->corners[i].chosen;
+        squad.corners[i].leader = board->corners[i].leader;
+        squad.corners[i].dimBubble = board->corners[i].dim_bubble;
+        squad.corners[i].dimCard = board->corners[i].dim_card;
+    }
+    m11_modern_page_note_squad(page, stride, &squad);
+}
+
 /* SKWINSPX skguidrw.cpp:4692-4699 draws the mouth at 0x221
  * before the eye at 0x222. Both are opaque CHARSHEET images. */
 static void m11_draw_dm2_static_picture(
@@ -115054,6 +115078,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         int startup_menu_drawn = 0;
         dm2_v1_viewport_hand_board_drawn =
             state->presentationMode == M12_PRESENTATION_V22_MODERN ? m11_dm2_note_hand_board : NULL;
+        dm2_v1_viewport_squad_board_drawn =
+            state->presentationMode == M12_PRESENTATION_V22_MODERN ? m11_dm2_note_squad_board : NULL;
         memset(&startup_host_receipt, 0, sizeof(startup_host_receipt));
         memset(&startup_ownership_receipt, 0, sizeof(startup_ownership_receipt));
         memset(&startup_visual_receipt, 0, sizeof(startup_visual_receipt));

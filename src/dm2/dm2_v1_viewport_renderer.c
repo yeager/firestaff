@@ -14748,6 +14748,10 @@ static int dm2_v1_render_fmtowns_squad_plan(
 /* SKProject SKWIN/SkWinCore.cpp:7816-7845 DRAW_SQUAD_POS_INTERFACE draws
  * GRAPHICSSET/<MapGraphicsStyle>/0xF5 to RECT_47 before it paints the
  * dynamic party icons into RECT_53..RECT_56. */
+void (*dm2_v1_viewport_squad_board_drawn)(const uint8_t *page, int stride,
+                                          const DM2_V1_SquadBoard *board);
+static DM2_V1_SquadBoard dm2_v1_squad_board; /* Filled in while it is drawn. */
+
 static int dm2_v1_render_squad_backdrop(
     DM2_V1_ViewportState *s, uint8_t *target, int stride)
 {
@@ -14828,6 +14832,9 @@ static int dm2_v1_render_squad_backdrop(
         s->last_hud_core_gdat_hash, 0x08f5, width, height);
     s->last_hud_core_pixel_count += (uint32_t)(width * height);
     ++s->asset_hud_core_drawn_count;
+    dm2_v1_squad_board.x = destination.rect.x;
+    dm2_v1_squad_board.y = destination.rect.y;
+    dm2_v1_squad_board.ground = scene->graphicsset;
     if (dos || s->hud_party.dos_squad_route_valid) {
         memcpy(s->active_asset_palette16, prior_palette16,
                sizeof(prior_palette16));
@@ -15212,6 +15219,7 @@ static int dm2_v1_render_dos_squad_spell_leader_icons(
     memcpy(prior_palette, s->active_asset_palette16, sizeof(prior_palette));
     prior_hash = s->active_asset_palette_hash;
     prior_ready = s->active_asset_palette_ready;
+    memset(&dm2_v1_squad_board, 0, sizeof(dm2_v1_squad_board));
     for (int slot = 0; slot < s->hud_party.champion_count; ++slot) {
         const DM2_V1_HudChampionState *hero = &s->hud_party.champions[slot];
         DM2_V1_BootExpandedRectReceipt well;
@@ -15246,6 +15254,15 @@ static int dm2_v1_render_dos_squad_spell_leader_icons(
         if (!dm2_v1_render_dos_squad_icon(s, target, stride,
                 leader_field, (uint16_t)(0x53u + relative), mirror,
                 &icon_rect)) return 0;
+        dm2_v1_squad_board.corners[relative].shown = 1;
+        dm2_v1_squad_board.corners[relative].x = well_rect.x;
+        dm2_v1_squad_board.corners[relative].y = well_rect.y;
+        dm2_v1_squad_board.corners[relative].low = relative > 1;
+        dm2_v1_squad_board.corners[relative].mirrored = mirror;
+        dm2_v1_squad_board.corners[relative].chosen = s->hud_party.dos_spell_selected_hero_index == slot;
+        dm2_v1_squad_board.corners[relative].leader = s->hud_party.leader_index == slot;
+        dm2_v1_squad_board.corners[relative].dim_bubble = s->hud_party.dos_sleeping || hero->dos_spell_cooldown;
+        dm2_v1_squad_board.corners[relative].dim_card = s->hud_party.dos_sleeping != 0;
         if (s->hud_party.dos_sleeping)
             dm2_v1_apply_source_gray_overlay(s, &icon_rect);
     }
@@ -15265,6 +15282,7 @@ static int dm2_v1_render_dos_squad_figures(
     uint8_t prior_palette[16];
     uint32_t prior_hash;
     int prior_ready;
+    int covered = 0; /* By the light of a spell around a champion. */
     uint8_t seen = 0u;
     if (!s || !target || stride < DM2_VP_WIDTH || !s->asset_loader ||
         !s->asset_profile ||
@@ -15347,15 +15365,26 @@ static int dm2_v1_render_dos_squad_figures(
                         &s->gdat_interface_palette_consumed_count);
             }
         }
+        dm2_v1_squad_board.champions[relative].shown = 1;
+        dm2_v1_squad_board.champions[relative].x = rect.x;
+        dm2_v1_squad_board.champions[relative].y = rect.y;
+        dm2_v1_squad_board.champions[relative].direction = direction;
+        dm2_v1_squad_board.champions[relative].faint = frame > 3;
+        /* The shoulder of the figure that faces like the party. */
+        dm2_v1_squad_board.champions[relative].cloth = dm2_v1_material_palette_color(
+            s, pixels[11 * 136 + 4], NULL);
         dm2_v1_asset_free_pixels(pixels);
         /* SKWINDOS/dm2bya.cpp:2494-2505 overlays the aura after
          * each visible figure, before the next figure is painted. */
         if (!dm2_v1_render_formation_aura(s, target, stride, hero, relative))
             return 0;
+        covered |= hero->towns_ench_power != 0;
         seen |= (uint8_t)(1u << relative);
         ++s->asset_hud_core_drawn_count;
         s->last_hud_core_pixel_count += 17u * 17u;
     }
+    if (dm2_v1_viewport_squad_board_drawn && !covered)
+        dm2_v1_viewport_squad_board_drawn(target, stride, &dm2_v1_squad_board);
     memcpy(s->active_asset_palette16, prior_palette, sizeof(prior_palette));
     s->active_asset_palette_hash = prior_hash;
     s->active_asset_palette_ready = prior_ready;

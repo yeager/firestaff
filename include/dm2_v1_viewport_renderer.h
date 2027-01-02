@@ -303,6 +303,22 @@ typedef struct DM2_V1_HandBoard {
 extern void (*dm2_v1_viewport_hand_board_drawn)(const uint8_t *page, int stride,
                                                 const DM2_V1_HandBoard *board);
 
+/* Called after the party's board was drawn on the page, for Modern: its ground,
+ * the champions on it and the bubble and the hand card in each corner. Not
+ * called when something else covers a champion. NULL by default. */
+typedef struct DM2_V1_SquadBoard {
+    int x, y, ground;
+    struct {
+        int shown, x, y, direction, faint;
+        uint8_t cloth; /* The page color of the clothes. */
+    } champions[4];
+    struct {
+        int shown, x, y, low, mirrored, chosen, leader, dim_bubble, dim_card;
+    } corners[4];
+} DM2_V1_SquadBoard;
+extern void (*dm2_v1_viewport_squad_board_drawn)(const uint8_t *page, int stride,
+                                                 const DM2_V1_SquadBoard *board);
+
 int dm2_v1_viewport_item_graphic_index(int item_category,
                                        int item_type,
                                        int frame_index);
