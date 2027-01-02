@@ -199,6 +199,27 @@ static int state(void)
     return 0;
 }
 
+static int pace(void)
+{
+    M11_Dm1GlidePace p = {0};
+    /* Even pictures take nothing from the way. */
+    for (int i = 0; i < 9; ++i) CHECK(!M11_Dm1GlidePace_Picture(&p, 16));
+    CHECK(!M11_Dm1GlidePace_End(&p));
+    /* One late picture in each of many glides: the way waits, and goes on. */
+    for (int glide = 0; glide < 30; ++glide) {
+        CHECK(M11_Dm1GlidePace_Picture(&p, 100) == 67);
+        for (int i = 0; i < 4; ++i) CHECK(!M11_Dm1GlidePace_Picture(&p, 20));
+        CHECK(!M11_Dm1GlidePace_End(&p));
+    }
+    /* It waits 120 ms at most, and two slow glides in a row are enough. */
+    CHECK(M11_Dm1GlidePace_Picture(&p, 100) == 67 && M11_Dm1GlidePace_Picture(&p, 500) == 53);
+    CHECK(!M11_Dm1GlidePace_Picture(&p, 500) && !M11_Dm1GlidePace_End(&p));
+    CHECK(!M11_Dm1GlidePace_End(&p)); /* A jump in between says nothing. */
+    CHECK(M11_Dm1GlidePace_Picture(&p, 90) && M11_Dm1GlidePace_End(&p));
+    CHECK(M11_Dm1GlidePace_Picture(&p, 90) && !M11_Dm1GlidePace_End(&p));
+    return 0;
+}
+
 int main(void)
 {
     /* Ahead, back, to each side, and a turn to each side. */
@@ -218,7 +239,7 @@ int main(void)
             }
         }
     make_map();
-    if (creature() || whole_at_the_edge() || state()) return 1;
+    if (creature() || whole_at_the_edge() || state() || pace()) return 1;
     M11_Dm1ModernGlide_FreeMesh(&mesh);
     free(things.part);
     puts("dm1 modern glide: ok");

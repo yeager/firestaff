@@ -28,6 +28,11 @@ and 28 of 32 moves glided at 1280x800, 1920x1080, 3840x1080 and 3840x2160, with 
 10 pictures each, 16 to 22 ms apart. The others fell in the pause after two late
 glides. A closed door took 94, 150, 131 and 171 ms, other views 89, 135, 104 and 167.
 
+A single late picture no longer counts as a slow computer. Most pictures of two
+glides in a row must be late, and the way waits up to 120 ms for late ones. That
+part is tested, and in the real window with software drawing and all four cores
+busy, 26 turns in a row glided. Not yet measured on the chip.
+
 ## Save dialogs in DM1 Modern
 
 The original's dialogs (F0427) were enlarged as flat gray and orange with blots at

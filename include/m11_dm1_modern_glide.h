@@ -70,6 +70,17 @@ typedef struct M11_Dm1GlideWay {
 int M11_Dm1ModernGlide_Build(const M11_Dm1GlideWay *way, M11_Dm1GlideMesh *mesh);
 void M11_Dm1ModernGlide_FreeMesh(M11_Dm1GlideMesh *mesh);
 
+/* How well the computer keeps up. The pictures on the way cost little here, so
+ * a late one is mostly the work of another program, or of the graphics card
+ * with the new view. The way then waits a little for it. Only when most
+ * pictures are late, in two glides in a row, can the computer not keep up. */
+typedef struct M11_Dm1GlidePace { int pictures, late, waited, poor; } M11_Dm1GlidePace;
+/* So much time went since the last picture. Returns how much of it, in
+ * milliseconds, is not taken from the way. */
+int M11_Dm1GlidePace_Picture(M11_Dm1GlidePace *pace, int milliseconds);
+/* The glide is over. Returns 1 when still views are better for a while. */
+int M11_Dm1GlidePace_End(M11_Dm1GlidePace *pace);
+
 /* Host time in milliseconds. 0 gives still views, as in scripts and tests. */
 void M11_Dm1ModernGlide_SetClock(uint64_t milliseconds);
 /* Call Begin before the frame of a game view is drawn and End just before it

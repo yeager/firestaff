@@ -544,9 +544,12 @@ finished pictures of both squares and lays them on the map.
 - A turn needs more than the view, so the side picture of `Side views` is
   drawn in full for each square, also on displays without room for it.
 - Nothing glides without a host clock (scripts, tests), with HDR output, from
-  or into a false wall, or for a while after frames slower than 70 ms. Another
-  page, such as the inventory, ends the glide. The still views before and
-  after it are the same pixels as without the glide.
+  or into a false wall, or for the next 20 moves after two glides in a row in
+  which most pictures came more than 70 ms after the one before. A picture on
+  the way costs little here, so a single late one is mostly another program's
+  doing. The glide then waits for it, up to 120 ms in all
+  (`M11_Dm1GlidePace`). Another page, such as the inventory, ends the glide. The
+  still views before and after it are the same pixels as without the glide.
 - Game ticks come five to six times a second, and each asks for a new full
   picture, which can take longer than half the glide. The main loop lets such a
   picture wait until the party has arrived (`M11_Dm1ModernGlide_KeepsFrame`), at

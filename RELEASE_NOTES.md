@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, steps and turns go on gliding when other programs keep the computer busy. Single late pictures used to turn the glide off for twenty moves.
 - In DM1 Modern, the lamp and the wheel on the Resurrect and Reincarnate buttons have even curves instead of steps.
 - In DM1, the page for a reborn champion's new name shows the letters on the line for the name. They landed on the letters to choose from, a blue-green block hid part of the health and stamina, and EMPTY stood in place of the old name.
 - In DM1 Modern on PC, the portrait and bars of the first champion show at the top while you choose between Resurrect and Reincarnate. With a later champion, the page shows that champion and not the leader.

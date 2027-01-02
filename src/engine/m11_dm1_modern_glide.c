@@ -622,7 +622,29 @@ void M11_Dm1ModernGlide_FreeMesh(M11_Dm1GlideMesh *mesh)
     memset(mesh, 0, sizeof(*mesh));
 }
 
+int M11_Dm1GlidePace_Picture(M11_Dm1GlidePace *pace, int milliseconds)
+{
+    enum { USUAL = 33, MOST = 120 }; /* for one glide together */
+    int wait = milliseconds - USUAL;
+    ++pace->pictures;
+    if (milliseconds <= CSB_V22_GLIDE_SLOW_MS) return 0;
+    ++pace->late;
+    if (wait > MOST - pace->waited) wait = MOST - pace->waited;
+    pace->waited += wait;
+    return wait;
+}
+
+int M11_Dm1GlidePace_End(M11_Dm1GlidePace *pace)
+{
+    if (pace->pictures) pace->poor = 2 * pace->late > pace->pictures ? pace->poor + 1 : 0;
+    pace->pictures = pace->late = pace->waited = 0;
+    if (pace->poor < 2) return 0;
+    pace->poor = 0;
+    return 1;
+}
+
 static struct {
+    M11_Dm1GlidePace pace;
     uint64_t clock, set;     /* The host time, and SDL's when it was given. */
     CSB_V22_Glide state;
     int landing;             /* The party is shown where the glide ends. */
@@ -701,6 +723,7 @@ void M11_Dm1ModernGlide_Begin(const M11_GameViewState *view)
     const int moved = s_glide.state.known && !csb_v22_glide_same_pose(&s_glide.state.last, &now);
     const CSB_V22_GlidePose from = s_glide.state.last;
     if (!enabled || !s_glide.clock) { M11_Dm1ModernGlide_Stop(); return; }
+    if (moved && M11_Dm1GlidePace_End(&s_glide.pace)) s_glide.state.pause = CSB_V22_GLIDE_PAUSE;
     (void)csb_v22_glide_frame(&s_glide.state, &now, now_ms(), 1);
     if (!moved) return;
     s_glide.fresh = s_glide.state.start != 0;
@@ -786,6 +809,11 @@ int M11_Dm1ModernGlide_Again(void)
          * graphics card. That time must not be cut from the way. */
         const uint64_t now = now_ms();
         if (now > g->drawn + FIRST_MS) g->start += now - g->drawn - FIRST_MS;
+    } else if (g->start && g->frames > 1) {
+        const uint64_t gap = now_ms() - g->drawn;
+        g->start += (uint64_t)M11_Dm1GlidePace_Picture(&s_glide.pace, gap > 10000 ? 10000 : (int)gap);
+        /* CSB's own rule is for pictures that cost a whole view each. */
+        g->late = g->slow = 0;
     }
     if (s_glide.landing) {
         /* The whole frame comes now, however long it takes. */
