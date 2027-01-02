@@ -1,3 +1,13 @@
+## Slow views of closed doors in DM1 Modern
+
+Measured on a Ryzen 9 9950X3D's own graphics: a closed door ahead, with no item or
+monster in view, took 411 to 461 ms a picture at 3840x2160, against 82 to 138 ms
+elsewhere. `dm1_modern_scene_overlay_panel_preview` shaded the door on one
+processor core, and the shader's own door then covered all of it. It is skipped
+when the shader painted every pixel of the door. Six views with doors are the same
+to the pixel. The time after the change was only measured in software drawing
+(306 to 223 ms at 1920x1200).
+
 ## Paintings behind closed doors in DM1 Modern
 
 Modern knew the art on a wall (F0107) by its colors on the finished page. Where a

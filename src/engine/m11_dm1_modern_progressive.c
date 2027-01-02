@@ -7298,8 +7298,14 @@ static int progressive_compose(const M11_GameViewState *view,
      * function on both backends. Only final F0111 writer pixels are copied.
      * GPU presentation stays available for the surrounding scene. */
     int doorPresented=0;
+    /* The shader already drew every pixel of a door with its fixtures. This
+     * slow overlay would only be covered by it again. */
+    int doorPainted=gpuPresented && fixtures &&
+        M11_GameView_CopyDm1ModernProgressiveDoorOwners(view,doorWriters,sizeof(doorWriters));
+    for(int i=0;doorPainted && i<SOURCE_W*SOURCE_H;i++)
+        if(doorWriters[i] && !framePaint[i*4+3])doorPainted=0;
     Dm1ModernPanelSlice doorSlices[2];
-    int doorSliceCount=progressive_prepare_door(view,dungeon,map,tiles,&scene,indexed,
+    int doorSliceCount=doorPainted?0:progressive_prepare_door(view,dungeon,map,tiles,&scene,indexed,
                                  doorWriters,doorSlices);
     if(doorSliceCount &&
        progressive_cpu_frame(&frame,&storage,&storageCapacity,pixels)){
@@ -7580,7 +7586,7 @@ static int progressive_compose(const M11_GameViewState *view,
         if(creatureBound[i])*drawMask|=UINT64_C(1)<<i;
     if(itemMask)for(unsigned i=0;i<64;i++)
         if(itemBound[i])*itemMask|=UINT64_C(1)<<i;
-    if(panelBound)*panelBound=doorPresented;
+    if(panelBound)*panelBound=doorPresented || doorPainted;
     if(cursorModel)progressive_cursor(cursorModel,rgba,scale,
         cursorLeft,cursorTop,cursorWidth,cursorHeight,glints);
     if(hdrOutput){

@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- DM1 Modern draws views of a closed door as fast as other views. At 3840x2160 they took about four times as long.
 - In DM1 Modern, the painting of the knight no longer shines through the closed doors behind the party at the start.
 - In DM1 Modern, the stone dungeon stays visible behind the F10 panel, and dimmed behind the question about returning to the start menu and the play timer's pause. The view used to fall back to the original's coarse picture.
 - In DM1 Modern, pausing with Escape shows GAME FROZEN again. The dungeon was drawn over it.
