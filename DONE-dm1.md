@@ -1,3 +1,11 @@
+## Whole shadows on the walls of DM1 Modern
+
+The carved stone is drawn a little away from the mesh it is painted on, and the
+shadows were still looked up on the mesh. They broke off where the mesh ends and
+lay in front of the feet. Compared before and after in six views with creatures,
+six with things on the floor and four at 32:9, on PC 3.4. Not seen on other
+editions, which share the code.
+
 ## Dark pits in DM1 Modern
 
 The wall of an open pit was as bright as the floor, so at two squares it read as

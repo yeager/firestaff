@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, the shadow of a creature on the wall behind it keeps the creature's shape. It broke off at a straight line, and shadows on the floor lay a little away from the feet.
 - In DM1 Modern, open pits are dark holes. From two squares away their back wall looked like a raised block of stone.
 - In DM1 Modern, round shields lie flat on the floor. They hovered above a shadow of their own.
 - In DM1 Modern, steps and turns go on gliding when other programs keep the computer busy. Single late pictures used to turn the glide off for twenty moves.

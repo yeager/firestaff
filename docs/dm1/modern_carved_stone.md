@@ -29,7 +29,9 @@ cell. The D1C, D2C and D3C frames in ReDMCSB `DUNVIEW.C` G0163 are 160,
 with a focal length of 290 source pixels. The stone uses this camera, so
 every wall keeps four courses and its corners meet the source outlines.
 The shader follows each column through the map to find its wall.
-Creatures, items and mesh shadows keep the existing camera.
+Creatures and items keep the existing camera. Their shadows are looked up
+where the bodies meet the stone, 0.4 squares beyond the mesh, and the kept
+picture stores that place in the alpha of its shadowed half.
 
 The [side views](DM1_MODERN_ULTRAWIDE.md) at 21:9 and 32:9 use the stone
 camera for everything they show. Walls, door frames, door leaves,

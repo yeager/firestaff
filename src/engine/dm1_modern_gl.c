@@ -1478,6 +1478,7 @@ static const char fragment_shader[]=
  " linear+=skinned?skinRelief.a*(skinColor.rgb*1.6+vEmission):vEmission;linear+=transmitted; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor*room,fog);\n"
 #include "dm1_modern_atmosphere_gl.inc"
  " if(!torchOnly)shaded+=sunlightScatter(clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35))*lightColor*room;\n"
+ " float shadowAway=1.0;\n"
  "#ifdef CARVED_STONE\n"
  " if(carved||framed){\n"
  /* The party carries one warm light. The active palette bank already holds
@@ -1493,7 +1494,11 @@ static const char fragment_shader[]=
  "  float facing=max(dot(n,toLamp),0.0),seen=1.0;\n"
  /* The source page can show a nearer wall than the mesh of the grid has
   * here. A creature behind that wall or a painted door casts no shadow on it. */
- "  if(meshShadows!=0&&pointIntensity>0.0&&((place.kind!=0&&!framed)||place.far-stoneBack>vDepth-0.8)){vec3 d=vWorldPosition-pointPosition;float far=length(d);\n"
+ "  if(meshShadows!=0&&pointIntensity>0.0&&(!framed||place.far-stoneBack>vDepth-0.8)){\n"
+ /* Stone lies where the bodies meet it, as in wall_depth_vertex_shader. On
+  * the mesh, which is wider, a shadow would break off at every corner. */
+ "   if(!framed&&stoneMapsReady!=2)shadowAway=max(place.far-0.9125,0.1)/max(vDepth,0.05);\n"
+ "   vec3 seat=vec3(cameraXZ.x,0.0,cameraXZ.y),d=seat+(vWorldPosition-seat)*shadowAway-pointPosition;float far=length(d);\n"
  "   if(far>0.001&&far<16.0)seen=mix(0.25,1.0,meshVisibility(d/far,far));}\n"
  "  if(facing>0.0&&stoneFade>0.0)seen*=mix(1.0,(place.kind==2?0.55:0.12)+(place.kind==2?0.45:0.88)*stoneShadow(stoneUv,stoneTop,\n"
  "   vec3(dot(toLamp,place.t),dot(toLamp,place.b),dot(toLamp,place.n)),stoneLayer,stoneLevel(place.gx,place.gy)),stoneFade*smoothstep(0.05,0.30,dot(toLamp,place.n)));\n"
@@ -1595,6 +1600,8 @@ static const char fragment_shader[]=
  /* The floor reflection pass first removes environment light that the
   * carved stone never receives. Full roughness keeps it out. */
  " if(carved)hdrColor.a=1.0;\n"
+ /* The kept picture in shadow also keeps where to look the shadow up. */
+ " if(meshShadows==2)hdrColor.a=shadowAway;\n"
  " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
  " if(sourceWallTemporal!=0&&sourceMaterial==12.0&&ornamentSample.a>0.5)\n"
  "  detailMeta=floor(dot(ornamentSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
@@ -3586,6 +3593,13 @@ static void add_caster(const GlState *s,const Dm1ModernScene *scene,
   * the shader carves the shelf. Its shadow would fall below the alcove. */
  if(primitive->sourceItemShelf&&stone_maps_active(s,scene))return;
  reach=caster_reach(list,firstVertex,primitive,camera);
+ if(primitive->sourceItemMesh&&stone_maps_active(s,scene)&&!stone_side_view(s,scene)){
+  /* Things stand 0.4 nearer than the stone and the bodies, see
+   * wall_depth_vertex_shader. */
+  const float depth=(primitive->x-camera->x)*cosf(camera->yawRadians)+
+                    (primitive->z-camera->z)*sinf(camera->yawRadians);
+  reach=depth>0.05f?1.0f+0.4f/depth:1.0f;
+ }
  for(int i=firstVertex;i<list->vertexCount;i++){
   const GlVertex *v=&list->data[i];
   const float p[3]={camera->x+(v->x-camera->x)*reach,v->y*reach,

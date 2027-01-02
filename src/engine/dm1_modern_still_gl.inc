@@ -36,8 +36,9 @@ static const char still_fragment_shader[]=
  " vec2 at=(2.0*gl_FragCoord.xy/viewportSize-1.0-jitterClip)*f*tanHalf;\n"
  " vec2 ground=cameraXZ+cameraForward*f+vec2(-cameraForward.y,cameraForward.x)*at.x;\n"
  " vec3 vPreviousPosition=vec3(ground.x,at.y/aspect,ground.y);\n"
- " if(meshShadows!=0){vec3 d=vPreviousPosition-pointPosition;float far=length(d);\n"
- "  if(far>0.0001&&far<64.0)hdrColor.rgb=mix(texelFetch(stillShadowed,p,0).rgb,hdrColor.rgb,\n"
+ " if(meshShadows!=0){vec4 dark=texelFetch(stillShadowed,p,0);vec3 seat=vec3(cameraXZ.x,0.0,cameraXZ.y);\n"
+ "  vec3 d=seat+(vPreviousPosition-seat)*dark.a-pointPosition;float far=length(d);\n"
+ "  if(far>0.0001&&far<64.0)hdrColor.rgb=mix(dark.rgb,hdrColor.rgb,\n"
  "   meshVisibility(d/far,far));}\n"
  DM1_MODERN_MOTION_VELOCITY
  "}\n";
