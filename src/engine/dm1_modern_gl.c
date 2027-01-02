@@ -722,7 +722,7 @@ static const char fragment_shader[]=
   * the carved floor, and its shaft follows the view ray. */
  " bool fixture=false;float fixtureSlope=0.0;\n"
  "#ifdef CARVED_STONE\n"
- " bool portrait=false;float fixtureHeight=0.0,fixtureHalo=0.0,mossy=0.0;vec2 fixtureRise=vec2(0);vec3 nail=vec3(0);\n"
+ " bool portrait=false;float fixtureHeight=0.0,fixtureHalo=0.0,mossy=0.0;vec2 fixtureRise=vec2(0);vec3 nail=vec3(0),plateEdge=vec3(0);float plateShade=0.0,plateGloss=0.0;\n"
  " vec2 voteAt=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
  /* A wall fitting can have its front graphic in a page of its own, which
   * lies on the wall in perspective. Neighbours are further apart where one
@@ -767,6 +767,11 @@ static const char fragment_shader[]=
  "    vec2 p=under.uv*stoneTile*5.3,gx=under.gx*stoneTile*5.3,gy=under.gy*stoneTile*5.3;\n"
  "     float tuft=textureGrad(stoneMaps,vec3(p,6.0),gx,gy).a+0.5*textureGrad(stoneMaps,vec3(p*2.7,6.0),gx*2.7,gy*2.7).a-0.75;\n"
  "     mossy=votes[2]/max(open,0.001)*exp(9.0*tuft);open=votes[2]/max(mossy,0.001);mossy=clamp(0.5*log(max(mossy,1.0)),0.001,1.0);}}\n"
+ /* A plate of metal on a wall stands out a little: its edge is round and it
+  * darkens the stone right beside and below it. */
+ "  if(turned&&turnedCode==220.0&&votes[2]>0.0&&open>0.0){vec3 paint=tone[2].rgb/tone[2].a;\n"
+ "   if(paint.r>0.10&&paint.r>1.8*paint.b){plateEdge=vec3(mid.xy/rise.w,smoothstep(0.0,0.5,min(open,rise.w)/(open+rise.w)));\n"
+ "    if(votes[2]<open){plateShade=plateEdge.z*(0.45+0.50*(1.0-smoothstep(-0.9,0.5,plateEdge.y)));plateEdge=vec3(0);}}}\n"
  "  if(votes[k]>0.0&&votes[k]>=open){fixture=true;ornamentSample=vec4(tone[k].rgb/tone[k].a,1.0);bevel=code[k];sourceMaterial=12.0;sourceColor=vec3(1);\n"
  "   fixtureSlope=(slope[k]-lean[k]*ornamentSample.r)/spread[k];\n"
  /* Where iron meets wood: the way to the middle of the iron and how near the edge is. */
@@ -872,6 +877,9 @@ static const char fragment_shader[]=
  "   if(cut.x+cut.y>0.0){float deep=smoothstep(0.22,0.58,cut.x),lit=0.55*smoothstep(0.2,0.7,cut.y)*(1.0-deep);\n"
  "    stoneSkin.rgb*=pow((1.0-0.86*deep)*(1.0+0.9*lit),0.4545);stoneOpen*=1.0-0.6*deep;}}}\n"
  "#endif\n"
+ "#ifdef CARVED_STONE\n"
+ " if(carved&&plateShade>0.0&&place.kind==0){stoneOpen*=1.0-plateShade;stoneSkin.rgb*=1.0-0.6*plateShade;}\n"
+ "#endif\n"
  /* Lintel and jambs of the door ahead. Dressed stone keeps the joints of
   * the ReDMCSB DUNVIEW.C F0124 graphics G091 and G087. Color marks metal. */
  " float fixtureStone=0.0,fixtureGloss=1.0,fixtureGlow=0.0,fixtureWet=0.0;\n"
@@ -940,6 +948,7 @@ static const char fragment_shader[]=
  "    stoneForm.xy=lift*1.25+(form.xy*2.0-1.0)*0.07;stoneForm.z=0.34+0.10*form.w;skin.r=0.80*(0.96+0.5*streak)*mix(1.0,skin.r/0.80,0.25);}\n"
  /* A nail is only two source pixels wide. Make it a round head. */
  "   if(nail.z>0.0)stoneForm.xy=mix(stoneForm.xy,clamp(1.1*vec2(-nail.x,nail.y),-0.8,0.8),nail.z);\n"
+ "   if(plateEdge.z>0.0)stoneForm.xy=mix(stoneForm.xy,clamp(0.9*vec2(-plateEdge.x,plateEdge.y),-0.8,0.8),plateEdge.z);\n"
  "   vec3 parts=ornamentSample.rgb;float mirror=0.0;\n"
  "   if(bevel==222.0&&!portrait&&paint>0.15&&top-low<0.6*top){float glass=0.0,all=0.0;\n"
  "    for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){ivec2 p=ivec2(floor(voteAt))+ivec2(i,j);if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,limit)))continue;\n"
@@ -949,6 +958,7 @@ static const char fragment_shader[]=
  "    float timber=dull*smoothstep(0.20,0.32,share)*(1.0-smoothstep(0.60,0.75,share)),gold=dull*smoothstep(0.70,0.90,share)*(1.0-smoothstep(1.1,1.3,share));\n"
  "    ornamentSample.rgb=mix(mix(ornamentSample.rgb,top*vec3(0.76,0.52,0.31)*(1.0+0.8*clamp(z-1.9,0.0,0.9)-0.5*clamp(z-2.8,0.0,1.0)),timber),top*vec3(0.98,0.76,0.40),gold);\n"
  "    stoneForm.z=mix(mix(stoneForm.z,0.62,timber),0.36,gold);\n"
+ "    if(turned&&bevel==220.0){vec2 worn=textureGrad(stoneMaps,vec3(p*0.55,7.0),gx*0.55,gy*0.55).xy*2.0-1.0;stoneForm.xy+=worn*0.14*(gold+timber);stoneForm.z=mix(stoneForm.z,mix(0.48,0.34,gold),max(gold,timber));plateGloss=0.9*gold+0.1*timber;}\n"
  /* The palette of a portrait has one red and one yellow, for lips, cloth,
   * hair and skin alike. Calmer paints suit a face by torchlight. */
  "    if(portrait){float red=(1.0-smoothstep(0.15,0.35,share))*dull*smoothstep(0.3,0.6,top);\n"
@@ -1478,7 +1488,7 @@ static const char fragment_shader[]=
  "  if(roomPart>=0)seen*=roomLit(roomKind,roomHit.at,roomLamp);\n"
  "  else if(carved){float shade=fittingShadow(place,toLamp);seen*=shade;stoneOpen*=0.4+0.6*shade;}\n"
  "  float level=stoneLamp.w/(reach*reach+0.22);\n"
- "  float gloss=pow(max(dot(n,mid),0.0),2.0/(rough*rough*rough*rough))*(0.5/(rough*rough*rough*rough)+0.25)*0.04*fixtureGloss;\n"
+ "  float gloss=pow(max(dot(n,mid),0.0),2.0/(rough*rough*rough*rough))*(0.5/(rough*rough*rough*rough)+0.25)*0.04*(fixtureGloss+plateGloss);\n"
  "  vec3 warm=vec3(1.0,0.60,0.29)*level,cool=vec3(0.060,0.068,0.085);\n"
  "  shaded=base*warm*seen*(facing*mix(0.55,1.0,stoneOpen)+0.10*stoneOpen)+warm*seen*facing*gloss;\n"
  "  shaded+=base*(cool+warm*0.05)*stoneOpen*(0.75+0.25*n.y);\n"

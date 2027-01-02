@@ -1,3 +1,12 @@
+## Brass and bronze locks on walls in DM1 Modern
+
+The locks looked like stickers: the white, gray and red edge lines of the
+original were still painted on them, and they threw no shadow. The lines are now
+tones of the metal, the edge is round, the brass shines a little and the stone
+beside and below is darker. Looked at on PC 3.4, Atari ST 1.2, Amiga 2.0 and
+3.6, and in the side bands at 32:9, with software OpenGL only. Tests:
+`dm1_modern_marks`, `dm1_modern_carved_stone_gl`, `dm1_modern_still_gl`.
+
 ## Hidden switches in DM1 and CSB Modern
 
 The original paints the small and the tiny switch (wall ornaments 7 and 14)

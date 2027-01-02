@@ -209,6 +209,11 @@ The small and the tiny switch (ornaments 7 and 14) are painted with a piece of
 the wall and its joint around them. `dm1_modern_free_switch` keeps only the
 switch, as a dark hole with a knob of stone in it, in both games.
 
+Locks and slots of brass or bronze have their shine and shade painted on as
+white, gray and red lines. `dm1_modern_plain_metal` turns these into tones of
+the metal in DM1 Modern. The shader rounds the edge of such a plate and darkens
+the stone beside and below it (`plateEdge` and `plateShade`).
+
 ## Door buttons
 
 Colored parts of door buttons keep the original pixels, so they

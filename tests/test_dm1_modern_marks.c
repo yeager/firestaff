@@ -104,6 +104,29 @@ int main(void)
         const int want=left[y][x]==' '?0:left[y][x]=='#'?30:200;
         if(want?(p[0]!=want || !p[3]):p[3]!=0){fprintf(stderr,"switch at %d %d: %d\n",x,y,p[0]);bad=1;}
     }
+    /* A brass slot with a white and a red edge line around a black slit, and
+     * a bronze button in a dark hole. A stone lock has no metal. */
+    memset(art,0,sizeof(art));
+    for(int y=0;y<8;y++)for(int x=0;x<8;x++){
+        uint8_t *p=art+((40+y)*224+60+x)*4;
+        p[0]=255;p[1]=y==7?0:255;p[2]=y==0?255:0;p[3]=255;
+        if(x==4 && y>1 && y<6)p[0]=p[1]=p[2]=0;
+    }
+    if(!dm1_modern_plain_metal(art,224,136)){fprintf(stderr,"brass not seen\n");bad=1;}
+    for(int y=0;y<8;y+=7){
+        const uint8_t *p=art+((40+y)*224+62)*4;
+        if(p[0]<p[1] || p[1]<p[2]+48 || p[1]*2<p[0]){fprintf(stderr,"painted edge at %d\n",y);bad=1;}
+    }
+    if(art[(44*224+64)*4]){fprintf(stderr,"slit filled\n");bad=1;}
+    memset(art,0,sizeof(art));
+    for(int y=0;y<9;y++)for(int x=0;x<9;x++){
+        uint8_t *p=art+((40+y)*224+60+x)*4;
+        const int metal=x>2 && x<6 && y>2 && y<6;
+        p[0]=metal?146:109;p[1]=metal?73:109;p[2]=metal?0:109;p[3]=255;
+    }
+    if(!dm1_modern_plain_metal(art,224,136) || art[(40*224+60)*4+2]!=109){fprintf(stderr,"hole of the button\n");bad=1;}
+    for(int i=0;i<224*136;i++)if(art[i*4+3])art[i*4]=art[i*4+1]=art[i*4+2]=146;
+    if(dm1_modern_plain_metal(art,224,136)){fprintf(stderr,"stone taken for metal\n");bad=1;}
     if(!bad)puts("modern marks: ok");
     return bad;
 }

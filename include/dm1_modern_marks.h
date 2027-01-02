@@ -188,6 +188,42 @@ static inline void dm1_modern_mend_plate(uint8_t *art,int width,int height,int g
     }
 }
 
+/* Locks and slots of brass or bronze have their shine and shade painted on as
+ * white, gray and pure red lines. Modern lights them itself, so give those
+ * lines tones of the metal. Gray that is not at the edge stays: nails and the
+ * keyhole. Returns 1 for such a plate. The art is RGBA. */
+static inline int dm1_modern_plain_metal(uint8_t *art,int width,int height)
+{
+    unsigned brass=0,bronze=0,all=0,solid=0;
+    uint8_t base[3];
+    for(int i=0;i<width*height;i++)if(art[i*4+3]){
+        const uint8_t *c=art+i*4;
+        const int gray=c[0]<c[1]+24 && c[1]<c[0]+24 && c[1]<c[2]+24 && c[2]<c[1]+24;
+        all+=!gray;solid++;
+        brass+=c[0]>=200u && c[1]>=200u && c[2]<64u;
+        bronze+=c[0]>=120u && c[0]<200u && c[1]*3u>=c[0] && c[1]*3u<=c[0]*2u && c[2]<64u;
+    }
+    if(!all || (brass+bronze)*2u<all)return 0;
+    const int gold=brass>bronze;
+    /* A button in a dark hole is no plate: the edge of its hole is stone. */
+    const int plate=(brass+bronze)*20u>solid*7u;
+    base[0]=gold?232u:146u;base[1]=gold?196u:73u;base[2]=gold?64u:10u;
+    for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+        uint8_t *c=art+(y*width+x)*4;
+        int edge=0;
+        if(!c[3])continue;
+        const int red=c[0]>=150u && c[1]<48u && c[2]<48u;
+        const int gray=plate && c[0]==c[1] && c[1]==c[2] && c[0]>=64u;
+        if(!red && !gray)continue;
+        for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)
+            edge|=x+i<0 || x+i>=width || y+j<0 || y+j>=height || !art[((y+j)*width+x+i)*4+3];
+        if(red)for(int k=0;k<3;k++)c[k]=(uint8_t)(base[k]*(gold?6:7)/10u);
+        else if(c[0]>=170u && (gold || edge))for(int k=0;k<3;k++)c[k]=(uint8_t)((base[k]*4u+255u)/5u);
+        else if(edge)for(int k=0;k<3;k++)c[k]=(uint8_t)(base[k]*7u/10u);
+    }
+    return 1;
+}
+
 /* The page holds 224 x 136 source pixels. The view starts at originX and
  * originY of the RGBA canvas and each source pixel covers scale squared.
  * Optional material IDs cover the view only. They keep meshes in front. */

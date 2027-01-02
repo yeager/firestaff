@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, brass and bronze locks on walls have rounded metal edges and a thin shadow on the stone instead of painted white and red lines.
 - In DM1 and CSB Modern, the two small hidden switches in the walls are a dark hole with a stone knob, as in the original. They were pale patches that were hard to find.
 - In DM1 Modern, fountains, manacles and other ornaments on the outer walls of a map are visible again. They were missing on walls along the first column and row.
 - In DM1 Modern, nails on wooden doors have round heads, and lock plates and window frames have rounded edges with a thin shadow on the wood.
