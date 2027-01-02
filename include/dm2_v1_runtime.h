@@ -2113,6 +2113,9 @@ int dm2_v1_runtime_get_inventory_icon_source(
 /* The same for the object in the leader's hand, which the pointer carries. */
 int dm2_v1_runtime_get_leader_hand_icon_source(
     DM2_V1_RuntimeInventoryIconSource *out_source);
+/* The champion lifted in the formation panel, who follows the pointer until put
+ * down, and the picture of the sheet that faces the right way. */
+int dm2_v1_runtime_get_lifted_champion(int *out_hero, int *out_frame);
 int dm2_v1_runtime_get_eye_held_chest_icon_source(
     uint8_t slot, DM2_V1_RuntimeInventoryIconSource *out_source);
 /* SKW_DRAW_ITEM_SURVEY source identity for a live leader-hand record. Names

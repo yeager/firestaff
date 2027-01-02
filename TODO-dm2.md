@@ -3894,24 +3894,16 @@ earlier spell/status icons at the authentic `QUERY_BLIT_RECT` for
 lookup, four normal facing frames, and source color key 2. The command uses the
 local GDAT palette and retains the expanded formation receipt as its layout
 identity; the four-frame crop and index-2 transparency are checked against
-original FM Towns media. The installed HME-242 media has the 136x17 sheet only
-for party slot 0; slots 1–3 fall back in SKProject to
-`MISCELLANEOUS/254/IMG/254`, whose image is 31x31. SKProject then applies
-4bpp source offsets 0, 17, 34, or 51 with a 16-byte row pitch and key 2. Since
-those offsets exceed the fallback width and the original temporary packed
-buffer's padding nibble is not source-initialized, Firestaff omits only those
-unverified fallback figure crops while preserving the rest of the squad HUD.
-For party slot 0, `skspell.cpp` now supplies the Towns-only spell-3 transaction:
+original FM Towns media. The installed HME-242 media has one
+136x17 sheet, slot 0, for all four champions (settled 2027-01-02 from
+SKULL.EXP, see DONE-dm2.md). For party slot 0, `skspell.cpp` now supplies the Towns-only spell-3 transaction:
 it queues the source 0x47 timer at `(power + 1) * 32` ticks, updates the shared
 `savegames1.b_02` count atomically with mana/rune consumption, and the existing
 0x47 event path decrements that count on expiry. The M11 HUD receives this
 source-bound count and chooses the four authentic alternate frames. A focused
 HME-242 real-media test casts the spell in the live Towns session, verifies the
 count transition, then advances the authentic runtime until the timer expires
-and verifies restoration. Non-Towns runtime casting remains fail-closed. This
-does not resolve missing party-slot sheets 1–3: SKProject's 31x31 generic
-fallback cannot safely supply the 34/51-pixel source offsets, so those figure
-crops remain omitted until authentic pixel ownership is proven. Selected-hero
+and verifies restoration. Non-Towns runtime casting remains fail-closed. Selected-hero
 overlays, full-screen visual comparison, and original-emulator HUD capture
 remain open; this does not establish full FM Towns HUD or viewport parity.
 

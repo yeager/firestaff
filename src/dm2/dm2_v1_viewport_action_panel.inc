@@ -51,6 +51,7 @@ static int dm2_v1_render_action_direction(DM2_V1_ViewportState *s, int hero,
     uint8_t palette[16], *pixels;
     uint32_t palette_hash = 0u;
     int width = 0, height = 0;
+    const int field = dm2_v1_asset_squad_figure_field(s->asset_loader, hero);
     const int frame = ((who->dos_absdir + 4 -
                         s->hud_party.dos_party_direction) & 3) +
                       (s->hud_party.dos_invisibility ? 4 : 0);
@@ -64,17 +65,19 @@ static int dm2_v1_render_action_direction(DM2_V1_ViewportState *s, int hero,
         rect.x + 17 > DM2_VP_WIDTH ||
         rect.y + 17 > dm2_v1_viewport_draw_height(s) ||
         !dm2_v1_asset_load_image_local_palette(s->asset_loader,
-            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, hero, palette,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, field, palette,
             &palette_hash))
         return 0;
     pixels = dm2_v1_asset_load_image_field(s->asset_loader,
-        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, hero, &width, &height,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, field, &width, &height,
         &format);
     if (!pixels) return 0;
     if (width != 136 || height != 17) {
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
+    dm2_v1_asset_color_squad_figure(s->asset_loader, hero, pixels,
+                                    136u * 17u);
     memcpy(s->active_asset_palette16, palette, sizeof(palette));
     s->active_asset_palette_hash = palette_hash;
     s->active_asset_palette_ready = 1;

@@ -2082,6 +2082,21 @@ int main(void)
             squad.champions[0].towns_spell_cooldown_source_bound = 1;
             squad.champions[0].towns_absdir_source_bound = 1;
             squad.champions[0].towns_ench_aura_source_bound = 1;
+            {
+                /* SKULL.EXP 0x3a004 fills the icon with the champion's color
+                 * (table at 0x4570) and lays the one sheet over it. */
+                static const uint8_t colors[4] = { 7u, 11u, 8u, 14u };
+                const DM2_V1_AssetLoader *loader =
+                    dm2_v1_boot_asset_loader(profile);
+                int colored = 1;
+                for (int hero = 0; hero < 4; ++hero) {
+                    uint8_t icon[3] = { 2u, 12u, 5u };
+                    dm2_v1_asset_color_squad_figure(loader, hero, icon, 3u);
+                    colored &= dm2_v1_asset_squad_figure_field(loader, hero) == 0 &&
+                        icon[0] == colors[hero] && icon[1] == 12u && icon[2] == 5u;
+                }
+                check(colored, "FM Towns draws all four champions from one sheet, each in his own color");
+            }
             for (int relative = 0; relative < 4; ++relative) {
                 DM2_V1_GdatHudM11CommandPlan plan;
                 DM2_V1_InterfaceRect spell_rect;
@@ -2120,7 +2135,7 @@ int main(void)
                       plan.commands[3].gdat_field == 0 &&
                       plan.commands[3].width == 17 &&
                       plan.commands[3].height == 17 &&
-                      plan.commands[3].source_transparency_key == 2u &&
+                      plan.commands[3].source_transparency_key == 12u &&
                       plan.commands[3].source_state_flags ==
                           (uint8_t)(relative <<
                               DM2_V1_GDAT_HUD_M11_TOWNS_DIRECTION_SHIFT) &&
@@ -2213,6 +2228,8 @@ int main(void)
                         &figure_width, &figure_height, &figure_format);
                     if (figure_sheet && figure_width == 136 &&
                         figure_height == 17) {
+                        dm2_v1_asset_color_squad_figure(loader, 0, figure_sheet,
+                                                        136u * 17u);
                         for (int row = 0; row < 17; ++row) {
                             if (memcmp(plan.commands[3].pixels + row * 17,
                                     figure_sheet + row * 136 + relative * 17,
@@ -2225,7 +2242,7 @@ int main(void)
                               figure_height == 17 &&
                               figure_format == DM2_IMG_FMT_U4 &&
                               figure_crop_matches &&
-                              plan.commands[3].source_transparency_key == 2u,
+                              plan.commands[3].source_transparency_key == 12u,
                           "FM Towns living squad figure uses the source party-slot sheet and relative-facing frame");
                     dm2_v1_asset_free_pixels(figure_sheet);
                 }

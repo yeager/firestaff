@@ -5090,6 +5090,31 @@ int dm2_v1_asset_loader_uses_physical_16_color_palette(
     return 1;
 }
 
+static int dm2_v1_asset_shares_squad_figures(const DM2_V1_AssetLoader *loader)
+{
+    return loader && (loader->gdat_version == DM2_FMTOWNS_GDAT_VERSION ||
+                      dm2_v1_asset_loader_uses_physical_16_color_palette(
+                          loader));
+}
+
+int dm2_v1_asset_squad_figure_field(const DM2_V1_AssetLoader *loader,
+                                    int champion)
+{
+    return dm2_v1_asset_shares_squad_figures(loader) ? 0 : champion;
+}
+
+void dm2_v1_asset_color_squad_figure(const DM2_V1_AssetLoader *loader,
+                                     int champion, uint8_t *pixels,
+                                     size_t count)
+{
+    /* SKWIN/SkWinCore.cpp:65747-65750, green, yellow, red and blue. */
+    static const uint8_t colors[4] = { 7u, 11u, 8u, 14u };
+    if (!pixels || champion < 0 || champion > 3 ||
+        !dm2_v1_asset_shares_squad_figures(loader)) return;
+    for (size_t i = 0u; i < count; ++i)
+        if (pixels[i] == 2u) pixels[i] = colors[champion];
+}
+
 uint8_t *dm2_v1_asset_load_image(const DM2_V1_AssetLoader *loader,
                                    int category, int index,
                                    int *out_width, int *out_height,

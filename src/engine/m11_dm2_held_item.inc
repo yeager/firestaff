@@ -9,6 +9,44 @@ static struct {
     uint8_t before[18 * 18], after[18 * 18], drawn[18 * 18];
 } s_dm2HeldItem;
 
+/* SKULLWIN/c_hero.cpp:4090-4125 makes the lifted champion's 17x17 figure the
+ * pointer, without a shadow and with its hotspot at 8,6. SKULL.EXP of FM Towns
+ * does the same at file offset 0x4b2e4-0x4b38c. */
+static int m11_dm2_lifted_champion_pixels(const M11_GameViewState *state,
+    uint8_t pixels[18 * 18], uint8_t drawn[18 * 18])
+{
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_QueryGdatSummaryImageReceipt summary;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t *sheet;
+    int hero = 0, frame = 0, width = 0, height = 0, field;
+
+    if (!M11_GameView_Dm2LiftedChampion(state, &hero, &frame) || !state->dm2BootProfile ||
+        !(loader = dm2_v1_boot_asset_loader(state->dm2BootProfile))) return 0;
+    field = dm2_v1_asset_squad_figure_field(loader, hero);
+    memset(&summary, 0, sizeof(summary));
+    if (!dm2_v1_query_gdat_summary_image_receipt(loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL,
+            6, field, &summary) || !summary.accepted ||
+        !(sheet = dm2_v1_asset_load_image_field(loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL,
+            6, field, &width, &height, &format))) return 0;
+    if (width != 136 || height != 17) {
+        dm2_v1_asset_free_pixels(sheet);
+        return 0;
+    }
+    dm2_v1_asset_color_squad_figure(loader, hero, sheet, 136u * 17u);
+    memset(drawn, 0, 18u * 18u);
+    memset(pixels, 0, 18u * 18u);
+    for (int y = 0; y < 17; ++y)
+        for (int x = 0; x < 17; ++x) {
+            const uint8_t color = sheet[y * 136 + frame * 17 + x];
+            if (color == 12u) continue;
+            drawn[y * 18 + x] = 1;
+            pixels[y * 18 + x] = summary.palette16[color & 15u];
+        }
+    dm2_v1_asset_free_pixels(sheet);
+    return 1;
+}
+
 /* SKWINSPX/src/v4/skguidrw.cpp DRAW_SHADOWED_HAND_CURSOR: the 16x16 icon over
  * a black copy two pixels down and to the right. CHANGE_CURSOR_HAND_ITEM gives
  * the 18x18 image its hotspot at 8,8. */
@@ -56,11 +94,14 @@ static void m11_draw_dm2_held_item(const M11_GameViewState *state,
 {
     uint8_t pixels[18 * 18], drawn[18 * 18];
     int number = -1;
-    const int left = state ? state->pointerX - 8 : 0, top = state ? state->pointerY - 8 : 0;
+    const int left = state ? state->pointerX - 8 : 0;
+    int top = state ? state->pointerY - 8 : 0;
 
     s_dm2HeldItem.owner = NULL;
-    if (!state || !framebuffer || !state->pointerPositionKnown ||
-        !m11_dm2_held_item_pixels(state, pixels, drawn, &number)) return;
+    if (!state || !framebuffer || !state->pointerPositionKnown) return;
+    if (m11_dm2_lifted_champion_pixels(state, pixels, drawn))
+        top += 2;
+    else if (!m11_dm2_held_item_pixels(state, pixels, drawn, &number)) return;
     memset(s_dm2HeldItem.drawn, 0, sizeof(s_dm2HeldItem.drawn));
     for (int at = 0; at < 18 * 18; ++at) {
         const int x = left + at % 18, y = top + at / 18;

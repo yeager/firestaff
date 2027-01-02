@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In DM2 on FM Towns and Amiga, all four champions are shown in the formation panel, each in his own color. Only the first was there, in the wrong color, and the attack panel of the others lacked its picture.
+- In DM2, a champion you pick up in the formation panel follows the pointer, as in the original.
 - In Modern, the small figures that show the marching order in DM1 and CSB are painted figures in the champion's color while they face the way the party does. Checked with DM1 for PC and CSB for FM Towns.
 - In Modern, the lettering and the runes around the dungeon view are smooth strokes in the original letter forms instead of enlarged pixels, in DM1, CSB and DM2. So are the Japanese letters in CSB for FM Towns, and the words FOOD and WATER. Checked with DM1 for PC, CSB for FM Towns and DM2 for PC.
 - In DM2 Modern, the movement buttons are boards with steel arrows, and the hand buttons, the eye, the mouth, the small buttons and the empty places on a champion's page are new, detailed pictures in the same places as before. They were enlarged original pixels. Checked with DM2 for PC.

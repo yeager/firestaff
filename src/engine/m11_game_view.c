@@ -62198,6 +62198,11 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
      * position even while the game clock is waiting for input. */
     if (csb_cursor_moved && M11_GameView_CsbAtariCursorReady(state))
         return M11_GAME_INPUT_REDRAW;
+    {
+        int hero, frame;
+        if (M11_GameView_Dm2LiftedChampion(state, &hero, &frame))
+            return M11_GAME_INPUT_REDRAW;
+    }
     if (M11_GameView_Dm2LeaderHandObjectIconAvailable(state)) {
         return M11_GAME_INPUT_REDRAW;
     }
@@ -95125,6 +95130,14 @@ int M11_GameView_Dm2LeaderHandObjectIconAvailable(
         !state->dm2State.startup_menu_active && !state->dm2MacMovieActive &&
         !state->dm2DosMveIntroActive &&
         dm2_v1_runtime_get_leader_hand_icon_source(&source);
+}
+
+int M11_GameView_Dm2LiftedChampion(const M11_GameViewState* state,
+                                   int* hero, int* frame) {
+    return state && state->active && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        !state->dm2State.startup_menu_active && !state->dm2MacMovieActive &&
+        !state->dm2DosMveIntroActive &&
+        dm2_v1_runtime_get_lifted_champion(hero, frame);
 }
 
 /* Source runtime bridge for the object in the DM1 leader hand.

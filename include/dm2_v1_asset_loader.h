@@ -1413,6 +1413,20 @@ int dm2_v1_asset_load_physical_lighting_palette(
     DM2_V1_InterfacePalette *out_palette);
 /* True when an authenticated big-endian V5 interface palette has only the
  * original physical 16-color bank; Macintosh V5 uses a 256-color bank. */
+/* The sheet of champion figures (INTERFACE_GENERAL/6). PC and Macintosh carry
+ * one coloured sheet per champion. FM Towns and Amiga carry one sheet, field
+ * 0, for all four: SKULL.EXP fills the 17x17 icon with the champion's colour
+ * (file offset 0x4570: 7, 11, 8, 14) and lays field 0 over it with key 2
+ * (function at file offset 0x3a004); SKUL.FTL does the same at 0x13f80 with
+ * its table at 0x1a04. The finished icon is put on the screen with key 12
+ * (SKULL.EXP 0x32308). */
+int dm2_v1_asset_squad_figure_field(const DM2_V1_AssetLoader *loader,
+                                    int champion);
+/* Puts the champion's colour where such a shared sheet lets it through. Does
+ * nothing for editions with a sheet per champion. */
+void dm2_v1_asset_color_squad_figure(const DM2_V1_AssetLoader *loader,
+                                     int champion, uint8_t *pixels,
+                                     size_t count);
 int dm2_v1_asset_loader_uses_physical_16_color_palette(
     const DM2_V1_AssetLoader *loader);
 

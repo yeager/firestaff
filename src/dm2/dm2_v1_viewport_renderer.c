@@ -14170,12 +14170,15 @@ static int dm2_v1_render_fmtowns_squad_plan(
             DM2_V1_GdatImageMetadata figure_metadata;
             figure_raw = dm2_v1_asset_load_typed_sized(
                 s->asset_loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
-                DM2_GDAT_ENTRY_TYPE_IMAGE, slot, &figure_raw_size);
+                DM2_GDAT_ENTRY_TYPE_IMAGE,
+                dm2_v1_asset_squad_figure_field(s->asset_loader, slot),
+                &figure_raw_size);
             if (figure_raw) {
                 if (figure_raw_size == 0u ||
                     !dm2_v1_asset_load_image_metadata(
                         s->asset_loader,
-                        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+                        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
+                        dm2_v1_asset_squad_figure_field(s->asset_loader, slot),
                         &figure_metadata) ||
                     figure_metadata.bits_per_pixel != 4u ||
                     figure_metadata.width != 136u ||
@@ -14332,6 +14335,8 @@ static int dm2_v1_render_fmtowns_squad_plan(
             DM2_V1_GdatImageMetadata metadata;
             uint8_t expected_palette[16];
             uint32_t expected_palette_hash = 0u;
+            const int figure_field = dm2_v1_asset_squad_figure_field(
+                s->asset_loader, hero_slot);
             const int figure_direction = (hero->towns_absdir + 4u -
                 s->hud_party.towns_party_direction) & 3u;
             const int invisible =
@@ -14342,11 +14347,11 @@ static int dm2_v1_render_fmtowns_squad_plan(
                 !s->hud_party.towns_savegames1_b02_source_bound ||
                 command->gdat_category !=
                     DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
-                command->gdat_index != 6 || command->gdat_field != hero_slot ||
+                command->gdat_index != 6 || command->gdat_field != figure_field ||
                 command->destination_rect_id != (uint16_t)(0x35 + relative) ||
                 command->width != 17 || command->height != 17 ||
                 command->format != DM2_IMG_FMT_U4 || !command->pixels ||
-                command->source_transparency_key != 2u ||
+                command->source_transparency_key != 12u ||
                 command->source_state_flags !=
                     (uint8_t)((figure_direction <<
                         DM2_V1_GDAT_HUD_M11_TOWNS_DIRECTION_SHIFT) |
@@ -14365,13 +14370,13 @@ static int dm2_v1_render_fmtowns_squad_plan(
                     dm2_v1_gdat_hud_m11_command_pixel_hash(command) ||
                 !dm2_v1_asset_load_image_metadata(
                     s->asset_loader,
-                    DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, hero_slot,
+                    DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, figure_field,
                     &metadata) ||
                 metadata.bits_per_pixel != 4u || metadata.width != 136u ||
                 metadata.height != 17u ||
                 !dm2_v1_asset_load_image_local_palette(
                     s->asset_loader,
-                    DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, hero_slot,
+                    DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, figure_field,
                     expected_palette,
                     &expected_palette_hash) ||
                 command->palette_hash != expected_palette_hash ||
@@ -14504,7 +14509,9 @@ static int dm2_v1_render_fmtowns_squad_plan(
                 hero->towns_current_hp_source_bound == 0 ||
                 command->gdat_category !=
                     DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
-                command->gdat_index != 6 || command->gdat_field != hero_slot ||
+                command->gdat_index != 6 || command->gdat_field !=
+                    dm2_v1_asset_squad_figure_field(s->asset_loader,
+                                                    hero_slot) ||
                 command->destination_rect_id != 0x5eu ||
                 command->width != 17 || command->height != 17 ||
                 command->format != DM2_IMG_FMT_U4 || !command->pixels ||
@@ -14553,7 +14560,7 @@ static int dm2_v1_render_fmtowns_squad_plan(
                 for (int x = 0; x < 17; ++x) {
                     const int fx = blit_rect.x + x;
                     const uint8_t pixel = command->pixels[y * 17 + x];
-                    if (pixel == 4u ||
+                    if (pixel == 12u || /* SKULL.EXP 0x326c1 */
                         (unsigned)fx >=
                             (unsigned)dm2_v1_viewport_draw_width(s)) continue;
                     target[fy * stride + fx] = dm2_v1_material_palette_color(
@@ -15059,6 +15066,8 @@ static int dm2_v1_render_amiga_squad_figures(
             hero_slot >= DM2_V1_HUD_CHAMPION_SLOT_COUNT) return 0;
         const DM2_V1_HudChampionState *hero =
             &s->hud_party.champions[hero_slot];
+        const int figure_field = dm2_v1_asset_squad_figure_field(
+            s->asset_loader, hero_slot);
         if (!hero->occupied || !hero->current_hp_source_bound ||
             hero->current_hp == 0 ||
             !hero->amiga_party_position_source_bound ||
@@ -15075,7 +15084,7 @@ static int dm2_v1_render_amiga_squad_figures(
                 ? DM2_V1_GDAT_HUD_M11_TOWNS_INVISIBLE_FIGURE : 0u));
         if ((seen_positions & (uint8_t)(1u << relative)) ||
             command->gdat_category != DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
-            command->gdat_index != 6 || command->gdat_field != hero_slot ||
+            command->gdat_index != 6 || command->gdat_field != figure_field ||
             command->destination_rect_id != (uint16_t)(0x35 + relative) ||
             command->source_state_flags != flags ||
             command->source_transparency_key != 12u ||
@@ -15094,12 +15103,12 @@ static int dm2_v1_render_amiga_squad_figures(
                 dm2_v1_gdat_hud_m11_command_pixel_hash(command) ||
             !dm2_v1_asset_load_image_metadata(
                 s->asset_loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL,
-                6, hero_slot, &metadata) ||
+                6, figure_field, &metadata) ||
             metadata.bits_per_pixel != 4u || metadata.width != 136u ||
             metadata.height != 17u ||
             !dm2_v1_asset_load_image_local_palette(
                 s->asset_loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL,
-                6, hero_slot, palette16, &palette_hash) ||
+                6, figure_field, palette16, &palette_hash) ||
             !palette_hash || palette_hash != command->palette_hash ||
             memcmp(palette16, command->palette16, sizeof(palette16)) != 0 ||
             !dm2_v1_boot_query_expanded_rect_receipt(
@@ -15306,6 +15315,8 @@ static int dm2_v1_render_dos_squad_figures(
         int width = 0, height = 0;
         int relative, direction, frame;
         size_t raw_size = 0u;
+        const int field = dm2_v1_asset_squad_figure_field(
+            s->asset_loader, slot);
         if (!hero->occupied || !hero->current_hp_source_bound) return 0;
         if (hero->current_hp == 0) continue;
         if (!hero->dos_party_position_source_bound ||
@@ -15313,7 +15324,7 @@ static int dm2_v1_render_dos_squad_figures(
             hero->dos_party_position > 3u || hero->dos_absdir > 3u) return 0;
         if (!dm2_v1_asset_load_typed_sized(s->asset_loader,
                 DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
-                DM2_GDAT_ENTRY_TYPE_IMAGE, slot, &raw_size)) continue;
+                DM2_GDAT_ENTRY_TYPE_IMAGE, field, &raw_size)) continue;
         relative = (hero->dos_party_position + 4 -
                     s->hud_party.dos_party_direction) & 3;
         /* SkWinCore.cpp:7833 omits the figure currently carried by the
@@ -15324,7 +15335,7 @@ static int dm2_v1_render_dos_squad_figures(
         frame = direction + (s->hud_party.dos_invisibility ? 4 : 0);
         if ((seen & (uint8_t)(1u << relative)) || raw_size == 0u ||
             !dm2_v1_asset_load_image_metadata(s->asset_loader,
-                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot, &metadata) ||
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, field, &metadata) ||
             metadata.bits_per_pixel != 4u || metadata.width != 136u ||
             metadata.height != 17u ||
             !dm2_v1_boot_query_expanded_rect_receipt(
@@ -15338,10 +15349,10 @@ static int dm2_v1_render_dos_squad_figures(
             rect.x + rect.w > DM2_VP_WIDTH ||
             rect.y + rect.h > dm2_v1_viewport_draw_height(s) ||
             !dm2_v1_asset_load_image_local_palette(s->asset_loader,
-                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, field,
                 palette, &palette_hash) || !palette_hash) return 0;
         pixels = dm2_v1_asset_load_image_field(s->asset_loader,
-            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, field,
             &width, &height, &format);
         if (!pixels) return 0;
         if (width != 136 || height != 17 ||
@@ -15350,6 +15361,8 @@ static int dm2_v1_render_dos_squad_figures(
             dm2_v1_asset_free_pixels(pixels);
             return 0;
         }
+        dm2_v1_asset_color_squad_figure(s->asset_loader, slot, pixels,
+                                        136u * 17u);
         memcpy(s->active_asset_palette16, palette, sizeof(palette));
         s->active_asset_palette_hash = palette_hash;
         s->active_asset_palette_ready = 1;

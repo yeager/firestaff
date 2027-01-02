@@ -3,6 +3,7 @@
  * show its icon at the pointer, over its shadow. */
 #include "m11_game_view.h"
 #include "dm2_v1_runtime.h"
+#include "dm1_v1_mouse_routes_pc34_compat.h"
 #include "m11_modern_item_pictures.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -78,6 +79,55 @@ int main(void)
         M11_GameView_Dm2LeaderHandObjectIconAvailable(&view)) {
         fprintf(stderr, "%d things, %d numbered\n", things, pictures);
         return 1;
+    }
+    /* A champion lifted in the formation panel is carried without a shadow,
+     * two pixels further down than an object, in his own color, and can be
+     * lifted off the page for Modern. Leaving the panel puts him down. */
+    {
+        static const int places[4][2] = { { 262, 73 }, { 285, 73 }, { 285, 94 }, { 262, 94 } };
+        int lifted_champions = 0;
+        for (int place = 0; place < 4; ++place) {
+            int hero = -1, frame = -1, changed = 0;
+            const int px = 273, py = 84;
+            M11_GameView_Draw(&view, shown, W, H);
+            (void)M11_GameView_HandlePointerMove(&view, places[place][0], places[place][1]);
+            (void)M11_GameView_HandlePointerButton(&view, places[place][0], places[place][1],
+                                                  DM1_V1_MOUSE_MASK_LEFT_PC34);
+            M11_GameView_AdvanceIdleTick(&view);
+            if (!M11_GameView_Dm2LiftedChampion(&view, &hero, &frame)) continue;
+            if (M11_GameView_HandlePointerMove(&view, px, py) != M11_GAME_INPUT_REDRAW) return 1;
+            memset(page, 77, sizeof(page));
+            memcpy(shown, page, sizeof(shown));
+            M11_GameView_DrawLeaderHandCursor(&view, shown, W, H);
+            for (int i = 0; i < W * H; ++i) {
+                if (shown[i] == page[i]) continue;
+                ++changed;
+                if (i % W < px - 8 || i % W >= px + 9 || i / W < py - 6 || i / W >= py + 11) {
+                    fprintf(stderr, "champion %d is drawn away from the pointer\n", hero);
+                    return 1;
+                }
+            }
+            if (changed < 60 || frame < 0 || frame > 7 ||
+                !M11_GameView_Dm2HeldItem(&view, shown, lifted, held, mask, &number, &left, &top) ||
+                left != px - 8 || top != py - 6 || memcmp(lifted, page, sizeof(page))) {
+                fprintf(stderr, "champion %d: %d pixels\n", hero, changed);
+                return 1;
+            }
+            ++lifted_champions;
+            /* The same place puts him down again. */
+            (void)M11_GameView_HandlePointerButton(&view, places[place][0], places[place][1],
+                                                  DM1_V1_MOUSE_MASK_LEFT_PC34);
+            M11_GameView_AdvanceIdleTick(&view);
+            if (M11_GameView_Dm2LiftedChampion(&view, &hero, &frame)) {
+                fputs("the champion stays on the pointer\n", stderr);
+                return 1;
+            }
+        }
+        if (!lifted_champions) {
+            fputs("no champion could be lifted\n", stderr);
+            return 1;
+        }
+        printf("%d champions follow the pointer\n", lifted_champions);
     }
     M11_GameView_Shutdown(&view);
     printf("%d things follow the pointer\n", things);

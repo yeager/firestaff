@@ -9185,7 +9185,9 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
                 const uint8_t *figure_raw = dm2_v1_asset_load_typed_sized(
                     &gfx->loader,
                     DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
-                    DM2_GDAT_ENTRY_TYPE_IMAGE, slot, &figure_raw_size);
+                    DM2_GDAT_ENTRY_TYPE_IMAGE,
+                    dm2_v1_asset_squad_figure_field(&gfx->loader, slot),
+                    &figure_raw_size);
                 if (figure_raw) {
                     DM2_V1_InterfaceRect figure_blit;
                     if (figure_raw_size == 0u ||
@@ -9193,7 +9195,9 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
                         hero->towns_absdir > 3u ||
                         !dm2_v1_asset_load_image_metadata(
                             &gfx->loader,
-                            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot,
+                            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
+                            dm2_v1_asset_squad_figure_field(&gfx->loader,
+                                                            slot),
                             &figure_metadata) ||
                         figure_metadata.bits_per_pixel != 4u ||
                         figure_metadata.width != 136u ||
@@ -9544,10 +9548,9 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
                 source_image = dm2_v1_asset_load_typed_sized(
                     &gfx->loader,
                     DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
-                    DM2_GDAT_ENTRY_TYPE_IMAGE, slot, &raw_size);
-                /* SKProject QUERY_GDAT_SQUAD_ICON leaves this figure absent
-                 * when that original GDAT slot has no image. Do not borrow
-                 * another hero's sheet or invent an icon. */
+                    DM2_GDAT_ENTRY_TYPE_IMAGE,
+                    dm2_v1_asset_squad_figure_field(&gfx->loader, slot),
+                    &raw_size);
                 if (!source_image) continue;
                 relative = (hero->amiga_party_position + 4 -
                     party->amiga_party_direction) & 3;

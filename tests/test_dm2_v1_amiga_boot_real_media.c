@@ -318,6 +318,29 @@ int main(void)
             figure_destination = (DM2_V1_ViewportRect){
                 figure_rect.x, figure_rect.y,
                 figure_rect.w, figure_rect.h };
+            /* SKUL.FTL 0x13f80 draws every champion from sheet 0 and lets his
+             * own color through where the sheet holds color 2. */
+            for (int hero = 0; hero < 4; ++hero) {
+                static const uint8_t colors[4] = { 7u, 11u, 8u, 14u };
+                int own = 0, left = 0;
+                memset(&figure_plan, 0, sizeof(figure_plan));
+                figure_plan.valid = 1;
+                expect(dm2_v1_gdat_hud_m11_command_plan_append_amiga_squad_figure(
+                           &graphics_loader, &figure_plan, hero, 0, 0, 0,
+                           &figure_destination, squad_formation_rect.raw4_hash) &&
+                           figure_plan.command_count == 1 &&
+                           figure_plan.commands[0].gdat_field == 0,
+                       "every Amiga champion has a figure");
+                if (figure_plan.command_count == 1)
+                    for (int i = 0; i < 17 * 17; ++i) {
+                        own += figure_plan.commands[0].pixels[i] == colors[hero];
+                        left += figure_plan.commands[0].pixels[i] == 2u;
+                    }
+                expect(own > 20 && left == 0,
+                       "every Amiga champion figure wears his own color");
+                dm2_v1_gdat_hud_m11_command_plan_free(&figure_plan);
+            }
+            memset(&figure_plan, 0, sizeof(figure_plan));
             figure_plan.valid = 1;
             expect(dm2_v1_gdat_hud_m11_command_plan_append_amiga_squad_figure(
                        &graphics_loader, &figure_plan, 0, 0, 0, 0,

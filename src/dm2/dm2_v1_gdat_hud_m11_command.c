@@ -836,7 +836,8 @@ int dm2_v1_gdat_hud_m11_command_plan_build_fmtowns_squad(
             if (!dm2_v1_gdat_hud_add_command(loader, out_plan,
                     DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_SQUAD_FIGURE,
                     0x6600 + slot, &source->squad_figure_rect,
-                    DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, slot)) {
+                    DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
+                    dm2_v1_asset_squad_figure_field(loader, slot))) {
                 dm2_v1_gdat_hud_m11_command_plan_free(out_plan);
                 return 0;
             }
@@ -870,11 +871,13 @@ int dm2_v1_gdat_hud_m11_command_plan_build_fmtowns_squad(
                     figure_command->pixels + y * 136 + figure_frame * 17,
                     17u);
             }
+            dm2_v1_asset_color_squad_figure(loader, slot, cropped_pixels,
+                                            17u * 17u);
             dm2_v1_asset_free_pixels(figure_command->pixels);
             figure_command->pixels = cropped_pixels;
             figure_command->width = 17;
             figure_command->height = 17;
-            figure_command->source_transparency_key = 2u;
+            figure_command->source_transparency_key = 12u;
             figure_command->source_state_flags = (uint8_t)(
                 (source->squad_figure_direction <<
                     DM2_V1_GDAT_HUD_M11_TOWNS_DIRECTION_SHIFT) |
@@ -907,7 +910,8 @@ int dm2_v1_gdat_hud_m11_command_plan_build_fmtowns_squad(
                 loader, out_plan,
                 DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_SELECTED_HERO_ICON,
                 0x6300 + selected, &source->selected_hero_rect,
-                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, selected)) {
+                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
+                dm2_v1_asset_squad_figure_field(loader, selected))) {
             dm2_v1_gdat_hud_m11_command_plan_free(out_plan);
             return 0;
         }
@@ -934,6 +938,8 @@ int dm2_v1_gdat_hud_m11_command_plan_build_fmtowns_squad(
                 selected_command->pixels + y * 136 + expected_frame * 17,
                 17u);
         }
+        dm2_v1_asset_color_squad_figure(loader, selected, cropped_pixels,
+                                        17u * 17u);
         dm2_v1_asset_free_pixels(selected_command->pixels);
         selected_command->pixels = cropped_pixels;
         selected_command->width = 17;
@@ -1315,14 +1321,16 @@ int dm2_v1_gdat_hud_m11_command_plan_append_amiga_squad_figure(
         !destination_table_hash ||
         plan->command_count >= DM2_V1_GDAT_HUD_M11_COMMAND_MAX ||
         !dm2_v1_asset_load_image_metadata(
-            loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, hero_index,
+            loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
+            dm2_v1_asset_squad_figure_field(loader, hero_index),
             &metadata) || metadata.bits_per_pixel != 4u ||
         metadata.width != 136u || metadata.height != 17u) return 0;
 
     if (!dm2_v1_gdat_hud_add_command(
             loader, plan, DM2_V1_GDAT_HUD_M11_COMMAND_AMIGA_SQUAD_FIGURE,
             -0x7100 - hero_index, destination,
-            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, hero_index)) return 0;
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
+            dm2_v1_asset_squad_figure_field(loader, hero_index))) return 0;
     command = &plan->commands[plan->command_count - 1];
     if (command->format != DM2_IMG_FMT_IMG3 || command->width != 136 ||
         command->height != 17 || command->destination.w != 17 ||
@@ -1340,6 +1348,7 @@ int dm2_v1_gdat_hud_m11_command_plan_append_amiga_squad_figure(
         memcpy(cropped + y * 17,
             command->pixels + y * 136 + frame * 17, 17u);
     }
+    dm2_v1_asset_color_squad_figure(loader, hero_index, cropped, 17u * 17u);
     dm2_v1_asset_free_pixels(command->pixels);
     command->pixels = cropped;
     command->width = 17;

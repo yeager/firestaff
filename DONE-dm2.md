@@ -1,3 +1,21 @@
+## The figures of the formation panel (2027-01-02)
+
+- FM Towns and Amiga carry one sheet of figures (INTERFACE_GENERAL/6, field 0)
+  for all champions. SKULL.EXP (file offset 0x3a004) fills the 17x17 icon with
+  the champion's color, 7, 11, 8 or 14 (table at 0x4570), and lays the sheet
+  over it with key 2; SKUL.FTL does the same (0x13f80, table at 0x1a04). The
+  icon then goes on the screen with key 12. Firestaff looked for one sheet per
+  champion, as on PC, so champions 2 to 4 were missing, champion 1 had a grey
+  ring, and the attack panel of the others was not drawn.
+- A lifted champion is the pointer until he is put down or the pointer leaves
+  the panel (SKULLWIN/c_hero.cpp:4090-4125, hotspot 8,6, no shadow; SKULL.EXP
+  0x4b2e4). No edition showed him.
+- Checked with pictures of a four-champion party on PC, FM Towns and Amiga (the
+  other three champions were placed in memory on the last two), by the disassembly of
+  both programs, and by `dm2_v1_held_item_real_media` and
+  `test_dm2_v1_amiga_boot_real_media`. No emulator picture of a four-champion
+  party on FM Towns or Amiga was compared.
+
 ## The DOS rules and whole screens, findings 215 to 249 (2027-01)
 
 Compared with the PC DOS game in an emulator, tick by tick: 597 recordings of

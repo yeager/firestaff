@@ -3772,6 +3772,9 @@ int M11_GameView_GetDm2StartupMenuQuitHitRect(
 int M11_GameView_Dm2PreselectionReady(const M11_GameViewState* state);
 int M11_GameView_Dm2LeaderHandObjectIconAvailable(
     const M11_GameViewState* state);
+/* A champion lifted in the formation panel of DM2 takes the pointer's place. */
+int M11_GameView_Dm2LiftedChampion(const M11_GameViewState* state,
+                                   int* hero, int* frame);
 /* The object that DrawLeaderHandCursor laid over a DM2 page: the page without
  * it, its 18x18 pixels with a mask, its picture number (see
  * m11_modern_item_pictures.h) and its place. Zero when the page shows none. */

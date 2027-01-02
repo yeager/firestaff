@@ -36939,6 +36939,25 @@ int dm2_v1_runtime_get_inventory_icon_source(
 
 /* SKWINSPX/src/v4/skguidrw.cpp DRAW_ITEM_IN_HAND asks for the frame of the
  * object in the leader's hand with place -1. */
+int dm2_v1_runtime_get_lifted_champion(int *out_hero, int *out_frame)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const int direction = rt->source_party.absdir & 3;
+    int hero;
+    if (!out_hero || !out_frame || !rt->source_party_valid ||
+        !rt->source_drag_in_progress || rt->source_drag_position < 0 ||
+        rt->source_drag_position > 3) return 0;
+    hero = dm2_runtime_formation_get_player_at_position(
+        rt, (rt->source_drag_position + direction) & 3);
+    if (hero < 0) return 0;
+    *out_hero = hero;
+    /* SKULLWIN/c_gui_draw.cpp DM2_QUERY_GDAT_SQUAD_ICON: four figures, then
+     * the same four for an invisible party. */
+    *out_frame = ((rt->source_party.hero[hero].absdir + 4 - direction) & 3) +
+        (rt->source_savegames1[2] ? 4 : 0);
+    return 1;
+}
+
 int dm2_v1_runtime_get_leader_hand_icon_source(
     DM2_V1_RuntimeInventoryIconSource *out_source)
 {

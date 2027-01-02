@@ -2540,7 +2540,9 @@ static void m11_sync_source_object_cursor(const M11_GameViewState* gameView) {
             gameView->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE ||
             gameView->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE);
 
+    int liftedHero, liftedFrame;
     shouldHide = M11_GameView_CsbAtariCursorReady(gameView) ||
+        M11_GameView_Dm2LiftedChampion(gameView, &liftedHero, &liftedFrame) ||
         M11_GameView_CsbFmtownsCursorReady(gameView) ||
         csbAtariEntrancePointerHidden ||
         m11_csb_amiga_entrance_pointer_hidden(gameView) ||
