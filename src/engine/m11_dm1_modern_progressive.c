@@ -6133,6 +6133,61 @@ static int progressive_door_beams(const M11_GameViewState *view,uint8_t *beam)
     return found;
 }
 
+/* The locks of wooden doors (G0103 and the like) hold red stones, which share
+ * their hue with the wood. Pure red with a light or yellow fitting on both
+ * sides is a stone. The red edges of crossed beams have wood beside them. The
+ * stones of the gold door (G0693 set 1) are half brown: give that part 2 in
+ * stone, and red 1. */
+static void progressive_door_stones(const uint8_t *indexed,const uint8_t (*pigment)[3],
+    const uint8_t *door,uint8_t *kind,uint8_t *stone)
+{
+    memset(stone,0,SOURCE_W*SOURCE_H);
+    for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++){
+        const int i=y*SOURCE_W+x;
+        const uint8_t *c=pigment[16u|(indexed[(y+VIEW_Y)*320+x]&15u)];
+        int held=0;
+        if(!door[i] || kind[i]!=2u || c[0]<40u || c[1]>8u || c[2]>8u)continue;
+        for(int way=-1;way<=1;way+=2)for(int step=1;step<=8;step++){
+            const int at=x+way*step;
+            if(at<0 || at>=SOURCE_W || !door[y*SOURCE_W+at])break;
+            const uint8_t *by=pigment[16u|(indexed[(y+VIEW_Y)*320+at]&15u)];
+            if(kind[y*SOURCE_W+at]==1u || kind[y*SOURCE_W+at]==3u ||
+               (by[0]>=40u && by[1]>=40u)){held++;break;}
+        }
+        stone[i]=held==2;
+    }
+    /* Two squares away they are all brown. Gold on four sides and a blue stone
+     * close by tell them from the gaps in the ornaments above. */
+    for(int y=5;y+5<SOURCE_H;y++)for(int x=5;x+5<SOURCE_W;x++){
+        static const int step[4]={-1,1,-SOURCE_W,SOURCE_W};
+        const int i=y*SOURCE_W+x;
+        int held=0,blue=0;
+        if(stone[i] || !door[i] || (kind[i]!=2u && kind[i]!=4u))continue;
+        for(int k=0;k<4;k++)for(int n=1;n<=5;n++){
+            const int at=i+step[k]*n;
+            const uint8_t *by=pigment[16u|(indexed[(at/SOURCE_W+VIEW_Y)*320+at%SOURCE_W]&15u)];
+            if(by[0]>=40u && by[1]>=40u){held++;break;}
+        }
+        for(int dy=-5;held==4 && dy<=5;dy++)for(int dx=-5;dx<=5;dx++){
+            const uint8_t *by=pigment[16u|(indexed[(y+dy+VIEW_Y)*320+x+dx]&15u)];
+            blue|=door[i+dy*SOURCE_W+dx] && by[2]>=40u && by[0]<8u;
+        }
+        if(blue)stone[i]=2u;
+    }
+    for(int turn=0;turn<8;turn++)for(int y=1;y+1<SOURCE_H;y++)for(int x=1;x+1<SOURCE_W;x++){
+        const int i=y*SOURCE_W+x;
+        int held=0;
+        if(stone[i] || !door[i] || (kind[i]!=2u && kind[i]!=4u) ||
+           (!stone[i-1] && !stone[i+1] && !stone[i-SOURCE_W] && !stone[i+SOURCE_W]))continue;
+        for(int way=-1;way<=1;way+=2)for(int step=1;step<=8 && x+way*step>=0 && x+way*step<SOURCE_W;step++){
+            const uint8_t *by=pigment[16u|(indexed[(y+VIEW_Y)*320+x+way*step]&15u)];
+            if(by[0]>=40u && by[1]>=40u && by[2]<8u){held++;break;}
+        }
+        if(held==2)stone[i]=2u;
+    }
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(stone[i])kind[i]=3u;
+}
+
 static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t *indexed,
     const uint8_t (*pigment)[3],const uint8_t *owner,const uint8_t *frame,int doorRow,
     const uint8_t *rooms,const uint8_t *gone,uint8_t *paint,uint8_t *bevel,uint8_t *glow)
@@ -6175,13 +6230,16 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
         if(c[2]>high)high=c[2];
         if(c[2]<low)low=c[2];
         if(high-low<=high/5u)continue;
+        /* The hole goes all around. A light rim outside it is the stone of the frame. */
         for(int py=y-2;py<=y+2;py++)for(int px=x-2;px<=x+2;px++)
-            if(px>=0 && py>=0 && px<SOURCE_W && py<SOURCE_H &&
-               graphic[py*SOURCE_W+px]==255u)button[py*SOURCE_W+px]=1u;
+            if(px>=0 && py>=0 && px<SOURCE_W && py<SOURCE_H && graphic[py*SOURCE_W+px]==255u){
+                const uint8_t *by=pigment[16u|(indexed[(py+VIEW_Y)*320+px]&15u)];
+                if((abs(px-x)<2 && abs(py-y)<2) || (by[0]<20u && by[1]<20u && by[2]<20u))button[py*SOURCE_W+px]=1u;
+            }
     }
-    for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++)if(graphic[y*SOURCE_W+x]==255u){
+    for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++)if(graphic[y*SOURCE_W+x]==255u && !button[y*SOURCE_W+x]){
         unsigned found=0;
-        for(int step=1;step<20 && !found && !button[y*SOURCE_W+x];step++)
+        for(int step=1;step<20 && !found;step++)
             for(int side=-1;side<=1;side+=2){
                 int at=x+side*step;
                 if(at<0 || at>=SOURCE_W)continue;
@@ -6215,6 +6273,8 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
     if(iron>400u)iron=400u;
     int energy=doors && vivid*2u>doors;
     int woodDoor=doors && !energy && wooden*4u>doors;
+    static uint8_t stone[SOURCE_W*SOURCE_H];
+    memset(stone,0,sizeof(stone));
     /* G0693's wooden panel draws its grain and the shade of its boards in the
      * same dark gray as iron. Only dark gray between light gray belongs to a
      * fitting, such as a lock or a barred window. Around it, it is a shadow. */
@@ -6235,6 +6295,7 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
             timber[i]=(sides&3u)!=3u && (sides&12u)!=12u;
         }
         for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(timber[i])kind[i]=2u;
+        progressive_door_stones(indexed,pigment,door,kind,stone);
     }
     for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++){
         int i=y*SOURCE_W+x;
@@ -6261,6 +6322,16 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
             paint[i*4+3]=255u;
             bevel[i]=(uint8_t)(FIXTURE_METAL+doorDepth[x]);
             taken++;continue;
+        }
+        /* A button is bronze in a dark hole. */
+        if(g==255u && !door[i]){
+            static const uint8_t bronze[3]={210u,112u,16u};
+            const int dark=kind[i]==1u || kind[i]==4u;
+            /* The shader lifts distant wall pictures, which are painted darker. */
+            const unsigned lift=doorRow>2?40u:doorRow==2?50u:100u;
+            for(int k=0;k<3;k++)paint[i*4+k]=dark?0u:(uint8_t)(bronze[k]*lift/100u);
+            paint[i*4+3]=255u;
+            bevel[i]=FIXTURE_WALL;taken++;continue;
         }
         /* The shader builds stairs, and the rails around the party. */
         if(rooms && !door[i] && g>=108u && g<=125u){
@@ -6308,6 +6379,7 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
                 if(yellow>=3u)c=gold;
             }
             for(int k=0;k<3;k++)paint[i*4+k]=(uint8_t)((c[k]*255u+31u)/63u);
+            if(stone[i]==2u){paint[i*4]=170u;paint[i*4+1]=paint[i*4+2]=0u;}
         }else{
             unsigned sum=0,n=0;
             if(door[i]){
@@ -6926,6 +6998,15 @@ static int progressive_compose(const M11_GameViewState *view,
         fixtures=progressive_fixture_paint(view,indexed,pigment,owner,frameOwners,
                                            progressive_door_row(view,map,tiles),
                                            roomColumns,modelled,framePaint,frameBevel,energyPixels);
+        /* The button of the door ahead (F0110) is bronze in a dark hole. Its
+         * white and gray rim is the stone of the frame. */
+        for(int i=0;fixtures && i<SOURCE_W*SOURCE_H;i++)if(frameOwners[i]>=32u){
+            uint8_t *c=framePaint+i*4;
+            const int gray=c[0]==c[1] && c[1]==c[2];
+            if(gray && c[0]>=64u){c[0]=c[1]=c[2]=182u;frameBevel[i]=184u;continue;}
+            if(!gray && (c[1]<32u || c[0]>=140u)){c[0]=210u;c[1]=112u;c[2]=16u;}
+            frameBevel[i]=FIXTURE_WALL;
+        }
         progressive_open_alcoves(&scene,frameBevel,itemWriters);
         /* The light of an energy door lies over the scene behind it. Its
          * pixels take the surface of the nearest ones between the strokes. */

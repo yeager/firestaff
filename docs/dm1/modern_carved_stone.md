@@ -216,8 +216,15 @@ the stone beside and below it (`plateEdge` and `plateShade`).
 
 ## Door buttons
 
-Colored parts of door buttons keep the original pixels, so they
-stay easy to see. Invisible pits stay hidden, also in the side views.
+A door button is bronze in a dark hole. Its colored pixels become bronze,
+the pixels next to them the hole, and a light rim outside it the stone of the
+frame. The shader lifts distant wall pictures, so the bronze is darker two and
+three squares away.
+
+The red stones on door locks are red pixels between gray or yellow ones on both
+sides; the dark pixels beside them belong to the stone. Two squares away the
+original paints them brown. There, a brown pixel with gold on all four sides
+and a blue stone close by is a red stone. Invisible pits stay hidden, also in the side views.
 The CPU renderer keeps the original pixels for all of these.
 
 The frame of a door directly ahead keeps the original joints.

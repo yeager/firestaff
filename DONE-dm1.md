@@ -1,3 +1,13 @@
+## Stones and buttons of doors in DM1 Modern
+
+The rubies on gold and steel door locks looked like brown holes, the blue
+stones were dull, and door buttons had a pale rim and original pixels. The
+stones are red and blue again, also two squares away on the gold door, and the
+button is bronze in a dark hole. Looked at on 32 doors of every kind on PC 3.4,
+and the button also on Atari ST 1.2 and Amiga 3.6, with software OpenGL only.
+Tests: `dm1_modern_carved_stone_gl`, `dm1_modern_still_gl`,
+`dm1_modern_side_marks`.
+
 ## The Vexirk's robe and hood in DM1 and CSB Modern
 
 The Vexirk had a gray habit with a yellow cord and red hands, and it stooped so

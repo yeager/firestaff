@@ -965,7 +965,7 @@ static const char fragment_shader[]=
  "     ornamentSample.rgb=mix(mix(ornamentSample.rgb,top*vec3(0.52,0.115,0.075),red),top*vec3(0.88,0.62,0.36),dull*smoothstep(0.55,0.68,share)*(1.0-smoothstep(1.1,1.3,share)));stoneForm.z=0.55;}\n"
  /* Red shades a brown or yellow plate and its keyhole: use dark bronze there.
   * Other red stays red, as in the portraits of the Hall of Champions. */
- "    if(bevel!=222.0&&share<0.15&&dull>0.9&&top>0.25){float plates=0.0;for(int k=0;k<8;k++){vec2 way=vec2(cos(float(k)*0.7854),sin(float(k)*0.7854))*(k%2==0?2.0:3.5);\n"
+ "    if(bevel!=222.0&&fixtureKind!=2.0&&share<0.15&&dull>0.9&&top>0.25){float plates=0.0;for(int k=0;k<8;k++){vec2 way=vec2(cos(float(k)*0.7854),sin(float(k)*0.7854))*(k%2==0?2.0:3.5);\n"
  "      vec4 by=texelFetch(sourceOrnamentMap,origin+clamp(ivec2(floor((turned?voteAt+0.5:at+vec2(112.0,0.0))+way)),ivec2(0),limit),0);\n"
  "      if(by.a>0.5&&by.r>0.35&&by.g>0.22*by.r&&by.b<0.5*by.r)plates+=1.0;}\n"
  "     ornamentSample.rgb=mix(ornamentSample.rgb,vec3(0.30,0.17,0.08),clamp(plates*0.5,0.0,1.0));}\n"
@@ -973,6 +973,9 @@ static const char fragment_shader[]=
  "    float cool=smoothstep(1.25,1.8,max(ornamentSample.g,ornamentSample.b)/max(ornamentSample.r,0.02))*smoothstep(0.3,0.5,top-low);\n"
  "    float green=smoothstep(1.3,1.8,ornamentSample.g/max(ornamentSample.b,0.02)),deep=1.0-smoothstep(0.25,0.6,ornamentSample.g/max(ornamentSample.b,0.02));\n"
  "    vec3 stone=mix(mix(bevel==222.0?vec3(0.40,0.55,0.60):vec3(0.26,0.58,0.54),bevel==222.0?vec3(0.11,0.18,0.23):vec3(0.13,0.21,0.40),deep),vec3(0.06,0.42,0.20),green)*top;\n"
+ /* The stones on doors are two source pixels wide. In warm light only a
+  * strong blue still looks blue. */
+ "    if(fixtureKind==2.0&&green<0.5)stone=mix(vec3(0.16,0.80,1.50),vec3(0.05,0.28,2.20),deep)*top;\n"
  "    ornamentSample.rgb=mix(ornamentSample.rgb,stone,0.97*cool);stoneForm.z=mix(stoneForm.z,0.24,cool);}\n"
  "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0&&bevel!=222.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
  "   if(steel){float gray=1.0-smoothstep(0.12,0.35,(top-low)/max(top,0.001));ornamentSample.rgb*=mix(vec3(1),vec3(0.66,0.75,0.89),gray);fixtureGloss=mix(1.0,3.0,gray);}\n"
