@@ -49,20 +49,20 @@ msgstr "GROTTEN KUNNE IKKE INDLÆSES"
 msgid "CHECK DUNGEON.DAT"
 msgstr "TJEK DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:763 src/engine/main_loop_m11.c:16070
-#: src/engine/main_loop_m11.c:16093 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:763 src/engine/main_loop_m11.c:16093
+#: src/engine/main_loop_m11.c:16116 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
-#: src/engine/main_loop_m11.c:16066 src/engine/main_loop_m11.c:16089
+#: src/engine/main_loop_m11.c:16089 src/engine/main_loop_m11.c:16112
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB-VÆRKTØJSDISK IKKE KLAR"
 
-#: src/engine/main_loop_m11.c:16068
+#: src/engine/main_loop_m11.c:16091
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "KRÆVER BEKRÆFTEDE CSB-FILER TIL FM TOWNS"
 
-#: src/engine/main_loop_m11.c:16091
+#: src/engine/main_loop_m11.c:16114
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "KRÆVER ATARI R1: HCSB.HTC, HCSB.DAT OG MINI.DAT"
 

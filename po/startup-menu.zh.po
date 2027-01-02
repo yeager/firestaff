@@ -49,20 +49,20 @@ msgstr "无法载入地牢"
 msgid "CHECK DUNGEON.DAT"
 msgstr "请检查 DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:763 src/engine/main_loop_m11.c:16070
-#: src/engine/main_loop_m11.c:16093 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:763 src/engine/main_loop_m11.c:16093
+#: src/engine/main_loop_m11.c:16116 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC 返回菜单"
 
-#: src/engine/main_loop_m11.c:16066 src/engine/main_loop_m11.c:16089
+#: src/engine/main_loop_m11.c:16089 src/engine/main_loop_m11.c:16112
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB 工具盘不可用"
 
-#: src/engine/main_loop_m11.c:16068
+#: src/engine/main_loop_m11.c:16091
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "需要已验证的 FM TOWNS 版 CSB 文件"
 
-#: src/engine/main_loop_m11.c:16091
+#: src/engine/main_loop_m11.c:16114
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "需要 ATARI R1 的 HCSB.HTC、HCSB.DAT 和 MINI.DAT"
 
