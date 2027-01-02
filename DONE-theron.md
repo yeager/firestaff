@@ -18461,3 +18461,8 @@ boxes at the top and the spell panel were compared point by point.
   lifted and put back, and with one in the hand neither RESURRECT nor CANCEL
   answers. About 500 random clicks at a mirror agree with the original; one trace is
   left: pressing the eye with a lifted thing leaves a small arrow there.
+- 2027-01-02: a whole Japanese game was won in the real window, from New Game to
+  the ending, by a script with key presses and clicks at the game's own speed
+  (Original mode, each dungeon from the save that game wrote). Dungeon 3 took
+  four tries and dungeon 4 fourteen, twelve of them through a fault of the
+  script's. Nobody has played it by hand.
