@@ -51942,6 +51942,7 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         const CSB_V1_BootProfile *csb_tick_profile =
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         uint32_t csb_time_before = csb_tick_profile->runtime.game_time;
+        int csb_level_before;
         uint32_t csb_time_after;
         /* G0299 is the party ordinal of the open mirror candidate. F0331
          * excludes it even though F0280 has already appended it to M516. */
@@ -51989,6 +51990,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             m11_csb_fall_view;
         ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.f0267_fall_view_context =
             state;
+        csb_level_before =
+            ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.current_level;
         if (csb_v1_boot_runtime_set_dungeon_view_palette_index_pc34(
                 (CSB_V1_BootProfile *)state->csbBootProfile,
                 m11_compute_dungeon_palette_index(state)) != 0 ||
@@ -51997,6 +52000,11 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 m11_csb_source_frame_and_panel, state) <= 0) {
             return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
+        /* A pit or teleporter that opened under the party: F0357 empties the
+         * queue, and the clicks that wait for it go too. */
+        if (((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.current_level !=
+            csb_level_before)
+            state->csbWaitingClickCount = 0;
         csb_time_after = ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.game_time;
         /* F0321 can wake the party during the native tick. Clear the
          * presentation mirrors before the next host input is dispatched. */
@@ -57527,7 +57535,9 @@ static void m11_csb_drain_command_queue(M11_GameViewState *state)
     if (bridge.runtime_result.movement_blocked_by_wall ||
         bridge.runtime_result.movement_blocked_by_door ||
         bridge.runtime_result.movement_blocked_by_fakewall ||
-        bridge.runtime_result.movement_blocked_by_group)
+        bridge.runtime_result.movement_blocked_by_group ||
+        /* GAMELOOP.C F0002 does the same when the party reaches a new map. */
+        bridge.runtime_result.deferred_new_party_map_index_valid)
         state->csbWaitingClickCount = 0;
     bridge.runtime_state_changed = bridge.runtime_result.runtime_state_changed;
     bridge.is_turn = bridge.queue_result.dispatchedTurn;

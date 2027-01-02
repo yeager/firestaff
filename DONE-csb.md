@@ -1,3 +1,13 @@
+## Keys and clicks that wait when the ground opens
+
+- When a pit or a teleporter opens under the party and takes it to another
+  level, the keys and clicks that were still waiting are thrown away. They
+  made the party take one more step on the new level. Also for the clicks that
+  wait behind a step onto stairs. Found by playing section h5 of the scripted
+  walk in the original Atari ST program beside Firestaff.
+  Source: GAMELOOP.C F0002, COMMAND.C F0357.
+  Test: `test_csb_v1_runtime_tick_accumulator`.
+
 ## Fireballs in a loaded save, and the order of events on the Amiga
 
 - A fireball (or any other spell in flight) that came from an Atari ST or

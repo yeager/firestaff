@@ -4628,6 +4628,10 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
 
 #define CSB_V1_TIMELINE_PASS_GUARD 16384
 
+static void csb_v1_runtime_discard_input_pc34(
+    const CSB_V1_RuntimeProfile *profile,
+    struct Dm1V1InputCommandQueuePc34Compat *queue);
+
 /* F0261 is shared by the normal F0002 loop and F0445's endgame
  * animation. The caller owns the subsequent game-time and time effects. */
 static void csb_v1_runtime_process_timeline_pc34(
@@ -4670,6 +4674,9 @@ static void csb_v1_runtime_process_timeline_pc34(
                     profile, profile->party_x, profile->party_y, 1, 0,
                     &handoff.movement);
             }
+            /* F0357 then throws away the keys and clicks that wait. */
+            csb_v1_runtime_discard_input_pc34(
+                profile, &profile->input_command_queue);
             handoff.valid = 0;
             continue;
         }

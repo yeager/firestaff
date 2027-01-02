@@ -4335,9 +4335,13 @@ static void test_csb_timeline_map_handoff_after_drain(void)
     event.c_effect = DM1_EFFECT_CLEAR;
     CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0,
           "queue the later source-map fakewall");
+    p.input_command_queue.count = 1;
+    p.input_command_queue.commands[0].command = DM1_V1_COMMAND_MOVE_FORWARD;
     CHECK(csb_v1_runtime_tick_v1(&p) == 1 && p.current_level == 1 &&
           p.party_x == 2 && p.party_y == 1,
           "the party changes map after the timeline drain");
+    CHECK(p.input_command_queue.count == 0,
+          "GAMELOOP F0357 throws away the step that waited");
     event_index = find_queued_event_type(&p, DM1_EVENT_FAKEWALL);
     CHECK((raw[real_format_square_offset(2, 1)] & 0x04u) &&
           event_index >= 0,
