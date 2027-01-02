@@ -2335,7 +2335,7 @@ static void m11_dm1_publish_alcove_target(const M11_GameViewState* state,
  * CLIKVIEW.C F0377:410-415 hit-tests the frame-owned view-cell zone. Firestaff
  * pairs its current successfully drawn box with that source view-cell so input
  * matches its own rendering. Platform-live C696/F0635 placement is still open. */
-static M11_CSBRenderedFloorTarget s_m11_csb_atari_alcove_target;
+static CSB_V1_AtariF0115ClickBounds s_m11_csb_atari_alcove_click_bounds[4];
 static CSB_V1_F0115AlcoveClickBounds s_m11_csb_amiga_alcove_click;
 static const M11_GameViewState *s_m11_csb_amiga_alcove_click_owner;
 
@@ -10598,22 +10598,13 @@ static int m11_csb_atari_st_draw_alcove_objects(
                 if (drawn && view_square == 12) {
                     const M11_Dm1FloorItemHostPresentationReceipt *r =
                         &s_m11_dm1_alcove_item_host_presentation_receipt;
-                    M11_CSBRenderedFloorTarget *t = &s_m11_csb_atari_alcove_target;
-                    int x = r->destinationX - 48, y = r->destinationY - 33;
-                    int right = x + r->destinationW, bottom = y + r->destinationH;
-                    if (r->valid && r->destinationW > 0 && r->destinationH > 0) {
-                        if (!t->valid) {
-                            t->valid = 1; t->x = x; t->y = y;
-                            t->w = right - x; t->h = bottom - y;
-                        } else {
-                            int old_right = t->x + t->w, old_bottom = t->y + t->h;
-                            if (x < t->x) t->x = x;
-                            if (y < t->y) t->y = y;
-                            if (right < old_right) right = old_right;
-                            if (bottom < old_bottom) bottom = old_bottom;
-                            t->w = right - t->x; t->h = bottom - t->y;
-                        }
-                    }
+                    if (r->valid)
+                        /* F0115 makes the box of a flat thing higher in an
+                         * alcove too, as on the floor. */
+                        (void)csb_v1_atari_f0115_click_bounds_add_object(
+                            s_m11_csb_atari_alcove_click_bounds, 0,
+                            r->destinationX - 48, r->destinationY - 33,
+                            r->destinationW, r->destinationH);
                 }
                 if (state->debugMovementTraceEnabled) {
                     fprintf(stderr,
@@ -11331,8 +11322,8 @@ static int m11_csb_present_atari_st_runtime_viewport(
     s_m11_csb_atari_facing_alcove = 0;
     s_m11_csb_atari_facing_vi_altar = 0;
     s_m11_csb_atari_facing_fountain = 0;
-    memset(&s_m11_csb_atari_alcove_target, 0,
-           sizeof(s_m11_csb_atari_alcove_target));
+    csb_v1_atari_f0115_click_bounds_clear(
+        s_m11_csb_atari_alcove_click_bounds);
 
     /* Hash the exact source-owned 224x136 indexed page after its complete
      * CSBWin/ANIM command sequence.  This is deliberately distinct from the
@@ -71349,11 +71340,8 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
         if ((m11_csb_is_fmtowns_profile(profile) &&
              m11_csb_fmtowns_alcove_hit(state, profile, 0, localX, localY)) ||
             (atari_frame_owned && s_m11_csb_atari_facing_alcove &&
-             s_m11_csb_atari_alcove_target.valid &&
-             localX >= s_m11_csb_atari_alcove_target.x &&
-             localX < s_m11_csb_atari_alcove_target.x + s_m11_csb_atari_alcove_target.w &&
-             localY >= s_m11_csb_atari_alcove_target.y &&
-             localY < s_m11_csb_atari_alcove_target.y + s_m11_csb_atari_alcove_target.h) ||
+             csb_v1_atari_f0115_click_bounds_contains(
+                 s_m11_csb_atari_alcove_click_bounds, 0, localX, localY)) ||
             (m11_csb_is_amiga_profile(profile) &&
              state == s_m11_csb_amiga_alcove_click_owner &&
              s_m11_csb_amiga_alcove_click.valid &&

@@ -24823,7 +24823,7 @@ endif()
         tests/test_m11_csb_recorded_rounds_real.c)
     target_link_libraries(test_m11_csb_recorded_rounds_real
         PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
-    foreach(round_number 4 11 12 13 14 21 22)
+    foreach(round_number 4 11 12 13 14 21 22 23)
         set(csb_home "${CMAKE_CURRENT_BINARY_DIR}/csb-round-${round_number}")
         file(MAKE_DIRECTORY "${csb_home}")
         add_test(NAME m11_csb_atari21_round_${round_number}_real

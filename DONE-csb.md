@@ -1,3 +1,15 @@
+## Flat things in alcoves of the Atari ST edition
+
+- A staff, a sword or another flat thing in an alcove could only be picked up by
+  clicking on its few rows of pixels. The original gives a flat thing a higher
+  click area, and a little below it too, as Firestaff already did for things on
+  the floor. Found by random play in the original Atari ST 2.1 program beside
+  Firestaff, from a save on level 7.
+  Source: DUNVIEW.C F0115 (the box of a thing less than 14 rows high).
+  Test: `m11_csb_atari21_round_23_real`: the original picks a staff out of the
+  alcove at 7(13,15) two rows below it, and the thrown staff draws the same
+  random numbers.
+
 ## Keys wait behind a step, like clicks
 
 - F1 to F4, save, rest and freeze went past a step that the party may not take
