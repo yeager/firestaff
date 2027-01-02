@@ -427,13 +427,14 @@ static void add_haze(DM2_ModernScene *scene, const DM2_ModernPicture *p,
                      uint32_t moment)
 {
     enum { SIDE = 192, TALL = 144, FRAMES = 4, MOTES = 150 };
-    static uint8_t *frames[2][FRAMES];
-    /* The sparks of 13/14 are yellow and green. */
-    const int warm = p->category == 13;
+    static uint8_t *frames[3][FRAMES];
+    /* The sparks of 13/14 are yellow and green, and with sixteen colors the
+     * others are cyan and do not grow faint in the dark. */
+    const int warm = p->category == 13, tone = warm ? 1 : scene->sixteen ? 2 : 0;
     const uint32_t now = moment % FRAMES;
     const float s = (float)p->side;
     if (square_solidity(scene, p)) return;
-    if (!frames[warm][now]) {
+    if (!frames[tone][now]) {
         uint32_t seed = 7919u * (now + 1u);
         uint8_t *image = calloc(SIDE * TALL, 4);
         if (!image) return;
@@ -471,7 +472,12 @@ static void add_haze(DM2_ModernScene *scene, const DM2_ModernPicture *p,
             uint8_t *to = image + i * 4;
             to[1] = (uint8_t)(to[0] + 60); to[0] = (uint8_t)(to[0] + 50); to[2] = 50;
         }
-        frames[warm][now] = image;
+        for (int i = 0; tone == 2 && i < SIDE * TALL; ++i) {
+            uint8_t *to = image + i * 4;
+            const int lit = to[1] + 90;
+            to[0] = (uint8_t)(to[0] / 2); to[1] = (uint8_t)(lit < 255 ? lit : 255);
+        }
+        frames[tone][now] = image;
     }
     for (int layer = 0; layer < 2; ++layer) {
         const float z = (float)p->forward + (layer ? -0.28f : 0.22f);
@@ -487,8 +493,8 @@ static void add_haze(DM2_ModernScene *scene, const DM2_ModernPicture *p,
         quad->z = z;
         quad->order = z;
         quad->flip = layer;
-        quad->key = 0x7e1e907100000000ull + now + (uint32_t)(warm * FRAMES);
-        quad->rgba = frames[warm][now];
+        quad->key = 0x7e1e907100000000ull + now + (uint32_t)(tone * FRAMES);
+        quad->rgba = frames[tone][now];
         quad->texture_w = SIDE;
         quad->texture_h = TALL;
     }
@@ -2534,7 +2540,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     for (int i = 0; i < 3; ++i) scene->fog[i] = 0.009f * scene->light;
     for (int i = 0; i < scene->quad_count; ++i)
         /* The sparks of a teleporter are faint in the dark. */
-        if (scene->quads[i].key >> 32 == 0x7e1e9071u)
+        if (!scene->sixteen && scene->quads[i].key >> 32 == 0x7e1e9071u)
             scene->quads[i].dim = 1.0f - fminf(1.0f, 0.20f + 1.8f * scene->light);
     if (hollow) {
         /* The last level has only its glowing floor. Around it is nothing. */

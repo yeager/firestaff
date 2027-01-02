@@ -245,7 +245,7 @@ static const char s_stoneFragment[] =
     " if(vKind==5)base*=1.0+0.55*(1.0-smoothstep(0.0,0.14,x))-0.25*smoothstep(0.3,1.0,x/max(shape,0.01));\n"
     /* In the mist the young leaves are yellow and the old ones behind green. */
     /* The Amiga and FM Towns editions have bright green leaves with blue in them. */
-    " if(vKind==5&&old>0.0)base*=mist>0.0?vec3(0.26,1.25,1.65):vec3(0.45,1.45,1.25);else if(vKind==5&&mist>0.0)base*=mix(vec3(0.30,0.95,0.55),vec3(1.0),smoothstep(0.08,0.30,vCorners.y));\n"
+    " if(vKind==5&&old>0.0)base*=mist>0.0&&vPaint.a<0.5?vec3(0.26,1.25,1.65):vec3(0.45,1.45,1.25);else if(vKind==5&&mist>0.0)base*=mix(vec3(0.30,0.95,0.55),vec3(1.0),smoothstep(0.08,0.30,vCorners.y));\n"
     " if(vKind!=5)base*=0.45+0.9*y;\n"
     " vec3 to=carried(vec3(0.16,0.02,0.10))-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
     " float lit=seen(carried(vec3(0.16,0.02,0.10)).xz,vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
@@ -2047,6 +2047,8 @@ static int build_geometry(const DM2_ModernScene *scene)
     s_dm2gl.failed = 0;
     s_dm2gl.limit = scene->reach > DM2_SCENE_CENTER_X ? DM2_VERTEX_LIMIT * 9 / 5
                                                       : DM2_VERTEX_LIMIT;
+    /* The Amiga and FM Towns editions have roots and vines besides. */
+    if (scene->sixteen) s_dm2gl.limit += s_dm2gl.limit / 5;
     world_axes(scene->direction, frame.right, frame.ahead);
     frame.x = (float)(scene->party_x & 63);
     frame.y = (float)(scene->party_y & 63);
@@ -2109,6 +2111,10 @@ static int build_geometry(const DM2_ModernScene *scene)
                 !find_hatch(scene, x, z, 0, hatch) && !find_hatch(scene, x, z, 1, hatch))
                 add_spikes(&frame, x + 0.5f, z + 0.5f, scene->sky);
         }
+    /* The crowns of trees have room of their own, or they vanish where grass
+     * and hedges have used all vertices, which a turn of the party does. */
+    if (s_dm2gl.limit < s_dm2gl.count) s_dm2gl.limit = s_dm2gl.count;
+    s_dm2gl.limit += DM2_VERTEX_LIMIT / 2;
     for (int i = 0; i < scene->fixture_count; ++i) {
         const DM2_ModernFixture *f = &scene->fixtures[i];
         const int first = s_dm2gl.count;

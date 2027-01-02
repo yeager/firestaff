@@ -74,6 +74,8 @@
 - In DM2 Modern, the floating steel balls are lit when they come right up to the party. They were black there.
 - In DM2 Modern, the slime breaks up into puddles when it dies, the two mages sink into a wide heap of robes, and the tusk plant collapses instead of fading away.
 - In DM2 Modern, the glow of the lava mounds in the caves is half as strong. The original has no such light, and it drowned the dark around them.
+- In DM2 Modern for the Amiga and FM Towns, oaks keep their leaves while the party turns. They stood bare until the next step.
+- In DM2 Modern for the Amiga and FM Towns, the sparks of teleporters are bright cyan in the dark too, and the gate of trees in the mist is green and brown instead of turquoise and gold.
 - In DM2 Modern for the Amiga and FM Towns, the standing stones and the graves are plain gray instead of almost white, the trunks of near trees are lighter, the hedges in the mist are blue-green, and the robe of the mage with tridents is red.
 - In DM2 Modern for the Amiga and FM Towns, the Thorn Demon falls apart where it lies instead of standing up again, the tusk plant sinks together, and creatures that die in a flash leave only a few specks.
 - In DM2 Modern, the movement buttons are boards with steel arrows, and the hand buttons, the eye, the mouth, the small buttons and the empty places on a champion's page are new, detailed pictures in the same places as before. They were enlarged original pixels. Checked with DM2 for PC.
