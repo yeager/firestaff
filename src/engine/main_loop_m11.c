@@ -23304,6 +23304,11 @@ native_end_return_to_menu:
             /* A key that is still down has already moved the panel's or the
              * question's selection once; it is not a held step there. */
             !gameView.graphicsPopupActive && !gameView.dialogOverlayActive &&
+            /* Nor is a letter of a name being written a step: S and W moved
+             * the row in the save list and threw the name away. */
+            !M11_GameView_Dm2SaveMenuActive(&gameView) &&
+            !M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView) &&
+            !gameView.candidateMirrorRenameActive &&
             !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
             /* A key that stays down a little longer than a tick is one key.
              * The Atari ST, the Amiga and the FM Towns wait at least as long

@@ -34124,6 +34124,20 @@ int dm2_v1_runtime_select_spell_champion(int hero_index)
     return 1;
 }
 
+int dm2_v1_runtime_spelling_champion(void)
+{
+    /* SKWINSPX/v5/skhero.cpp:2973-2997: mode 2 with a champion draws the
+     * rune panel. The magic map (v1e0b62) lies over it. */
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const int hero_index = rt->source_party.curacthero - 1;
+    if (!rt->source_party_valid || rt->source_party.curactmode != 2 ||
+        rt->source_v1e0b62 != 0 || hero_index < 0 ||
+        hero_index >= DM2_MAX_HEROES ||
+        hero_index >= rt->source_party.heros_in_party ||
+        rt->source_party.hero[hero_index].curHP <= 0) return -1;
+    return hero_index;
+}
+
 int dm2_v1_runtime_enter_spell_mode(int hero_index, int spell_hand)
 {
     /* DM2_SET_SPELLING_CHAMPION (SKWINSPX/v5/skhero.cpp:2973-2997) writes

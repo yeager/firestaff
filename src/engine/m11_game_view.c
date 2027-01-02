@@ -58667,8 +58667,35 @@ static M11_GameInputResult m11_nexus_apply_movement_input(
     return M11_GAME_INPUT_REDRAW;
 }
 
+/* DM2's runtime owns the rune panel (SKWINSPX/v5/skhero.cpp:2973-2997).
+ * A sheet, a prompt or another champion's turn may drop or move this
+ * view's own record of it while the panel stays on the screen; without
+ * this every click on a rune was then refused. */
+static void m11_dm2_follow_spell_panel(M11_GameViewState *state)
+{
+    uint8_t runes[4] = {0, 0, 0, 0};
+    int count = 0;
+    int caster;
+    if (!state || !state->active ||
+        state->sourceKind != M11_GAME_SOURCE_DM2_BOOT) return;
+    caster = dm2_v1_runtime_spelling_champion();
+    if (caster < 0 ||
+        !dm2_v1_runtime_get_spell_runes(caster, runes, (int)sizeof(runes),
+                                        &count) ||
+        (state->spellPanelOpen && state->spellBuffer.runeCount == count &&
+         state->dm1SpellCasting.magicCasterIndex == caster)) return;
+    memset(&state->spellBuffer, 0, sizeof(state->spellBuffer));
+    for (int i = 0; i < count && i < 4; ++i)
+        state->spellBuffer.runes[i] = runes[i];
+    state->spellBuffer.runeCount = count;
+    state->spellRuneRow = count;
+    state->dm1SpellCasting.magicCasterIndex = caster;
+    state->spellPanelOpen = 1;
+}
+
 static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                                              M12_MenuInput input) {
+    m11_dm2_follow_spell_panel(state);
     if (state && (state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS))
         return M11_GAME_INPUT_IGNORED;
     uint8_t command = CMD_NONE;
@@ -63368,6 +63395,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                                                      int x,
                                                      int y,
                                                      int buttonMask) {
+    m11_dm2_follow_spell_panel(state);
     if (state && state->active &&
         state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         dm2_v1_runtime_is_sleeping()) {

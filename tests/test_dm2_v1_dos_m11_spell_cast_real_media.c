@@ -70,6 +70,36 @@ static int verify_champion_turn_controls(M11_GameViewState *view, int hero)
     return 1;
 }
 
+/* The rune panel stays on the screen while a sheet is opened and closed.
+ * Its runes and the cast button must go on answering, for the champion the
+ * runtime shows, whatever this view remembered. */
+static int verify_runes_after_sheet(M11_GameViewState *view, int hero)
+{
+    DM2_V1_RuntimeSourceHeroStateReceipt before, after;
+    uint8_t runes[4] = {0, 0, 0, 0};
+    int count = -1;
+    view->dm1SpellCasting.magicCasterIndex = hero;
+    if (!M11_GameView_OpenSpellPanel(view) ||
+        !dm2_v1_runtime_clear_spell_runes(hero) ||
+        dm2_v1_runtime_spelling_champion() != hero) return 0;
+    M11_GameView_HandleInput(view, M12_MENU_INPUT_INVENTORY_TOGGLE);
+    M11_GameView_HandleInput(view, M12_MENU_INPUT_INVENTORY_TOGGLE);
+    if (view->inventoryPanelActive ||
+        dm2_v1_runtime_spelling_champion() != hero) return 0;
+    view->spellPanelOpen = 0;
+    view->dm1SpellCasting.magicCasterIndex = (hero + 1) % DM2_MAX_HEROES;
+    if (!dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &before) ||
+        before.cur_mp < 1) return 0;
+    /* The first power rune costs one point of mana. */
+    if (M11_GameView_HandlePointer(view, 238, 84, 1) != M11_GAME_INPUT_REDRAW ||
+        !dm2_v1_runtime_get_spell_runes(hero, runes, 4, &count) ||
+        count != 1 || runes[0] != 0x60 || !view->spellPanelOpen ||
+        view->dm1SpellCasting.magicCasterIndex != hero ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &after) ||
+        after.cur_mp != before.cur_mp - 1) return 0;
+    return 1;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -178,6 +208,12 @@ int main(void)
     }
     if (!verify_champion_turn_controls(&view, hero)) {
         fputs("FAIL: DOS champion facing controls did not preserve party facing\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!verify_runes_after_sheet(&view, hero)) {
+        fputs("FAIL: DOS runes stopped answering while their panel was shown\n",
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;

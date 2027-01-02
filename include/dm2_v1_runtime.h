@@ -1981,6 +1981,8 @@ int dm2_v1_runtime_player_pos_drag_active(void);
 /* Select the living DM2 champion that owns an M11 rune-cast request without
  * routing the operation through ACTIVATE_ACTION_HAND's item-action gate. */
 int dm2_v1_runtime_select_spell_champion(int hero_index);
+/* The living champion whose rune panel is on the right, or -1. */
+int dm2_v1_runtime_spelling_champion(void);
 /* SPX/DOS SET_SPELLING_CHAMPION publishes curactmode 2. In that mode the
  * active-hand query returns -1 because there is no physical hand selection. */
 /* `spell_hand` is a physical hand 0/1 when entering from action mode; -1 is

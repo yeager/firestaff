@@ -40,6 +40,17 @@ poison now go on behind the sheet, and the sheet of a champion who dies closes
 (`SKULLWIN/c_hero.cpp:2655-2683`). Everything played before this, the castle
 included, had that rest for free while a sheet was open.
 
+Random clicks and keys sent to the real window (PC in Original and Modern, Mac, Amiga,
+FM Towns) found no crash and no black picture, but two faults:
+
+- While a save was being named, the letters S and W also moved the chosen row,
+  which threw the name away. Held keys are no longer read as steps there. Checked by
+  typing a name in the window; no automatic test holds it.
+- The runes could stop answering although their panel was shown, when the view and the
+  runtime disagreed about who was casting. The view now follows the runtime
+  (`SKWINSPX/v5/skhero.cpp:2973-2997`);
+  `test_dm2_v1_dos_m11_spell_cast_real_media` holds it.
+
 `dm2_v1_towns_hand_board_real_media` holds the board, the note, the pause and the
 time behind the sheet on FM Towns and Amiga, and `test_dm2_v1_dos_native_cli_boot.sh` the pause on PC. The
 pause was not compared with a picture from the original programs.
