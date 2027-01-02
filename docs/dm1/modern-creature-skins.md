@@ -35,7 +35,8 @@ source files stay outside Git. Their SHA-256 values are in the rig lists
 [beasts](../../tools/dm1_creature_rigs_beasts.py),
 [humanoids](../../tools/dm1_creature_rigs_robed.py),
 [CSB creatures](../../tools/dm1_creature_rigs_csb.py),
-[DM2 creatures](../../tools/dm1_creature_rigs_dm2.py) and
+[DM2 creatures](../../tools/dm1_creature_rigs_dm2.py),
+[their Amiga and FM Towns forms](../../tools/dm1_creature_rigs_dm2_old.py) and
 [DM2 items](../../tools/dm1_creature_rigs_dm2_items.py)), with joints,
 proportions, colour grading and motion. Claude wrote the descriptions,
 rigs and motion.
@@ -234,6 +235,16 @@ closer to the posture and build in Original. A second Thorn Demon was
 tried and not used, because its thorns stood in one row across the shoulders.
 Flat crowns are turned about the trunk by `spread_crown` in
 `edit_dm1_creature.py`.
+
+The Amiga and FM Towns editions draw six creatures in another way: the gray
+brute 14, the banded cave crawler 15, Lord Dragoth 23 in mail, the ape-faced
+merchants 34, 67 and 68, the ape fighter 44 and the round-headed tusk plant 56.
+Their files are 400 plus the type. 467 and 468 are maps for the mesh of 434;
+`ape_merchant` in the edit tool dyes the robe, and the head of 68 gets its blue
+hood. `banded_crawler` straightens a body that was made curling sideways, and
+`gray_brute` makes the loincloth red. The merchant came as two figures side by
+side: prepare it with `--half -1`, which keeps the one on the creature's right.
+Files 300 to 366 are other bodies in those editions' colors (`old_color`).
 
 The DM2 bodies are not scored. They were compared with Original in the dungeon,
 in software OpenGL. The beaked plant, the archer larva and the axe warrior 66 are

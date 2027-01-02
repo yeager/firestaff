@@ -920,10 +920,84 @@ def gate_leg(model):
 
 EYES = (0.034, 1.631, 0.20)  # Dragoth's
 EYE = (0.055, 0.82, 0.40)
+def banded_crawler(model, keep=0.35):
+    """Straighten the body, which was made curling away behind its head. keep is how much of the curl stays."""
+    spine = np.array([(-0.58, 1.9), (-0.58, 1.2), (-0.57, 0.75), (-0.45, 0.35), (-0.20, -0.05), (0.08, -0.45), (0.34, -0.85), (0.62, -1.25), (0.86, -1.60), (1.00, -1.90)])
+    fine = np.linspace(0, len(spine) - 1, 400)
+    line = np.stack([np.interp(fine, np.arange(len(spine)), spine[:, k]) for k in (0, 1)], 1)
+    line = np.stack([gaussian_filter(line[:, k], 14, mode="nearest") for k in (0, 1)], 1)
+    along = np.gradient(line, axis=0)
+    size = np.linalg.norm(along, axis=1)
+    angle = np.arctan2(along[:, 0], -along[:, 1])
+    less = np.stack([np.sin(keep * angle), -np.cos(keep * angle)], 1)
+    new = np.concatenate([[line[0]], line[0] + np.cumsum(0.5 * (less[1:] * size[1:, None] + less[:-1] * size[:-1, None]), 0)])
+    new += (0.58, 0)
+    # Each point follows a smooth blend of the places on the line near it, so the hide does not tear.
+    flat = model.p[:, [0, 2]]
+    gap = ((flat[:, None] - line[None]) ** 2).sum(2)
+    near = np.exp(-(gap - gap.min(1, keepdims=True)) / 0.02)
+    at = (near * fine).sum(1) / near.sum(1)
+    pick = lambda v: np.stack([np.interp(at, fine, v[:, k]) for k in (0, 1)], 1)
+    swing = np.interp(at, fine, (1 - keep) * angle)
+    off = flat - pick(line)
+    c, s = np.cos(swing), np.sin(swing)
+    moved = pick(new) + np.stack([c * off[:, 0] + s * off[:, 1], c * off[:, 1] - s * off[:, 0]], 1)
+    model.p[:, 0], model.p[:, 2] = moved[:, 0], moved[:, 1] + 0.3
+
+
+def dye(colour, share, target, grey):
+    """Give a share of each pixel the target colour, with the light and dark of the old one. grey is the level that gets it."""
+    level = colour.mean(-1, keepdims=True) / grey
+    return colour * (1 - share[:, None]) + share[:, None] * np.clip(level * np.asarray(target), 0, 1)
+
+
+def gray_brute(model):
+    """The belt and the loincloth are red, as in the sixteen-colour editions."""
+    at, _, (row, column) = model.texels()
+    c = model.maps["colour"][row, column]
+    warm = np.clip((c[:, 0] / np.maximum(c[:, 2], 1e-3) - 1.30) / 0.25, 0, 1)
+    low = np.clip((1.06 - at[:, 1]) / 0.03, 0, 1) * np.clip((at[:, 1] - 0.26) / 0.03, 0, 1) * (np.abs(at[:, 0]) < 0.50)
+    model.maps["colour"][row, column] = dye(c, 0.85 * warm * low, (0.52, 0.07, 0.05), 0.24)
+
+
+def ape_merchant(model, robe, hood):
+    """The brown and the blue merchant of the sixteen-colour editions. The sculpt wears red."""
+    at, _, (row, column) = model.texels()
+    c = model.maps["colour"][row, column]
+    x, y, z = np.abs(at[:, 0]), at[:, 1], at[:, 2]
+    soft = lambda v, a, b: np.clip((v - a) / (b - a), 0, 1)
+    warm = (c[:, 0] - c[:, 1]) / np.maximum(c[:, 0], 1e-3)
+    yellow = (c[:, 1] - c[:, 2]) / np.maximum(c[:, 0], 1e-3)
+    head = soft(y, 1.485, 1.50) * soft(0.30 - x, 0, 0.02)
+    cloth = soft(warm, 0.42, 0.52) * (1 - soft(yellow, 0.16, 0.26)) * (1 - head)
+    hair = soft(np.interp(y, [1.48, 1.50, 1.62, 1.68, 1.72, 1.8], [-0.3, 0.04, 0.05, 0.14, 0.4, 0.4]) - z, -0.008, 0.008)
+    hair *= 1 - soft(yellow, 0.26, 0.36)
+    trim = soft(yellow, 0.16, 0.26) * soft(warm, 0.08, 0.16) * (1 - hair)
+    face = ((y > 1.36) & (x < 0.17) & (z > 0.03)) * (1 - trim) * (1 - cloth)
+    c = dye(c, cloth, robe, 0.25)
+    c = dye(c, trim, (0.86, 0.61, 0.18), 0.52)
+    if hood:
+        edge = np.abs(np.interp(y, [1.48, 1.50, 1.62, 1.68, 1.72, 1.8], [-0.3, 0.04, 0.05, 0.14, 0.4, 0.4]) - z)
+        rim = hair * (1 - soft(edge, 0.022, 0.028)) * soft(y, 1.48, 1.50) * (1 - soft(y, 1.72, 1.73))
+        c = dye(c, hair, robe, 0.27)
+        c = dye(c, rim, (0.86, 0.61, 0.18), 0.33)
+        skin = face * (1 - hair) * (1 - soft(x, 0.065 + 0.02 * soft(y, 1.5, 1.6), 0.085 + 0.02 * soft(y, 1.5, 1.6)))
+        c = dye(c, skin, (0.34, 0.16, 0.10), 0.62)
+        c = dye(c, face * (1 - hair) * (1 - skin), (0.34, 0.34, 0.36), 0.60)
+    else:
+        mane = np.maximum(hair, face * soft(x, 0.085, 0.105) * (1 - soft(y, 1.66, 1.68)))
+        mane = np.maximum(mane, face * (1 - soft(y, 1.385, 1.40)))
+        c = dye(c, mane * (1 - hair), (0.24, 0.13, 0.07), 0.55)
+        c = dye(c, hair, (0.24, 0.13, 0.07), 0.24)
+    model.maps["colour"][row, column] = c
+
+
 EDITS = {
     0: scorpion, 1: swamp_slime, 2: giggler, 16: trolin, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 14: vexirk,
     17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man, 57: muncher,
-    109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 156: tusk_plant, 166: axe_warrior, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 213: hollow_oak, 219: twisted_tree, 220: gate_leg, 118: tree_gorgon,
+    109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 156: tusk_plant, 166: axe_warrior, 173: wraith, 182: lion_man, 414: gray_brute, 415: banded_crawler,
+    467: lambda model: ape_merchant(model, (0.36, 0.20, 0.09), False), 468: lambda model: ape_merchant(model, (0.07, 0.10, 0.43), True),
+    211: gargoyle, 214: skull, 213: hollow_oak, 219: twisted_tree, 220: gate_leg, 118: tree_gorgon,
 }
 
 if __name__ == "__main__":

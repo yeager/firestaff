@@ -1,6 +1,6 @@
 """Fit a sculpted creature, thin its mesh and keep its own maps. Needs bpy 5, numpy and Pillow.
 
-prepare_dm1_creature.py SOURCE_GLB OUT_DIR --turn DEGREES [--triangles N] [--size N] [--crown Y]
+prepare_dm1_creature.py SOURCE_GLB OUT_DIR --turn DEGREES [--triangles N] [--size N] [--half -1|1]
 
 The sculpt keeps its UV layout, so colour, normal, roughness and metal maps carry over
 untouched. Only ambient occlusion is baked. Run export_dm1_creature.py on OUT_DIR afterwards."""
@@ -27,6 +27,10 @@ parser.add_argument(
 )
 parser.add_argument("--triangles", type=int, default=20000)
 parser.add_argument("--size", type=int, default=2048)
+parser.add_argument(
+    "--half", type=int, choices=(-1, 1), default=0,
+    help="keep one of two figures that stand side by side: the one on this side of the middle",
+)
 options = parser.parse_args()
 options.out.mkdir(parents=True, exist_ok=True)
 
@@ -70,6 +74,18 @@ points = np.empty(len(mesh.vertices) * 3)
 mesh.vertices.foreach_get("co", points)
 turn = Matrix.Rotation(radians(options.turn), 4, "Z")
 q = points.reshape(-1, 3) @ np.array(turn.to_3x3()).T
+if options.half:
+    middle = (q[:, 0].min() + q[:, 0].max()) / 2
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.verts.ensure_lookup_table()
+    other = [bm.verts[i] for i in np.flatnonzero((q[:, 0] - middle) * options.half < 0)]
+    bmesh.ops.delete(bm, geom=other, context="VERTS")
+    bm.to_mesh(mesh)
+    bm.free()
+    points = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", points)
+    q = points.reshape(-1, 3) @ np.array(turn.to_3x3()).T
 scale = 1.8 / np.ptp(q[:, 2])
 middle = (q.min(0) + q.max(0)) / 2
 mesh.transform(

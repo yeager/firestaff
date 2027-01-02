@@ -12,8 +12,9 @@ typedef struct DM2_ModernMeshVertex {
 } DM2_ModernMeshVertex;
 
 /* 1 to 99 are shared with DM1 and CSB. DM2's own are 100 and the GDAT type.
- * 201 to 206 are its items, one pixel wide at size 1. */
-enum { DM2_BODY_FILES = 400 };
+ * 201 to 206 are its items, one pixel wide at size 1. 400 and the type are the
+ * creatures that the Amiga and FM Towns editions draw in another way. */
+enum { DM2_BODY_FILES = 500 };
 /* DM1's graphics of floor items have numbers below this. */
 enum { DM2_ITEM_FILES = 600 };
 

@@ -111,6 +111,8 @@ its square is, and depth only decides what hides what.
   34 (also 67 and 68 in other colors), 44, 56, 66 (also 72) and 82. The tusk
   plant 56 waits with its mouths just out of the ground (picture 0x23), turns
   them to the party and is loose earth in pictures 0x33 to 0x3e.
+  On the Amiga and FM Towns 14, 15, 23, 34, 44, 56, 67 and 68 have bodies of
+  their own, 400 plus the type (the list `old` in `creature_twin`).
 - Items that DM1 has as well use those models, as wide as DM2's own picture.
   Files 201 to 206 are the kite shield, the closed and the horned helmet, the
   spiked club, the ring mail and the dragon staff. The shields share one model

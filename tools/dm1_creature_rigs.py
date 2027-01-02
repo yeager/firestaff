@@ -10,12 +10,13 @@ import dm1_creature_rigs_beasts as beasts
 import dm1_creature_rigs_csb as csb
 import dm1_creature_rigs_dm2 as dm2
 import dm1_creature_rigs_dm2_items as dm2_items
+import dm1_creature_rigs_dm2_old as dm2_old
 import dm1_creature_rigs_robed as robed
 from dm1_creature_dyes import DYES, dyed
 from dm1_creature_poses import attitude, biped, biped_pose, blend, gait, nowhere, pitch, stance
 from dm1_joints import turn
 
-RIGS = {**beasts.RIGS, **robed.RIGS, **csb.RIGS, **dm2.RIGS, **dm2_items.ITEMS}
+RIGS = {**beasts.RIGS, **robed.RIGS, **csb.RIGS, **dm2.RIGS, **dm2_old.RIGS, **dm2_items.ITEMS}
 
 # Mummy: Tripo text-to-model, the second one, wrapped from crown to toe.
 MUMMY = dict(
