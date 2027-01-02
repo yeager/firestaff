@@ -7153,6 +7153,15 @@ static const float viewport_source_light[6] = {
     1.0f, 75.0f / 99.0f, 50.0f / 99.0f, 25.0f / 99.0f, 10.0f / 99.0f, 0.0f
 };
 
+/* A step or a turn carries the eye away from its place behind the party. */
+static int eye_passing(const float view_projection[16])
+{
+    float eye[3];
+    return csb_v22_projection_eye(view_projection, eye) &&
+        (fabsf(eye[0]) > 0.001f || fabsf(view_projection[3]) > 0.0001f ||
+         fabsf(eye[2] - CSB_V22_PROJECTION_A / CSB_V22_PROJECTION_B) > 0.01f);
+}
+
 static int draw_wide_once(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
@@ -7181,6 +7190,7 @@ static int draw_wide_once(
     if (!state->wide_scene)
         state->wide_scene = (CSB_V22_WideScene *)malloc(sizeof(*state->wide_scene));
     state->wide_geometry_cache.carved_stone = state->carved_stone;
+    state->wide_geometry_cache.passing = eye_passing(view_projection);
     if (!state->wide_scene || !csb_v22_wide_scene_prepare_frame_cached(runtime,
             state->width, state->height, material->rects,
             state->wide_scene, runtime->dungeon_handle == profile->runtime.dungeon_handle

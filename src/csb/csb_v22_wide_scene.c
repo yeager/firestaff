@@ -59,6 +59,44 @@ static int far_solid(const CSB_V1_RuntimeProfile *runtime, int depth,
     return 0;
 }
 
+static int scene_cell(const CSB_V22_WideScene *scene, int depth, int lateral)
+{
+    for (int i = 0; i < scene->cells.count; ++i)
+        if (scene->cells.cells[i].depth == depth &&
+            scene->cells.cells[i].lateral == lateral) return 1;
+    return 0;
+}
+
+/* An eye on its way turns up to 45 degrees, where a 32:9 picture reaches a
+ * little behind the party, and comes out between two squares. Collect the
+ * squares it meets there. The scene draws all walls of its own solid squares. */
+static void find_around(const CSB_V22_WideScene *scene,
+    const CSB_V1_RuntimeProfile *runtime, CSB_V22_WideFar *out)
+{
+    static const int next[4][3] = {{1, 0, 2}, {0, -1, 4}, {0, 1, 8}, {-1, 0, 64}};
+    for (int depth = -1; depth <= CSB_V22_WIDE_MAX_DEPTH; ++depth)
+        for (int lateral = -5; lateral <= 5; ++lateral) {
+            int faces = !scene_cell(scene, depth, lateral);
+            /* The floor right behind the party shows also where rock is. */
+            if (!(depth < 0 && abs(lateral) <= 1) && (depth || lateral) &&
+                far_solid(runtime, depth, lateral, NULL)) continue;
+            for (int side = 0; side < 4; ++side) {
+                const int d = depth + next[side][0], l = lateral + next[side][1];
+                /* Behind the party only walls that face away from it: others
+                 * would stand before an eye that comes from there. */
+                if (depth < 0 && (side == 0 || side == 3 || lateral * next[side][1] < 1)) continue;
+                if (depth > 0 && side == 3) continue;
+                if (!scene_cell(scene, d, l) && far_solid(runtime, d, l, NULL))
+                    faces |= next[side][2];
+            }
+            if (!faces || out->count >= CSB_V22_WIDE_FAR_MAX) continue;
+            out->cells[out->count].depth = (int8_t)depth;
+            out->cells[out->count].lateral = (int8_t)lateral;
+            out->cells[out->count].door_set = 0;
+            out->cells[out->count++].faces = (uint8_t)faces;
+        }
+}
+
 /* The original draws walls up to the third row (DUNVIEW.C F0128). In the
  * carved stone view that left a black box at the end of a long corridor.
  * Collect what can be reached from that row. */
@@ -68,7 +106,6 @@ static void find_far(const CSB_V22_WideScene *scene,
 {
     enum { ROWS = CSB_V22_WIDE_FAR_DEPTH - 2, SPAN = 33 };
     uint8_t reached[ROWS][SPAN] = {{0}};
-    memset(out, 0, sizeof(*out));
     for (int i = 0; i < scene->cells.count; ++i) {
         const CSB_V22_WideCell *cell = &scene->cells.cells[i];
         if (cell->depth == 3)
@@ -111,9 +148,9 @@ static void find_far(const CSB_V22_WideScene *scene,
 static int draw_far(CSB_V22_WideScene *scene, const CSB_V22_AtlasRect *rects)
 {
     static const float uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-    static const float normals[7][3] = {
+    static const float normals[8][3] = {
         {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0},
-        {0, 0, 1}, {1, 0, 0}};
+        {0, 0, 1}, {1, 0, 0}, {0, 0, -1}};
     CSB_V22_DrawPacket one;
     CSB_V22_SceneMesh mesh;
     for (int i = 0; i < scene->beyond.count; ++i) {
@@ -121,22 +158,23 @@ static int draw_far(CSB_V22_WideScene *scene, const CSB_V22_AtlasRect *rects)
         const float l = (float)scene->beyond.cells[i].lateral - 0.5f, r = l + 1.0f;
         const float n = 0.5f - (float)scene->beyond.cells[i].depth, f = n - 1.0f;
         const float x = l + 0.5f, z = n - 0.5f;
-        const float corners[7][4][3] = {
+        const float corners[8][4][3] = {
             {{l, 0, n}, {r, 0, n}, {r, 0, f}, {l, 0, f}},
             {{l, 1, f}, {r, 1, f}, {r, 1, n}, {l, 1, n}},
             {{l, 0, f}, {r, 0, f}, {r, 1, f}, {l, 1, f}},
             {{l, 0, n}, {l, 0, f}, {l, 1, f}, {l, 1, n}},
             {{r, 0, f}, {r, 0, n}, {r, 1, n}, {r, 1, f}},
             {{l, 0, z}, {r, 0, z}, {r, 1, z}, {l, 1, z}},
-            {{x, 0, n}, {x, 0, f}, {x, 1, f}, {x, 1, n}}};
+            {{x, 0, n}, {x, 0, f}, {x, 1, f}, {x, 1, n}},
+            {{r, 0, n}, {l, 0, n}, {l, 1, n}, {r, 1, n}}};
         mesh.quad_count = 0;
-        for (int side = 0; side < 7; ++side) {
+        for (int side = 0; side < 8; ++side) {
             if (!(faces & (side < 2 ? 1 : 1 << (side - 1)))) continue;
             CSB_V22_MeshQuad *quad = &mesh.quads[mesh.quad_count++];
             memset(quad, 0, sizeof(*quad));
             quad->surface = side == 0 ? CSB_V22_MESH_FLOOR :
                 side == 1 ? CSB_V22_MESH_CEILING :
-                side < 5 ? CSB_V22_MESH_WALL : CSB_V22_MESH_DOOR;
+                side < 5 || side == 7 ? CSB_V22_MESH_WALL : CSB_V22_MESH_DOOR;
             quad->door_set = scene->beyond.cells[i].door_set;
             quad->door_shadow_skip = 1;
             memcpy(quad->normal, normals[side], sizeof(quad->normal));
@@ -305,9 +343,11 @@ static int prepare(
             runtime->party_dir, width, height, &workspace->cells))
         return 0;
     ceiling_pits(runtime, &workspace->cells);
+    memset(&workspace->beyond, 0, sizeof(workspace->beyond));
+    if (cache && cache->passing)
+        find_around(workspace, runtime, &workspace->beyond);
     if (cache && cache->carved_stone)
         find_far(workspace, runtime, width, height, &workspace->beyond);
-    else memset(&workspace->beyond, 0, sizeof(workspace->beyond));
     if (doors && (doors->level != runtime->current_level ||
                   doors->x != runtime->party_x || doors->y != runtime->party_y ||
                   doors->direction != runtime->party_dir)) doors = NULL;

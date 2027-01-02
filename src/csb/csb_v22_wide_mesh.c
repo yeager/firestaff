@@ -22,6 +22,31 @@ static void continue_wall_behind(CSB_V22_SceneMesh *mesh, int lateral)
     for (int v = 0; v < 4; ++v) front->vertices[v].z += 1.0f;
 }
 
+/* A door beside the party hangs in the middle of its square, so a wide picture
+ * saw past the near end of the leaf into the dark. Let the wall that the door
+ * is set in go on from there. */
+static void wall_beside_door(CSB_V22_SceneMesh *mesh, int lateral)
+{
+    static const float uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    const float x = 0.94f * (float)lateral, near_z = 1.48f, far_z = 0.48f;
+    CSB_V22_MeshQuad *quad;
+    if (mesh->quad_count >= CSB_V22_SCENE_MESH_MAX_QUADS) return;
+    quad = &mesh->quads[mesh->quad_count++];
+    memset(quad, 0, sizeof(*quad));
+    quad->surface = CSB_V22_MESH_WALL;
+    quad->door_set = -1;
+    quad->normal[0] = -(float)lateral;
+    for (int v = 0; v < 4; ++v) {
+        /* Counterclockwise from inside the party's column. */
+        const int along = v == 1 || v == 2;
+        quad->vertices[v].x = x;
+        quad->vertices[v].y = v < 2 ? 0.0f : 1.0f;
+        quad->vertices[v].z = along == (lateral > 0) ? near_z : far_z;
+        quad->vertices[v].u = uv[v][0];
+        quad->vertices[v].v = uv[v][1];
+    }
+}
+
 /* The top corners of a wide picture see a little of the ceiling behind the
  * party's row. Put the next length there. */
 static void continue_ceiling_behind(CSB_V22_SceneMesh *mesh)
@@ -137,6 +162,11 @@ int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
             (cell.square_type == 0 ||
              (cell.square_type == 6 && !(cell.raw_square & 4))))
             continue_wall_behind(&cell_mesh, wide->lateral);
+        /* The party cannot pass a door that is more than a quarter closed. */
+        if (wide->depth == 0 && (wide->lateral == -1 || wide->lateral == 1) &&
+            cell.square_type == 4 && cell.door_state >= 2 && cell.door_state <= 4 &&
+            ((cell.raw_square >> 3) & 1) == (direction & 1))
+            wall_beside_door(&cell_mesh, wide->lateral);
         if (wide->depth == 0) continue_ceiling_behind(&cell_mesh);
         if (wide->ceiling_pit) open_ceiling(&cell_mesh, wide);
         for (int q = 0; q < cell_mesh.quad_count; ++q) {

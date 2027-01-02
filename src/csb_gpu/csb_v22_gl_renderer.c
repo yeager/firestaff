@@ -16,6 +16,7 @@
 #include "csb_v22_torch_wall_mask.h"
 #include "csb_v22_focus_budget.h"
 #include "csb_v22_shadow_cull.h"
+#include "csb_v22_glide.h"
 #include "csb_v22_soft_texture.h"
 
 /* SDL_LoadPNG needs SDL 3.4. The packaged builds also use SDL 3.2. */
@@ -300,6 +301,8 @@ static const char scene_fragment_source[] =
     "#ifdef CSB_NO_TORCHES\nconst int torch_light_count=0;\n"
     "#else\nuniform int torch_light_count;\n#endif\n"
     "uniform vec4 torch_lights[16];\n"
+    /* The torch of the party, and the light around it. */
+    "uniform vec3 stone_lamp,party_key;\n"
     "uniform vec3 torch_colors[16];\n"
     "uniform uvec4 torch_wall_masks[48];\n"
     "uniform int wall_count;"
@@ -948,7 +951,7 @@ static const char scene_fragment_source[] =
     "if(planar_pass!=0 && world_pos.y<=planar_height+0.001) discard;"
     "vec3 eye=scene_eye;if(planar_pass!=0)eye.y=2.0*planar_height-eye.y;"
     "\n#ifdef CSB_STONE\nvec3 light_delta=stone_lamp-world_pos;"
-    "\n#else\nvec3 light_delta=vec3(0.0,0.5,0.0)-world_pos;\n#endif\n"
+    "\n#else\nvec3 light_delta=party_key-world_pos;\n#endif\n"
     "vec3 v=normalize(eye-world_pos);"
     "vec3 l=normalize(light_delta);"
     "vec3 h=normalize(l+v);\n"
@@ -966,13 +969,13 @@ static const char scene_fragment_source[] =
      * Modern. The inverse square left them black two squares away. */
     "\n#ifdef CSB_STONE\nif(source_mask==0&&decal_mode==0)"
     "intensity=max(intensity,mix(11.0,7.0,smoothstep(0.8,3.5,length(light_delta))));\n#endif\n"
-    "float pit_direct=pit_shaft?pit_light_visibility(world_pos,vec3(0.0,0.5,0.0)):1.0;"
+    "float pit_direct=pit_shaft?pit_light_visibility(world_pos,party_key):1.0;"
     /* A creature receives shadows from other creatures, excluding its own
      * proxy. Equipment has no reliable owner and remains unchanged. */
     "float key_visibility=1.0;"
     "if(nl>0.0&&key_actor_shadows!=0&&receiver_shadow_bit!=0u){"
     "uint bits=receiver_key_bits;"
-    "if(bits!=0u)key_visibility=body_visibility(vec3(0.0,0.5,0.0),world_pos,bits,0.045);}"
+    "if(bits!=0u)key_visibility=body_visibility(party_key,world_pos,bits,0.045);}"
     /* The camera key is a fill approximation. Its coarse body proxy
      * grounds actors on horizontal surfaces, but projects conspicuous
      * circles onto walls. Wall and wall-decal shadows use actual torch
@@ -981,7 +984,7 @@ static const char scene_fragment_source[] =
     "((abs(world_pos.y)<0.015&&n0.y>0.85)||"
     "(abs(world_pos.y-1.0)<0.001&&n0.y< -0.95))){"
     "uint bits=actor_shadow_count==32?0xffffffffu:((1u<<uint(actor_shadow_count))-1u);"
-    "key_visibility=body_visibility(vec3(0.0,0.5,0.0),world_pos,bits,0.045);}"
+    "key_visibility=body_visibility(party_key,world_pos,bits,0.045);}"
     "float diffuse_response=rough_diffuse(n,v,l,rough,rough_diffuse_strength);"
     "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi*diffuse_response+spec*source_specular_light)*nl*intensity*pit_direct*key_visibility;\n"
     "#ifdef CSB_STONE\nradiance*=stone_key*source_fog_light;\n#endif\n"
@@ -4175,6 +4178,8 @@ static int draw_internal(
     CSB_V22_ShadowReceiverBounds receiver_bounds[CSB_V22_GL_MAX_ACTORS];
     float focus_bottoms[CSB_V22_GL_MAX_ACTORS], focus_tops[CSB_V22_GL_MAX_ACTORS];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
+    static const float still_lamp[3] = {0.26f, 0.78f, -0.10f}, still_key[3] = {0.0f, 0.5f, 0.0f};
+    float stone_lamp[3], party_key[3];
     float torch_colors[CSB_V22_TORCH_MASK_LIGHTS * 3];
     uint32_t torch_actor_masks[CSB_V22_TORCH_MASK_LIGHTS] = {0};
     uint32_t torch_wall_masks[CSB_V22_TORCH_MASK_LIGHTS][CSB_V22_TORCH_MASK_WORDS];
@@ -4307,6 +4312,9 @@ static int draw_internal(
     /* Orthographic/custom callers retain the historical fallback eye.
      * Light positions remain in avatar-relative world space. */
     (void)csb_v22_projection_eye(view_projection, scene_eye);
+    /* The party carries its light along on a step or a turn. */
+    csb_v22_glide_carried(view_projection, still_lamp, stone_lamp);
+    csb_v22_glide_carried(view_projection, still_key, party_key);
     for (i = 0; i < packet->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS; ++i)
         if (!isfinite(packet->vertices[i])) return 0;
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
@@ -4558,7 +4566,6 @@ static int draw_internal(
     /* The per-pixel shader uses the same conservative XZ rejection.
      * Restrict each creature's key and torch masks once per draw. */
     if (creature_shadow_bits) {
-        const float key_light[3]={0.0f,0.5f,0.0f};
         for (int a=0;a<actor_count;++a) {
             if (!actor_receiver_bits[a]) continue;
             uint32_t bits=creature_shadow_bits & ~actor_receiver_bits[a];
@@ -4567,7 +4574,7 @@ static int draw_internal(
                 if (!(bits&bit)) continue;
                 const float *proxy=actor_shadows+j*4;
                 if (state->key_actor_shadows &&
-                    csb_v22_shadow_may_reach_receiver(proxy,key_light,&receiver_bounds[a]))
+                    csb_v22_shadow_may_reach_receiver(proxy,party_key,&receiver_bounds[a]))
                     receiver_key_bits[a]|=bit;
                 for (int light=0;light<torch_light_count;++light)
                     if ((torch_actor_masks[light]&bit) &&
@@ -4897,6 +4904,8 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(program, "planar_ripple_phase"),
                 state->planar_ripple_phase);
     glUniform3fv(glGetUniformLocation(program, "scene_eye"), 1, scene_eye);
+    glUniform3fv(glGetUniformLocation(program, "stone_lamp"), 1, stone_lamp);
+    glUniform3fv(glGetUniformLocation(program, "party_key"), 1, party_key);
     /* Match the source raster's fixed camera independently of the current
      * view. The scene extent preserves the original 224:136 aperture. */
     float horizontal_projection[16];

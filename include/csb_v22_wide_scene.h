@@ -5,10 +5,11 @@
 #include "csb_v22_scene_things_pc34.h"
 #include "csb_v22_wide_visible_packet.h"
 
-/* Squares from the third row ahead to the eighth that the carved stone view
- * draws as plain walls, floor and ceiling in the dark. `faces` has bit 0 for
- * the floor and ceiling, bits 1, 2 and 3 for a wall ahead, to the left and to
- * the right, and bits 4 and 5 for a closed door across or along the view. */
+/* Squares from the third row ahead to the eighth, and around the party for an
+ * eye on its way, that the carved stone view draws as plain walls, floor and
+ * ceiling in the dark. `faces` has bit 0 for the floor and ceiling, bits 1, 2
+ * and 3 for a wall ahead, to the left and to the right, bits 4 and 5 for a
+ * closed door across or along the view, and bit 6 for a wall at the near side. */
 #define CSB_V22_WIDE_FAR_DEPTH 8
 #define CSB_V22_WIDE_FAR_MAX 297
 typedef struct CSB_V22_WideFar {
@@ -75,6 +76,9 @@ typedef struct CSB_V22_WideGeometryCache {
     /* Set by the caller, once. Stairs ahead become closed walls, because the
      * carved stone shader builds the flight behind them. */
     int carved_stone;
+    /* Set by the caller for an eye on its way through a step or a turn. Also
+     * builds the squares around the party that the still view leaves out. */
+    int passing;
 } CSB_V22_WideGeometryCache;
 
 int csb_v22_wide_scene_prepare_frame_cached(

@@ -23759,6 +23759,7 @@ native_end_return_to_menu:
             if (gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                 gameView.presentationMode == M12_PRESENTATION_V22_MODERN)
                 motionVisible |= csb_v22_sculpt_moving();
+            M11_CsbV22Wide_SetClock(scriptCursor && *scriptCursor ? 0 : motionNow);
 #endif
             /* A view from the background thread is ready to be shown. */
             if (M11_NeuralView_TakeFinished() && !gameFrameNeedsPresent &&
@@ -23768,11 +23769,16 @@ native_end_return_to_menu:
                 M11_GameView_Dm2PressedControlDone((uint64_t)SDL_GetTicks()))
                 (void)m11_present_game_frame(&gameView, NULL);
             /* A step of the party glides, as smoothly as the screen can. */
-            const int gliding = gameView.sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+            int gliding = gameView.sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
                 gameView.presentationMode == M12_PRESENTATION_V22_MODERN &&
                 M11_Dm2Modern_Gliding();
-            if (!gameFrameNeedsPresent && motionVisible &&
-                (gliding || motionNow >= motionNext)) {
+#if defined(FIRESTAFF_CSB_V22_GL)
+            gliding |= gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                gameView.presentationMode == M12_PRESENTATION_V22_MODERN &&
+                M11_CsbV22Wide_Gliding();
+#endif
+            if (!gameFrameNeedsPresent && (gliding ||
+                (motionVisible && motionNow >= motionNext))) {
                 (void)m11_present_game_frame(&gameView, NULL);
                 const Uint64 motionCost = SDL_GetTicks() - motionNow;
                 static int motionSlow;

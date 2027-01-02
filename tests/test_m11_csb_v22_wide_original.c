@@ -207,6 +207,62 @@ int main(int argc, char **argv)
         CHECK(M11_CsbV22Present_Draw(view,page));
         CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
     }
+    /* A step glides: the picture changes on the way and ends as a still
+     * view. Without a clock the new square shows at once. */
+    {
+        CSB_V1_RuntimeProfile *game=&launch.profile->runtime;
+        const size_t bytes=(size_t)1280*360*4;
+        uint8_t *shots=malloc(bytes*4);
+        const int y0=game->party_y;
+        int same=1;
+        CHECK(shots);
+        for (int i=0;i<4;++i) {
+            /* 0: still, 1: on its way, 2: there, 3: there without a clock. */
+            static const uint64_t clock[4]={5000,5090,5400,0};
+            M11_CsbV22Wide_SetClock(clock[i]);
+            if (i==1) game->party_y=y0-1;
+            if (i==3) {
+                CHECK(M11_CsbV22Present_Draw(view,page));
+                M11_CsbV22Present_Close();
+            }
+            CHECK(M11_CsbV22Present_Draw(view,page));
+            if (i==1) {
+                M11_CsbV22Wide_SetClock(5130);
+                CHECK(M11_CsbV22Wide_Gliding() && M11_CsbV22Present_Draw(view,page));
+                CHECK(M11_CsbV22Wide_Gliding());
+                /* No older frame is mixed in, so the same moment looks the same. */
+                const uint8_t *again=M11_Render_GetPresentedRGBA(&w,&h);
+                CHECK(again && w==1280 && h==360);
+                memcpy(shots+bytes*2,again,bytes);
+                CHECK(M11_CsbV22Present_Draw(view,page));
+                again=M11_Render_GetPresentedRGBA(&w,&h);
+                CHECK(again && memcmp(shots+bytes*2,again,bytes)==0);
+            } else CHECK(!M11_CsbV22Wide_Gliding());
+            const uint8_t *shown=M11_Render_GetPresentedRGBA(&w,&h);
+            CHECK(shown && w==1280 && h==360);
+            memcpy(shots+bytes*i,shown,bytes);
+        }
+        /* The world is between the strips of the page. */
+        int way=0, end=0;
+        double total=0.0;
+        for (size_t i=0;i<bytes;++i) {
+            way+=abs(shots[i]-shots[bytes+i])>24;
+            end+=abs(shots[bytes+i]-shots[bytes*2+i])>24;
+            total+=abs(shots[bytes*2+i]-shots[bytes*3+i]);
+        }
+        same=total/(double)bytes<6.0;
+        printf("glide: %d and %d changed samples, end differs by %.2f\n",way,end,total/(double)bytes);
+        CHECK(way>2000 && end>2000 && same);
+        CHECK(SDL_setenv_unsafe("FIRESTAFF_CSB_MODERN_GLIDE","0",1)==0);
+        M11_CsbV22Wide_SetClock(6000);
+        CHECK(M11_CsbV22Present_Draw(view,page));
+        game->party_y=y0;
+        CHECK(M11_CsbV22Present_Draw(view,page) && !M11_CsbV22Wide_Gliding());
+        CHECK(SDL_unsetenv_unsafe("FIRESTAFF_CSB_MODERN_GLIDE")==0);
+        M11_CsbV22Wide_SetClock(0);
+        CHECK(M11_CsbV22Present_Draw(view,page));
+        free(shots);
+    }
     view->graphicsPopupActive=1;
     CHECK(!M11_CsbV22Present_Draw(view,page));
     CHECK(M11_CsbV22Wide_MapPointer(0,0,&x,&y)==-1);

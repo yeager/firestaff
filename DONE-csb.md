@@ -2,6 +2,23 @@
 
 CSB Modern shares the cleaned graphics of the small and the tiny switch with
 DM1 Modern. See "Hidden switches in DM1 and CSB Modern" in DONE-dm1.md.
+## Gliding steps and turns in CSB Modern
+
+- A step and a quarter turn glide for 180 ms, as in DM2 Modern, and the torch
+  goes with the party. The rules are not touched. `FIRESTAFF_CSB_MODERN_GLIDE=0`
+  turns it off. See `docs/CSB_MODERN_WIDE_COMPOSITION.md`, "Steps and turns".
+  Checked by drawing the same moment from the old and from the new square at
+  100 places in FM Towns, Atari ST 2.1 and Amiga 3.1, and FM Towns also at 32:9,
+  with software OpenGL. Also played in a real window with real keys, with the
+  clock slowed down 12 times because software drawing is too slow for the glide.
+  Not seen on a real graphics card.
+  Tests: `csb_v22_glide`, `csb_v22_wide_scene_original_*`,
+  `m11_csb_v22_wide_original_*`.
+- At 32:9 the leaf of a closed door beside the party ended in the air. The wall
+  goes on from there now.
+- On 2 January 2027 every open square was drawn in all four directions in
+  FM Towns, Atari ST 2.1 and Amiga 3.1, and FM Towns also at 32:9: about 71,000
+  views, and none failed to draw.
 
 ## Keys and clicks that wait when the ground opens
 

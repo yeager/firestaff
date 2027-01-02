@@ -7,7 +7,7 @@
 /* One warm light at the party, a little ahead, to the right and above the
  * eye, as in DM1 Modern. The active light row of ReDMCSB PANEL.C F0337
  * already holds the torch and magic light, so it alone sets the strength. */
-"const vec3 stone_lamp=vec3(0.26,0.78,-0.10),stone_warm=vec3(1.0,0.60,0.29);\n"
+"const vec3 stone_warm=vec3(1.0,0.60,0.29);\n"
 "const vec3 stone_key=vec3(1.25,0.86,0.52),stone_dark=vec3(0.0022,0.0030,0.0048);\n"
 /* A dungeon square is lower than it is wide in the source graphics. */
 "const float stone_height=0.7145,stone_power=0.65,stone_gain=0.95;\n"

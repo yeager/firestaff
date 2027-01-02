@@ -5,6 +5,7 @@
 #include "csb_v22_wide_present.h"
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_gl_session.h"
+#include "csb_v22_glide.h"
 #include "csb_v22_dynamic_scale.h"
 #include "csb_v22_gl_api.h"
 #include "csb_v22_gpu_timer.h"
@@ -40,6 +41,78 @@ static struct {
     int hdr_active;
     float hdr_headroom;
 } s_wide;
+
+/* The camera on its way after a step or a turn. */
+static struct {
+    CSB_V22_Glide state;
+    uint64_t clock;
+    CSB_V22_GlideView view;
+    CSB_V22_GlidePose shown;       /* The square of the last drawn view. */
+    CSB_V1_F31DoorFrame doors[2];  /* The doors of this pose, and of the one before. */
+    CSB_V1_BootProfile left;       /* The game seen from the square left behind. */
+    const CSB_V1_BootProfile *profile; /* What this frame draws. */
+    const CSB_V1_RuntimeProfile *runtime;
+} s_glide;
+
+void M11_CsbV22Wide_SetClock(uint64_t milliseconds) { s_glide.clock=milliseconds; }
+
+int M11_CsbV22Wide_Gliding(void) { return s_glide.state.start!=0; }
+
+/* A false wall that lets the party through still looks like a wall from the
+ * next square (DUNGEON.C F0172). The camera must not pass it slowly. */
+static int false_wall(const CSB_V1_RuntimeProfile *runtime, const CSB_V22_GlidePose *pose)
+{
+    const int raw=runtime->dungeon_handle ? csb_v1_dungeon_get_raw_square(
+        runtime->dungeon_handle,pose->level,pose->x,pose->y) : -1;
+    return raw>=0 && (raw>>5)==6 && !(raw&4);
+}
+
+/* Choose the camera for this frame, and the game to draw. Returns 1 when the
+ * last frame showed another view. */
+static int start_frame(const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime)
+{
+    const char *setting=getenv("FIRESTAFF_CSB_MODERN_GLIDE");
+    const CSB_V22_GlidePose now={runtime->current_level,runtime->party_x,runtime->party_y,
+        runtime->party_dir&3};
+    const int was_gliding=s_glide.view.gliding;
+    int changed;
+    if (!s_glide.state.known || !csb_v22_glide_same_pose(&s_glide.state.last,&now))
+        s_glide.doors[1]=s_glide.doors[0];
+    s_glide.doors[0]=profile->f31_doors;
+    s_glide.view=csb_v22_glide_frame(&s_glide.state,&now,s_glide.clock,
+        (!setting || strcmp(setting,"0")!=0) && runtime==&profile->runtime &&
+        !false_wall(runtime,&now) &&
+        !(s_glide.state.known && false_wall(runtime,&s_glide.state.last)));
+    s_glide.profile=profile;
+    s_glide.runtime=runtime;
+    if (!csb_v22_glide_same_pose(&s_glide.view.pose,&now)) {
+        s_glide.left=*profile;
+        s_glide.left.f31_doors=s_glide.doors[1];
+        s_glide.left.runtime.party_x=s_glide.view.pose.x;
+        s_glide.left.runtime.party_y=s_glide.view.pose.y;
+        s_glide.left.runtime.party_dir=s_glide.view.pose.direction;
+        s_glide.profile=&s_glide.left;
+        s_glide.runtime=&s_glide.left.runtime;
+    }
+    /* Older frames would smear the stone and dim its light on the way. */
+    changed=was_gliding || s_glide.view.gliding ||
+        !csb_v22_glide_same_pose(&s_glide.view.pose,&s_glide.shown);
+    s_glide.shown=s_glide.view.pose;
+    return changed;
+}
+
+static const float *glide_camera(const float projection[16], float moved[16])
+{
+    if (!s_glide.view.gliding) return projection;
+    csb_v22_glide_projection(&s_glide.view,projection,moved);
+    return moved;
+}
+
+static void stop_glide(void)
+{
+    s_glide.state.start=0;
+    s_glide.state.known=0;
+}
 
 static void close_hdr(void)
 {
@@ -82,6 +155,7 @@ void M11_CsbV22Wide_Close(void)
     if (s_wide.timer_context && s_wide.timer_context == SDL_GL_GetCurrentContext())
         csb_v22_gpu_timer_destroy(&s_wide.timer);
     memset(&s_wide,0,sizeof(s_wide));
+    stop_glide();
 }
 
 /* The smoothed page for the current display height. */
@@ -198,6 +272,7 @@ static int draw_private(const M11_GameViewState *view,
     size_t count;
     Uint64 start = 0;
     int quads=0;
+    float moved[16];
     if (w <= 0 || h <= 0 || (size_t)w > SIZE_MAX / (size_t)h / 4u) return 0;
     count=(size_t)w*(size_t)h*4u;
     if (count > SIZE_MAX / sizeof(float)) return 0;
@@ -240,8 +315,8 @@ static int draw_private(const M11_GameViewState *view,
           !csb_v22_gl_session_reset_temporal_aa(&s_wide.hdr_session)) ||
         !csb_v22_gl_session_set_fluxcages_suppressed(&s_wide.hdr_session,
             view->endgameDoNotDrawFluxcages) ||
-        !csb_v22_gl_session_draw_wide(&s_wide.hdr_session,profile,runtime,
-            viewport_palette,frame.projection,&quads)) return 0;
+        !csb_v22_gl_session_draw_wide(&s_wide.hdr_session,s_glide.profile,s_glide.runtime,
+            viewport_palette,glide_camera(frame.projection,moved),&quads)) return 0;
     int half_ready=0;
     if (headroom>0.0f && !s_wide.hdr_half_failed) {
         /* At 4K the HUD covers a substantial part of a 16:9 frame.
@@ -329,11 +404,12 @@ static unsigned produce(void *context, const CSB_V22_WideFrame *frame)
 {
     int quads=0;
     int timed=0;
+    float moved[16];
     (void)context;
     if (s_wide.dynamic.enabled) timed=csb_v22_gpu_timer_begin(&s_wide.timer);
     s_wide.texture=csb_v22_gl_viewport_draw_wide_contents_shared(
-        &s_wide.viewport,s_wide.profile,s_wide.runtime,s_wide.palette,
-        frame->projection,&quads);
+        &s_wide.viewport,s_glide.profile,s_glide.runtime,s_wide.palette,
+        glide_camera(frame->projection,moved),&quads);
     if (timed) csb_v22_gpu_timer_end(&s_wide.timer);
     return s_wide.texture;
 }
@@ -471,6 +547,7 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         s_wide.executable!=profile->fmtowns_executable_bytes ||
         s_wide.percent!=percent || s_wide.adaptive_requested!=adaptive))
         M11_CsbV22Wide_Close();
+    discontinuity|=start_frame(profile,runtime);
     float headroom=M11_Render_CsbHdrHeadroom();
     if (headroom>1.0f) {
         if (s_wide.viewport.state) M11_CsbV22Wide_Close();
@@ -542,6 +619,7 @@ fail:
 
 void M11_CsbV22Wide_Suspend(void)
 {
+    stop_glide();
     if (s_wide.hdr_session.state) {
         if (s_wide.hdr_active) M11_Render_ReleaseCsbHdr();
         s_wide.hdr_active=0;

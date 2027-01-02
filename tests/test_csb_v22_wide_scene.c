@@ -165,6 +165,45 @@ int main(int argc, char **argv)
                 const float z=cached_scene.packet.vertices[v*CSB_V22_DRAW_VERTEX_FLOATS+2];
                 if (z>-3.49f || z<-8.51f) return 1;
             }
+            /* For an eye on its way the squares beside and behind the party
+             * are there too. The still view comes back as it was. */
+            {
+                const int still=cached_scene.packet.vertex_count;
+                int behind=0, back_wall=0;
+                geometry_cache.passing=1;
+                if (!csb_v22_wide_scene_prepare_frame_cached(runtime,16,9,rects,
+                        &cached_scene,NULL,&geometry_cache) || geometry_cache.reused ||
+                    cached_scene.packet.vertex_count<=still ||
+                    cached_scene.packet.wall_count>CSB_V22_WIDE_MAX_WALLS) return 1;
+                for (int i=0; i<cached_scene.beyond.count; ++i) {
+                    const int faces=cached_scene.beyond.cells[i].faces;
+                    const int lateral=cached_scene.beyond.cells[i].lateral;
+                    if (faces&64 && (cached_scene.beyond.cells[i].depth || !lateral))
+                        return 1;
+                    if (cached_scene.beyond.cells[i].depth>=0) continue;
+                    if (!(faces&1) || (faces&2)) return 1;
+                    /* No wall here stands between the eye and the party. */
+                    if ((faces&4 && lateral>=0) || (faces&8 && lateral<=0)) return 1;
+                    behind+=abs(lateral)<=1;
+                }
+                if (behind!=3) return 1;
+                /* Across the corridor before the door the wall is behind the
+                 * party. */
+                runtime->party_dir=0; runtime->party_x=17;
+                if (!csb_v22_wide_scene_prepare_frame_cached(runtime,16,9,rects,
+                        &cached_scene,NULL,&geometry_cache)) return 1;
+                for (int i=0; i<cached_scene.beyond.count; ++i)
+                    if (cached_scene.beyond.cells[i].faces&64) {
+                        if (cached_scene.beyond.cells[i].depth) return 1;
+                        back_wall|=!cached_scene.beyond.cells[i].lateral;
+                    }
+                if (!back_wall) return 1;
+                runtime->party_dir=1; runtime->party_x=13;
+                geometry_cache.passing=0;
+                if (!csb_v22_wide_scene_prepare_frame_cached(runtime,16,9,rects,
+                        &cached_scene,NULL,&geometry_cache) || geometry_cache.reused ||
+                    cached_scene.packet.vertex_count!=still) return 1;
+            }
             /* Far walls throw no shadows. */
             if (!csb_v22_wide_scene_prepare_frame(runtime,16,9,rects,&scene,NULL) ||
                 scene.beyond.count || scene.packet.vertex_count!=near_end ||

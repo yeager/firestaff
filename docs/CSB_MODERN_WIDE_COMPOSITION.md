@@ -38,3 +38,31 @@ the default is 70 percent. Set FIRESTAFF_CSB_WIDE_PERCENT to a fixed
 percentage from 50 through 100 to override scaling, or set
 FIRESTAFF_CSB_WIDE_DYNAMIC_SCALE=0 to use the fixed 70 percent default.
 The GPU measurement excludes SDL composition.
+
+## Steps and turns
+
+A step to the next square and a quarter turn show as a glide of 180 ms. The
+game has moved at once, as in the original. Only the camera is late, so the
+rules, the clicks and the replays do not change. `csb_v22_glide.h` holds the
+timing and the camera, and `m11_csb_v22_wide.c` the game as seen from the square
+that the party left.
+
+- The first part is drawn from the old square and the last part from the new
+  one. Both cameras stand in the same place where one takes over from the other.
+  A side step and a turn change in the middle, a step ahead after 58 percent and
+  a step back after 42. There the corner of a passage beside the party has just
+  left a 16:9 picture.
+- The eye is 71/58 of a square behind the party. In a turn it would swing
+  through the rock beside the party, so it moves into the party's square and
+  out again.
+- `find_around` in `csb_v22_wide_scene.c` adds the squares that only an eye on
+  its way can see: plain floor, ceiling and walls. Still views do not get them.
+- The torch goes with the party (`csb_v22_glide_carried`).
+- No older frame is mixed in on the way. The temporal history smeared the stone
+  and made its light weaker while the camera moved.
+
+Stairs, pits, teleporters farther than one square, half turns and steps through a
+false wall do not glide.
+When a frame takes more than 70 ms, the next 20 steps show still views. Scripted
+runs have no clock and never glide. `FIRESTAFF_CSB_MODERN_GLIDE=0` turns it off.
+Original has no such movement, and neither has the narrow 4:3 window.
