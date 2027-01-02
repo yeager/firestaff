@@ -583,6 +583,37 @@ static int dead_champion_menu(const char *archive, const char *md5)
     return 1;
 }
 
+/* The doors behind the party at the start hide the painted knight on the wall
+ * behind them. Both are black in places, where Modern took them for one. */
+static int closed_door_hides_picture(const char *archive, const char *md5)
+{
+    static uint8_t art[224 * 136 * 4];
+    unsigned char *square;
+    int seen[2] = {0, 0}, closed, x, y;
+    unsigned int count;
+    if (!start(archive, md5)) return 0;
+    game.presentationMode = M12_PRESENTATION_V22_MODERN;
+    game.world.party.mapIndex = 0;
+    game.world.party.mapX = 1;
+    game.world.party.mapY = 3;
+    game.world.party.direction = 0;
+    square = &game.world.dungeon->tiles[0].squareData[
+        1 * game.world.dungeon->maps[0].height + 2];
+    CHECK(*square >> 5 == 4, "a door behind the start");
+    for (closed = 0; closed < 2; ++closed) {
+        *square = (unsigned char)((*square & 0xf8) | (closed ? 4 : 0));
+        M11_GameView_Draw(&game, frame, WIDTH, HEIGHT);
+        if (!M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+                &game, art, sizeof(art), &count)) memset(art, 0, sizeof(art));
+        for (y = 20; y < 95; ++y) for (x = 70; x < 154; ++x)
+            seen[closed] += art[(y * 224 + x) * 4 + 3] != 0;
+    }
+    CHECK(seen[0] > 3000 && !seen[1],
+          "the picture shows %d pixels through an open and %d through a closed door",
+          seen[0], seen[1]);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PANELS_ARCHIVE");
@@ -597,7 +628,8 @@ int main(int argc, char **argv)
         (game.assetLoader.legacyDm1 && game.assetLoader.legacyBigEndian);
     ok = wall_text(archive, argv[1]) && small_thing(archive, argv[1]) && teleporters(archive, argv[1]) &&
          spells(archive, argv[1]) && explosions(archive, argv[1]) && creatures() &&
-         hidden_door(archive, argv[1]) && rope(archive, argv[1]) &&
+         hidden_door(archive, argv[1]) &&
+         closed_door_hides_picture(archive, argv[1]) && rope(archive, argv[1]) &&
          dead_champion_menu(archive, argv[1]) && !missing;
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS");

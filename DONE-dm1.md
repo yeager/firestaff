@@ -1,3 +1,11 @@
+## Paintings behind closed doors in DM1 Modern
+
+Modern knew the art on a wall (F0107) by its colors on the finished page. Where a
+door drawn later (F0111) was black over black art, it still counted as art, so
+the knight behind the first doors of the Hall of Champions showed as a figure on
+them, with specks of red from two squares away. A door, a button or an object now
+takes the pixel from the art. Checked on PC 3.4, Atari ST 1.2, Amiga 2.0 and 3.6.
+
 ## The dungeon behind menus in DM1 Modern
 
 The F10 panel, the question about the start menu and the play timer's pause made

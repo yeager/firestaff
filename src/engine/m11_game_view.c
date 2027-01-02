@@ -2555,6 +2555,16 @@ static uint8_t s_m11_dm1_surface_notes[224u * 136u];
 static uint8_t s_m11_dm1_progressive_empty_items[224u * 136u];
 
 
+static struct {
+    const M11_GameViewState *owner;
+    int invalid;
+    int allowInscriptions;
+    uint8_t pixels[224u * 136u];
+    uint8_t bevel[224u * 136u];
+    uint8_t fittingOnWall[224u * 136u];
+    uint8_t amalgam[224u * 136u];
+} s_m11_dm1_modern_wall_ornaments;
+
 static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y)
 {
     if(s_m11_dm1_modern_static_ownership.owner==state &&
@@ -2570,6 +2580,10 @@ static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y
         s_m11_dm1_progressive_creature_pixels[at]=0u;
         s_m11_dm1_progressive_item_pixels[at]=0u;
         s_m11_dm1_progressive_empty_items[at]=0u;
+        /* A closed door (F0111) hides the picture on the wall behind it, also
+         * where both are black. */
+        if(s_m11_dm1_modern_wall_ornaments.owner==state)
+            s_m11_dm1_modern_wall_ornaments.pixels[at]=0u;
     }
 }
 
@@ -2614,16 +2628,6 @@ static void m11_dm1_progressive_door_pixel(const M11_GameViewState *state,
         x >= 0 && x < 224 && y >= 0 && y < 136)
         s_m11_dm1_progressive_door_pixels[(size_t)y * 224u + (size_t)x] = 1u;
 }
-
-static struct {
-    const M11_GameViewState *owner;
-    int invalid;
-    int allowInscriptions;
-    uint8_t pixels[224u * 136u];
-    uint8_t bevel[224u * 136u];
-    uint8_t fittingOnWall[224u * 136u];
-    uint8_t amalgam[224u * 136u];
-} s_m11_dm1_modern_wall_ornaments;
 
 static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
     int x, int y, uint8_t pixel)
