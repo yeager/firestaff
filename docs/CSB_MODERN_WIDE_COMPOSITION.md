@@ -65,6 +65,11 @@ A door goes evenly from step to step in one tick of 166 ms
 (`csb_v22_door_glide.h`). The mesh is built for one of the steps 1 to 3, and
 `move_door_panels` pushes the panel the rest of the way, so its fittings follow.
 
+Creatures and missiles (`csb_v22_creature_walk.h`) are drawn on the way from
+where they stood on the map to where the game has them, 240 ms for a creature
+and one tick for a missile. Their places are kept on the map, so a turning
+party does not disturb them.
+
 Stairs, pits, teleporters farther than one square, half turns and steps through a
 false wall do not glide.
 When two glides in a row have a frame of more than 70 ms, the next 20 steps

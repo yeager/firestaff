@@ -418,6 +418,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t potion_color[4][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t potion_detail[4][CSB_V22_CHEST_TEXTURE_BYTES];
     CSB_V22_LocomotionTracker locomotion;
+    CSB_V22_CreatureWalk walk;
     float *motion_world[CSB_V22_GL_MAX_ACTORS];
     size_t motion_capacity[CSB_V22_GL_MAX_ACTORS];
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
@@ -2542,6 +2543,29 @@ static void viewport_cast_light(CSB_V22_GLActorDraw *draw,
         draw->torch_light_color[1] || draw->torch_light_color[2] ? 0.30f : 0.0f;
 }
 
+static CSB_V22_WalkPlace walk_place(const CSB_V22_SceneThing *group, int member,
+                                    const CSB_V1_RuntimeProfile *runtime)
+{
+    return (CSB_V22_WalkPlace){
+        csb_v22_scene_creature_key(group->handle, member), runtime->current_level,
+        group->map_x, group->map_y,
+        group->active_cells == 0xffu ? 4 : (group->active_cells >> (member * 2)) & 3,
+        (group->active_directions >> (member * 2)) & 3, group->creature_count,
+        runtime->party_x, runtime->party_y, runtime->party_dir, 0 };
+}
+
+/* What flies goes evenly from one quarter square to the next. */
+static void fly_on(CSB_V22_GLViewportState *state, const CSB_V22_SceneThing *thing,
+                   const CSB_V1_RuntimeProfile *runtime, float *x, float *z)
+{
+    const CSB_V22_WalkPlace place = {
+        UINT32_C(0x80000000) | (thing->handle & 0x3fffu), runtime->current_level,
+        thing->map_x, thing->map_y, thing->cell, 0, thing->projectile_slot,
+        runtime->party_x, runtime->party_y, runtime->party_dir, 1 };
+    float angle = 0.0f;
+    csb_v22_creature_walk(&state->walk, &place, x, z, &angle);
+}
+
 /* Put a jointed body in the slot. Returns 0 when the creature has none, and
  * -1 on failure. */
 static int viewport_sculpt_creature(CSB_V22_GLViewportState *state, int slot,
@@ -2580,6 +2604,8 @@ static int viewport_sculpt_creature(CSB_V22_GLViewportState *state, int slot,
     place.lift = type == 3 || type == 17 ? 0.26f : 0.0f;
     place.delta = (runtime->party_dir - direction + 4) & 3;
     place.packed = group->active_cells != 0xffu && group->creature_count > 1;
+    place.walk = &state->walk;
+    place.stands = walk_place(group, member, runtime);
     if (!state->sculpt_world[slot] ||
         !csb_v22_sculpt_build(sculpt, &place,
             csb_v22_sculpt_phase(runtime->tick_count, key),
@@ -2693,10 +2719,11 @@ static int viewport_scan_object(CSB_V22_GLViewportState *state, int slot,
 /* DUNVIEW.C G0215/F0115 draw an item at the party's feet hardly larger than
  * one on the next square. In perspective the eye is so close that it would
  * grow to about twice that size, so a model there is made smaller. */
+#define NEAR_ITEM 0.68f
+
 static void shrink_near_item(CSB_V22_GLViewportState *state, int slot,
-                             float x, float z)
+                             float x, float z, float scale)
 {
-    const float scale = 0.68f;
     CSB_V22_ActorPacket *packet = &state->actor_packets[slot];
     float *world = packet->extended_vertices ? state->scan_world[slot] : packet->vertices;
     for (int v = 0; v < packet->vertex_count; ++v) {
@@ -3238,6 +3265,8 @@ static int prepare_scene_actors(
                     actor_z += (float)shift_y * 0.025f;
                 }
             }
+            if (thrown_from == count)
+                fly_on(state, group, runtime, &actor_x, &actor_z);
             if (viewport_actors_full(state, count)) return -1;
             {
                 const int lit = group->type == 5 && group->object_subtype == 2 &&
@@ -3251,9 +3280,14 @@ static int prepare_scene_actors(
                           active_palette_rgb6, actor_x, actor_z);
                 if (scanned < 0) return -1;
                 if (scanned) {
-                    if (group->depth == 0 && !lit)
-                        shrink_near_item(state, count, actor_x, actor_z);
-                    if (!lit)
+                    const int flies = thrown_from == count;
+                    /* A thing in the air gets its full size on the way. */
+                    const float away = fminf(1.0f, fmaxf(0.0f, (-actor_z - 0.25f) / 0.5f));
+                    const float scale = flies ? NEAR_ITEM + (1.0f - NEAR_ITEM) * away
+                        : group->depth == 0 ? NEAR_ITEM : 1.0f;
+                    if (scale < 1.0f && !lit)
+                        shrink_near_item(state, count, actor_x, actor_z, scale);
+                    if (!lit && !flies)
                         place_in_pile(state, count,
                             (wide ? wide->cell_indices[item] : group->view_square) * 4 +
                                 group->cell, actor_x, actor_z);
@@ -3790,6 +3824,7 @@ static int prepare_scene_actors(
                         group, runtime->party_dir, &visible, &actor_x, &actor_z))
                     return -1;
                 if (!visible) continue;
+                fly_on(state, group, runtime, &actor_x, &actor_z);
                 if (viewport_actors_full(state, count)) return -1;
                 {
                     const int lit = object.thing_type == 5 && object.subtype_index == 2 &&
@@ -4150,6 +4185,7 @@ static int prepare_scene_actors(
                         group, runtime->party_dir, &visible, &actor_x, &actor_z))
                     return -1;
                 if (!visible) continue;
+                fly_on(state, group, runtime, &actor_x, &actor_z);
                 int image_ok = wide ?
                     csb_v22_scene_weapon_projectile_image_lane_pc34(
                         group,runtime,runtime->party_dir,
@@ -4316,6 +4352,7 @@ static int prepare_scene_actors(
                     group, runtime->party_dir, &visible,
                     &actor_x, &actor_z)) return -1;
             if (!visible) continue;
+            fly_on(state, group, runtime, &actor_x, &actor_z);
             if (viewport_actors_full(state, count) ||
                 !(cached = aspect_for_slot(state, aspect_slot))) return -1;
             if (!cached->valid) {
@@ -4534,7 +4571,13 @@ static int prepare_scene_actors(
             uint8_t *rgba;
             if (!viewport_creature_visible(group, runtime->party_dir, member,
                     wide, cells, item, &visible)) return -1;
-            if (!visible) continue;
+            if (!visible) {
+                const CSB_V22_WalkPlace stands = walk_place(group, member, runtime);
+                if (!viewport_creature_position(group, runtime->party_dir, member,
+                        wide, cells, item, &actor_x, &actor_z)) return -1;
+                if (!csb_v22_creature_walk_hidden(&state->walk, &stands,
+                                                  actor_x, actor_z)) continue;
+            }
             int zytaz_offset = -1;
             if (group->creature_type == 19) {
                 /* G0243:718, F0115:5321-5360,5465-5468. Side and
@@ -4565,6 +4608,9 @@ static int prepare_scene_actors(
                 if (state->volume_count >= CSB_V22_GL_MAX_VOLUMES) continue;
                 if (!viewport_creature_position(group, runtime->party_dir, member,
                         wide, cells, item, &actor_x, &actor_z)) return -1;
+                const CSB_V22_WalkPlace stands = walk_place(group, member, runtime);
+                float angle = 0.0f;
+                csb_v22_creature_walk(&state->walk, &stands, &actor_x, &actor_z, &angle);
                 viewport_volume_creature(&state->volumes[state->volume_count++],
                     group, member, runtime, zytaz_offset, actor_x, actor_z);
                 continue;
@@ -7189,10 +7235,14 @@ static int eye_passing(const float view_projection[16])
          fabsf(eye[2] - CSB_V22_PROJECTION_A / CSB_V22_PROJECTION_B) > 0.01f);
 }
 
-/* Doors go from step to step like the party, and stop with it. */
+/* Doors and creatures go from step to step like the party, and stop with it. */
 static int s_doors_moving;
+static const CSB_V22_CreatureWalk *s_walk;
 
-int csb_v22_gl_viewport_doors_moving(void) { return s_doors_moving; }
+int csb_v22_gl_viewport_things_moving(void)
+{
+    return s_doors_moving || (s_walk && s_walk->moving);
+}
 
 static uint64_t glide_clock(void)
 {
@@ -7229,7 +7279,15 @@ static int draw_wide_once(
         state->wide_scene = (CSB_V22_WideScene *)malloc(sizeof(*state->wide_scene));
     state->wide_geometry_cache.carved_stone = state->carved_stone;
     state->wide_geometry_cache.passing = eye_passing(view_projection);
-    csb_v22_door_glide_frame(&state->wide_geometry_cache.doors, glide_clock());
+    {
+        /* One pace for both: too many late frames give both a rest. */
+        CSB_V22_DoorGlide *doors = &state->wide_geometry_cache.doors;
+        doors->moving |= state->walk.moving;
+        csb_v22_door_glide_frame(doors, glide_clock());
+        csb_v22_creature_walk_frame(&state->walk,
+                                    doors->clock < doors->rest ? 0 : doors->clock);
+        s_walk = &state->walk;
+    }
     if (!state->wide_scene || !csb_v22_wide_scene_prepare_frame_cached(runtime,
             state->width, state->height, material->rects,
             state->wide_scene, runtime->dungeon_handle == profile->runtime.dungeon_handle

@@ -61,8 +61,8 @@ unsigned int csb_v22_gl_viewport_draw_wide_contents_shared(
     const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
     const float view_projection[16], int *out_quads);
 
-/* A door of the last view is on its way, so the next frame differs. */
-int csb_v22_gl_viewport_doors_moving(void);
+/* A door or a creature of the last view is on its way, so the next frame differs. */
+int csb_v22_gl_viewport_things_moving(void);
 
 /* Resize the scene targets without changing viewport output dimensions.
  * Requires the same current context as open and draw. */

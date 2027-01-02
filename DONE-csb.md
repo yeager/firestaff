@@ -72,6 +72,10 @@ DM1 Modern. See "Hidden switches in DM1 and CSB Modern" in DONE-dm1.md.
   their fittings and windows. The game still knows only the steps. Looked at
   frame by frame for a wooden door, a grate and a split door in FM Towns, with
   software OpenGL. Tests: `csb_v22_glide`, `csb_v22_wide_scene_original_*`.
+- Creatures walk and turn to their next place in 240 ms, and what flies goes
+  evenly through its half square a tick. A creature that F0115 leaves out at
+  its new place walks out of the picture first. Looked at frame by frame with
+  live game ticks in FM Towns. Test: `csb_v22_glide`.
 - One late picture, for example because of another program, no longer turns the
   glide off for the next 20 steps. Two late steps in a row do.
   Tests: `csb_v22_glide`, `csb_v22_wide_scene_original_*`,

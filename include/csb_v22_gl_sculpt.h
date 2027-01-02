@@ -1,6 +1,7 @@
 #ifndef FIRESTAFF_CSB_V22_GL_SCULPT_H
 #define FIRESTAFF_CSB_V22_GL_SCULPT_H
 
+#include "csb_v22_creature_walk.h"
 #include "dm1_modern_creature_sculpt.h"
 
 #include <stddef.h>
@@ -26,6 +27,8 @@ typedef struct CSB_V22_SculptPlace {
     float lift;
     int delta;           /* F0115 view: 2 faces the viewer, 0 shows the back. */
     int packed;          /* The member shares the square with others. */
+    CSB_V22_CreatureWalk *walk; /* NULL stands still where the game has it. */
+    CSB_V22_WalkPlace stands;
 } CSB_V22_SculptPlace;
 
 /* File number of the body, or -1 when the creature keeps its older mesh.

@@ -1,3 +1,4 @@
+#include "csb_v22_creature_walk.h"
 #include "csb_v22_door_glide.h"
 #include "csb_v22_glide.h"
 #include "csb_v22_source_projection.h"
@@ -29,8 +30,103 @@ static int eye_on_map(const CSB_V22_GlideView *view, const float projection[16],
         (view->gliding || !memcmp(lamp, carried, sizeof(lamp)));
 }
 
+/* Seen from a party at 5,5: the place of a member, in the view. */
+static CSB_V22_WalkPlace member(int x, int y, int cell, int direction, int look)
+{
+    return (CSB_V22_WalkPlace){ 7, 0, x, y, cell, direction, 1, 5, 5, look, 0 };
+}
+
+static int creature_walk(void)
+{
+    static CSB_V22_CreatureWalk walk;
+    CSB_V22_WalkPlace at = member(5, 2, 4, 2, 0);
+    float x = 0, z = -3, angle = 1.5707963f;
+    /* Without a clock it stands where the game has it. */
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    CHECK(x == 0 && z == -3 && !walk.moving);
+    walk.clock = 1000;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    CHECK(x == 0 && z == -3 && !walk.moving);
+    /* One step nearer. It starts where it was. */
+    at = member(5, 3, 4, 2, 0);
+    walk.clock = 1100; z = -2;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    CHECK(fabsf(z + 3) < 0.001f && walk.moving);
+    walk.clock = 1220; z = -2;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    CHECK(fabsf(z + 2.5f) < 0.001f && fabsf(x) < 0.001f);
+    /* The party turns right. The creature goes on along the same way. */
+    at = member(5, 3, 4, 2, 1);
+    x = -2; z = 0; angle = 0;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    CHECK(fabsf(x + 2.5f) < 0.001f && fabsf(z) < 0.001f && fabsf(angle) < 0.001f);
+    walk.clock = 1340; walk.moving = 0; x = -2; z = 0;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    CHECK(x == -2 && z == 0 && !walk.moving);
+    /* From west to north is a quarter to the right, not three to the left. */
+    at = member(5, 3, 4, 3, 0);
+    walk.clock = 2000; x = 0; z = -2; angle = 3.1415927f;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    walk.clock = 2300; x = 0; z = -2; angle = 3.1415927f;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    at = member(5, 3, 4, 0, 0);
+    angle = -1.5707963f;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    walk.clock = 2420; angle = -1.5707963f;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    CHECK(fabsf(angle + 2.3561945f) < 0.001f);
+    /* A teleporter is no walk. */
+    at = member(5, 0, 4, 0, 0);
+    walk.clock = 2900; walk.moving = 0; z = -5;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    CHECK(z == -5 && !walk.moving);
+    /* It walks out of the picture, and then it is gone. */
+    at = member(6, 0, 4, 0, 0);
+    walk.clock = 3000;
+    CHECK(csb_v22_creature_walk_hidden(&walk, &at, 1, -5));
+    x = 1; z = -5;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    CHECK(fabsf(x) < 0.001f);
+    walk.clock = 3120;
+    CHECK(csb_v22_creature_walk_hidden(&walk, &at, 1, -5));
+    walk.clock = 3240; walk.moving = 0;
+    CHECK(!csb_v22_creature_walk_hidden(&walk, &at, 1, -5) && !walk.moving);
+    /* A step among hidden places stays hidden. Then it walks into view. */
+    at = member(6, 1, 4, 0, 0);
+    walk.clock = 3300;
+    CHECK(!csb_v22_creature_walk_hidden(&walk, &at, 1, -4) && !walk.moving);
+    walk.clock = 3600;
+    CHECK(!csb_v22_creature_walk_hidden(&walk, &at, 1, -4));
+    at = member(5, 1, 4, 0, 0);
+    walk.clock = 3700; x = 0; z = -4;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    CHECK(fabsf(x - 1) < 0.001f && walk.moving);
+    /* A missile keeps its pace from tick to tick. */
+    memset(&walk, 0, sizeof(walk));
+    for (int tick = 0; tick < 5; ++tick)
+        for (int frame = 0; frame < 4; ++frame) {
+            const float ahead = (float)(tick * 4 + frame) / 8.0f;
+            at = member(5, 4 - tick / 2, tick & 1 ? 0 : 3, 0, 0);
+            at.flies = 1;
+            csb_v22_creature_walk_frame(&walk, 1000 + (uint64_t)(tick * 4 + frame) * 83 / 2);
+            x = 0; z = -0.75f - 0.5f * (float)tick; angle = 0;
+            csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+            CHECK(fabsf(z + 0.75f + (tick ? ahead - 0.5f : 0.0f)) < 0.005f);
+        }
+    /* The next one with the same number does not come from where that hit. */
+    csb_v22_creature_walk_frame(&walk, 1900);
+    csb_v22_creature_walk_frame(&walk, 1940);
+    at = member(5, 4, 3, 0, 0);
+    at.flies = 1;
+    x = 0; z = -0.75f;
+    csb_v22_creature_walk(&walk, &at, &x, &z, &angle);
+    CHECK(z == -0.75f && !walk.moving);
+    return 0;
+}
+
 int main(void)
 {
+    if (creature_walk()) return 1;
     static const CSB_V22_GlidePose start = {2, 10, 10, 1};
     /* A step to the north, south, east and west, and a turn to each side. */
     static const CSB_V22_GlidePose ends[6] = {

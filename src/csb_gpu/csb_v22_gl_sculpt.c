@@ -168,8 +168,8 @@ int csb_v22_sculpt_build(const CSB_V22_Sculpt *sculpt,
         floats < (size_t)sculpt->body.indexCount * 8u ||
         !dm1_modern_creature_sculpt_pose(&sculpt->body, phase, attack, sculpt->pose))
         return 0;
-    const float *ahead = heading[place->delta];
-    const float side[2] = {ahead[1], -ahead[0]};
+    float ahead[2] = {heading[place->delta][0], heading[place->delta][1]};
+    float side[2] = {ahead[1], -ahead[0]};
     /* Members of a full square stand closer together. */
     const float fit = place->packed ? 0.9f : 1.0f;
     const float all = fit * sculpt->scale;
@@ -195,6 +195,16 @@ int csb_v22_sculpt_build(const CSB_V22_Sculpt *sculpt,
         const float step = slide(side_at + left, side_at + right, -0.47f, 0.47f);
         x += run * ahead[0] + step * side[0];
         z += run * ahead[1] + step * side[1];
+    }
+    if (place->walk) {
+        const float stood = atan2f(ahead[1], ahead[0]);
+        float angle = stood;
+        csb_v22_creature_walk(place->walk, &place->stands, &x, &z, &angle);
+        if (angle != stood) {
+            side[0] = ahead[1] = sinf(angle);
+            ahead[0] = cosf(angle);
+            side[1] = -ahead[0];
+        }
     }
     float top = 0.0f;
     for (unsigned i = 0; i < sculpt->body.vertexCount; ++i)

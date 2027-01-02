@@ -58,7 +58,7 @@ void M11_CsbV22Wide_SetClock(uint64_t milliseconds) { s_glide.clock=milliseconds
 
 int M11_CsbV22Wide_Gliding(void)
 {
-    return s_glide.state.start!=0 || csb_v22_gl_viewport_doors_moving();
+    return s_glide.state.start!=0 || csb_v22_gl_viewport_things_moving();
 }
 
 /* A false wall that lets the party through still looks like a wall from the

@@ -24,6 +24,7 @@
 - In CSB Modern, the locks in the walls have clean edges and keyholes. Stone locks are a smooth slab, and the blue lock is a plate of polished turquoise.
 - In CSB Modern, the champions in the prison mirrors are painted pictures again instead of reliefs of stone and metal, and empty mirrors have real glass.
 - CSB Modern shows spells, thrown things and explosions in the 3D view. They were missing while playing.
+- In CSB Modern, creatures walk from square to square and missiles fly evenly.
 - In CSB Modern, doors open and close evenly instead of in four jumps.
 - In CSB Modern, steps and turns glide instead of jumping from picture to picture, as in DM2 Modern. The game reacts as quickly as before. Set `FIRESTAFF_CSB_MODERN_GLIDE=0` to turn it off.
 - In CSB Modern on 32:9 screens, a closed door right beside the party is set in a wall. Its leaf ended in the air with darkness behind.
