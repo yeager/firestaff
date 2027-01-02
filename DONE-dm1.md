@@ -1,3 +1,11 @@
+## Mirrors in the Hall of Champions in DM1 Modern
+
+A mirror two or three squares away had brown patches of stone in its glass: the
+streaks of light are gray in the original, and gray fittings become stone. They
+now shine. Mirrors also no longer glow brighter than the wall around them three
+squares away, where the glass turned bright blue. Looked at on PC 3.4 with
+software OpenGL. `dm1_modern_carved_stone_gl` checks the streaks.
+
 ## Corners of distant walls in DM1 Modern
 
 The original paints the far end of a side wall four pixels wider than Modern's

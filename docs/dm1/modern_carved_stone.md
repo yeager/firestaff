@@ -171,7 +171,8 @@ turned with it. `modern_collect_texts` gives each such face a page with the
 colors of the graphic, and the shader votes on its pixels in perspective
 (`stoneFace`). `dm1_modern_fitting_turns` leaves out alcoves, the amalgam and
 fittings with a model. The mirror straight ahead can hold a champion and keeps
-its own path. The side bands at 32:9 and the CPU renderer do not use these
+its own path. The gray streaks beside the cyan glass of a mirror are its
+shine, so they do not turn to stone like other gray fittings. The side bands at 32:9 and the CPU renderer do not use these
 pages.
 
 The stone locks and slots (ornaments 22, 28, 49 and 54) have edges of white

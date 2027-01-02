@@ -259,6 +259,23 @@ static int check_fixtures(float *hdr)
     for(int x=100*S;x<124*S;x++)flat+=hdr[(110*S*W+x)*3];
     printf("fixtures: pit has %.2f of the light of a floor\n",deep/flat);
     if(!(deep<0.7*flat)){fputs("no pit shaft\n",stderr);return 37;}
+    /* The gray streaks of a mirror shine like its cyan glass, and a gray
+     * fitting without glass stays stone. */
+    double shine[2][3]={{0}};
+    for(int mirror=0;mirror<2;mirror++){
+        for(int y=20;y<60;y++)for(int x=196;x<216;x++){
+            const int i=y*224+x,streak=x>=204&&x<208;
+            code[i]=222;memset(paint+i*4,150,3);
+            if(mirror&&!streak){paint[i*4]=0;paint[i*4+1]=paint[i*4+2]=220;}
+        }
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 39;
+        for(int y=24*S;y<56*S;y++)for(int x=205*S;x<207*S;x++)
+            for(int c=0;c<3;c++)shine[mirror][c]+=hdr[(y*W+x)*3+c];
+    }
+    printf("fixtures: blue to red %.2f in the streak of a mirror, %.2f in stone\n",
+           shine[1][2]/shine[1][0],shine[0][2]/shine[0][0]);
+    if(!(shine[1][2]*shine[0][0]>1.5*shine[0][2]*shine[1][0]&&shine[1][1]>shine[0][1])){
+        fputs("the glass of a mirror has stone in it\n",stderr);return 40;}
     return 0;
 }
 

@@ -896,7 +896,11 @@ static const char fragment_shader[]=
  "   stoneForm=vec4(lift+(form.xy*2.0-1.0)*0.30,0.40+0.12*form.w,clamp(0.35+1.6*paint,0.35,1.0));\n"
  /* The palette has a pure brown and a pure yellow. In warm light they turn
   * orange, so give them the colors of timber and gold. */
- "   vec3 parts=ornamentSample.rgb;\n"
+ "   vec3 parts=ornamentSample.rgb;float mirror=0.0;\n"
+ "   if(bevel==222.0&&!portrait&&paint>0.15&&top-low<0.6*top){float glass=0.0,all=0.0;\n"
+ "    for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){ivec2 p=ivec2(floor(voteAt))+ivec2(i,j);if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,limit)))continue;\n"
+ "     vec4 by=texelFetch(sourceOrnamentMap,origin+p,0);float w=exp(-0.16*float(i*i+j*j));all+=w;if(by.a>0.5&&min(by.g,by.b)>0.25&&min(by.g,by.b)>1.5*by.r)glass+=w;}\n"
+ "    mirror=(1.0-smoothstep(0.25,0.6,(top-low)/top))*smoothstep(0.05,0.2,glass/max(all,0.001))*smoothstep(0.15,0.3,paint);}\n"
  "   if(bevel!=221.0){float share=ornamentSample.g/max(ornamentSample.r,0.001),dull=1.0-smoothstep(0.35,0.6,ornamentSample.b/max(top,0.001));\n"
  "    float timber=dull*smoothstep(0.20,0.32,share)*(1.0-smoothstep(0.60,0.75,share)),gold=dull*smoothstep(0.70,0.90,share)*(1.0-smoothstep(1.1,1.3,share));\n"
  "    ornamentSample.rgb=mix(mix(ornamentSample.rgb,top*vec3(0.76,0.52,0.31)*(1.0+0.8*clamp(z-1.9,0.0,0.9)-0.5*clamp(z-2.8,0.0,1.0)),timber),top*vec3(0.98,0.76,0.40),gold);\n"
@@ -916,7 +920,7 @@ static const char fragment_shader[]=
  "    float green=smoothstep(1.3,1.8,ornamentSample.g/max(ornamentSample.b,0.02)),deep=1.0-smoothstep(0.25,0.6,ornamentSample.g/max(ornamentSample.b,0.02));\n"
  "    vec3 stone=mix(mix(bevel==222.0?vec3(0.40,0.55,0.60):vec3(0.26,0.58,0.54),bevel==222.0?vec3(0.11,0.18,0.23):vec3(0.13,0.21,0.40),deep),vec3(0.06,0.42,0.20),green)*top;\n"
  "    ornamentSample.rgb=mix(ornamentSample.rgb,stone,0.97*cool);stoneForm.z=mix(stoneForm.z,0.24,cool);}\n"
- "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
+ "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0&&bevel!=222.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
  /* Moss: small cushions, thin and dark at the edge. */
  "   if(mossy>0.0){vec2 fine=vec2(4.7);vec4 knob=textureGrad(stoneMaps,vec3(p*fine,7.0),gx*fine,gy*fine);float hill=textureGrad(stoneMaps,vec3(p*fine,6.0),gx*fine,gy*fine).a;\n"
  "    ornamentSample.rgb=mix(vec3(0.13,0.15,0.045),vec3(0.30,0.36,0.10),clamp(0.5+7.0*(hill-0.5),0.0,1.0))*mix(0.6,1.0,mossy)*(1.0+0.8*clamp(z-1.9,0.0,2.0));sourceColor=vec3(1);\n"
@@ -935,6 +939,9 @@ static const char fragment_shader[]=
  "    ornamentSample.rgb=mix(rust,mix(vec3(0.21,0.27,0.065)*mix(0.5,1.5,form.w),vec3(0.13,0.17,0.18)*(0.8+0.5*form.w),blue),wet)*(1.0+1.3*clamp(z-1.9,0.0,2.0));sourceColor=vec3(1);\n"
  "    stoneForm=mix(vec4(stoneForm.xy,0.50,stoneForm.w),vec4((form.xy*2.0-1.0)*mix(0.45,0.05,blue),mix(0.30,0.16,blue),1.0),wet);\n"
  "    fixtureGloss=mix(2.0,mix(3.0,6.0,blue),wet);fixtureWet=blue;fixtureStone=1.0;}\n"
+ "   else\n"
+ /* The gray streaks on the glass of a mirror are its shine, not stone. */
+ "   if(mirror>0.0){vec3 shine=vec3(0.70,0.80,0.82);ornamentSample.rgb=mix(ornamentSample.rgb,shine,mirror);stoneForm=mix(stoneForm,vec4(0,0,0.24,1),mirror);}\n"
  "   else\n"
  /* Plates in the floor without a color of their own are stone slabs. */
  "   if(top-low<=0.2*top&&!portrait){bool plate=bevel==221.0;stoneForm.z=form.z;if(plate)sourceColor=sourceFloorColor;\n"
