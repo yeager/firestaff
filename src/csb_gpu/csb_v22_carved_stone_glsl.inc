@@ -13,6 +13,8 @@
 "const float stone_height=0.7145,stone_power=0.65,stone_gain=0.95;\n"
 "vec3 stone_ambient(vec3 light){return dot(light,vec3(0.3,0.5,0.2))*vec3(0.75,0.60,0.46)*source_fog_light;}\n"
 "float stone_far(float d){return exp(-max(d-1.8,0.0)*0.16);}\n"
+/* The distance at which everything goes dark, as in DM1's stone shader. */
+"float stone_night(float d){return 1.0-smoothstep(4.6,9.0,d);}\n"
 /* 0 wall, 1 floor, 2 ceiling, 3 dressed frame, 4 hidden pit, -1 for everything else.
  * Decal mode 4 is the metal of a door button. */
 "int stone_surface(vec2 uv,vec3 px,vec3 py){"
@@ -190,7 +192,7 @@
 "lit+=hearth.part==3?1.5*hearth.glow:base*hearth.glow*open;"
 "if(part>=0)lit+=base*room.fire;"
 "if(part==6)lit=mix(vec3(0.42,0.07,0.008),vec3(0.80,0.47,0.12),smoothstep(0.30,0.95,0.25*room.row-room.n.z*0.85));"
-"lit=mix(stone_dark,lit,stone_far(far))*(1.0-smoothstep(3.6,5.2,far));"
+"lit=mix(stone_dark,lit,stone_far(far))*stone_night(far);"
 "lit+=torch_inscatter(scene_eye,stone_pos,length(scene_eye-stone_pos),shaft);"
 "if(actor_contact_strength>0.0&&actor_contact_count>0&&abs(stone_pos.y)<0.015&&face.y>0.85){float shade=0.0;"
 "for(int i=0;i<actor_contact_count;i++){vec4 c=actor_contacts[i];vec2 q=(stone_pos.xz-c.xy)/c.zw;float r2=dot(q,q);"
@@ -242,5 +244,5 @@
 "float line=smoothstep(0.16,0.75,0.3125*keep*pow((dot(a0,vec4(1.0))+dot(a1,vec4(1.0))+dot(a2,vec4(1.0)))/12.0,1.0/6.0));"
 "float white=0.9*line*line*line+1.3*smoothstep(0.42,0.72,body*0.159155/wide);"
 "vec3 light=tone*(0.9*line+0.0585*halo)+vec3(1.0,0.96,0.78)*white;"
-"result=vec4(light*stone_far(length(scene_eye-world_pos)),min(0.8*line,0.8));motion=vec4(0.0,0.0,0.0,result.a);}\n"
+"result=vec4(light*stone_far(length(scene_eye-world_pos))*stone_night(length(scene_eye-world_pos)),min(0.8*line,0.8));motion=vec4(0.0,0.0,0.0,result.a);}\n"
 "#endif\n"

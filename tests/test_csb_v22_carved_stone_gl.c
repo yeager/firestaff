@@ -123,7 +123,7 @@ int main(void)
         const float place[1][4] = {{0, -3, 2, (float)kind}}, wrong[1][4] = {{0, -3, 0, (float)kind}};
         const float w = projection[11] * -2.5f + projection[15];
         const int half = (int)(projection[0] * 0.5f / w * W / 2);
-        double open = 0, before = 0;
+        double open = 0, before = 0, moved = 0;
         int stray = 0, same = 0;
         NEED(csb_v22_gl_renderer_set_stone_rooms(&renderer, place, 1));
         NEED(draw(&renderer, NULL, other));
@@ -133,14 +133,16 @@ int main(void)
             if (off < half / 3 && y > top + (bottom - top) * 45 / 100 &&
                 y < top + (bottom - top) * 65 / 100) {
                 open += other[at]; before += stone[at];
+                moved += abs(other[at] - stone[at]);
             }
         }
         NEED(csb_v22_gl_renderer_set_stone_rooms(&renderer, wrong, 1));
         NEED(draw(&renderer, NULL, other));
         for (int i = 0; i < W * H * 4; ++i) same += abs(other[i] - stone[i]) > 2;
-        printf("room %d: %.2f of the light of the wall, %d stray, %d on the wrong side\n",
-               kind, open / before, stray, same);
-        NEED(open < 0.9 * before && !stray && !same);
+        printf("room %d: %.2f of the light of the wall, %.2f changed, %d stray, %d on the wrong side\n",
+               kind, open / before, moved / before, stray, same);
+        /* The wall at the back of an altar has firelight of its own. */
+        NEED(open < 1.05 * before && moved > 0.15 * before && !stray && !same);
     }
     NEED(!csb_v22_gl_renderer_set_stone_rooms(&renderer, NULL, 1));
     NEED(csb_v22_gl_renderer_set_stone_rooms(&renderer, NULL, 0));

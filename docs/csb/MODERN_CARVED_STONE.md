@@ -137,6 +137,18 @@ level 8 at 20,18, the farthest ones are left out. Those that
 stand behind walls go first (`drop_hidden_things`), so the farthest visible
 ones are only left out when the hall itself is that full.
 
+## Beyond three squares
+
+The original draws walls up to the third row (`DUNVIEW.C` F0128), and the wide
+mesh keeps that. With carved stone, `find_far` in `csb_v22_wide_scene.c`
+collects the squares from there to the eighth row that can be reached without
+passing a wall or a staircase, and `draw_far` adds their floor, ceiling, walls
+and closed doors as plain quads after the near packet. They cast no shadows and
+carry no ornaments, things or teleporter fields, and pits there are floor.
+`stone_night` fades everything between 4.6 and 9 squares from the eye, as in
+DM1. The geometry cache compares the far squares too, so a distant door that
+opens rebuilds the packet. Test: `test_csb_v22_wide_scene`.
+
 ## Known gaps
 
 - The stone has only been checked with software OpenGL, not on a graphics card.

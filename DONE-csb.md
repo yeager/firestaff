@@ -1,3 +1,12 @@
+## Distant walls in CSB Modern
+
+Corridors and halls ended in a black box behind the third row. The walls, floor,
+ceiling and closed doors up to the eighth row are now drawn and fade into the
+dark, as in DM1. Looked at in 48 views on FM Towns, in 16:10 and 32:9, with
+software OpenGL. Not looked at on Atari ST and Amiga. Teleporters and open doors
+beyond the third row show no field or frame. Design:
+`docs/csb/MODERN_CARVED_STONE.md`.
+
 ## Teleporters side by side in CSB Modern
 
 Every field faded toward its own edges, so a row of teleporters had dark bars

@@ -5,6 +5,17 @@
 #include "csb_v22_scene_things_pc34.h"
 #include "csb_v22_wide_visible_packet.h"
 
+/* Squares from the third row ahead to the eighth that the carved stone view
+ * draws as plain walls, floor and ceiling in the dark. `faces` has bit 0 for
+ * the floor and ceiling, bits 1, 2 and 3 for a wall ahead, to the left and to
+ * the right, and bits 4 and 5 for a closed door across or along the view. */
+#define CSB_V22_WIDE_FAR_DEPTH 8
+#define CSB_V22_WIDE_FAR_MAX 297
+typedef struct CSB_V22_WideFar {
+    int count;
+    struct { int8_t depth, lateral; uint8_t faces, door_set; } cells[CSB_V22_WIDE_FAR_MAX];
+} CSB_V22_WideFar;
+
 /* Caller-owned scratch storage. Allocate outside the render stack and reuse
  * between frames. A failed prepare invalidates the previous contents. */
 typedef struct CSB_V22_WideScene {
@@ -15,6 +26,7 @@ typedef struct CSB_V22_WideScene {
     CSB_V22_WideCells cells;
     CSB_V22_WideMesh mesh;
     CSB_V22_WideDrawPacket packet;
+    CSB_V22_WideFar beyond; /* Empty without carved stone. */
     CSB_V22_WideThings things;
 } CSB_V22_WideScene;
 
@@ -54,6 +66,7 @@ typedef struct CSB_V22_WideGeometryCache {
     const CSB_V1_DungeonData *dungeon;
     CSB_V22_SceneSnapshot snapshot;
     CSB_V22_WideCells cells;
+    CSB_V22_WideFar beyond;
     int8_t door_vertical[CSB_V22_WIDE_MAX_CELLS];
     int8_t door_set[CSB_V22_WIDE_MAX_CELLS];
     CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];

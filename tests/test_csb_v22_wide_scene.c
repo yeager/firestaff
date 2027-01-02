@@ -132,6 +132,47 @@ int main(int argc, char **argv)
                 &doors,&geometry_cache) || geometry_cache.valid || cached_scene.valid ||
             !check_cached_frame(runtime,32,9,&doors,0)) return 1;
     }
+    /* The carved stone view goes on beyond the third row. Five squares east
+     * of (13,6) is a closed door. Opening it must rebuild the geometry,
+     * although it lies outside the near cells. */
+    {
+        size_t off=dungeon.level_offsets[0]+18*dungeon.level_heights[0]+6;
+        uint8_t raw=dungeon.raw_data[off];
+        runtime->party_x=13; runtime->party_y=6; runtime->party_dir=1;
+        geometry_cache.carved_stone=1;
+        if ((raw>>5)!=4 || (raw&7)!=4) return 1;
+        for (int open=0; open<2; ++open) {
+            int doors_seen=0, aside=0;
+            if (open) dungeon.raw_data[off]=(uint8_t)(raw&~7u);
+            for (int again=0; again<2; ++again)
+                if (!csb_v22_wide_scene_prepare_frame_cached(runtime,16,9,rects,
+                        &cached_scene,NULL,&geometry_cache) ||
+                    geometry_cache.reused!=again) return 1;
+            for (int i=0; i<cached_scene.beyond.count; ++i) {
+                const int faces=cached_scene.beyond.cells[i].faces;
+                if (cached_scene.beyond.cells[i].lateral) continue;
+                if (cached_scene.beyond.cells[i].depth==4) aside=faces&14;
+                if (faces&48) {
+                    if (cached_scene.beyond.cells[i].depth!=5 || !(faces&16)) return 1;
+                    ++doors_seen;
+                }
+            }
+            /* The corridor has a wall on both sides at the fourth row. */
+            if (doors_seen!=!open || aside!=12) return 1;
+            const int near_end=cached_scene.mesh.quad_count*6;
+            if (cached_scene.packet.vertex_count<=near_end) return 1;
+            for (int v=near_end; v<cached_scene.packet.vertex_count; ++v) {
+                const float z=cached_scene.packet.vertices[v*CSB_V22_DRAW_VERTEX_FLOATS+2];
+                if (z>-3.49f || z<-8.51f) return 1;
+            }
+            /* Far walls throw no shadows. */
+            if (!csb_v22_wide_scene_prepare_frame(runtime,16,9,rects,&scene,NULL) ||
+                scene.beyond.count || scene.packet.vertex_count!=near_end ||
+                scene.packet.wall_count!=cached_scene.packet.wall_count) return 1;
+        }
+        dungeon.raw_data[off]=raw;
+        geometry_cache.carved_stone=0;
+    }
     /* D1C, D2C and D3C of the same original gate at (18,6). Validate
      * the clear span between jambs and that the masked shadow follows it. */
     runtime->current_level = 0;

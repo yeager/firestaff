@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In CSB Modern, long corridors and large halls fade into the dark, with their walls and closed doors dimly seen. They ended in a black box three squares away.
 - In DM2 on FM Towns and Amiga, all four champions are shown in the formation panel, each in his own color. Only the first was there, in the wrong color, and the attack panel of the others lacked its picture.
 - In DM2, a champion you pick up in the formation panel follows the pointer, as in the original.
 - In Modern, the small figures that show the marching order in DM1 and CSB are painted figures in the champion's color while they face the way the party does. Checked with DM1 for PC and CSB for FM Towns.

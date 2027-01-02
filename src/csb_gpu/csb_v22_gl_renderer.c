@@ -1097,6 +1097,7 @@ static const char scene_fragment_source[] =
     "transmission*=stone_far(distance_to_eye);\n#endif\n"
     "vec3 scattered=torch_inscatter(eye,world_pos,distance_to_eye,pit_shaft);"
     "radiance=mix(fog_light,radiance,transmission)+scattered;"
+    "\n#ifdef CSB_STONE\nradiance*=stone_night(distance_to_eye);\n#endif\n"
     "bool ripple_pixel=false;"
     /* Only the structural source floor receives the optional reflection.
      * Floor ornaments and upward-facing actor triangles have their own

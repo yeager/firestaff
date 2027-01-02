@@ -36,6 +36,132 @@ static void geometry_door_fields(const CSB_V1_DungeonData *dungeon, int level,
     }
 }
 
+/* DUNGEON.C F0172 shows a closed fake wall as a wall. Stairs are built behind
+ * a wall face nearer to the party, so they close the view here. `door` gets
+ * the face bits and the set of a closed door. A grate does not hide what is
+ * behind it, so a door never counts as solid. */
+static int far_solid(const CSB_V1_RuntimeProfile *runtime, int depth,
+                      int lateral, int door[2])
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    const int d = runtime->party_dir & 3, r = (d + 1) & 3;
+    const int x = runtime->party_x + depth * dx[d] + lateral * dx[r];
+    const int y = runtime->party_y + depth * dy[d] + lateral * dy[r];
+    const int raw = read_square(runtime->dungeon_handle, runtime->current_level, x, y);
+    const int type = raw >> 5;
+    if (raw < 0 || type == 0 || type == 3 || (type == 6 && !(raw & 4)))
+        return 1;
+    if (door && type == 4 && (raw & 7) == 4) {
+        door[0] = ((raw >> 3) & 1) != (d & 1) ? 16 : 32;
+        door[1] = read_door_set(runtime->dungeon_handle, runtime->current_level, x, y);
+        if (door[1] < 0 || door[1] > 3) door[0] = door[1] = 0;
+    }
+    return 0;
+}
+
+/* The original draws walls up to the third row (DUNVIEW.C F0128). In the
+ * carved stone view that left a black box at the end of a long corridor.
+ * Collect what can be reached from that row. */
+static void find_far(const CSB_V22_WideScene *scene,
+    const CSB_V1_RuntimeProfile *runtime, int width, int height,
+    CSB_V22_WideFar *out)
+{
+    enum { ROWS = CSB_V22_WIDE_FAR_DEPTH - 2, SPAN = 33 };
+    uint8_t reached[ROWS][SPAN] = {{0}};
+    memset(out, 0, sizeof(*out));
+    for (int i = 0; i < scene->cells.count; ++i) {
+        const CSB_V22_WideCell *cell = &scene->cells.cells[i];
+        if (cell->depth == 3)
+            reached[0][cell->lateral + 16] = !far_solid(runtime, 3, cell->lateral, NULL);
+    }
+    for (int row = 0; row < ROWS; ++row) {
+        const int depth = row + 3;
+        /* Open squares side by side lead to each other. */
+        for (int pass = 0; row && pass < 2; ++pass)
+            for (int n = 1; n < SPAN; ++n) {
+                const int at = pass ? SPAN - 1 - n : n, from = pass ? at + 1 : at - 1;
+                if (reached[row][from] && !reached[row][at])
+                    reached[row][at] = !far_solid(runtime, depth, at - 16, NULL);
+            }
+        for (int at = 0; at < SPAN; ++at) {
+            const int lateral = at - 16, aside = abs(lateral);
+            int faces = depth > 4, ahead, door[2] = {0, 0};
+            if (!reached[row][at]) continue;
+            ahead = !far_solid(runtime, depth + 1, lateral, NULL);
+            if (ahead && row + 1 < ROWS) reached[row + 1][at] = 1;
+            /* The same cone as csb_v22_wide_cells_build. */
+            if (aside && (int64_t)(2 * aside - 1) * height >
+                         (int64_t)(2 * depth + 1) * width) continue;
+            if (!ahead) faces |= 2;
+            if (row && far_solid(runtime, depth, lateral - 1, NULL)) faces |= 4;
+            if (row && far_solid(runtime, depth, lateral + 1, NULL)) faces |= 8;
+            if (row) far_solid(runtime, depth, lateral, door);
+            faces |= door[0];
+            if (!faces || out->count >= CSB_V22_WIDE_FAR_MAX) continue;
+            out->cells[out->count].depth = (int8_t)depth;
+            out->cells[out->count].lateral = (int8_t)lateral;
+            out->cells[out->count].door_set = (uint8_t)door[1];
+            out->cells[out->count++].faces = (uint8_t)faces;
+        }
+    }
+}
+
+/* Plain quads after the packet of the near squares. They cast no shadow and
+ * own no ornament. A full packet leaves the rest dark. */
+static int draw_far(CSB_V22_WideScene *scene, const CSB_V22_AtlasRect *rects)
+{
+    static const float uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    static const float normals[7][3] = {
+        {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0},
+        {0, 0, 1}, {1, 0, 0}};
+    CSB_V22_DrawPacket one;
+    CSB_V22_SceneMesh mesh;
+    for (int i = 0; i < scene->beyond.count; ++i) {
+        const int faces = scene->beyond.cells[i].faces;
+        const float l = (float)scene->beyond.cells[i].lateral - 0.5f, r = l + 1.0f;
+        const float n = 0.5f - (float)scene->beyond.cells[i].depth, f = n - 1.0f;
+        const float x = l + 0.5f, z = n - 0.5f;
+        const float corners[7][4][3] = {
+            {{l, 0, n}, {r, 0, n}, {r, 0, f}, {l, 0, f}},
+            {{l, 1, f}, {r, 1, f}, {r, 1, n}, {l, 1, n}},
+            {{l, 0, f}, {r, 0, f}, {r, 1, f}, {l, 1, f}},
+            {{l, 0, n}, {l, 0, f}, {l, 1, f}, {l, 1, n}},
+            {{r, 0, f}, {r, 0, n}, {r, 1, n}, {r, 1, f}},
+            {{l, 0, z}, {r, 0, z}, {r, 1, z}, {l, 1, z}},
+            {{x, 0, n}, {x, 0, f}, {x, 1, f}, {x, 1, n}}};
+        mesh.quad_count = 0;
+        for (int side = 0; side < 7; ++side) {
+            if (!(faces & (side < 2 ? 1 : 1 << (side - 1)))) continue;
+            CSB_V22_MeshQuad *quad = &mesh.quads[mesh.quad_count++];
+            memset(quad, 0, sizeof(*quad));
+            quad->surface = side == 0 ? CSB_V22_MESH_FLOOR :
+                side == 1 ? CSB_V22_MESH_CEILING :
+                side < 5 ? CSB_V22_MESH_WALL : CSB_V22_MESH_DOOR;
+            quad->door_set = scene->beyond.cells[i].door_set;
+            quad->door_shadow_skip = 1;
+            memcpy(quad->normal, normals[side], sizeof(quad->normal));
+            /* The normal of a door along the view faces the party. */
+            if (side == 6 && x > 0) quad->normal[0] = -1;
+            for (int v = 0; v < 4; ++v) {
+                quad->vertices[v].x = corners[side][v][0];
+                quad->vertices[v].y = corners[side][v][1];
+                quad->vertices[v].z = corners[side][v][2];
+                quad->vertices[v].u = uv[v][0];
+                quad->vertices[v].v = uv[v][1];
+            }
+        }
+        if (!csb_v22_draw_packet_build(&mesh, rects, &one)) return 0;
+        if (one.vertex_count > CSB_V22_WIDE_MAX_VERTICES - scene->packet.vertex_count)
+            return 1;
+        memcpy(scene->packet.vertices +
+                   scene->packet.vertex_count * CSB_V22_DRAW_VERTEX_FLOATS,
+               one.vertices, (size_t)one.vertex_count *
+                   CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
+        scene->packet.vertex_count += one.vertex_count;
+    }
+    return 1;
+}
+
 static int geometry_cache_matches(const CSB_V22_WideGeometryCache *cache,
     const CSB_V22_WideScene *scene, const CSB_V1_RuntimeProfile *runtime,
     int width, int height, const CSB_V22_AtlasRect *rects,
@@ -45,6 +171,7 @@ static int geometry_cache_matches(const CSB_V22_WideGeometryCache *cache,
         cache->height!=height || cache->has_doors!=!!doors ||
         memcmp(&cache->snapshot,&scene->snapshot,sizeof(scene->snapshot)) ||
         memcmp(&cache->cells,&scene->cells,sizeof(scene->cells)) ||
+        memcmp(&cache->beyond,&scene->beyond,sizeof(scene->beyond)) ||
         memcmp(cache->door_vertical,vertical,sizeof(cache->door_vertical)) ||
         memcmp(cache->door_set,sets,sizeof(cache->door_set)) ||
         memcmp(cache->rects,rects,sizeof(cache->rects))) return 0;
@@ -178,6 +305,9 @@ static int prepare(
             runtime->party_dir, width, height, &workspace->cells))
         return 0;
     ceiling_pits(runtime, &workspace->cells);
+    if (cache && cache->carved_stone)
+        find_far(workspace, runtime, width, height, &workspace->beyond);
+    else memset(&workspace->beyond, 0, sizeof(workspace->beyond));
     if (doors && (doors->level != runtime->current_level ||
                   doors->x != runtime->party_x || doors->y != runtime->party_y ||
                   doors->direction != runtime->party_dir)) doors = NULL;
@@ -206,6 +336,7 @@ static int prepare(
                      &workspace->packet) :
                  csb_v22_wide_visible_packet_build(&workspace->cells,
                      &workspace->mesh, rects, &workspace->packet))) ||
+        (!reused && !draw_far(workspace, rects)) ||
         !csb_v22_wide_things_collect_pc34(runtime->dungeon_handle,
             &workspace->cells, &workspace->snapshot, &workspace->things))
         return 0;
@@ -232,6 +363,7 @@ static int prepare(
         cache->width=width; cache->height=height;
         cache->snapshot=workspace->snapshot;
         cache->cells=workspace->cells;
+        cache->beyond=workspace->beyond;
         memcpy(cache->door_vertical,vertical,sizeof(vertical));
         memcpy(cache->door_set,sets,sizeof(sets));
         memcpy(cache->rects,rects,sizeof(cache->rects));
