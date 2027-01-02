@@ -1,3 +1,21 @@
+## Keys wait behind a step, like clicks
+
+- F1 to F4, save, rest and freeze went past a step that the party may not take
+  yet. The champion's page opened at once and the step and the clicks behind it
+  were thrown away. They now wait their turn in the one queue, and a step
+  pressed after them stays behind them, on all editions. Found by random keys
+  in the original Atari ST program beside Firestaff (round 17029).
+  Source: COMMAND.C F0361, F0380.
+  Test: `test_csb_atari_movement_inventory_gate`.
+
+## Recorded rounds from the original as a test
+
+- Seven rounds of random clicks and keys, each 420 game ticks long, recorded in
+  the original Atari ST 2.1 program on levels 0, 1, 3, 4, 5, 7 and 9. Firestaff
+  gets the same input and must have the same random number, party place and
+  champion values after every tick. The files hold numbers only.
+  Test: `m11_csb_atari21_round_*_real` (skips without the game disk).
+
 ## Hidden switches in CSB Modern
 
 CSB Modern shares the cleaned graphics of the small and the tiny switch with

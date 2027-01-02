@@ -55,6 +55,20 @@ int main(void)
                     s->csbWaitingClickCount);
             return 1;
         }
+        /* F0361 puts F1 to F4, rest and freeze in the same queue, and a step
+         * pressed after them stays behind them. */
+        s->csbWaitingClickCount = 0;
+        (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+        (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_UP);
+        (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_FREEZE_TOGGLE);
+        if (s->inventoryPanelActive || s->csbGameFrozen ||
+            s->csbWaitingClickCount != 3 ||
+            s->csbWaitingClicks[0].x != M12_MENU_INPUT_CHAMPION_1_INVENTORY ||
+            s->csbWaitingClicks[1].x != M12_MENU_INPUT_UP ||
+            p->runtime.input_command_queue.count != 1) {
+            fprintf(stderr, "edition %d: a key passed a waiting step\n", edition);
+            return 1;
+        }
         free(p);
         free(s);
     }

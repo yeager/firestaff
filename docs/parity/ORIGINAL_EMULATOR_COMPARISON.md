@@ -133,6 +133,17 @@ entrance with that floppy in the drive, then put the game disk back.
   remaining known differences are listed in `TODO-csb.md`.
 - CSB, 2026-12-31: rest, all weapons, spells, food, clothes and throwing, each
   as its own run on map 7. Results in `DONE-csb.md`.
+- CSB Atari ST 2.1, 2027-01-02: about 1,400 rounds of random clicks and keys,
+  110 to 500 ticks each, on all levels of the main dungeon and in the prison:
+  random numbers, party, champions, creatures, the whole dungeon, picture and
+  sounds after every tick. The faults found are in `DONE-csb.md`. Seven rounds
+  are kept as numbers in `tests/data/csb_atari_st_rounds` and replayed by
+  `m11_csb_atari21_round_*_real`.
+- CSB Atari ST 2.1, 2027-01-02: a scripted walk from the prison to the ending,
+  in 49 sections, each played from its own save in both programs with the same
+  input. What still differs comes from ticks that were read halfway and from
+  clicks that the original took one step later. Strong champions, healed by
+  the script; nobody has played the game by hand.
 - DM2 (DOS English): pictures, light and rules. About 900 recordings from all
   levels and three saved games, with walking, clicks, fights, creatures
   against creatures, spells, potions, food, torches, chests, traps, launchers,

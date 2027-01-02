@@ -24817,6 +24817,26 @@ endif()
             LABELS "tier2;csb;save;runtime;real_data;skip_safe")
     endforeach()
 
+    # Random play recorded in the original Atari ST 2.1 program. Each
+    # round has a home of its own, so they can run side by side.
+    add_executable(test_m11_csb_recorded_rounds_real
+        tests/test_m11_csb_recorded_rounds_real.c)
+    target_link_libraries(test_m11_csb_recorded_rounds_real
+        PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    foreach(round_number 4 11 12 13 14 21 22)
+        set(csb_home "${CMAKE_CURRENT_BINARY_DIR}/csb-round-${round_number}")
+        file(MAKE_DIRECTORY "${csb_home}")
+        add_test(NAME m11_csb_atari21_round_${round_number}_real
+            COMMAND test_m11_csb_recorded_rounds_real
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back.stx"
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb"
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/csb_atari_st_rounds/round_${round_number}.txt)
+        set_tests_properties(m11_csb_atari21_round_${round_number}_real PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 300
+            ENVIRONMENT "HOME=${csb_home};XDG_DATA_HOME=${csb_home};XDG_CONFIG_HOME=${csb_home};SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_AUDIO_ENABLE_SDL=0"
+            LABELS "csb;atari-st;real-media;runtime;skip-safe")
+    endforeach()
+
     add_executable(test_csb_v1_m11_utility_capture_admission
         tests/test_csb_v1_m11_utility_capture_admission.c
     )

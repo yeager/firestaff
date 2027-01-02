@@ -57598,6 +57598,25 @@ static int m11_csb_hold_click(M11_GameViewState *state, int x, int y, int button
     }
     return 1;
 }
+/* F0361 puts a key in that same queue, so F1 to F4, save, rest and freeze wait
+ * too, and a step waits behind the clicks that came first. */
+#define M11_CSB_WAITING_KEY (-1)
+static int m11_v1_movement_arrow_visual_mask_for_input(M12_MenuInput input);
+static int m11_csb_hold_key(M11_GameViewState *state, M12_MenuInput input)
+{
+    if (!m11_csb_click_must_wait(state)) return 0;
+    if (m11_v1_movement_arrow_visual_mask_for_input(input)) {
+        if (!state->csbWaitingClickCount) return 0;
+    } else if (!(input >= M12_MENU_INPUT_CHAMPION_1_INVENTORY &&
+                 input <= M12_MENU_INPUT_CHAMPION_4_INVENTORY) &&
+               input != M12_MENU_INPUT_SAVE_GAME &&
+               input != M12_MENU_INPUT_DISK_MENU &&
+               input != M12_MENU_INPUT_REST_TOGGLE &&
+               input != M12_MENU_INPUT_FREEZE_TOGGLE) {
+        return 0;
+    }
+    return m11_csb_hold_click(state, (int)input, 0, M11_CSB_WAITING_KEY);
+}
 static void m11_csb_run_waiting_clicks(M11_GameViewState *state)
 {
     const CSB_V1_BootProfile *profile =
@@ -57613,7 +57632,10 @@ static void m11_csb_run_waiting_clicks(M11_GameViewState *state)
         memmove(state->csbWaitingClicks, state->csbWaitingClicks + 1,
                 (size_t)rest * sizeof(state->csbWaitingClicks[0]));
         state->csbWaitingClickCount = 0;
-        (void)M11_GameView_HandlePointerButton(state, x, y, buttons);
+        if (buttons == M11_CSB_WAITING_KEY)
+            (void)M11_GameView_HandleInput(state, (M12_MenuInput)x);
+        else
+            (void)M11_GameView_HandlePointerButton(state, x, y, buttons);
         if (released)
             (void)M11_GameView_HandlePointerButtonRelease(state, x, y, buttons);
         state->csbWaitingClickCount = rest;
@@ -59239,6 +59261,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         if ((state->inventoryPanelActive || state->candidateMirrorPanelActive) &&
             m11_v1_movement_arrow_visual_mask_for_input(input))
             return M11_GAME_INPUT_IGNORED;
+        if (m11_csb_hold_key(state, input)) return M11_GAME_INPUT_REDRAW;
         M11_GameInputResult csbResult = m11_csb_handle_source_keyboard(state, input);
         if (csbResult != M11_GAME_INPUT_IGNORED ||
             input == M12_MENU_INPUT_FREEZE_TOGGLE ||
@@ -62639,8 +62662,13 @@ static M11_GameInputResult m11_handle_pointer_release(M11_GameViewState* state, 
 
 M11_GameInputResult M11_GameView_HandlePointerButtonRelease(M11_GameViewState* state, int x, int y, int buttonMask)
 {
-    if (state && state->csbWaitingClickCount > 0)
-        state->csbWaitingClicks[state->csbWaitingClickCount - 1].released = 1;
+    if (state) {
+        int waiting = state->csbWaitingClickCount - 1;
+        while (waiting >= 0 &&
+               state->csbWaitingClicks[waiting].buttons == M11_CSB_WAITING_KEY)
+            --waiting;
+        if (waiting >= 0) state->csbWaitingClicks[waiting].released = 1;
+    }
     /* What the player does between two ticks of Dungeon Master II is dated
      * with the tick to come (startend.cpp, DM2_GAME_LOOP). */
     const int dm2 = state && state->dm2BootProfile &&
