@@ -26342,7 +26342,7 @@ Test: `test_csb_v1_viewport_phase3_rendering` (`explosion.rebirth.side`).
 Walking the prison without champions and taking champions from the mirrors,
 with names and titles of random lengths, was compared with ST 2.1 in Hatari
 after every tick: champions, party, random numbers, sounds and the screen.
-Two faults were found.
+Three faults were found.
 
 F0266 draws a random number (F0228) for every step to another square, also
 while the party has no champion. Firestaff skipped it, so the numbers after the
@@ -26353,5 +26353,14 @@ Firestaff took a click on a mirror only inside the portrait; the frame around
 it now works too, on the Atari ST, the Amiga and FM Towns
 (`m11_front_mirror_hit_test`).
 
-The clicks came from a script. Test:
+While the Resurrect and Reincarnate panel is shown, F0380 stops only the status
+boxes, the spell and action areas, rest, save and the close button. The eye,
+the mouth, the inventory boxes and the champion icons work: F0351 shows the
+candidate's skills and F0345 the food and water for as long as the button is
+held, and F0347 then draws C040 again. Firestaff ignored those clicks in every
+edition (`m11_csb_candidate_inventory_pointer`, `m11_csb_candidate_face_held`).
+Opening another mirror draws the eye of C017 again, not C202.
+
+The clicks came from a script. FM Towns was only looked at, in English and
+Japanese, without an original to compare with. Test:
 `csb_v1_new_game_save_and_adventure_st_real` and `_amiga_real`.

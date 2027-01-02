@@ -154,6 +154,25 @@ static void click(int x, int y)
     play(1);
 }
 
+/* F0351 and F0345 replace C040 while the eye or the mouth of a candidate is
+ * held, and F0347 draws it again. 1 when the panel changed and came back. */
+static int panel_while_held(int x, int y)
+{
+    static unsigned char before[320 * 200], held[320 * 200];
+    int row, changed = 0, back = 1;
+    M11_GameView_Draw(&view, before, 320, 200);
+    M11_GameView_HandlePointerButton(&view, x, y, 2);
+    play(3);
+    memcpy(held, frame, sizeof(held));
+    M11_GameView_HandlePointerButtonRelease(&view, x, y, 2);
+    play(3);
+    for (row = 85; row < 158; ++row) {
+        changed |= memcmp(before + row * 320 + 80, held + row * 320 + 80, 144) != 0;
+        back &= memcmp(before + row * 320 + 80, frame + row * 320 + 80, 144) == 0;
+    }
+    return changed && back && view.candidateMirrorPanelActive;
+}
+
 static void key(M12_MenuInput input)
 {
     M11_GameView_HandleInput(&view, input);
@@ -340,6 +359,8 @@ static int original(const char *platform, const char *media, const char *root)
     key(M12_MENU_INPUT_TURN_RIGHT);
     key(M12_MENU_INPUT_TURN_RIGHT);
     click(112, 82);
+    CHECK(panel_while_held(20, 54), "a candidate's eye shows the statistics");
+    CHECK(panel_while_held(65, 54), "a candidate's mouth shows food and water");
     click(130, 130);
     CHECK(runtime()->party_state.ChampionCount == 1, "a champion is recruited");
     if (failures) return 1;

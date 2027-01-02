@@ -8549,7 +8549,7 @@ static int m11_csb_present_atari_st_runtime_hud(
          * F0345's held-mouth panel, whose C020 covers the right edge
          * of the maximum-value fields. */
         (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
-        if (!state->candidateMirrorPanelActive && !state->dm1PressingMouth &&
+        if (!state->dm1PressingMouth &&
             state->v1ChampionStatsPanelActive && state->v1EyePressActive &&
             DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) {
             if (!m11_csb_atari_st_draw_statistics(state, profile, candidate)) return 0;
@@ -8622,7 +8622,10 @@ static int m11_csb_present_atari_st_runtime_hud(
                 }
         }
         m11_csb_atari_st_hatch_rest_menus(candidate, 1);
-        for (int panel_y = 0; panel_y < 73; ++panel_y)
+        /* F0351, F0342 and F0345 cover C040 while the eye or the mouth is
+         * held; F0347 draws it again. */
+        for (int panel_y = 0; !state->v1EyePressActive &&
+                 !state->dm1PressingMouth && panel_y < 73; ++panel_y)
             for (int panel_x = 0; panel_x < 144; ++panel_x) {
                 const uint8_t color = panel[panel_y * 144 + panel_x];
                 if (color != 6u)
@@ -15148,6 +15151,15 @@ static void m11_draw_csb_fmtowns_food_mouth(
         state->v1MouthVisualIconIndex, vx + face[0].x, vy + face[0].y, 0);
 }
 
+/* PANEL.C F0351, F0342 and F0345 cover C040 while the eye or the mouth of a
+ * mirror candidate is held; F0353 and F0350 let F0347 draw it again. */
+static int m11_csb_candidate_face_held(const M11_GameViewState *state)
+{
+    return state->candidateMirrorPanelActive &&
+           !state->candidateMirrorRenameActive &&
+           (state->v1EyePressActive || state->dm1PressingMouth);
+}
+
 static int m11_draw_csb_v1_inventory_surface(
     M11_GameViewState *state,
     unsigned char *framebuffer,
@@ -15208,9 +15220,10 @@ static int m11_draw_csb_v1_inventory_surface(
                       x + 190, y + 2, 19, 11, 12u);
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                       x + 209, y + 2, 11, 11, 12u);
-        M11_AssetLoader_BlitRegion(candidate, 0, 0, 144, 73, framebuffer,
-                                  framebufferWidth, framebufferHeight,
-                                  x + 80, y + 52, graphic == 27u ? 4 : 6);
+        if (!m11_csb_candidate_face_held(state))
+            M11_AssetLoader_BlitRegion(candidate, 0, 0, 144, 73, framebuffer,
+                                      framebufferWidth, framebufferHeight,
+                                      x + 80, y + 52, graphic == 27u ? 4 : 6);
         m11_draw_csb_v1_runtime_hud(state, framebuffer, framebufferWidth,
                                     framebufferHeight);
         m11_draw_csb_fmtowns_music_button(state, framebuffer,
@@ -15219,6 +15232,35 @@ static int m11_draw_csb_v1_inventory_surface(
          * replaces C553 and must retain its own text ownership. */
         m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
                                                framebufferWidth, framebufferHeight);
+        if (!state->candidateMirrorRenameActive) {
+            const int held = m11_csb_candidate_face_held(state);
+            /* The panels below belong to F0351, F0342 and F0345, which do
+             * not ask whether G0299 names a candidate. */
+            state->candidateMirrorPanelActive = 0;
+            m11_draw_csb_fmtowns_eye_button(state, framebuffer,
+                                            framebufferWidth, framebufferHeight);
+            if (held) {
+                m11_draw_csb_fmtowns_food_water_panel(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
+                m11_draw_csb_fmtowns_object_surfaces(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
+                m11_draw_csb_fmtowns_english_statistics(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
+                m11_draw_csb_fmtowns_japanese_item_description(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
+                m11_draw_csb_fmtowns_japanese_compass(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
+                m11_draw_csb_fmtowns_japanese_champion_bones(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
+                m11_draw_csb_fmtowns_english_item_description(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
+                m11_draw_csb_fmtowns_english_consumable_description(state,
+                    framebuffer, framebufferWidth, framebufferHeight);
+                m11_draw_csb_fmtowns_object_panel_indicator(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
+            }
+            state->candidateMirrorPanelActive = 1;
+        }
         if (state->candidateMirrorRenameActive) {
             const DM1_V1_ResurrectionRenameUiGatePc34Compat *rename =
                 &state->candidateMirrorRename;
@@ -18127,6 +18169,7 @@ static int m11_csb_present_amiga_runtime_surface(
     int portrait_index;
     int status_box_index;
     int palette_index;
+    const int face_held = state && m11_csb_candidate_face_held(state);
     int ok = 0;
 
     const unsigned int graphic_index = state && state->candidateMirrorRenameActive
@@ -18271,7 +18314,7 @@ static int m11_csb_present_amiga_runtime_surface(
             }
         }
     }
-    for (row = 0; row < expected_height; ++row) {
+    for (row = 0; !face_held && row < expected_height; ++row) {
         unsigned char *destination = framebuffer +
             (size_t)(target_y + row) * (size_t)framebuffer_width +
             (size_t)target_x;
@@ -18329,6 +18372,8 @@ static int m11_csb_present_amiga_runtime_surface(
         goto done;
     m11_csb_draw_amiga_inventory_values(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
+    /* F0345, F0342 and F0351 do not ask whether G0299 names a candidate. */
+    if (face_held) state->candidateMirrorPanelActive = 0;
     if (!m11_csb_draw_amiga_food_water_panel(
             state, profile, framebuffer, framebuffer_width, framebuffer_height))
         goto done;
@@ -18346,6 +18391,7 @@ static int m11_csb_present_amiga_runtime_surface(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_language_statistics(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
+    if (face_held) state->candidateMirrorPanelActive = 1;
     if (spell_surface) {
         m11_fill_rect(framebuffer, framebuffer_width, framebuffer_height,
                       224, 42, 96, 33, 0u);
@@ -18453,6 +18499,7 @@ static int m11_csb_present_amiga_runtime_surface(
                 state->dialogOverlayActive)) goto done;
     ok = 1;
 done:
+    if (face_held) state->candidateMirrorPanelActive = 1;
     return ok;
 }
 
@@ -55644,6 +55691,7 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
         /* PANEL.C G0423 owns the candidate inventory independently of
          * G0411 (the leader). Preserve it across GAMEBLOCK mirror refresh. */
         state->dm1InventoryChampionOrdinal = previousPartyCount + 1;
+        state->dm1EyeLookingIcon = 0; /* F0355 expands C017 again */
     }
     if (m11_dm1_source_inventory(state) &&
         (!m11_dm1_pc34_program_identity(state) ||
@@ -62598,6 +62646,53 @@ static int m11_csb_fmtowns_top_row_pointer(
     return 0;
 }
 
+/* COMMAND.C F0380 keeps G0449 while G0299 names a candidate: the eye
+ * (C071), the mouth (C070), the inventory boxes (C028..C057) and the champion
+ * icons (C125..C128) work, rest, save and the close button (C145, C140, C011)
+ * do not. C081 comes last and belongs to C160..C162.
+ * Returns 1 when the point is one of these. */
+static int m11_csb_candidate_inventory_pointer(
+    M11_GameViewState *state, int x, int y, M11_GameInputResult *out_result)
+{
+    int command = 0, slot = -1;
+    *out_result = M11_GAME_INPUT_IGNORED;
+    if (state->candidateMirrorRenameActive || !state->inventoryPanelActive)
+        return 0;
+    if (x >= 274 && y >= 0 && y <= 28)
+        return m11_csb_atari_st_top_row_pointer(
+                   state, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34, out_result) ||
+               m11_csb_amiga_top_row_pointer(
+                   state, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34, out_result) ||
+               m11_csb_fmtowns_top_row_pointer(
+                   state, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34, out_result);
+    if (m11_csb_atari_st_inventory_control_at_point(state, x, y, &command) ||
+        m11_csb_amiga_inventory_control_at_point(state, x, y, &command) ||
+        m11_csb_fmtowns_inventory_control_at_point(state, x, y, &command)) {
+        if (command == 70 &&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE)
+            return 1; /* PANEL.C F0349: a candidate does not eat */
+        if ((command == 70 && m11_process_v1_mouth_click(state)) ||
+            (command == 71 && m11_process_v1_eye_click(state))) {
+            if (command == 71 && !state->dm1EyeDelayPending)
+                state->v1EyePressActive = 1;
+            *out_result = M11_GAME_INPUT_REDRAW;
+        }
+        return 1;
+    }
+    if ((m11_csb_atari_st_inventory_source_slot_at_point(state, x, y, &slot) ||
+         m11_csb_amiga_inventory_source_slot_at_point(state, x, y, &slot) ||
+         m11_csb_fmtowns_inventory_source_slot_at_point(state, x, y, &slot)) &&
+        slot >= 0 && slot < 30) {
+        if (m11_process_v1_inventory_slot_box_click(state, slot + 8)) {
+            state->v1InventoryDragActive = 1;
+            state->v1InventoryDragSourceSlotBox = slot + 8;
+            *out_result = M11_GAME_INPUT_REDRAW;
+        }
+        return 1;
+    }
+    return 0;
+}
+
 static M11_GameInputResult m11_dispatch_source_panel_candidate(M11_GameViewState *state,int x,int y)
 {
         if (state->candidateMirrorRenameActive) {
@@ -63738,6 +63833,11 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
             if (!(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34))
                 return M11_GAME_INPUT_IGNORED;
+            {
+                M11_GameInputResult result;
+                if (m11_csb_candidate_inventory_pointer(state, x, y, &result))
+                    return result;
+            }
             return m11_dispatch_source_panel_candidate(state, x, y);
         }
     }
@@ -63758,6 +63858,11 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         if (!(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34))
             return M11_GAME_INPUT_IGNORED;
+        {
+            M11_GameInputResult result;
+            if (m11_csb_candidate_inventory_pointer(state, x, y, &result))
+                return result;
+        }
         return m11_dispatch_source_panel_candidate(state, x, y);
     }
     if (m11_dm1_hoc_menu_route_blocks_normal_input(state)) {
@@ -96113,7 +96218,10 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
             !state->v1FoodVblankHzDenominator) return 0;
     }
     if (thing == THING_NONE) {
-        if (state->v1FoodWaterPanelActive ||
+        if ((state->v1FoodWaterPanelActive &&
+             /* C040 is the candidate's panel (G0424), not FOOD. */
+             !(state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+               state->candidateMirrorPanelActive)) ||
             (M11_GameView_UsesDm1SourceCommandQueue(state) && state->dm1VisiblePanel==M11_DM1_PANEL_FOOD)) {
             return 0;
         }
@@ -97424,7 +97532,7 @@ static int m11_csb_amiga_inventory_control_at_point(
     int command;
     if (out_command) *out_command = 0;
     if (!state || !state->inventoryPanelActive ||
-        state->candidateMirrorPanelActive || state->candidateMirrorRenameActive ||
+        state->candidateMirrorRenameActive ||
         state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
         !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
         !m11_csb_is_amiga_profile(profile) ||
