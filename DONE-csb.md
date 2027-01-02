@@ -1,3 +1,20 @@
+## A right click while the party sleeps, Atari ST
+
+ReDMCSB lets a right click anywhere on the screen wake the party on Atari ST
+(`G0450`, MEDIA351). The list in the running 2.1 program holds the view only
+(0 to 223, 33 to 168), for both buttons, and random play showed that a right
+click on a champion's box is ignored. Firestaff now does the same. Version 2.0
+still follows ReDMCSB, because its program has not been run.
+
+## Health of a generated group
+
+A change for Dungeon Master (e8cfe7c7) gave the last creature of a generated
+group the first random number, as `F0185` in GROUP.C does. The Chaos runtime
+already turned the order round itself, so the two together turned it back: in a
+group of several creatures the health values stood in reverse order. Random
+play beside the Atari ST program showed it (400, 402, 424 there; 424, 402, 400
+here). `test_csb_v1_runtime_tick_accumulator` now covers a group of three.
+
 ## Pressure plates and grates in DM1 and CSB Modern
 
 Plates in the floor were pale or dark see-through patches of the original

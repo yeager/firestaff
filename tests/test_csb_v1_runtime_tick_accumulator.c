@@ -5162,6 +5162,40 @@ static void test_csb_f0245_generator_shared_stream(void)
     }
 }
 
+/* GROUP.C F0185 counts down: the last creature of a generated group gets the
+ * first random health. */
+static void test_csb_f0185_generated_group_health_order(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    uint8_t raw[192];
+    uint32_t seed = 123u;
+    int range = (CREATURE_GetProfile_Compat(9)->baseHealth >> 2) + 1;
+    int base = CREATURE_GetProfile_Compat(9)->baseHealth * 7, health[3];
+    make_real_format_corridor_text_generator_dungeon(&d, raw, sizeof(raw));
+    d.map_difficulty[0] = 7;
+    csb_v1_runtime_init(&p, NULL);
+    p.chaos_magic.magic_initialized = 1;
+    p.dungeon_handle = &d;
+    p.party_x = p.party_y = 2;
+    p.variant_id = CSB_V1_VARIANT_ST21_EN;
+    p.csbwin_random_seed_valid = 1;
+    p.csbwin_random_seed = seed;
+    test_put_le16(raw, 80, 0); /* the map's own difficulty */
+    test_put_le16(raw, 78, (uint16_t)(3u << 7)); /* three creatures */
+    (void)test_source_random(&seed, 4); /* direction */
+    (void)test_source_random(&seed, 4); /* first cell */
+    for (int i = 2; i >= 0; --i) health[i] = base + test_source_random(&seed, range);
+    queue_square_event(&p, DM1_EVENT_CORRIDOR, DM1_EFFECT_SET, 1, 0);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1, "F0185 group of three dispatches");
+    CHECK(health[0] != health[2] && test_get_le16(raw, 88) == health[0] &&
+              test_get_le16(raw, 90) == health[1] &&
+              test_get_le16(raw, 92) == health[2],
+          "F0185 draws health from the last creature to the first");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_f0245_party_text_message(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST20_EN,
@@ -35282,6 +35316,7 @@ int main(int argc, char **argv)
     test_timeline_square_events_mutate_real_format_map_bytes();
     test_csb_f0185_generator_buzz();
     test_csb_f0245_generator_shared_stream();
+    test_csb_f0185_generated_group_health_order();
     test_csb_f0245_party_text_message();
     test_timeline_corridor_text_and_generator_mutations();
     test_c37_group_approach_without_champions(0);

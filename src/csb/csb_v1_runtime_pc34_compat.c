@@ -33741,10 +33741,11 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
     group_record[4] = (uint8_t)(result.spawnedCreatureType & 0xFF);
     group_record[5] = (uint8_t)(result.spawnedGroupCells & 0xFF);
     for (i = 0; i < 4; ++i) {
-        /* F0185 writes Health from Count down to zero. */
+        /* F0185 writes Health from Count down to zero; F0862 already gives
+         * the last creature the first random number. */
         int hp;
         if (i > result.spawnedCreatureCount) continue;
-        hp = result.spawnedGroupHealth[result.spawnedCreatureCount - i];
+        hp = result.spawnedGroupHealth[i];
         if (hp < 0) hp = 0;
         if (hp > 0xFFFF) hp = 0xFFFF;
         csb_v1_runtime_write_u16(

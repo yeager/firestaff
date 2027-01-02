@@ -63919,8 +63919,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
     }
 
     /* COMMAND.C G0450: C146 owns the resting pointer list.
-     * Atari's right button covers C002; Amiga and F31 use C007 for
-     * both buttons. Consume misses before normal HUD/dungeon routes. */
+     * The Atari ST 2.1 program, the Amiga and F31 use C007 for both
+     * buttons. The G0450 that ReDMCSB gives for ST 2.0 and 2.1 lets the
+     * right button cover C002, but the running 2.1 program does not. Consume misses before normal HUD/dungeon routes. */
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->resting && state->csbBootProfile) {
         const CSB_V1_BootProfile *profile =
@@ -63931,8 +63932,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
             int vx = 0, vy = 0;
             int right_full_screen =
-                profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-                profile->variant_id == CSB_V1_VARIANT_ST21_EN;
+                profile->variant_id == CSB_V1_VARIANT_ST20_EN;
             csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
             if (csb_native_rest_pointer_wakes(
                     right_full_screen, vx, vy, x, y, buttonMask)) {

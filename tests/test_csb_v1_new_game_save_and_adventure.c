@@ -227,6 +227,23 @@ static void check_damage_number(void)
     play(1);
 }
 
+/* The G0450 of the Atari ST 2.1 and Amiga programs wakes the party from the
+ * view only, with either button. */
+static void check_right_click_while_asleep(void)
+{
+    M11_GameView_HandleInput(&view, M12_MENU_INPUT_REST_TOGGLE);
+    play(2);
+    CHECK(view.resting, "the party sleeps");
+    (void)M11_GameView_HandlePointerButton(&view, 30, 20,
+                                           DM1_V1_MOUSE_MASK_RIGHT_PC34);
+    play(1);
+    CHECK(view.resting, "a right click on a champion's box wakes nobody");
+    (void)M11_GameView_HandlePointerButton(&view, 100, 100,
+                                           DM1_V1_MOUSE_MASK_RIGHT_PC34);
+    play(2);
+    CHECK(!view.resting, "a right click in the view wakes the party");
+}
+
 static void key(M12_MenuInput input)
 {
     M11_GameView_HandleInput(&view, input);
@@ -452,6 +469,7 @@ static int original(const char *platform, const char *media, const char *root)
           "taking the champion closes the prison door");
     check_champion_icons();
     check_damage_number();
+    check_right_click_while_asleep();
     CHECK(M11_GameView_QuickSave(&view), "the loaded game can be saved again");
     main_adventure(save, root);
     M11_GameView_Shutdown(&view);
