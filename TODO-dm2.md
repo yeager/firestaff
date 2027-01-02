@@ -20,9 +20,6 @@ establish identical assets.
 
 ## Left from the comparison of whole screens (findings 215 to 276, 2027-01)
 
-- The first page of the save menu, SAVE, QUIT, RESTART or RESUME (menu 0x1b),
-  and its warning (menu 0x0c, `c_savegame.cpp:2106-2153`). Savegame work is
-  deferred.
 - "GAME LOADED, READY TO PLAY" with an OK button after loading.
 - FM Towns: Firestaff repeats a CD track until another one starts. SKULL.EXP
   starts a track once (0x14cb4, CD BIOS function 0x50 with CX = 1) and never

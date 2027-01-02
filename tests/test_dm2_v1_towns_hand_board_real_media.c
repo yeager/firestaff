@@ -138,6 +138,38 @@ static int play(const char *archive, const char *version, int towns)
     }
     if (!towns) (void)click(&view, 100, 130, DM1_V1_MOUSE_MASK_LEFT_PC34);
     if (M11_GameView_Dm2NameEditActive(&view) || !view.inventoryPanelActive) return 1;
+    /* The disk: SAVE, QUIT, RESTART or RESUME on Amiga; no RESTART on FM
+     * Towns. */
+    const int first = towns ? 0x12 : 0x1b;
+    (void)click(&view, 178, 50, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    if (!M11_GameView_Dm2SaveMenuActive(&view) ||
+        view.dm2SaveMenuPage != first) {
+        fprintf(stderr, "%s: wrong first page behind the disk\n", version);
+        return 1;
+    }
+    M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT); /* SAVE */
+    if (view.dm2SaveMenuPage != 0) return 1;
+    M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK);
+    if (view.dm2SaveMenuPage != first) return 1;
+    view.lastSaveTick = 0;
+    view.dm2State.tick_count = 101; /* QUIT asks after a hundred ticks */
+    M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN);
+    if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) ==
+            M11_GAME_INPUT_RETURN_TO_MENU || view.dm2SaveMenuPage != 0x0c)
+        return 1;
+    M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK); /* CANCEL */
+    if (view.dm2SaveMenuPage != first) return 1;
+    view.dm2State.tick_count = 100;
+    M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN);
+    if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
+            M11_GAME_INPUT_RETURN_TO_MENU ||
+        (!towns && click(&view, 58, 153, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                       M11_GAME_INPUT_RESTART_GAME)) {
+        fprintf(stderr, "%s: cannot leave the game\n", version);
+        return 1;
+    }
+    M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK); /* RESUME */
+    if (M11_GameView_Dm2SaveMenuActive(&view) || !view.inventoryPanelActive) return 1;
     (void)click(&view, 165, 50, DM1_V1_MOUSE_MASK_LEFT_PC34);
     (void)dm2_v1_runtime_get_sound_modes(&effects, &music);
     (void)dm2_v1_runtime_get_charsheet_option_mode_mask(&options);

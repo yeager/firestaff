@@ -2279,6 +2279,11 @@ typedef struct M11_GameViewState {
     /* The DOS save panel uses the list above and one name field. */
     int dm2SaveMenuActive;
     int dm2SaveMenuEditing;
+    /* 0 the list of games, 0x1b (FM Towns 0x12) save or leave, 0x0c the
+     * question before a game that is not saved is left. */
+    int dm2SaveMenuPage;
+    int dm2SaveMenuRestart;
+    int dm2SaveMenuFromPage; /* CANCEL in the list goes back */
     char dm2SaveMenuName[32];
     /* A click on the sheet's name lets the player type a new one. */
     int dm2NameEditActive; /* 1 the first name, 2 the last name */

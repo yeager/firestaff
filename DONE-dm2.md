@@ -73,6 +73,18 @@ pause was not compared with a picture from the original programs.
   `test_dm2_v1_amiga_boot_real_media`. No emulator picture of a four-champion
   party on FM Towns or Amiga was compared.
 
+## Leaving the game from the save menu (2027-01)
+
+The disk on the champion's page opens the original's first page: SAVE, QUIT, RESTART and
+RESUME (menu 0x1b, `SKULLWIN/c_savegame.cpp:2086-2153`). QUIT goes back to the launcher
+and RESTART to the title. Both ask first (menu 0x0c) if more than a hundred ticks have
+passed since the game was loaded or saved. CANCEL in the list of games leads back to the
+page. Before this, no key or button led out of a running game. Save files are unchanged.
+FM Towns has its own page without RESTART (menu 0x12, `SKWIN/SkWinCore.cpp:30613`).
+
+Tried in the real window: all four buttons on PC, QUIT on Macintosh from and back to the
+launcher, the page on Amiga and FM Towns. `dm2_v1_towns_hand_board_real_media` holds Amiga and FM Towns.
+
 ## The DOS rules and whole screens, findings 250 to 276 (2027-01)
 
 Compared with the PC DOS game in an emulator: about 900 recordings of play agree in

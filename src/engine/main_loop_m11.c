@@ -15799,6 +15799,9 @@ static int m11_restart_current_launch(M11_GameViewState* gameView,
     const int directCliLaunch = gameView->directCliLaunch;
     const int csbEndaAppb = gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         gameView->csbAmigaEndaFinished && !gameView->csbAmigaEndaRejected;
+    /* RESTART in DM2's save menu starts the program again from its title,
+     * also when this game came from a save. */
+    const int dm2FromTitle = gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT;
     int launched;
     /* ReDMCSB ENDGAME.C F0444 lines 568-590 observes
      * G0523_B_RestartGameRequested after queue processing and returns to
@@ -15814,6 +15817,7 @@ static int m11_restart_current_launch(M11_GameViewState* gameView,
         menuState->csbImportDm1LaunchRequested = 0;
         menuState->csbImportDm1SavePath[0] = '\0';
     }
+    if (dm2FromTitle) menuState->quickResumeLaunchRequested = 0;
     s_m11_csb_enda_appb_restart = csbEndaAppb;
     launched = m11_open_requested_launch(gameView,
                                      menuState,

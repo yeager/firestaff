@@ -4,9 +4,6 @@
  * Included once by m11_game_view.c.  Follows SKULLWIN/c_dialog.cpp
  * (DM2_dialog_2066_33e7 86, OPEN_DIALOG_PANEL 352, 398a 454, 3820 44) and
  * c_savegame.cpp (SELECT_LOAD_GAME 745, GAME_SAVE_MENU 2086).
- *
- * The original first asks "save / quit / restart / resume". Firestaff opens
- * the list at once, since leaving the game has its own question.
  */
 
 #define M11_DM2_SAVE_NAME_MAX 31
@@ -49,7 +46,32 @@ static int m11_dm2_save_menu_open(M11_GameViewState *state)
         while (slot < 9 && state->dm2StartupSaveSelectNames[slot][0]) ++slot;
     }
     state->dm2SaveMenuActive = 1;
+    state->dm2SaveMenuPage = state->dm2SaveMenuRestart =
+        state->dm2SaveMenuFromPage = 0;
     m11_dm2_save_menu_set_slot(state, slot);
+    return 1;
+}
+
+/* The disk opens box 0x1b first: save, quit, restart or resume
+ * (SKULLWIN/c_savegame.cpp:2106-2153). The older program of FM Towns has box
+ * 0x12 for games on a hard disk, with save, quit and resume, and box 0x0b with
+ * FORMAT for floppies (SKWIN/SkWinCore.cpp:30613 GAME_SAVE_MENU). */
+static int m11_dm2_leave_box(const M11_GameViewState *state)
+{
+    DM2_V1_SourceMenuPlan plan;
+    if (dm2_v1_boot_source_menu_plan(state->dm2BootProfile, 0x1bu, &plan) &&
+        plan.count == 4u) return 0x1b;
+    if (dm2_v1_boot_source_menu_plan(state->dm2BootProfile, 0x12u, &plan) &&
+        plan.count == 3u) return 0x12;
+    return 0;
+}
+
+static int m11_dm2_leave_menu_open(M11_GameViewState *state)
+{
+    if (!m11_dm2_save_menu_open(state)) return 0;
+    state->dm2SaveMenuPage = m11_dm2_leave_box(state);
+    state->dm2SaveMenuFromPage = state->dm2SaveMenuPage != 0;
+    state->dialogSelectedChoice = 0;
     return 1;
 }
 
@@ -105,12 +127,83 @@ static void m11_dm2_save_menu_close(M11_GameViewState *state)
         dm2_v1_runtime_get_inventory_eye_champion_index() >= 0;
 }
 
+/* The codes of boxes 0x1b, 0x12 and 0x0c (c_savegame.cpp:2112-2150). */
+enum {
+    M11_DM2_LEAVE_SAVE = 0,
+    M11_DM2_LEAVE_QUIT = 1, /* and OK in box 0x0c */
+    M11_DM2_LEAVE_RESTART = 2,
+    M11_DM2_LEAVE_RESUME = 3 /* and CANCEL in box 0x0c */
+};
+
+static M11_GameInputResult m11_dm2_leave_menu_choose(M11_GameViewState *state,
+                                                     int code)
+{
+    const M11_GameInputResult leave = state->dm2SaveMenuRestart ||
+        (state->dm2SaveMenuPage != 0x0c && code == M11_DM2_LEAVE_RESTART)
+            ? M11_GAME_INPUT_RESTART_GAME : M11_GAME_INPUT_RETURN_TO_MENU;
+    if (state->dm2SaveMenuPage == 0x0c) {
+        if (code != M11_DM2_LEAVE_RESUME) return leave;
+        state->dm2SaveMenuPage = m11_dm2_leave_box(state);
+        state->dm2SaveMenuRestart = 0;
+        state->dialogSelectedChoice = 0;
+        return M11_GAME_INPUT_REDRAW;
+    }
+    switch (code) {
+    case M11_DM2_LEAVE_SAVE:
+        state->dm2SaveMenuPage = 0;
+        return M11_GAME_INPUT_REDRAW;
+    case M11_DM2_LEAVE_QUIT:
+    case M11_DM2_LEAVE_RESTART:
+        /* No question within a hundred ticks of loading or saving. */
+        if ((uint32_t)state->dm2State.tick_count <=
+            state->lastSaveTick + 100u) return leave;
+        state->dm2SaveMenuRestart = code == M11_DM2_LEAVE_RESTART;
+        state->dm2SaveMenuPage = 0x0c;
+        state->dialogSelectedChoice = 1;
+        return M11_GAME_INPUT_REDRAW;
+    default:
+        m11_dm2_save_menu_close(state);
+        return M11_GAME_INPUT_REDRAW;
+    }
+}
+
+static M11_GameInputResult m11_dm2_leave_menu_input(M11_GameViewState *state,
+                                                    M12_MenuInput input)
+{
+    DM2_V1_SourceMenuPlan plan;
+    if (!dm2_v1_boot_source_menu_plan(state->dm2BootProfile,
+                                      (uint8_t)state->dm2SaveMenuPage, &plan) ||
+        plan.count == 0u) {
+        m11_dm2_save_menu_close(state);
+        return M11_GAME_INPUT_REDRAW;
+    }
+    if (input == M12_MENU_INPUT_BACK)
+        return m11_dm2_leave_menu_choose(state, M11_DM2_LEAVE_RESUME);
+    if (input == M12_MENU_INPUT_UP || input == M12_MENU_INPUT_DOWN) {
+        state->dialogSelectedChoice = (state->dialogSelectedChoice +
+            (input == M12_MENU_INPUT_UP ? plan.count - 1 : 1)) % plan.count;
+        return M11_GAME_INPUT_REDRAW;
+    }
+    if (input == M12_MENU_INPUT_ACCEPT && state->dialogSelectedChoice >= 0 &&
+        state->dialogSelectedChoice < plan.count)
+        return m11_dm2_leave_menu_choose(
+            state, plan.code[state->dialogSelectedChoice]);
+    return M11_GAME_INPUT_IGNORED;
+}
+
 static M11_GameInputResult m11_dm2_save_menu_input(M11_GameViewState *state,
                                                    M12_MenuInput input)
 {
     const int slot = state->dm2StartupSaveSelectSelectedRow;
+    if (state->dm2SaveMenuPage)
+        return m11_dm2_leave_menu_input(state, input);
     if (input == M12_MENU_INPUT_BACK) {
-        m11_dm2_save_menu_close(state);
+        if (state->dm2SaveMenuFromPage) {
+            state->dm2SaveMenuPage = m11_dm2_leave_box(state);
+            state->dialogSelectedChoice = 0;
+        } else {
+            m11_dm2_save_menu_close(state);
+        }
         return M11_GAME_INPUT_REDRAW;
     }
     if (input == M12_MENU_INPUT_UP || input == M12_MENU_INPUT_DOWN) {
@@ -141,7 +234,8 @@ M11_GameInputResult M11_GameView_Dm2SaveMenuText(M11_GameViewState *state,
                                                  const char *text)
 {
     size_t length;
-    if (!M11_GameView_Dm2SaveMenuActive(state) || !text)
+    if (!M11_GameView_Dm2SaveMenuActive(state) || state->dm2SaveMenuPage ||
+        !text)
         return M11_GAME_INPUT_IGNORED;
     length = strlen(state->dm2SaveMenuName);
     for (; *text; ++text) {
@@ -160,7 +254,8 @@ M11_GameInputResult M11_GameView_Dm2SaveMenuBackspace(
     M11_GameViewState *state)
 {
     size_t length;
-    if (!M11_GameView_Dm2SaveMenuActive(state)) return M11_GAME_INPUT_IGNORED;
+    if (!M11_GameView_Dm2SaveMenuActive(state) || state->dm2SaveMenuPage)
+        return M11_GAME_INPUT_IGNORED;
     length = strlen(state->dm2SaveMenuName);
     if (length > 0u) state->dm2SaveMenuName[length - 1u] = '\0';
     state->dm2SaveMenuEditing = 1;
@@ -247,6 +342,14 @@ static M11_GameInputResult m11_dm2_save_menu_pointer(M11_GameViewState *state,
     int hit;
     if (!(buttons & DM1_V1_MOUSE_MASK_LEFT_PC34))
         return M11_GAME_INPUT_IGNORED;
+    if (state->dm2SaveMenuPage) {
+        DM2_V1_SourceMenuPlan plan;
+        if (dm2_v1_boot_source_menu_plan(state->dm2BootProfile,
+                (uint8_t)state->dm2SaveMenuPage, &plan) &&
+            (hit = m11_dm2_menu_page_hit(state, &plan, x, y)) >= 0)
+            return m11_dm2_leave_menu_choose(state, plan.code[hit]);
+        return M11_GAME_INPUT_IGNORED;
+    }
     hit = m11_dm2_save_panel_hit(state, x, y);
     if (hit == M11_DM2_SAVE_PANEL_ACCEPT_BUTTON)
         return m11_dm2_save_menu_input(state, M12_MENU_INPUT_ACCEPT);
@@ -407,6 +510,11 @@ static int m11_dm2_draw_save_panel(const M11_GameViewState *state,
         !m11_dm2_dialog_page_rect(state, &panel) ||
         panel.w != 224 || panel.h != 136 || panel.x < 0 || panel.y < 0 ||
         panel.x + 224 > width || panel.y + 136 > height) return 0;
+    if (saving && state->dm2SaveMenuPage) {
+        if (!m11_dm2_draw_menu_page(state, page, state->dm2SaveMenuPage, font,
+                                    colors)) return 0;
+        goto show;
+    }
     if (!dm2_v1_boot_source_menu_plan(profile, (uint8_t)box, &labels) ||
         labels.count < 2u ||
         !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 451u, 200, 70,
@@ -440,6 +548,7 @@ static int m11_dm2_draw_save_panel(const M11_GameViewState *state,
                 rect.x + 6 * (int)strlen(state->dm2SaveMenuName),
                 rect.y, 6, rect.h - 4, colors[11]);
     }
+show:
     for (int y = 0; y < 136; ++y)
         memcpy(fb + (size_t)(panel.y + y) * (size_t)width + panel.x,
                page + y * 224, 224u);

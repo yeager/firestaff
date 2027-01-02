@@ -3201,6 +3201,9 @@ static int m11_dm2_resume_from_save_path(M11_GameViewState *state,
         state->dm2State.music_schedule_ready = 0;
         state->dm2State.music_events_due = 0u;
         m11_sync_dm2_state_from_runtime(state);
+        /* v1e021c, when the game was loaded: no question about saving for
+         * the next hundred ticks (SKULLWIN/c_savegame.cpp:2139). */
+        state->lastSaveTick = (uint32_t)state->dm2State.tick_count;
         return 1;
     }
     if (!dm2_v1_boot_startup_execute_launch_save_path_with_host_receipt(
@@ -3641,6 +3644,7 @@ static M11_GameInputResult m11_dm2_name_edit_pointer(M11_GameViewState *state,
 /* m11_dm2_save_menu.inc */
 #define M11_DM2_SAVE_PANEL_ACCEPT_BUTTON 1
 static int m11_dm2_save_menu_open(M11_GameViewState *state);
+static int m11_dm2_leave_menu_open(M11_GameViewState *state);
 static int m11_dm2_dialog_page_rect(const M11_GameViewState *state,
                                     DM2_V1_InterfaceRect *rect);
 static int m11_dm2_menu_page_hit(const M11_GameViewState *state,
@@ -64761,7 +64765,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     (int16_t)x, (int16_t)y, buttonMask,
                     NULL, NULL, &route) && route.accepted &&
                 route.event_index == 140u &&
-                m11_dm2_save_menu_open(state))
+                m11_dm2_leave_menu_open(state))
                 return M11_GAME_INPUT_REDRAW;
         }
         if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
@@ -118304,6 +118308,8 @@ int M11_GameView_DismissDialogOverlay(M11_GameViewState* state) {
     state->dm2MacOpenGamePage = 0;
     state->dm2GameFrozen = 0;
     state->dm2SaveMenuActive = 0;
+    state->dm2SaveMenuPage = state->dm2SaveMenuRestart =
+        state->dm2SaveMenuFromPage = 0;
     state->dm2SaveMenuEditing = 0;
     state->dm2SaveMenuName[0] = '\0';
     state->dm2StartupSaveSelectActive = 0;
