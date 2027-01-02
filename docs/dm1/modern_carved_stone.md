@@ -105,7 +105,9 @@ row where the stone mask (G334) lets a joint of the painted wall show.
 
 DUNVIEW.C G0163 paints some walls one source pixel wider than the projection.
 `stoneCorner` looks in the source page which wall the original drew beside a
-corner, so that the corner is straight. The wall beside a flight of stairs
+corner, so that the corner is straight. Two corners are painted much wider: the
+far end of D2L and D2R by four pixels, and the front of D3L2 and D3R2 by ten.
+There the nearer wall is carried on over the whole strip. The wall beside a flight of stairs
 reaches from the floor to the ceiling.
 
 The shader lets neighbouring source pixels vote on the material of each

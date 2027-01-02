@@ -1,3 +1,13 @@
+## Corners of distant walls in DM1 Modern
+
+The original paints the far end of a side wall four pixels wider than Modern's
+camera does, and the wall two lanes to the side ten pixels wider. Where the
+squares behind were open, those strips showed a piece of the near wall, a dark
+band and a distant wall above each other, as at level 4, 14 27 north and level 9,
+10 9 south. The near wall now fills the strip (`stoneCorner`).
+`dm1_modern_carved_stone_gl` checks both corners. 56 random views looked
+through on PC 3.4, with software OpenGL only.
+
 ## Pressure plates and grates in DM1 and CSB Modern
 
 Plates in the floor were pale or dark see-through patches of the original

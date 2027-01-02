@@ -42,6 +42,7 @@
 - In CSB Modern, things in a pile no longer pass through each other: a helmet lies on the clothes, and a flask stands in front of another. Empty flasks are clear glass, loaves and clubs no longer have a big round shadow, and the green gems in the walls have a proper shine.
 - In DM1 Modern, things in alcoves rest on the shelf. Their shadow fell on the wall below, as if they floated.
 - In DM1 Modern, empty flasks are clear glass, and the green gems in the walls have a proper shine.
+- In DM1 Modern, distant wall corners no longer have dark strips or missing pieces.
 - In DM1 and CSB Modern, pressure plates are slabs of stone in a dark joint, and grates are rusty iron bars over a dark shaft. They were see-through patches and orange blocks.
 - In DM1 and CSB Modern, the fire pits in the floor are round holes with a stone ring and glowing embers that light the floor around them. They were square blocks.
 - In DM1 Modern, a worm beside a wall is whole. Its tail went into the stone.

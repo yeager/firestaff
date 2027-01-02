@@ -29,15 +29,17 @@
  " normal=-cameraForward;return 40.0;}\n"
  "#ifdef CARVED_STONE\n"
  /* G0163 paints a side wall one source pixel wider than the projection puts it,
-  * only in some graphics. Beside such a corner, look which wall the source
-  * drew just under the top or over the foot of the nearer one, where the
-  * farther one does not reach. Then the corner is straight at every row. */
+  * only in some graphics. It is four pixels at the far end of D2L and D2R, and
+  * ten beside D3L2 and D3R2. At such a corner, look which wall the source drew
+  * just under the top or over the foot of the nearer one, where the farther
+  * one does not reach. Then the corner is straight at every row. */
  "float stoneCorner(float x,float z,inout vec2 normal){if(sourceSmoothSurfaces!=1)return z;\n"
- " float edge=abs(abs(x)-80.0)<1.0?80.0:abs(abs(x)-51.555)<1.5?51.555:0.0;if(edge==0.0)return z;\n"
+ " float wide=abs(abs(x)-36.0)<2.2?36.0:abs(abs(x)-109.0)<5.2?109.0:0.0;\n"
+ " float edge=abs(abs(x)-80.0)<1.0?80.0:abs(abs(x)-51.555)<1.5?51.555:wide==36.0?38.033:wide>0.0?114.1:0.0;if(edge==0.0)return z;\n"
  " vec2 a,b;float turn=x<0.0?-1.0:1.0,inner=stoneWall(turn*(edge-0.05),a),outer=stoneWall(turn*(edge+0.05),b);\n"
- " if(abs(inner-outer)<0.2)return z;\n"
+ " if(abs(inner-outer)<0.2||(inner<outer&&wide>0.0))return z;\n"
  " bool front=inner<outer;float close=min(inner,outer),away=max(inner,outer);\n"
- " int column=int(floor(x+112.0)),wall=0,open=0;\n"
+ " int column=int(floor((wide>0.0?turn*wide:x)+112.0)),wall=0,open=0;\n"
  " for(int i=0;i<2;i++){float row=i==0?stoneCeilingAt(close)+2.0:stoneFloorAt(close)-2.0;\n"
  "  if(row>stoneCeilingAt(away)-1.0&&row<stoneFloorAt(away)+1.0)continue;\n"
  "  int owner=int(texelFetch(sourceSurfaceMap,ivec2(column,clamp(int(floor(row)),0,135)),0).r*255.0+0.5)&3;\n"

@@ -455,6 +455,30 @@ static int check_corner(float *hdr)
         if(level[2]<=0 || level[0]>0.6*level[2])return 72;
         if(first==59?level[1]<0.7*level[2]:level[1]>0.6*level[2])return 73;
     }
+    /* The far end of D2L reaches four columns beyond the projection, and the
+     * front of D3R2 begins ten columns before it. No other wall shows there. */
+    for(int side=0;side<2;side++){
+        const int lane=side?2:1,ahead=side?8:7,at=side?217:76,beside=side?222:72;
+        for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+            if(!dm1_modern_scene_set_cell(&scene,x,z,!(x>=5&&x<=14&&z>=1&&z<=9&&
+                    !(x==ahead&&(z==5-lane||z==5+lane))),0))return 74;
+        for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+            const int wall=side?x>=216:x<78;
+            page[y*224+x]=wall&&y>=26&&y<=75?1:y<50?3:2;
+        }
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 75;
+        double level[2]={0},least=1e9;
+        for(int y=30*S;y<66*S;y+=6*S){
+            double row[2]={0};
+            for(int j=0;j<6*S;j++)for(int x=0;x<S;x++){
+                row[0]+=hdr[((y+j)*W+at*S+x)*3];row[1]+=hdr[((y+j)*W+beside*S+x)*3];
+            }
+            level[0]+=row[0];level[1]+=row[1];least=fmin(least,row[0]/row[1]);
+        }
+        printf("%s: overhang has %.2f of the light beside it, %.2f at least\n",
+               side?"D3R2":"D2L",level[0]/level[1],least);
+        if(!(least>0.35)){fputs("the far corner has steps\n",stderr);return 76;}
+    }
     return 0;
 }
 
