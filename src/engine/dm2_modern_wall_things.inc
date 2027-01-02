@@ -1081,7 +1081,7 @@ static void wall_plant(const DM2_ModernFixture *place)
 /* A torn web below the ceiling. */
 static void wall_web(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint silk = { {0.95f, 0.96f, 0.88f}, 3 };
+    static const Dm2Paint silk = { {1.60f, 1.62f, 1.52f}, 3 };
     static const float line[][6] = { {90, 9, 97, 30, 110, 36}, {100, 7, 104, 30, 110, 36},
         {110, 7, 111, 24, 110, 36}, {122, 7, 119, 26, 110, 36}, {134, 10, 126, 28, 110, 36},
         {97, 30, 96, 40, 95, 50}, {104, 34, 105, 44, 103, 52}, {110, 36, 111, 46, 108, 55},
@@ -1095,14 +1095,14 @@ static void wall_web(const DM2_ModernFixture *f)
                     at[n][c] = (1 - t) * (1 - t) * line[i][c] + 2 * t * (1 - t) * line[i][2 + c] +
                         t * t * line[i][4 + c];
             }
-            wall_bar(f, at[0][0], at[0][1], 5, at[1][0], at[1][1], 5, 0.32f, 0.32f, 3, &silk);
+            wall_bar(f, at[0][0], at[0][1], 5, at[1][0], at[1][1], 5, 0.38f, 0.38f, 3, &silk);
         }
     for (int ring = 1; ring < 4; ++ring)
         for (int i = 0; i < 4; ++i) {
             const float t = 0.24f * (float)ring;
             const float *a = line[i], *b = line[i + 1];
             wall_bar(f, a[0] + (a[4] - a[0]) * t * 0.9f, a[1] + (a[5] - a[1]) * t, 5,
-                     b[0] + (b[4] - b[0]) * t * 0.9f, b[1] + (b[5] - b[1]) * t + 1, 5, 0.26f, 0.26f, 3,
+                     b[0] + (b[4] - b[0]) * t * 0.9f, b[1] + (b[5] - b[1]) * t + 1, 5, 0.32f, 0.32f, 3,
                      &silk);
         }
     /* The Original also draws it from the side, where it hangs across the
@@ -1111,14 +1111,14 @@ static void wall_web(const DM2_ModernFixture *f)
         static const float end[7][2] = { {45, 7}, {37, 19}, {30, 27}, {22, 35}, {15, 42}, {8, 52}, {1.5f, 64} };
         static const float knot[5] = { 0.20f, 0.38f, 0.56f, 0.74f, 0.91f };
         const float *a = end[i], *b = end[i < 6 ? i + 1 : 6];
-        wall_bar(f, 111, 6, 0.5f, 111, a[1], a[0], 0.38f, 0.30f, 3, &silk);
+        wall_bar(f, 111, 6, 0.5f, 111, a[1], a[0], 0.45f, 0.38f, 3, &silk);
         for (int ring = 0; ring < 5 && i < 6; ++ring) {
             /* The threads sag towards the corner. */
             const float p = knot[ring], q = 0.47f * p;
             const float out = q * (a[0] + b[0]), y = 6 + q * (a[1] + b[1] - 12);
             if (ring == 4 && (i == 1 || i == 4)) continue;
-            wall_bar(f, 111, 6 + p * (a[1] - 6), p * a[0], 111, y, out, 0.26f, 0.26f, 3, &silk);
-            wall_bar(f, 111, y, out, 111, 6 + p * (b[1] - 6), p * b[0], 0.26f, 0.26f, 3, &silk);
+            wall_bar(f, 111, 6 + p * (a[1] - 6), p * a[0], 111, y, out, 0.32f, 0.32f, 3, &silk);
+            wall_bar(f, 111, y, out, 111, 6 + p * (b[1] - 6), p * b[0], 0.32f, 0.32f, 3, &silk);
         }
     }
 }

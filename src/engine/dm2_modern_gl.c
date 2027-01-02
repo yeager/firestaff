@@ -1241,10 +1241,13 @@ static int find_hatch(const DM2_ModernScene *scene, float x, float z, int above,
     for (int i = 0; i < scene->fixture_count; ++i) {
         const DM2_ModernFixture *f = &scene->fixtures[i];
         const int up = f->type == 60 || f->type == 121 || f->type == 125;
-        const int down = f->type == 59 || f->type == 61 || f->type == 122;
+        const int down = f->type == 33 || f->type == 59 || f->type == 61 || f->type == 122;
         const float middle_x = f->x + (f->wall == 2 ? -0.5f : f->wall == 3 ? 0.5f : 0.0f);
         const float middle_z = f->z - (f->wall == 1 ? 0.5f : 0.0f);
-        const float edge = 0.3f * f->out + (above ? 0.012f : 0.0f), depth = 0.44f, half = 0.23f;
+        /* The pole in a cave stands in a round hole. */
+        const int round = f->type == 33;
+        const float edge = (round ? 0.45f : 0.3f) * f->out + (above ? 0.012f : 0.0f);
+        const float depth = round ? 0.66f : 0.44f, half = round ? 0.33f : 0.23f;
         if (!(above ? up : down) || f->wall < 1 || f->wall > 3 ||
             fabsf(middle_x - x - 0.5f) > 0.1f || fabsf(middle_z - z - 0.5f) > 0.1f) continue;
         hole[0] = f->wall == 3 ? edge : f->wall == 2 ? 1 - edge - depth : 0.5f - half;
@@ -1290,7 +1293,8 @@ static void add_shaft(const Dm2Frame *frame, float x, float z, const float hole[
 
 /* A pit in a cave, or the hole above one: a round shaft with an uneven rim.
  * Out of doors it is a hole in brown earth. */
-static void add_cave_shaft(const Dm2Frame *frame, float x, float z, float level, float end, int kind, int earth)
+static void add_cave_shaft(const Dm2Frame *frame, float x, float z, float level, float end, int kind, int earth,
+                           const float *hole)
 {
     enum { ROUND = 48, RINGS = 5, DOWN = 8, ROWS = RINGS + DOWN };
     const float up = kind == 1 ? 1.0f : -1.0f;
@@ -1299,28 +1303,33 @@ static void add_cave_shaft(const Dm2Frame *frame, float x, float z, float level,
     const int mx = (int)floorf(frame->x + (x + 0.5f) * frame->right[0] + (z + 0.5f) * frame->ahead[0] + 0.5f);
     const int my = (int)floorf(frame->y + (x + 0.5f) * frame->right[1] + (z + 0.5f) * frame->ahead[1] + 0.5f);
     const float first = 6.2831853f * hash3(mx, my, kind, 171), second = 6.2831853f * hash3(mx, my, kind, 172);
+    const float cx = hole ? 0.5f * (hole[0] + hole[1]) : 0.5f, cz = hole ? 0.5f * (hole[2] + hole[3]) : 0.5f;
+    const float size = hole ? (hole[1] - hole[0]) / 0.87f : 1.0f, dark = hole ? 1.0f : 0.0f;
     Dm2Vertex (*grid)[ROUND + 1], *v;
     if (s_dm2gl.count > s_dm2gl.limit) return;
     grid = malloc((ROWS + 2) * sizeof(*grid));
     v = grid ? more_vertices(6 * ROUND * ROWS) : NULL;
     if (!v) { free(grid); return; }
     for (int i = 0; i <= ROUND; ++i) {
-        const float turn = 6.2831853f * (float)i / ROUND, c = cosf(turn), q = sinf(turn);
+        /* Every eighth of a turn meets a corner of the square. */
+        const float even = 6.2831853f * (float)i / ROUND, reach = 0.5f / fmaxf(fabsf(cosf(even)), fabsf(sinf(even)));
+        const float turn = atan2f(0.5f + reach * sinf(even) - cz, 0.5f + reach * cosf(even) - cx);
+        const float c = cosf(turn), q = sinf(turn);
         /* The shape belongs to the map, so that a turn does not change it. */
         const float way = atan2f(c * frame->right[1] + q * frame->ahead[1], c * frame->right[0] + q * frame->ahead[0]);
-        const float rim = 0.435f + 0.015f * sinf(3 * way + first) + 0.010f * sinf(7 * way + second);
-        const float edge = 0.5f / fmaxf(fabsf(c), fabsf(q));
-        const Dm2Face side = { {x + 0.5f + rim * c, level, z + 0.5f + rim * q}, {-q,0,c}, {0,end - level,0},
-                               {-c,0,-q}, {0,0,0,1}, 0 };
+        const float rim = size * (0.435f + 0.015f * sinf(3 * way + first) + 0.010f * sinf(7 * way + second));
+        const float edge = hypotf(0.5f + reach * cosf(even) - cx, 0.5f + reach * sinf(even) - cz);
+        const Dm2Face side = { {x + cx + rim * c, level, z + cz + rim * q}, {-q,0,c}, {0,end - level,0},
+                               {-c,0,-q}, {dark,dark,dark,1}, 0 };
         for (int j = 0; j <= RINGS; ++j) {
             const float r = edge + (rim - edge) * (float)j / RINGS;
-            put_vertex(frame, &floor, 0.5f + r * c, 0.5f + r * q, &grid[j][i]);
+            put_vertex(frame, &floor, cx + r * c, cz + r * q, &grid[j][i]);
         }
         for (int j = 0; j <= DOWN; ++j) {
             Dm2Vertex *p = &grid[RINGS + 1 + j][i];
             put_vertex(frame, &side, 0, (float)j / DOWN, p);
             p->across[0] = -q; p->across[1] = 0; p->across[2] = c;
-            p->uv[0] = turn * 0.405f / 1.5f;
+            p->uv[0] = even * 0.405f / 1.5f;
             p->local[0] = 0.5f;
             if (earth) {
                 static const uint8_t soil[4] = { 92, 52, 34, 128 };
@@ -1563,7 +1572,8 @@ static void add_part(const Dm2Frame *frame, const Dm2Face *wall, float a, float 
 }
 
 /* Cave rock is bent in every direction. Around an opening it stays level with
- * what belongs to the hole, which stands out 0.14 (add_view). */
+ * what belongs to the hole, which stands out 0.14 (add_view). `flat` is
+ * already 0.02 off the wall. */
 static void hold_opening(const Dm2Face *wall, const DM2_ModernNiche *niche, float middle, int start, int box)
 {
     for (int i = start; i < s_dm2gl.count; ++i) {
@@ -1575,7 +1585,7 @@ static void hold_opening(const Dm2Face *wall, const DM2_ModernNiche *niche, floa
         if (away >= 1) continue;
         away = 1 - away * away * (3 - 2 * away);
         for (int k = 0; k < 3; ++k) {
-            v->at[k] += away * (v->flat[k] + 0.12f * wall->normal[k] - v->at[k]);
+            v->at[k] += away * (v->flat[k] + 0.115f * wall->normal[k] - v->at[k]);
             if (i < box) v->normal[k] += 0.7f * away * (wall->normal[k] - v->normal[k]);
         }
     }
@@ -1646,6 +1656,19 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
     }
 }
 
+/* Whether something hangs on a side of this block. */
+static int has_fixture(const DM2_ModernScene *scene, int row, int column, int side)
+{
+    for (int i = 0; i < scene->fixture_count; ++i) {
+        const DM2_ModernFixture *f = &scene->fixtures[i];
+        const int wall = side == 0 ? 1 : side == 1 ? 2 : 3;
+        if (f->wall != wall) continue;
+        if ((int)lroundf(f->z - (wall == 1 ? 0.5f : 0)) + DM2_SCENE_BEHIND == row &&
+            (int)lroundf(f->x + (wall == 2 ? -0.5f : wall == 3 ? 0.5f : 0)) + DM2_SCENE_ASIDE == column) return 1;
+    }
+    return 0;
+}
+
 static void wall_parapet(const DM2_ModernFixture *f);
 
 /* The hedge gives way to the stone posts of a door in the middle of it. */
@@ -1713,7 +1736,14 @@ static void add_wall(const DM2_ModernScene *scene, const Dm2Frame *frame, const 
         }
         add_niche(frame, face, niche, shallow);
     }
-    else add_face(frame, face);
+    else {
+        /* Nothing floats before a hollow in the rock. */
+        static const DM2_ModernNiche behind = { 0, 0, 0, 1, 0.10f, -0.30f, 0.08f, 0 };
+        const int first = s_dm2gl.count;
+        add_face(frame, face);
+        if (frame->cave && has_fixture(scene, row, column, side))
+            hold_opening(face, &behind, 0.5f, first, s_dm2gl.count);
+    }
     /* The party sees the walls behind it too while it walks. */
     if (scene->style == 2 && mz > -1.3f) {
         const int first = s_dm2gl.count;
@@ -1900,16 +1930,18 @@ static int build_geometry(const DM2_ModernScene *scene)
                 continue;
             }
             if (scene->style && (scene->cells[row][column] & DM2_SCENE_PIT))
-                add_cave_shaft(&frame, x, z, ground, ground - 0.95f, 1, scene->style == 2);
+                add_cave_shaft(&frame, x, z, ground, ground - 0.95f, 1, scene->style == 2, NULL);
             else if (scene->cells[row][column] & DM2_SCENE_PIT)
                 add_shaft(&frame, x, z, pit, ground, ground - 0.95f, 1);
+            else if (frame.cave && find_hatch(scene, x, z, 0, hatch) && hatch[1] - hatch[0] > 0.5f)
+                add_cave_shaft(&frame, x, z, ground, ground - 0.95f, 1, 0, hatch);
             else if (find_hatch(scene, x, z, 0, hatch))
                 add_shaft(&frame, x, z, hatch, ground, ground - 0.95f, 1);
             else
                 add_face(&frame, &(Dm2Face){ {x, ground, z}, {1,0,0}, {0,0,1},
                     {0,1,0}, {left, right, nearEnd, farEnd}, 1 });
             if (frame.cave && (scene->cells[row][column] & DM2_SCENE_HOLE))
-                add_cave_shaft(&frame, x, z, roof, roof + 0.60f, 2, 0);
+                add_cave_shaft(&frame, x, z, roof, roof + 0.60f, 2, 0, NULL);
             else if (scene->cells[row][column] & DM2_SCENE_HOLE)
                 add_shaft(&frame, x, z, pit, roof, roof + 0.60f, 2);
             else if (!scene->sky && find_hatch(scene, x, z, 1, hatch))

@@ -628,25 +628,32 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     }
     case 99: case 100: {
         /* Light behind eight small panes in a wooden frame. */
-        Dm2Paint glow = { {0.46f, 0.21f, 0.01f}, 2 };
-        Dm2Paint core = { {0.95f, 0.80f, 0.10f}, 2 };
+        Dm2Paint glow = { {0.70f, 0.36f, 0.02f}, 2 };
+        Dm2Paint core = { {1.60f, 1.35f, 0.22f}, 2 };
         static const Dm2Paint frame_wood = { {0.36f, 0.17f, 0.04f}, 4 };
         /* The Original leaves it dark in the distance. */
-        const float dim = fminf(1.0f, fmaxf(0.06f, 1.55f - 0.45f * hypotf(f->x, f->z)));
+        const float dim = fminf(1.0f, fmaxf(0.06f, 2.75f - 0.80f * hypotf(f->x, f->z)));
         for (int k = 0; k < 3; ++k) {
             glow.color[k] *= dim;
             core.color[k] *= dim;
         }
-        wall_box(f, 103, 27, 118, 44, 2.4f, &glow);
-        for (int i = 0; i < 3; ++i) {
-            const float y = 29.4f + 4.0f * (float)i;
-            wall_box(f, 107.4f, y, 113.6f, y + 2.2f, 2.6f, &core);
+        /* It stands out like a lantern, so its sides shine along the wall. */
+        wall_box(f, 103, 27, 118, 44, 6, &glow);
+        for (int i = 0; i < 4; ++i) {
+            const float y = 29.1f + 4.25f * (float)i, rung = 27.0f + 4.25f * (float)i;
+            for (int k = 0; k < 2; ++k) {
+                const float x = k ? 118.0f : 103.0f, pane = k ? 114.2f : 106.8f;
+                wall_box(f, pane - 2.3f, y - 1.0f, pane + 2.3f, y + 1.0f, 6.3f, &core);
+                wall_bar(f, x, y, 1.8f, x, y, 4.6f, 0.9f, 0.9f, 3, &core);
+                wall_bar(f, x, rung, 0, x, rung, 6.2f, 0.65f, 0.65f, 4, &frame_wood);
+            }
+            wall_bar(f, 103, rung, 6.2f, 118, rung, 6.2f, 0.65f, 0.65f, 4, &frame_wood);
         }
-        wall_window(f, 102, 26, 119, 45, 1.5f, 3.6f, 0.8f, &frame_wood);
-        wall_box(f, 109.6f, 27, 111.4f, 44, 3.4f, &frame_wood);
-        for (int i = 1; i < 4; ++i)
-            wall_box(f, 103, 27.0f + 4.25f * (float)i, 118, 28.1f + 4.25f * (float)i, 3.1f,
-                     &frame_wood);
+        wall_bar(f, 103, 27, 6.2f, 103, 44, 6.2f, 0.9f, 0.9f, 4, &frame_wood);
+        wall_bar(f, 110.5f, 27, 6.4f, 110.5f, 44, 6.4f, 0.8f, 0.8f, 4, &frame_wood);
+        wall_bar(f, 118, 27, 6.2f, 118, 44, 6.2f, 0.9f, 0.9f, 4, &frame_wood);
+        wall_box(f, 101.5f, 25, 119.5f, 27.4f, 7.5f, &frame_wood);
+        wall_box(f, 101.5f, 43.6f, 119.5f, 46, 7.5f, &frame_wood);
         break;
     }
     case 9:

@@ -561,7 +561,7 @@ typedef struct Figure {
 } Figure;
 
 static const Figure s_figures[] = {
-    { 1, 94, 210, 109.0f, 92.0f, 3.0f, 62.0f, {1.0f, 1.0f, 1.0f} },   /* skeleton of a miner */
+    { 1, 94, 210, 112.0f, 90.0f, 11.0f, 51.0f, {1.0f, 1.0f, 1.0f} },   /* skeleton of a miner */
     { 1, 129, 211, 113.5f, 107.0f, 14.0f, 58.0f, {2.1f, 2.6f, 2.5f} }, /* gargoyle */
     { 1, 9, 212, 112.0f, 124.0f, 4.0f, 38.0f, {1.0f, 1.0f, 1.0f} },   /* knight on a slab */
     { 1, 113, 214, 112.0f, 70.5f, 4.0f, 20.5f, {1.05f, 1.35f, 1.65f} },  /* skull */
