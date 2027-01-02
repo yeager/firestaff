@@ -17,52 +17,52 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/engine/main_loop_m11.c:721
+#: src/engine/main_loop_m11.c:722
 msgid "NEXUS LOAD FAILED"
 msgstr "NEXUS를 불러오지 못했습니다"
 
-#: src/engine/main_loop_m11.c:723
+#: src/engine/main_loop_m11.c:724
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
 msgstr "ISO/BIN 또는 압축을 푼 파일을 확인하세요"
 
-#: src/engine/main_loop_m11.c:730
+#: src/engine/main_loop_m11.c:731
 msgid "THERON STARTUP FAILED"
 msgstr "THERON을 시작하지 못했습니다"
 
-#: src/engine/main_loop_m11.c:732
+#: src/engine/main_loop_m11.c:733
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
 msgstr "CUE/BIN과 시작 정보를 확인하세요"
 
-#: src/engine/main_loop_m11.c:750
+#: src/engine/main_loop_m11.c:751
 msgid "CSB LOAD FAILED"
 msgstr "CSB를 불러오지 못했습니다"
 
-#: src/engine/main_loop_m11.c:752
+#: src/engine/main_loop_m11.c:753
 msgid "CHECK GRAPHICS/DUNGEON DATA"
 msgstr "GRAPHICS.DAT와 DUNGEON.DAT를 확인하세요"
 
-#: src/engine/main_loop_m11.c:755
+#: src/engine/main_loop_m11.c:756
 msgid "DUNGEON LOAD FAILED"
 msgstr "던전을 불러오지 못했습니다"
 
-#: src/engine/main_loop_m11.c:757
+#: src/engine/main_loop_m11.c:758
 msgid "CHECK DUNGEON.DAT"
 msgstr "DUNGEON.DAT를 확인하세요"
 
-#: src/engine/main_loop_m11.c:760 src/engine/main_loop_m11.c:15762
-#: src/engine/main_loop_m11.c:15785 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:761 src/engine/main_loop_m11.c:15774
+#: src/engine/main_loop_m11.c:15797 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
-#: src/engine/main_loop_m11.c:15758 src/engine/main_loop_m11.c:15781
+#: src/engine/main_loop_m11.c:15770 src/engine/main_loop_m11.c:15793
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB 유틸리티 디스크를 사용할 수 없습니다"
 
-#: src/engine/main_loop_m11.c:15760
+#: src/engine/main_loop_m11.c:15772
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "검증된 FM TOWNS용 CSB 파일이 필요합니다"
 
-#: src/engine/main_loop_m11.c:15783
+#: src/engine/main_loop_m11.c:15795
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1의 HCSB.HTC, HCSB.DAT, MINI.DAT가 필요합니다"
 

@@ -2449,12 +2449,12 @@ msgid "WAKE UP"
 msgstr "SVEGLIATI"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:117072
+#: src/engine/m11_game_view.c:117076
 msgid "RESTART THIS GAME"
 msgstr "RIAVVIA QUESTA PARTITA"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:117073
+#: src/engine/m11_game_view.c:117077
 msgid "QUIT GAME"
 msgstr "ESCI DAL GIOCO"
 

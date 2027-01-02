@@ -17,52 +17,52 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/engine/main_loop_m11.c:721
+#: src/engine/main_loop_m11.c:722
 msgid "NEXUS LOAD FAILED"
 msgstr "NEXUS YÜKLENEMEDİ"
 
-#: src/engine/main_loop_m11.c:723
+#: src/engine/main_loop_m11.c:724
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
 msgstr "ISO/BIN VEYA ÇIKARILAN DOSYALARI KONTROL EDİN"
 
-#: src/engine/main_loop_m11.c:730
+#: src/engine/main_loop_m11.c:731
 msgid "THERON STARTUP FAILED"
 msgstr "THERON BAŞLATILAMADI"
 
-#: src/engine/main_loop_m11.c:732
+#: src/engine/main_loop_m11.c:733
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
 msgstr "CUE/BIN VE BAŞLATMA AYRINTILARINI KONTROL EDİN"
 
-#: src/engine/main_loop_m11.c:750
+#: src/engine/main_loop_m11.c:751
 msgid "CSB LOAD FAILED"
 msgstr "CSB YÜKLENEMEDİ"
 
-#: src/engine/main_loop_m11.c:752
+#: src/engine/main_loop_m11.c:753
 msgid "CHECK GRAPHICS/DUNGEON DATA"
 msgstr "GRAPHICS.DAT VE DUNGEON.DAT DOSYALARINI KONTROL EDİN"
 
-#: src/engine/main_loop_m11.c:755
+#: src/engine/main_loop_m11.c:756
 msgid "DUNGEON LOAD FAILED"
 msgstr "ZİNDAN YÜKLENEMEDİ"
 
-#: src/engine/main_loop_m11.c:757
+#: src/engine/main_loop_m11.c:758
 msgid "CHECK DUNGEON.DAT"
 msgstr "DUNGEON.DAT DOSYASINI KONTROL EDİN"
 
-#: src/engine/main_loop_m11.c:760 src/engine/main_loop_m11.c:15762
-#: src/engine/main_loop_m11.c:15785 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:761 src/engine/main_loop_m11.c:15774
+#: src/engine/main_loop_m11.c:15797 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
-#: src/engine/main_loop_m11.c:15758 src/engine/main_loop_m11.c:15781
+#: src/engine/main_loop_m11.c:15770 src/engine/main_loop_m11.c:15793
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB YARDIMCI DİSKİ HAZIR DEĞİL"
 
-#: src/engine/main_loop_m11.c:15760
+#: src/engine/main_loop_m11.c:15772
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "DOĞRULANMIŞ FM TOWNS CSB DOSYALARI GEREKLİ"
 
-#: src/engine/main_loop_m11.c:15783
+#: src/engine/main_loop_m11.c:15795
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1 GEREKLİ: HCSB.HTC, HCSB.DAT VE MINI.DAT"
 
