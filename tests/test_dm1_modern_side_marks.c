@@ -118,9 +118,11 @@ int main(void)
         clear();
         for(int y=60*SCALE;y<140*SCALE;y++)for(int x=50*SCALE;x<70*SCALE;x++)pixel(x,y)[3]=6;
         pixel(100*SCALE,100*SCALE)[3]=6;             /* Not in the place of a thing. */
+        for(int x=70*SCALE;x<92*SCALE;x++)pixel(x,110*SCALE)[3]=6; /* A limb out of its place. */
         dm1_modern_side_things_note(things,canvas,SCALE,0,WIDTH,&thing,1);
         CHECK(!things[100*SCALE*WIDTH+45*SCALE] && !things[100*SCALE*WIDTH+100*SCALE]);
         CHECK(things[100*SCALE*WIDTH+60*SCALE]==(behind?45:16));
+        CHECK(things[110*SCALE*WIDTH+90*SCALE]==(behind?45:16) && !things[110*SCALE*WIDTH+93*SCALE]);
         static float nearest[224*136];
         dm1_modern_side_things_page(nearest,224,136,things,SCALE,0,33);
         CHECK(nearest[(100-33)*224+60]==(behind?45:16)/16.0f && !nearest[(100-33)*224+45]);

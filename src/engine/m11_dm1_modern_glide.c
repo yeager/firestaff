@@ -374,6 +374,43 @@ static int by_depth(const void *a, const void *b)
     return (int)((const M11_Dm1GlidePart *)b)->depth - (int)((const M11_Dm1GlidePart *)a)->depth;
 }
 
+/* All that stands in a square goes with the middle of it. The creatures of a
+ * group cover each other, so a pixel may have the distance of its neighbor,
+ * and a creature in two distances would fall apart. Things at the edge of a
+ * square lie in a wall. */
+static uint8_t with_square(int code)
+{
+    const float ahead = (float)code / 16.0f - BACK, square = roundf(ahead);
+    return fabsf(ahead - square) > 0.38f ? (uint8_t)code :
+        (uint8_t)fmaxf((square + BACK) * 16.0f, 1.0f);
+}
+
+/* Number the things. Past 255 the rest stay 0. */
+static void tell_apart(const uint8_t plain[CANVAS_H][CANVAS_W], M11_Dm1GlideThings *things)
+{
+    static int queue[CANVAS_H * CANVAS_W];
+    int count = 0;
+    memset(things->one, 0, sizeof(things->one));
+    memset(things->cut, 0, sizeof(things->cut));
+    for (int start = 0; start < CANVAS_H * CANVAS_W && count < 255; ++start) {
+        int tail = 0;
+        if (!plain[start / CANVAS_W][start % CANVAS_W] || things->one[start / CANVAS_W][start % CANVAS_W]) continue;
+        things->one[start / CANVAS_W][start % CANVAS_W] = (uint8_t)++count;
+        queue[tail++] = start;
+        for (int head = 0; head < tail; ++head) {
+            const int x = queue[head] % CANVAS_W, y = queue[head] / CANVAS_W;
+            if (x < 6 || x >= CANVAS_W - 6) things->cut[count] = 1;
+            /* A cut can part a limb from the body, so reach over a gap. */
+            for (int j = y > 5 ? y - 5 : 0; j <= y + 5 && j < CANVAS_H; ++j)
+                for (int i = x > 5 ? x - 5 : 0; i <= x + 5 && i < CANVAS_W; ++i) {
+                    if (plain[j][i] != plain[y][x] || things->one[j][i]) continue;
+                    things->one[j][i] = (uint8_t)count;
+                    queue[tail++] = j * CANVAS_W + i;
+                }
+        }
+    }
+}
+
 int M11_Dm1ModernGlide_ReadThings(M11_Dm1GlideThings *things, const uint8_t *depth, int scale)
 {
     static uint8_t plain[CANVAS_H][CANVAS_W];
@@ -389,8 +426,9 @@ int M11_Dm1ModernGlide_ReadThings(M11_Dm1GlideThings *things, const uint8_t *dep
                 for (int i = 0; i < scale; ++i)
                     if (at[i] && (!nearest || at[i] < nearest)) nearest = at[i];
             }
-            plain[y][x] = (uint8_t)nearest;
+            plain[y][x] = nearest ? with_square(nearest) : 0;
         }
+    tell_apart((const uint8_t (*)[CANVAS_W])plain, things);
     /* The page draws the same things with edges of its own, so leave room. */
     for (int y = 0; y < CANVAS_H; ++y)
         for (int x = 0; x < CANVAS_W; ++x) {
@@ -422,37 +460,98 @@ int M11_Dm1ModernGlide_ReadThings(M11_Dm1GlideThings *things, const uint8_t *dep
     return things->parts;
 }
 
+static Hit place_of_part(const Eye *eye, const M11_Dm1GlidePart *part, float x, float y)
+{
+    const float depth = (float)part->depth / 16.0f;
+    Hit hit = {WALL, 0, 0.0f, 0.0f, 0.0f, 0.0f};
+    float dx, dz;
+    ray(eye, x, &dx, &dz);
+    hit.x = eye->x + dx * depth;
+    hit.z = eye->z + dz * depth;
+    hit.height = (y - ceiling_row(depth)) / (floor_row(depth) - ceiling_row(depth));
+    return hit;
+}
+
+static int number_of_part(const M11_Dm1GlideThings *things, const M11_Dm1GlidePart *part)
+{
+    for (int i = 0; i < PART * PART; ++i) {
+        const int number = things->one[part->y - M11_DM1_GLIDE_TOP + i / PART]
+                                      [part->x - M11_DM1_GLIDE_LEFT + i % PART];
+        if (number) return number;
+    }
+    return 0;
+}
+
+static int number_of(const M11_Dm1GlideThings *things, float u, float v)
+{
+    const int x = (int)floorf(u) - M11_DM1_GLIDE_LEFT, y = (int)floorf(v) - M11_DM1_GLIDE_TOP;
+    return x < 0 || x >= CANVAS_W || y < 0 || y >= CANVAS_H ? 0 : things->one[y][x];
+}
+
+/* A step ends with a thing that the edge of the picture cuts off, or begins
+ * so. The picture that has all of it shows it all the way. Sets 1 for a thing
+ * of picture s to show and -1 for one to leave out. */
+static void choose_whole(const Work *w, int s, int8_t choice[256])
+{
+    const M11_Dm1GlideThings *mine = w->things[s], *other = w->things[!s];
+    static int all[256], met[256];
+    memset(choice, 0, 256);
+    if (!mine || !other || w->eye[0].fx != w->eye[1].fx) return;
+    memset(all, 0, sizeof(all));
+    memset(met, 0, sizeof(met));
+    for (int i = 0; i < mine->parts; ++i) {
+        const M11_Dm1GlidePart *part = &mine->part[i];
+        const Hit hit = place_of_part(&w->eye[s], part, part->x + 1.0f, part->y + 1.0f);
+        const int number = number_of_part(mine, part);
+        float u, v;
+        if (!project(&w->eye[!s], &hit, &u, &v) || u < M11_DM1_GLIDE_LEFT || u >= M11_DM1_GLIDE_RIGHT) continue;
+        int found = 0;
+        /* The same creature looks a little different from there. */
+        for (int k = 0; k < 9 && !found; ++k) {
+            const int there = number_of(other, u + 8.0f * (float)(k % 3 - 1), v + 8.0f * (float)(k / 3 - 1));
+            found = there && other->cut[there] != mine->cut[number];
+        }
+        ++all[number];
+        met[number] += found;
+    }
+    for (int n = 1; n < 256; ++n)
+        if (all[n] && 3 * met[n] > all[n]) choice[n] = mine->cut[n] ? -1 : 1;
+}
+
 /* Things keep their place in the square and face the eye that saw them. */
 static int put_things(const Work *w, int s, int late)
 {
     const M11_Dm1GlideThings *things = w->things[s];
     const Eye *eye = &w->eye[s], *other = &w->eye[!s];
+    int8_t choice[256];
+    choose_whole(w, s, choice);
     for (int i = 0; things && i < things->parts; ++i) {
         const M11_Dm1GlidePart *part = &things->part[i];
-        const float depth = (float)part->depth / 16.0f;
+        const int chosen = choice[number_of_part(things, part)];
         M11_Dm1GlideVertex q[4];
-        float dx, dz, u, v, plane, light = 1.0f;
+        float dx, dz, u, v, plane, light = 1.0f, alpha = 1.0f;
         int axis, c;
         for (c = 0; c < 4; ++c) {
             const float x = (float)part->x + ((c & 1) ? PART : 0), y = (float)part->y + ((c & 2) ? PART : 0);
-            Hit hit = {WALL, 0, 0.0f, 0.0f, 0.0f, 0.0f};
-            ray(eye, x, &dx, &dz);
-            hit.x = eye->x + dx * depth;
-            hit.z = eye->z + dz * depth;
-            hit.height = (y - ceiling_row(depth)) / (floor_row(depth) - ceiling_row(depth));
+            const Hit hit = place_of_part(eye, part, x, y);
             if (!c) {
                 /* Half way the other picture takes over, if it has the thing. */
                 const int both = w->side[!s] && project(other, &hit, &u, &v) &&
                     u >= M11_DM1_GLIDE_LEFT && u < M11_DM1_GLIDE_RIGHT;
-                if (both && late != s) break;
+                if (chosen < 0 || (!chosen && both && late != s)) break;
+                /* On a step it has left the other picture by the edge. On a turn
+                 * its card stands edgewise there. */
+                if (!both && eye->fx != other->fx) alpha = s ? w->blend : 1.0f - w->blend;
+                if (alpha <= 0.0f) break;
                 light = fminf(fmaxf(torch(&w->now, &hit) / torch(eye, &hit), 0.4f), 1.6f);
                 if (!project(&w->now, &hit, &u, &v)) break;
                 ray(&w->now, u, &dx, &dz);
-                if (first_wall(w->here, &w->now, dx, dz, &axis, &plane) + 0.1f <
+                /* The card of a large creature reaches into the walls beside it. */
+                if (first_wall(w->here, &w->now, dx, dz, &axis, &plane) + 0.6f <
                     (hit.x - w->now.x) * w->now.fx + (hit.z - w->now.z) * w->now.fz) break;
             }
             if (!project(&w->now, &hit, &u, &v)) break;
-            q[c] = (M11_Dm1GlideVertex){u, v, x, y, 1.0f, light};
+            q[c] = (M11_Dm1GlideVertex){u, v, x, y, alpha, light};
         }
         if (c < 4) continue;
         if (q[1].x < M11_DM1_GLIDE_LEFT || q[0].x > M11_DM1_GLIDE_RIGHT) continue;

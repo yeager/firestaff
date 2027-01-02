@@ -54,8 +54,8 @@ static inline unsigned dm1_modern_fitting_kind(int globalOrnament)
  * alcoves (1 to 3), the amalgam (56 to 58) and those with a model. */
 static inline int dm1_modern_fitting_turns(int globalOrnament)
 {
-    return globalOrnament>3 && globalOrnament<56 &&
-        !dm1_modern_fitting_kind(globalOrnament);
+    return (globalOrnament>3 && globalOrnament<56 &&
+        !dm1_modern_fitting_kind(globalOrnament)) || globalOrnament==59;
 }
 
 /* The mirror straight ahead can hold a champion, so it keeps its own path. */

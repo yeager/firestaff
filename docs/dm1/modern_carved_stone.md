@@ -536,7 +536,9 @@ finished pictures of both squares and lays them on the map.
 - `torch` estimates the light of `stoneLamp` in both places, so the light goes
   with the party. Without it the walls beside the party turn pale.
 - Creatures and objects stand before the stone. They are cut out of the
-  pictures by their depth and drawn as cards.
+  pictures by their depth and drawn as cards. All that stands in one square
+  gets the depth of its middle, or a group would fall apart. Where the edge of
+  one picture cuts a creature off, the other picture shows it all the way.
 - A turn needs more than the view, so the side picture of `Side views` is
   drawn in full for each square, also on displays without room for it.
 - Nothing glides without a host clock (scripts, tests), with HDR output, from

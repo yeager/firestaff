@@ -2657,8 +2657,14 @@ static int m11_draw_dm1_glide(int x,int y,int w,int h)
         (void)SDL_GetTextureScaleMode(texture,&filter);
         (void)SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_LINEAR);
         (void)SDL_SetTextureBlendMode(texture,old?SDL_BLENDMODE_NONE:SDL_BLENDMODE_BLEND);
-        ok=SDL_RenderGeometry(g_state.renderer,texture,g_state.dm1GlideVertices,list->quads*4,
-                              g_state.dm1GlideIndices,list->quads*6);
+        /* Things show in the view and beside the page, never on its panels. */
+        const SDL_Rect part[3]={{x,y+(int)lroundf(33.0f*unit),w*224/320,(int)lroundf(136.0f*unit)},
+            {clip.x,y,x-clip.x,h},{x+w,y,clip.x+clip.w-x-w,h}};
+        for (int p=0;p<(things?3:1) && ok;p++) {
+            if (things && (part[p].w<1 || !SDL_SetRenderClipRect(g_state.renderer,&part[p]))) continue;
+            ok=SDL_RenderGeometry(g_state.renderer,texture,g_state.dm1GlideVertices,list->quads*4,
+                                  g_state.dm1GlideIndices,list->quads*6);
+        }
         /* A color over 1 may be cut off. Add what is missing. */
         int bright=0;
         for (int q=0;q<list->quads;q++) {
@@ -2673,8 +2679,11 @@ static int m11_draw_dm1_glide(int x,int y,int w,int h)
         }
         if (ok && bright) {
             (void)SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_ADD);
-            ok=SDL_RenderGeometry(g_state.renderer,texture,g_state.dm1GlideVertices,bright*4,
-                                  g_state.dm1GlideIndices,bright*6);
+            for (int p=0;p<(things?3:1) && ok;p++) {
+                if (things && (part[p].w<1 || !SDL_SetRenderClipRect(g_state.renderer,&part[p]))) continue;
+                ok=SDL_RenderGeometry(g_state.renderer,texture,g_state.dm1GlideVertices,bright*4,
+                                      g_state.dm1GlideIndices,bright*6);
+            }
         }
         (void)SDL_SetTextureBlendMode(texture,before);
         (void)SDL_SetTextureScaleMode(texture,filter);

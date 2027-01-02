@@ -2094,8 +2094,7 @@ static const uint8_t *lateral_note_things(const Dm1ModernCamera *camera,
         if(depth<0.1f)continue;
         const float unit=focal/depth,center=LATERAL_VIEW_CENTER+(dz*fx-dx*fz)*unit;
         const float middle=VIEW_Y+0.5f*SOURCE_H-p->y*unit;
-        /* A pose may reach outside the picture of the original. */
-        const float wide=0.75f*p->width*unit,high=0.75f*p->height*unit;
+        const float wide=0.5f*p->width*unit,high=0.5f*p->height*unit;
         thing[count++]=(Dm1ModernSideThing){center-wide,center+wide,middle-high,middle+high,
                                             depth*STONE_FOCAL/focal};
     }
@@ -2106,8 +2105,12 @@ static const uint8_t *lateral_note_things(const Dm1ModernCamera *camera,
         note=next;capacity=bytes;
     }
     memset(note,0,bytes);
-    dm1_modern_side_things_note(note,rgba,scale,first,last,thing,count);
-    dm1_modern_side_things_note(note,rgba,scale,width-last,width-first,thing,count);
+    /* One whole picture or two bands. */
+    if(2*last>=width)dm1_modern_side_things_note(note,rgba,scale,first,width-first,thing,count);
+    else {
+        dm1_modern_side_things_note(note,rgba,scale,first,last,thing,count);
+        dm1_modern_side_things_note(note,rgba,scale,width-last,width-first,thing,count);
+    }
     return note;
 }
 

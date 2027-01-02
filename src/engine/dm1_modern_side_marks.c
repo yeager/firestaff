@@ -3,6 +3,7 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* The canvas of 712 x 200 holds the 136-line view from line 33 on. The wall
@@ -271,6 +272,50 @@ static int distance_code(float depth)
     return depth<=0.0625f?1:depth>=15.9f?255:(int)(depth*16.0f+0.5f);
 }
 
+static int thing_material(int material)
+{
+    return material>LEAF && material!=CEILING;
+}
+
+/* A limb can reach out of the rectangle of its creature. Such a pixel takes
+ * the distance of the thing that it hangs together with. */
+static void note_limbs(uint8_t *out,const uint8_t *rgba,int width,int height,
+    int first,int last)
+{
+    static uint32_t *queue;
+    static size_t capacity;
+    size_t tail=0;
+    const size_t bytes=(size_t)width*height;
+    int any=0;
+    for(size_t at=0;at<bytes && !any;at++)any=out[at]!=0;
+    if(!any)return;
+    if(bytes>capacity){
+        uint32_t *next=(uint32_t *)realloc(queue,bytes*sizeof(*queue));
+        if(!next)return;
+        queue=next;capacity=bytes;
+    }
+    for(int y=0;y<height;y++)for(int x=first;x<last;x++){
+        const size_t at=(size_t)y*width+x;
+        if(!out[at])continue;
+        if((x>first && !out[at-1]) || (x+1<last && !out[at+1]) ||
+           (y>0 && !out[at-width]) || (y+1<height && !out[at+width]))queue[tail++]=(uint32_t)at;
+    }
+    for(size_t head=0;head<tail;head++){
+        static const int stepX[4]={1,-1,0,0},stepY[4]={0,0,1,-1};
+        const size_t at=queue[head];
+        const int x=(int)(at%(size_t)width),y=(int)(at/(size_t)width);
+        for(int i=0;i<4;i++){
+            const int nx=x+stepX[i],ny=y+stepY[i];
+            if(nx<first || nx>=last || ny<0 || ny>=height)continue;
+            const size_t next=(size_t)ny*width+nx;
+            if(out[next] || !thing_material(rgba[next*4u+3u]))continue;
+            out[next]=out[at];
+            /* Every pixel enters once, and those with a distance before it. */
+            if(tail<bytes)queue[tail++]=(uint32_t)next;
+        }
+    }
+}
+
 void dm1_modern_side_things_note(uint8_t *out,const uint8_t *rgba,int scale,
     int first,int last,const Dm1ModernSideThing *things,int count)
 {
@@ -288,11 +333,11 @@ void dm1_modern_side_things_note(uint8_t *out,const uint8_t *rgba,int scale,
         if(right>last)right=last;
         for(int y=top;y<bottom;y++)for(int x=left;x<right;x++){
             const size_t at=(size_t)y*WIDTH*scale+x;
-            const int material=rgba[at*4u+3u];
-            if(material>LEAF && material!=CEILING && (!out[at] || out[at]>code))
+            if(thing_material(rgba[at*4u+3u]) && (!out[at] || out[at]>code))
                 out[at]=(uint8_t)code;
         }
     }
+    note_limbs(out,rgba,WIDTH*scale,HEIGHT*scale,first,last);
 }
 
 void dm1_modern_side_things_page(float *page,int pageWidth,int pageHeight,

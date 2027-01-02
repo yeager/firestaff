@@ -39,6 +39,10 @@ typedef struct M11_Dm1GlideMesh { M11_Dm1GlideList list[M11_DM1_GLIDE_LISTS]; } 
 typedef struct M11_Dm1GlidePart { uint8_t depth; int16_t x, y; } M11_Dm1GlidePart;
 typedef struct M11_Dm1GlideThings {
     uint8_t depth[M11_DM1_GLIDE_BOTTOM - M11_DM1_GLIDE_TOP][M11_DM1_GLIDE_RIGHT - M11_DM1_GLIDE_LEFT];
+    /* Pixels that hang together have the same number from 1 up. Whether the
+     * left or right end of the picture cuts such a thing off. */
+    uint8_t one[M11_DM1_GLIDE_BOTTOM - M11_DM1_GLIDE_TOP][M11_DM1_GLIDE_RIGHT - M11_DM1_GLIDE_LEFT];
+    uint8_t cut[256];
     M11_Dm1GlidePart *part;
     int parts, capacity;
 } M11_Dm1GlideThings;

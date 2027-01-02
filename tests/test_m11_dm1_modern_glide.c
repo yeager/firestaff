@@ -123,6 +123,45 @@ static int creature(void)
     return 0;
 }
 
+static int read_box(M11_Dm1GlideThings *out, int left, int right, int code)
+{
+    const int w = M11_DM1_GLIDE_RIGHT - M11_DM1_GLIDE_LEFT;
+    const int h = M11_DM1_GLIDE_BOTTOM - M11_DM1_GLIDE_TOP;
+    uint8_t *depth = (uint8_t *)calloc((size_t)w * h, 1);
+    if (!depth) return 0;
+    for (int y = 60; y < 90; ++y)
+        for (int x = left; x < right; ++x)
+            depth[(size_t)(y - M11_DM1_GLIDE_TOP) * w + (x - M11_DM1_GLIDE_LEFT)] = (uint8_t)code;
+    const int parts = M11_Dm1ModernGlide_ReadThings(out, depth, 1);
+    free(depth);
+    return parts;
+}
+
+/* A step to the left moves a creature out over the right edge. The old
+ * picture has all of it, so it shows it to the end. */
+static int whole_at_the_edge(void)
+{
+    static M11_Dm1GlideThings left;
+    CHECK(read_box(&things, 400, 440, 53) && read_box(&left, 488, 516, 53));
+    memset(map, M11_DM1_GLIDE_OPEN, sizeof(map));
+    M11_Dm1GlideWay way = way_at((M11_Dm1GlidePlace){9, 10, 1}, (M11_Dm1GlidePlace){9, 9, 1},
+                                 0.8f, 196);
+    way.old_things = &things;
+    way.new_things = &left;
+    CHECK(M11_Dm1ModernGlide_Build(&way, &mesh));
+    CHECK(mesh.list[M11_DM1_GLIDE_OLD_THINGS].quads > 0);
+    CHECK(!mesh.list[M11_DM1_GLIDE_NEW_THINGS].quads);
+    /* Both whole: the new picture takes over. */
+    CHECK(read_box(&things, 200, 240, 53) && read_box(&left, 288, 328, 53));
+    CHECK(M11_Dm1ModernGlide_Build(&way, &mesh));
+    CHECK(!mesh.list[M11_DM1_GLIDE_OLD_THINGS].quads);
+    CHECK(mesh.list[M11_DM1_GLIDE_NEW_THINGS].quads > 0);
+    /* Two of a group at different depths move as one. */
+    CHECK(read_box(&left, 100, 120, 49) && left.part[0].depth == 53);
+    free(left.part);
+    return 0;
+}
+
 static int state(void)
 {
     static M11_GameViewState view;
@@ -168,7 +207,7 @@ int main(void)
             }
         }
     make_map();
-    if (creature() || state()) return 1;
+    if (creature() || whole_at_the_edge() || state()) return 1;
     M11_Dm1ModernGlide_FreeMesh(&mesh);
     free(things.part);
     puts("dm1 modern glide: ok");
