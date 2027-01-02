@@ -664,6 +664,57 @@ static void wall_lip(const DM2_ModernFixture *f, float x, float y, float wide, f
     }
 }
 
+/* A hiding place under the hedge: roots bend around a dark hollow with old
+ * leaves, and the thickest one lies across its sill. */
+static void wall_hollow(const DM2_ModernFixture *f)
+{
+    static const Dm2Paint bark[2] = { { {0.62f, 0.50f, 0.42f}, 0 }, { {0.42f, 0.34f, 0.29f}, 0 } };
+    static const Dm2Paint litter[3] = { { {0.17f, 0.065f, 0.02f}, 3 }, { {0.07f, 0.10f, 0.035f}, 3 }, { {0.09f, 0.05f, 0.025f}, 3 } };
+    for (int ring = 0; ring < 4; ++ring) {
+        const float grow = 0.94f + 0.085f * (float)ring, phase = 1.9f * (float)ring;
+        float at[19][4];
+        for (int i = 0; i < 19; ++i) {
+            const float turn = 2.95f + 3.53f * (float)i / 18.0f + 0.15f * sinf(phase);
+            at[i][0] = 100 + 31 * grow * cosf(turn) + 2.6f * sinf(5 * turn + phase) + 1.5f * sinf(11 * turn + 3 * phase);
+            at[i][1] = 97 + 25 * grow * sinf(turn) + 2.4f * sinf(4 * turn + 2 * phase) + 1.3f * sinf(9 * turn + phase);
+            at[i][2] = -12 + 2.0f * (float)ring + 2.0f * sinf(4 * turn + phase);
+            at[i][3] = (1.25f + 0.55f * sinf(3 * turn + phase)) * (ring == 1 ? 1.5f : 1.0f);
+        }
+        wall_limb(f, at, 19, &bark[ring & 1]);
+    }
+    for (int k = 0; k < 4; ++k) {
+        float at[13][4];
+        for (int i = 0; i < 13; ++i) {
+            const float t = (float)i / 12.0f, x = 64 + 74 * t;
+            at[i][0] = x;
+            at[i][1] = 111 + 3.2f * (float)k + 2.6f * sinf(0.16f * x + 1.7f * (float)k) + 5 * (2 * t - 1) * (2 * t - 1);
+            at[i][2] = -12 + 4.0f * (float)k + 2 * sinf(0.21f * x + (float)k);
+            at[i][3] = (k == 1 ? 3.4f : 2.3f) * (0.55f + 0.45f * sinf(3.1416f * t));
+        }
+        wall_limb(f, at, 13, &bark[k & 1]);
+    }
+    /* Stems that grip the ground on both sides. */
+    for (int k = 0; k < 8; ++k) {
+        const float side = k & 1 ? 1.0f : -1.0f, x = 100 + side * (31 + 3.4f * (float)(k / 2));
+        float at[9][4];
+        for (int i = 0; i < 9; ++i) {
+            const float t = (float)i / 8.0f;
+            at[i][0] = x + side * (1 - t) * (1 - t) * (4 + 5 * hash3(k, 1, 0, 202)) + 1.8f * sinf(9 * t + (float)k);
+            at[i][1] = 122 - t * (12 + 20 * hash3(k, 2, 0, 202));
+            at[i][2] = -8 + 3.0f * (float)(k / 2) * (1 - t) + 2 * sinf(7 * t + 2 * (float)k) - 8 * t;
+            at[i][3] = (2.3f + hash3(k, 3, 0, 202)) * (1 - 0.72f * t);
+        }
+        wall_limb(f, at, 9, &bark[k >> 1 & 1]);
+    }
+    for (int i = 0; i < 46; ++i) {
+        const float x = 74 + 52 * hash3(i, 1, 0, 201), deep = -18 - 40 * hash3(i, 2, 0, 201);
+        const float side = (x - 100) / 27, y = i % 3 ? 110.5f - 2.5f * hash3(i, 3, 0, 201)
+                                                      : 78 + 24 * side * side + 6 * hash3(i, 4, 0, 201);
+        wall_ball(f, x, y, i % 3 ? deep : -46, 2.0f + 1.3f * hash3(i, 5, 0, 201), 0.7f + 0.5f * hash3(i, 6, 0, 201),
+                  1.6f, &litter[i % 3]);
+    }
+}
+
 /* The oil pump in its hollow. */
 static void wall_pump(const DM2_ModernFixture *f)
 {
@@ -1229,6 +1280,9 @@ static void wall_small_thing(const DM2_ModernFixture *f)
     case 96:
         wall_ring(f, 145, 103, -9, 2.6f, 2.6f, 1.1f, &s_paintSteel);
         wall_bar(f, 145, 103, -40, 145, 103, -9, 1, 1, 3, &s_paintSteel);
+        break;
+    case 105:
+        wall_hollow(f);
         break;
     case 104:
         wall_lip(f, 145, 99.5f, 6, 9.5f);

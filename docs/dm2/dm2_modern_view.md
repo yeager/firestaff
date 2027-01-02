@@ -264,7 +264,9 @@ rules, sounds and click areas are not late. `glide` in `m11_dm2_modern.c`
 compares the party's place with the frame before. A turn or a step to the side
 shows the old scene for the first half and the new one for the second, because
 each recorded view only knows the pictures in its own direction. A step ahead
-or back shows the new scene from the old place. The camera is in `camera` of
+or back shows the new scene from the old place. `find_passed` and
+`add_passed` carry over what only the other view has: objects, flames and lights
+that the party passes, or that are at the edge of a step to the side. The camera is in `camera` of
 the scene, and the shaders move the finished geometry, so nothing is built
 again for each frame.
 
@@ -394,7 +396,7 @@ Its output holds original graphics. Keep it out of Git.
   DOS edition.
 - Something in a square that no recorded view shows is missing in the sides.
   That can happen behind corners more than three squares away.
-- The fall of rock (24) and the living fire (55) are not on any map at the
+- The hollow in the hedge (WALL_GFX 105) is a niche with roots (`wall_hollow`). From the side the roots hide most of its opening.
   start. They have only been looked at in made-up scenes, not in a game.
 - The roots in WALL_GFX 105 keep their picture.
 

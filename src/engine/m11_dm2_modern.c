@@ -319,11 +319,12 @@ static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p, int asi
         { 54, { 0, 0, 0, 0, 0.310f, -0.515f, 0.060f, -0.003f } },
         { 92, { 0, 0, 0, 1, 0.220f, -0.518f, 0.170f, -0.004f } },
         { 96, { 0, 0, 0, 0, 0.078f, -0.435f, -0.370f, 0.206f } },
-        { 104, { 0, 0, 0, 1, 0.040f, -0.445f, -0.320f, 0.206f } } };
+        { 104, { 0, 0, 0, 1, 0.040f, -0.445f, -0.320f, 0.206f } },
+        { 105, { 0, 0, 0, 1, 0.180f, -0.455f, -0.215f, -0.075f } } };
     const DM2_ModernNiche *shape = p->index == 1 ? &shapes[0]
                                  : p->index == 38 ? &shapes[1] : NULL;
     DM2_ModernNiche niche;
-    if (p->kind == DM2_MODERN_ORNAMENT || (p->category == 9 && p->type == 92)) {
+    if (p->kind == DM2_MODERN_ORNAMENT || (p->category == 9 && (p->type == 92 || p->type == 105))) {
         shape = NULL;
         for (size_t i = 0; p->category == 9 && i < sizeof(holes) / sizeof(holes[0]); ++i)
             if (holes[i].type == p->type) shape = &holes[i].niche;
@@ -935,7 +936,7 @@ int dm2_modern_wall_fixture_known(int type)
 {
     static const uint8_t built[] = { 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 23, 25, 26, 28, 29, 30, 31, 33, 35, 36, 37,
         39, 41, 42, 43, 44, 45, 46, 48, 51, 54, 56, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69, 70, 71, 73, 74, 75, 78, 81, 82, 84, 85, 86, 87, 89, 90, 92, 94, 95, 96, 97,
-        99, 100, 104,
+        99, 100, 104, 105,
         111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125,
         126, 127, 128, 129 };
     for (size_t i = 0; i < sizeof(built); ++i) if (built[i] == type) return 1;
@@ -2072,8 +2073,8 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         const EnlargedPicture *image;
         const int distant = p->kind == DM2_MODERN_PLANE || p->kind == DM2_MODERN_OTHER ||
             p->kind == DM2_MODERN_ENVIRONMENT;
-        /* DM2 counts the sleeping chamber as an alcove. */
-        const int chamber = p->kind == DM2_MODERN_ALCOVE && p->category == 9 && p->type == 92;
+        /* DM2 counts the sleeping chamber and the hollow in a hedge as alcoves. */
+        const int chamber = p->kind == DM2_MODERN_ALCOVE && p->category == 9 && (p->type == 92 || p->type == 105);
         if (distant && aside) continue;
         if (!beside && p->side && p->pixels &&
             (p->kind == DM2_MODERN_ALCOVE || (p->kind == DM2_MODERN_ORNAMENT &&
@@ -2473,8 +2474,110 @@ static const DM2_ModernScene *keep_buttons(DM2_ModernScene *scene)
     return scene;
 }
 
+/* What the party passes. A recorded view has nothing beside or behind the
+ * party, yet the first half of a step ahead still shows it. A step to the side
+ * shows what is at the edge of only one of its two views. */
+typedef struct Passed {
+    DM2_ModernFixture fixtures[16];
+    DM2_ModernBody bodies[16];
+    DM2_ModernQuad quads[16];
+    float lamps[4][4], lamp_tones[4][3];
+    int fixture_count, body_count, quad_count, lamp_count;
+} Passed;
+static Passed s_passed;
+
+static int same_fixture(const DM2_ModernFixture *a, const DM2_ModernFixture *b)
+{
+    return a->type == b->type && a->wall == b->wall &&
+        fabsf(a->x - b->x) < 0.1f && fabsf(a->z - b->z) < 0.1f;
+}
+
+static int same_body(const DM2_ModernBody *a, const DM2_ModernBody *b)
+{
+    return a->kind == b->kind && a->model == b->model && a->item == b->item &&
+        a->subtype == b->subtype && fabsf(a->x - b->x) < 0.5f && fabsf(a->z - b->z) < 0.5f;
+}
+
+/* Takes what `from` shows to the view from `side` squares to the right of it
+ * and `ahead` squares in front. */
+static void find_passed(Passed *passed, const DM2_ModernScene *from, int side, int ahead)
+{
+    const float end = side ? 9.0f : 0.2f;
+    memset(passed, 0, sizeof(*passed));
+    for (int i = 0; i < from->fixture_count && passed->fixture_count < 16; ++i) {
+        DM2_ModernFixture f = from->fixtures[i];
+        f.x -= (float)side;
+        f.z -= (float)ahead;
+        if (f.z > -1.2f && f.z < end) passed->fixtures[passed->fixture_count++] = f;
+    }
+    for (int i = 0; i < from->body_count && passed->body_count < 16; ++i) {
+        DM2_ModernBody b = from->bodies[i];
+        /* A button before a hedge hangs there for one eye only. */
+        if (b.item == 14 && b.kind == 2 && b.part < 1) continue;
+        b.x -= (float)side;
+        b.z -= (float)ahead;
+        if (b.z > -1.2f && b.z < end) passed->bodies[passed->body_count++] = b;
+    }
+    /* Flames and the like have their place in the view, which the step moves. */
+    for (int i = 0; !side && i < from->quad_count && passed->quad_count < 16; ++i) {
+        DM2_ModernQuad q = from->quads[i];
+        float grow;
+        if (q.sky || q.lies != DM2_QUAD_FACING || (q.effect >= 13 && q.effect <= 21)) continue;
+        if (q.z <= -0.2f || q.z >= 1.2f) continue;
+        grow = (q.z + DM2_SCENE_EYE) / (q.z - 1 + DM2_SCENE_EYE);
+        q.x = DM2_SCENE_CENTER_X + (q.x - DM2_SCENE_CENTER_X) * grow;
+        q.y = DM2_SCENE_HORIZON + (q.y - DM2_SCENE_HORIZON) * grow;
+        q.w *= grow;
+        q.h *= grow;
+        q.z -= 1;
+        passed->quads[passed->quad_count++] = q;
+    }
+    for (int i = 0; i < from->lamp_count && passed->lamp_count < 4; ++i) {
+        float *lamp = passed->lamps[passed->lamp_count];
+        if (from->lamps[i][2] - (float)ahead >= end) continue;
+        memcpy(lamp, from->lamps[i], sizeof(passed->lamps[0]));
+        lamp[0] -= (float)side;
+        lamp[2] -= (float)ahead;
+        memcpy(passed->lamp_tones[passed->lamp_count++], from->lamp_tones[i], sizeof(passed->lamp_tones[0]));
+    }
+}
+
+/* Fixtures stay until the next step, unseen. To take them away would build
+ * the whole geometry again. */
+static void add_passed(const Passed *passed, DM2_ModernScene *scene, int on_its_way)
+{
+    const int fixtures = scene->fixture_count, bodies = scene->body_count;
+    const int quads = scene->quad_count, lamps = scene->lamp_count;
+    for (int i = 0; i < passed->fixture_count && scene->fixture_count < DM2_SCENE_FIXTURE_MAX; ++i) {
+        int k = 0;
+        while (k < fixtures && !same_fixture(&scene->fixtures[k], &passed->fixtures[i])) ++k;
+        if (k == fixtures) scene->fixtures[scene->fixture_count++] = passed->fixtures[i];
+    }
+    for (int i = 0; on_its_way && i < passed->body_count && scene->body_count < DM2_SCENE_BODY_MAX; ++i) {
+        int k = 0;
+        while (k < bodies && !same_body(&scene->bodies[k], &passed->bodies[i])) ++k;
+        if (k == bodies) scene->bodies[scene->body_count++] = passed->bodies[i];
+    }
+    for (int i = 0; on_its_way && i < passed->quad_count && scene->quad_count < DM2_SCENE_QUAD_MAX; ++i) {
+        const DM2_ModernQuad *q = &passed->quads[i];
+        int k = 0;
+        while (k < quads && (scene->quads[k].key != q->key || scene->quads[k].effect != q->effect ||
+                             fabsf(scene->quads[k].z - q->z) > 0.3f || scene->quads[k].x * q->x < 0)) ++k;
+        if (k == quads) scene->quads[scene->quad_count++] = *q;
+    }
+    for (int i = 0; on_its_way && i < passed->lamp_count && scene->lamp_count < DM2_SCENE_LAMP_MAX; ++i) {
+        const float *lamp = passed->lamps[i];
+        int k = 0;
+        while (k < lamps && (fabsf(scene->lamps[k][0] - lamp[0]) > 0.4f ||
+                             fabsf(scene->lamps[k][2] - lamp[2]) > 0.4f)) ++k;
+        if (k < lamps) continue;
+        memcpy(scene->lamps[scene->lamp_count], lamp, sizeof(scene->lamps[0]));
+        memcpy(scene->lamp_tones[scene->lamp_count++], passed->lamp_tones[i], sizeof(scene->lamp_tones[0]));
+    }
+}
+
 /* The view to draw now: `now` itself, or one on the way to it. */
-static const DM2_ModernScene *glide(const DM2_ModernScene *now)
+static const DM2_ModernScene *glide(DM2_ModernScene *now)
 {
     static const int dx[4] = { 0, 1, 0, -1 }, dy[4] = { -1, 0, 1, 0 };
     static DM2_ModernScene way;
@@ -2487,6 +2590,7 @@ static const DM2_ModernScene *glide(const DM2_ModernScene *now)
         const int turn = (d - s_pose[3]) & 3;
         const int step = abs(mx) + abs(my);
         s_glideStart = 0;
+        memset(&s_passed, 0, sizeof(s_passed));
         if (s_posed && s_milliseconds && map == s_pose[0] &&
             (!setting || strcmp(setting, "0") != 0) &&
             ((step == 1 && !turn) || (!step && (turn & 1)))) {
@@ -2498,6 +2602,12 @@ static const DM2_ModernScene *glide(const DM2_ModernScene *now)
                 s_glideSide = mx * dx[(d + 1) & 3] + my * dy[(d + 1) & 3];
                 s_glideAhead = mx * dx[d] + my * dy[d];
                 s_glideTurn = turn == 3 ? -1 : turn;
+                if (s_glideAhead == 1 || s_glideSide) find_passed(&s_passed, &s_from, s_glideSide, s_glideAhead);
+                if (s_glideSide) {
+                    static Passed coming;
+                    find_passed(&coming, now, -s_glideSide, 0);
+                    add_passed(&coming, &s_from, 1);
+                }
                 s_glideStart = s_milliseconds > 16 ? s_milliseconds - 16 : 1;
                 s_glideDrawn = s_milliseconds;
                 s_glideFrames = 0;
@@ -2511,6 +2621,7 @@ static const DM2_ModernScene *glide(const DM2_ModernScene *now)
         s_posed = 1;
     }
     s_last = *now;
+    add_passed(&s_passed, now, s_glideStart && s_milliseconds - s_glideStart < GLIDE_MS);
     if (!s_glideStart) return now;
     /* A computer that cannot keep up gets still pictures for a while. */
     if (s_glideFrames > 1 && s_milliseconds - s_glideDrawn > GLIDE_SLOW_MS)

@@ -1649,6 +1649,29 @@ static void clear_posts(const DM2_ModernScene *scene, const Dm2Face *face, int f
     }
 }
 
+/* No leaves hang in front of a hollow in the hedge. */
+static void clear_hollow(const Dm2Face *face, const DM2_ModernNiche *niche, int first)
+{
+    const float right = niche->side == 0 ? face->u[0] : niche->side == 1 ? -face->u[2] : face->u[2];
+    const float middle = right < 0 ? -niche->across : niche->across;
+    int kept = first;
+    for (int n = first; n + 2 < s_dm2gl.count; n += 3) {
+        const Dm2Vertex *v = &s_dm2gl.vertices[n];
+        float across = -0.5f - middle, up = -0.5f * (niche->low + niche->high);
+        for (int k = 0; k < 3; ++k) {
+            up += v[k].at[1] / 3.0f;
+            across += ((v[k].at[0] - face->corner[0]) * face->u[0] + (v[k].at[2] - face->corner[2]) * face->u[2]) / 3.0f;
+        }
+        across /= niche->half * 1.12f;
+        /* Some hang down over its upper edge. */
+        up /= (up > 0 ? 0.44f : 0.56f) * (niche->high - niche->low);
+        if (across * across + up * up < 1) continue;
+        if (kept != n) memmove(&s_dm2gl.vertices[kept], v, 3 * sizeof(*v));
+        kept += 3;
+    }
+    s_dm2gl.count = kept;
+}
+
 static void add_wall(const DM2_ModernScene *scene, const Dm2Frame *frame, const Dm2Face *face,
                      int row, int column, int side)
 {
@@ -1675,6 +1698,7 @@ static void add_wall(const DM2_ModernScene *scene, const Dm2Frame *frame, const 
         const int first = s_dm2gl.count;
         add_leaves(frame, face, sqrtf(mx * mx + (mz + DM2_SCENE_EYE) * (mz + DM2_SCENE_EYE)));
         clear_posts(scene, face, first, row, column);
+        if (niche) clear_hollow(face, niche, first);
     }
     if (scene->sky && scene->top < 0)
         wall_parapet(&(DM2_ModernFixture){ .wall = side == 0 ? 1 : side == 1 ? 2 : 3,
