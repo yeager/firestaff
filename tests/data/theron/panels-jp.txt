@@ -43,5 +43,5 @@ wait 1
 point 200 72
 wait 1
 press at 20 75
-looks 104 107 116 72 0x3d7f651
+looks 104 107 116 72 0x3517a82a
 let go

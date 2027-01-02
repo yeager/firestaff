@@ -240,7 +240,7 @@ int DM1_V1_ChampionStats_MaximumLoadPc34Compat(const DM1_V1_ChampionStatsPc34* c
     return DM1_V1_ChampionStats_MaximumLoadForSourcePc34Compat(champion, 0);
 }
 
-int DM1_V1_ChampionStats_MaximumLoadForSourcePc34Compat(
+int DM1_V1_ChampionStats_UnroundedMaximumLoadForSourcePc34Compat(
     const DM1_V1_ChampionStatsPc34* champion, int firstOperandFirst) {
     int maximumLoad;
 
@@ -262,6 +262,15 @@ int DM1_V1_ChampionStats_MaximumLoadForSourcePc34Compat(
         maximumLoad += maximumLoad >> 4;
     }
 
+    return maximumLoad;
+}
+
+int DM1_V1_ChampionStats_MaximumLoadForSourcePc34Compat(
+    const DM1_V1_ChampionStatsPc34* champion, int firstOperandFirst) {
+    int maximumLoad = DM1_V1_ChampionStats_UnroundedMaximumLoadForSourcePc34Compat(
+        champion, firstOperandFirst);
+
+    if (!champion) return 0;
     maximumLoad += 9;
     maximumLoad -= maximumLoad % 10;
     return maximumLoad;

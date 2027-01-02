@@ -295,7 +295,11 @@ int dm1_v1_throw_projectile_plan_f0328_pc34(
     out->throwStrength = strength;
     out->kineticEnergy = dm1_v1_throw_kinetic_energy_pc34(
         strength, in->throwSkillLevel, in->hasWeaponInfo,
-        in->weaponClass, in->weaponKineticEnergy, in->rngKinetic16);
+        in->weaponClass,
+        /* Theron's Quest (0x55E7) adds the quarter that F0328 uses for the
+         * experience, and then never awards that experience. */
+        in->theronRules ? in->weaponKineticEnergy >> 2 : in->weaponKineticEnergy,
+        in->rngKinetic16);
     out->attack = dm1_v1_throw_attack_pc34(
         in->throwSkillLevel, in->rngAttack32);
     out->stepEnergy = dm1_v1_throw_step_energy_pc34(in->throwSkillLevel);

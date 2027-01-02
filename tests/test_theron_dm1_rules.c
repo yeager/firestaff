@@ -3,6 +3,7 @@
  * player; "file offset" is an offset in that dungeon's block. */
 #include "dm1_v1_champion_needs_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include "dm1_v1_movement_command_core_pc34_compat.h"
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
 #include "dm1_skill_accumulator_policy.h"
 #include "memory_champion_lifecycle_pc34_compat.h"
@@ -208,6 +209,72 @@ static void generators(void)
     }
 }
 
+/* Experience for blows in the first ticks of a dungeon and around an attack:
+ * 150 ticks without one halve it, fewer than 25 double it (0x4FCB, 0x501E). */
+static void attackClock(struct GameWorld_Compat *world)
+{
+    static const int gain[][3] = { /* now, last attack or -200, times eight */
+        {5, -200, 240}, {24, -200, 240}, {25, -200, 120}, {149, -200, 120},
+        {150, -200, 56}, {100, 76, 240}, {100, 75, 120}, {300, 151, 120},
+        {300, 150, 56}
+    };
+    struct LevelUpMarker_Compat marker;
+    size_t i;
+    memset(world, 0, sizeof *world);
+    world->dm1MeleeEdition = DM1_MELEE_EDITION_THERON;
+    world->dm1AttackClockBias = 0x80000000u;
+    world->skillAccumulatorPolicy = DM1_SKILL_ACCUMULATOR_THERON;
+    world->party.championCount = 1;
+    world->party.champions[0].present = 1;
+    for (i = 0; i < sizeof gain / sizeof gain[0]; i++) {
+        world->lifecycle.champions[0].skills20[9].experience = 0;
+        world->gameTick = (uint32_t)gain[i][0];
+        world->lifecycle.lastCreatureAttackTime = (uint32_t)gain[i][1];
+        F0884_WORLD_AwardSkillExperience_Compat(world, 0, 9, 15, 8, &marker);
+        assert(world->lifecycle.champions[0].skills20[9].experience == gain[i][2]);
+    }
+    /* SWING is never doubled. */
+    world->gameTick = 100;
+    world->lifecycle.lastCreatureAttackTime = 99;
+    F0884_WORLD_AwardSkillExperience_Compat(world, 0, 4, 9, 8, &marker);
+    assert(world->lifecycle.champions[0].skills20[4].experience == 72);
+    memset(world, 0, sizeof *world);
+}
+
+/* What a step takes from a hero of strength 50 and 2000 stamina, and how long
+ * the party waits after it, measured in the original. */
+static void loadedSteps(void)
+{
+    static const int steps[][3] = { /* load, stamina cost, ticks */
+        {20, 1, 2}, {170, 1, 2}, {200, 2, 2}, {300, 2, 2}, {340, 2, 3},
+        {350, 3, 3}, {500, 3, 4}, {660, 4, 4}, {840, 5, 5}, {1000, 6, 6}
+    };
+    static struct PartyState_Compat party;
+    struct Dm1V1MovementPreStepStaminaApplyPlanPc34Compat plan;
+    struct ChampionState_Compat *hero = &party.champions[0];
+    party.championCount = 1;
+    party.theronStepRules = 1;
+    hero->present = 1;
+    hero->hp.current = hero->hp.maximum = 100;
+    hero->stamina.maximum = 2000;
+    hero->attributes[CHAMPION_ATTR_STRENGTH] = 50;
+    hero->maxLoad = 500;
+    for (size_t i = 0; i < sizeof steps / sizeof *steps; i++) {
+        hero->load = (unsigned short)steps[i][0];
+        hero->stamina.current = 2000;
+        assert(DM1_V1_MovementCommandCore_PreStepStaminaApplyPlanPc34Compat(&party, &plan));
+        assert(plan.staminaCost[0] == steps[i][1]);
+        assert(DM1_V1_MovementTiming_ComputePartyStepTicksPc34Compat(&party, NULL) == steps[i][2]);
+        /* Below half the stamina a step always costs one. */
+        hero->stamina.current = 999;
+        assert(DM1_V1_MovementCommandCore_PreStepStaminaApplyPlanPc34Compat(&party, &plan));
+        assert(plan.staminaCost[0] == 1);
+    }
+    party.theronStepRules = 0;
+    hero->load = 1000;
+    assert(DM1_V1_MovementTiming_ComputePartyStepTicksPc34Compat(&party, NULL) == 8);
+}
+
 int main(void)
 {
     struct GameWorld_Compat *world;
@@ -283,6 +350,8 @@ int main(void)
 
     world = calloc(1, sizeof *world);
     assert(world);
+    attackClock(world);
+    loadedSteps();
     memset(&things, 0, sizeof things);
     world->things = &things;
     world->dm1MeleeEdition = DM1_MELEE_EDITION_THERON;

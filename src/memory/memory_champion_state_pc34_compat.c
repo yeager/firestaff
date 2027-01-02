@@ -119,21 +119,44 @@ unsigned short F0309_CHAMPION_GetMaximumLoad_Compat(
         champ, feetIconIndex, 0);
 }
 
+static void maximum_load_source(const struct ChampionState_Compat* champ,
+                                int feetIconIndex, DM1_V1_ChampionStatsPc34* source)
+{
+    memset(source, 0, sizeof(*source));
+    /* ReDMCSB CHAMPION.C F0309:1157-1177: share the full existing
+     * calculation, including equipped Elven Boots before rounding. */
+    source->stats[DM1_STAT_STRENGTH] = champ->attributes[CHAMPION_ATTR_STRENGTH];
+    source->stats[DM1_STAT_STAMINA] = champ->stamina.current;
+    source->maxStats[DM1_STAT_STAMINA] = champ->stamina.maximum;
+    source->wounds = champ->wounds;
+    source->feetIconIndex = feetIconIndex;
+}
+
 unsigned short F0309_CHAMPION_GetMaximumLoadForSource_Compat(
     const struct ChampionState_Compat* champ, int feetIconIndex,
     int firstOperandFirst)
 {
-    DM1_V1_ChampionStatsPc34 source = {0};
+    DM1_V1_ChampionStatsPc34 source;
     if (!champ) return 0;
-    /* ReDMCSB CHAMPION.C F0309:1157-1177: share the full existing
-     * calculation, including equipped Elven Boots before rounding. */
-    source.stats[DM1_STAT_STRENGTH] = champ->attributes[CHAMPION_ATTR_STRENGTH];
-    source.stats[DM1_STAT_STAMINA] = champ->stamina.current;
-    source.maxStats[DM1_STAT_STAMINA] = champ->stamina.maximum;
-    source.wounds = champ->wounds;
-    source.feetIconIndex = feetIconIndex;
+    maximum_load_source(champ, feetIconIndex, &source);
     return (unsigned short)DM1_V1_ChampionStats_MaximumLoadForSourcePc34Compat(
         &source, firstOperandFirst);
+}
+
+int F0366_CHAMPION_GetTheronStepStaminaCost_Compat(
+    const struct ChampionState_Compat* champ, int theronOrder)
+{
+    DM1_V1_ChampionStatsPc34 source;
+    unsigned product;
+    int raised;
+    if (!champ) return 0;
+    maximum_load_source(champ, 0, &source);
+    raised = 9 + DM1_V1_ChampionStats_UnroundedMaximumLoadForSourcePc34Compat(
+        &source, theronOrder);
+    product = ((unsigned)champ->load * 3u) & 0xFF00u;
+    if (champ->stamina.current < champ->stamina.maximum / 2) product = 0u;
+    product |= (unsigned)(raised % 10);
+    return raised < 10 ? 1 : (int)product / (raised - raised % 10) + 1;
 }
 
 static void apply_mirror_candidate_values(struct ChampionState_Compat* champ) {

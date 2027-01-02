@@ -39145,9 +39145,10 @@ static void m11_apply_champion_time_effects_pass(
          * F0406's action orientation. Leader and actor are not excluded. */
         if(DM1_CHAMPION_ResetQuietDirection_Compat(champ,
             state->world.party.direction, isResting,
-            state->world.gameTick + state->world.dm1AttackClockBias,
-            state->world.lifecycle.lastCreatureAttackTime +
-                state->world.dm1AttackClockBias))
+            /* Theron's Quest (0xDC1C): already after 60 ticks. */
+            state->world.gameTick + state->world.dm1AttackClockBias +
+                (state->theronCampaign ? 1u : 0u),
+            F0884_WORLD_LastAttackClock_Compat(&state->world)))
             m11_c71_refresh_icon(state,i);
     }
     if (!F0325G_WORLD_StageMovementStaminaDamage_Compat(
@@ -52983,6 +52984,7 @@ static int m11_process_dm1_v1_pipeline_tick_source(M11_GameViewState* state,
         footwearIcons[c] = icon == 194 /* C194_ICON_ARMOUR_BOOT_OF_SPEED */
             ? LIFECYCLE_ICON_BOOT_OF_SPEED : LIFECYCLE_ICON_NONE;
     }
+    state->world.party.theronStepRules = state->theronCampaign != 0;
     pipelineProcessed = DM1_V1_MovementPipeline_ProcessOneTickWithSourceDiscardPc34Compat(
             &state->dm1V1MovementPipeline,
             state->world.dungeon,
@@ -88906,7 +88908,9 @@ static int m11_apply_action_begin_plan_f0407(
          * including INVOKE:1480-1482. BASE.C F0028:1710-1718 uses the
          * same LCG/shift/bit as F0732(...,2). F0391/candidate/cooldown
          * admission has already run; commit only a valid complete plan. */
-        int staminaBit = F0732_COMBAT_RngRandom_Compat(&sourceRng, 2);
+        /* Theron's Quest (0x60B3) takes the table's stamina alone. */
+        int staminaBit = state->theronCampaign
+            ? 0 : F0732_COMBAT_RngRandom_Compat(&sourceRng, 2);
         if (!dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
                 &in, staminaBit, &plan) || !plan.valid) {
             return 0;
@@ -89298,7 +89302,10 @@ static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* s
     m11_disable_champion_action_f0328_throw(
         state, championIndex, throwPlan.actionDisableTicks);
     if (source && state->world.pc34NativeTimelineFault) return 0;
-    m11_dm1_award_throw_xp(state, championIndex, throwPlan.throwExperience);
+    /* A throw teaches nothing by itself in Theron's Quest (0x55C4); the action
+     * THROW does. */
+    if (!state->theronCampaign)
+        m11_dm1_award_throw_xp(state, championIndex, throwPlan.throwExperience);
     skillThrow = m11_dm1_throw_skill_level(state, championIndex);
     throwIn.throwSkillLevel = skillThrow;
     if (source) {
@@ -94477,6 +94484,10 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                     state->world.pc34NativeTimelineFault = 1; return 0;
                 }
             }
+            /* Measured in Theron's Quest: the launcher's own number, neither
+             * doubled nor raised by the hero's skill. */
+            if (state->theronCampaign)
+                shootPlan.attack = actionFact.attributes & 0xFF;
             spawned = m11_spawn_action_projectile_ex(
                 state, championIndex, PROJECTILE_SUBTYPE_KINETIC_ARROW,
                 PROJECTILE_CATEGORY_KINETIC, shootPlan.kineticEnergy,
@@ -94547,6 +94558,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
             spellIn.skillLevel = skillLevel;
             spellIn.currentMana = champ->mana.current;
             spellIn.maximumMana = champ->mana.maximum;
+            spellIn.theronRules = state->theronCampaign != 0;
             if (!dm1_v1_action_projectile_spell_plan_f0407_pc34(
                     &spellIn, &spellPlan) || !spellPlan.valid) {
                 return 0;
@@ -94716,6 +94728,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
             spellIn.skillLevel = skillLevel;
             spellIn.currentMana = champ->mana.current;
             spellIn.maximumMana = champ->mana.maximum;
+            spellIn.theronRules = state->theronCampaign != 0;
             spellIn.invokeEnergyRoll = energyRoll;
             spellIn.invokeFamilyRoll = roll;
             if (!dm1_v1_action_projectile_spell_plan_f0407_pc34(

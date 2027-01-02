@@ -98,6 +98,9 @@ int DM1_V1_ChampionStats_StaminaAdjustedValueForSourcePc34Compat(
 int DM1_V1_ChampionStats_StatisticColorPc34Compat(int currentValue, int maximumValue);
 int DM1_V1_ChampionStats_ChampionStatisticColorPc34Compat(const DM1_V1_ChampionStatsPc34* champion, int stat);
 int DM1_V1_ChampionStats_MaximumLoadPc34Compat(const DM1_V1_ChampionStatsPc34* champion);
+/* F0309 before its last step, the rounding up to whole kilograms. */
+int DM1_V1_ChampionStats_UnroundedMaximumLoadForSourcePc34Compat(
+    const DM1_V1_ChampionStatsPc34* champion, int firstOperandFirst);
 int DM1_V1_ChampionStats_MaximumLoadForSourcePc34Compat(
     const DM1_V1_ChampionStatsPc34* champion, int firstOperandFirst);
 int DM1_V1_ChampionStats_MovementTicksPc34Compat(const DM1_V1_ChampionStatsPc34* champion);

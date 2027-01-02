@@ -51,6 +51,14 @@ static void orch_append_tick_result_emissions_compat(
     }
 }
 
+uint32_t F0884_WORLD_LastAttackClock_Compat(const struct GameWorld_Compat* world)
+{
+    uint32_t last = world->lifecycle.lastCreatureAttackTime;
+    if (world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON && last == UINT32_MAX - 199u)
+        last = 0;
+    return last + world->dm1AttackClockBias;
+}
+
 int F0884_WORLD_AwardSkillExperience_Compat(
     struct GameWorld_Compat* world, int championIndex, int skillIndex,
     int experience, int mapDifficulty, struct LevelUpMarker_Compat* marker)
@@ -69,7 +77,7 @@ int F0884_WORLD_AwardSkillExperience_Compat(
     base = skillIndex < 4 ? skillIndex : (skillIndex - 4) >> 2;
     gained = F0849_LIFECYCLE_AddSkillExperienceWithPolicy_Compat(life, skillIndex,
         experience, mapDifficulty, world->gameTick + world->dm1AttackClockBias,
-        world->lifecycle.lastCreatureAttackTime + world->dm1AttackClockBias,
+        F0884_WORLD_LastAttackClock_Compat(world),
         &before, &after, world->skillAccumulatorPolicy);
     /* CHAMPION.C F0303:742 and F0304:882-895: resting mastery is one
      * on both sides, so practice does not trigger a level-up while asleep. */

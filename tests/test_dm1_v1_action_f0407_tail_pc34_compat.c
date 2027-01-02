@@ -808,7 +808,7 @@ static void test_fright_plan(void) {
 }
 
 static void test_projectile_spell_plan(void) {
-    DM1_ActionProjectileSpellInputPc34 in;
+    DM1_ActionProjectileSpellInputPc34 in = {0};
     DM1_ActionProjectileSpellDescriptorPc34 desc;
     DM1_ActionProjectileSpellPlanPc34 out;
 

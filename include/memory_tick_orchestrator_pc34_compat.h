@@ -541,7 +541,9 @@ struct GameWorld_Compat {
     int32_t                            dm1MeleeEdition;
     /* 0x80000000 on Atari ST: its compiler compares game times as signed
      * numbers (PROGRAM 0x24452, 0x244d0, 0x25fe8), so the last creature
-     * attack at -200 lies in the past there. 0 where they are unsigned. */
+     * attack at -200 lies in the past there. 0 where they are unsigned.
+     * Theron's Quest (0x527E) counts the ticks since the attack instead, up to
+     * 255, which the signed comparison gives as well. */
     uint32_t                           dm1AttackClockBias;
 
     /* Debug/diagnostic receipt stream. It is transient and deliberately
@@ -582,6 +584,10 @@ void DM1_RuntimeEventReceiptPublish_Compat(
  * ================================================================ */
 
 struct GameWorld_Compat* F0880_WORLD_AllocDefault_Compat(void);
+
+/* Time of the last creature attack on the clock of dm1AttackClockBias.
+ * Theron's Quest starts every dungeon as if attacked at tick 0. */
+uint32_t F0884_WORLD_LastAttackClock_Compat(const struct GameWorld_Compat* world);
 
 /* Complete numeric F0304 award/publication, using the live master stream.
  * Returns -1 invalid, 0 no level gain, 1 level gain. Presentation is separate. */

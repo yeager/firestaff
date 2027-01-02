@@ -56,6 +56,15 @@ int DM1_V1_MovementTiming_ComputePartyStepTicksPc34Compat(
             champion->maxLoad,
             champion->wounds,
             footwearIcons ? footwearIcons[i] : 0);
+        /* Theron's Quest (program 0xD6A0) divides the excess by the load
+         * itself, so no load costs more than seven ticks; F0310 divides by
+         * the maximum. */
+        if (party->theronStepRules && champion->load && champion->load >= champion->maxLoad) {
+            championTicks += (champion->load - champion->maxLoad) * 4 / champion->load;
+            if (champion->maxLoad) {
+                championTicks -= (champion->load - champion->maxLoad) * 4 / champion->maxLoad;
+            }
+        }
         if (championTicks > ticks) {
             ticks = championTicks;
         }

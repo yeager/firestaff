@@ -1,5 +1,34 @@
 ## 2026-12-30 — Native input and scene ownership
 
+## 2027-01-02 — what blows, throws, shots, staffs and steps do
+
+A hero was put before a monster in the original (development-only reference
+player) and in Firestaff, and the same attack made a few hundred times in each.
+46 kinds of weapon with up to three attacks each were compared for harm, hits,
+stamina, experience and waiting time. Nobody played this by hand. These were
+wrong in Firestaff and now follow the original:
+
+- Arrows and other shots hit about twice as hard as they should: the launcher
+  gives its own number, neither doubled nor raised by skill (0x62A3).
+- Thrown weapons hit about three points too hard (0x55E7), and a throw taught
+  something by itself, which it never does in the original (0x55C4).
+- Spells from staffs and the like need mana but take none. With too little, the
+  spell is half as strong (0x619C, 0x696B).
+- Experience counts the time since the last blow from the start of the dungeon,
+  so the first 150 ticks no longer halve it (0x527E), and SWING never earns the
+  doubling (0x5018).
+- An attack's stamina cost has no random point (0x60B3), and heroes turn back to
+  the party's facing 60 ticks after a blow (0xDC1C).
+- A heavy load: the wait after a step grows by the excess divided by the load,
+  not by the maximum (0xD6A0). F0309 spoils the product that F0366 has ready, so
+  a step costs fewer points than in DM1, and only one when the hero has less than
+  half the stamina (0xDCDB). Costs were measured at eleven loads.
+
+Healing and rune spells already agreed. Boots of Speed work only in the second
+dungeon, the only one that has them, and no dungeon has Elven Boots.
+`theron_dm1_rules` keeps the measured numbers; all seven dungeons still play
+through by script in both editions.
+
 ## 2027-01-01 — the original's own rules for blows, spells, light and rest
 
 Theron's Quest keeps Dungeon Master's rule tables, but its program is eight-bit

@@ -1,6 +1,7 @@
 #include "dm1_v1_movement_command_core_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_dungeon_stairs_pc34_compat.h"
+#include "memory_champion_stamina_adjusted_pc34_compat.h"
 #include "memory_mov05_f0284_cell_rotation_pc34_compat.h"
 
 #include <string.h>
@@ -189,7 +190,10 @@ int DM1_V1_MovementCommandCore_PreStepStaminaApplyPlanPc34Compat(
             continue;
         }
 
-        cost = dm1_v1_compute_step_stamina_cost(champion);
+        cost = party->theronStepRules
+            ? F0366_CHAMPION_GetTheronStepStaminaCost_Compat(
+                  champion, DM1_F0306_ORDER_THERON)
+            : dm1_v1_compute_step_stamina_cost(champion);
         memset(&staminaIn, 0, sizeof(staminaIn));
         staminaIn.currentStamina = (int)champion->stamina.current;
         staminaIn.maximumStamina = (int)champion->stamina.maximum;

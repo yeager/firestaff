@@ -1065,6 +1065,14 @@ int dm1_v1_action_projectile_spell_plan_f0407_pc34(
         out->manaCost = requiredMana;
         out->remainingMana = mana - requiredMana;
     }
+    if (in->theronRules) {
+        /* Theron's Quest (0x619C, 0x696B) halves the energy when the mana is
+         * short, and only compares the mana without taking any. */
+        if (mana < requiredMana)
+            actualEnergy = kinetic >> 1 < 2 ? 2 : kinetic >> 1;
+        out->manaCost = 0;
+        out->remainingMana = mana;
+    }
     maxMana = in->maximumMana;
     if (maxMana < 0) maxMana = 0;
     stepEnergy = 10 - (((maxMana >> 3) > 8) ? 8 : (maxMana >> 3));

@@ -389,6 +389,7 @@ typedef struct {
     int maximumMana;
     int invokeEnergyRoll;
     int invokeFamilyRoll;
+    int theronRules; /* the spell needs mana but takes none */
 } DM1_ActionProjectileSpellInputPc34;
 
 enum {

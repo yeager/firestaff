@@ -77,7 +77,7 @@ looks 0 169 320 31 0x7e7f1d2
 point 42 15
 wait 1
 press at 20 62
-looks 104 92 116 72 0x657039fb
+looks 104 92 116 72 0xbd58564
 let go
 # Asleep with the attacks open: four dark buttons, no list.
 point 243 100
@@ -93,5 +93,5 @@ wait 1
 hold scroll 4
 point 72 108
 wait 1
-looks 60 90 164 72 0x7c5cbd94
+looks 60 90 164 72 0x26961fde
 looks 233 72 87 57 0x6365bdc7

@@ -760,7 +760,9 @@ int F0849_LIFECYCLE_AddSkillExperienceWithPolicy_Compat(
     awardEligible = award != 0;
     if (mapDifficulty > 0)
         award = (uint16_t)((uint32_t)award * (uint32_t)mapDifficulty);
-    if (skillIndex >= LIFECYCLE_SKILL_SWING &&
+    /* Theron's Quest (0x5018) leaves the first hidden skill out. */
+    if (skillIndex >= LIFECYCLE_SKILL_SWING +
+            (policy == DM1_SKILL_ACCUMULATOR_THERON ? 1 : 0) &&
         lastCreatureAttackTime > (uint32_t)(gameTime - LIFECYCLE_RECENT_COMBAT_WINDOW))
         award = (uint16_t)((uint32_t)award * 2u);
 

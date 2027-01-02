@@ -720,6 +720,7 @@ static int m11_theron_campaign_bind_rules(M11_GameViewState* state)
     const M11_TheronCampaign* c = m11_theron_campaign(state);
     if (!c) return 0;
     DM1_BindMeleeEdition_Compat(&state->world, DM1_MELEE_EDITION_THERON);
+    state->world.dm1AttackClockBias = 0x80000000u;
     state->world.skillAccumulatorPolicy = DM1_SKILL_ACCUMULATOR_THERON;
     state->world.pc34F0306FirstOperandFirst = DM1_F0306_ORDER_THERON;
     if (!c->screenReady) return 1;

@@ -206,6 +206,10 @@ struct PartyState_Compat {
     unsigned char pc34OriginalPoisonEventCounts[CHAMPION_MAX_PARTY];
     uint32_t pc34PoisonEventCountRuntimeEventCount;
     uint32_t pc34PoisonEventCountTimelineFingerprint;
+
+    /* Steps wait and tire as in Theron's Quest. Set by the game view before
+     * each step, never saved. */
+    int theronStepRules;
 };
 
 /*
@@ -600,5 +604,13 @@ unsigned short F0309_CHAMPION_GetMaximumLoad_Compat(
 unsigned short F0309_CHAMPION_GetMaximumLoadForSource_Compat(
     const struct ChampionState_Compat* champion, int feetIconIndex,
     int firstOperandFirst);
+
+/* CLIKMENU.C F0366:247 takes load*3/maximum+1 from each living hero. In
+ * Theron's Quest (program 0xDCDB) F0309 works in the same two bytes as the
+ * product, so only the product's high byte is left, or nothing of it when the
+ * hero has less than half the stamina; the low byte is F0309's rounding rest.
+ * theronOrder is DM1_F0306_ORDER_THERON. */
+int F0366_CHAMPION_GetTheronStepStaminaCost_Compat(
+    const struct ChampionState_Compat* champion, int theronOrder);
 
 #endif
