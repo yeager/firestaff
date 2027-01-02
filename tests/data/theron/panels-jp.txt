@@ -37,3 +37,11 @@ wait 1
 looks 0 184 320 16 0x365553bd
 wall text 16
 looks 46 84 136 56 0x654dc7e1
+# The ranks and abilities under the eye, with nothing in hand.
+point 42 15
+wait 1
+point 200 72
+wait 1
+press at 20 75
+looks 104 107 116 72 0x3d7f651
+let go

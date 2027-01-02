@@ -96861,8 +96861,8 @@ static int m11_draw_v1_inventory_champion_stats_panel(
     int panelX = 0, panelY = 0, panelW = 0, panelH = 0;
     int skillY, skillFirst;
     /* Theron's Quest sets the lines six rows apart, with a gap after the
-     * fourth and the ranks one column in.  Its Japanese page is redrawn. */
-    const int theron = s_m11_theron_screen && !m11_theron_jp(state);
+     * fourth and the ranks one column in, in both editions. */
+    const int theron = s_m11_theron_screen != NULL;
     int i;
 
     if (!state || !framebuffer || !state->v1ChampionStatsPanelActive ||

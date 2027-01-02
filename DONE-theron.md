@@ -18431,3 +18431,8 @@ boxes at the top and the spell panel were compared point by point.
 - An attack button is switched off when the thing in the hand has no action.
 - Object notes under the eye (18 things) and a sleeping party of four were the
   same in both programs already.
+- In a new game Theron was a Novice in every trade where the original says
+  Apprentice: the ranks were counted before the campaign's own steps of 244
+  points applied. The harm, spells and blows used the right level already.
+- The Japanese edition was held against the original the same way: six scrolls,
+  three chests and the ranks and abilities.

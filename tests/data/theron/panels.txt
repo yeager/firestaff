@@ -46,7 +46,7 @@ looks 233 53 70 10 0x3a4b9a4d
 point 42 15
 wait 1
 press at 20 62
-looks 104 92 116 72 0x2c3f557c
+looks 104 92 116 72 0x657039fb
 let go
 # A scroll in the hand: rolled up, an arrow, plain letters, no attack.
 hold scroll 4

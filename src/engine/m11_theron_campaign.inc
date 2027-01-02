@@ -699,6 +699,12 @@ static int m11_theron_campaign_enter(M11_GameViewState* state, int dungeon)
                                           c->slot * THERON_DM1_SAVE_SLOT_SIZE);
     c->screenReady = theron_dm1_build_screen(&c->disc, dungeon, &c->screen);
     (void)m11_theron_campaign_bind_rules(state);
+    /* Theron joined before the campaign's own steps between levels applied. */
+    for (int skill = 0; skill < CHAMPION_SKILL_COUNT; ++skill)
+        state->world.party.champions[0].skillLevels[skill] =
+            (unsigned short)F0848_LIFECYCLE_ComputeSkillLevelWithPolicy_Compat(
+                &state->world.lifecycle.champions[0], skill, 1,
+                DM1_SKILL_ACCUMULATOR_THERON);
     c->ambience = 0;
     c->fadeMs = 0;
     c->plateMap = -1;
