@@ -2441,12 +2441,12 @@ msgid "WAKE UP"
 msgstr ""
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:116487
+#: src/engine/m11_game_view.c:116495
 msgid "RESTART THIS GAME"
 msgstr ""
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:116488
+#: src/engine/m11_game_view.c:116496
 msgid "QUIT GAME"
 msgstr ""
 
