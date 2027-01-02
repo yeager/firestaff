@@ -388,7 +388,9 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
         const float unit=111.0f*WALL_DEPTH/column->depth;
         const float high=VIEW_Y+HORIZON+(9.0f-HORIZON)*WALL_DEPTH/column->depth+top*unit;
         const float lines=height*unit;
-        if(u>1.0f && door->button)button_column(rgba,scale,x,
+        /* The stone of the shader goes black at this distance. */
+        const float seen=powf(1.0f-ramp(4.6f,9.0f,column->depth),1.0f/2.2f);
+        if(u>1.0f && door->button && seen>0.5f)button_column(rgba,scale,x,
             (column->along-jamb-width)/(1.0f-jamb-width),high,lines,page,
             (const float (*)[3])color,bright,linear,gain);
         if(u<0.0f || u>1.0f || door->closed<=0.0f)continue;
@@ -416,7 +418,7 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
             if(cover<=0.0f)continue;
             const float above=sample(page,tone,bright,px-0.8f,py-0.9f).cover;
             const float relief=1.0f+0.28f*(1.0f-ramp(0.2f,0.9f,above));
-            const float light=0.85f*light_at(x,y,scale);
+            const float light=0.85f*seen*light_at(x,y,scale);
             for(int c=0;c<3;c++){
                 const float lit=out[c]+(light*relief*s.color[c]/s.cover-out[c])*cover;
                 out[c]=(uint8_t)(lit>255.0f?255.0f:lit);

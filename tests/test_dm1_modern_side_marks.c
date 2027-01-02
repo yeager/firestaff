@@ -198,6 +198,18 @@ int main(void)
             (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f,NULL);
         const int edge=pixel(26*SCALE,90*SCALE)[0],middle=pixel(80*SCALE,90*SCALE)[0];
         CHECK(middle>100 && middle-edge<4 && edge-middle<4);
+        /* A distant leaf goes into the dark with the stone. */
+        const float depth=columns[80*SCALE].depth;
+        for(int i=0;i<2;i++){
+            columns[80*SCALE].depth=i?9.5f:6.8f;
+            clear();
+            for(int y=0;y<HEIGHT;y++)for(int x=20*SCALE;x<141*SCALE;x++)pixel(x,y)[3]=2;
+            dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&closed,
+                (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f,NULL);
+            const int dim=pixel(80*SCALE,80*SCALE)[0];
+            CHECK(i?dim==0:dim>middle/2 && dim<middle*9/10);
+        }
+        columns[80*SCALE].depth=depth;
         /* A yellow plate is gold and its red rivet bronze. */
         for(int y=0;y<88;y++)for(int x=0;x<48;x++)
             pages[0][y*224+x]=x>=22 && x<26 && y>=42 && y<46?17:19;

@@ -11,6 +11,13 @@ graphic with black glass and a jagged frame. It counted as the mirror straight
 ahead, because both are drawn at full size. It now gets the front graphic turned
 onto the wall, as on the other editions. No test covers this.
 
+## Distant doors beside the view in DM1 Modern
+
+At 32:9 the shader lets stone go black nine squares away, but door leaves in the
+side bands kept their color and hung as brown squares in the dark, as at level 7,
+17 24 north. They now fade with the stone. Nearer than 4.6 squares nothing changes.
+`dm1_modern_side_marks` checks it.
+
 ## Corners of distant walls in DM1 Modern
 
 The original paints the far end of a side wall four pixels wider than Modern's
