@@ -94,6 +94,24 @@ and shows again. Seen in the real window on PC 3.4 and Atari ST 1.2, at 16:10 an
 32:9. The timer's pause and the Amiga editions use the same path but were not
 looked at. Design: "Boxes over the dungeon" in `docs/dm1/modern_carved_stone.md`.
 
+## The Modern picture test with OpenGL runs to its end
+
+`m11_dm1_modern_progressive_gpu_real` stopped early, at a key whose skin only
+the OpenGL renderer has. It now compares both renderers on the meshes they
+share, and the creatures at the side match to within a few samples. No fault in
+the game was found. The rest was the test's own:
+
+- it expected creatures in the places they had before the walks were recorded
+  again, and the models that lay on the floor before the scanned ones;
+- shared outlines with the original pictures were measured again. Some
+  scanned things (G506, G518, G521, G539, G540, G571, G572, G574, G576 to G578),
+  the Rusters two and three squares away and the far Dragon share less of them
+  than the older models did, so those limits are lower now;
+- the four shiny metal things (G508, G514, G517, G561) have a few highlights
+  that the two renderers place a fraction of a sample apart. Their mean
+  difference may be 2 of 255 per channel (1 for all others), and nine of ten
+  channels must still lie within two levels.
+
 ## The Modern picture test without OpenGL runs to its end
 
 `m11_dm1_modern_progressive_real` stopped at walks recorded before creatures

@@ -41,9 +41,10 @@ random draws means looking for new seeds. Left in the fallback without OpenGL:
 - an Oitu two or three squares ahead in the side lane loses a strip of eight
   pixels at the edge (columns 51 to 59 and the mirrored ones).
 
-Its GPU run (`m11_dm1_modern_progressive_gpu_real`) stops earlier in software
-OpenGL: the G561 key differs from the CPU picture by 1.05 of 255 (limit 1),
-and after that the outline of a side creature differs too much.
+The run with OpenGL (`m11_dm1_modern_progressive_gpu_real`) passes too, in
+software OpenGL. It compares both renderers on the meshes they share, so it
+turns the sculpted bodies and skins off. `dm1_modern_creature_render_gl` and
+the item tests cover those. It has not run on a real graphics card.
 
 ## From New Game to the ending
 

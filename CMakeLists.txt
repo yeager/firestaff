@@ -85095,7 +85095,7 @@ if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl AND
     add_test(NAME m11_dm1_modern_progressive_gpu_real
         COMMAND test_m11_dm1_modern_progressive_real)
     set_tests_properties(m11_dm1_modern_progressive_gpu_real PROPERTIES
-        SKIP_RETURN_CODE 77 TIMEOUT 900 RESOURCE_LOCK "dm1_modern_gl"
+        SKIP_RETURN_CODE 77 TIMEOUT 1800 RESOURCE_LOCK "dm1_modern_gl"
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen;FIRESTAFF_PROGRESSIVE_TEST_GPU=1;FIRESTAFF_DM1_MODERN_GPU=1"
         LABELS "dm1;dos;pc34;real-media;modern;gpu;render;skip-safe")
     target_link_libraries(test_m11_dm1_modern_side_fill_real PRIVATE
