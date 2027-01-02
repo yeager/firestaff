@@ -158,6 +158,8 @@ int F0730E_TIMELINE_InitNativeWithPolicy_Compat(
     uint32_t nowTick,
     int sourceCapacity,
     enum DM1_EventOrderPolicy_V1 policy);
+/* Gives the event list the order of Theron's Quest, once. */
+int F0730F_TIMELINE_UseTheronOrder_Compat(struct TimelineQueue_Compat* queue);
 int F0731_TIMELINE_NativeSlotLookup_Compat(
     const struct TimelineQueue_Compat* queue,
     int physicalSlot,

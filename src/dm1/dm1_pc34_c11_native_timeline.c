@@ -158,6 +158,10 @@ int DM1_PC34_C11_Schedule(
         } else {
             target = current + ((uint32_t)ticks >> 1);
         }
+        /* Theron's Quest (0xD8C0-0xD8C8) reads the waiting event's time and
+         * then adds half of the new ticks instead. */
+        if (world->timeline.nativePool.orderingPolicy == DM1_EVENT_ORDER_THERON)
+            target = now + (uint32_t)ticks + ((uint32_t)ticks >> 1);
         if (target > C11_TIME_MASK) return 0;
     }
 

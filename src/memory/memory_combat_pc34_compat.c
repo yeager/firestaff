@@ -1109,9 +1109,19 @@ static int combat_f0311_dexterity_source(
     dexterity = word < UINT16_C(0x8000) ? (int)word : (int)word - 65536;
     if (clampMinimum && dexterity < 2) dexterity = 2; /* MEDIA609. */
     if (source->resting) dexterity >>= 1;
+    if (theronRules) { /* 0xD880-0xD89B: the lower limit first */
+        low = 1 + F0732_COMBAT_RngRandom_Compat(rng, 8);
+        if (low >= dexterity) {
+            *outDexterity = low;
+            return 1;
+        }
+        high = 100 - F0732_COMBAT_RngRandom_Compat(rng, 8);
+        *outDexterity = dexterity > high ? high : dexterity;
+        return 1;
+    }
     high = 100 - F0732_COMBAT_RngRandom_Compat(rng, 8);
     low = 1 + F0732_COMBAT_RngRandom_Compat(rng, 8);
-    if (!theronRules) dexterity >>= 1;
+    dexterity >>= 1;
     if (dexterity < low) dexterity = low;
     if (dexterity > high) dexterity = high;
     *outDexterity = dexterity;
@@ -1247,12 +1257,14 @@ static int combat_resolve_creature_melee(
          (!dexteritySource || i34Source == 1 || i34Source == 2));
     if (!shouldAttemptDamage) {
         int dexterity = defender->dexterity;
+        /* Theron's Quest throws the attacker's die before F0311's (0xCD64). */
+        if (theron) rand1 = F0732_COMBAT_RngRandom_Compat(rng, 32);
         if (dexteritySource) {
             if (!combat_f0311_dexterity_source(dexteritySource, rng, &dexterity,
                     i34Source == 1 || i34Source == 2, theron)) return 0;
             out->rngCallCount += 3;
         }
-        rand1 = F0732_COMBAT_RngRandom_Compat(rng, 32);
+        if (!theron) rand1 = F0732_COMBAT_RngRandom_Compat(rng, 32);
         out->rngCallCount++;
         out->rawAttackRoll = rand1;
         if (theron) {

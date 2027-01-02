@@ -2670,6 +2670,10 @@ void F0883_WORLD_Free_Compat(struct GameWorld_Compat* world) {
     world->iigsCreatureProfileBound = 0;
     memset(world->iigsCreatureInfo, 0, sizeof(world->iigsCreatureInfo));
     memset(world->iigsCreatureProfiles, 0, sizeof(world->iigsCreatureProfiles));
+    world->theronSquareMemory = NULL;
+    world->theronActiveCells = NULL;
+    world->theronLeftoverTicks = 0;
+    world->theronReactionMade = 0;
     memset(world->editionCreatureRanges, 0, sizeof(world->editionCreatureRanges));
     memset(world->editionCreatureProperties, 0, sizeof(world->editionCreatureProperties));
     world->dm1MeleeEdition = DM1_MELEE_EDITION_UNKNOWN;
@@ -3778,9 +3782,11 @@ int F0888_ORCH_GetCreatureSnapshot_Compat(
     in.profileProperties = profile->properties;
     in.doubledMapDifficulty = doubledMapDifficulty;
     if (world->dm1MeleeEdition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
-        world->dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS) {
+        world->dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS ||
+        world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON) {
         /* PROJEXPL.C F0230 before MEDIA720: neither darkness nor
-         * Invisibility changes how often a creature hits. */
+         * Invisibility changes how often a creature hits.  Theron's Quest
+         * adds only the map's difficulty too (0xCD46-0xCD72). */
         in.creatureDifficulty = 0;
     } else if (world->magic.event71CountInvisibility > 0 &&
         !(profile->attributes & DM1_ATTR_SEE_INVISIBLE)) {
@@ -4236,6 +4242,45 @@ int F0322_ORCH_BuildDefenderSnapshot_Compat(
     return 1;
 }
 
+/* The original keeps the heroes as byte tables of four, from $2974 on. When
+ * a worn piece protects the body part, X no longer holds the hero as the
+ * program looks up the wounds (0x54DF-0x54F0): after a sharp blow it holds the
+ * piece's defense, and a byte that many places further on is tested; otherwise
+ * it is 0 (0x5410), which is the first hero's wounds. */
+static int orch_theron_champion_table_byte_compat(
+    const struct GameWorld_Compat* world, int offset)
+{
+    const int c = offset & 3, row = offset >> 2;
+    const struct ChampionState_Compat* hero = &world->party.champions[c];
+    const struct ChampionLifecycleState_Compat* life = &world->lifecycle.champions[c];
+    int value = 0, statistic = -1, kind = 0;
+
+    if (offset < 0 || c >= world->party.championCount) return 0;
+    switch (row) {
+    case 0: return hero->wounds & 0xFF;
+    case 1: case 2: value = hero->hp.current; break;
+    case 3: case 4: value = hero->hp.maximum; break;
+    case 5: case 6: value = hero->stamina.current; break;
+    case 7: case 8: value = hero->stamina.maximum; break;
+    case 9: case 10: value = hero->mana.current; break;
+    case 11: case 12: value = hero->mana.maximum; break;
+    case 13: case 14: value = hero->actionDefense; break;
+    case 15: case 16: value = hero->food; break;
+    case 17: case 18: value = hero->water; break;
+    case 19: case 20: value = hero->load; break;
+    case 21: return life->shieldDefense & 0xFF;
+    case 22: return world->pendingChampionCombat[c].damageApplied & 0xFF;
+    case 23: return (world->pendingChampionCombat[c].damageApplied >> 8) & 0xFF;
+    case 24: return world->pendingChampionCombat[c].woundMaskAdded & 0xFF;
+    default:
+        if (row >= 25 && row < 32) { statistic = row - 25; kind = LIFECYCLE_STAT_MINIMUM; }
+        else if (row >= 32 && row < 39) { statistic = row - 32; kind = LIFECYCLE_STAT_CURRENT; }
+        else if (row >= 39 && row < 46) { statistic = row - 39; kind = LIFECYCLE_STAT_MAXIMUM; }
+        return statistic < 0 ? 0 : life->statistics[statistic][kind] & 0xFF;
+    }
+    return (row & 1 ? value : value >> 8) & 0xFF;
+}
+
 /* MOVESENS/CHAMPION's native six wound slots are ready/action/head/torso/
  * legs/feet. Keep the older generic snapshot ordering above on its legacy
  * callers; F0321 below evaluates each actual slot in original RNG order. */
@@ -4250,7 +4295,8 @@ static int orch_f0313_wound_defense_source_compat(
     };
     static const int factors[6] = {5,5,4,6,3,1};
     const struct ChampionState_Compat* champion = &world->party.champions[championIndex];
-    int baseline = 0, calls = 0;
+    const int savedWounds = defender->wounds;
+    int baseline = 0, calls = 0, wounds = savedWounds, resolved;
     if (slot < 0 || slot > 5) return 0;
     for (int hand = 0; hand < 2; ++hand) {
         int defense = 0, shield = 0, weight = 0;
@@ -4277,14 +4323,20 @@ static int orch_f0313_wound_defense_source_compat(
             if (!orch_defender_armour_defense_for_thing_compat(world, thing,
                     sharp, &defense, NULL, NULL)) return 0;
             baseline += defense;
+            if (defender->theronRules)
+                wounds = orch_theron_champion_table_byte_compat(world,
+                    sharp ? defense : 0);
         }
     }
     defender->woundDefense[slot] = baseline;
     /* F0733b owns this slot's VIT random, sharp half, body shields,
      * existing-wound RANDOM4, rest half and final bounded half. It follows
      * BOTH F0312 shield draws, rather than a precomputed random snapshot. */
-    if (!F0733b_COMBAT_GetChampionWoundDefenseRng_Compat(defender, slot,
-            sharp, rng, outDefense, &calls)) return 0;
+    defender->wounds = wounds;
+    resolved = F0733b_COMBAT_GetChampionWoundDefenseRng_Compat(defender, slot,
+        sharp, rng, outDefense, &calls);
+    defender->wounds = savedWounds;
+    if (!resolved) return 0;
     *rngCalls += calls;
     return 1;
 }
@@ -5698,8 +5750,9 @@ static int orch_f0198_square_blocks_smell_compat(
 
 /* Theron's Quest 0xF5D5 (sight) and 0xF610 (smell). The column may lie
  * outside the map: the table of columns goes on with the later maps, and
- * after them come the squares of the first map, read as addresses. Those
- * addresses mostly name memory that Firestaff does not have; they get the
+ * after them come the squares of the first map, read as addresses. From
+ * 0x4000 on they name the block that was loaded from the disc; below it they
+ * name the console's own memory, which Firestaff does not have, and get the
  * answer that the original gives most often for their kind. An open false
  * wall stops both, a closed one does not: the original tests it that way. */
 static int orch_theron_square_blocks_compat(
@@ -5730,7 +5783,15 @@ static int orch_theron_square_blocks_compat(
                 at[i] = dungeon->tiles[m].squareData[k];
         }
         offset = (at[1] << 8) + at[0] + row;
-        return offset < 0x1000 || (offset >= 0x2000 && offset < 0x4000);
+        offset &= 0xffff;
+        if (!world->theronSquareMemory || offset < 0x4000)
+            return offset < 0x1000 || (offset >= 0x2000 && offset < 0x4000);
+        square = world->theronSquareMemory[offset - 0x4000];
+        type = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+        return type == DUNGEON_ELEMENT_WALL ||
+            (type == DUNGEON_ELEMENT_FAKEWALL && (square & 4)) ||
+            (type == DUNGEON_ELEMENT_DOOR && !smell &&
+             ((square & 7) == 3 || (square & 7) == 4));
     }
     while (map < mapCount && offset >= dungeon->tiles[map].squareCount)
         offset -= dungeon->tiles[map++].squareCount;
@@ -6495,7 +6556,9 @@ static int orch_continue_door_square_event_pc34(
     } else if (source.type == DM1_EVENT_FAKEWALL) {
         if (continuation->kind != original->kind || continuation->aux0 != original->aux0 ||
             continuation->aux1 != original->aux1 ||
-            continuation->fireAtTick != original->fireAtTick + 1u) return 0;
+            (continuation->fireAtTick != original->fireAtTick + 1u &&
+             (world->dm1MeleeEdition != DM1_MELEE_EDITION_THERON ||
+              continuation->fireAtTick != original->fireAtTick + 2u))) return 0;
     } else return 0;
     source.map_time = DM1_MAP_TIME_MAKE(continuation->mapIndex, continuation->fireAtTick);
     if (!DM1_PC34_DoorSquare_BindingMatches(&source, continuation)) return 0;
@@ -6567,8 +6630,13 @@ static int orch_dispatch_square_state_event_compat(
             DOOR_EFFECT_CLEAR : DOOR_EFFECT_SET;
         if (effect == DOOR_EFFECT_CLEAR && world->party.mapIndex == ev->mapIndex &&
             world->party.mapX == ev->mapX && world->party.mapY == ev->mapY) {
+            /* Theron adds one tick on entry (0x985F) and one more when the
+             * hero stands there (0x9888-0x988D), so it tries every other
+             * tick. A group in the way still costs one tick (0x98B5). */
+            const uint32_t wait =
+                world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON ? 2u : 1u;
             struct TimelineEvent_Compat retry = *ev;
-            retry.fireAtTick = originalSource ? ev->fireAtTick + 1u : world->gameTick + 1u;
+            retry.fireAtTick = (originalSource ? ev->fireAtTick : world->gameTick) + wait;
             return orch_continue_door_square_event_pc34(world, originalSource, ev, &retry);
         }
         if (effect == DOOR_EFFECT_CLEAR &&
@@ -12062,7 +12130,19 @@ static int orch_allocate_active_group_source_slot_compat(
     return -1;
 }
 
+typedef int (*OrchF0228Directions_Compat)(int, int, int, int,
+    struct RngState_Compat*, int*, int*);
+
+static OrchF0228Directions_Compat orch_f0228_directions_compat(
+    const struct GameWorld_Compat* world)
+{
+    return world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON
+        ? DM1_TheronGroupGetDirections_Compat
+        : F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat;
+}
+
 static int orch_f0205_set_direction_with_source_owner_compat(
+    const struct GameWorld_Compat* world,
     struct DM1ActiveGroup_Compat* activeGroup, int direction,
     int creatureIndex, int creatureSize, int creatureCount,
     struct RngState_Compat* rng, int sourceSlot, uint32_t gameTick,
@@ -12076,7 +12156,9 @@ static int orch_f0205_set_direction_with_source_owner_compat(
         *ownerSlot == sourceSlot) {
         return 1; /* Exact F0205 early return: no direction or RNG mutation. */
     }
-    if (!F0817b_DM1_GROUP_SetCreatureDirectionWithRng_Compat(
+    if (!(world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON
+              ? DM1_TheronGroupSetCreatureDirection_Compat
+              : F0817b_DM1_GROUP_SetCreatureDirectionWithRng_Compat)(
             activeGroup, direction, creatureIndex, creatureSize,
             creatureCount, rng)) return 0;
     if (paired) {
@@ -12113,7 +12195,7 @@ static int orch_apply_f0205_active_creature_direction_compat(
     } else {
         sourceSlot = orch_active_group_source_slot_compat(world, sourceSlot);
     }
-    if (!orch_f0205_set_direction_with_source_owner_compat(
+    if (!orch_f0205_set_direction_with_source_owner_compat(world,
             activeGroup, direction, creatureIndex, creatureSize,
             (int)group->count, &world->masterRng, sourceSlot, world->gameTick,
             &world->pc34F0205LastHalfPairOwnerValid,
@@ -15640,6 +15722,7 @@ static int orch_schedule_group_reaction_checked_compat(
     /* ReDMCSB GROUP.C:F0209 creates a concrete C29-C31 reaction from the
      * source event kind.  Projectile impacts pass CM2; F0241 door hazards
      * pass CM3 after F0191 leaves a survivor. */
+    world->theronReactionMade = 1;
     if (!F0810_DM1_GROUP_DispatchBehavior_Compat(
             &ctx, &activeGroup, &world->masterRng, &behavior)) {
         return 0;
@@ -15670,6 +15753,8 @@ static int orch_schedule_group_reaction_checked_compat(
         reaction.aux3 = world->dm1NativeEdition == DM1_NATIVE_EDITION_ATARI_ST &&
             reactionKind == DM1_CM1_REACTION_PARTY_IS_ADJACENT &&
             !(action->flags & ORCH_REACTION_FROM_STEP_COMPAT) ? 55 : 0;
+        if (world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON)
+            reaction.aux3 = world->theronLeftoverTicks;
         reaction.aux4 = 0x100 | TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
                         (255 - sourceInfo.movementTicks);
         return orch_schedule_group_wander_with_c14_indices_compat(world, &reaction);
@@ -15679,7 +15764,8 @@ static int orch_schedule_group_reaction_checked_compat(
          * C.Ticks is uninitialized in the original. Preserve Firestaff's
          * existing defined zero, explicitly native rather than the absolute
          * fireAtTick fallback used by legacy synthetic event records. */
-        reaction.aux3 = 0;
+        reaction.aux3 = world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON ?
+            world->theronLeftoverTicks : 0;
         reaction.aux4 = 0x100;
         if (F0890d_ORCH_GetCreatureInfoForWorld_Compat(
                 world, group->creatureType, &sourceInfo) &&
@@ -15866,7 +15952,9 @@ static int orch_apply_initial_explosion_burst_compat(
         resistance = (info.resistances >> 4) & 15;
         digest.destCreatureIsNonMaterial = (info.attributes & 0x0040) != 0;
     }
-    if (!F0213_EXPLOSION_ComputeInitialBurst_Compat(explosion, &digest,
+    if (!(world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON ?
+          DM1_TheronExplosionComputeInitialBurst_Compat :
+          F0213_EXPLOSION_ComputeInitialBurst_Compat)(explosion, &digest,
             resistance, &world->masterRng, &burst)) return 0;
     if (burst.emittedCombatActionPartyCount)
         (void)F0324_ORCH_DamageParty_Compat(world, &burst.outActionParty, NULL);
@@ -18359,7 +18447,9 @@ static int orch_drop_moved_group_possessions_f0188_compat(
                 : (unsigned)orch_active_group_source_slot_compat(world, active);
         } else if (mapIndex == world->partyMapIndex) {
             /* Past the ACTIVE_GROUP table the original reads other data;
-             * the group's own cells stand in for it. */
+             * the group's own cells stand in for it, but in Theron's Quest
+             * the other data is known (0x582B-0x5839). */
+            if (world->theronActiveCells) cells = world->theronActiveCells[group->cells];
             for (i = 0; i < world->creatureAICount; ++i) {
                 if (orch_active_group_source_slot_compat(world, i) !=
                     (int)group->cells) continue;
@@ -21704,14 +21794,15 @@ static int orch_ai_state_to_dm1_behavior_compat(int stateKind)
     }
 }
 
-static int orch_apply_f0206_active_group_directions_compat(
+static int orch_apply_f0206_group_directions_counted_compat(
     struct GameWorld_Compat* world,
     struct CreatureAIState_Compat* ai,
     struct DungeonGroup_Compat* group,
     struct DM1ActiveGroup_Compat* activeGroup,
     int activeIndex,
     int direction,
-    int creatureSize)
+    int creatureSize,
+    int creatureCount)
 {
     int creatureIndex;
     int twoHalfSquareCreatures;
@@ -21723,18 +21814,17 @@ static int orch_apply_f0206_active_group_directions_compat(
     sourceSlot = orch_active_group_source_slot_compat(world, activeIndex);
     /* GROUP.C F0206:1626-1636.  It calls F0205 for every admitted turn,
      * thereby sharing F0205's cross-dispatch owner memo. */
-    twoHalfSquareCreatures = group->count != 0 &&
+    twoHalfSquareCreatures = creatureCount != 0 &&
         creatureSize == DM1_SIZE_HALF_SQUARE;
-    creatureIndex = twoHalfSquareCreatures ? (int)group->count - 1 :
-        (int)group->count;
+    creatureIndex = twoHalfSquareCreatures ? creatureCount - 1 : creatureCount;
     do {
         if (creatureIndex != 0 &&
             F0732_COMBAT_RngRandom_Compat(&world->masterRng, 2) == 0) {
             continue;
         }
-        if (!orch_f0205_set_direction_with_source_owner_compat(
+        if (!orch_f0205_set_direction_with_source_owner_compat(world,
                 activeGroup, direction, creatureIndex, creatureSize,
-                (int)group->count, &world->masterRng, sourceSlot,
+                creatureCount, &world->masterRng, sourceSlot,
                 world->gameTick, &world->pc34F0205LastHalfPairOwnerValid,
                 &world->pc34F0205LastHalfPairOwnerSlot,
                 &world->pc34F0205LastHalfPairOwnerTick)) return 0;
@@ -21752,6 +21842,20 @@ static int orch_apply_f0206_active_group_directions_compat(
      * impact, before the next C38 reads the active-group receipt. */
     orch_write_group_raw_for_map_pc34_compat(world, activeGroup->groupThingIndex);
     return 1;
+}
+
+static int orch_apply_f0206_active_group_directions_compat(
+    struct GameWorld_Compat* world,
+    struct CreatureAIState_Compat* ai,
+    struct DungeonGroup_Compat* group,
+    struct DM1ActiveGroup_Compat* activeGroup,
+    int activeIndex,
+    int direction,
+    int creatureSize)
+{
+    return orch_apply_f0206_group_directions_counted_compat(world, ai, group,
+        activeGroup, activeIndex, direction, creatureSize,
+        group ? (int)group->count : 0);
 }
 
 static int orch_apply_f0205_creature_turn_retry_compat(
@@ -21778,7 +21882,7 @@ static int orch_apply_f0205_creature_turn_retry_compat(
     ownerSlot = world->pc34F0205LastHalfPairOwnerSlot;
     ownerTick = world->pc34F0205LastHalfPairOwnerTick;
     sourceSlot = orch_active_group_source_slot_compat(world, activeIndex);
-    if (!orch_f0205_set_direction_with_source_owner_compat(
+    if (!orch_f0205_set_direction_with_source_owner_compat(world,
             &staged, direction, creatureIndex, creatureSize, (int)group->count,
             &stagedRng, sourceSlot, world->gameTick, &ownerValid, &ownerSlot,
             &ownerTick)) return 0;
@@ -22046,6 +22150,25 @@ int F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat(
     return 1;
 }
 
+/* Theron's Quest, F0209 from 0xE04B: the priority of the group's next event is
+ * written at the start (0xE050) and only the type at the end (0xE799). Both lie
+ * in the one event buffer at $2938 that every added event uses, so an event
+ * made in between, such as a pressed plate's, leaves its priority. */
+static void orch_f0209_begin_event_compat(struct GameWorld_Compat* world)
+{
+    world->timeline.nativePool.latestAddedPriority = -1;
+}
+
+static int orch_f0209_event_priority_compat(
+    const struct GameWorld_Compat* world, int ownPriority)
+{
+    const struct DM1_EventQueue_V1* queue = &world->timeline.nativePool;
+    if (queue->orderingPolicy != DM1_EVENT_ORDER_THERON ||
+        !F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        queue->latestAddedPriority < 0) return ownPriority;
+    return queue->latestAddedPriority;
+}
+
 /* ReDMCSB GROUP.C F0208 prepares EVENT.Map_Time/C.Ticks and TIMELINE.C
  * F0238 inserts that exact event. A C38-C41 dispatch passes its already
  * applied F0179 timestamp for the delayed C33-C36 handoff; C32-C36 pass
@@ -22114,7 +22237,8 @@ static int orch_f0209_insert_next_event_f0238_compat(
     next.aux4 = 0x100; /* EVENT.C.Ticks is source-owned, never inferred. */
     if (sourcePriorityValid) {
         next.aux4 |= TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
-                     (255 - creatureInfo.movementTicks);
+                     orch_f0209_event_priority_compat(
+                         world, 255 - creatureInfo.movementTicks);
     }
     if (!orch_schedule_group_wander_with_c14_indices_compat(world, &next)) {
         world->timeline = timelineBefore;
@@ -22147,6 +22271,7 @@ static int orch_f0209_reaction_ticks_undefined_compat(
     if ((world->dm1NativeEdition == DM1_NATIVE_EDITION_ATARI_ST ||
          world->dm1NativeEdition == DM1_NATIVE_EDITION_AMIGA36) &&
         ev->aux2 == DM1_EVENT_REACTION_PARTY_IS_ADJACENT) return 0;
+    if (world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON) return 0;
     return ev->aux2 >= DM1_EVENT_REACTION_DANGER_ON_SQUARE &&
         ev->aux2 <= DM1_EVENT_REACTION_PARTY_IS_ADJACENT && ctx->eventTicks == 0;
 }
@@ -22184,7 +22309,7 @@ static int orch_f0209_begin_attack_compat(
             /* GROUP.C F0205:1606-1620 suppresses repeated pair turns at
              * the same game time. All calls in this fanout share a tick.
              * F0209 still draws the turn delay after a suppressed call. */
-            if (!orch_f0205_set_direction_with_source_owner_compat(
+            if (!orch_f0205_set_direction_with_source_owner_compat(world,
                     &staged, ctx->currentGroupPrimaryDirToParty, i,
                     ctx->creatureSize, group->count, &rng, sourceSlot,
                     world->gameTick, &ownerValid, &ownerSlot, &ownerTick)) return 0;
@@ -23225,7 +23350,8 @@ static int orch_f0209_offparty_apply_pc34_compat(
                 int allowed;
                 if (!orch_find_teleporter_on_square_compat(world,
                         ev->mapIndex, x, y, &tp)) return 0;
-                if (tp.scope & 1) {
+                if (world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON ?
+                        tp.scope == 1 : (tp.scope & 1)) {
                     if (!orch_g0380_allows_map_compat(world,
                             tp.targetMapIndex, &allowed)) return 0;
                     teleporterBlocks = !allowed;
@@ -23269,7 +23395,7 @@ static int orch_f0209_offparty_apply_pc34_compat(
      * explicit zero convention; do not claim stack-byte parity. */
     next.aux3 = 0;
     next.aux4 = 0x100 | TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
-                (255 - info.movementTicks);
+                orch_f0209_event_priority_compat(world, 255 - info.movementTicks);
     return orch_schedule_group_wander_with_c14_indices_compat(world, &next);
 }
 
@@ -23383,7 +23509,10 @@ static void orch_refine_group_movement_facts_f0202_compat(
         struct DungeonTeleporter_Compat teleporter;
         int allowed;
         if (orch_find_teleporter_on_square_compat(world, mapIndex, mapX, mapY, &teleporter) &&
-            (teleporter.scope & 1) &&
+            /* Theron's Quest asks for creatures only, not creatures too
+             * (0xF97A-0xF97F). */
+            (world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON ?
+                teleporter.scope == 1 : (teleporter.scope & 1)) &&
             orch_g0380_allows_map_compat(world, teleporter.targetMapIndex, &allowed))
             facts->teleporterBlocksCreature = !allowed;
     }
@@ -23404,7 +23533,16 @@ struct OrchF0209Run_Compat {
     int tested[4];         /* G0384 */
     int blockedByParty;    /* G0390 */
     struct OrchF0202FluxObserver_Compat flux;
+    int countAtStart;      /* creatures as the event began */
 };
+
+/* Theron's Quest reads the number of creatures once as the event begins
+ * (0xE12A), so creatures that the event itself kills are still counted. */
+static int orch_f0209_creature_count_compat(const struct OrchF0209Run_Compat* run)
+{
+    return run->world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON ?
+        run->countAtStart : run->group->count;
+}
 
 static void orch_f0209_publish_compat(struct OrchF0209Run_Compat* run)
 {
@@ -23523,7 +23661,7 @@ static int orch_f0209_impacts_f0218_compat(struct OrchF0209Run_Compat* run)
 static int orch_f0209_cell_is_occupied_compat(
     const struct OrchF0209Run_Compat* run, int cell)
 {
-    for (int i = run->group->count; i >= 0; --i)
+    for (int i = orch_f0209_creature_count_compat(run); i >= 0; --i)
         if (((run->active->cells >> (i * 2)) & 3) == cell) return 1;
     return 0;
 }
@@ -23547,7 +23685,7 @@ static int orch_f0209_set_behavior_attack_compat(struct OrchF0209Run_Compat* run
     active->targetMapY = run->ctx->partyMapY;
     run->behavior = DM1_BEHAVIOR_ATTACK;
     orch_f0209_publish_compat(run);
-    for (int i = run->group->count; i >= 0; --i) {
+    for (int i = orch_f0209_creature_count_compat(run); i >= 0; --i) {
         struct DM1BehaviorReactionApplyPlan_Compat plan;
         uint32_t aspectTime;
         memset(&plan, 0, sizeof(plan));
@@ -23691,7 +23829,7 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
     /* Events 38 to 41. */
     creatureIndex = eventType - DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
     if (run->behavior == DM1_BEHAVIOR_FLEE) {
-        if (run->group->count && !F0182_DM1_GROUP_StopAttacking_Compat(
+        if (orch_f0209_creature_count_compat(run) && !F0182_DM1_GROUP_StopAttacking_Compat(
                 world, active, ev->mapIndex, ev->mapX, ev->mapY)) return 0;
         goto flee_from_target;
     }
@@ -23704,14 +23842,14 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
             nextTime += (uint32_t)(F0732_COMBAT_RngRandom_Compat(rng, 8) - 2);
         goto add_event;
     }
-    if (creatureIndex > (int)run->group->count) return 1;
+    if (creatureIndex > (int)orch_f0209_creature_count_compat(run)) return 1;
     primary = ctx->currentGroupPrimaryDirToParty;
     visible = orch_f0209_visible_distance_compat(run, creatureIndex);
     if (visible) {
         active->targetMapX = ctx->partyMapX;
         active->targetMapY = ctx->partyMapY;
     }
-    if (!run->group->count && size != DM1_SIZE_FULL_SQUARE) {
+    if (!orch_f0209_creature_count_compat(run) && size != DM1_SIZE_FULL_SQUARE) {
         int criteria = F0732_COMBAT_RngRandom_Compat(rng, 65536);
         if (!(criteria & 0x00c0)) {
             if (active->cells != DM1_SINGLE_CENTERED_CREATURE_CELL) {
@@ -23737,15 +23875,18 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
             attackRange <= F0732_COMBAT_RngRandom_Compat(rng, 16) + 1) {
             struct DM1BehaviorResult_Compat attack;
             int attacking = 0, cell;
+            /* 0xE689: the number is drawn before the attributes are looked at. */
+            int staysBack = theron && attackRange == 1 &&
+                F0732_COMBAT_RngRandom_Compat(rng, 4);
             if (attackRange == 1 &&
                 !((info->attributes & DM1_ATTR_PREFER_BACK_ROW) &&
-                  F0732_COMBAT_RngRandom_Compat(rng, 4) &&
+                  (theron ? staysBack : F0732_COMBAT_RngRandom_Compat(rng, 4)) &&
                   (info->attributes & DM1_ATTR_ATTACK_ANY_CHAMPION)) &&
                 size == DM1_SIZE_QUARTER_SQUARE &&
                 active->cells != DM1_SINGLE_CENTERED_CREATURE_CELL &&
                 (cell = (active->cells >> (creatureIndex * 2)) & 3) != primary &&
                 cell != ((primary + 1) & 3)) {
-                if (!run->group->count &&
+                if (!orch_f0209_creature_count_compat(run) &&
                     (theron || F0732_COMBAT_RngRandom_Compat(rng, 2))) {
                     active->cells = DM1_SINGLE_CENTERED_CREATURE_CELL;
                 } else {
@@ -23774,6 +23915,8 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
             orch_f0209_publish_compat(run);
             if (!orch_apply_f0207_creature_attack_compat(world, ev, run->group, ctx,
                     active, &attack, run->result, run->runtimeContext, &attacking)) return 0;
+            /* A projectile thrown by this attack does not leave its priority. */
+            orch_f0209_begin_event_compat(world);
             if (!attack.deferF0193Continuation)
                 attacking = attack.actionKind == DM1_ACTION_ATTACK;
             run->behavior = attack.newBehavior;
@@ -23789,7 +23932,7 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
             goto add_event;
         }
         run->behavior = DM1_BEHAVIOR_APPROACH;
-        if (run->group->count && !F0182_DM1_GROUP_StopAttacking_Compat(
+        if (orch_f0209_creature_count_compat(run) && !F0182_DM1_GROUP_StopAttacking_Compat(
                 world, active, ev->mapIndex, ev->mapX, ev->mapY)) return 0;
         nextType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
         goto run_toward_party;
@@ -23807,7 +23950,7 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
         goto add_event;
     }
     run->behavior = DM1_BEHAVIOR_APPROACH;
-    if (run->group->count && !F0182_DM1_GROUP_StopAttacking_Compat(
+    if (orch_f0209_creature_count_compat(run) && !F0182_DM1_GROUP_StopAttacking_Compat(
             world, active, ev->mapIndex, ev->mapX, ev->mapY)) return 0;
     nextType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
     goto walk_toward_target;
@@ -23827,7 +23970,7 @@ walk_toward_target:
     }
 
 move_toward_target:
-    if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+    if (!orch_f0228_directions_compat(world)(
             ev->mapX, ev->mapY, targetX, targetY, rng, &primary, &secondary)) return 0;
     goto single_square_move;
 
@@ -23855,7 +23998,7 @@ flee_from_target:
             goto move_toward_target;
         }
     }
-    if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+    if (!orch_f0228_directions_compat(world)(
             ev->mapX, ev->mapY, active->targetMapX, active->targetMapY,
             rng, &primary, &secondary)) return 0;
     primary = (primary + 2) & 3;
@@ -23867,7 +24010,9 @@ flee_from_target:
 single_square_move:
     if (orch_f0209_movement_possible_compat(run, direction = primary, allowImaginary) ||
         orch_f0209_movement_possible_compat(run, direction = secondary,
-            allowImaginary && F0732_COMBAT_RngRandom_Compat(rng, 2)) ||
+            /* 0xE4CC draws first and then looks at the permission. */
+            theron ? F0732_COMBAT_RngRandom_Compat(rng, 2) & (allowImaginary != 0)
+                   : allowImaginary && F0732_COMBAT_RngRandom_Compat(rng, 2)) ||
         orch_f0209_movement_possible_compat(run, direction = (secondary + 2) & 3, 0) ||
         (!F0732_COMBAT_RngRandom_Compat(rng, 4) &&
          orch_f0209_movement_possible_compat(run, direction = (primary + 2) & 3, 0)))
@@ -23957,8 +24102,9 @@ after_move:
 set_direction_group:
     if (!found && ticksSinceLastMove >= 0)
         direction = F0732_COMBAT_RngRandom_Compat(rng, 4);
-    if (!orch_apply_f0206_active_group_directions_compat(world, run->ai, run->group,
-            active, run->activeIndex, direction, size)) return 0;
+    if (!orch_apply_f0206_group_directions_counted_compat(world, run->ai, run->group,
+            active, run->activeIndex, direction, size,
+            orch_f0209_creature_count_compat(run))) return 0;
 
 after_direction:
     if (isReaction) {
@@ -23986,6 +24132,7 @@ update_aspect:
             orch_f0179_whole_group_index_compat(world, run->group), 0, &aspectTime)) return 0;
 
 add_event:
+    if (theron && world->theronReactionMade) ctx->eventTicks = 0;
     if (isReaction) nextTime += (uint32_t)ctx->eventTicks;
     else aspectTime += (uint32_t)ctx->eventTicks;
     if (run->flux.failed) return 0;
@@ -24050,6 +24197,7 @@ static int orch_handle_creature_reaction_event_compat(
 
     if (!world || !ev || !world->things || !world->things->groups) return 0;
     memset(&f0179Sounds, 0, sizeof(f0179Sounds));
+    orch_f0209_begin_event_compat(world);
     if (ev->mapIndex != world->partyMapIndex &&
         !orch_f0209_off_party_map_event_is_admitted_compat(ev->aux2)) {
         /* Source-order fence: do not consume RNG or inspect a C04 receipt
@@ -24143,7 +24291,7 @@ static int orch_handle_creature_reaction_event_compat(
         F0226_DM1_GROUP_GetDistanceBetweenSquares_Compat(
             ctx.currentGroupMapX, ctx.currentGroupMapY,
             ctx.partyMapX, ctx.partyMapY);
-    if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+    if (!orch_f0228_directions_compat(world)(
             ctx.currentGroupMapX, ctx.currentGroupMapY,
             ctx.partyMapX, ctx.partyMapY, &world->masterRng,
             &ctx.currentGroupPrimaryDirToParty,
@@ -24235,6 +24383,8 @@ static int orch_handle_creature_reaction_event_compat(
         run.ctx = &ctx;
         run.active = &activeGroup;
         run.group = group;
+        run.countAtStart = group->count;
+        world->theronReactionMade = 0;
         run.ai = ai;
         run.activeIndex = activeIndex;
         run.behavior = ctx.groupBehavior;
@@ -24707,6 +24857,8 @@ apply_behavior:
 
 schedule_next:
     if (applyPlan.shouldScheduleNextEvent) {
+        /* A projectile thrown by this attack does not leave its priority. */
+        if (!reactionMoveHandled) orch_f0209_begin_event_compat(world);
         if (!orch_f0209_insert_next_event_f0238_compat(
                 world, &applyPlan, &activeGroup, ai, group, f0179UpdateTime)) {
             return 0;
@@ -26394,6 +26546,8 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             memcpy(&beforePop, &world->timeline, sizeof(beforePop));
             rngBefore = world->masterRng;
             if (!F0736_TIMELINE_NativePop_Compat(&world->timeline, &physical, &source, &ev)) break;
+            world->theronLeftoverTicks = source.c_cell;
+            world->timeline.nativePool.latestAddedType = 0;
             memcpy(&afterPop, &world->timeline, sizeof(afterPop));
             if (ev.kind == TIMELINE_EVENT_PROJECTILE_MOVE) {
                 struct DM1ProjectileEventReceiptPc34_Compat* receipt =
@@ -27281,10 +27435,18 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             world->pc34NativeTimelineFault = 1;
             return -1;
         }
+        /* A projectile that flies on has written its new square there. */
+        if (native && ev.kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
+            (world->timeline.nativePool.latestAddedType == 48 ||
+             world->timeline.nativePool.latestAddedType == 49))
+            world->theronLeftoverTicks = world->timeline.nativePool.latestAddedCell;
         /* TIMELINE F0261 returns to GAMELOOP when party transport needs
          * F0003. Do not process another old-map event before that owner. */
+        /* Theron's Quest first finishes the tick's events (0x47D9-0x483B has
+         * no such test), so the new map's monsters queue up behind them. */
         if (world->newPartyMapIndex >= 0 &&
-            world->newPartyMapIndex != world->partyMapIndex) break;
+            world->newPartyMapIndex != world->partyMapIndex &&
+            world->dm1MeleeEdition != DM1_MELEE_EDITION_THERON) break;
         if (dispatched >
             F0720c_TIMELINE_GetCapacity_Compat(&world->timeline) * 2)
             break; /* safety */

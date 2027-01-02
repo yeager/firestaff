@@ -183,14 +183,15 @@ int F0227_DM1_GROUP_IsDestinationVisibleFromSource_Compat(
     return temporary <= sourceMapX;
 }
 
-int F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+static int get_directions_to_destination(
     int sourceMapX,
     int sourceMapY,
     int destinationMapX,
     int destinationMapY,
     struct RngState_Compat* rng,
     int* outPrimaryDirection,
-    int* outSecondaryDirection)
+    int* outSecondaryDirection,
+    int theronRules)
 {
     int direction;
     int secondary;
@@ -221,7 +222,9 @@ int F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
                 destinationMapX, destinationMapY)) {
             if (direction != 0 ||
                 !F0227_DM1_GROUP_IsDestinationVisibleFromSource_Compat(
-                    (direction + 3) & 3, sourceMapX, sourceMapY,
+                    (direction + 3) & 3,
+                    theronRules ? sourceMapY : sourceMapX,
+                    theronRules ? sourceMapX : sourceMapY,
                     destinationMapX, destinationMapY)) {
                 *outSecondaryDirection =
                     ((F0732_COMBAT_RngRandom_Compat(rng, 65536) & 0x02) +
@@ -243,6 +246,38 @@ int F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
         return 1;
     }
     return 0;
+}
+
+int F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+    int sourceMapX,
+    int sourceMapY,
+    int destinationMapX,
+    int destinationMapY,
+    struct RngState_Compat* rng,
+    int* outPrimaryDirection,
+    int* outSecondaryDirection)
+{
+    return get_directions_to_destination(sourceMapX, sourceMapY,
+        destinationMapX, destinationMapY, rng, outPrimaryDirection,
+        outSecondaryDirection, 0);
+}
+
+/* F0228 in Theron's Quest (0x8C6F-0x8CCD) takes the column and the row back from
+ * the stack in the wrong order (0x8C8B) before it asks whether a target that is
+ * to the north also lies to the west, so it asks from another square. A target
+ * to the north-west is then mostly answered with north alone. */
+int DM1_TheronGroupGetDirections_Compat(
+    int sourceMapX,
+    int sourceMapY,
+    int destinationMapX,
+    int destinationMapY,
+    struct RngState_Compat* rng,
+    int* outPrimaryDirection,
+    int* outSecondaryDirection)
+{
+    return get_directions_to_destination(sourceMapX, sourceMapY,
+        destinationMapX, destinationMapY, rng, outPrimaryDirection,
+        outSecondaryDirection, 1);
 }
 
 int F0229_DM1_GROUP_SetOrderedCellsToAttack_Compat(
@@ -1233,13 +1268,14 @@ int F0817_DM1_GROUP_SetGroupDirection_Compat(
     return 1;
 }
 
-int F0817b_DM1_GROUP_SetCreatureDirectionWithRng_Compat(
+static int set_creature_direction_with_rng(
     struct DM1ActiveGroup_Compat* activeGroup,
     int direction,
     int creatureIndex,
     int creatureSize,
     int creatureCount,
-    struct RngState_Compat* rng)
+    struct RngState_Compat* rng,
+    int theronRules)
 {
     if (!activeGroup || !rng || direction < 0 || direction > 3 ||
         creatureCount < 0 || creatureCount > 3 || creatureIndex < 0 ||
@@ -1248,9 +1284,10 @@ int F0817b_DM1_GROUP_SetCreatureDirectionWithRng_Compat(
     }
 
     {
-        int currentDir = (activeGroup->directions >> (creatureIndex * 2)) & 0x03;
+        int currentDir = (activeGroup->directions >>
+            (theronRules ? 0 : creatureIndex * 2)) & 0x03;
         int newDir = direction;
-        if (normalize_dir(currentDir - direction) == 2) {
+        if (normalize_dir(currentDir - direction) == (theronRules ? 3 : 2)) {
             newDir = next_dir((F0732_COMBAT_RngRandom_Compat(rng, 65536) & 0x02) +
                               direction);
         }
@@ -1265,6 +1302,29 @@ int F0817b_DM1_GROUP_SetCreatureDirectionWithRng_Compat(
         }
     }
     return 1;
+}
+
+int F0817b_DM1_GROUP_SetCreatureDirectionWithRng_Compat(
+    struct DM1ActiveGroup_Compat* activeGroup, int direction,
+    int creatureIndex, int creatureSize, int creatureCount,
+    struct RngState_Compat* rng)
+{
+    return set_creature_direction_with_rng(activeGroup, direction,
+        creatureIndex, creatureSize, creatureCount, rng, 0);
+}
+
+/* F0205 in Theron's Quest (0xFA49-0xFA62) takes the packed directions as they
+ * are, so it always looks at the first creature's, and clears the carry before
+ * it subtracts, so one more than the new direction is taken away. The turn to
+ * either side comes when the first creature faces the left of the new
+ * direction, and a creature turns right round at once. */
+int DM1_TheronGroupSetCreatureDirection_Compat(
+    struct DM1ActiveGroup_Compat* activeGroup, int direction,
+    int creatureIndex, int creatureSize, int creatureCount,
+    struct RngState_Compat* rng)
+{
+    return set_creature_direction_with_rng(activeGroup, direction,
+        creatureIndex, creatureSize, creatureCount, rng, 1);
 }
 
 /*
@@ -1757,7 +1817,8 @@ int F0819b_DM1_GROUP_BuildSmelledPartyDirectionPlan_Compat(
         return 1;
     }
 
-    if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+    if (!(ctx->theronRules ? DM1_TheronGroupGetDirections_Compat
+            : F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat)(
             ctx->currentGroupMapX, ctx->currentGroupMapY,
             scent->mapX, scent->mapY, rng,
             &out->primaryDirection, &out->secondaryDirection)) {
@@ -1919,7 +1980,8 @@ static int plan_flee_f0209(
             home = 1;
         }
     }
-    if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+    if (!(ctx->theronRules ? DM1_TheronGroupGetDirections_Compat
+            : F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat)(
             ctx->currentGroupMapX, ctx->currentGroupMapY, targetX, targetY,
             rng, &primary, &secondary)) return 0;
     if (!home) {
@@ -2484,7 +2546,8 @@ int F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
                  * T0209084 and calls F0228 again, even though F0209 already
                  * computed party directions before dispatch. */
                 int targetDirection, targetSecondary;
-                if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                if (!(ctx->theronRules ? DM1_TheronGroupGetDirections_Compat
+            : F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat)(
                         ctx->currentGroupMapX, ctx->currentGroupMapY,
                         activeGroup->targetMapX, activeGroup->targetMapY,
                         rng, &targetDirection, &targetSecondary)) return 0;
@@ -2519,7 +2582,8 @@ int F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
                      * F0228 targets the stored position and consumes the
                      * source cardinal/diagonal direction RNG. */
                     int tgtDir, tgtSec;
-                    if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                    if (!(ctx->theronRules ? DM1_TheronGroupGetDirections_Compat
+            : F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat)(
                             ctx->currentGroupMapX, ctx->currentGroupMapY,
                             activeGroup->targetMapX, activeGroup->targetMapY,
                             rng, &tgtDir, &tgtSec)) return 0;

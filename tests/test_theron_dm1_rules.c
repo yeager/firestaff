@@ -3,6 +3,8 @@
  * player; "file offset" is an offset in that dungeon's block. */
 #include "dm1_v1_champion_needs_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include "dm1_v1_event_timer_pc34_compat.h"
+#include "memory_projectile_pc34_compat.h"
 #include "dm1_v1_inventory_consumables_pc34_compat.h"
 #include "dm1_pc34_c13_native_pc34_compat.h"
 #include "dm1_pc34_c70_native_timeline.h"
@@ -385,11 +387,118 @@ static void altar(void)
     assert(world.party.champions[1].hp.maximum == 885);
 }
 
+/* The trail of scent, 0xD177-0xD1B5 and 0xD8EF-0xD928. */
+static void scents(void)
+{
+    DM1_V1_NeedsScentListPc34Compat trail;
+    memset(&trail, 0, sizeof trail);
+    trail.count = 3;
+    for (int i = 0; i < 3; i++) {
+        trail.entries[i].mapX = (uint16_t)(4 + i);
+        trail.entries[i].mapY = 7;
+        trail.entries[i].strength = (uint8_t)(20 + 90 * (i == 0));
+    }
+    /* Never less than 80, and the strengths are counted from the back. */
+    assert(DM1_V1_Needs_AddScentStrengthTheronCompat(&trail, 0, 4, 7, 5));
+    assert(trail.entries[2].strength == 80 && trail.entries[0].strength == 110);
+    assert(DM1_V1_Needs_AddScentStrengthTheronCompat(&trail, 0, 6, 7, 5));
+    assert(trail.entries[0].strength == 115);
+    /* Only what lies on the heroes' own square fades. */
+    trail.entries[1].strength = 2;
+    DM1_V1_Needs_DecayScentsTheronCompat(&trail, 0, 5, 7);
+    assert(trail.count == 3 && trail.entries[1].strength == 1);
+    assert(trail.entries[0].strength == 115 && trail.entries[2].strength == 80);
+    DM1_V1_Needs_DecayScentsTheronCompat(&trail, 1, 5, 7);
+    assert(trail.entries[1].strength == 1);
+    trail.entries[0].strength = 1;
+    DM1_V1_Needs_DecayScentsTheronCompat(&trail, 0, 4, 7);
+    assert(trail.count == 3 && trail.entries[0].strength == 0);
+}
+
+/* 0xA9EF: of two events that are equal in all things, the higher slot goes first. */
+static void eventOrder(void)
+{
+    struct DM1_EventQueue_V1 *queue = calloc(1, sizeof *queue);
+    struct DM1_Event_V1 event;
+    assert(queue && dm1v1_event_queue_init(queue, 10));
+    assert(dm1v1_event_queue_use_theron_order(queue));
+    memset(&event, 0, sizeof event);
+    event.map_time = DM1_MAP_TIME_MAKE(1, 10);
+    event.type = 37;
+    event.priority = 5;
+    for (int i = 0; i < 3; i++) {
+        event.b_mapX = (uint8_t)i;
+        assert(dm1v1_event_add(queue, &event) >= 0);
+    }
+    for (int i = 2; i >= 0; i--) {
+        assert(dm1v1_event_extract_first(queue, &event));
+        assert(event.b_mapX == i);
+    }
+    free(queue);
+}
+
+/* 0xFA49 and 0x8C6F: how monsters turn and where they look for the heroes. */
+static void turns(void)
+{
+    for (int now = 0; now < 4; now++) for (int want = 0; want < 4; want++) {
+        int sideways = 0;
+        for (uint32_t seed = 1; seed < 200; seed++) {
+            struct DM1ActiveGroup_Compat group;
+            struct RngState_Compat rng = {seed};
+            memset(&group, 0, sizeof group);
+            group.directions = now | 2 << 2;
+            assert(DM1_TheronGroupSetCreatureDirection_Compat(
+                &group, want, 1, 0, 1, &rng));
+            assert((group.directions & 3) == now);
+            sideways += (group.directions >> 2 & 3) != want;
+            assert((rng.seed != seed) == (((now - want) & 3) == 3));
+        }
+        /* The turn goes to one of the two sides, by the first one's look. */
+        assert(sideways == (((now - want) & 3) == 3 ? 199 : 0));
+    }
+    for (uint32_t seed = 1; seed < 200; seed++) {
+        struct RngState_Compat rng = {seed};
+        int first = -1, second = -1;
+        assert(DM1_TheronGroupGetDirections_Compat(9, 9, 9, 2, &rng, &first, &second));
+        assert(first == 0 && (second == 1 || second == 3));
+        /* North-west, as seen from (10,2): the square (2,10) has neither the
+         * target (8,1) to its west, so north is answered alone. */
+        assert(DM1_TheronGroupGetDirections_Compat(10, 2, 8, 1, &rng, &first, &second));
+        assert(first == 0 || first == 3);
+    }
+}
+
+/* 0xC1D9-0xC1F3: a fireball against a monster that stands fire. */
+static void bursts(void)
+{
+    struct ExplosionInstance_Compat fire;
+    struct CellContentDigest_Compat square;
+    struct ExplosionTickResult_Compat plain, hard;
+    memset(&fire, 0, sizeof fire);
+    memset(&square, 0, sizeof square);
+    fire.explosionType = C000_EXPLOSION_FIREBALL;
+    fire.attack = 90;
+    square.destHasCreatureGroup = 1;
+    for (uint32_t seed = 1; seed < 200; seed++) {
+        struct RngState_Compat one = {seed}, two = {seed};
+        assert(F0213_EXPLOSION_ComputeInitialBurst_Compat(&fire, &square, 0, &one, &plain));
+        assert(DM1_TheronExplosionComputeInitialBurst_Compat(&fire, &square, 0, &two, &hard));
+        assert(plain.outActionGroup.rawAttackValue ==
+               hard.outActionGroup.rawAttackValue + 1);
+        assert(DM1_TheronExplosionComputeInitialBurst_Compat(&fire, &square, 15, &two, &hard));
+        assert(!hard.emittedCombatActionGroupCount);
+    }
+}
+
 int main(void)
 {
     struct GameWorld_Compat *world;
     struct DungeonThings_Compat things;
     generators();
+    scents();
+    eventOrder();
+    turns();
+    bursts();
     for (size_t i = 0; i < sizeof hand / sizeof *hand; i++) {
         int value = DM1_TheronHandStrength_Compat(hand[i][0], hand[i][1], hand[i][2]);
         assert((value > 100 ? 100 : value) == hand[i][3]);

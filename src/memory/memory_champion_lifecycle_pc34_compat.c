@@ -787,12 +787,17 @@ int F0849_LIFECYCLE_AddSkillExperienceWithPolicy_Compat(
     tempAdd = (int)award >> 3;
     if (tempAdd < 1) tempAdd = 1;
     if (tempAdd > 100) tempAdd = 100;
-    /* Theron's Quest (0x5035-0x5058) keeps one byte of the eighth and adds the
-     * carry of its own comparison with 100. */
+    /* Theron's Quest (0x502E-0x5058) tests the limit the wrong way round: only
+     * a skill that already has 32000 gets more, so no hero ever gains any.
+     * 0x5035-0x504D keep one byte of the eighth and add the carry of the
+     * comparison with 100. */
     if (policy == DM1_SKILL_ACCUMULATOR_THERON) {
         tempAdd = ((int)award >> 3) & 0xff;
         tempAdd = tempAdd < 1 ? 1 : tempAdd >= 100 ? 101 : tempAdd;
-    }
+        if (((uint16_t)champ->skills20[skillIndex].temporaryExperience >> 8) >= 0x7d)
+            champ->skills20[skillIndex].temporaryExperience =
+                (int16_t)(champ->skills20[skillIndex].temporaryExperience + tempAdd);
+    } else
     if (awardEligible &&
         (policy != DM1_SKILL_ACCUMULATOR_SIGNED_EARLY
             ? (int)(uint16_t)champ->skills20[skillIndex].temporaryExperience

@@ -1,5 +1,48 @@
 ## 2026-12-30 — Native input and scene ownership
 
+## 2027-01-02 — the same dice, throw by throw
+
+The original program, in a development-only reference player, and Firestaff
+now get the same dice, and every throw is written down with the place that
+asked for it. The first throw that differs shows the first rule that differs.
+A hero walks at random for 400 ticks while the monsters hunt and strike: 40
+walks in each of the seven dungeons, 280 in all. Every throw, health, stamina
+and monster's place is now the same to the last tick. The heroes did not
+strike, throw or cast in these walks, and nobody has played by hand.
+
+What was wrong and is corrected, with the program addresses in the code:
+
+- Monsters: how each half or quarter of a group turns; which way a group looks
+  when it has two ways to choose from; that a group is counted as it was when
+  its turn began; what it does when it has already reacted in the same turn;
+  which creatures a generator or a map allows; the throw that picks a row.
+- Sight and smell: a dark dungeon made monsters hit more often (only Dungeon
+  Master does that); the trail of scent grows weaker by Theron's rule; a look
+  past the edge of a map reads the program's own memory as squares, which the
+  disc gives.
+- Blows at a hero: the order of the throws, the limits of the chance to hit,
+  how the defense of a wounded part is found, and armour worn on it, which
+  reads another hero byte than intended in the original too.
+- Fire: fire-resistant monsters, and bursts that harm the caster's company.
+- Order: events of one tick run by Theron's own priorities, a plate's event has
+  priority 0, and a new event can inherit what the one before left behind.
+- Other maps: groups and things that fall through pits and teleporters, the
+  party's own fall in the middle of a tick, and where the things land when a
+  group dies of its fall. The program reads past its table of 60 groups there;
+  those bytes come from the disc.
+- A false wall that closes on the party tries again after two ticks, not one.
+- Teleporter specks took dice that belong to the rules. They follow a copy.
+- Temporary experience grew too fast, and one hidden skill was counted.
+
+Not copied: one loop in the original (its F0179) overwrites its own
+counter at $27b7, and a look past the last map at addresses below
+0x4000 gets a fixed answer, because the disc does not hold that memory.
+Firestaff's own dice stay the fair ones it has always used.
+
+With the changed monsters all seven dungeons are again played to their ends by
+the tests, in both editions. In dungeon 4 the script waits 20 ticks at the
+moving pits, since a monster can stand beyond them.
+
 ## 2027-01-02 — spells that last, and what fighting does for the defense
 
 Four heroes stood still for 6,000 ticks in the original and in Firestaff. Their

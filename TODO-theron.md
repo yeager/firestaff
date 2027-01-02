@@ -30,7 +30,10 @@ and `src/engine/m11_theron_campaign.inc`.
 3. Verify Modern output on physical displays and GPU backends. Modern retains
    its selected output through scene and dungeon transitions. Ultrawide output
    preserves the original viewport proportions.
-4. Finish the comparison with the original program. The dungeon view has been
+4. Finish the comparison with the original program. With the same dice in both
+   programs, 280 walks of 400 ticks with hunting monsters are the same throw by
+   throw (see DONE-theron.md). Left to compare that way: the heroes' own blows,
+   throws, shots and spells, four heroes together, and longer games. The dungeon view has been
    compared in 7,676 views without monsters in 23 levels: 7,581 are identical
    pixel by pixel. In three of those levels 86 others show holes in the
    ceiling or open false walls that the measuring itself made, or what the

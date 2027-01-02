@@ -464,6 +464,18 @@ struct GameWorld_Compat {
      * not save data.  0 keeps the PC 3.4 value. */
     uint16_t editionCreatureRanges[27];
     uint16_t editionCreatureProperties[27];
+    /* Theron's Quest: what its memory holds from address 0x4000 to 0xFFFF, for
+     * a look past the last map.  Borrowed from the campaign, or NULL. */
+    const uint8_t* theronSquareMemory;
+    /* Likewise the cells of 256 active groups, past the 60 there are. */
+    const uint8_t* theronActiveCells;
+    /* Theron's Quest builds every event in one place ($2935) and forgets to
+     * set the low C byte of a group's reaction, which then keeps the byte of
+     * the event that was handled last (0x45A5-0x45E2 save and restore it). */
+    uint8_t theronLeftoverTicks;
+    /* Set as a group gets a reaction. It puts 0 in the one place ($27CC) that
+     * holds the ticks of the group's event under way (0x84D3, 0x8ADC). */
+    uint8_t theronReactionMade;
     struct CombatResult_Compat         pendingCombat;      /* Phase 13 */
     /* ReDMCSB CHAMPION.C F0321 adds each hit to G0409/G0410 by champion;
      * F0320 drains all four entries at the game-loop boundary.  Keep the

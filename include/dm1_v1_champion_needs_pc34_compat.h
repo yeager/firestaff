@@ -180,6 +180,22 @@ void DM1_V1_Needs_DecayScentsAwayFromPartyPc34Compat(
     uint16_t partyMapX,
     uint16_t partyMapY);
 
+/* Theron's Quest turns two tests of F0317 and F0331 around.  A scent that is
+ * walked over again gets at least 80 instead of at most 80 (0xD1A5-0xD1AE),
+ * and only the older scents on the party's own square fade; when one of them
+ * is used up, the oldest scent of all is removed (0xD8EF-0xD928). */
+int DM1_V1_Needs_AddScentStrengthTheronCompat(
+    DM1_V1_NeedsScentListPc34Compat* scents,
+    uint16_t currentMapIndex,
+    uint16_t mapX,
+    uint16_t mapY,
+    uint16_t cycleCount);
+void DM1_V1_Needs_DecayScentsTheronCompat(
+    DM1_V1_NeedsScentListPc34Compat* scents,
+    uint16_t partyMapIndex,
+    uint16_t partyMapX,
+    uint16_t partyMapY);
+
 int dm1_needs_compute_stamina_amount(int max_stamina);
 
 int dm1_needs_compute_health_gain(int max_health, int is_resting,

@@ -63,6 +63,8 @@ touch
 wait 8
 go 3 9
 go 3 9 2
+# A monster may stand beyond the moving pits for a moment.
+wait 20
 until 3 10 0x08 8 20
 until 3 10 0x08 0 20
 key 1

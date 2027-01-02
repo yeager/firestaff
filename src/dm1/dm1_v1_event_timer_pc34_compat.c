@@ -74,6 +74,12 @@ static int dm1v1_event_uses_free_chain(const struct DM1_EventQueue_V1 *queue)
         queue->orderingPolicy == DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN);
 }
 
+static int dm1v1_event_scans_slots(const struct DM1_EventQueue_V1 *queue)
+{
+    return dm1v1_event_uses_free_chain(queue) ||
+        (queue && queue->orderingPolicy == DM1_EVENT_ORDER_THERON);
+}
+
 /* PROJEXPL.C F0212 and F0213 give C48, C49 and C25 priority 0. The CSB
  * runtime keeps the projectile or explosion slot in that byte, which must
  * not decide which of two simultaneous events comes first. */
@@ -82,6 +88,38 @@ static uint8_t dm1v1_event_source_priority(const struct DM1_Event_V1 *event)
     return event->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
         event->type == DM1_EVENT_MOVE_PROJECTILE ||
         event->type == DM1_EVENT_EXPLOSION ? 0u : event->priority;
+}
+
+/* Theron's Quest numbers its events without gaps, and the number decides which
+ * of two simultaneous events comes first. Square events and the groups' events
+ * 29 to 41 keep Dungeon Master's numbers, so the others all come after the
+ * groups there. Each number is the one stored at $2939 where the event is made:
+ * program offsets 0xD8A9, 0xD684, 0xB0A2, 0x7158, 0x813B, 0x8094, 0xC126,
+ * 0x99C3, 0x6C34, 0x66AF, 0x4874, 0x66BF, 0xD57A and 0x6BE3. */
+static uint8_t dm1v1_event_theron_type(uint8_t type)
+{
+    switch (type) {
+    case DM1_EVENT_ENABLE_CHAMPION_ACTION:           return 3;
+    case DM1_EVENT_HIDE_DAMAGE_RECEIVED:             return 4;
+    case DM1_EVENT_VI_ALTAR_REBIRTH:                 return 11;
+    case DM1_EVENT_PLAY_SOUND:                       return 12;
+    case DM1_EVENT_EXPLOSION:                        return 13;
+    case DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS:   return 14;
+    case DM1_EVENT_MOVE_PROJECTILE:                  return 15;
+    case DM1_EVENT_MOVE_GROUP_SILENT:                return 16;
+    case DM1_EVENT_MOVE_GROUP_AUDIBLE:               return 17;
+    case DM1_EVENT_ENABLE_GROUP_GENERATOR:           return 18;
+    case DM1_EVENT_LIGHT:                            return 19;
+    case DM1_EVENT_INVISIBILITY:                     return 20;
+    case DM1_EVENT_CHAMPION_SHIELD:                  return 21;
+    case DM1_EVENT_THIEVES_EYE:                      return 22;
+    case DM1_EVENT_PARTY_SHIELD:                     return 23;
+    case DM1_EVENT_POISON_CHAMPION:                  return 24;
+    case DM1_EVENT_SPELLSHIELD:                      return 26;
+    case DM1_EVENT_FIRESHIELD:                       return 27;
+    case DM1_EVENT_FOOTPRINTS:                       return 28;
+    default:                                         return type;
+    }
 }
 
 static int dm1v1_event_is_before(
@@ -95,6 +133,16 @@ static int dm1v1_event_is_before(
 
     if (timeA < timeB) return 1;
     if (timeA != timeB) return 0;
+
+    if (queue && queue->orderingPolicy == DM1_EVENT_ORDER_THERON) {
+        uint8_t typeA = dm1v1_event_theron_type(a->type);
+        uint8_t typeB = dm1v1_event_theron_type(b->type);
+        uint8_t priorityA = dm1v1_event_source_priority(a);
+        uint8_t priorityB = dm1v1_event_source_priority(b);
+        if (typeA != typeB) return typeA > typeB;
+        if (priorityA != priorityB) return priorityA > priorityB;
+        return indexA > indexB;
+    }
 
     if (a->type > b->type) return 1;
     if (a->type < b->type) return 0;
@@ -247,6 +295,31 @@ int dm1v1_event_queue_set_ordering_policy(
     } else {
         queue->pc34FreeListValid = 0;
     }
+    return 1;
+}
+
+int dm1v1_event_queue_use_theron_order(struct DM1_EventQueue_V1* queue)
+{
+    int slot;
+    if (!queue || queue->maxEvents <= 0 ||
+        queue->maxEvents > DM1_EVENT_MAX_COUNT) return 0;
+    if (queue->orderingPolicy == DM1_EVENT_ORDER_THERON) return 1;
+    queue->orderingPolicy = DM1_EVENT_ORDER_THERON;
+    queue->pc34FreeListValid = 0;
+    queue->eventCount = 0;
+    queue->firstUnusedIndex = queue->maxEvents;
+    for (slot = 0; slot < queue->maxEvents; ++slot) {
+        queue->pc34FreeNext[slot] = DM1_EVENT_FREE_SLOT_END;
+        if (queue->events[slot].type == DM1_EVENT_NONE) {
+            if (queue->firstUnusedIndex == queue->maxEvents)
+                queue->firstUnusedIndex = slot;
+            continue;
+        }
+        queue->timeline[queue->eventCount] = (uint16_t)slot;
+        queue->eventCount++;
+        dm1v1_event_fix_placement(queue, queue->eventCount - 1);
+    }
+    queue->allocationHistoryPresent = 1;
     return 1;
 }
 
@@ -412,15 +485,23 @@ int dm1v1_event_add(
 
     ev = *event;
     if (ev.type == DM1_EVENT_NONE) return -1;
+    /* New explosions and projectiles put the place back as it was (0x80B3,
+     * 0x8036, by way of 0x45A5). */
+    if (ev.type != DM1_EVENT_EXPLOSION &&
+        ev.type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS &&
+        ev.type != DM1_EVENT_MOVE_PROJECTILE)
+        queue->latestAddedPriority = ev.priority;
+    queue->latestAddedType = ev.type;
+    queue->latestAddedCell = ev.c_cell;
 
     if (queue->eventCount >= queue->maxEvents) return -1;
 
     /* --- Merge logic for corridor/wall/door square events (C05..C10) --- */
     if (ev.type >= DM1_EVENT_CORRIDOR && ev.type <= DM1_EVENT_DOOR) {
-        scanCount = dm1v1_event_uses_free_chain(queue)
+        scanCount = dm1v1_event_scans_slots(queue)
             ? queue->maxEvents : queue->eventCount;
         for (int ti = 0; ti < scanCount; ti++) {
-            i = dm1v1_event_uses_free_chain(queue)
+            i = dm1v1_event_scans_slots(queue)
                 ? ti : queue->timeline[ti];
             struct DM1_Event_V1* existing = &queue->events[i];
             if (existing->type == DM1_EVENT_NONE) continue;
@@ -449,10 +530,10 @@ int dm1v1_event_add(
     }
     /* --- Merge logic for DOOR_ANIMATION (C01) --- */
     else if (ev.type == DM1_EVENT_DOOR_ANIMATION) {
-        scanCount = dm1v1_event_uses_free_chain(queue)
+        scanCount = dm1v1_event_scans_slots(queue)
             ? queue->maxEvents : queue->eventCount;
         for (int ti = 0; ti < scanCount; ti++) {
-            i = dm1v1_event_uses_free_chain(queue)
+            i = dm1v1_event_scans_slots(queue)
                 ? ti : queue->timeline[ti];
             struct DM1_Event_V1* existing = &queue->events[i];
             if (existing->type == DM1_EVENT_NONE) continue;

@@ -54,7 +54,8 @@ static int timeline_native_queue_is_valid(
          queue->nativePool.orderingPolicy ==
              DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN
             ? !queue->nativePool.pc34FreeListValid
-            : queue->nativePool.orderingPolicy != DM1_EVENT_ORDER_MEDIA203_STRICT) ||
+            : queue->nativePool.orderingPolicy != DM1_EVENT_ORDER_MEDIA203_STRICT &&
+              queue->nativePool.orderingPolicy != DM1_EVENT_ORDER_THERON) ||
         queue->nativePool.gameTick != queue->nowTick ||
         queue->count != queue->nativePool.eventCount || queue->count < 0 ||
         queue->count > queue->capacity) return 0;
@@ -428,6 +429,12 @@ int F0730E_TIMELINE_InitNativeWithPolicy_Compat(
     queue->capacity = sourceCapacity;
     queue->backend = TIMELINE_BACKEND_PC34_NATIVE;
     return timeline_native_queue_is_valid(queue);
+}
+
+int F0730F_TIMELINE_UseTheronOrder_Compat(struct TimelineQueue_Compat* queue)
+{
+    if (!F0729_TIMELINE_IsNativePC34_Compat(queue)) return 0;
+    return dm1v1_event_queue_use_theron_order(&queue->nativePool);
 }
 
 int F0731_TIMELINE_NativeSlotLookup_Compat(

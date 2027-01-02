@@ -561,6 +561,14 @@ int F0213_EXPLOSION_ComputeInitialBurst_Compat(
     struct RngState_Compat* rng,
     struct ExplosionTickResult_Compat* outResult);
 
+/* The same for Theron's Quest (0xC140-0xC1F9). */
+int DM1_TheronExplosionComputeInitialBurst_Compat(
+    const struct ExplosionInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest,
+    int fireResistance,
+    struct RngState_Compat* rng,
+    struct ExplosionTickResult_Compat* outResult);
+
 int F0220_EXPLOSION_ProcessEvent25_Compat(
     const struct ExplosionInstance_Compat* in,
     const struct CellContentDigest_Compat* digest,

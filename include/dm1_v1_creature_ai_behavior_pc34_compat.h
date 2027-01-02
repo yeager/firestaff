@@ -270,6 +270,15 @@ int F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
     struct RngState_Compat* rng,
     int* outPrimaryDirection,
     int* outSecondaryDirection);
+/* The same with the order of Theron's Quest. */
+int DM1_TheronGroupGetDirections_Compat(
+    int sourceMapX,
+    int sourceMapY,
+    int destinationMapX,
+    int destinationMapY,
+    struct RngState_Compat* rng,
+    int* outPrimaryDirection,
+    int* outSecondaryDirection);
 
 /* ReDMCSB GROUP.C F0229 / PROJEXPL.C F0229: resolve the actual G0023
  * target-cell priority row. The target is the group square and the attacker
@@ -682,6 +691,14 @@ int F0817a_DM1_GROUP_SetGroupDirectionsWithRng_Compat(
 
 /* F0817b is the single-creature F0205 form used by C38-C41. */
 int F0817b_DM1_GROUP_SetCreatureDirectionWithRng_Compat(
+    struct DM1ActiveGroup_Compat* activeGroup,
+    int direction,
+    int creatureIndex,
+    int creatureSize,
+    int creatureCount,
+    struct RngState_Compat* rng);
+
+int DM1_TheronGroupSetCreatureDirection_Compat(
     struct DM1ActiveGroup_Compat* activeGroup,
     int direction,
     int creatureIndex,

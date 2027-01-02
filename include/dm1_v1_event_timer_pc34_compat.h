@@ -109,7 +109,10 @@ enum DM1_EventOrderPolicy_V1 {
     DM1_EVENT_ORDER_MEDIA203_STRICT = 0,
     DM1_EVENT_ORDER_PC34_MEDIA707 = 1,
     /* F31/Amiga F0234 uses Type_Priority, F0237/F0238 use a free chain. */
-    DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN = 2
+    DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN = 2,
+    /* Theron's Quest, program offset 0xA9EF: as MEDIA203, but of two equal
+     * events the one in the higher slot comes first. */
+    DM1_EVENT_ORDER_THERON = 3
 };
 
 /* ================================================================
@@ -144,6 +147,11 @@ struct DM1_EventQueue_V1 {
      * source-save import/export remains deferred. */
     int      pc34FreeListValid;
     int      allocationHistoryPresent;
+    /* Priority of the latest event handed to dm1v1_event_add, or -1 when the
+     * caller has cleared it. Theron's Quest builds every event in one fixed
+     * place in memory, so a priority can be left over from another event. */
+    int      latestAddedPriority;
+    uint8_t  latestAddedType, latestAddedCell;
     uint16_t pc34FreeNext[DM1_EVENT_MAX_COUNT];
     struct DM1_Event_V1  events[DM1_EVENT_MAX_COUNT];
     uint16_t timeline[DM1_EVENT_MAX_COUNT];
@@ -217,6 +225,9 @@ int dm1v1_event_queue_init(
 int dm1v1_event_queue_set_ordering_policy(
     struct DM1_EventQueue_V1* queue,
     enum DM1_EventOrderPolicy_V1 policy);
+
+/* Gives a list, empty or not, the order of Theron's Quest. */
+int dm1v1_event_queue_use_theron_order(struct DM1_EventQueue_V1* queue);
 
 /* Explicit-profile import for callers that know the source edition. This
  * preserves serialized C4 order and binds the policy without rebuilding the

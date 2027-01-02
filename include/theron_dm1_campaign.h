@@ -88,6 +88,7 @@ int theron_dm1_jp_action(const TheronDm1Disc* disc, int dungeon, int action,
  * colour numbers, and the party figure seen from above, facing up.  Figure
  * pixels are colour numbers, 0xff where the champion's colour goes. */
 enum { THERON_DM1_LIGHT_LEVELS = 6, THERON_DM1_DIM_LEVEL = 6, THERON_DM1_CREATURE_BYTES = 131072,
+    THERON_DM1_SQUARE_MEMORY = 0xC000,
     THERON_DM1_SOUNDS = 34,
     THERON_DM1_EFFECT_BYTES = 98304 };
 typedef struct {
@@ -119,6 +120,12 @@ typedef struct {
     /* Two fields of the original's record of a type that differ from Dungeon
      * Master PC 3.4 for some: the ranges and the properties (caution, fear). */
     uint16_t creatureRanges[27], creatureProperties[27];
+    /* The program's memory from address 0x4000 on, as the dungeon's block loads
+     * it: a monster's look past the last map reads it as squares. */
+    uint8_t squareMemory[THERON_DM1_SQUARE_MEMORY];
+    /* What lies at the cells of each of 256 active groups. There are 60; the
+     * program does not check, so the rest is whatever comes after them. */
+    uint8_t activeCells[256];
     uint8_t creaturePixels[THERON_DM1_CREATURE_BYTES];
     /* Pictures 0-41 fly: three for each of 14 kinds, from the front, from
      * behind and from the side.  42-45 burst: fire, sparks, poison, smoke. */

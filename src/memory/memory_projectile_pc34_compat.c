@@ -1765,12 +1765,13 @@ static void build_explosion_group_action(
     out->flags                       = 0;
 }
 
-int F0213_EXPLOSION_ComputeInitialBurst_Compat(
+static int compute_initial_burst(
     const struct ExplosionInstance_Compat* in,
     const struct CellContentDigest_Compat* digest,
     int fireResistance,
     struct RngState_Compat* rng,
-    struct ExplosionTickResult_Compat* outResult)
+    struct ExplosionTickResult_Compat* outResult,
+    int theronRules)
 {
     int attack = 0;
     if (!in || !digest || !outResult) return 0;
@@ -1789,15 +1790,40 @@ int F0213_EXPLOSION_ComputeInitialBurst_Compat(
         outResult->emittedCombatActionPartyCount = 1;
     } else if (digest->destHasCreatureGroup && fireResistance != 15) {
         if (digest->destCreatureIsNonMaterial) attack >>= 2;
-        if (rng) attack -= F0732_COMBAT_RngRandom_Compat(rng,
+        /* Theron's Quest takes off 1 and random(2 * resistance), and throws
+         * no die at all without resistance (0xC1D9-0xC1E7). */
+        if (theronRules) attack -= 1 + F0732_COMBAT_RngRandom_Compat(rng,
+            fireResistance << 1);
+        else if (rng) attack -= F0732_COMBAT_RngRandom_Compat(rng,
             (fireResistance << 1) + 1);
-        if (attack > 0) {
+        /* A rest of 0 still reaches the group in Theron's Quest. */
+        if (attack > 0 || (theronRules && attack == 0)) {
             build_explosion_group_action(in, digest, attack,
                 COMBAT_ATTACK_FIRE, &outResult->outActionGroup);
             outResult->emittedCombatActionGroupCount = 1;
         }
     }
     return 1;
+}
+
+int F0213_EXPLOSION_ComputeInitialBurst_Compat(
+    const struct ExplosionInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest,
+    int fireResistance,
+    struct RngState_Compat* rng,
+    struct ExplosionTickResult_Compat* outResult)
+{
+    return compute_initial_burst(in, digest, fireResistance, rng, outResult, 0);
+}
+
+int DM1_TheronExplosionComputeInitialBurst_Compat(
+    const struct ExplosionInstance_Compat* in,
+    const struct CellContentDigest_Compat* digest,
+    int fireResistance,
+    struct RngState_Compat* rng,
+    struct ExplosionTickResult_Compat* outResult)
+{
+    return compute_initial_burst(in, digest, fireResistance, rng, outResult, 1);
 }
 
 int F0822_EXPLOSION_Advance_Compat(

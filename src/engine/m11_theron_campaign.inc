@@ -729,6 +729,11 @@ static int m11_theron_campaign_bind_rules(M11_GameViewState* state)
     state->world.dm1AttackClockBias = 0x80000000u;
     state->world.skillAccumulatorPolicy = DM1_SKILL_ACCUMULATOR_THERON;
     state->world.pc34F0306FirstOperandFirst = DM1_F0306_ORDER_THERON;
+    (void)F0730F_TIMELINE_UseTheronOrder_Compat(&state->world.timeline);
+    /* A plate's or a lever's event has priority 0 whatever it does (0x4F62). */
+    if (state->world.dungeon) state->world.dungeon->dm1SensorF0268PriorityByEffect = 0;
+    state->world.theronSquareMemory = c->screenReady ? c->screen.squareMemory : NULL;
+    state->world.theronActiveCells = c->screenReady ? c->screen.activeCells : NULL;
     if (!c->screenReady) return 1;
     memcpy(state->world.editionCreatureRanges, c->screen.creatureRanges,
            sizeof(state->world.editionCreatureRanges));
@@ -741,6 +746,8 @@ static void m11_theron_campaign_leave(M11_GameViewState* state)
 {
     M11_TheronCampaign* c = m11_theron_campaign(state);
     TheronDm1ShellEntry entry = THERON_DM1_SHELL_RETURNED;
+    state->world.theronSquareMemory = NULL;
+    state->world.theronActiveCells = NULL;
     c->presentationMode = state->presentationMode;
     c->presentationWidth = state->presentationWidth;
     c->presentationHeight = state->presentationHeight;

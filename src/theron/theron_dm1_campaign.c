@@ -654,6 +654,58 @@ static int jp_append_mirrors(const Block* b, const DungeonView* v,
     return 1;
 }
 
+/* The original's own list of the creatures that may be on each map, read by
+ * F0139 (0xFAE5-0xFAF9 of the American disc: LDA counts,X ... LDA lists,Y).
+ * A monster that is teleported to a map without its kind vanishes there. */
+static void map_creature_lists(const Block* b, MapLists* lists, int mapCount)
+{
+    static const int16_t code[] = { 0xbd, -1, -1, 0xf0, -1, 0x22, 0x0a, 0xa8,
+                                    0xb9, -1, -1, 0x85, 0x14, 0xb9 };
+    const uint32_t length = (uint32_t)(sizeof(code) / sizeof(code[0]));
+    uint32_t at;
+    int m;
+    for (at = 0u; at + length <= 0x18000u; ++at) {
+        uint32_t k = 0u;
+        while (k < length && (code[k] < 0 || b->bytes[at + k] == (uint8_t)code[k])) ++k;
+        if (k == length) break;
+    }
+    if (at + length > 0x18000u) return;
+    for (m = 0; m < mapCount; ++m) {
+        unsigned count = bank_byte(b, 0x0c, operand16(b, at + 1u) + (uint32_t)m);
+        uint32_t entry = operand16(b, at + 9u) + 2u * (uint32_t)m;
+        uint32_t list = (uint32_t)bank_byte(b, 0x0c, entry) |
+                        ((uint32_t)bank_byte(b, 0x0c, entry + 1u) << 8);
+        unsigned i;
+        if (count > 15u) continue;
+        lists[m].creatureCount = 0;
+        for (i = 0u; i < count; ++i) add_creature(&lists[m], bank_byte(b, 0x0c, list + i));
+    }
+}
+
+/* The address of an active group, 16 bytes each, as the program reckons it
+ * (file offset 0x14D0), and the page it puts at $8000. Page 8 is at $A000. */
+static void active_group_cells(const Block* b, uint8_t cells[256])
+{
+    static const int16_t code[] = {
+        0x64, 0x15, 0x0a, 0x26, 0x15, 0x0a, 0x26, 0x15, 0x0a, 0x26, 0x15, 0x0a, 0x26, 0x15,
+        0x18, 0x69, -1, 0x85, 0x14, 0xa5, 0x15, 0x69, -1, 0x85, 0x15, 0xa9, -1, 0x20 };
+    const uint32_t length = (uint32_t)(sizeof(code) / sizeof(code[0]));
+    uint32_t at;
+    for (at = 0u; at + length <= (uint32_t)kPage; ++at) {
+        uint32_t k = 0u;
+        while (k < length && (code[k] < 0 || b->bytes[at + k] == (uint8_t)code[k])) ++k;
+        if (k == length) break;
+    }
+    if (at + length > (uint32_t)kPage) return;
+    for (uint32_t i = 0u; i < 256u; ++i) {
+        const uint32_t address = ((uint32_t)block_byte(b, at + 16u) |
+            (uint32_t)block_byte(b, at + 22u) << 8) + 16u * i + 3u;
+        const unsigned page = address < 0xa000u ? block_byte(b, at + 26u) : 8u;
+        cells[i] = address < 0x8000u || address >= 0xc000u ? 0u
+            : block_byte(b, page * (uint32_t)kPage + (address & 0x1fffu));
+    }
+}
+
 int theron_dm1_build_dungeon(const TheronDm1Disc* disc, int dungeon,
                              uint8_t** outBytes, size_t* outSize)
 {
@@ -691,6 +743,9 @@ int theron_dm1_build_dungeon(const TheronDm1Disc* disc, int dungeon,
     for (m = 0; m < v.mapCount; ++m) {
         if (!map_lists(&b, &v, m, &firstThing, squares, &lists[m])) { free(jpText); return 0; }
         squares += v.width[m] * v.height[m];
+    }
+    map_creature_lists(&b, lists, v.mapCount);
+    for (m = 0; m < v.mapCount; ++m) {
         rawSize += (size_t)(v.width[m] * v.height[m] + lists[m].creatureCount +
                             lists[m].wallCount + lists[m].floorCount);
     }
@@ -2597,6 +2652,11 @@ int theron_dm1_build_screen(const TheronDm1Disc* disc, int dungeon,
         const uint8_t* sounds = sound_table(&b);
         for (i = 0; sounds && i < SOUND_COUNT; ++i) screen->soundReach[i] = sounds[7 * i + 6];
     }
+    /* Page 0 is mapped at 0x4000 and page 12, the dungeon's, at 0x6000. */
+    memcpy(screen->squareMemory, b.bytes, kPage);
+    memcpy(screen->squareMemory + kPage, b.bytes + 12u * kPage,
+           sizeof(screen->squareMemory) - kPage);
+    active_group_cells(&b, screen->activeCells);
     for (i = 0; i < 3; ++i) {
         static const uint16_t kStars[2][3] = { { 0xd21, 0xd18, 0xd0b }, { 0xd1b, 0xd12, 0xd05 } };
         if (!load_at(&b, low_site(&b, kStars[b.edition == THERON_DM1_EDITION_JP][i]), &pic)) continue;

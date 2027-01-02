@@ -39072,6 +39072,12 @@ static void m11_apply_champion_time_effects_pass(
      * party's own square. */
     if (state->assetLoader.atariStDm1)
         DM1_V1_Needs_DecayScentsPc34Compat(&state->championScents);
+    else if (state->theronCampaign)
+        DM1_V1_Needs_DecayScentsTheronCompat(
+            &state->championScents,
+            (uint16_t)state->world.party.mapIndex,
+            (uint16_t)state->world.party.mapX,
+            (uint16_t)state->world.party.mapY);
     else
         DM1_V1_Needs_DecayScentsAwayFromPartyPc34Compat(
             &state->championScents,
@@ -53498,6 +53504,9 @@ static void m11_dm1_add_scent_strength(M11_GameViewState* state,
     if (state->assetLoader.atariStDm1)
         (void)DM1_V1_Needs_AddScentStrengthToAllPc34Compat(
             &state->championScents, cycleCount);
+    else if (state->theronCampaign)
+        (void)DM1_V1_Needs_AddScentStrengthTheronCompat(
+            &state->championScents, mapIndex, mapX, mapY, cycleCount);
     else
         (void)DM1_V1_Needs_AddScentStrengthPc34Compat(
             &state->championScents, mapIndex, mapX, mapY, cycleCount);
@@ -75816,7 +75825,13 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
     /* ReDMCSB DUNVIEW.C:F0113 evaluates M005_RANDOM(2), then
      * M003_RANDOM(32), immediately before F0133's field blit.  Both draws
      * use the DM1 master generator and happen once per admitted field. */
-    if (media009) {
+    if (s_m11_theron_dim_panels) {
+        /* Theron's Quest asks for no random number here: its dice belong to
+         * the rules alone. The specks follow a copy of them. */
+        struct RngState_Compat look = state->world.masterRng;
+        fieldStartUnitDelta = F0732_COMBAT_RngRandom_Compat(&look, 2);
+        fieldYPhase = F0732_COMBAT_RngRandom_Compat(&look, 32);
+    } else if (media009) {
         /* Their compiler pushes the arguments from the last to the first,
          * so the first unit is drawn before the last one. */
         fieldYPhase = F0732_COMBAT_RngRandom_Compat(

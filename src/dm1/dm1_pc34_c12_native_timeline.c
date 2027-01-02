@@ -122,7 +122,13 @@ int DM1_PC34_C12_Schedule(struct GameWorld_Compat *world,int hero)
     next.sourceEvent.map_time=DM1_MAP_TIME_MAKE(world->party.mapIndex,world->gameTick+5u);
     next.eventPayload.mapIndex=world->party.mapIndex;
     next.eventPayload.fireAtTick=world->gameTick+5u;
-    if(next.active) {
+    /* Theron's Quest (0xD67A-0xD692) deletes the waiting event and adds a new
+     * one, which takes the first free place. */
+    if(next.active&&staged.nativePool.orderingPolicy==DM1_EVENT_ORDER_THERON) {
+        if(!F0734_TIMELINE_NativeRemove_Compat(&staged,next.physicalSlot,NULL,NULL)||
+           !F0733_TIMELINE_NativeSchedule_Compat(&staged,&next.sourceEvent,
+            &next.eventPayload,&next.physicalSlot))return 0;
+    }else if(next.active) {
         if(!F0737_TIMELINE_NativeUpdateSlot_Compat(&staged,next.physicalSlot,
             &next.sourceEvent,&next.eventPayload,1))return 0;
     }else if(!F0733_TIMELINE_NativeSchedule_Compat(&staged,&next.sourceEvent,

@@ -155,6 +155,7 @@ int DM1_V1_Needs_DeleteScentPc34Compat(
 static int add_scent_strength(
     DM1_V1_NeedsScentListPc34Compat* scents,
     int everyScent,
+    int theron,
     uint16_t currentMapIndex,
     uint16_t mapX,
     uint16_t mapY,
@@ -188,6 +189,9 @@ static int add_scent_strength(
                 cycleCountDefined = 1;
                 if (merge) {
                     newStrength = strength > cycleCount ? (uint16_t)strength : cycleCount;
+                } else if (theron) {
+                    unsigned sum = (strength + cycleCount) & 0xffu;
+                    newStrength = (uint16_t)(sum < 80u ? 80u : sum);
                 } else {
                     unsigned sum = strength + cycleCount;
                     newStrength = (uint16_t)(sum > 80u ? 80u : sum);
@@ -208,14 +212,25 @@ int DM1_V1_Needs_AddScentStrengthPc34Compat(
     uint16_t cycleCount)
 {
     return add_scent_strength(
-        scents, 0, currentMapIndex, mapX, mapY, cycleCount);
+        scents, 0, 0, currentMapIndex, mapX, mapY, cycleCount);
 }
 
 int DM1_V1_Needs_AddScentStrengthToAllPc34Compat(
     DM1_V1_NeedsScentListPc34Compat* scents,
     uint16_t cycleCount)
 {
-    return add_scent_strength(scents, 1, 0, 0, 0, cycleCount);
+    return add_scent_strength(scents, 1, 0, 0, 0, 0, cycleCount);
+}
+
+int DM1_V1_Needs_AddScentStrengthTheronCompat(
+    DM1_V1_NeedsScentListPc34Compat* scents,
+    uint16_t currentMapIndex,
+    uint16_t mapX,
+    uint16_t mapY,
+    uint16_t cycleCount)
+{
+    return add_scent_strength(
+        scents, 0, 1, currentMapIndex, mapX, mapY, cycleCount);
 }
 
 static void decay_scents(
@@ -261,6 +276,31 @@ void DM1_V1_Needs_DecayScentsAwayFromPartyPc34Compat(
     uint16_t partyMapY)
 {
     decay_scents(scents, 1, partyMapIndex, partyMapX, partyMapY);
+}
+
+void DM1_V1_Needs_DecayScentsTheronCompat(
+    DM1_V1_NeedsScentListPc34Compat* scents,
+    uint16_t partyMapIndex,
+    uint16_t partyMapX,
+    uint16_t partyMapY)
+{
+    int index = 0;
+    if (!scents) return;
+    normalize_scent_count(scents);
+    while (index < (int)scents->count - 1) {
+        DM1_V1_NeedsScentPc34Compat* scent = &scents->entries[index];
+        if (scent->mapX == partyMapX && scent->mapY == partyMapY &&
+            scent->mapIndex == partyMapIndex) {
+            /* A signed byte: 129 and more count as used up too. */
+            const unsigned left = (scent->strength - 1u) & 0xffu;
+            scent->strength = (uint8_t)(left < 0x80u ? left : 0u);
+            if (left >= 0x80u && index > 0) {
+                (void)DM1_V1_Needs_DeleteScentPc34Compat(scents, 0);
+                continue;
+            }
+        }
+        index++;
+    }
 }
 
 /* ── dm1_needs_compute_stamina_amount ─────────────────────────────── */
