@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, wooden doors have real boards with grain, and grates and iron doors look like steel. They had gray strokes and black specks, or looked like stone. Things on the wall behind a grate no longer show in front of its bars.
 - In DM1 Modern, manacles, torches and other fittings on a wall three squares ahead no longer show through the wall beside you.
 - In DM1 Modern, a closed door four squares or more away is dimly seen as a grate, boards, iron or the lightning of Ra. It looked like an open passage, or like a black hole.
 - In CSB Modern, long corridors and large halls fade into the dark, with their walls and closed doors dimly seen. They ended in a black box three squares away.

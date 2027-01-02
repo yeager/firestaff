@@ -780,6 +780,58 @@ static int check_hidden_fitting(float *bare,float *hung)
     return seen>50*S*S&&!through?0:123;
 }
 
+/* A painted grate one square ahead covers manacles on the wall behind it, and
+ * a painted door three squares ahead has its own light where the corridor goes
+ * on behind it. */
+static int check_painted_door(float *bare,float *hung)
+{
+    static uint8_t page[224*136],paint[224*136*4],code[224*136];
+    int behind=0,over=0,black=0,cool=0;
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!(z==5&&x>=5&&x<=7),0))return 130;
+    memset(code,255,sizeof(code));memset(paint,0,sizeof(paint));
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        const int i=y*224+x;
+        page[i]=x<60||x>=164||(y>=20&&y<90)?1:y<50?3:2;
+        if(x<66||x>=158||y<18||y>=100||(x%22>=8&&y%20>=8))continue;
+        page[i]=0;code[i]=209;memset(paint+i*4,110,3);paint[i*4+3]=255;
+    }
+    scene.sourceSurfaceOwner=page;scene.sourceSurfaceOwnerStride=224;
+    scene.sourceFramePaint=1;scene.sourceWallOrnamentsRgba=paint;scene.sourceWallBevel=code;
+    if(!draw(bare))return 131;
+    scene.fittingCount=1;
+    scene.fitting[0].x=7;scene.fitting[0].z=5;scene.fitting[0].face=3;
+    scene.fitting[0].kind=DM1_FITTING_MANACLES;
+    scene.fitting[0].left=56;scene.fitting[0].width=112;
+    scene.fitting[0].top=32;scene.fitting[0].height=66;
+    if(!draw(hung))return 132;
+    for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+        const int i=(y*W+x)*3,at=(y/S)*224+x/S;
+        /* The edge of a bar lies within one source pixel. */
+        if(x/S<1||x/S>222||y/S<1||y/S>134)continue;
+        const int bar=code[at]==209&&code[at-1]==209&&code[at+1]==209&&code[at-224]==209&&code[at+224]==209;
+        if(bar)cool+=hung[i+2]*3.0f>hung[i];
+        if(fabsf(bare[i]-hung[i])<0.004f)continue;
+        if(bar)over++;else behind++;
+    }
+    /* A long corridor behind a wooden door. */
+    scene.fittingCount=0;
+    for(int x=8;x<15;x++)if(!dm1_modern_scene_set_cell(&scene,x,5,0,0))return 133;
+    memset(code,255,sizeof(code));memset(paint,0,sizeof(paint));
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        const int i=y*224+x;
+        page[i]=x<80||x>=144?1:y<50?3:2;
+        if(x<90||x>=134||y<30||y>=68)continue;
+        page[i]=0;code[i]=207;memset(paint+i*4,110,3);paint[i*4+3]=255;
+    }
+    if(!draw(bare))return 134;
+    for(int y=34*S;y<64*S;y++)for(int x=94*S;x<130*S;x++)black+=bare[(y*W+x)*3]<0.002f;
+    printf("painted doors: manacles %d pixels behind and %d over the bars, %d cool, %d black\n",behind,over,cool,black);
+    return behind>20*S*S&&!over&&cool&&!black?0:135;
+}
+
 /* A burning creature one square ahead lights the stone around it. */
 static int check_fire(float *plain,float *lit)
 {
@@ -913,6 +965,7 @@ int main(void)
     int distance=check_distance(again);
     if(distance){fprintf(stderr,"distant wall failed: %d\n",distance);return distance;}
     int hidden=check_hidden_fitting(carved,again);
+    if(!hidden)hidden=check_painted_door(carved,again);
     if(hidden){fprintf(stderr,"hidden fitting failed: %d\n",hidden);return hidden;}
     int lying=check_lying(again);
     if(lying){fprintf(stderr,"flask on the floor failed: %d\n",lying);return lying;}

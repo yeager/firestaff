@@ -15651,3 +15651,14 @@ The Black Flame (type 11) and the Materializer (19) light the carved stone in
 DM1 Modern. Looked at on PC 3.4 in six views (map 12 at 12 12, 15 10, 14 5 and
 12 11; map 11 at 16 24 and 27 29), 2560 x 720, in software OpenGL only. There
 the time for a frame did not change measurably. Test: `dm1_modern_carved_stone_gl`.
+
+## Doors of wood and steel
+
+Wooden doors in DM1 Modern have boards with grain instead of gray strokes and
+black specks, steel doors and grates look like steel, and gold fittings have no
+white rim. Manacles behind a grate no longer cover its bars, and a door two or
+three squares away has no black box where a corridor goes on behind it. The
+doors of the side views at 32:9 match. Looked at on PC 3.4 in 30 views at 1280 x
+800 and 1920 x 540, and on Atari ST 1.2, Amiga 2.0 and 3.6 in four views each,
+in software OpenGL only. Tests: `dm1_modern_carved_stone_gl`,
+`dm1_modern_side_marks`.

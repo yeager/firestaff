@@ -342,6 +342,76 @@ static Sample panel_sample(const uint8_t *page,const float (*color)[3],float x,f
     return s;
 }
 
+static unsigned scatter(int x,int y,int z)
+{
+    unsigned h=(unsigned)x*374761393u+(unsigned)y*668265263u+(unsigned)z*1274126177u;
+    h=(h^(h>>13))*1103515245u;
+    return h^(h>>16);
+}
+
+/* Smooth noise from 0 to 1. */
+static float noise(float x,float y,int layer)
+{
+    const int ix=(int)floorf(x),iy=(int)floorf(y);
+    float fx=x-ix,fy=y-iy;
+    fx*=fx*(3.0f-2.0f*fx);
+    fy*=fy*(3.0f-2.0f*fy);
+    const float a=(scatter(ix,iy,layer)&1023u)/1023.0f,b=(scatter(ix+1,iy,layer)&1023u)/1023.0f;
+    const float c=(scatter(ix,iy+1,layer)&1023u)/1023.0f,d=(scatter(ix+1,iy+1,layer)&1023u)/1023.0f;
+    return (a+(b-a)*fx)*(1.0f-fy)+(c+(d-c)*fx)*fy;
+}
+
+/* The grain of a board: bent growth rings and fine fibres, as in the shader
+ * of the middle view. */
+static float grain_of_wood(float x,float y)
+{
+    const float bend=noise(x*0.07f,y*0.018f,5);
+    const float ring=0.5f+0.5f*sinf(0.75f*x+11.0f*bend);
+    const float fibre=0.6f*noise(x*1.1f,y*0.07f,6)+0.4f*noise(x*2.6f,y*0.16f,7);
+    const float tone=0.25f+0.55f*(1.0f-ring*ring)+0.9f*(fibre-0.5f);
+    return 0.64f+0.46f*(tone<0.0f?0.0f:tone>1.0f?1.0f:tone);
+}
+
+/* G0693's wooden panel draws its grain and the shade of its boards in the dark
+ * gray of iron. Turn that gray into wood, and the white shine of gold into
+ * gold. Gray with enough light gray around it is a fitting. */
+static int wooden_panel(const uint8_t *page,const uint8_t (*palette)[3],uint8_t *boards)
+{
+    static uint8_t kinds[PAGE_W*88]; /* 1 wood, 2 dark, 3 bright, 4 gold */
+    int count[32]={0},all=0,wood=0,brown=-1,gold=-1;
+    for(int i=0;i<PAGE_W*88;i++){
+        kinds[i]=0;
+        if(page[i]==255u)continue;
+        const uint8_t *c=palette[page[i]&31u];
+        const int high=c[0]>c[1]?c[0]>c[2]?c[0]:c[2]:c[1]>c[2]?c[1]:c[2];
+        const int low=c[0]<c[1]?c[0]<c[2]?c[0]:c[2]:c[1]<c[2]?c[1]:c[2];
+        const int neutral=(high-low)*2<=high; /* The palette is warm. */
+        all++;
+        if(!neutral && c[0]*2>=c[1]*3 && c[0]*2>=c[2]*3 && c[1]*4>=c[0]){
+            kinds[i]=1;wood++;
+            if(++count[page[i]&31u]>(brown<0?0:count[brown]))brown=page[i]&31;
+        }else if(neutral && high<93)kinds[i]=2;
+        else if(c[2]*3<c[0] && c[1]*3>=c[0]*2){kinds[i]=4;gold=page[i]&31;}
+        else kinds[i]=3;
+    }
+    if(wood*4<=all)return 0;
+    memcpy(boards,page,PAGE_W*PAGE_H);
+    for(int y=0;y<88;y++)for(int x=0;x<PAGE_W;x++){
+        const int at=y*PAGE_W+x;
+        int light=0,yellow=0;
+        if(kinds[at]<2 || kinds[at]>3)continue;
+        for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){
+            if(x+i<0 || y+j<0 || x+i>=PAGE_W || y+j>=88)continue;
+            const int kind=kinds[(y+j)*PAGE_W+x+i];
+            light+=kind>=3;yellow+=kind==4;
+        }
+        const uint8_t *c=palette[page[at]&31u];
+        if(kinds[at]==2 && c[1]>=20u && light<3)boards[at]=(uint8_t)brown;
+        if(kinds[at]==3 && c[1]>=200u && yellow>=3)boards[at]=(uint8_t)gold;
+    }
+    return 1;
+}
+
 void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const Dm1ModernSideDoor *doors,
     const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],
@@ -350,7 +420,7 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     const float jamb=DOOR_JAMB,top=DOOR_TOP,width=DOOR_WIDTH,height=DOOR_HEIGHT;
     /* Steel and painted wood look darker beside the stone than their colors
      * do. The middle view shows brown as the same red wood. */
-    static const float steel=0.70f,paint=0.80f,wood[3]={1.27f,0.65f,0.34f};
+    static const float steel[3]={0.46f,0.49f,0.61f},paint=0.80f,wood[3]={1.27f,0.65f,0.34f};
     float color[32][3],grate[32][3],panel[32][3],bright[32]={0};
     if(!rgba || !columns || !doors || !pages || !palette || scale<1 || first<0 ||
        last>WIDTH*scale || first>=last)return;
@@ -358,10 +428,11 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
         const uint8_t *p=palette[i];
         const float luma=0.30f*p[0]+0.59f*p[1]+0.11f*p[2];
         const int brown=p[0]*2>=p[1]*3 && p[0]*2>=p[2]*3 && p[1]*4>=p[0];
+        const int neutral=p[2]*2>=p[0] && p[1]*5>=p[0]*4 && p[0]>=p[2];
         for(int c=0;c<3;c++){
             color[i][c]=p[c];
-            grate[i][c]=steel*p[c];
-            panel[i][c]=brown?luma*wood[c]:paint*p[c];
+            grate[i][c]=steel[c]*p[c];
+            panel[i][c]=brown?luma*wood[c]:neutral?1.15f*steel[c]*p[c]:paint*p[c];
         }
         /* Yellow fittings are gold there, and their red rivets dark bronze. */
         const int yellow=p[2]*2<p[0] && p[1]*10>=p[0]*7 && p[1]*10<=p[0]*13;
@@ -371,7 +442,8 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
             grate[i][c]=panel[i][c]=paint*(yellow?gold[c]:bronze[c])*p[0];
     }
     if(!light_of_stone(rgba,scale,first,last,columns,WALL,1))return;
-    int ready=-1,energy=0;
+    static uint8_t boards[PAGE_W*PAGE_H];
+    int ready=-1,energy=0,timber=0;
     for(int x=first;x<last;x++){
         const Dm1ModernSideColumn *column=&columns[x];
         if(column->page<0 || !(column->depth>0.1f))continue;
@@ -380,8 +452,11 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
         if(ready!=column->page){
             ready=column->page;
             energy=door->seeThrough && energy_panel(page,palette);
+            timber=!energy && wooden_panel(page,palette,boards);
         }
-        const float (*tone)[3]=(const float (*)[3])(door->seeThrough?grate:panel);
+        if(timber)page=boards;
+        /* A wooden door with a barred window is see-through as well. */
+        const float (*tone)[3]=(const float (*)[3])(door->seeThrough && !timber?grate:panel);
         const float gone=1.0f-door->closed;
         float u=(column->along-jamb)/width,bottom=1.0f;
         /* One square is 111 lines high at the depth of the wall ahead. */
@@ -418,7 +493,12 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
             if(cover<=0.0f)continue;
             const float above=sample(page,tone,bright,px-0.8f,py-0.9f).cover;
             const float relief=1.0f+0.28f*(1.0f-ramp(0.2f,0.9f,above));
-            const float light=0.85f*seen*light_at(x,y,scale);
+            float light=0.85f*seen*light_at(x,y,scale);
+            if(timber){
+                /* Only the brown of the boards has grain, no metal. */
+                const float brown=ramp(2.7f,3.4f,s.color[0]/(s.color[2]+1.0f));
+                light*=1.0f+brown*(grain_of_wood(px,py)-1.0f);
+            }
             for(int c=0;c<3;c++){
                 const float lit=out[c]+(light*relief*s.color[c]/s.cover-out[c])*cover;
                 out[c]=(uint8_t)(lit>255.0f?255.0f:lit);
@@ -480,13 +560,6 @@ void dm1_modern_side_floor_draw(uint8_t *rgba,int scale,int first,int last,
             if(linear)dm1_modern_side_linear(linear+at*4u,out,gain);
         }
     }
-}
-
-static unsigned scatter(int x,int y,int z)
-{
-    unsigned h=(unsigned)x*374761393u+(unsigned)y*668265263u+(unsigned)z*1274126177u;
-    h=(h^(h>>13))*1103515245u;
-    return h^(h>>16);
 }
 
 /* The light of the spark in one cell. It comes and goes, each time at another

@@ -93,9 +93,12 @@ progressive presenter sorts these pixels into materials:
 
 - Door frames become dressed stone. A mean along each row
   removes the speckles and keeps every step and joint.
-- Handrails and wooden doors become boards with fine grain. The knots and
-  grain lines of the original door remain as smooth curves.
-- Plates and bars on wooden doors become metal.
+- Handrails and wooden doors become boards with fine grain. G0693's wooden
+  panel draws its grain and shade in the dark gray of iron, so that gray counts
+  as wood unless light gray lies around it. The black joints remain.
+- Plates and bars on wooden doors become metal, and white beside yellow is gold.
+- Grates and iron doors are rolled steel: cool, smooth and with a broad shine.
+  They hide modelled fittings further away.
 - Floor pits become shafts in the carved floor. Ceiling pits are stone.
 
 Gray wall fittings are cut from the rock around them and take its grain. Black
@@ -121,7 +124,8 @@ plates without a color of their own become stone slabs.
 
 `dm1_modern_side_doors_draw` paints the doors of the side bands on the CPU. Its
 source pixels vote in the same way (`panel_sample`), its yellow is the same
-gold, and red rivets are bronze. When the party stands at the edge of the 32 x
+gold, and red rivets are bronze. `wooden_panel` and `grain_of_wood` repeat the
+boards of the shader. When the party stands at the edge of the 32 x
 32 grid, the stone camera stands outside it. `build_vertices` then adds the two
 walls beside the camera, which hide doors, sparks and things behind them.
 

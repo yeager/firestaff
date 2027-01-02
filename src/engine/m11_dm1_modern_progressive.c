@@ -6116,6 +6116,25 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
     if(iron>400u)iron=400u;
     int energy=doors && vivid*2u>doors;
     int woodDoor=doors && !energy && wooden*4u>doors;
+    /* G0693's wooden panel draws its grain and the shade of its boards in the
+     * same dark gray as iron. Only gray with enough light gray around it is a
+     * fitting, such as a nail, a lock or a barred window. */
+    if(woodDoor){
+        static uint8_t timber[SOURCE_W*SOURCE_H];
+        memset(timber,0,sizeof(timber));
+        for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++){
+            const int i=y*SOURCE_W+x;
+            unsigned bright=0;
+            if(!door[i] || (kind[i]!=1u && kind[i]!=4u) || light[i]>=23u)continue;
+            for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++){
+                const int px=x+dx,py=y+dy,at=py*SOURCE_W+px;
+                if(px<0 || py<0 || px>=SOURCE_W || py>=SOURCE_H || !door[at])continue;
+                bright+=kind[at]==3u || (kind[at]==1u && light[at]>=23u);
+            }
+            timber[i]=bright<3u;
+        }
+        for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(timber[i])kind[i]=2u;
+    }
     for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++){
         int i=y*SOURCE_W+x;
         unsigned g=graphic[i],material=FIXTURE_STONE,depth,value;
@@ -6174,6 +6193,19 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
         else if(hue==3u || door[i])material=FIXTURE_METAL;
         if(material==FIXTURE_METAL){
             const uint8_t *c=pigment[16u|(indexed[(y+VIEW_Y)*320+x]&15u)];
+            /* White beside the yellow of a door fitting is the shine of its
+             * gold. The shader gives gold a shine of its own. */
+            if(door[i] && kind[i]==1u && light[i]>=56u){
+                const uint8_t *gold=NULL;
+                unsigned yellow=0;
+                for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++){
+                    const int px=x+dx,py=y+dy;
+                    if(px<0 || py<0 || px>=SOURCE_W || py>=SOURCE_H || !door[py*SOURCE_W+px])continue;
+                    const uint8_t *by=pigment[16u|(indexed[(py+VIEW_Y)*320+px]&15u)];
+                    if(by[0]>=40u && by[1]*3u>=by[0]*2u && by[2]*3u<by[0]){gold=by;yellow++;}
+                }
+                if(yellow>=3u)c=gold;
+            }
             for(int k=0;k<3;k++)paint[i*4+k]=(uint8_t)((c[k]*255u+31u)/63u);
         }else{
             unsigned sum=0,n=0;

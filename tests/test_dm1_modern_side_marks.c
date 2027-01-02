@@ -150,10 +150,10 @@ int main(void)
         pixel(60,120)[3]=6;                      /* A creature in front. */
         dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&door,
             (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,linear,1.0f,NULL);
-        CHECK(pixel(60,120)[0]==60 && pixel(62,120)[0]>100);
+        CHECK(pixel(60,120)[0]==60 && pixel(62,120)[0]>66);
         CHECK(pixel(30,120)[0]==60 && pixel(290,120)[0]==60);         /* Jambs. */
-        CHECK((pixel(62,280)[0]>100)==(!open || !rising));            /* Below. */
-        CHECK((pixel(140,120)[0]>100)==(!open || rising));            /* Middle. */
+        CHECK((pixel(62,280)[0]>66)==(!open || !rising));            /* Below. */
+        CHECK((pixel(140,120)[0]>66)==(!open || rising));            /* Middle. */
         if(!open)CHECK(pixel(160,196)[0]==60);                        /* Hole. */
         /* The bars cover a creature behind them. */
         memset(things,0,sizeof(things));
@@ -162,7 +162,7 @@ int main(void)
         things[120*WIDTH+60]=16;things[120*WIDTH+62]=45;
         dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&door,
             (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,linear,1.0f,things);
-        CHECK(pixel(60,120)[0]==60 && pixel(62,120)[0]>100);
+        CHECK(pixel(60,120)[0]==60 && pixel(62,120)[0]>66);
     }
     /* A solid panel only covers the leaf. */
     {
@@ -171,7 +171,7 @@ int main(void)
         pixel(62,120)[3]=2;
         dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&door,
             (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f,NULL);
-        CHECK(pixel(62,120)[0]>100 && pixel(64,120)[0]==60);
+        CHECK(pixel(62,120)[0]>66 && pixel(64,120)[0]==60);
     }
 
     /* A button stands on the right jamb of an open door as well, and the
@@ -197,7 +197,7 @@ int main(void)
         dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&closed,
             (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f,NULL);
         const int edge=pixel(26*SCALE,90*SCALE)[0],middle=pixel(80*SCALE,90*SCALE)[0];
-        CHECK(middle>100 && middle-edge<4 && edge-middle<4);
+        CHECK(middle>66 && middle-edge<4 && edge-middle<4);
         /* A distant leaf goes into the dark with the stone. */
         const float depth=columns[80*SCALE].depth;
         for(int i=0;i<2;i++){
@@ -224,6 +224,28 @@ int main(void)
             rivet+=p[0]<90 && p[1]*2>p[0];
         }
         CHECK(plate>45*75*SCALE*SCALE && rivet>6*SCALE*SCALE && rivet<40*SCALE*SCALE);
+    }
+
+    /* The dark gray grain of a wooden panel becomes brown wood, and a light
+     * gray lock on it stays gray. */
+    {
+        const Dm1ModernSideDoor closed={1.0f,1,0,0};
+        static const uint8_t brown[3]={142,59,0},shade[3]={70,59,45},iron[3]={179,149,113};
+        memcpy(palette[20],brown,3);memcpy(palette[21],shade,3);memcpy(palette[22],iron,3);
+        for(int y=0;y<88;y++)for(int x=0;x<96;x++)
+            pages[0][y*224+x]=x>=40 && x<56 && y>=36 && y<52?22:x%4==0?21:20;
+        clear();
+        for(int y=0;y<HEIGHT;y++)for(int x=20*SCALE;x<141*SCALE;x++)pixel(x,y)[3]=2;
+        dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&closed,
+            (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f,NULL);
+        int wood=0,gray=0,lock=0;
+        for(int y=60*SCALE;y<75*SCALE;y++)for(int x=24*SCALE;x<136*SCALE;x++){
+            const uint8_t *p=pixel(x,y);
+            if(p[0]>p[2]*3)wood++;else gray++;
+        }
+        for(int y=94*SCALE;y<99*SCALE;y++)for(int x=76*SCALE;x<84*SCALE;x++)
+            lock+=pixel(x,y)[0]<pixel(x,y)[2]*3/2;
+        CHECK(wood==15*112*SCALE*SCALE && !gray && lock==5*8*SCALE*SCALE);
     }
 
     puts("side marks ok");

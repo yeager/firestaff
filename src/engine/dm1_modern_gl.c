@@ -744,7 +744,7 @@ static const char fragment_shader[]=
  /* Smooth outlines. Neighbours vote on the material of each output pixel,
   * so a diagonal edge does not follow the squares of the source page. */
  "  vec2 at=voteAt;\n"
- "  ivec2 base=ivec2(floor(at));vec4 votes=vec4(0),tone[4],best=vec4(0),code=vec4(0);float open=0.0,most=0.0;int beside=0;vec4 rise=vec4(0);vec3 mid=vec3(0);float height=0.0,halo=0.0;\n"
+ "  ivec2 base=ivec2(floor(at));vec4 votes=vec4(0),tone[4],best=vec4(0),code=vec4(0);float open=0.0,most=0.0,missing=0.0;int beside=0;vec4 rise=vec4(0);vec3 mid=vec3(0);float height=0.0,halo=0.0;\n"
  "  vec4 slope=vec4(0),lean=vec4(0),spread=vec4(0.0001),hue[7];for(int k=0;k<4;k++)tone[k]=vec4(0);for(int h=0;h<7;h++)hue[h]=vec4(0);\n"
  "  for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ivec2 p=base+ivec2(i,j)*stride;\n"
  "   if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,limit)))continue;\n"
@@ -755,8 +755,11 @@ static const char fragment_shader[]=
  "    if(k==2)for(int h=0;h<7;h++)if(hue[h].a==0.0||distance(hue[h].rgb,paint.rgb)<0.02){hue[h]=vec4(paint.rgb,hue[h].a+w);break;}\n"
  "    if(k==2){float level=c==223.0?paint.a*2.0-1.0:sqrt(dot(paint.rgb,vec3(0.2126,0.7152,0.0722)));height+=w*level;rise+=w*vec4(d*level,d.x*d.x,1);mid+=w*vec3(d,level);}\n"
  "    lean[k]+=w*d.y;slope[k]+=w*d.y*paint.r;spread[k]+=w*d.y*d.y;if(w>best[k]){best[k]=w;code[k]=c;}}\n"
- "   else if(owner!=0||paint.a>0.5){open+=w;if(owner!=0&&w>most){most=w;beside=owner;}}}\n"
+ "   else if(owner!=0||paint.a>0.5){open+=w;if(owner!=0&&w>most){most=w;beside=owner;}}\n"
+ /* The place of a modelled fitting has no owner. It is still open beside a grate. */
+ "   else missing+=w;}\n"
  "  int k=0;for(int i=1;i<4;i++)if(votes[i]>votes[k])k=i;\n"
+ "  if(k==2&&code[2]<212.0)open+=missing;\n"
  /* Green on the floor or olive on a wall (progressive_olive) is moss. The grain of the stone makes
   * its edge uneven. */
  "  if(votes[2]>0.0&&k==2&&code[2]!=223.0){vec3 paint=tone[2].rgb/tone[2].a;\n"
@@ -895,8 +898,10 @@ static const char fragment_shader[]=
  "   float phase=95.0*p.x+34.0*bend,sharp=1.0-smoothstep(0.25,1.6,95.0*px);\n"
  "   float ring=0.5+0.5*sin(phase)*sharp;ring*=ring;\n"
  "   float tone=clamp(0.25+0.55*(1.0-ring)+0.9*(fibre.a-0.5),0.0,1.0);\n"
- "   ornamentSample.rgb=mix(vec3(0.36,0.25,0.16),vec3(0.66,0.49,0.33),tone)*(0.85+0.15*mod(bevel,4.0))*mix(bevel>=206.0?0.70:0.42,1.05,smoothstep(0.02,0.50,paint));\n"
- "   stoneForm=vec4(-0.22*cos(phase)*sharp*ring+0.5*(fibre.a-0.5),0.0,0.58+0.2*ring,clamp(paint/0.3,0.2,1.0));}\n"
+ "   ornamentSample.rgb=mix(vec3(0.35,0.262,0.19),vec3(0.66,0.515,0.385),tone)*(0.85+0.15*mod(bevel,4.0))*mix(bevel>=206.0?0.70:0.42,1.05,smoothstep(0.02,0.50,paint));\n"
+ "   stoneForm=vec4(-0.22*cos(phase)*sharp*ring+0.5*(fibre.a-0.5),0.0,0.58+0.2*ring,clamp(paint/0.3,0.2,1.0));\n"
+ /* The edges of boards and beams catch the light beside a dark joint. */
+ "   if(bevel<206.0)stoneForm.xy+=clamp(-2.2*vec2(fixtureRise.x,-fixtureRise.y),-0.6,0.6);}\n"
  "  else if(fixtureKind==2.0||fixtureKind==5.0){vec2 p=vec2(at.x,-at.y)*z/stoneFocal*2.6,gx=vec2(z/(stoneFocal*stoneView.z)*2.6,0),gy=gx.yx;\n"
  /* The pits of a turned fitting follow its own wall. */
  "   if(turned){p=place.uv*stoneTile*2.6;gx=place.gx*stoneTile*2.6;gy=place.gy*stoneTile*2.6;}\n"
@@ -907,6 +912,11 @@ static const char fragment_shader[]=
  "   stoneForm=vec4(lift+(form.xy*2.0-1.0)*0.30,0.40+0.12*form.w,clamp(0.35+1.6*paint,0.35,1.0));\n"
  /* The palette has a pure brown and a pure yellow. In warm light they turn
   * orange, so give them the colors of timber and gold. */
+ /* Doors are of rolled steel: smoother than the rock, cool, with a faint grain along the
+  * plates and a broad shine. */
+ "   bool steel=fixtureKind==2.0&&!turned;\n"
+ "   if(steel){vec2 roll=vec2(0.35,5.0);float streak=textureGrad(stoneMaps,vec3(p*roll,6.0),gx*roll,gy*roll).a-0.5;\n"
+ "    stoneForm.xy=lift*1.25+(form.xy*2.0-1.0)*0.07;stoneForm.z=0.34+0.10*form.w;skin.r=0.80*(0.96+0.5*streak)*mix(1.0,skin.r/0.80,0.25);}\n"
  "   vec3 parts=ornamentSample.rgb;float mirror=0.0;\n"
  "   if(bevel==222.0&&!portrait&&paint>0.15&&top-low<0.6*top){float glass=0.0,all=0.0;\n"
  "    for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){ivec2 p=ivec2(floor(voteAt))+ivec2(i,j);if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,limit)))continue;\n"
@@ -932,6 +942,7 @@ static const char fragment_shader[]=
  "    vec3 stone=mix(mix(bevel==222.0?vec3(0.40,0.55,0.60):vec3(0.26,0.58,0.54),bevel==222.0?vec3(0.11,0.18,0.23):vec3(0.13,0.21,0.40),deep),vec3(0.06,0.42,0.20),green)*top;\n"
  "    ornamentSample.rgb=mix(ornamentSample.rgb,stone,0.97*cool);stoneForm.z=mix(stoneForm.z,0.24,cool);}\n"
  "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0&&bevel!=222.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
+ "   if(steel){float gray=1.0-smoothstep(0.12,0.35,(top-low)/max(top,0.001));ornamentSample.rgb*=mix(vec3(1),vec3(0.66,0.75,0.89),gray);fixtureGloss=mix(1.0,3.0,gray);}\n"
  /* Moss: small cushions, thin and dark at the edge. */
  "   if(mossy>0.0){vec2 fine=vec2(4.7);vec4 knob=textureGrad(stoneMaps,vec3(p*fine,7.0),gx*fine,gy*fine);float hill=textureGrad(stoneMaps,vec3(p*fine,6.0),gx*fine,gy*fine).a;\n"
  "    ornamentSample.rgb=mix(vec3(0.13,0.15,0.045),vec3(0.30,0.36,0.10),clamp(0.5+7.0*(hill-0.5),0.0,1.0))*mix(0.6,1.0,mossy)*(1.0+0.8*clamp(z-1.9,0.0,2.0));sourceColor=vec3(1);\n"
@@ -955,7 +966,7 @@ static const char fragment_shader[]=
  "   if(mirror>0.0){vec3 shine=vec3(0.70,0.80,0.82);ornamentSample.rgb=mix(ornamentSample.rgb,shine,mirror);stoneForm=mix(stoneForm,vec4(0,0,0.24,1),mirror);}\n"
  "   else\n"
  /* Plates in the floor without a color of their own are stone slabs. */
- "   if(top-low<=0.2*top&&!portrait){bool plate=bevel==221.0;stoneForm.z=form.z;if(plate)sourceColor=sourceFloorColor;\n"
+ "   if(!steel&&top-low<=0.2*top&&!portrait){bool plate=bevel==221.0;stoneForm.z=form.z;if(plate)sourceColor=sourceFloorColor;\n"
  /* Gray fittings on a wall are of the same stone, with some iron among
   * them. The gray of the plain walls and floors is 0.71. */
  "    vec3 stone=textureLod(stoneMaps,vec3(place.uv,plate?2.0:0.0),12.0).rgb*mix(1.0,skin.r/0.80,plate?0.7:1.0);\n"
@@ -1047,6 +1058,10 @@ static const char fragment_shader[]=
  "#ifdef CARVED_STONE\n"
  " bool detailed=sourceMesh&&!skinned&&vUv.x>=8.0;\n"
  " bool fitted=stoneMapsReady!=0&&vTint< -2.28&&vTint> -2.34;\n"
+ /* A grate, a barred window in a door and a door frame are painted on the source page
+  * (F0111, F0109), in front of every fitting further away. */
+ " if(fitted&&fixture&&stoneMapsReady==1&&bevel<212.0&&\n"
+ "    stoneBack+mod(bevel,4.0)-0.2<dot(vModelPosition.xz-cameraXZ+cameraForward*stoneBack,cameraForward)-0.3)discard;\n"
  "#else\n"
  " const bool detailed=false;\n"
  "#endif\n"
@@ -1518,8 +1533,9 @@ static const char fragment_shader[]=
  "    shaded=mix(shaded,reflected,clamp(fresnel,0.02,0.98));}}\n"
  "#ifdef CARVED_STONE\n"
  " if(!torchOnly&&!fitted&&!waterSurface)shaded+=base*fireLight(vec3(vWorldPosition.x,vWorldPosition.y*0.7145-0.1608,vWorldPosition.z),n,1.0);\n"
- /* Things far ahead go into the dark with the stone around them. */
- " if(!carved)shaded*=1.0-smoothstep(4.6,9.0,stoneBack+dot(vWorldPosition.xz-cameraXZ,cameraForward));\n"
+ /* Things far ahead go into the dark with the stone around them. A door or
+  * frame on the source page has its own distance, not that of the mesh behind it. */
+ " if(!carved&&!framed)shaded*=1.0-smoothstep(4.6,9.0,stoneBack+dot(vWorldPosition.xz-cameraXZ,cameraForward));\n"
  "#endif\n"
  " hdrColor=vec4(shaded*(vTint< -1.5||(vTint>1.5&&vSpriteLayer>=0.0)?1.0:abs(vTint)),rough);\n"
  /* The floor reflection pass first removes environment light that the
