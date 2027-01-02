@@ -480,23 +480,26 @@ def screamer(model):
 
 
 def vexirk(model):
-    """A grey habit with a yellow cord, red hands, and nothing but two red eyes in the hood."""
+    """An orange-brown habit without a cord, olive hands, and two blue eyes in a dark hood held upright."""
     p, _, at = model.texels()
     tint = model.maps["colour"][at]
     light = tint.mean(1, keepdims=True)
     out = np.abs(p[:, 0])
-    cloth = light * np.array((1.25, 1.30, 1.42))
+    cloth = (light + 0.03) * np.array((1.62, 0.84, 0.14))
     hand = (ramp((out - 0.40) / 0.02) * ramp((p[:, 1] - 0.74) / 0.02) * ramp((1.02 - p[:, 1]) / 0.02) * ramp((light[:, 0] - 0.20) / 0.08))[:, None]
-    belt = ramp((0.024 - np.abs(p[:, 1] - 1.092)) / 0.006) * (out < 0.24)
-    end = ramp((light[:, 0] - 0.19) / 0.04) * (np.abs(p[:, 0] - 0.035) < 0.045) * (p[:, 1] > 0.55) * (p[:, 1] < 1.1) * (p[:, 2] > 0.1)
-    cord = np.maximum(belt, end)[:, None]
-    tint = cloth * (1 - hand) + hand * light * np.array((1.05, 0.33, 0.24))
-    tint = tint * (1 - cord) + cord * np.clip(light * 2.6, 0, 1) * np.array((0.95, 0.72, 0.20))
+    tint = cloth * (1 - hand) + hand * light * np.array((0.70, 0.60, 0.20))
     face = np.linalg.norm((p - (0, 1.53, 0.33)) / (0.095, 0.14, 0.115), axis=1)
-    tint *= (0.10 + 0.90 * ramp((face - 0.92) / 0.12))[:, None]
-    eye = np.hypot((out - 0.037) / 0.016, (p[:, 1] - 1.561 - 0.25 * (out - 0.037)) / 0.007)
+    dark = ramp((face - 0.92) / 0.12)[:, None]
+    tint = tint * (0.06 + 0.94 * dark) + (1 - dark) * 0.16 * light * np.array((0.7, 0.8, 1.2))
+    eye = np.hypot((out - 0.037) / 0.019, (p[:, 1] - 1.561 - 0.25 * (out - 0.037)) / 0.010)
     eye = (ramp((1.15 - eye) / 0.3) * (p[:, 2] > 0.34) * (p[:, 2] < 0.43))[:, None]
-    model.maps["colour"][at] = np.clip(tint * (1 - eye) + eye * np.array((1.0, 0.10, 0.03)), 0, 1)
+    model.maps["colour"][at] = np.clip(tint * (1 - eye) + eye * np.array((0.10, 0.22, 1.0)), 0, 1)
+    # It used to stoop so far that the hood hid behind the shoulders.
+    q = model.p
+    root = np.array((0, 1.42, 0.10))
+    hood = ramp((0.50 * (q[:, 1] - 1.42) + 0.87 * (q[:, 2] - 0.08) - 0.01) / 0.20)
+    hood = (hood * ramp((0.27 - np.abs(q[:, 0])) / 0.13) * ramp((q[:, 1] - 1.10) / 0.10))[:, None]
+    q += hood * ((q - root) * (1.34, 1.36, 1.18) @ turn((1, 0, 0), -27).T + root + (0, 0.05, -0.12) - q)
 
 
 def muncher(model):

@@ -1,3 +1,15 @@
+## The Vexirk's robe and hood in DM1 and CSB Modern
+
+The Vexirk had a gray habit with a yellow cord and red hands, and it stooped so
+far that it looked headless from behind. All Vexirks that the PC 3.4 dungeon
+places stand on map 8, where Original draws an orange-brown habit, a dark face,
+blue eyes and olive hands. The same Tripo model now has those colours, an
+upright and larger hood, a shorter and wider body, and hands held together
+before it. The change is in `tools/edit_dm1_creature.py` and
+`tools/dm1_creature_rigs_robed.py`; the body and maps were exported again by
+Claude Opus 5.6. Compared with Original from the front, the back and the side,
+and in the spell pose, with software OpenGL only.
+
 ## Brass and bronze locks on walls in DM1 Modern
 
 The locks looked like stickers: the white, gray and red edge lines of the

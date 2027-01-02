@@ -289,20 +289,37 @@ VEXIRK = dict(
     hem=(0.25, 0.05, -0.10),
 )
 
+def vexirk_walk(t):
+    """Short steps with the hands held together before the body."""
+    s = wave(2 * t)
+    return robed_pose(
+        hips=(0, 3 * s, 0),
+        chest=(-8 + 1.5 * wave(4 * t), -4 * s, 3 * wave(2 * t + 0.25)),
+        head=(1.5 * wave(4 * t + 0.2), 4 * s, 0),
+        left=(6 - 5 * s, -14),
+        right=(6 + 5 * s, -14),
+        left_fore=(20 + 4 * wave(2 * t + 0.1), -12),
+        right_fore=(20 + 4 * wave(2 * t + 0.6), -12),
+        skirt=(7 * s, -7 * s),
+        shift=(0.012 * wave(2 * t + 0.25), 0.010 * wave(4 * t), 0),
+    )
+
+
 RIGS[14] = dict(
     name="Vexirk",
     sha256="6e0aa3f2839f2df2914bed011ee370723756964494f1a48764d719cd166214be",
     joints=robed(VEXIRK, {**ROBE, "pelvis": 0.24, "spine": 0.24, "chest": 0.24, "head": 0.18, "skirt": 0.32}),
     limits=sleeve_limits(([0.6, 0.9, 1.1, 1.3, 1.5], [0.36, 0.33, 0.27, 0.29, 0.26]), 0.6, 1.62),
     relax=8,
-    walk=lambda t: robed_walk(2 * t, lean=3, stride=7, sway=4, arms=8),
+    stretch=(1.14, 0.84, 1.05),
+    walk=vexirk_walk,
     strike=lambda u: robed_pose(
         **between_two(
             dict(chest=(8, 0, 0), left=(24, 4), right=(24, 4), left_fore=(20, 0), right_fore=(20, 0), hands=(20, 20), head=(4, 0, 0)),
             dict(chest=(-9, 0, 0), left=(34, 34), right=(34, 34), left_fore=(66, 0), right_fore=(66, 0), hands=(6, 6), head=(-14, 0, 0)),
         )(u)
     ),
-    glow=lambda c: np.clip((c[..., 0] - c[..., 1] - 0.55) * 5, 0, 1),
+    glow=lambda c: np.clip((c[..., 2] - c[..., 0] - 0.45) * 3, 0, 1),
     span=57 / 64 / 1.8,
     frame=64,
 )

@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 and CSB Modern, the Vexirk wears its orange-brown habit again and holds its hood upright, with a dark face and blue eyes. It was gray with a yellow cord, and looked headless from behind.
 - In DM1 Modern, brass and bronze locks on walls have rounded metal edges and a thin shadow on the stone instead of painted white and red lines.
 - In DM1 and CSB Modern, the two small hidden switches in the walls are a dark hole with a stone knob, as in the original. They were pale patches that were hard to find.
 - In DM1 Modern, fountains, manacles and other ornaments on the outer walls of a map are visible again. They were missing on walls along the first column and row.

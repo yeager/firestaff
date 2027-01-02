@@ -140,8 +140,9 @@ mesh and the rig:
   strike. Column and jets slide into themselves, so nothing passes the floor.
 - The Wizard Eye has two grey inner eyelids. They leave a slit at rest and open in
   the strike.
-- The Vexirk raises both hands beside its hood when it casts. It wears a grey habit with
-  a yellow cord, and only two red eyes show in the hood.
+- The Vexirk raises both hands beside its hood when it casts. It wears an orange-brown
+  habit, as on map 8, and only two blue eyes show in its dark face. The hood stands
+  upright, a third larger than in the source file, and the hands are olive.
 - The Muncher is red with dark blotches and has larger mouths on its arms. It throws them
   up, facing the party, in the strike.
 - The Trolin's hide is dappled in blue, and green on the legs.
