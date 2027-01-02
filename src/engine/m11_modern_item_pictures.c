@@ -137,7 +137,7 @@ static const uint8_t *theron_picture(int icon)
         char name[16];
         tried[icon] = 1;
         (void)snprintf(name, sizeof(name), "theron-%03d", icon);
-        pictures[icon] = find(name);
+        pictures[icon] = find(name, NULL, NULL);
     }
     return pictures[icon];
 }
