@@ -131,6 +131,11 @@ boards of the shader. When the party stands at the edge of the 32 x
 32 grid, the stone camera stands outside it. `build_vertices` then adds the two
 walls beside the camera, which hide doors, sparks and things behind them.
 
+A side door fills the rows that the original gives its panel, 18 to 104 one
+square ahead, so that it meets the part in the middle view. It ends three rows
+below the line where the floor meets a wall at that depth. The black rim of a
+wooden panel takes the boards beside it.
+
 ## Things that lie together
 
 F0115 draws the things of a square over each other. Their models have bodies, so

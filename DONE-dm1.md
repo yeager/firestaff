@@ -15687,3 +15687,12 @@ with the black slot of the door. It was a dark slab with a soft shade. Looked at
 on PC 3.4 in two doorways and on Atari ST 1.2, Amiga 2.0 and 3.6 in one, software
 OpenGL only. `dm1_modern_carved_stone_gl`
 checks the light of the post and its slot; `dm1_modern_still_gl` passed as well.
+
+## Doors across the edge of the middle view at 32:9
+
+A door beside the view was smaller in the side band than in the middle view, so
+it broke in two at the edge. Both parts now have the same place and size, one and
+two squares ahead, and wooden doors lose the black teeth of their rim. Looked at
+on PC 3.4 in fourteen views at 1920 x 540, software OpenGL only.
+`dm1_modern_side_marks` checks the rim; `dm1_modern_carved_stone_gl` and
+`dm1_modern_still_gl` passed as well.

@@ -61,8 +61,10 @@ static Sample sample(const uint8_t *page,const float (*color)[3],const float *br
     return s;
 }
 
-/* The opening that door_geometry in dm1_modern_gl.c leaves. */
-static const float DOOR_JAMB=0.12f,DOOR_TOP=0.04f,DOOR_WIDTH=0.76f,DOOR_HEIGHT=0.96f;
+/* The opening that door_geometry in dm1_modern_gl.c leaves. The panel of a D1
+ * door covers rows 18 to 104 of the original view and ends three rows below
+ * the line where the floor of its square meets a wall at that depth. */
+static const float DOOR_JAMB=0.12f,DOOR_TOP=0.033f,DOOR_WIDTH=0.76f,DOOR_HEIGHT=1.0f;
 
 /* The light of the stone in coarse cells, without its joints and grain. With
  * doors set, stone that shows through the opening of a door is left out: it
@@ -410,6 +412,14 @@ static int wooden_panel(const uint8_t *page,const uint8_t (*palette)[3],uint8_t 
         if(kinds[at]==2 && c[1]>=20u && (sides&3)!=3 && (sides&12)!=12)boards[at]=(uint8_t)brown;
         if(kinds[at]==3 && c[1]>=200u && yellow>=3)boards[at]=(uint8_t)gold;
     }
+    /* The ragged rim of the picture is black or open. The boards go on there,
+     * with the joints of the next whole row. */
+    for(int y=0;y<88;y++)for(int x=0;x<PAGE_W;x++){
+        const int inX=x<2?2:x>=PAGE_W-2?PAGE_W-3:x,inY=y<2?2:y>=84?83:y;
+        const int at=y*PAGE_W+x;
+        if((inX!=x || inY!=y) && (page[at]==255u || palette[page[at]&31u][0]<48u))
+            boards[at]=boards[inY*PAGE_W+inX];
+    }
     return 1;
 }
 
@@ -479,7 +489,8 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
         for(int y=from;y<to;y++){
             const size_t at=(size_t)y*WIDTH*scale+x;
             uint8_t *out=rgba+at*4u;
-            if(out[3]!=LEAF && !(door->seeThrough && (out[3]<=LEAF || out[3]==CEILING ||
+            const int foot=out[3]==FLOOR && !door->seeThrough && y+1>=(high+0.967f*unit)*scale;
+            if(out[3]!=LEAF && !foot && !(door->seeThrough && (out[3]<=LEAF || out[3]==CEILING ||
                (things && things[at]>distance_code(column->depth)))))continue;
             const float v=((y+0.5f)/scale-high)/lines;
             if(v<0.0f || v>=bottom)continue;

@@ -2901,10 +2901,10 @@ static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
 static int side_door_leaf(VertexList *list,const Dm1ModernScene *scene,
                           int x,int z,int axis,float sign){
  static const float part[8][6]={ /* u0,u1,y0,y1,tint,advance when closed */
-  {0.12f,0.88f,-0.5f,0.46f,0.12f,0.0f},
-  {0.488f,0.512f,-0.5f,0.46f,0.035f,0.006f},
-  {0.12f,0.132f,-0.5f,0.46f,0.07f,0.006f},
-  {0.868f,0.88f,-0.5f,0.46f,0.07f,0.006f},
+  {0.12f,0.88f,-0.5f,0.467f,0.12f,0.0f},
+  {0.488f,0.512f,-0.5f,0.467f,0.035f,0.006f},
+  {0.12f,0.132f,-0.5f,0.467f,0.07f,0.006f},
+  {0.868f,0.88f,-0.5f,0.467f,0.07f,0.006f},
   {0.13f,0.87f,0.206f,0.234f,0.20f,0.008f},
   {0.13f,0.87f,-0.214f,-0.186f,0.20f,0.008f},
   {0.412f,0.448f,-0.026f,0.026f,0.72f,0.010f},
@@ -2916,7 +2916,7 @@ static int side_door_leaf(VertexList *list,const Dm1ModernScene *scene,
  for(int i=0;i<8;i++)for(int half=0;half<(door->vertical||state==4?1:2);half++){
   float u0=part[i][0],u1=part[i][1],y0=part[i][2],y1=part[i][3];
   if(door->vertical){
-   y0+=0.96f*gone;y1=fminf(y1+0.96f*gone,0.46f);
+   y0+=0.967f*gone;y1=fminf(y1+0.967f*gone,0.467f);
   }else if(state<4){
    const float slide=(half?0.38f:-0.38f)*gone;
    if(half)u0=fmaxf(u0,0.5f);
@@ -2950,7 +2950,7 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  if(scene->lateralWorld && scene->sourceDoor[z][x].present){
   DQ(0,-leftWing,0.12f,-0.5f,0.5f,1.0f,0.0f);
   DQ(0,0.88f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.0f);
-  DQ(0,0.12f,0.88f,0.46f,0.5f,1.0f,0.0f);
+  DQ(0,0.12f,0.88f,0.467f,0.5f,1.0f,0.0f);
   return side_door_leaf(list,scene,x,z,axis,sign);
  }
  /* Keep the stone frame on the slab plane. Moving it toward the camera

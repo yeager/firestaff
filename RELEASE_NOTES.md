@@ -7,6 +7,7 @@
 - In CSB Modern, the beams, locks and barred windows on doors have straighter edges instead of pixel steps.
 - In DM1 and CSB Modern, the door frame seen from inside a doorway is a stone post with the black slot of the door. It was a dark slab.
 - In CSB Modern, broken doors have torn edges instead of square pixels.
+- In DM1 Modern at 32:9, a door at the edge of the middle view no longer breaks in two.
 - In DM1 Modern, manacles, torches and other fittings on a wall three squares ahead no longer show through the wall beside you.
 - In DM1 Modern, a closed door four squares or more away is dimly seen as a grate, boards, iron or the lightning of Ra. It looked like an open passage, or like a black hole.
 - In CSB Modern, long corridors and large halls fade into the dark, with their walls and closed doors dimly seen. They ended in a black box three squares away.

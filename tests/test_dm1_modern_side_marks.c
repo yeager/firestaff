@@ -258,6 +258,20 @@ int main(void)
         const uint8_t *rim=pixel((int)(69.2f*SCALE),97*SCALE);
         CHECK(rim[0]>rim[2]*5/2);
         CHECK(wood==15*112*SCALE*SCALE && !gray && lock==5*8*SCALE*SCALE);
+        /* A black rim around the boards is no part of them. */
+        for(int y=0;y<88;y++)for(int x=0;x<96;x++)
+            pages[0][y*224+x]=x<1 || x>94 || y<1 || y>84?0:20;
+        clear();
+        for(int y=0;y<HEIGHT;y++)for(int x=20*SCALE;x<141*SCALE;x++)pixel(x,y)[3]=2;
+        dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&closed,
+            (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f,NULL);
+        int teeth=0,changed=0;
+        for(int y=0;y<HEIGHT;y++)for(int x=22*SCALE;x<138*SCALE;x++){
+            const uint8_t *p=pixel(x,y);
+            teeth+=p[0]<40;changed+=p[0]>p[2]*3;
+        }
+        printf("boards: %d pixels, %d black\n",changed,teeth);
+        CHECK(changed>100*100*SCALE*SCALE && !teeth);
     }
 
     puts("side marks ok");
