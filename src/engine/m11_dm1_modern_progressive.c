@@ -1967,7 +1967,8 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
             dm1_modern_joint_covers(art,cover);
             for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(cover[i])memset(art+i*4,0,4u);
             dm1_modern_mend_plate(art,SOURCE_W,SOURCE_H,global);
-            if(global!=DM1_FITTING_MIRROR)dm1_modern_plain_metal(art,SOURCE_W,SOURCE_H);
+            if(global!=DM1_FITTING_MIRROR && !dm1_modern_plain_metal(art,SOURCE_W,SOURCE_H))
+                dm1_modern_turquoise_plate(art,SOURCE_W,SOURCE_H);
             for(int y=0;y<DM1_MODERN_TEXT_H;y++)
                 memcpy(out+(size_t)y*SOURCE_W*4,art+((size_t)(TOP+y)*SOURCE_W+LEFT)*4,DM1_MODERN_TEXT_W*4);
             scene->text[at].code=(uint8_t)(view->world.party.mapIndex?FIXTURE_WALL:FIXTURE_MIRROR);

@@ -1,3 +1,11 @@
+## Turquoise lock in DM1 Modern
+
+The cyan lock with blue patches (map 6 at 16,5 north) looked like camouflage
+paint in a ragged frame. It is a plate of polished turquoise now, and so are the
+blue inlays of other ornaments. Of 126 wall ornaments on PC 3.4, only the six
+with turquoise changed. Looked at with software OpenGL only. Tests:
+`dm1_modern_marks`, `dm1_modern_carved_stone_gl`, `dm1_modern_still_gl`.
+
 ## Stones and buttons of doors in DM1 Modern
 
 The rubies on gold and steel door locks looked like brown holes, the blue

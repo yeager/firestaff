@@ -224,6 +224,44 @@ static inline int dm1_modern_plain_metal(uint8_t *art,int width,int height)
     return 1;
 }
 
+/* One lock is a plate of turquoise: cyan with patches of pure blue, in a frame
+ * of white and gray lines. Keep the plate as a clean rectangle with the
+ * keyhole, and the patches as a darker tone. The shader gives it an edge and
+ * veins. Returns 1 for such a plate. The art is RGBA. */
+static inline int dm1_modern_turquoise_plate(uint8_t *art,int width,int height)
+{
+    unsigned cyan=0,blue=0,solid=0,held=0,rows[256]={0},columns[256]={0};
+    int top=height,bottom=-1,left=width,right=-1;
+    if(width>256 || height>256)return 0;
+    for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+        const uint8_t *c=art+(y*width+x)*4;
+        if(!c[3])continue;
+        solid++;
+        if(c[2]<96u || c[0]*3u>c[2])continue;
+        if(c[1]*4u>=c[2]*3u)cyan++;else blue++;
+        rows[y]++;columns[x]++;
+    }
+    if(cyan<60u || !blue || (cyan+blue)*5u<solid*2u)return 0;
+    for(int y=0;y<height;y++)if(rows[y]>=8u){if(top>y)top=y;bottom=y;}
+    for(int x=0;x<width;x++)if(columns[x]*2u>=(unsigned)(bottom-top+1)){if(left>x)left=x;right=x;}
+    for(int y=top;y<=bottom;y++)for(int x=left;x<=right;x++)held+=rows[y] && art[(y*width+x)*4+3]!=0;
+    if(right-left<7 || bottom-top<4 || held*10u<(unsigned)((right-left+1)*(bottom-top+1))*9u ||
+       (cyan+blue)*10u<held*7u)return 0;
+    for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+        uint8_t *c=art+(y*width+x)*4;
+        if(x<left || x>right || y<top || y>bottom){c[0]=c[1]=c[2]=c[3]=0u;continue;}
+        const int edge=x==left || x==right || y==top || y==bottom;
+        const int colored=c[2]>=96u && c[0]*3u<=c[2];
+        if(!colored && !edge && c[3] && c[0]<170u){
+            c[0]=c[1]=c[2]=8u;                   /* The keyhole. */
+            continue;
+        }
+        const int dark=colored && !edge && c[1]*4u<c[2]*3u;
+        c[0]=dark?10u:20u;c[1]=dark?138u:200u;c[2]=dark?158u:214u;c[3]=255u;
+    }
+    return 1;
+}
+
 /* The page holds 224 x 136 source pixels. The view starts at originX and
  * originY of the RGBA canvas and each source pixel covers scale squared.
  * Optional material IDs cover the view only. They keep meshes in front. */

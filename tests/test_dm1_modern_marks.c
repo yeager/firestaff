@@ -127,6 +127,21 @@ int main(void)
     if(!dm1_modern_plain_metal(art,224,136) || art[(40*224+60)*4+2]!=109){fprintf(stderr,"hole of the button\n");bad=1;}
     for(int i=0;i<224*136;i++)if(art[i*4+3])art[i*4]=art[i*4+1]=art[i*4+2]=146;
     if(dm1_modern_plain_metal(art,224,136)){fprintf(stderr,"stone taken for metal\n");bad=1;}
+    /* A turquoise lock: its patches and ragged frame go, the keyhole stays. */
+    memset(art,0,sizeof(art));
+    for(int y=0;y<16;y++)for(int x=0;x<28;x++){
+        uint8_t *p=art+((40+y)*224+60+x)*4;
+        const int frame=x==0 || x==27 || y==0 || y==15,hole=x==13 && y>4 && y<11;
+        p[0]=frame?255:0;p[1]=frame?255:hole?0:(x+y)%5?219:0;p[2]=frame?255:hole?0:255;p[3]=255;
+    }
+    if(dm1_modern_plain_metal(art,224,136) || !dm1_modern_turquoise_plate(art,224,136) ||
+       art[(40*224+70)*4+3] || art[(47*224+73)*4+2]>24){fprintf(stderr,"turquoise lock\n");bad=1;}
+    for(int y=1;y<15;y++)for(int x=1;x<27;x++){
+        const uint8_t *p=art+((40+y)*224+60+x)*4;
+        if(!p[3] || (p[2]>24 && p[1]*4<p[2]*3)){fprintf(stderr,"turquoise at %d %d\n",x,y);bad=1;}
+    }
+    for(int i=0;i<224*136;i++)if(art[i*4+3])art[i*4]=art[i*4+1]=art[i*4+2]=146;
+    if(dm1_modern_turquoise_plate(art,224,136)){fprintf(stderr,"stone taken for turquoise\n");bad=1;}
     if(!bad)puts("modern marks: ok");
     return bad;
 }

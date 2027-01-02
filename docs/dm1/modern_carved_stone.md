@@ -214,6 +214,13 @@ white, gray and red lines. `dm1_modern_plain_metal` turns these into tones of
 the metal in DM1 Modern. The shader rounds the edge of such a plate and darkens
 the stone beside and below it (`plateEdge` and `plateShade`).
 
+## Turquoise
+
+One wall lock is cyan with blue patches in a painted frame.
+`dm1_modern_turquoise_plate` keeps it as a clean rectangle with its keyhole.
+The shader makes it, and every cyan or blue inlay in a wall, polished turquoise
+with thin brown veins. Green stones stay emerald.
+
 ## Door buttons
 
 A door button is bronze in a dark hole. Its colored pixels become bronze,
