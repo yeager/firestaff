@@ -577,9 +577,9 @@ static const char scene_fragment_source[] =
     "ivec2 p=clamp(ivec2(floor(uv*vec2(sz))),ivec2(0),sz-1);"
     "coverage=texelFetch(albedo_atlas,p,0).a;"
     /* A soft mean of the cutout turns the steps of a wall fitting into curves. */
-    "\n#ifdef CSB_STONE\nif(decal_mode==1){vec3 paint=vec3(0.0);"
+    "\n#ifdef CSB_STONE\nif(decal_mode==1||decal_mode>=6){vec3 paint=vec3(0.0);"
     "float sum=0.0,all_w=0.0;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){"
-    "float w=exp(-0.30*float(i*i+j*j));vec2 q=uv+vec2(i,j)*2.0/vec2(sz);"
+    "float w=exp(-0.30*float(i*i+j*j));vec2 q=uv+vec2(i,j)*(decal_mode==8?3.2:2.0)/vec2(sz);"
     "if(any(lessThan(q,vec2(0.0)))||any(greaterThan(q,vec2(1.0))))q=uv;"
     "vec4 part=textureLod(albedo_atlas,q,0.0);paint+=w*part.a*part.rgb;sum+=w*part.a;all_w+=w;}"
     "coverage=sum/all_w;paint/=max(sum,0.001);"
@@ -587,7 +587,10 @@ static const char scene_fragment_source[] =
      * prepare_wide_wall_decals gives the moss on a wall. Its edge follows the
      * grain of the stone, as in DM1 Modern. */
     "float leaf=paint.g/max(paint.r,0.001);"
-    "if(paint.g>0.02&&(world_normal.y>0.5?leaf>1.8&&paint.g>1.2*paint.b:leaf>2.2&&leaf<3.2&&paint.g>2.5*paint.b&&abs(world_normal.y)<0.5)){"
+    /* The beams of a door lose the steps of their shadows as well. Their
+     * gray nails stay sharp. */
+    "if(decal_mode==8)source=vec4(mix(source.rgb,paint,0.75-0.75*smoothstep(0.04,0.14,min(source.g,source.b)-min(paint.g,paint.b))),1.0);"
+    "if(decal_mode==1&&paint.g>0.02&&(world_normal.y>0.5?leaf>1.8&&paint.g>1.2*paint.b:leaf>2.2&&leaf<3.2&&paint.g>2.5*paint.b&&abs(world_normal.y)<0.5)){"
     "vec2 at=moss_plane()*5.3;float tuft=texture(stoneMaps,vec3(at,6.0)).a+0.5*texture(stoneMaps,vec3(at*2.7,6.0)).a-0.75;"
     "float odds=coverage/max(1.0-coverage,0.001)*exp(9.0*tuft);coverage=odds>=1.0?1.0:0.0;"
     "moss=clamp(0.5*log(max(odds,1.0)),0.001,1.0);source=vec4(paint,1.0);}}\n#endif\n"
@@ -683,7 +686,7 @@ static const char scene_fragment_source[] =
     "albedo=vec3(0.50,0.012,0.016)*top*(0.45+0.9*smoothstep(-0.03,0.03,fract(world_pos.y*4.0+0.5)-0.5));}"
     "else if(decal_mode==6){albedo=top*vec3(1.0,0.66,0.21);metal=0.45;detail.a=0.36;}"
     "else if(decal_mode==7){float rust=smoothstep(0.3,0.7,hue);"
-    "albedo=mix(lum*vec3(1.00,1.14,1.32),lum*vec3(1.6,0.80,0.40),rust);metal=0.40*(1.0-rust);detail.a=mix(0.42,0.8,rust);}"
+    "albedo=mix(lum*vec3(0.82,1.04,1.42),lum*vec3(1.6,0.80,0.40),rust);metal=0.40*(1.0-rust);detail.a=mix(0.42,0.8,rust);}"
     "else if(decal_mode==9){albedo=vec3(0.030,0.032,0.036)+lum*vec3(0.9,1.0,1.1);metal=0.30;detail.a=0.40;slope.xy*=1.6;}"
     "else{float wood=smoothstep(0.25,0.7,hue);albedo=mix(lum*vec3(0.45,0.50,0.56),lum*vec3(1.75,1.0,0.52),wood);"
     "metal=0.35*(1.0-wood);detail.a=mix(0.40,0.72,wood);}"

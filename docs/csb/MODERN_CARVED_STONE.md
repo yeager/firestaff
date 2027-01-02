@@ -163,3 +163,8 @@ G254 is smooth, rolled steel in the carved dungeon: `riveted_material` keeps a
 fifth of its relief and gets a cool tone and a faint grain along the plates,
 like the iron doors of DM1 Modern. The last row of the graphic, a broken line of
 black pixels, is left out.
+
+The cutout of a lock, window or beam on a door is a soft mean over the
+neighbouring source pixels, as for wall fittings, so its edge does not follow
+the pixel steps. Timber beams take a wider mean and also soften their painted
+shadow; their gray nails stay sharp.

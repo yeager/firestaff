@@ -26507,3 +26507,12 @@ without the row of black teeth below them. Looked at on FM Towns in three views
 at 1280 x 800 and four at 1920 x 540, in software OpenGL only. Passed:
 `csb_v22_wide_door_button_gl_original_E`,
 `csb_v22_wide_stone_door_button_gl_original_E`, `csb_v22_carved_stone_gl`.
+
+## Fittings on doors
+
+Beams, locks and barred windows on doors in CSB Modern have straighter edges
+instead of pixel steps, and iron fittings have a cooler tone. Looked at on FM
+Towns in six views at 1280 x 800, in software OpenGL only. Passed:
+`csb_v22_wide_door_button_gl_original_E`,
+`csb_v22_wide_stone_door_button_gl_original_E`, `csb_v22_carved_stone_gl`,
+`csb_v22_wide_shared_gl`.
