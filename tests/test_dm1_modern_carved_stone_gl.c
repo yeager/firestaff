@@ -420,7 +420,8 @@ static int check_beside(float *plain,float *hdr)
     scene.narrowWallX=0;
     printf("beside: %d and %d item pixels, %d gaps, %d wall pixels differ\n",
            shown[0],shown[1],gaps,changed);
-    if(shown[0] || shown[1]<20*S*S){fputs("the wall ahead hides the square beside it\n",stderr);return 84;}
+    /* draw_wall_depth gives the wall its painted width in both cases. */
+    if(shown[0]<20*S*S || shown[1]<20*S*S){fputs("the wall ahead hides the square beside it\n",stderr);return 84;}
     /* A few joints round differently because the wall has another shape. */
     if(gaps || changed>200){fputs("the wall ahead has changed\n",stderr);return 85;}
     return 0;

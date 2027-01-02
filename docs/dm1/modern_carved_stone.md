@@ -368,6 +368,13 @@ distance from its square, and the direction from the group. Pixels of a
 door, frame or stair behind a creature do not cut the model. Floor items
 beside creatures use their models as well.
 
+The dungeon's triangles are built for the camera of the source page. Once the
+stone is colored, a second depth target holds the walls where the stone camera
+shows them, and the bodies are tested against that. The ceiling is left out. Items
+stand 0.4 squares nearer than creatures in this pass, so the test alone puts
+them back by that much (`itemBehind`).
+The later passes read the first depth, with the bodies copied into it.
+
 A clock moves breathing and blows between game steps. The loop then
 presents about 30 times a second while a model is visible. If a frame
 costs more than 28 ms, it waits five seconds before it tries again. Tests and scripted runs follow

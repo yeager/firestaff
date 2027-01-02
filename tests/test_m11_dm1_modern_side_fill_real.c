@@ -247,30 +247,51 @@ static int band_lock(void)
     return gold>=300 && !raw;
 }
 
-/* The Oitu of map 11, 0 12 stands in front of a door. Its body covers the
- * door also where the original sprite left it visible. */
-static int body_before_door(int canvasX,int canvasW)
+/* Pixels that the creatures, armour and potions of a view change inside a part of the frame, in
+ * thousandths of its width and height. */
+static int creature_pixels(int map,int x,int z,int direction,const int box[4])
 {
     struct DungeonThings_Compat *things=view.world.things;
-    const int groups=things->groupCount,light=view.world.magic.magicalLightAmount;
+    const int groups=things->groupCount,armours=things->armourCount,potions=things->potionCount,
+              light=view.world.magic.magicalLightAmount;
     int covers=0;
-    place(11,0,13,0);
+    if(map!=view.world.partyMapIndex)(void)F0196_DM1_GROUP_InitializeActiveGroups_Compat(&view.world);
+    place(map,x,z,direction);
     /* F0003 activates the groups when the party arrives. */
     const int active=F0195_DM1_GROUP_AddAllActiveGroups_Compat(&view.world);
     view.world.magic.magicalLightAmount=99;
     SDL_Surface *with=frame();
-    things->groupCount=0;
+    things->groupCount=things->armourCount=things->potionCount=0;
     SDL_Surface *without=frame();
-    things->groupCount=groups;
+    things->groupCount=groups;things->armourCount=armours;things->potionCount=potions;
     view.world.magic.magicalLightAmount=light;
-    for(int y=with?with->h/3:0;with && without && y<with->h*3/5;y++){
+    for(int y=with?with->h*box[1]/1000:0;with && without && y<with->h*box[3]/1000;y++){
         const uint8_t *a=(const uint8_t *)with->pixels+(size_t)y*(size_t)with->pitch;
         const uint8_t *b=(const uint8_t *)without->pixels+(size_t)y*(size_t)without->pitch;
-        for(int x=canvasX;x<canvasX+canvasW*7/10;x++)covers+=abs(a[x*4]-b[x*4])>24;
+        for(int px=with->w*box[0]/1000;px<with->w*box[2]/1000;px++)covers+=abs(a[px*4]-b[px*4])>24;
     }
-    printf("body before a door: %d groups, %d pixels\n",active,covers);
+    printf("creatures of map %d: %d groups, %d pixels\n",map,active,covers);
     SDL_DestroySurface(with);SDL_DestroySurface(without);
-    return covers>=5000;
+    return covers;
+}
+
+/* The Oitu of map 11, 0 12 stands in front of a door, and its body covers the
+ * door also where the original sprite left it visible. Of the Oitu of 24 13,
+ * seen from 21 12, a strip is missing beside the wall when the depth of that
+ * wall is wider than its picture. The Beholder three squares from 9, 2 28
+ * loses the stalks to a ceiling that hangs too low. From 1, 12 9 the wall
+ * ahead hides the boots that lie beside and behind it, but not the flasks in
+ * the alcove ahead of 6, 4 2. */
+static int whole_creatures(void)
+{
+    static const int door[4]={275,333,590,600},corner[4]={507,390,517,515},stalks[4]={317,315,360,353},
+                     boots[4]={322,520,355,605},
+                     flasks[4]={419,525,447,625};
+    return (creature_pixels(11,0,13,0,door)>=5000) &
+           (creature_pixels(11,21,12,1,corner)>=100) &
+           (creature_pixels(9,2,28,1,stalks)>=150) &
+           (creature_pixels(1,12,9,1,boots)==0) &
+           (creature_pixels(6,4,2,3,flasks)>=100);
 }
 
 /* A model replaces the torch on the wall ahead at map 0, 4 14. It looks
@@ -491,7 +512,7 @@ int main(void)
     }
     printf("side fill: %d of %d poses, strict walk %d of %d compared, canvas changed %d, failed %d\n",
            filled,poses,strict,compared,changed,failed);
-    const int body=body_before_door(canvasX,canvasW);
+    const int body=whole_creatures();
     backend(0);
     M11_Render_Shutdown();
     M11_GameView_Shutdown(&view);

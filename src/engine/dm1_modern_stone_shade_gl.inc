@@ -69,7 +69,8 @@
  "     float lateral=(x+float(side*i)*1.7)*other/stoneFocal;\n"
  "     z=x*lateral>0.0?clamp(lateral*stoneFocal/x,0.3,40.0):other;}}}\n"
  "   miss=max(stoneCeilingAt(z)-row,row-stoneFloorAt(z));}\n"
- "  if(kind==0&&miss>0.0&&miss<=3.0)kind=row<0.5*(stoneTopRow+stoneFootRow)?2:1;\n"
+ /* The source also draws black or a wall where the grid has none near. */
+ "  if(kind==0&&miss>0.0)kind=row<0.5*(stoneTopRow+stoneFootRow)?2:1;\n"
  " }\n"
  " vec2 right=vec2(-cameraForward.y,cameraForward.x);float h=0.5*(stoneTopRow+stoneFootRow);\n"
  " if(kind==1){h=stoneFootRow;z=-stoneGround*stoneFocal/max(row-h,1.0);}\n"

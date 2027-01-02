@@ -1,3 +1,24 @@
+## Heads and edges of distant monsters in DM1 Modern
+
+Beholders, mummies and other monsters three squares away lost everything above
+a straight line, and those behind the corner of a wall lost a strip beside it.
+The depth buffer held the walls and the ceiling of the source camera, while the
+picture and the monsters belong to the stone camera. The bodies now meet walls
+where the picture shows them (`draw_wall_depth`), and later passes get the old
+depth back, so stone, shadows and blur are unchanged. Things on the floor are
+tested in the same way, and stand at the right side of a monster's legs.
+`m11_dm1_modern_side_fill_real` checks a beholder's stalks (246 pixels) and the
+strip beside a wall (164), none before the fix, and that a near wall hides the
+boots behind it.
+
+A torch on a wall farther away shone as a black shape through the nearest wall,
+as at level 2, 12 9 east. A black rectangle stood beside a distant wall where the
+original draws more of it than the stone camera sees, as at level 13, 19 9 west.
+Both are gone. Compared before and after on PC 3.4 with software OpenGL: 270
+views of monsters, 257 of things and 464 of walls. Amiga 3.6 shows the monsters
+beside the view at 32:9 as PC 3.4 does, in 25 views. Seven views on Atari ST 1.2
+and Amiga 2.0 look right too. Not seen on a real graphics card.
+
 ## Whole monsters in front of doors in DM1 Modern
 
 The Oitu lost most of its body in front of the door on level 12, 0 12, the

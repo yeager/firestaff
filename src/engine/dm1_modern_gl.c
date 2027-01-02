@@ -172,7 +172,8 @@ typedef struct GlState {
  GLuint ibo;
  uint64_t stillBase,stillFrames;
  int keepStill,stillFailed,meshShadowsDrawn,stillAge;
- GLuint meshDepthProgram;
+ GLuint meshDepthProgram,wallDepthProgram,bodyDepthProgram,wallDepth,bodyDepthFbo;
+ int stoneWallDepth;
  GLuint volumeProgram,plainProgram,stoneProgram; /* program is one of these two. */
  int supersample;
  int contactApplied;
@@ -421,7 +422,7 @@ static const char vertex_shader[]=
  "layout(location=7) in vec3 modelPosition;\n"
  "layout(location=8) in vec3 emission;\n"
  "uniform vec2 cameraXZ; uniform vec2 cameraForward; uniform float tanHalf; uniform float aspect;\n"
- "uniform vec2 jitterClip; uniform vec4 stoneWarp;\n"
+ "uniform vec2 jitterClip; uniform vec4 stoneWarp; uniform float itemBehind;\n"
  "uniform int planarPass;uniform float planarHeight;\n"
  "out vec3 vNormal; out vec3 vColor; out vec3 vProperties; out vec3 vWorldPosition; out vec2 vUv; out float vDepth;\n"
  "out vec3 vPreviousPosition; out vec3 vModelPosition; out vec3 vEmission; out float vTint; flat out float vSpriteLayer;\n"
@@ -435,7 +436,10 @@ static const char vertex_shader[]=
  " if(stoneWarp.x>0.0&&properties.z!=6.0&&properties.z!=13.0){float z=f+stoneWarp.y,t=position.y+0.5;\n"
  "  f=z*stoneWarp.x;projectedY=mix(z*stoneWarp.z-0.518,z*stoneWarp.w+0.1965,t);}\n"
  " gl_Position=vec4(right/tanHalf+jitterClip.x*f,projectedY*aspect/tanHalf+jitterClip.y*f,\n"
- " f*1.001564-0.100078,f); vNormal=surfaceNormal; vColor=baseColor;\n"
+ " f*1.001564-0.100078,f);\n"
+ /* Only the depth test: see wall_depth_vertex_shader. */
+ " if(itemBehind>0.0&&properties.z==13.0&&f>0.05)gl_Position.z=f*(1.001564-0.100078/(f+itemBehind*min(f,1.0)));\n"
+ " vNormal=surfaceNormal; vColor=baseColor;\n"
  " vProperties=properties; vWorldPosition=position; vUv=uv; vDepth=f;\n"
  " vPreviousPosition=previousPosition;vModelPosition=modelPosition;vEmission=emission;vTint=appearance.x;vSpriteLayer=appearance.y; }\n";
 
@@ -454,6 +458,48 @@ static const char shadow_vertex_shader[]=
 static const char shadow_fragment_shader[]=
  "#version 330 core\n"
  "in vec3 relative;void main(){gl_FragDepth=length(relative)/64.0;}\n";
+
+/* Depth of the dungeon as carved stone shows it. The scene is built for the
+ * camera of the source page, where walls are wider and the ceiling lower than
+ * in the picture, so they cut strips and heads off the creatures behind them.
+ * Walls stand where the stone camera sees them, 0.9125 nearer as the bodies
+ * that stand_on_stone places. Items stay 1.3125 nearer, so itemBehind moves
+ * them back by the rest in the depth test, and by less within one square. Only
+ * what lies in the party's own square or in an alcove, or flies there, stands
+ * before the nearest walls. The wall straight ahead has its whole width here
+ * (see narrow in build_vertices). Fittings already have their place in the
+ * picture. The floor moves with the items, and the ceiling hides nothing.
+ * The stone camera stands behind the party, so nothing beside or behind the
+ * party may cover the view. */
+static const char wall_depth_vertex_shader[]=
+ "#version 330 core\n"
+ "layout(location=0) in vec3 position; layout(location=1) in vec3 surfaceNormal;\n"
+ "uniform vec2 cameraXZ,cameraForward,jitterClip; uniform float tanHalf,aspect;\n"
+ "uniform vec4 stoneWarp; uniform int fitting; out float away,level;\n"
+ "void main(){ vec2 d=position.xz-cameraXZ; float f=dot(d,cameraForward),f0=f,y=position.y;\n"
+ " float right=dot(d,vec2(-cameraForward.y,cameraForward.x));away=f;level=fitting==0?surfaceNormal.y:0.0;\n"
+ " if(fitting==0&&surfaceNormal.y<-0.5){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}\n"
+ " if(fitting!=0)away=f/stoneWarp.x-0.9125;\n"
+ " else if(surfaceNormal.y<0.5){float z=f+stoneWarp.y;away=z-0.9125;f=z*stoneWarp.x;\n"
+ "  if(f0<0.6&&dot(surfaceNormal.xz,cameraForward)<-0.5){away=0.7;if(abs(right)<0.4)right=sign(right)*0.5;}\n"
+ "  y=mix(z*stoneWarp.z-0.518,z*stoneWarp.w+0.1965,y+0.5);}\n"
+ " gl_Position=vec4(right/tanHalf+jitterClip.x*f,y*aspect/tanHalf+jitterClip.y*f,f*1.001564-0.100078,f);}\n";
+static const char wall_depth_fragment_shader[]=
+ "#version 330 core\n"
+ "in float away,level;void main(){if(away<0.4)discard;\n"
+ " float z=away+(level>0.5?0.4*min(away,1.0):0.0);\n"
+ " gl_FragDepth=clamp(1.000782-0.050039/z,0.0,1.0);}\n";
+
+/* The later passes know the dungeon by the depth of the source camera. Give
+ * them that back, with the depth of the bodies over it. */
+static const char body_depth_fragment_shader[]=
+ "#version 330 core\n"
+ "uniform usampler2D material;uniform sampler2D bodyDepth;uniform float itemBehind;\n"
+ "void main(){ivec2 p=ivec2(gl_FragCoord.xy);uint id=texelFetch(material,p,0).r;\n"
+ " if(id!=6u&&id!=13u)discard;float z=texelFetch(bodyDepth,p,0).r;\n"
+ " if(id==13u){float away=0.050039/max(1e-6,1.000782-z);\n"
+ "  z=1.000782-0.050039/max(0.0501,max(away/(1.0+itemBehind),away-itemBehind));}\n"
+ " gl_FragDepth=clamp(z,0.0,1.0);}\n";
 
 /* Depth of the visible creatures and items, with the discards that the scene
  * shader applies to them. */
@@ -2028,6 +2074,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->normal)state->gl.DeleteTextures(1,&state->normal);
   if(state->velocity)state->gl.DeleteTextures(1,&state->velocity);
   if(state->depth)state->gl.DeleteTextures(1,&state->depth);
+  if(state->wallDepth)state->gl.DeleteTextures(1,&state->wallDepth);
+  if(state->bodyDepthFbo)state->gl.DeleteFramebuffers(1,&state->bodyDepthFbo);
   if(state->albedoArray)state->gl.DeleteTextures(1,&state->albedoArray);
   if(state->normalArray)state->gl.DeleteTextures(1,&state->normalArray);
   if(state->roughnessArray)state->gl.DeleteTextures(1,&state->roughnessArray);
@@ -2058,6 +2106,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->plainProgram)state->gl.DeleteProgram(state->plainProgram);
  if(state->stoneProgram)state->gl.DeleteProgram(state->stoneProgram);
  if(state->meshDepthProgram)state->gl.DeleteProgram(state->meshDepthProgram);
+ if(state->wallDepthProgram)state->gl.DeleteProgram(state->wallDepthProgram);
+ if(state->bodyDepthProgram)state->gl.DeleteProgram(state->bodyDepthProgram);
  if(state->volumeProgram)state->gl.DeleteProgram(state->volumeProgram);
  if(state->presentProgram)state->gl.DeleteProgram(state->presentProgram);
  if(state->temporalProgram)state->gl.DeleteProgram(state->temporalProgram);
@@ -2151,6 +2201,9 @@ static void release_viewport_targets(GlState *s){
  for(size_t i=0;i<sizeof(fbos)/sizeof(fbos[0]);i++)
   if(fbos[i])g->DeleteFramebuffers(1,&fbos[i]);
  s->hdr=s->presentTexture=s->displayHdr=s->material=s->normal=s->velocity=s->depth=0;
+ if(s->wallDepth)g->DeleteTextures(1,&s->wallDepth);
+ if(s->bodyDepthFbo)g->DeleteFramebuffers(1,&s->bodyDepthFbo);
+ s->wallDepth=s->bodyDepthFbo=0;
  s->sampleColor=s->sampleDepth=s->sampleFbo=s->contactTexture=s->contactFbo=0;
  s->fbo=s->presentFbo=0;
  s->reflectionTrace=s->reflectionTexture=s->reflectionTraceFbo=s->reflectionFbo=0;
@@ -2375,10 +2428,13 @@ static void stone_view(const GlState *s,const Dm1ModernCamera *camera,int sample
 }
 
 /* The side bands show the dungeon from the stone camera. */
-static void stone_warp_uniform(const GlState *s,const Dm1ModernScene *scene,GLuint program){
+static void stone_warp(const GlState *s,GLuint program,int on){
  const float focal=112.0f/tanf(1.10f*0.5f);
  const float side[4]={focal/290.0f,1.3125f,(68.0f-37.1f)/290.0f,(68.0f-40.4f)/290.0f},none[4]={0};
- s->gl.Uniform4fv(s->gl.GetUniformLocation(program,"stoneWarp"),1,stone_side_view(s,scene)?side:none);
+ s->gl.Uniform4fv(s->gl.GetUniformLocation(program,"stoneWarp"),1,on?side:none);
+}
+static void stone_warp_uniform(const GlState *s,const Dm1ModernScene *scene,GLuint program){
+ stone_warp(s,program,stone_side_view(s,scene));
 }
 
 /* The eight nearest fittings darken the wall behind them. */
@@ -2650,7 +2706,7 @@ typedef struct VertexList {
  int count;
  int capacity; /* Of both arrays. */
  int panelOverlayStart,panelOverlayCount;
- int flaskStart,primitiveStart;
+ int flaskStart,primitiveStart,bodyStart;
  Dm1ModernFlaskRect flask;
  MeshCaster casters[DM1_MODERN_PRIMITIVE_CAPACITY];
  int casterCount;
@@ -3423,18 +3479,21 @@ static void add_caster(const GlState *s,const Dm1ModernScene *scene,
 
 /* How far ahead of the physical camera the first wall is for a point that it
  * shows side units to the right of the axis at one unit ahead. */
-static float wall_ahead(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float side){
+static float wall_ahead(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float side,float back){
  const float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
  const float dx=fx-fz*side,dz=fz+fx*side;
- int x=(int)floorf(camera->x),z=(int)floorf(camera->z);
+ /* The corridor behind the party is open. */
+ const float from=back>0.5f?fminf((back-0.5f)*1.001f,0.4995f/fmaxf(fabsf(side),1.0e-4f)):0.0f;
+ const float ox=camera->x-back*fx+from*dx,oz=camera->z-back*fz+from*dz;
+ int x=(int)floorf(ox),z=(int)floorf(oz);
  const float stepX=fabsf(dx)>1.0e-5f?fabsf(1.0f/dx):1.0e30f,stepZ=fabsf(dz)>1.0e-5f?fabsf(1.0f/dz):1.0e30f;
- float edgeX=(dx>0.0f?x+1.0f-camera->x:camera->x-x)*stepX,edgeZ=(dz>0.0f?z+1.0f-camera->z:camera->z-z)*stepZ;
+ float edgeX=(dx>0.0f?x+1.0f-ox:ox-x)*stepX,edgeZ=(dz>0.0f?z+1.0f-oz:oz-z)*stepZ;
  for(int step=0;step<2*DM1_MODERN_GRID_SIZE;step++){
   const float at=fminf(edgeX,edgeZ);
   if(edgeX<edgeZ){x+=dx>0.0f?1:-1;edgeX+=stepX;}
   else{z+=dz>0.0f?1:-1;edgeZ+=stepZ;}
   if(x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE||
-     (scene->solid[z][x]&&scene->sourceClass[z][x]!=4))return at;
+     (scene->solid[z][x]&&scene->sourceClass[z][x]!=4))return from+at;
  }
  return 64.0f;
 }
@@ -3481,7 +3540,10 @@ static int append_fitting(GlState *state,const Dm1ModernScene *scene,
              fabsf(side)>0.01f?ahead*fabsf(wallSide/side):ahead;
   const float share=fminf(fmaxf(ahead/fmaxf(wall,0.2f),0.4f),1.05f);
   wall*=focal/STONE_FOCAL;
-  if(!flat)wall=fminf(wall,wall_ahead(scene,camera,column/focal));
+  /* A nearer wall in the picture hides the point. Elsewhere the walls of
+   * this camera may stand nearer than in the picture. */
+  if(!flat&&wall_ahead(scene,camera,column/STONE_FOCAL,STONE_BACK)>ahead-0.4f)
+   wall=fminf(wall,wall_ahead(scene,camera,column/focal,0.0f));
   const float depth=wall*share*0.985f;
   const float nx=from->normal[0]*turn/127.0f,ny=from->normal[1]*turn/127.0f,nz=from->normal[2]/127.0f;
   const float right=column*depth/focal;
@@ -3523,6 +3585,9 @@ static int build_primitives(const Dm1ModernScene *scene,
  float previousRightZ=cosf(camera->previousYawRadians);
  int i;
  if(scene->primitiveCount<0||scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
+ if(stone_maps_active(state,scene))for(i=0;i<scene->fittingCount&&i<DM1_MODERN_FITTINGS;i++)
+  if(!append_fitting(state,scene,camera,i,list))return 0;
+ list->bodyStart=list->count;
  for(i=0;i<scene->primitiveCount;i++){
   const Dm1ModernPrimitive *p=&scene->primitives[i];
   int start=list->count,firstVertex=list->vertexCount;
@@ -3583,8 +3648,6 @@ static int build_primitives(const Dm1ModernScene *scene,
   d.previousZ=a.previousZ;
   if(!quad(list,a,b,c,d))return 0;
  }
- if(stone_maps_active(state,scene))for(i=0;i<scene->fittingCount&&i<DM1_MODERN_FITTINGS;i++)
-  if(!append_fitting(state,scene,camera,i,list))return 0;
  return 1;
 }
 
@@ -4148,10 +4211,12 @@ static void draw_meshes(GlState *s,const VertexList *list,const Dm1ModernCamera 
   start=list->meshes[first].start;
  }
  const GLuint program=s->meshDepthProgram;
- GLfloat warp[4];
+ GLfloat warp[4],behind=0.0f;
+ g->GetUniformfv(s->program,g->GetUniformLocation(s->program,"itemBehind"),&behind);
  g->GetUniformfv(s->program,g->GetUniformLocation(s->program,"stoneWarp"),warp);
  g->UseProgram(program);
  g->Uniform4fv(g->GetUniformLocation(program,"stoneWarp"),1,warp);
+ uniform1(g,program,"itemBehind",behind);
  uniform2(g,program,"cameraXZ",camera->x,camera->z);
  uniform2(g,program,"cameraForward",cosf(camera->yawRadians),sinf(camera->yawRadians));
  uniform2(g,program,"viewportSize",(float)factor*s->width,(float)factor*s->height);
@@ -4202,9 +4267,86 @@ static void draw_veils(GlState *s,const VertexList *list,int factor){
  }
 }
 
+/* Squares that the depth test puts items behind their place. */
+static const float ITEM_BEHIND=0.4f;
+
+/* Replace the depth of the finished dungeon before the bodies are drawn. */
+static void draw_wall_depth(GlState *s,const VertexList *list,const Dm1ModernCamera *camera,int factor){
+ GlApi *g=&s->gl;
+ const float farthest=1.0f;
+ const GLuint program=s->wallDepthProgram;
+ g->UseProgram(program);
+ stone_warp(s,program,1);
+ uniform2(g,program,"cameraXZ",camera->x,camera->z);
+ uniform2(g,program,"cameraForward",cosf(camera->yawRadians),sinf(camera->yawRadians));
+ uniform2(g,program,"jitterClip",2.0f*camera->jitterX/s->width,-2.0f*camera->jitterY/s->height);
+ uniform1(g,program,"tanHalf",tanf(camera->fieldOfViewRadians*0.5f));
+ uniform1(g,program,"aspect",(float)s->width/s->height);
+ if(factor==1)g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s->wallDepth,0);
+ g->ClearBufferfv(GL_DEPTH,0,&farthest);
+ for(GLuint i=0;i<4;i++)g->ColorMaskIndexed(i,GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+ uniform_integer(g,program,"fitting",0);
+ draw_triangles(g,0,list->primitiveStart);
+ uniform_integer(g,program,"fitting",1);
+ if(list->bodyStart>list->primitiveStart)
+  draw_triangles(g,list->primitiveStart,list->bodyStart-list->primitiveStart);
+ for(GLuint i=0;i<4;i++)g->ColorMaskIndexed(i,GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+ g->UseProgram(s->program);
+}
+
+/* Depth targets of the two passes around the bodies. */
+static int wall_depth_targets(GlState *s){
+ GlApi *g=&s->gl;
+ if(s->bodyDepthFbo)return 1;
+ if(!s->wallDepthProgram)
+  s->wallDepthProgram=link_program(g,wall_depth_vertex_shader,"",wall_depth_fragment_shader);
+ if(!s->bodyDepthProgram)
+  s->bodyDepthProgram=link_program(g,present_vertex_shader,"",body_depth_fragment_shader);
+ if(!s->wallDepthProgram||!s->bodyDepthProgram)return 0;
+ g->ActiveTexture(GL_TEXTURE0+12);
+ if(!s->wallDepth)s->wallDepth=make_texture(g,s->width,s->height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
+ g->BindTexture(GL_TEXTURE_2D,0);
+ if(!s->wallDepth)return 0;
+ const GLenum none=GL_NONE;
+ g->GenFramebuffers(1,&s->bodyDepthFbo);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->bodyDepthFbo);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s->depth,0);
+ g->DrawBuffers(1,&none);g->ReadBuffer(GL_NONE);
+ const int complete=g->CheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
+ if(!complete){g->DeleteFramebuffers(1,&s->bodyDepthFbo);s->bodyDepthFbo=0;}
+ return complete;
+}
+
+static void restore_wall_depth(GlState *s){
+ GlApi *g=&s->gl;
+ const GLuint program=s->bodyDepthProgram;
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s->depth,0);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->bodyDepthFbo);
+ g->UseProgram(program);
+ g->ActiveTexture(GL_TEXTURE0+12);g->BindTexture(GL_TEXTURE_2D,s->material);
+ g->ActiveTexture(GL_TEXTURE0+15);g->BindTexture(GL_TEXTURE_2D,s->wallDepth);
+ uniform_integer(g,program,"material",12);uniform_integer(g,program,"bodyDepth",15);
+ uniform1(g,program,"itemBehind",ITEM_BEHIND);
+ g->DepthFunc(GL_ALWAYS);
+ g->DrawArrays(GL_TRIANGLES,0,3);
+ g->DepthFunc(GL_LESS);
+ g->BindTexture(GL_TEXTURE_2D,0);
+ g->ActiveTexture(GL_TEXTURE0+12);g->BindTexture(GL_TEXTURE_2D,0);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
+ g->UseProgram(s->program);
+}
+
 static void draw_geometry(GlState *state,const VertexList *list,const Dm1ModernCamera *camera,
                           int factor,int start){
  GlApi *g=&state->gl;
+ if(state->stoneWallDepth&&list->primitiveStart>0&&list->count>list->bodyStart){
+  if(start<list->bodyStart)draw_meshes(state,list,camera,factor,start,list->bodyStart-start);
+  start=list->bodyStart;
+  draw_wall_depth(state,list,camera,factor);
+  state->stoneWallDepth=2;
+  uniform1(g,state->program,"itemBehind",ITEM_BEHIND);
+ }
  if(list->flask.w){
   /* The split preserves depth and all MRTs. Freeze only the small
    * same-pixel HDR underlay before the last item, including at 2x. */
@@ -4230,6 +4372,7 @@ static void draw_geometry(GlState *state,const VertexList *list,const Dm1ModernC
   draw_triangles(g,list->panelOverlayStart,list->panelOverlayCount);
   g->DepthFunc(GL_LESS);
  }
+ uniform1(g,state->program,"itemBehind",0.0f);
 }
 
 /* Render the scene reflected across the authored floor plane. The mirrored
@@ -4699,6 +4842,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"flaskUnderlay",14);
  uniform_integer(g,state->program,"sampleColor",12);
  g->ActiveTexture(GL_TEXTURE0+12);g->BindTexture(GL_TEXTURE_2D,0);
+ state->stoneWallDepth=stone_maps_active(state,scene)&&!stone_side_view(state,scene)&&wall_depth_targets(state);
  if(state->supersample){
   g->BindFramebuffer(GL_FRAMEBUFFER,state->sampleFbo);
   g->Viewport(0,0,2*state->width,2*state->height);
@@ -4716,6 +4860,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  }
  if(state->supersample)stone_view(state,camera,1);
  uniform_integer(g,state->program,"samplePass",state->supersample);
+ if(state->stoneWallDepth)state->stoneWallDepth=1;
  const StillView *still=planar?NULL:still_view(state,scene,camera,&list);
  const int start=still&&still_restore(state,still,scene,camera)?list.primitiveStart:0;
  gl_stage(state,"kept stone");
@@ -4723,7 +4868,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  draw_geometry(state,&list,camera,1,start);
  hidden_columns_depth(state,1.0f);
  gl_stage(state,"scene draw");
- if(!draw_volumes(state,scene,camera))goto finish;
+ const int volumes=draw_volumes(state,scene,camera);
+ if(state->stoneWallDepth==2)restore_wall_depth(state);
+ if(!volumes)goto finish;
  gl_stage(state,"volume flames");
  result=!readback||!readback->materialId||readback_frame(state,readback);
  if(result&&readback&&readback->hdrRgb)
