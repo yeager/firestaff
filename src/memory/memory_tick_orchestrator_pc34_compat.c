@@ -24747,6 +24747,7 @@ static int orch_handle_group_generator_trigger_runtime_compat(
         ? (int)world->dungeon->maps[ev->mapIndex].difficulty
         : 1;
     ctx.isOnPartyMap = (ev->mapIndex == world->partyMapIndex) ? 1 : 0;
+    ctx.plainLongTicks = world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON;
     ctx.currentActiveGroupCount = world->creatureAICount;
     /* GROUP.C F0196: room for 110 active groups on PC 3.4 and Amiga 3.6
      * (MEDIA725), and for 60 on Atari ST, Amiga 2.x, Apple IIgs and FM

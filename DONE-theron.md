@@ -18387,6 +18387,23 @@ native replay remains the authority for movement and save reload.
 - The original was run in a development-only reference player; it is not part of
   Firestaff. Monsters were left out of these views.
 
+## 2027-01-02 — how soon new monsters come, and what the dead leave
+
+35 squares that make monsters were set off by their own plates, 24 times each,
+in the original and in Firestaff. Kind, number,
+health and direction agree. One thing did not: after such a square has fired it
+rests. The disc stores the rest in one byte; above 127 Dungeon Master takes 126
+away and multiplies by 64, Theron's Quest only multiplies. So a square with the
+value 128 rested 128 ticks (34 seconds) where the original waits 8,192 (36
+minutes), and one with 240 half as long as it should. Nine values were read from
+the original's event list (`F0863_RUNTIME_BuildGeneratorReEnableEvent_Compat`,
+test `theron_dm1_rules`), and Firestaff's squares wake at the right tick.
+
+The six kinds of monsters that leave something behind (rats, screamers,
+skeletons, worms, trolins and the dragon) were killed 24 times each in both
+programs. They leave the same things on the same square, about equally often.
+Walking into a wall costs each hero the same health and stamina.
+
 ## 2027-01-02 — a whole game in Modern, and the rooms off the route
 
 The scripted player won a whole US game in Modern in the real window, from New

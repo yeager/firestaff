@@ -132,7 +132,7 @@ struct GeneratorContext_Compat {
     int isOnPartyMap;              /* 1 if generator map == party map      */
     int currentActiveGroupCount;   /* global live group count              */
     int maxActiveGroupCount;       /* dungeon header max                   */
-    int reserved0;
+    int plainLongTicks;            /* 1: Theron's Quest, ticks * 64 past 127 */
 };
 
 /*

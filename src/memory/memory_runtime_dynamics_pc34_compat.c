@@ -232,9 +232,11 @@ int F0863_RUNTIME_BuildGeneratorReEnableEvent_Compat(
     if (ctx == 0 || outEvent == 0) return 0;
 
     ticks = ctx->ticksRaw;
-    /* Fontanel TIMELINE.C:990-991: extended tick decoding. */
+    /* Fontanel TIMELINE.C:990-991: extended tick decoding. Theron's Quest
+     * does not take the 126 away: 127 waits 127 ticks and 128 waits 8192,
+     * read from the original's event list for nine values. */
     if (ticks > 127) {
-        delay = (ticks - 126) << 6;
+        delay = (ctx->plainLongTicks ? ticks : ticks - 126) << 6;
     } else {
         delay = ticks;
     }
@@ -782,7 +784,7 @@ int F0875_RUNTIME_GeneratorContextSerialize_Compat(
     write_i32_le(outBuf + o, ctx->isOnPartyMap);            o += 4;
     write_i32_le(outBuf + o, ctx->currentActiveGroupCount); o += 4;
     write_i32_le(outBuf + o, ctx->maxActiveGroupCount);     o += 4;
-    write_i32_le(outBuf + o, ctx->reserved0);               o += 4;
+    write_i32_le(outBuf + o, ctx->plainLongTicks);               o += 4;
     return 1;
 }
 
@@ -810,7 +812,7 @@ int F0875_RUNTIME_GeneratorContextDeserialize_Compat(
     ctx->isOnPartyMap            = read_i32_le(buf + o); o += 4;
     ctx->currentActiveGroupCount = read_i32_le(buf + o); o += 4;
     ctx->maxActiveGroupCount     = read_i32_le(buf + o); o += 4;
-    ctx->reserved0               = read_i32_le(buf + o); o += 4;
+    ctx->plainLongTicks               = read_i32_le(buf + o); o += 4;
     return 1;
 }
 

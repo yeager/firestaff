@@ -8,6 +8,7 @@
 #include "memory_champion_lifecycle_pc34_compat.h"
 #include "memory_champion_stamina_adjusted_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
+#include "memory_runtime_dynamics_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include <assert.h>
 #include <stdio.h>
@@ -184,10 +185,34 @@ static void lightning(void)
     }
 }
 
+/* Ticks until a square that made monsters may make new ones, as the original
+ * wrote them into its event list. Dungeon Master takes 126 away first. */
+static void generators(void)
+{
+    static const int wait[][3] = {
+        {64, 64, 64}, {127, 127, 127}, {128, 8192, 128}, {129, 8256, 192},
+        {200, 12800, 4736}, {255, 16320, 8256}
+    };
+    struct GeneratorContext_Compat ctx;
+    struct TimelineEvent_Compat event;
+    size_t i;
+    memset(&ctx, 0, sizeof ctx);
+    for (i = 0; i < sizeof wait / sizeof wait[0]; i++) {
+        ctx.ticksRaw = wait[i][0];
+        ctx.plainLongTicks = 1;
+        assert(F0863_RUNTIME_BuildGeneratorReEnableEvent_Compat(&ctx, 1000, &event));
+        assert(event.fireAtTick == 1000u + (unsigned)wait[i][1]);
+        ctx.plainLongTicks = 0;
+        assert(F0863_RUNTIME_BuildGeneratorReEnableEvent_Compat(&ctx, 1000, &event));
+        assert(event.fireAtTick == 1000u + (unsigned)wait[i][2]);
+    }
+}
+
 int main(void)
 {
     struct GameWorld_Compat *world;
     struct DungeonThings_Compat things;
+    generators();
     for (size_t i = 0; i < sizeof hand / sizeof *hand; i++) {
         int value = DM1_TheronHandStrength_Compat(hand[i][0], hand[i][1], hand[i][2]);
         assert((value > 100 ? 100 : value) == hand[i][3]);
