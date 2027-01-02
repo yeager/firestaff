@@ -1,3 +1,16 @@
+## Gliding steps and turns in DM1 Modern
+
+A step and a quarter turn glide for 180 ms, as in CSB and DM2 Modern, and the
+torchlight goes with the party. The rules are not touched. Design: "Gliding
+steps and turns" in `docs/dm1/modern_carved_stone.md`.
+
+- Looked at on random steps and turns at 16:10 and 32:9 with creatures, objects
+  and doors on PC 3.4, a few on Atari ST 1.2 and Amiga 2.0 and 3.6, and filmed
+  in the real window with the clock slowed down. Still views are the same
+  pixels as before.
+- Software OpenGL only. It has not been seen or timed on a real graphics card.
+  Tests: `m11_dm1_modern_glide` (new).
+
 ## Bronze in the distance in DM1 Modern
 
 Bronze plates, wall grates and mirror frames were bright orange two and three

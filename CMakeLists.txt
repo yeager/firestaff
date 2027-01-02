@@ -9761,6 +9761,7 @@ set(M11_SOURCES
     src/engine/nexus_play_host_m11.c
     src/engine/dm1_modern_scene.c
     src/engine/m11_dm1_modern_progressive.c
+    src/engine/m11_dm1_modern_glide.c
     src/engine/m11_modern_hud_scaler.c
     src/engine/m11_modern_icon.c
     src/engine/m11_modern_item_pictures.c
@@ -16240,6 +16241,10 @@ if(BUILD_TESTING)
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         )
     endif()
+
+    add_executable(test_m11_dm1_modern_glide tests/test_m11_dm1_modern_glide.c)
+    target_link_libraries(test_m11_dm1_modern_glide PRIVATE firestaff_m12 firestaff_m11)
+    add_test(NAME m11_dm1_modern_glide COMMAND test_m11_dm1_modern_glide)
 
     add_executable(test_dm1_fmtowns_jp_names_real tests/test_dm1_fmtowns_jp_names_real.c)
     add_executable(test_dm1_atari_names_real tests/test_dm1_atari_names_real.c)

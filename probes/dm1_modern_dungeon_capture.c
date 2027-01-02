@@ -8,6 +8,11 @@
  * starting with "half" shows the door ahead half open. "prints" anywhere in
  * the name shows footprints ahead.
  *
+ * "glideL", "glideR" turn the party left or right, "glideF", "glideB",
+ * "glideW" and "glideE" move it ahead, back, left or right, to the place of
+ * the case. A number after the letter is the time in milliseconds, 0 to 180,
+ * as in "glideR90". "tick" only runs the clock that the glide needs.
+ *
  * "pack60" opens the first champion's page, filled with objects whose icons
  * are 60 and up.
  *
@@ -18,6 +23,7 @@
 #include "dm1_modern_gl_adapter.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "m11_dm1_modern_progressive.h"
+#include "m11_dm1_modern_glide.h"
 #include "m11_game_view.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "main_loop_m11.h"
@@ -363,12 +369,42 @@ int main(int argc,char **argv)
            M11_Render_SetIndexedPaletteRgb6(palette)!=M11_RENDER_OK)return 1;
         Uint64 start=0;
         int shown=0;
+        /* Draw the square before, step, and stop the clock on the way. */
+        const char *glide=strstr(name,"glide");
+        const int frames=strncmp(name,"cpu",3)?10:1;
+        int late=0;
+        M11_Dm1ModernGlide_SetClock(0);
+        M11_Dm1ModernGlide_Stop();
+        if(glide && glide[5]){
+            static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+            const int right=(dir+1)&3,f=(glide[5]=='F')-(glide[5]=='B'),s=(glide[5]=='E')-(glide[5]=='W');
+            late=atoi(glide+6);
+            view.world.party.direction=(dir+(glide[5]=='L')-(glide[5]=='R'))&3;
+            view.world.party.mapX=x-dx[dir&3]*f-dx[right]*s;
+            view.world.party.mapY=y-dy[dir&3]*f-dy[right]*s;
+            for(int frame=0;frame<frames;frame++){
+                M11_Dm1ModernGlide_SetClock(1000);
+                M11_GameView_Draw(&view,M11_Render_GetFramebuffer(),320,200);
+                (void)M11_MainLoop_TestPresentDm1ModernGameFrame(&view,160,100);
+            }
+            view.world.party.mapX=x;view.world.party.mapY=y;view.world.party.direction=dir&3;
+        }
         /* Several frames settle temporal history and focus. */
-        for(int frame=0;frame<(strncmp(name,"cpu",3)?10:1);frame++){
+        for(int frame=0;frame<(glide?1:frames);frame++){
             if(frame==1)start=SDL_GetTicksNS();
+            /* "tick" runs the clock, as in the game. */
+            if(strstr(name,"tick"))M11_Dm1ModernGlide_SetClock(1000);
             M11_GameView_Draw(&view,M11_Render_GetFramebuffer(),320,200);
             if(!strncmp(name,"orig",4))shown=M11_Render_Present()==M11_RENDER_OK;
             else shown=M11_MainLoop_TestPresentDm1ModernGameFrame(&view,160,100);
+        }
+        if(glide){
+            const Uint64 began=SDL_GetTicksNS();
+            if(!M11_Dm1ModernGlide_TestAt(late)){
+                fprintf(stderr,"%s: no glide\n",name);failed=1;
+            }
+            printf("%s: %.1f ms\n",name,(SDL_GetTicksNS()-began)*1e-6);
+            start=0;
         }
         SDL_Surface *shot=SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL);
         snprintf(path,sizeof(path),"%s/%s.png",argv[2],name);

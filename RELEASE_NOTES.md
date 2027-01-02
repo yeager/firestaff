@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, steps and turns glide instead of jumping from picture to picture, as in CSB and DM2 Modern. The game reacts as quickly as before. Set `FIRESTAFF_DM1_MODERN_GLIDE=0` to turn it off.
 - Installed packages again hold the surfaces of four creatures in DM2 Modern that borrow another creature's body.
 - In DM1 Modern, bronze locks, grates and mirror frames keep the same color two squares away. They glowed orange there.
 - In DM1 Modern, stone locks in the walls are a smooth slab of stone with a keyhole instead of a pale painted frame that was open at the bottom.

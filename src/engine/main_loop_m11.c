@@ -27,6 +27,7 @@
 #include "m11_game_view.h"
 #include "theron_modern_scale.h"
 #include "m11_dm1_modern_progressive.h"
+#include "m11_dm1_modern_glide.h"
 #include "dm1_modern_marks.h"
 #include "m11_modern_hud_scaler.h"
 #include "m11_neural_view.h"
@@ -5892,6 +5893,9 @@ static int m11_present_dm2_modern_page(const M11_GameViewState *view,
 static int m11_present_game_frame_now(const M11_GameViewState* gameView,
                                       const unsigned char** outPresentedFrame);
 
+/* This frame is a view of DM1 Modern that a step or turn may glide from. */
+static int s_dm1_glide;
+
 /* A button of Dungeon Master II looks pressed in the presented picture only;
  * the frame itself is put back afterwards. */
 static int m11_present_game_frame(const M11_GameViewState* gameView,
@@ -5899,7 +5903,9 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     unsigned char* frame = M11_Render_GetFramebuffer();
     const int pressed = M11_GameView_ShowDm2PressedControl(
         gameView, frame, (uint64_t)SDL_GetTicks());
+    s_dm1_glide = 0;
     const int result = m11_present_game_frame_now(gameView, outPresentedFrame);
+    if (!s_dm1_glide) M11_Dm1ModernGlide_Stop();
     if (pressed) M11_GameView_HideDm2PressedControl(frame);
     return result;
 }
@@ -6076,6 +6082,11 @@ static int m11_present_game_frame_now(const M11_GameViewState* gameView,
                         getenv("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE"),NULL);
                 int sceneScale=adaptive?dm1_modern_dynamic_scale_begin_at(&resolution,scale,fsr?4:6):scale;
                 Uint64 start=adaptive?SDL_GetPerformanceCounter():0;
+                if (gameView->inventoryPanelActive) M11_Dm1ModernGlide_Stop();
+                else {
+                    M11_Dm1ModernGlide_Begin(gameView);
+                    s_dm1_glide=1;
+                }
                 if (largeRgba &&
                     M11_Dm1ModernProgressiveComposeForDisplay(gameView,presented_frame,
                         largeRgba,needed,scale,sceneScale)) {
@@ -6086,6 +6097,7 @@ static int m11_present_game_frame_now(const M11_GameViewState* gameView,
                     M11_Render_SetModernPresentationActive(1);
                     if (requestedFilter != M11_SCALE_FILTER_LINEAR)
                         (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+                    if (s_dm1_glide) M11_Dm1ModernGlide_End(gameView);
                     result=M11_Render_PresentRGBA(largeRgba,320*scale,200*scale);
                     if (requestedFilter != M11_SCALE_FILTER_LINEAR)
                         (void)M11_Render_SetScaleFilter(requestedFilter);
@@ -23754,6 +23766,7 @@ native_end_return_to_menu:
             int motionVisible;
             M11_Dm1ModernSetMotionClock(scriptCursor && *scriptCursor ? 0 : motionNow);
             motionVisible = M11_Dm1ModernMotionVisible();
+            M11_Dm1ModernGlide_SetClock(scriptCursor && *scriptCursor ? 0 : motionNow);
             M11_Dm2Modern_SetClock(scriptCursor && *scriptCursor ? 0 : motionNow);
             if (gameView.sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
                 gameView.presentationMode == M12_PRESENTATION_V22_MODERN)
@@ -23781,7 +23794,12 @@ native_end_return_to_menu:
                 gameView.presentationMode == M12_PRESENTATION_V22_MODERN &&
                 M11_CsbV22Wide_Gliding();
 #endif
-            if (!gameFrameNeedsPresent && (gliding ||
+            /* DM1 Modern moves the pictures it has. The last step of the
+             * glide draws the frame again. */
+            if (!gameFrameNeedsPresent && M11_Dm1ModernGlide_Gliding()) {
+                if (!M11_Dm1ModernGlide_Again())
+                    (void)m11_present_game_frame(&gameView, NULL);
+            } else if (!gameFrameNeedsPresent && (gliding ||
                 (motionVisible && motionNow >= motionNext))) {
                 (void)m11_present_game_frame(&gameView, NULL);
                 const Uint64 motionCost = SDL_GetTicks() - motionNow;

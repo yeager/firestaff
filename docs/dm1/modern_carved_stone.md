@@ -514,6 +514,40 @@ of `stonePits` mark them and `stoneFloors` holds 1 plus their door set.
 `stoneFarDoor` moves the hit to the middle of the square and
 `stoneFarDoorSkin` colors the panel, since the original has no graphic there.
 
+## Gliding steps and turns
+
+A step or a quarter turn shows as a glide of 180 ms. The rules have moved the
+party at once, as in the original (`CLIKMENU.C` F0365 and F0366); only the
+picture is late. `FIRESTAFF_DM1_MODERN_GLIDE=0` turns it off.
+
+CSB Modern draws the dungeon from a moved camera. DM1 Modern cannot: pages and
+masks of the original decide what each pixel of a view shows, so a view exists
+only for the middle of a square. `m11_dm1_modern_glide.c` therefore keeps the
+finished pictures of both squares and lays them on the map.
+
+- For each 4 x 4 source pixels it follows a ray from the camera on its way to
+  the first wall, the floor or the ceiling of the map, with the numbers of the
+  stone camera (`stoneBack`, `stoneFocal`, `stoneTopRow`, `stoneFootRow`), and
+  looks up where the two still pictures show that place. Squares with an edge
+  in them are split down to half a pixel.
+- The new picture takes over in the middle of the glide, with a soft seam
+  where one of the pictures ends. A place neither shows borrows the stone a
+  few squares on in the same plane.
+- `torch` estimates the light of `stoneLamp` in both places, so the light goes
+  with the party. Without it the walls beside the party turn pale.
+- Creatures and objects stand before the stone. They are cut out of the
+  pictures by their depth and drawn as cards.
+- A turn needs more than the view, so the side picture of `Side views` is
+  drawn in full for each square, also on displays without room for it.
+- Nothing glides without a host clock (scripts, tests), with HDR output, from
+  or into a false wall, or for a while after frames slower than 70 ms. Another
+  page, such as the inventory, ends the glide. The still views before and
+  after it are the same pixels as without the glide.
+
+The capture tool takes `glideF90` in front of a place for 90 ms into a step
+ahead to that place, `B`, `W`, `E` for a step back, left and right, and `L`,
+`R` for a turn to the left and right.
+
 ## Cost
 
 Carved pixels skip the maps and lookups of the plain material. The number of

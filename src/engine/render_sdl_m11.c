@@ -14,6 +14,7 @@
 #include "m11_render_rgba_tiles.h"
 #include "csb_v22_half.h"
 #include "dm1_modern_lateral_layout.h"
+#include "m11_dm1_modern_glide.h"
 #include "dm1_modern_stage.h"
 #include "m11_rgba_overlay.h"
 #include "firestaff_version.h"
@@ -138,6 +139,18 @@ typedef struct {
     M11_Dm1LateralTarget dm1LateralTarget;
     int dm1LateralUploadValid,dm1LateralBrightness;
     uint64_t dm1LateralRevision;
+    /* A glide of DM1 Modern: the page and the side picture of the square the
+     * party left. `Shown` and `Fresh` say that the current textures hold
+     * those of the square it is in. */
+    SDL_Texture *dm1GlidePage,*dm1GlideSide;
+    SDL_Texture *dm1GlideThings[2]; /* cut out of the old and new side picture */
+    int dm1GlideThingsW[2],dm1GlideThingsH[2];
+    int dm1GlidePageW,dm1GlidePageH,dm1GlideScale,dm1GlideSideW,dm1GlideSideH;
+    int dm1GlideWanted,dm1GlideArmed,dm1GlideShown,dm1GlideQueued,dm1GlideFresh,dm1GlideOldSide;
+    const M11_Dm1GlideMesh *dm1GlideMesh;
+    SDL_Vertex *dm1GlideVertices;
+    int *dm1GlideIndices;
+    int dm1GlideCapacity;
     SDL_Rect      nextViewportRect;
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     DM2_V2_GPUFrameOwner dm2PreviewOwner;
@@ -425,6 +438,7 @@ static int m11_recreate_texture_if_needed(int logicalWidth,
                                           int logicalHeight) {
     SDL_Texture* texture;
     g_state.pendingW = g_state.pendingH = 0;
+    g_state.dm1GlideShown = 0;
     /* A small acquired frame can replace a larger presented frame while
      * the SDL texture stays large. Check the CPU allocation independently. */
     if (!m11_reserve_rgba(&g_state.presentBuffer, &g_state.presentCapacity,
@@ -1843,6 +1857,7 @@ void M11_Render_Shutdown(void) {
     g_state.dm1HdrFailedScale=0;
     g_state.dm1HdrCanvas=NULL;
     g_state.dm1HdrEnabled=0;
+    M11_Render_Dm1GlideForget();
     if (g_state.dm1LateralTexture) {
         SDL_DestroyTexture(g_state.dm1LateralTexture);
         g_state.dm1LateralTexture = NULL;
@@ -2360,6 +2375,8 @@ void M11_Render_ClearDm1Lateral(void)
 {
     g_state.dm1HdrSidePending=0;
     g_state.dm1LateralPending = 0;
+    g_state.dm1GlideQueued = 0;
+    g_state.dm1GlideWanted = 0;
 }
 
 int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
@@ -2375,7 +2392,8 @@ int M11_Render_QueueDm1LateralForTarget(const uint8_t *rgba,int width,int height
     if (!rgba || width <= 0 || width > 8544 || height <= 0 ||
         height > 4096 || centerX <= 0 ||
         centerWidth <= 0 || centerX > width - centerWidth ||
-        centerX + centerWidth >= width || !M11_Render_Dm1LateralRequested())
+        centerX + centerWidth >= width ||
+        (!M11_Render_Dm1LateralRequested() && !g_state.dm1GlideWanted))
         return 0;
     M11_Render_ClearDm1Lateral();
     if (!g_state.dm1LateralTexture || g_state.dm1LateralW != width ||
@@ -2433,6 +2451,262 @@ int M11_Render_QueueDm1LateralForTarget(const uint8_t *rgba,int width,int height
 #else
     (void)target;
     (void)rgba;(void)width;(void)height;(void)centerX;(void)centerWidth;(void)revision;
+    return 0;
+#endif
+}
+
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+/* The parts of the side picture that the display shows now. */
+static int m11_dm1_lateral_layout(Dm1LateralLayout *layout)
+{
+    int ww,wh,dw,dh,x=0,y=0,w=0,h=0;
+    if (!g_state.dm1LateralTexture || !M11_Render_Dm1LateralRequested() ||
+        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
+    m11_compute_present_rect(&x,&y,&w,&h);
+    return dm1_modern_lateral_layout_ratio(dw,dh,x,y,w,h,g_state.dm1LateralW,g_state.dm1LateralH,
+        g_state.dm1LateralCenterX,g_state.dm1LateralCenterX+g_state.dm1LateralCenterW,
+        g_state.displayAspectMode == M11_DISPLAY_ASPECT_21_9 ? 21 : 32,9,layout);
+}
+#endif
+
+void M11_Render_Dm1GlideForget(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (g_state.dm1GlidePage) SDL_DestroyTexture(g_state.dm1GlidePage);
+    if (g_state.dm1GlideSide) SDL_DestroyTexture(g_state.dm1GlideSide);
+    for (int i=0;i<2;i++) {
+        if (g_state.dm1GlideThings[i]) SDL_DestroyTexture(g_state.dm1GlideThings[i]);
+        g_state.dm1GlideThings[i]=NULL;
+        g_state.dm1GlideThingsW[i]=g_state.dm1GlideThingsH[i]=0;
+    }
+#endif
+    free(g_state.dm1GlideVertices);
+    free(g_state.dm1GlideIndices);
+    g_state.dm1GlideVertices=NULL;
+    g_state.dm1GlideIndices=NULL;
+    g_state.dm1GlidePage=g_state.dm1GlideSide=NULL;
+    g_state.dm1GlideCapacity=0;
+    g_state.dm1GlidePageW=g_state.dm1GlidePageH=g_state.dm1GlideSideW=g_state.dm1GlideSideH=0;
+    g_state.dm1GlideArmed=g_state.dm1GlideShown=g_state.dm1GlideFresh=g_state.dm1GlideOldSide=0;
+    g_state.dm1GlideMesh=NULL;
+}
+
+int M11_Render_Dm1GlideKeep(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    SDL_Texture *page=g_state.dm1GlidePage,*side=g_state.dm1GlideSide;
+    int w=g_state.dm1GlidePageW,h=g_state.dm1GlidePageH;
+    const int fresh=g_state.dm1GlideFresh;
+    g_state.dm1GlideFresh=g_state.dm1GlideOldSide=0;
+    if (!g_state.dm1GlideShown || !g_state.texture || !g_state.contentW) return 0;
+    g_state.dm1GlidePage=g_state.texture;
+    g_state.dm1GlidePageW=g_state.textureW;
+    g_state.dm1GlidePageH=g_state.textureH;
+    g_state.dm1GlideScale=g_state.contentW/320;
+    g_state.texture=page;
+    g_state.textureW=w;
+    g_state.textureH=h;
+    if (page) m11_apply_texture_scale_filter(page);
+    if (fresh) {
+        w=g_state.dm1GlideSideW;h=g_state.dm1GlideSideH;
+        g_state.dm1GlideSide=g_state.dm1LateralTexture;
+        g_state.dm1GlideSideW=g_state.dm1LateralW;
+        g_state.dm1GlideSideH=g_state.dm1LateralH;
+        g_state.dm1LateralTexture=side;
+        g_state.dm1LateralW=w;g_state.dm1LateralH=h;
+        g_state.dm1LateralUploadValid=0;
+        g_state.dm1GlideOldSide=1;
+    }
+    side=g_state.dm1GlideThings[0];
+    w=g_state.dm1GlideThingsW[0];h=g_state.dm1GlideThingsH[0];
+    g_state.dm1GlideThings[0]=g_state.dm1GlideThings[1];
+    g_state.dm1GlideThingsW[0]=g_state.dm1GlideThingsW[1];
+    g_state.dm1GlideThingsH[0]=g_state.dm1GlideThingsH[1];
+    g_state.dm1GlideThings[1]=side;
+    g_state.dm1GlideThingsW[1]=w;g_state.dm1GlideThingsH[1]=h;
+    return 1;
+#else
+    return 0;
+#endif
+}
+
+int M11_Render_Dm1GlideSideFresh(void) { return g_state.dm1GlideFresh; }
+
+void M11_Render_Dm1GlideWantSide(void) { g_state.dm1GlideWanted=1; }
+
+void M11_Render_Dm1GlideSideQueued(void) { g_state.dm1GlideQueued=g_state.dm1LateralPending; }
+
+int M11_Render_Dm1GlideThings(const uint8_t *rgba,const uint8_t *cover,int width,int height)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    uint8_t *pixels;
+    int pitch;
+    if (!g_state.initialised || !rgba || !cover || width<1 || height<1) return 0;
+    if (!g_state.dm1GlideThings[1] || g_state.dm1GlideThingsW[1]!=width ||
+        g_state.dm1GlideThingsH[1]!=height) {
+        if (g_state.dm1GlideThings[1]) SDL_DestroyTexture(g_state.dm1GlideThings[1]);
+        g_state.dm1GlideThings[1]=SDL_CreateTexture(g_state.renderer,SDL_PIXELFORMAT_RGBA32,
+            SDL_TEXTUREACCESS_STREAMING,width,height);
+        if (!g_state.dm1GlideThings[1]) return 0;
+        g_state.dm1GlideThingsW[1]=width;g_state.dm1GlideThingsH[1]=height;
+    }
+    if (!SDL_LockTexture(g_state.dm1GlideThings[1],NULL,(void **)&pixels,&pitch)) return 0;
+    for (int y=0;y<height;y++) {
+        const uint8_t *from=rgba+(size_t)y*width*4u,*mask=cover+(size_t)y*width;
+        uint8_t *to=pixels+(size_t)y*pitch;
+        for (int x=0;x<width;x++,from+=4,to+=4) {
+            for (int c=0;c<3;c++) {
+                const int value=from[c]*g_state.globalBrightness/100;
+                to[c]=(uint8_t)(value>255?255:value);
+            }
+            to[3]=mask[x]?255:0;
+        }
+    }
+    SDL_UnlockTexture(g_state.dm1GlideThings[1]);
+    return 1;
+#else
+    (void)rgba;(void)cover;(void)width;(void)height;
+    return 0;
+#endif
+}
+
+int M11_Render_Dm1GlideSides(int *newSide,int *bands)
+{
+    *newSide=g_state.dm1GlideFresh || g_state.dm1GlideQueued;
+    *bands=0;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    Dm1LateralLayout layout;
+    if (m11_dm1_lateral_layout(&layout)) {
+        const float unit=(float)g_state.dm1LateralW/712.0f;
+        *bands=(int)ceilf(layout.source[0].w/unit-0.01f);
+    }
+#endif
+    return g_state.dm1GlideOldSide;
+}
+
+void M11_Render_Dm1GlideShow(const M11_Dm1GlideMesh *mesh)
+{
+    g_state.dm1GlideArmed=1;
+    g_state.dm1GlideMesh=mesh;
+}
+
+/* Lay the two pictures on the mesh, over the view and the side pictures. */
+static int m11_draw_dm1_glide(int x,int y,int w,int h)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    const M11_Dm1GlideMesh *mesh=g_state.dm1GlideMesh;
+    Dm1LateralLayout layout;
+    SDL_Rect clip={x,y,w,h};
+    int ok=1,most=0;
+    if (!mesh) return 1;
+    const float unit=(float)h/200.0f;
+    float leftUnit=unit,rightUnit=unit;
+    if (m11_dm1_lateral_layout(&layout)) {
+        const float scale=(float)g_state.dm1LateralW/712.0f;
+        leftUnit=layout.destination[0].w*scale/layout.source[0].w;
+        rightUnit=layout.destination[1].w*scale/layout.source[1].w;
+        clip=(SDL_Rect){(int)layout.destination[0].x,y,0,h};
+        clip.w=(int)(layout.destination[1].x+layout.destination[1].w)-clip.x;
+    }
+    for (int i=0;i<M11_DM1_GLIDE_LISTS;i++)if (mesh->list[i].quads>most) most=mesh->list[i].quads;
+    if (most>g_state.dm1GlideCapacity) {
+        SDL_Vertex *vertices=realloc(g_state.dm1GlideVertices,(size_t)most*4u*sizeof(*vertices));
+        if (vertices) g_state.dm1GlideVertices=vertices;
+        int *indices=realloc(g_state.dm1GlideIndices,(size_t)most*6u*sizeof(*indices));
+        if (indices) g_state.dm1GlideIndices=indices;
+        if (!vertices || !indices) return 1;
+        for (int i=g_state.dm1GlideCapacity;i<most;i++) {
+            static const int corner[6]={0,1,2,2,1,3};
+            for (int c=0;c<6;c++) indices[i*6+c]=i*4+corner[c];
+        }
+        g_state.dm1GlideCapacity=most;
+    }
+    if (!SDL_SetRenderClipRect(g_state.renderer,&clip)) return 1;
+    for (int i=0;i<M11_DM1_GLIDE_LISTS && ok;i++) {
+        const M11_Dm1GlideList *list=&mesh->list[i];
+        const int things=i>=M11_DM1_GLIDE_OLD_THINGS;
+        const int old=i<M11_DM1_GLIDE_NEW_VIEW,side=things || (i&1);
+        SDL_Texture *texture=things?g_state.dm1GlideThings[i-M11_DM1_GLIDE_OLD_THINGS]:old?(side?g_state.dm1GlideSide:g_state.dm1GlidePage):
+                                 (side?g_state.dm1LateralTexture:g_state.texture);
+        if (!list->quads || !texture) continue;
+        float fx,fy,ox,oy;
+        if (side) {
+            fx=1.0f/712.0f;fy=1.0f/200.0f;ox=-(float)M11_DM1_GLIDE_LEFT;oy=-(float)M11_DM1_GLIDE_TOP;
+        } else {
+            const float scale=old?(float)g_state.dm1GlideScale:(float)g_state.contentW/320.0f;
+            fx=scale/(float)(old?g_state.dm1GlidePageW:g_state.textureW);
+            fy=scale/(float)(old?g_state.dm1GlidePageH:g_state.textureH);
+            ox=0.0f;oy=-(float)M11_DM1_GLIDE_TOP;
+        }
+        for (int n=0;n<list->quads*4;n++) {
+            const M11_Dm1GlideVertex *v=&list->vertex[n];
+            const float across=v->x<0.0f?v->x*leftUnit:v->x<=320.0f?v->x*(float)w/320.0f:
+                (float)w+(v->x-320.0f)*rightUnit;
+            g_state.dm1GlideVertices[n]=(SDL_Vertex){
+                {(float)x+across,(float)y+(v->y-(float)M11_DM1_GLIDE_TOP)*unit},
+                {1.0f,1.0f,1.0f,v->alpha},{(v->u+ox)*fx,(v->v+oy)*fy}};
+            SDL_FColor *color=&g_state.dm1GlideVertices[n].color;
+            color->r=fminf(v->light,1.0f);
+            /* Bright stone is pale in the pictures, and darker stone brown. */
+            color->g=powf(color->r,1.12f);
+            color->b=powf(color->r,1.35f);
+        }
+        SDL_BlendMode before;
+        SDL_ScaleMode filter;
+        (void)SDL_GetTextureBlendMode(texture,&before);
+        (void)SDL_GetTextureScaleMode(texture,&filter);
+        (void)SDL_SetTextureScaleMode(texture,SDL_SCALEMODE_LINEAR);
+        (void)SDL_SetTextureBlendMode(texture,old?SDL_BLENDMODE_NONE:SDL_BLENDMODE_BLEND);
+        ok=SDL_RenderGeometry(g_state.renderer,texture,g_state.dm1GlideVertices,list->quads*4,
+                              g_state.dm1GlideIndices,list->quads*6);
+        /* A color over 1 may be cut off. Add what is missing. */
+        int bright=0;
+        for (int q=0;q<list->quads;q++) {
+            const M11_Dm1GlideVertex *v=&list->vertex[q*4];
+            if (v[0].light<1.02f && v[1].light<1.02f && v[2].light<1.02f && v[3].light<1.02f) continue;
+            for (int c=0;c<4;c++) {
+                SDL_Vertex vertex=g_state.dm1GlideVertices[q*4+c];
+                vertex.color.r=vertex.color.g=vertex.color.b=fmaxf(v[c].light-1.0f,0.0f);
+                g_state.dm1GlideVertices[bright*4+c]=vertex;
+            }
+            bright++;
+        }
+        if (ok && bright) {
+            (void)SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_ADD);
+            ok=SDL_RenderGeometry(g_state.renderer,texture,g_state.dm1GlideVertices,bright*4,
+                                  g_state.dm1GlideIndices,bright*6);
+        }
+        (void)SDL_SetTextureBlendMode(texture,before);
+        (void)SDL_SetTextureScaleMode(texture,filter);
+    }
+    (void)SDL_SetRenderClipRect(g_state.renderer,NULL);
+    return ok;
+#else
+    (void)x;(void)y;(void)w;(void)h;
+    return 1;
+#endif
+}
+
+int M11_Render_Dm1GlidePresent(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    int x=0,y=0,w=0,h=0;
+    if (!g_state.initialised || !g_state.dm1GlideShown || !g_state.dm1GlideMesh ||
+        !g_state.texture) return 0;
+    m11_compute_present_rect(&x,&y,&w,&h);
+    const SDL_FRect from={0,0,(float)g_state.contentW,(float)g_state.contentH};
+    const SDL_FRect to={(float)x,(float)y,(float)w,(float)h};
+    SDL_ScaleMode filter;
+    (void)SDL_GetTextureScaleMode(g_state.texture,&filter);
+    (void)SDL_SetTextureScaleMode(g_state.texture,SDL_SCALEMODE_LINEAR);
+    int ok=SDL_RenderClear(g_state.renderer) &&
+        SDL_RenderTexture(g_state.renderer,g_state.texture,&from,&to) &&
+        m11_draw_dm1_glide(x,y,w,h);
+    (void)SDL_SetTextureScaleMode(g_state.texture,filter);
+    if (!ok) return 0;
+    m11_apply_pixel_grid_overlay(x,y,w,h,g_state.contentW,g_state.contentH);
+    return m11_renderer_present();
+#else
     return 0;
 #endif
 }
@@ -3547,6 +3821,9 @@ int M11_Render_PresentLauncherRGBA(const unsigned char* rgba,
 int M11_Render_PresentRGBA(const unsigned char* rgba,
                            int logicalWidth,
                            int logicalHeight) {
+    const int glide=g_state.dm1GlideArmed;
+    g_state.dm1GlideArmed=0;
+    if (!glide) g_state.dm1GlideMesh=NULL;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     int hdr=rgba && rgba==g_state.dm1HdrCanvas &&
         logicalWidth==g_state.dm1HdrWidth && logicalHeight==g_state.dm1HdrHeight &&
@@ -3649,10 +3926,16 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
         hdr=0;
         g_state.dm1HdrEnabled=0;
     }
+    const int glideSide=glide && g_state.dm1GlideQueued;
     if (!m11_draw_dm1_lateral(destX,destY,destW,destH,hdr))
         return M11_RENDER_ERR_RENDERER;
     if (!hdr && !SDL_RenderTexture(g_state.renderer,g_state.texture,&sourceRect,&destRect))
         return M11_RENDER_ERR_RENDERER;
+    if (glide && !hdr) {
+        g_state.dm1GlideShown=1;
+        if (glideSide) g_state.dm1GlideFresh=1;
+        if (!m11_draw_dm1_glide(destX,destY,destW,destH)) return M11_RENDER_ERR_RENDERER;
+    }
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
                                  logicalWidth, logicalHeight);
     if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {

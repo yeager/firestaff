@@ -1,5 +1,6 @@
 #include "dm1_v1_pc34_program_identity.h"
 #include "dm1_modern_source_edges.h"
+#include "m11_dm1_modern_glide.h"
 #include "m11_dm1_modern_progressive.h"
 #include "m11_modern_hud_scaler.h"
 #include "m11_modern_icon.h"
@@ -940,7 +941,20 @@ static int lateral_fill_requested(void)
     return !value || strcmp(value,"0");
 }
 
-enum { LATERAL_FILL_MESHES=48 };
+enum { LATERAL_FILL_MESHES=48,LATERAL_GLIDE_SCALE=4 };
+
+/* The side picture is drawn up to this column, and from its mirror image on.
+ * Between them the page hides it, but a glide shows that too. */
+static int lateral_inner(void)
+{
+    return M11_Dm1ModernGlide_WantsSide()?LATERAL_W/2:LATERAL_CENTER_X+LATERAL_MARGIN;
+}
+
+/* Where the walls beside the view go on, for the marks on them. */
+static int lateral_beyond(void)
+{
+    return LATERAL_CENTER_X+(M11_Dm1ModernGlide_WantsSide()?SOURCE_W:320)-LATERAL_MARGIN;
+}
 
 typedef struct LateralFill {
     int count;
@@ -1260,6 +1274,7 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
        camera->fieldOfViewRadians<=0.1f || camera->fieldOfViewRadians>=3.0f)return 0;
     float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
     float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    const int whole=M11_Dm1ModernGlide_WantsSide();
     for(int x=0;x<map->width;x++)for(int z=0;z<map->height;z++){
         /* PC34 DUNGEON.C F0172:2651-2664. An open fake wall is a corridor. */
         unsigned char square=tiles[x*map->height+z];
@@ -1267,7 +1282,7 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
            !DM1_V1_Viewport_SquareIsWallLikePc34Compat(square))fill->open[z]|=1u<<x;
     }
     for(int px=0;px<LATERAL_W;px++){
-        if(px>=LATERAL_CENTER_X && px<LATERAL_CENTER_X+320)continue;
+        if(px>=LATERAL_CENTER_X && px<LATERAL_CENTER_X+(whole?SOURCE_W:320))continue;
         /* Walk the same rays as the camera that draws the bands. */
         float slope=((float)px+0.5f-LATERAL_VIEW_CENTER)/(scene->carvedStone?STONE_FOCAL:focal);
         float dx=fx-fz*slope,dz=fz+fx*slope,ox=camera->x,oz=camera->z;
@@ -1751,7 +1766,7 @@ static void lateral_collect_faces(const M11_GameViewState *view,const Dm1ModernS
     for(int px=0;px<2*LATERAL_W;px++){
         float depth,along;
         SideFace hit;
-        if(px==2*(LATERAL_CENTER_X+LATERAL_MARGIN))px=2*(LATERAL_CENTER_X+320-LATERAL_MARGIN);
+        if(px==2*(LATERAL_CENTER_X+LATERAL_MARGIN))px=2*lateral_beyond();
         const int wall=lateral_stone_ray(view,scene,camera,fill,1,0.5f*px+0.25f,
                                          &depth,&along,&hit);
         lateral_collect_door(view,camera,&hit,faces);
@@ -1915,7 +1930,7 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
     for(;px<end;px++){
         float depth,along;
         SideFace hit;
-        if(bands && px==inner)px=2*LATERAL_W-inner;
+        if(bands && px==inner)px=2*lateral_beyond();
         if(!lateral_stone_ray(view,scene,camera,bands?bands:&none,bands?1:2,0.5f*px+0.25f,
                &depth,&along,&hit)){
             if(bands)seen[px]=40.0f;
@@ -2071,7 +2086,7 @@ static const uint8_t *lateral_note_things(const Dm1ModernCamera *camera,
     const float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
     const size_t bytes=(size_t)LATERAL_W*LATERAL_H*scale*scale;
     const int width=LATERAL_W*scale,first=outer*scale;
-    const int last=(LATERAL_CENTER_X+LATERAL_MARGIN)*scale;
+    const int last=lateral_inner()*scale;
     int count=0;
     for(int i=0;i<workspace->primitiveCount;i++){
         const Dm1ModernPrimitive *p=&workspace->primitives[i];
@@ -2168,7 +2183,7 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
         M11_GameView_DrawDm1ModernDoorButton(view,door->forward,door->side,doorPages[i]);
         anyDoor=1;
     }
-    const int first=outer*scale,last=(LATERAL_CENTER_X+LATERAL_MARGIN)*scale;
+    const int first=outer*scale,last=lateral_inner()*scale;
     if((any || anyFloor || anyDoor || faces->ways) && scale<=DM1_LATERAL_GPU_MAX_SCALE &&
        dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,
            &view->world.dungeon->maps[view->world.party.mapIndex],palette)){
@@ -2254,7 +2269,7 @@ static uint8_t *lateral_draw_effects(const M11_GameViewState *view,const Dm1Mode
     uint8_t palette[256][3];
     int copied=0;
     static Dm1ModernSideColumn fields[LATERAL_W*DM1_LATERAL_GPU_MAX_SCALE];
-    const int width=LATERAL_W*scale,band=(LATERAL_CENTER_X+LATERAL_MARGIN)*scale;
+    const int width=LATERAL_W*scale,band=lateral_inner()*scale;
     int anyField=0;
     if(scale>DM1_LATERAL_GPU_MAX_SCALE)return NULL;
     for(int x=0;x<width;x++){
@@ -2417,7 +2432,11 @@ static int lateral_queue_at(const M11_GameViewState *view,
             outer=(int)layout.source[0].x-LATERAL_MARGIN;
         if(outer<0)outer=0;
     }
+    /* A glide also looks at what the page hides. */
+    const int whole=M11_Dm1ModernGlide_WantsSide();
+    if(whole)outer=0;
     hash=lateral_hash(hash,&outer,sizeof(outer));
+    hash=lateral_hash(hash,&whole,sizeof(whole));
     int linearOutput=M11_Render_Dm1HDRAvailable();
     int adaptive=!linearOutput && scale>DM1_LATERAL_CPU_MAX_SCALE && gpuRequested &&
         dm1_modern_source_feature_requested(view->presentationMode,
@@ -2475,7 +2494,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
             /* The central owner page gives G79 pixels material 7. */
             if(scene->sourceCeilingLight)workspace.ceilingMaterialId=7;
             workspace.lateralOuter=(uint16_t)outer;
-            workspace.lateralInner=LATERAL_CENTER_X+LATERAL_MARGIN;
+            workspace.lateralInner=lateral_inner();
         }
         if(scene->carvedStone){
             lateral_stone_open(&side,&workspace);
@@ -2555,18 +2574,28 @@ static int lateral_queue_at(const M11_GameViewState *view,
         if(marks)lateral_draw_faces(view,scene,camera,&fill,&faces,scale,outer,rgba,
                                     linear && linear->valid?linear:NULL,things,
                                     gpu?&workspace:NULL);
+        /* The renderer leaves the alpha of columns behind the page at 0. */
+        if(whole)for(int y=0;y<height;y++)
+            for(int x=LATERAL_CENTER_X*scale;x<(LATERAL_CENTER_X+320)*scale;x++)
+                rgba[((size_t)y*width+x)*4u+3u]=255;
         cached=hash;valid=1;
     }
+    if(whole)M11_Dm1ModernGlide_SideReady(rgba,things,scale,hash);
     const uint8_t *shown=marks?lateral_draw_effects(view,scene,camera,&fill,scale,rgba,things):NULL;
     if(shown){
         /* Effects move in every frame. HDR sides pause while they last. */
         const Uint64 now=SDL_GetTicksNS();
-        return M11_Render_QueueDm1LateralForTarget(shown,width,height,LATERAL_CENTER_X*scale,
-            320*scale,lateral_hash(hash,&now,sizeof(now)),drawable)!=0;
+        if(whole)M11_Render_Dm1GlideWantSide();
+        if(!M11_Render_QueueDm1LateralForTarget(shown,width,height,LATERAL_CENTER_X*scale,
+            320*scale,lateral_hash(hash,&now,sizeof(now)),drawable))return 0;
+        if(whole)M11_Render_Dm1GlideSideQueued();
+        return 1;
     }
+    if(whole)M11_Render_Dm1GlideWantSide();
     if(M11_Render_QueueDm1LateralForTarget(rgba,width,height,
                                     LATERAL_CENTER_X*scale,320*scale,hash,drawable)){
         if(linear)(void)M11_Render_QueueDm1LateralHDR(linear,hash,cpuRgb,exposure);
+        if(whole)M11_Render_Dm1GlideSideQueued();
         return 1;
     }
 smaller:
@@ -2583,7 +2612,8 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     static int requestedScale,workingScale,previousHdr;
     int ww,wh,dw,dh;
     M11_Render_ClearDm1Lateral();
-    if(!M11_Render_Dm1LateralRequested()||!view||!scene||!camera||
+    const int display=M11_Render_Dm1LateralRequested();
+    if((!display && !M11_Dm1ModernGlide_WantsSide())||!view||!scene||!camera||
        view->presentationMode!=M12_PRESENTATION_V22_MODERN||
        strcmp(view->sourceId,"dm1")||
        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
@@ -2593,6 +2623,16 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
        M11_Render_GetPresentRect(&bounds.x,&bounds.y,&bounds.w,&bounds.h)==M11_RENDER_OK)
         drawable=&bounds;
     int scale=M11_Dm1ModernLateralScaleForHeight(dh);
+    if(!display){
+        /* Only a turn or a step aside shows this picture, and for a moment.
+         * One for each square will do. Look for changes once a second. */
+        static Uint64 drawn;
+        const Uint64 now=SDL_GetTicks();
+        if(M11_Render_Dm1GlideSideFresh() && now<drawn+1000)return 0;
+        drawn=now;
+        drawable=NULL;
+        if(scale>LATERAL_GLIDE_SCALE)scale=LATERAL_GLIDE_SCALE;
+    }
     int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
         getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
     gpuRequested=gpuRequested && dm1_modern_backend_can_render_lateral();

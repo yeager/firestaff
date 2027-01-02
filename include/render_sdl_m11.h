@@ -394,6 +394,23 @@ struct Dm1ModernHdrPlane *M11_Render_AcquireDm1LateralHDR(int scale);
 int M11_Render_QueueDm1LateralHDR(struct Dm1ModernHdrPlane *plane,uint64_t revision,
                                   const float *cpuRgb,float exposure);
 void M11_Render_ClearDm1Lateral(void);
+/* Glides of DM1 Modern, see m11_dm1_modern_glide.h. Keep sets the page and the
+ * side picture on show aside as those of the square that the party leaves.
+ * WantSide lets a side picture be queued for it though the display has no
+ * room for one. SideQueued says that the queued side picture also covers what the page
+ * hides. Show hands over the mesh for the next page, or NULL for a still
+ * view, and Present draws the same page again with a new mesh. */
+struct M11_Dm1GlideMesh;
+int M11_Render_Dm1GlideKeep(void);
+void M11_Render_Dm1GlideForget(void);
+int M11_Render_Dm1GlideSideFresh(void);
+void M11_Render_Dm1GlideWantSide(void);
+void M11_Render_Dm1GlideSideQueued(void);
+/* The creatures and objects of a side picture, where `cover` is not 0. */
+int M11_Render_Dm1GlideThings(const uint8_t *rgba,const uint8_t *cover,int width,int height);
+int M11_Render_Dm1GlideSides(int *newSide,int *bands);
+void M11_Render_Dm1GlideShow(const struct M11_Dm1GlideMesh *mesh);
+int M11_Render_Dm1GlidePresent(void);
 int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
                                    int centerX,int centerWidth,uint64_t revision);
 /* A cropped side pass is valid only for the drawable and central
