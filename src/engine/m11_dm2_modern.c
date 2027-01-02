@@ -1118,7 +1118,7 @@ static const CreatureTwin *creature_twin(int type, int sixteen)
         { 65, 165, 0, 1.0f, 0.0f, {2.0f, 2.1f, 2.15f} },
         { 16, 316, 0, 1.05f, -0.09f, {1.9f, 1.9f, 1.9f} },
         { 74, 345, 0, 1.0f, 0.0f, {0.95f, 1.05f, 1.15f} },
-        { 31, 331, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.35f} },
+        { 31, 331, 0, 1.0f, 0.0f, {3.0f, 1.9f, 1.75f} },
         { 66, 366, 0, 0.94f, 0.0f, {1.5f, 1.5f, 1.5f} },
         { 72, 366, 0, 0.94f, 0.0f, {1.5f, 1.5f, 1.5f} } };
     static const CreatureTwin twins[] = {
@@ -1355,7 +1355,8 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     ease_act(p->object, &act);
     body.attack = act.strike;
     body.tall = act.tall * (body.tall > 0 ? body.tall : 1.0f);
-    if (p->type == 9) body.size *= 1.0f + 0.25f * (1.0f - act.tall);
+    /* Slime and the robes of the mages spread as they sink. */
+    if (p->type == 9 || p->type == 31 || p->type == 32) body.size *= 1.0f + (p->type == 9 ? 0.25f : 0.7f) * (1.0f - act.tall);
     if (act.gone > 0.01f) body.gone = act.gone;
     if (act.fall > 0.01f) {
         /* It pivots on its heels and lies where it stood, on its back. */

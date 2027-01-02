@@ -128,9 +128,13 @@ static int gate_stone(const DM2_ModernFixture *f, int file, float foot, float ou
     float at[3];
     if (s_dm2gl.mask_count >= DM2_MASKS) return 0;
     wall_at(f, 112, foot, out, at);
+    /* A flat gray with sixteen colors, where the mesh shader makes what is far
+     * away brighter. */
+    const float away = fminf(1.0f, fmaxf(0.0f, (at[2] + DM2_SCENE_EYE - 1.4f) / 2.2f));
+    const float gray = s_dm2gl.sixteen ? 0.50f - 0.24f * away : 1.0f;
     *body = (DM2_ModernBody){ .model = file, .x = at[0], .y = at[1], .z = at[2],
         .turn = atan2f(s_standOut[0], s_standOut[1]), .size = size, .part = length,
-        .tint = { 1, 1, 1 } };
+        .tint = { gray, gray, gray } };
     if (!dm2_modern_body_known(body)) return 0;
     ++s_dm2gl.mask_count;
     return 1;

@@ -68,6 +68,8 @@
 - In DM2 Modern, trees in the Amiga and FM Towns editions have bright green crowns and brown trunks at every distance, and the living trees in the mist are a clear dark purple. The crowns turned black further away.
 - In DM2 Modern, the spell that harms spirits bursts into blue and white splinters, and the poison spell is a dark green cloud, as in the original. Both looked like colored fireballs.
 - In DM2 Modern, the floating steel balls are lit when they come right up to the party. They were black there.
+- In DM2 Modern, the slime breaks up into puddles when it dies, the two mages sink into a wide heap of robes, and the tusk plant collapses instead of fading away.
+- In DM2 Modern for the Amiga and FM Towns, the standing stones are plain gray instead of almost white, the hedges in the mist are blue-green, and the robe of the mage with tridents is red.
 - In DM2 Modern for the Amiga and FM Towns, the Thorn Demon falls apart where it lies instead of standing up again, the tusk plant sinks together, and creatures that die in a flash leave only a few specks.
 - In DM2 Modern, the movement buttons are boards with steel arrows, and the hand buttons, the eye, the mouth, the small buttons and the empty places on a champion's page are new, detailed pictures in the same places as before. They were enlarged original pixels. Checked with DM2 for PC.
 - In DM1 and CSB Modern, the eye, the mouth, the empty places on a champion's page, the movement arrows, the small buttons and the weapons on the attack buttons are new, detailed pictures in the same places as before. They were enlarged original pixels. Checked with DM1 for PC and CSB for FM Towns.
