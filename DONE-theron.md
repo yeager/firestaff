@@ -18387,6 +18387,31 @@ native replay remains the authority for movement and save reload.
 - The original was run in a development-only reference player; it is not part of
   Firestaff. Monsters were left out of these views.
 
+## 2027-01-02 — a whole game in Modern, and the rooms off the route
+
+The scripted player won a whole US game in Modern in the real window, from New
+Game to THE END, each dungeon from the save that game wrote. It was beaten and
+started again from its save several times: dungeons 4 and 2 took seven tries
+each, 6 took five, 7 took two, the others one. Nobody has played by hand.
+
+A random walk with 35 starts then went through all seven dungeons, opening
+doors only as the game does, its heroes kept healed and strong. It stood in
+2,284 of the 2,736 squares that are not wall. Most of the others are pits,
+teleporters and monster cages that nobody can stand in. Four puzzles the walk
+missed were then solved by script:
+
+- Dungeon 5: the maze of the N.E.W.S.N.E scroll, to the room with the chest.
+- Dungeon 5: FORWARDS/BACKWARDS, over pits that open unless one keeps moving.
+- Dungeon 6: the ruby lock on map 2 and the false wall behind it, a short cut.
+- Dungeon 2: the blue gem lock beyond the teleporter on map 1, a second way down.
+
+The seven staircases with plates on them were then entered from the other level
+in the original program and in Firestaff. Both stood in the same place and the
+same squares changed. The corridor at dungeon 2 map 5 (8..13,7..10) stays shut in
+both: its plate asks for number 255, which no thing has.
+
+No fault in the game was found.
+
 ## 2027-01-02: the weapon on the attack buttons
 
 - The weapon or empty hand on a blue attack button showed without its lowest

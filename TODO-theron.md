@@ -11,10 +11,16 @@ and `src/engine/m11_theron_campaign.inc`.
    of the US edition have been played as one campaign, from a new game, but by a
    scripted player (`theron_dm1_playthrough_dungeon_*`). It uses only the
    game's own input calls, but it knows the maps and follows a fixed route.
-   The same player has won a whole game of each edition in the real window with
-   key presses and clicks at the game's own speed. That too follows a fixed route.
-   A test has also walked the optional rooms, with doors opened and heroes healed
-   for it, so nobody has yet reached each of them by the game's own means. Every
+   The same player has won a whole game of each edition in Original, and of the US
+   edition in Modern, in the real window with key presses and clicks at the
+   game's own speed. That too follows a fixed route.
+   A random walk has since stood in 2,284 of the 2,736 squares that are not wall,
+   opening doors only as the game does, but with its heroes kept healed and
+   strong. Most of the rest cannot be stood in (pits, teleporters, closed-off
+   monster cages). Some puzzle rooms are still untried by
+   the game's own means: dungeon 3 map 2 (1,12) and
+   map 3 (1,7), and dungeon 7 map 1 behind the topaz doors (13,17) and (18,17) and
+   map 2 (16,16). Every
    floor plate, button, lock and alcove in all seven dungeons has been tried in
    the original program and in Firestaff (see DONE-theron.md). The same scripted player also
    plays the Japanese edition (`theron_dm1_playthrough_jp_dungeon_*`).
