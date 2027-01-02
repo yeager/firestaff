@@ -417,9 +417,10 @@ static void stand_cauldron(const Dm2Frame *frame, const DM2_ModernFixture *f)
     static const float brew[][2] = { {0.303f, 0.372f}, {0, 0.372f} };
     static const float hood[][2] = { {0, 0.590f}, {0.38f, 0.585f}, {0.41f, 0.570f}, {0.43f, 0.578f},
         {0.425f, 0.635f}, {0.40f, 0.645f}, {0.29f, 0.70f}, {0.28f, 0.72f} };
+    static const Dm2Paint olive = { {0.62f, 0.36f, 0.065f}, 3 };
     static const Dm2Paint green = { {0.05f, 0.55f, 0.10f}, 3 };
     const float base = -DM2_SCENE_GROUND;
-    add_turned(frame, f->x, f->z, base, lip, SDL_arraysize(lip), 52, 3, &s_paintBronze, 0);
+    add_turned(frame, f->x, f->z, base, lip, SDL_arraysize(lip), 52, 3, &olive, 0);
     add_turned(frame, f->x, f->z, base, brew, 2, 40, 3, &green, 0);
     add_turned(frame, f->x, f->z, base, hood, SDL_arraysize(hood), 52, 3, &s_paintPlate, 0);
     for (int i = 0; i < 20; ++i) {
@@ -442,10 +443,10 @@ static void stand_cauldron(const Dm2Frame *frame, const DM2_ModernFixture *f)
         }
         /* Nobody sees the far side. */
         if (s_standOut[1] > 0.5f)
-            add_patch(cauldron_point, f, 16, 20, 3, inside, (float[2]){ 0.65f, 0.45f }, &s_paintBronze, 0);
+            add_patch(cauldron_point, f, 16, 20, 3, inside, (float[2]){ 0.65f, 0.45f }, &olive, 0);
         else
         {
-            static const Dm2Paint worn = { {1.25f, 0.56f, 0.12f}, 3 };
+            static const Dm2Paint worn = { {0.98f, 0.57f, 0.10f}, 3 };
             const int first = s_dm2gl.count;
             add_patch(cauldron_point, f, 84, 84, 3, inside, (float[2]){ 0.65f, 0.45f }, &worn, 0);
             /* Soot stays where nobody can polish. */
@@ -481,7 +482,7 @@ static void stand_iron_pot(const Dm2Frame *frame, const DM2_ModernFixture *f)
     static const float brew[][2] = { {0.368f, 0.368f}, {0, 0.368f} };
     static const float hood[][2] = { {0, 0.590f}, {0.38f, 0.585f}, {0.41f, 0.570f}, {0.43f, 0.578f} };
     static const float skirt[][2] = { {0.43f, 0.578f}, {0.34f, 0.655f}, {0.29f, 0.665f}, {0.28f, 0.72f} };
-    static const Dm2Paint iron = { {0.085f, 0.105f, 0.08f}, 3 }, worn = { {0.30f, 0.31f, 0.24f}, 3 };
+    static const Dm2Paint iron = { {0.15f, 0.175f, 0.14f}, 3 }, worn = { {0.30f, 0.31f, 0.24f}, 3 };
     static const Dm2Paint green = { {0.06f, 0.30f, 0.07f}, 3 }, red = { {0.55f, 0.03f, 0.02f}, 3 };
     static const Dm2Paint brass = { {1.10f, 0.85f, 0.10f}, 3 };
     const float base = -DM2_SCENE_GROUND;
@@ -585,14 +586,16 @@ static void stand_reactor(const Dm2Frame *frame, const DM2_ModernFixture *f)
         {0.145f, 0.546f}, {0.175f, 0.532f}, {0.20f, 0.517f}, {0.22f, 0.501f}, {0.232f, 0.488f},
         {0.236f, 0.480f}, {0.230f, 0.474f}, {0.06f, 0.465f}, {0.055f, 0.445f}, {0.085f, 0.435f},
         {0.055f, 0.42f}, {0.09f, 0.40f}, {0.085f, 0.36f} };
-    const Dm2Paint amber = { {s_dm2gl.sixteen ? 1.1f : 1.5f, s_dm2gl.sixteen ? 0.26f : 0.62f, 0.05f}, 2 };
-    static const float front[][2] = { {92, 59}, {132, 59}, {136, 66}, {136, 98}, {131, 103}, {93, 103},
-                                      {88, 98}, {88, 66} };
-    add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, dome, SDL_arraysize(dome), 56, 3, &s_paintPlate, 0);
-    stand_box(f, 88, 58, -24, 136, 103, 24, 3, &s_paintPlate);
+    const Dm2Paint amber = { {s_dm2gl.sixteen ? 0.85f : 1.0f, s_dm2gl.sixteen ? 0.16f : 0.36f, 0.03f}, 2 };
+    static const Dm2Paint black = { {0.12f, 0.12f, 0.13f}, 1 }, gray = { {0.27f, 0.28f, 0.29f}, 1 };
+    static const float mast[][2] = { {0.045f, 0.565f}, {0.045f, 0.62f}, {0.06f, 0.625f}, {0.06f, 0.67f}, {0.045f, 0.675f}, {0.045f, 0.80f} };
+    static const float front[][2] = { {102, 57}, {122, 57}, {137, 70}, {137, 92}, {122, 104}, {102, 104},
+                                      {87, 92}, {87, 70} };
+    add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, dome, SDL_arraysize(dome), 56, 3, &gray, 0);
+    add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, mast, SDL_arraysize(mast), 24, 3, &black, 0);
     for (int side = 0; side < 4; ++side) {
         stand_way(frame, f->heading + side);
-        wall_plate(f, front, 8, 23, 26, 1.5f, 3, 0, &s_paintPlate);
+        wall_plate(f, front, 8, -2, 26, 1.5f, 3, 0, &gray);
         wall_ring(f, 112, 80.5f, 26, 20, 20, 1.8f, &s_paintSteel);
         wall_boss(f, 112, 80.5f, 20, 20, (const float[2][2]){ {1, 26.3f}, {0, 26.3f} }, 2, 30, 0, &s_paintDark);
         wall_ball(f, 112, 80.5f, 25, 7.5f, 7.5f, 6, &s_paintSteel);
@@ -604,7 +607,7 @@ static void stand_reactor(const Dm2Frame *frame, const DM2_ModernFixture *f)
         const float x = i & 1 ? 158.0f : 66.0f, out = i & 2 ? 32.0f : -32.0f;
         for (int k = 0; k < 6; ++k)
             wall_ball(f, x, 101.0f - 4.4f * (float)k, out, 8.5f - 0.6f * (float)k, 2.8f, 8.5f - 0.6f * (float)k,
-                      k ? &s_paintPlate : &s_paintBlack);
+                      k & 1 ? &gray : &black);
         wall_bar(f, x, 78, out, x, 60, out, 1.8f, 1.4f, 3, &s_paintSteel);
         wall_ball(f, x, 57, out, 4, 4, 4, &amber);
     }
@@ -789,6 +792,7 @@ static void stand_pump(const DM2_ModernFixture *f)
     const float round = -1.5708f * (float)f->state;
     const float pin_x = 87 + 14 * cosf(round), pin_y = 59 + 14 * sinf(round);
     const float end = pin_x + sqrtf(28.0f * 28.0f - (pin_y - 59) * (pin_y - 59));
+    static const Dm2Paint dark = { {0.15f, 0.155f, 0.17f}, 1 }, dull = { {0.24f, 0.25f, 0.27f}, 1 };
     static const Dm2Paint wheel = { {0.44f, 0.40f, 0.27f}, 1 };
     stand_box(f, 58, 88, -34, 156, 103, 34, 4, &s_paintOak);
     stand_box(f, 57, 86, -35, 157, 88.5f, 35, 3, &s_paintPlate);
@@ -819,25 +823,40 @@ static void stand_pump(const DM2_ModernFixture *f)
         const float t = (float)i / 14, a = 1.5708f * fminf(1, t / 0.45f), back = fmaxf(0, t - 0.45f);
         const float x = 141 + 12 * sinf(a), y = 71 - 12 * cosf(a) + 7 * fminf(1, back * 4);
         const float out = 24 - 90 * back;
-        wall_ball(f, x, y, out, 6.4f, 7.4f, back > 0 ? 3.6f : 7.0f, i & 1 ? &s_paintMachine : &s_paintFence);
+        wall_ball(f, x, y, out, 6.4f, 7.4f, back > 0 ? 3.6f : 7.0f, i & 1 ? &dull : &dark);
     }
 }
 
-/* A nest of thorns that fills a passage. */
+/* A wall of logs with stakes through it (creature 81): 0x10 is its back and
+ * 0x12 its front. */
 static void stand_thorns(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint thorn = { {1.05f, 0.58f, 0.24f}, 0 };
-    enum { THORNS = 70 };
-    stand_block(frame, f, 112, 52, 0, 17, 16, 17, 0, 0.12f, &thorn);
-    for (int i = 0; i < THORNS; ++i) {
-        /* Even directions on a sphere. */
-        const float up = 1 - 2 * ((float)i + 0.5f) / THORNS, a = 2.39996f * (float)i;
-        const float r = sqrtf(1 - up * up), dx = r * cosf(a), dz = r * sinf(a);
-        const float size = 52 + 9 * sinf(3.3f * (float)i);
-        wall_bar(f, 112 + 16 * dx, 52 - 15 * up, 16 * dz, 112 + 0.72f * size * dx, 52 - 0.70f * size * up,
-                 0.72f * size * dz, 3.4f, 6.4f, 4, &thorn);
-        wall_bar(f, 112 + 0.72f * size * dx, 52 - 0.70f * size * up, 0.72f * size * dz, 112 + size * dx,
-                 52 - 0.95f * size * up, size * dz, 6.4f, 0.4f, 4, &thorn);
+    const int old = s_dm2gl.sixteen;
+    const Dm2Paint logs = old ? (Dm2Paint){ {0.24f, 0.05f, 0.015f}, 0 } : (Dm2Paint){ {0.36f, 0.155f, 0.035f}, 0 };
+    const Dm2Paint stake = old ? (Dm2Paint){ {0.36f, 0.06f, 0.015f}, 0 } : (Dm2Paint){ {0.62f, 0.27f, 0.06f}, 0 };
+    const Dm2Paint tip = old ? (Dm2Paint){ {1.5f, 0.85f, 0.04f}, 0 } : (Dm2Paint){ {1.05f, 0.52f, 0.14f}, 0 };
+    /* Where the stakes go through, seen from the front, from the middle. */
+    static const signed char at[29][2] = { {43, -30}, {18, -31}, {-23, -33}, {-49, -32}, {52, -18}, {-5, -26},
+        {28, -9}, {7, -10}, {-9, -10}, {-27, -16}, {-51, -10}, {48, 1}, {13, -3}, {-13, -1}, {-30, -1}, {27, 3},
+        {6, 6}, {-30, 9}, {-49, 5}, {23, 12}, {46, 15}, {-8, 15}, {45, 30}, {29, 32}, {12, 30}, {-7, 26},
+        {-28, 23}, {-47, 23}, {-24, 34} };
+    const float back = -20, middle = 55;
+    (void)frame;
+    for (int i = 0; i < 8; ++i) {
+        const float y = middle - 36.4f + 10.4f * (float)i, end = 51 + 3.5f * hash3(i, 1, 4, 217);
+        const float start = 51 + 3.5f * hash3(i, 2, 4, 217);
+        wall_bar(f, 112 - start, y, back, 112 + end, y + 1.5f * (hash3(i, 3, 4, 217) - 0.5f), back, 6.6f, 6.6f, 4, &logs);
+        wall_ball(f, 112 - start, y, back, 1.2f, 5.6f, 6.6f, &logs);
+        wall_ball(f, 112 + end, y, back, 1.2f, 5.6f, 6.6f, &logs);
+    }
+    for (int i = 0; i < 29; ++i) {
+        const float x = 112 + at[i][0], y = middle + at[i][1];
+        const float wide = 0.34f * at[i][0] + 8 * (hash3(i, 1, 5, 217) - 0.5f);
+        const float high = 0.30f * at[i][1] + 6 * (hash3(i, 2, 5, 217) - 0.5f);
+        const float out = back + 54 + 8 * hash3(i, 3, 5, 217);
+        wall_ball(f, x, y, back - 6, 3.6f, 3.0f, 2.6f, old ? &stake : &tip);
+        wall_bar(f, x, y, back + 4, x + 0.78f * wide, y + 0.78f * high, out - 12, 4.6f, 5.2f, 4, &stake);
+        wall_bar(f, x + 0.78f * wide, y + 0.78f * high, out - 12, x + wide, y + high, out, 5.2f, 0.4f, 4, &tip);
     }
 }
 
@@ -848,8 +867,8 @@ static void stand_chest(const DM2_ModernFixture *f)
     /* Red with yellow bands in the editions with sixteen colors, where the one
      * that lies about is of dark wood. */
     const int old = s_dm2gl.sixteen;
-    const Dm2Paint wood = old && f->state ? (Dm2Paint){ {0.55f, 0.20f, 0.06f}, 0 } : old ? (Dm2Paint){ {0.62f, 0.06f, 0.035f}, 0 } : (Dm2Paint){ {1.20f, 0.66f, 0.20f}, 0 };
-    const Dm2Paint band = old ? (Dm2Paint){ {1.9f, 1.6f, 0.06f}, 3 } : (Dm2Paint){ {1.90f, 1.50f, 0.62f}, 3 };
+    const Dm2Paint wood = old && f->state ? (Dm2Paint){ {0.55f, 0.20f, 0.06f}, 0 } : old ? (Dm2Paint){ {0.62f, 0.06f, 0.035f}, 0 } : (Dm2Paint){ {0.62f, 0.27f, 0.09f}, 0 };
+    const Dm2Paint band = old ? (Dm2Paint){ {1.9f, 1.6f, 0.06f}, 3 } : (Dm2Paint){ {1.75f, 1.35f, 0.30f}, 3 };
     static const Dm2Paint lock = { {1.35f, 1.35f, 1.25f}, 1 };
     /* The one that floats is larger. */
     const float size = f->state ? 1.0f : 1.3f;

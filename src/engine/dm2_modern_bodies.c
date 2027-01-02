@@ -46,7 +46,7 @@ static Body *read_body(int file);
  * own. Most are those of the editions with sixteen colors, Amiga and FM Towns. */
 static int body_source(int file)
 {
-    static const uint16_t shared[][2] = { {300, 100}, {309, 109}, {310, 109}, {313, 113}, {316, 8}, {328, 128},
+    static const uint16_t shared[][2] = { {300, 100}, {309, 109}, {310, 109}, {313, 113}, {314, 213}, {316, 8}, {328, 128},
         {329, 129}, {330, 131}, {331, 131}, {332, 14}, {344, 44}, {345, 44}, {366, 166} };
     for (size_t i = 0; i < sizeof(shared) / sizeof(shared[0]); ++i)
         if (shared[i][0] == file) return shared[i][1];
@@ -158,10 +158,53 @@ static void old_color(int file, float c[3])
     for (int k = 0; k < 3; ++k) c[k] = fminf(1.0f, fmaxf(0.0f, c[k] + part * (to[k] - c[k])));
 }
 
+/* The oak is whole in the Amiga and FM Towns editions: the bark beside each of
+ * its two hollows covers their black inside. */
+static void close_hollows(uint8_t *skin)
+{
+    enum { SIDE = 2048 };
+    /* The place of a hollow, and where a strip of bark begins and ends. */
+    static const short holes[2][6] = { {398, 610, 1490, 1742, 616, 722}, {896, 1040, 1545, 1792, 898, 812} };
+    for (int h = 0; h < 2; ++h) {
+        const short *at = holes[h];
+        const int wide = abs(at[5] - at[4]), way = at[5] > at[4] ? 1 : -1;
+        for (int y = at[2]; y < at[3]; ++y)
+            for (int x = at[0]; x < at[1]; ++x) {
+                uint8_t *row = skin + 4 * (size_t)y * SIDE, *to = row + 4 * (size_t)x;
+                const float dark = 1 - between(fmaxf(to[0], fmaxf(to[1], to[2])) / 255.0f, 0.13f, 0.24f);
+                /* There and back again along the strip. */
+                const int far = (way > 0 ? at[4] - x : x - at[4]) % (2 * wide);
+                const uint8_t *bark = row + 4 * (size_t)(at[4] + way * (far < wide ? far : 2 * wide - far));
+                if (to[DM1_MODERN_SKIN_BYTES + 2] < 220) to[DM1_MODERN_SKIN_BYTES + 2] = 220;
+                if (far >= 0)
+                    for (int k = 0; k < 3; ++k) to[k] = (uint8_t)((float)to[k] + dark * ((float)bark[k] - (float)to[k]));
+            }
+    }
+    /* The deeper ones and the ends of its boughs are dark and shaded. They get
+     * the bark of one large piece, there and back again, and lose the shade. */
+    enum { LEFT = 385, TOP = 1045, WIDE = 240, TALL = 280 };
+    static const short deep[12][4] = {
+        {70, 527, 219, 750}, {1097, 1479, 1202, 1694}, {1251, 1624, 1475, 1821}, {1562, 1031, 1747, 1246},
+        {1510, 1657, 1646, 1808}, {79, 136, 206, 259}, {1185, 377, 1325, 455}, {812, 640, 1005, 768},
+        {1202, 632, 1312, 702}, {500, 1718, 614, 1791}, {710, 1668, 806, 1815}, {645, 1054, 703, 1160} };
+    for (int h = 0; h < 12; ++h)
+        for (int y = deep[h][1]; y < deep[h][3]; ++y)
+            for (int x = deep[h][0]; x < deep[h][2]; ++x) {
+                uint8_t *to = skin + 4 * ((size_t)y * SIDE + (size_t)x), *shade = to + DM1_MODERN_SKIN_BYTES + 2;
+                const float part = 1 - between(fmaxf(to[0], fmaxf(to[1], to[2])), 90.0f, 140.0f);
+                const int i = x % (2 * WIDE), j = y % (2 * TALL);
+                const uint8_t *bark = skin + 4 * ((size_t)(TOP + (j < TALL ? j : 2 * TALL - j)) * SIDE +
+                                                  (size_t)(LEFT + (i < WIDE ? i : 2 * WIDE - i)));
+                for (int k = 0; k < 3; ++k) to[k] = (uint8_t)((float)to[k] + part * (0.9f * (float)bark[k] - (float)to[k]));
+                if (*shade < 220) *shade = 220;
+            }
+}
+
 static uint8_t *load_skin(int file)
 {
     uint8_t *skin = dm1_modern_creature_skin_load(body_source(file));
-    if (skin && body_source(file) != file)
+    if (skin && file == 314) close_hollows(skin);
+    else if (skin && body_source(file) != file)
         for (size_t i = 0; i < (size_t)DM1_MODERN_SKIN_BYTES; i += 4) {
             float c[3] = { skin[i] / 255.0f, skin[i + 1] / 255.0f, skin[i + 2] / 255.0f };
             old_color(file, c);

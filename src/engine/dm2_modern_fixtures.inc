@@ -784,36 +784,43 @@ static void add_fountain(const Dm2Frame *frame, float x, float z)
     }
 }
 
-/* A bell of stone with eight edges under a rusty crown with points. */
+/* A bell of stone with eight edges on a wide foot, under a rusty crown whose
+ * points lie on its cap (creature 85, field 0x10). */
 static void add_bell(const Dm2Frame *frame, float x, float z)
 {
     static const Dm2Paint stone = { {0.62f, 0.66f, 0.60f}, 0 };
+    static const Dm2Paint foot = { {0.30f, 0.32f, 0.29f}, 0 };
     static const Dm2Paint crown = { {1.15f, 0.56f, 0.14f}, 0 };
-    static const float cap[][2] = { {0.30f, 0}, {0.36f, 0.03f}, {0.36f, 0.055f}, {0.27f, 0.10f},
-        {0.255f, 0.105f}, {0.200f, 0.40f}, {0.25f, 0.42f}, {0.255f, 0.445f}, {0.19f, 0.50f}, {0.10f, 0.535f},
-        {0.0f, 0.545f} };
-    static const float dome[][2] = { {0.258f, 0.446f}, {0.196f, 0.505f}, {0.103f, 0.541f}, {0.0f, 0.552f} };
+    static const float skirt[][2] = { {0.325f, 0}, {0.33f, 0.012f}, {0.265f, 0.03f}, {0.238f, 0.055f}, {0.235f, 0.10f} };
+    static const float body[][2] = { {0.20f, 0.095f}, {0.262f, 0.103f}, {0.274f, 0.118f}, {0.266f, 0.134f},
+        {0.20f, 0.158f}, {0.176f, 0.172f}, {0.132f, 0.365f} };
+    static const float cap[][2] = { {0.125f, 0.36f}, {0.145f, 0.385f}, {0.185f, 0.402f}, {0.188f, 0.413f},
+        {0.168f, 0.445f}, {0.130f, 0.478f}, {0.07f, 0.500f}, {0.0f, 0.506f} };
+    static const float dome[][2] = { {0.134f, 0.479f}, {0.072f, 0.505f}, {0.0f, 0.511f} };
     const float base = -DM2_SCENE_GROUND;
-    add_turned(frame, x, z, base, cap, SDL_arraysize(cap), 8, 3, &stone, 0);
-    add_turned(frame, x, z, base, dome, SDL_arraysize(dome), 8, 3, &crown, 0);
+    add_turned(frame, x, z, base, skirt, SDL_arraysize(skirt), 8, 3, &foot, 0);
+    add_turned(frame, x, z, base, body, SDL_arraysize(body), 8, 3, &stone, 0);
+    add_turned(frame, x, z, base, cap, SDL_arraysize(cap), 24, 3, &stone, 0);
+    add_turned(frame, x, z, base, dome, SDL_arraysize(dome), 24, 3, &crown, 0);
     for (int i = 0; i < 8; ++i) {
         const float a = 0.785398f * (float)i, cx = cosf(a), cy = sinf(a);
         float from[3], to[3];
-        beside(frame, x, z, 0.258f * cx, 0.258f * cy, base + 0.105f, from);
-        beside(frame, x, z, 0.204f * cx, 0.204f * cy, base + 0.40f, to);
-        add_bar(from, to, 0.017f, 0.014f, 3, &stone);
+        beside(frame, x, z, 0.179f * cx, 0.179f * cy, base + 0.172f, from);
+        beside(frame, x, z, 0.136f * cx, 0.136f * cy, base + 0.365f, to);
+        add_bar(from, to, 0.011f, 0.009f, 3, &stone);
     }
-    for (int i = 0; i < 16; ++i) {
-        /* The points hang over the edge of the eight-sided rim. */
-        float at[3][3];
-        const float middle[3] = { x, base + 0.43f, z };
-        for (int k = 0; k < 3; ++k) {
-            const float turn = 0.392699f * ((float)i + 0.5f * (float)k);
-            const float corner = fmodf(turn, 0.785398f) - 0.392699f;
-            const float r = (k == 1 ? 0.2540f : 0.2585f) * cosf(0.392699f) / cosf(corner) + 0.003f;
-            beside(frame, x, z, r * cosf(turn), r * sinf(turn), base + (k == 1 ? 0.415f : 0.449f), at[k]);
-        }
+    for (int i = 0; i < 8; ++i) {
+        /* A point in two halves, which bend with the cap. */
+        const float turn = 0.785398f * (float)i, middle[3] = { x, base + 0.40f, z };
+        static const float shape[5][3] = { {-0.3927f, 0.135f, 0.4795f}, {0.3927f, 0.135f, 0.4795f},
+            {-0.15f, 0.158f, 0.460f}, {0.15f, 0.158f, 0.460f}, {0, 0.185f, 0.428f} };
+        float at[5][3];
+        for (int k = 0; k < 5; ++k)
+            beside(frame, x, z, shape[k][1] * cosf(turn + shape[k][0]), shape[k][1] * sinf(turn + shape[k][0]),
+                   base + shape[k][2], at[k]);
         add_facet(at[0], at[1], at[2], middle, &crown);
+        add_facet(at[1], at[3], at[2], middle, &crown);
+        add_facet(at[2], at[3], at[4], middle, &crown);
     }
 }
 

@@ -588,7 +588,7 @@ static void tint_trees(DM2_ModernScene *scene)
     for (int b = 0; scene->sixteen && b < scene->body_count; ++b) {
         DM2_ModernBody *body = &scene->bodies[b];
         const int thin = body->model == 219;
-        if (!thin && body->model != 213) continue;
+        if (!thin && body->model != 213 && body->model != 314) continue;
         /* Trunks are red-brown in the Amiga and FM Towns editions. The wood of
          * the entwined tree is paler than the oak's. */
         for (int i = 0; i < 3; ++i) {
@@ -658,6 +658,7 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
             1.5707963f * (float)scene->direction;
         body.turn = f->out;
     }
+    if (scene->sixteen && body.model == 213) body.model = 314; /* without hollows */
     if (!s_known(&body)) return;
     f->figure = 1;
     scene->bodies[scene->body_count++] = body;
