@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, fountains, manacles and other ornaments on the outer walls of a map are visible again. They were missing on walls along the first column and row.
 - In DM1 Modern, nails on wooden doors have round heads, and lock plates and window frames have rounded edges with a thin shadow on the wood.
 - In DM1 Modern, a thin black strip no longer shows between a wall three squares ahead and the wall behind it.
 - In DM1 Modern on wide screens, the glow of burning creatures continues across the edge of the middle view instead of stopping in a straight line.

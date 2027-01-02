@@ -1,3 +1,15 @@
+## Ornaments on the outer walls of a map in DM1 Modern
+
+A map that begins at column or row 0 has its outer walls at -1. ReDMCSB
+DUNGEON.C F0172 hangs random ornaments there too, but Modern kept the squares
+of ornaments as unsigned bytes, so none of them showed: a fountain on map 4,
+manacles, and plates with a ring. Beside the view they fell back to square
+pixels. The squares are now signed. In a sample of 42 such walls on PC 3.4,
+three had an ornament that was missing, and all three show now (software
+OpenGL). CSB Modern was not affected. Test: `test_m11_dm1_modern_side_fill_real`
+compares two of them with the bare wall; only its checks of creatures and
+ornaments were run, not the full walk.
+
 ## Nails, plates and window frames on wooden doors in DM1 Modern
 
 Nails were flat gray discs. The vote that smooths their outline also tells each

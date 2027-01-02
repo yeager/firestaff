@@ -1810,7 +1810,7 @@ static void modern_collect_rooms(const M11_GameViewState *view,Dm1ModernScene *s
             const int kind=at<DM1_MODERN_ROOMS?modern_room_kind(M11_GameView_DrawDm1ModernWallFace(
                 view,hit.forward,hit.side,hit.face,NULL)):0;
             if(!kind)continue;
-            scene->room[at].x=(uint8_t)hit.x;scene->room[at].z=(uint8_t)hit.z;
+            scene->room[at].x=(int16_t)hit.x;scene->room[at].z=(int16_t)hit.z;
             scene->room[at].face=(uint8_t)face;scene->room[at].kind=(uint8_t)kind;
             scene->roomCount++;
         }
@@ -1861,7 +1861,7 @@ static void modern_collect_fittings(const M11_GameViewState *view,Dm1ModernScene
             if(y>bottom)bottom=y;
         }
         if(right<left)continue;
-        scene->fitting[at].x=(uint8_t)hit.x;scene->fitting[at].z=(uint8_t)hit.z;
+        scene->fitting[at].x=(int16_t)hit.x;scene->fitting[at].z=(int16_t)hit.z;
         scene->fitting[at].face=(uint8_t)face;scene->fitting[at].kind=(uint8_t)kind;
         scene->fitting[at].left=(float)left;scene->fitting[at].width=(float)(right-left+1);
         scene->fitting[at].top=(float)top;scene->fitting[at].height=(float)(bottom-top+1);
@@ -1976,7 +1976,7 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
             const uint8_t *c=palette[16u|(mark&15u)];
             out[(y*SOURCE_W+x)*4+(54u*c[0]+183u*c[1]+19u*c[2]>most/2u?1:0)]=255u;
         }
-        scene->text[at].x=(uint8_t)hit.x;scene->text[at].z=(uint8_t)hit.z;
+        scene->text[at].x=(int16_t)hit.x;scene->text[at].z=(int16_t)hit.z;
         scene->text[at].face=(uint8_t)face;
         const uint64_t hash=lateral_hash(UINT64_C(1469598103934665603),out,PAGE);
         scene->text[at].hash=(uint32_t)(hash^hash>>32);
@@ -2006,8 +2006,8 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
                 out[(y*SOURCE_W+x)*4+c]=(uint8_t)((palette[16u|(mark&15u)][c]*255u+31u)/63u);
             out[(y*SOURCE_W+x)*4+3]=255u;
         }
-        scene->text[at].x=(uint8_t)((int)floorf(camera->x)+forward*stepX[direction]-side*stepZ[direction]);
-        scene->text[at].z=(uint8_t)((int)floorf(camera->z)+forward*stepZ[direction]+side*stepX[direction]);
+        scene->text[at].x=(int16_t)((int)floorf(camera->x)+forward*stepX[direction]-side*stepZ[direction]);
+        scene->text[at].z=(int16_t)((int)floorf(camera->z)+forward*stepZ[direction]+side*stepX[direction]);
         scene->text[at].face=DM1_MODERN_TEXT_FLOOR;
         scene->text[at].code=FIXTURE_FLOOR;
         const uint64_t hash=lateral_hash(UINT64_C(1469598103934665603),out,PAGE);

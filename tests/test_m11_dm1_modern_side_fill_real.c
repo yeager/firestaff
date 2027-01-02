@@ -297,6 +297,38 @@ static int whole_creatures(void)
            (creature_pixels(3,14,27,0,tail)>=100);
 }
 
+/* A map that begins at column or row 0 has its outer walls at -1, and F0172
+ * hangs random ornaments there too. The fountain ahead of map 4, 3 0 and the
+ * ring beside 11, 0 25 must show in Modern. */
+static int edge_ornament(int map,int x,int z,int direction,const int box[4])
+{
+    struct DungeonMapDesc_Compat *desc=&view.world.dungeon->maps[map];
+    const int count=desc->randomWallOrnamentCount,light=view.world.magic.magicalLightAmount;
+    int covers=0;
+    place(map,x,z,direction);
+    view.world.magic.magicalLightAmount=99;
+    SDL_Surface *with=frame();
+    desc->randomWallOrnamentCount=0;
+    SDL_Surface *without=frame();
+    desc->randomWallOrnamentCount=count;
+    view.world.magic.magicalLightAmount=light;
+    for(int y=with?with->h*box[1]/1000:0;with && without && y<with->h*box[3]/1000;y++){
+        const uint8_t *a=(const uint8_t *)with->pixels+(size_t)y*(size_t)with->pitch;
+        const uint8_t *b=(const uint8_t *)without->pixels+(size_t)y*(size_t)without->pitch;
+        for(int px=with->w*box[0]/1000;px<with->w*box[2]/1000;px++)covers+=abs(a[px*4]-b[px*4])>24;
+    }
+    printf("ornament at the edge of map %d: %d pixels\n",map,covers);
+    SDL_DestroySurface(with);SDL_DestroySurface(without);
+    return covers;
+}
+
+static int edge_ornaments(void)
+{
+    static const int middle[4]={275,250,590,750};
+    return (edge_ornament(4,3,0,0,middle)>=2000) &
+           (edge_ornament(11,0,25,3,middle)>=300);
+}
+
 /* A model replaces the torch on the wall ahead at map 0, 4 14. It looks
  * neither like the original graphic, which stays without the carved stone,
  * nor like the bare wall on both sides of it. */
@@ -515,7 +547,7 @@ int main(void)
     }
     printf("side fill: %d of %d poses, strict walk %d of %d compared, canvas changed %d, failed %d\n",
            filled,poses,strict,compared,changed,failed);
-    const int body=whole_creatures();
+    const int body=whole_creatures()&edge_ornaments();
     backend(0);
     M11_Render_Shutdown();
     M11_GameView_Shutdown(&view);

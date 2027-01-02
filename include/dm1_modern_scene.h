@@ -233,19 +233,21 @@ typedef struct Dm1ModernScene {
     /* What is set into the floor of a square (Dm1ModernFloorSet). */
     /* A closed door square more than three squares ahead has 1 + its door set. */
     uint8_t floorSet[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
-    struct { uint8_t x,z,face,kind; } room[DM1_MODERN_ROOMS];
+    /* Squares here are signed: the walls around a map lie at -1 when it begins
+     * at column or row 0, and they carry ornaments too (DUNGEON.C F0172). */
+    struct { int16_t x,z; uint8_t face,kind; } room[DM1_MODERN_ROOMS];
     /* Texts cut into wall faces, with faces as above. Each has a page of 224
      * x DM1_MODERN_TEXT_H RGBA pixels, one after the other: red is the depth
      * of the cut and green its lit edge. Hash tells the pages apart.
      * A code above 0 marks the colors of a wall fitting instead,
      * with the material code of its pixels. */
     int textCount;
-    struct { uint8_t x,z,face,code; uint32_t hash; } text[DM1_MODERN_TEXTS];
+    struct { int16_t x,z; uint8_t face,code; uint32_t hash; } text[DM1_MODERN_TEXTS];
     const uint8_t *textPages;
     /* Modelled wall fittings (dm1_modern_fittings.h), with faces as above and
      * the rectangle of the graphic in the picture of a wall one square ahead. */
     int fittingCount;
-    struct { uint8_t x,z,face,kind; float left,top,width,height; } fitting[DM1_MODERN_FITTINGS];
+    struct { int16_t x,z; uint8_t face,kind; float left,top,width,height; } fitting[DM1_MODERN_FITTINGS];
     /* Burning creatures whose own picture is another view, so that the side
      * bands take their light: place on the stone with strength, and color. */
     int fireCount;
