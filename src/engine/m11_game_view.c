@@ -52389,6 +52389,15 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             (void)dm2_v1_boot_runtime_tick(
                 (DM2_V1_BootProfile *)state->dm2BootProfile,
                 NULL);
+            /* Clicks in the view that waited for a step. */
+            {
+                int click_x = 0, click_y = 0;
+                while (dm2_v1_runtime_take_held_click(&click_x, &click_y))
+                    if (!state->inventoryPanelActive)
+                        (void)M11_GameView_HandlePointerButton(
+                            state, click_x, click_y,
+                            DM1_V1_MOUSE_MASK_LEFT_PC34);
+            }
             /* The sheet of a champion who dies closes
              * (SKULLWIN/c_hero.cpp:2655-2683). */
             if (open >= 0 && state->inventoryPanelActive &&
@@ -61998,25 +62007,25 @@ M11_GameInputResult M11_GameView_AdvanceFoodClockMs(M11_GameViewState* state,
 
 /* skuievnt.cpp:441-451 CLICK_VWPT: a click in the view moves the armed object
  * the way the pointer's place in the view says (CHANCE_TABLE_OPERATION).
- * A click on one of the drawn arrows chooses that arrow. */
-static M11_GameInputResult m11_dm2_push_pull_click(M11_GameViewState *state,
-                                                   int x, int y)
+ * A click anywhere else, the movement arrows too, lets the object go and then
+ * does what it always does (measured in the DOS game): returns 0. */
+static int m11_dm2_push_pull_click(M11_GameViewState *state, int x, int y,
+                                   M11_GameInputResult *result)
 {
-    static const int mode[6] = {5, 1, 0, 2, 3, 4};
-    DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)state->dm2BootProfile;
     (void)dm2_v1_runtime_update_push_pull_pointer(x, y);
-    for (int arrow = 0; profile && arrow < 6; ++arrow) {
-        DM2_V1_InterfaceRect rect;
-        if (dm2_v1_boot_query_blit_rect_for_dimensions(
-                profile, (uint16_t)(40 + arrow), 29, 23, &rect) &&
-            m11_point_in_rect(x, y, rect.x, rect.y, rect.w, rect.h))
-            dm2_v1_runtime_select_push_pull_arrow(mode[arrow]);
+    if (!dm2_v1_runtime_push_pull_active()) return 0;
+    if (!dm2_v1_runtime_push_pull_in_view(x, y)) {
+        dm2_v1_runtime_cancel_push_pull();
+        return 0;
     }
+    *result = M11_GAME_INPUT_IGNORED;
+    if (dm2_v1_runtime_hold_view_click(x, y)) return 1;
     if (!dm2_v1_runtime_push_pull_has_selected_arrow() ||
         !dm2_v1_runtime_commit_push_pull())
         dm2_v1_runtime_cancel_push_pull();
     m11_sync_dm2_state_from_runtime(state);
-    return M11_GAME_INPUT_REDRAW;
+    *result = M11_GAME_INPUT_REDRAW;
+    return 1;
 }
 
 M11_GameInputResult M11_GameView_HandlePointer(M11_GameViewState* state,
@@ -65517,8 +65526,10 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                           M11_VIEWPORT_W,
                           M11_VIEWPORT_H)) {
         if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
-            if (dm2_v1_runtime_push_pull_active())
-                return m11_dm2_push_pull_click(state, x, y);
+            if (dm2_v1_runtime_push_pull_active()) {
+                M11_GameInputResult moved;
+                if (m11_dm2_push_pull_click(state, x, y, &moved)) return moved;
+            }
             /* A click may arrive without a preceding motion event (touch,
              * automation, or a fast press). Resolve the source arrow from
              * this press before C080 commits the selected push/pull mode. */
@@ -66108,11 +66119,12 @@ static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, i
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
-    /* While an object is being moved, every click belongs to that. */
+    /* While an object is being moved, a click in the view belongs to that. */
     if (state && state->active &&
         state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-        dm2_v1_runtime_push_pull_active())
-        return m11_dm2_push_pull_click(state, x, y);
+        dm2_v1_runtime_push_pull_active() &&
+        m11_dm2_push_pull_click(state, x, y, &result))
+        return result;
     if(state && (state->graphicsPopupActive||state->dialogOverlayActive))
         return m11_handle_pointer_button_unchecked(state,x,y,buttonMask);
     if(m11_dm1_pc34_program_identity(state) && m11_dm1_terminal_input_owned(state)){
@@ -72634,6 +72646,7 @@ static M11_GameInputResult m11_process_dm2_v1_viewport_targets(
         state->sourceKind != M11_GAME_SOURCE_DM2_BOOT) {
         return M11_GAME_INPUT_IGNORED;
     }
+    if (dm2_v1_runtime_hold_view_click(x, y)) return M11_GAME_INPUT_IGNORED;
 
     /* Once a source center-hit arms push/pull, its next viewport click owns
      * the selected arrow and commits the source lift/move/record transaction. */

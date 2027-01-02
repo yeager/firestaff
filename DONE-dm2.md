@@ -143,6 +143,35 @@ through a gate used to vanish in the air.
 without this. The red frame around the eye, listed as missing earlier, was there
 already: it shows a lowered ability (`c_gui_draw.cpp:4580-4590`).
 
+## Clicks during a step and pushed things against the DOS game, findings 301 to 306 (2027-01)
+
+About 2,100 recordings of the PC DOS game were replayed tick by tick; each item
+was a difference in one of them and is gone now. Line numbers are those of
+`skproject/SKULLWIN`.
+
+301. **Who groans at a lift that fails.** The sound asks for the champion by place in the party
+     (c_events.cpp:600-614, machine code 0x14193), not by who it is.
+302. **Clicks in the view during a waiting step are kept** in the same row as early steps and turns and
+     handled once the view is drawn from the new square (c_input.cpp:285-307 and 908, c_move.cpp:609).
+     The row holds four clicks (c_eventqueue.cpp:60-90) and gives one event each tick (v1e048c,
+     c_input.cpp:626-629, startend.cpp:842); a stopped step empties it. Firestaff dropped such clicks
+     and played several early steps in one tick.
+303. **The arrows over a thing that is pushed or pulled.** The pointer's place in the view chooses the
+     direction. A click outside the view lets go of the thing and does what it always does. By key, a
+     stopped step leaves the arrows, a move or a turn takes them away (c_move.cpp:2249-2255).
+304. **A missile on the square the party is taken away from strikes first**, also by the X marks'
+     TELEPORT command, ladders and holes clicked in the view, and STEP FORWARD with a rope
+     (c_moverec.cpp:482).
+305. **A shield from a staff with too little mana** also halves the hand's wait (c_engage.cpp:761-773).
+306. **A command that stands below one the champion can't use yet did nothing.** The line in the list was
+     taken for the row in the command text. It concerned weapon types 14, 16 and 38: a champion who
+     could not yet HEAL and chose MELEE was refused.
+
+`dm2_v1_dos_early_view_click_real_media` covers finding 302 with the original
+data; the others rest on the recordings. Measured and equal: TELEPORT on and off
+the X marks, bows and slings with right and wrong ammunition, and pushing heavy
+things by hand and by spell.
+
 ## The creatures of FM Towns go by their own rules (2027-01)
 
 - The FM Towns program holds other strategy tables than the DOS one: 42 brains

@@ -605,10 +605,16 @@ int  dm2_v1_runtime_last_perform_move_receipt(
     DM2_V1_PerformMoveReceipt *out_receipt);
 /* A press of a movement key or arrow: side 0-3 is a step relative to the
  * party's facing, -1 a left turn, 4 a right turn. One that comes too early is
- * kept, three at most, and tried again after each tick. A step forward or back
+ * kept, four at most, and tried again after each tick. A step forward or back
  * waits half the walk delay before the party moves. Returns 0 when it was taken
  * or kept, -1 when it was refused. */
 int  dm2_v1_runtime_press_step(int side);
+/* A left click in the view while a step waits, or behind a step that came too
+ * early, is kept in the same row (c_input.cpp:292-300, HANDLE_UI_EVENT 80).
+ * hold returns 1 when the click was kept.  After a tick the caller takes every
+ * click that is due and handles it then; a step that is stopped drops them. */
+int  dm2_v1_runtime_hold_view_click(int screen_x, int screen_y);
+int  dm2_v1_runtime_take_held_click(int *screen_x, int *screen_y);
 int  dm2_v1_runtime_turn(int delta);            /* -1=left, +1=right, returns 0=ok -1=unbooted */
 void dm2_v1_runtime_set_outdoor(int is_outdoor);/* 1=outdoor 0=dungeon */
 void dm2_v1_runtime_set_position(int level, int x, int y, int dir);
@@ -764,7 +770,8 @@ int dm2_v1_runtime_route_viewport_click(
  * front-creature target from the last authenticated M11 frame. */
 int dm2_v1_runtime_arm_push_pull_target(int target_index);
 int dm2_v1_runtime_update_push_pull_pointer(int screen_x, int screen_y);
-void dm2_v1_runtime_select_push_pull_arrow(int arrow);
+/* Whether a pointer position lies in the dungeon view. */
+int dm2_v1_runtime_push_pull_in_view(int screen_x, int screen_y);
 int dm2_v1_runtime_push_pull_active(void);
 int dm2_v1_runtime_push_pull_has_selected_arrow(void);
 int dm2_v1_runtime_push_pull_selected_arrow(void);

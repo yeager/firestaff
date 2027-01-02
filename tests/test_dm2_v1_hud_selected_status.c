@@ -202,6 +202,8 @@ static int test_dos_command_slot_original(void)
     party.champions[0].dos_absdir_source_bound = 1;
     party.champions[0].dos_spell_cooldown_source_bound = 1;
     party.champions[0].towns_ench_aura_source_bound = 1;
+    party.champions[0].damage_source_bound = 1;
+    party.champions[0].damage_timeridx = -1;
     strcpy(party.champions[0].name, "TORHAM");
     party.dos_command_slot_name_source_bound = 1;
     party.dos_command_slot_hero_index = 0;

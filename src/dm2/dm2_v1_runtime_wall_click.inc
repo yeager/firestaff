@@ -100,6 +100,10 @@ static void dm2_runtime_transfer_party(DM2_V1_RuntimeState *rt,
     DM2_V1_GameState *gs = (DM2_V1_GameState *)rt->boot->dm2_state;
     const int old_map = gs->current_level, old_x = gs->party_x;
     const int old_y = gs->party_y, turns = (dir - gs->party_dir) & 3;
+    /* A missile on the square that is left strikes first
+     * (c_moverec.cpp:482). */
+    dm2_runtime_party_meets_missiles(rt, old_map, old_x, old_y,
+                                     map == old_map ? x : -1, y);
     dm2_runtime_party_tile_event(rt, old_map, old_x, old_y, 0, 0);
     if (map != old_map) dm2_runtime_cancel_pending_on_party_map_change(rt, map);
     for (int i = 0; i < rt->source_party.heros_in_party; ++i) {

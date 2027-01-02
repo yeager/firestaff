@@ -564,9 +564,14 @@ struct DM2_V1_RuntimeState {
     int pushed_step_last_view;
     int pushed_step_x, pushed_step_y, pushed_step_facing;
     /* Steps and turns that came too early, in order (c_input.cpp:908):
-     * 0-3 a step relative to the party's facing, 4 left turn, 5 right. */
-    uint8_t early_input[3];
+     * 0-3 a step relative to the party's facing, 4 left turn, 5 right,
+     * 6 a click in the view at early_click. */
+    uint8_t early_input[4];
+    int16_t early_click[4][2];
     int early_input_count;
+    uint8_t held_click_taken; /* a kept click is being handled */
+    uint8_t early_input_taken; /* one of the row was taken this tick */
+    int early_pose[4]; /* level, x, y, facing when the tick began */
     DM2_V1_WeatherTimerReceipt last_weather_timer_receipt;
     /* DM2-003: DM2-owned source-order timer queue + dispatcher receipt.
      * Every DM2 timer routes through dm2_v1_proceed_timers
@@ -6789,6 +6794,7 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     rt->source_creature_push = 0;
     rt->pushed_step_wait = 0;
     rt->early_input_count = 0;
+    rt->early_input_taken = 0;
     rt->source_party = candidate->party;
     memcpy(rt->source_pending_hero_damage, candidate->source_pending_hero_damage,
            sizeof(rt->source_pending_hero_damage));
@@ -19299,9 +19305,18 @@ static void dm2_runtime_retry_early_input(DM2_V1_RuntimeState *rt);
 
 static void dm2_runtime_tick(void);
 
+static void dm2_runtime_early_pose(const DM2_V1_RuntimeState *rt, int pose[4])
+{
+    pose[0] = rt->dungeon_level;
+    pose[1] = dm2_v1_runtime_get_party_x();
+    pose[2] = dm2_v1_runtime_get_party_y();
+    pose[3] = dm2_v1_runtime_get_party_dir();
+}
+
 void dm2_v1_runtime_tick(void)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    dm2_runtime_early_pose(rt, rt->early_pose);
     dm2_runtime_tick();
     if (rt->source_sleeping || rt->source_all_heroes_defeated ||
         rt->source_game_ended)
@@ -26614,12 +26629,12 @@ int dm2_v1_runtime_update_push_pull_pointer(int screen_x, int screen_y)
     return 1;
 }
 
-void dm2_v1_runtime_select_push_pull_arrow(int arrow)
+int dm2_v1_runtime_push_pull_in_view(int screen_x, int screen_y)
 {
-    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
-    if (!rt->source_push_pull_active) return;
-    rt->source_push_pull_selected_arrow =
-        dm2_runtime_push_pull_arrow_movable(rt, arrow) ? arrow : -1;
+    const int x = screen_x - g_dm2_runtime.source_click_scene_x;
+    const int y = screen_y - g_dm2_runtime.source_click_scene_y;
+    return x >= 0 && y >= 0 && x < DM2_DUNGEON_VIEW_WIDTH &&
+        y < DM2_VP_HEIGHT - g_dm2_runtime.source_click_scene_y;
 }
 
 int dm2_v1_runtime_push_pull_active(void)
@@ -30378,7 +30393,6 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
 
 int dm2_v1_runtime_move(int dir)
 {
-    dm2_v1_runtime_cancel_push_pull();
     return dm2_runtime_move_internal(dir, 1, 0, 0, NULL);
 }
 
@@ -30424,7 +30438,6 @@ static int dm2_runtime_step_waits(DM2_V1_RuntimeState *rt, int dir)
 int dm2_v1_runtime_step(int dir)
 {
     int waits;
-    dm2_v1_runtime_cancel_push_pull();
     waits = dm2_runtime_step_waits(&g_dm2_runtime, dir);
     if (waits != 0) return waits > 0 ? 0 : -1;
     return dm2_runtime_move_internal(dir, 0, 0, 0, NULL);
@@ -30432,10 +30445,17 @@ int dm2_v1_runtime_step(int dir)
 
 /* HANDLE_UI_EVENT (c_input.cpp:281-300) refuses a step while the movement
  * clock runs and a turn while a step waits. */
+static int dm2_runtime_step_is_waiting(const DM2_V1_RuntimeState *rt)
+{
+    /* v1e025c counts for a plain step and for one that moves a thing. */
+    return rt->pushed_step_wait > 0 || rt->source_push_pull_pending.active;
+}
+
 static int dm2_runtime_input_is_early(const DM2_V1_RuntimeState *rt, int input)
 {
     if (!rt->source_movement_valid) return 0;
-    if (input >= 4) return rt->pushed_step_wait > 0;
+    /* A turn and a click in the view wait for the step alone. */
+    if (input >= 4) return dm2_runtime_step_is_waiting(rt);
     return !dm2_runtime_source_move_admitted(
         rt, (input + dm2_v1_runtime_get_party_dir()) & 3);
 }
@@ -30452,21 +30472,73 @@ int dm2_v1_runtime_press_step(int side)
     const int input = side < 0 ? 4 : side > 3 ? 5 : side;
     if (rt->early_input_count == 0 && !dm2_runtime_input_is_early(rt, input))
         return dm2_runtime_take_input(input);
-    if (rt->early_input_count >= (int)sizeof(rt->early_input)) return -1;
+    /* One event waits in table1e04e0 and the queue takes a press while it has
+     * fewer than seven entries; a press and its release are two each
+     * (DM2_QUEUE_MOUSE_EVENT, c_eventqueue.cpp:60-90), so four clicks. */
+    if (rt->early_input_count + rt->early_input_taken >=
+        (int)sizeof(rt->early_input)) return -1;
     rt->early_input[rt->early_input_count++] = (uint8_t)input;
     return 0;
 }
 
-/* DM2_EVENT_LOOP (c_input.cpp:908): what came too early is tried again. */
+static void dm2_runtime_drop_first_early_input(DM2_V1_RuntimeState *rt)
+{
+    --rt->early_input_count;
+    memmove(rt->early_input, rt->early_input + 1,
+            sizeof(rt->early_input) - 1u);
+    memmove(rt->early_click, rt->early_click + 1,
+            sizeof(rt->early_click) - sizeof(rt->early_click[0]));
+}
+
+int dm2_v1_runtime_hold_view_click(int screen_x, int screen_y)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (rt->held_click_taken ||
+        (rt->early_input_count == 0 && !dm2_runtime_input_is_early(rt, 6)))
+        return 0;
+    if (rt->early_input_count + rt->early_input_taken <
+        (int)sizeof(rt->early_input)) {
+        rt->early_click[rt->early_input_count][0] = (int16_t)screen_x;
+        rt->early_click[rt->early_input_count][1] = (int16_t)screen_y;
+        rt->early_input[rt->early_input_count++] = 6u;
+    }
+    return 1;
+}
+
+int dm2_v1_runtime_take_held_click(int *screen_x, int *screen_y)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int pose[4];
+    rt->held_click_taken = 0;
+    /* The click waits until the view is drawn from the new square
+     * (v1e040a, v1e040c, v1e0406 and v1e0402, c_input.cpp:301-307). */
+    dm2_runtime_early_pose(rt, pose);
+    if (memcmp(pose, rt->early_pose, sizeof(pose)) != 0) return 0;
+    if (rt->early_input_taken || rt->early_input_count == 0 ||
+        rt->early_input[0] != 6u ||
+        dm2_runtime_input_is_early(rt, 6))
+        return 0;
+    if (screen_x) *screen_x = rt->early_click[0][0];
+    if (screen_y) *screen_y = rt->early_click[0][1];
+    dm2_runtime_drop_first_early_input(rt);
+    rt->held_click_taken = 1;
+    rt->early_input_taken = 1;
+    return 1;
+}
+
+/* DM2_EVENT_LOOP (c_input.cpp:908): what came too early is tried again.  A
+ * click that is due stays for dm2_v1_runtime_take_held_click.  One input is
+ * taken each tick: operation 3 of the button tables sets v1e048c, which only
+ * the next turn of the game clears (c_input.cpp:626-629, startend.cpp:842). */
 static void dm2_runtime_retry_early_input(DM2_V1_RuntimeState *rt)
 {
-    while (rt->early_input_count > 0 &&
-           !dm2_runtime_input_is_early(rt, rt->early_input[0])) {
+    rt->early_input_taken = 0;
+    if (rt->early_input_count > 0 && rt->early_input[0] != 6u &&
+        !dm2_runtime_input_is_early(rt, rt->early_input[0])) {
         const int input = rt->early_input[0];
         const int turn = dm2_v1_runtime_begin_player_turn();
-        --rt->early_input_count;
-        memmove(rt->early_input, rt->early_input + 1,
-                sizeof(rt->early_input) - 1u);
+        dm2_runtime_drop_first_early_input(rt);
+        rt->early_input_taken = 1;
         (void)dm2_runtime_take_input(input);
         if (turn) dm2_v1_runtime_end_player_turn();
     }
@@ -30691,7 +30763,10 @@ static void dm2_runtime_push_pull_failed_lift_noise(
     memset(&sound, 0, sizeof(sound));
     if (!dm2_runtime_noise_gen2(
             &rt->sound_queue, 0x16, (int8_t)0x82, (int8_t)0xfe,
-            rt->source_party.hero[hero_index].herotype,
+            /* The DOS game asks for the voice by the champion's place in
+             * the party here (c_events.cpp:600-614, machine code 0x14193),
+             * not by who the champion is. */
+            (int8_t)hero_index,
             (int16_t)x, (int16_t)y, 1, 0x69, 0xc8, &env, &sound) ||
         !sound.valid) {
         rt->sound_queue = sound_before;
@@ -31001,7 +31076,7 @@ int dm2_v1_runtime_turn(int delta) {
         return -1;
     }
     if (delta == 0) return 0;
-    if (rt->pushed_step_wait > 0) return -1; /* c_input.cpp:294 */
+    if (dm2_runtime_step_is_waiting(rt)) return -1; /* c_input.cpp:294 */
     /* The cell's lever or exit has to be used first. */
     if (dm2_v1_runtime_pending_champion() >= 0) return -1;
     gs = (DM2_V1_GameState *)rt->boot->dm2_state;
@@ -35997,6 +36072,7 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
     g_dm2_runtime.source_creature_push = 0;
     g_dm2_runtime.pushed_step_wait = 0;
     g_dm2_runtime.early_input_count = 0;
+    g_dm2_runtime.early_input_taken = 0;
     g_dm2_runtime.leader_hand_object = 0u;
     memset(g_dm2_runtime.champion_inventory_objects, 0,
            sizeof(g_dm2_runtime.champion_inventory_objects));
@@ -41132,8 +41208,9 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                                          &repeat_count);
     }
     /* c_engage.cpp stores CMDSTR field 2 (the action id) in handcmd, not the
-     * zero-based command slot. Keep the slot separately for bounded runtime
-     * lookups that need the original CMDSTR row. */
+     * zero-based command slot. The row is kept separately for lookups in the
+     * CMDSTR; it is not the line in the list, which leaves out commands that
+     * the champion can't use yet. */
     if (request.cmd.action_id == 7 || request.cmd.action_id == 54 ||
         request.cmd.action_id == 6 || request.cmd.action_id == 38 ||
         request.cmd.action_id == 39 ||
@@ -41152,7 +41229,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                            [rt->source_party.curactmode].item_handle = item;
     rt->source_hand_command[rt->source_party.curacthero - 1]
                            [rt->source_party.curactmode].command_slot =
-        (int8_t)slot_index;
+        (int8_t)(entry - 8);
     rt->source_hand_command[rt->source_party.curacthero - 1]
                            [rt->source_party.curactmode].action_id =
         (int8_t)request.cmd.action_id;

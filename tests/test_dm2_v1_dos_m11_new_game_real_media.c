@@ -610,8 +610,8 @@ static int dos_new_game_failed_lift_check(M11_GameViewState *view,
                     &arrow_rect) || arrow_rect.w <= 0 || arrow_rect.h <= 0)
                 return 0;
             int click = M11_GameView_HandlePointerButton(
-                view, arrow_rect.x + arrow_rect.w / 2,
-                arrow_rect.y + arrow_rect.h / 2,
+                view, scene.rect.x + pointer_x[arrow],
+                scene.rect.y + pointer_y[arrow],
                 DM1_V1_MOUSE_MASK_LEFT_PC34);
             if (dir != 3 || arrow != 2 || party_x != 9 || party_y != 4 ||
                 click != M11_GAME_INPUT_REDRAW ||
@@ -2457,7 +2457,7 @@ static int dos_new_game_command4_pull_check(M11_GameViewState *view,
         !dm2_v1_boot_query_blit_rect_for_dimensions(
             profile, dos_push_pull_arrow_rect(2), 29, 23, &arrow) || arrow.w <= 0 || arrow.h <= 0 ||
         M11_GameView_HandlePointerButton(
-            view, arrow.x + arrow.w / 2, arrow.y + arrow.h / 2,
+            view, scene.rect.x + 180, scene.rect.y + 120,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
         return 0;
     {
@@ -2607,6 +2607,7 @@ static int dos_new_game_push_pull_target_check(M11_GameViewState *view,
                 hit.view_slot != 3 || hit.map_x != target_x ||
                 hit.map_y != target_y || hit.orientation != 0)
                 continue;
+            int view_x = 0, view_y = 0;
             if (M11_GameView_HandlePointerButton(
                     view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
                     M11_GAME_INPUT_REDRAW ||
@@ -2622,6 +2623,8 @@ static int dos_new_game_push_pull_target_check(M11_GameViewState *view,
                     (void)M11_GameView_HandlePointerMove(
                         view, scene.rect.x + px[arrow],
                         scene.rect.y + py[arrow]);
+                    view_x = scene.rect.x + px[arrow];
+                    view_y = scene.rect.y + py[arrow];
                     if (arrow != 5) {
                         DM2_V1_RuntimeSourceHeroStateReceipt hero_now;
                         int16_t source = DM2_V1_RECORD_HANDLE_NULL;
@@ -2648,8 +2651,7 @@ static int dos_new_game_push_pull_target_check(M11_GameViewState *view,
                     profile, dos_push_pull_arrow_rect(5), 29, 23, &arrow_rect) ||
                 arrow_rect.w <= 0 || arrow_rect.h <= 0 ||
                 M11_GameView_HandlePointerButton(
-                    view, arrow_rect.x + arrow_rect.w / 2,
-                    arrow_rect.y + arrow_rect.h / 2,
+                    view, view_x, view_y,
                     DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
                 return 0;
             for (int tick = 0; tick < 64; ++tick) {
@@ -3139,8 +3141,10 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
                 fputs("push/pull selected source arrow rect unavailable\n", stderr);
                 return 0;
             }
-            arrow_x = arrow.x + arrow.w / 2;
-            arrow_y = arrow.y + arrow.h / 2;
+            /* The place in the view chooses the arrow; a click on the arrow
+             * panel lets the object go (measured in the DOS game). */
+            arrow_x = scene.rect.x + pointer_x[requested_arrow];
+            arrow_y = scene.rect.y + pointer_y[requested_arrow];
             fprintf(stderr, "push/pull arrow selected=%d rect=%d,%d %dx%d click=%d,%d active=%d\n",
                     selected_arrow, arrow.x, arrow.y, arrow.w, arrow.h,
                     arrow_x, arrow_y, dm2_v1_runtime_push_pull_active());

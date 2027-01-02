@@ -77,6 +77,7 @@
 - In DM2, things thrown through a gate, spells and clouds are seen on the other side of it.
 - In DM2, more of what happens at walls, falls and teleporters matches the original: clicks in alcoves take the thing you point at, shops offer only their own goods, and a creature where the party arrives is pushed aside.
 - In DM2 for FM Towns, creatures behave by that version's own rules. The Vexirk king no longer stands still with the staff you need.
+- In DM2, a click in the view while the party takes a step is no longer lost, the step arrows work while you push something, and every command in a weapon's list does what it says.
 - In DM2, merchants offer what the original offers for your goods, a closing door hurts creatures also on other levels and next to the party, and lightning strikes where it does in the original.
 - In DM2, the disk on the champion's page now also lets you quit to the launcher, and restart except on FM Towns. It warns if the game is not saved.
 - In DM2 for PC, Macintosh and Amiga, you can rename a champion by clicking the name on the champion's page.

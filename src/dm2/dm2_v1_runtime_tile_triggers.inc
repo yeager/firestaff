@@ -534,6 +534,9 @@ static void dm2_runtime_tile_trigger_dispatch(DM2_V1_RuntimeState *rt,
 static void dm2_runtime_party_tile_event(DM2_V1_RuntimeState *rt, int map,
                                          int x, int y, int place, int same)
 {
+    /* DM2_move_2fcf_0434 (c_move.cpp:2249-2255): the arrows for pushing go
+     * when the party leaves or turns, not when a step is stopped. */
+    if (rt == &g_dm2_runtime) dm2_v1_runtime_cancel_push_pull();
     DM2_RuntimeTileTrigger t;
     if (!rt->boot || !rt->boot->dungeon_data || !rt->boot->dm2_state ||
         !rt->source_party_valid)

@@ -368,6 +368,11 @@ int dm2_v1_engage_command(
                     request->enchant_ctx);
             receipt->enchantment_cast = had_mp;
             enchant_partial = !r;
+            /* Too little mana for the whole shield also halves the wait
+             * (c_engage.cpp:761-773, vol_20.shr16). */
+            if (enchant_partial)
+                receipt->hand_cooldown_delay =
+                    (int16_t)((uint16_t)receipt->hand_cooldown_delay >> 1);
         } else {
             receipt->fail_closed = 1;
         }
