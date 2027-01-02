@@ -2566,7 +2566,8 @@ static int mind_count_items(DM2_Mind *m, int mask, uint16_t at, int depth)
 }
 
 /* DM2_14cd_2886 with DM2_14cd_2807: what the creature thinks the fitting
- * items are worth; -1 when there are none. */
+ * items are worth; -1 when there are none.  argl0 says whether the
+ * creature's percentage is added or taken off, argl1 whether it counts. */
 static int mind_worth(DM2_Mind *m, uint16_t at, int mask, int side,
                       int argl0, int argl1, int charges, int sum, int depth)
 {
@@ -2590,7 +2591,7 @@ static int mind_worth(DM2_Mind *m, uint16_t at, int mask, int side,
         }
         if (dm2_v1_query_48ae_05ae_asset_loader_variant(
                 DM2_V1_QUERY_48AE_05AE_DOS, type, m->type,
-                dm2_runtime_record_rd16(m->rt, m->record + 8), argl0, argl1,
+                dm2_runtime_record_rd16(m->rt, m->record + 8), argl1, argl0,
                 (int16_t)charges, &value, m->loader))
             sum += value;
         charges = charges != 0xffff;
@@ -4246,7 +4247,8 @@ static int mind_moves_tile(const DM2_Mind *m)
 /* MOVE_RECORD_TO deletes a creature that would land on a level whose list
  * lacks its kind (c_moverec.cpp:520-540): what it carries and what it leaves
  * behind when it dies drop there, and it is taken off its old tile with
- * nothing more to drop. (from_map, from_x, from_y) is where it stands now.
+ * nothing more to drop. (from_map, from_x, from_y) is where it stands now;
+ * one that stands nowhere has a from_x below 0 and keeps its record.
  * Returns 1 when that happened. */
 static int dm2_runtime_creature_banished(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int16_t creature,
@@ -4263,8 +4265,9 @@ static int dm2_runtime_creature_banished(
     if (!record || !game ||
         !dm2_v1_creature_ai_spec_def((int)record[4], &ai) || !ai ||
         dm2_runtime_kind_allowed_on(dungeon, ai, record[4], map) ||
-        dm2_v1_get_creature_at(&rt->record_pools, dungeon, from_map, from_x,
-                               from_y) != creature)
+        (from_x >= 0 &&
+         dm2_v1_get_creature_at(&rt->record_pools, dungeon, from_map, from_x,
+                                from_y) != creature))
         return 0;
     memset(&drop, 0, sizeof(drop));
     memset(&death, 0, sizeof(death));
@@ -4275,6 +4278,7 @@ static int dm2_runtime_creature_banished(
         dm2_v1_caii_get_ai_spec_flags_fn(), creature, x, y, 0, 1,
         game->party_x, game->party_y, game->party_dir, drops, NULL, 0, &drop);
     dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
+    if (from_x < 0) return 1;
     if (!dm2_v1_delete_creature_record_full(
             &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
             &rt->session_rng, from_map, (unsigned long)rt->tick_count, from_x,

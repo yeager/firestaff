@@ -425,7 +425,13 @@ struct DM2_V1_RuntimeState {
     DM2_V1_GdatWallM11CommandPlan gdat_wall_material_plan;
     DM2_V1_GdatDoorOverlayM11CommandPlan gdat_door_material_plan;
     int gdat_scene_control_ready;
-    int light_check_pending;
+    int light_check_pending; /* 1 look around again, 2 add up again */
+    int16_t light_walked[3]; /* map, v1e0974, v1e0978 (v1d62a8-ac) */
+    uint8_t light_kept; /* the party was moved within the level */
+    /* The experience factor of the level the party left down a rope, plus 1:
+     * MOVE_RECORD_TO comes back to that level (c_moverec.cpp), and the command
+     * counts there. */
+    int16_t rope_scale;
     int light_pose;     /* where the party stood at the last light check */
     uint32_t gdat_scene_control_hash;
     uint32_t gdat_scene_control_present_mask;
@@ -929,6 +935,9 @@ int dm2_v1_runtime_light_source_identity(
 static void dm2_runtime_copy_source_hero_to_snapshot(
     DM2_V1_SessionState *session, int slot, const DM2_V1_Hero *hero);
 static void dm2_runtime_take_creature_push(DM2_V1_RuntimeState *rt);
+static void dm2_runtime_party_meets_missiles(DM2_V1_RuntimeState *rt, int map,
+                                             int from_x, int from_y,
+                                             int to_x, int to_y);
 static int dm2_runtime_item_weight(DM2_V1_RuntimeState *rt, uint16_t item);
 
 /* ROTATE_SQUAD (skcore.cpp:11808-11846): the champions' squares and facings
@@ -3459,10 +3468,12 @@ static void dm2_runtime_refresh_gdat_scene_control(DM2_V1_RuntimeState *rt)
         if (rt->source_party_valid && rt->boot->dm2_state) {
             const DM2_V1_GameState *game =
                 (const DM2_V1_GameState *)rt->boot->dm2_state;
-            dm2_runtime_try_light_mode8(rt, game->party_x, game->party_y);
+            if (!rt->light_kept)
+                dm2_runtime_try_light_mode8(rt, game->party_x, game->party_y);
         }
-        (void)dm2_runtime_recalc_dynamic_light(
-            rt, scene_rain, highest_light_level);
+        if (!rt->light_kept)
+            (void)dm2_runtime_recalc_dynamic_light(
+                rt, scene_rain, highest_light_level);
     }
     /* c_weather.cpp consumes the active MapGraphicsStyle after GRAPHICSSET
      * control resolution. Preserve the verified environment image/palette
@@ -3701,11 +3712,24 @@ static void dm2_runtime_refresh_source_weather_zone(DM2_V1_RuntimeState *rt)
             dm2_v1_update_weather_table1d6b76[
                 4 * rt->weather_chain.zone_index +
                 DM2_V1_UPDATE_WEATHER_FLAG_BASE];
-    if (rt->c_light_map_descriptor.valid &&
+    if (rt->c_light_map_descriptor.valid && !rt->light_kept &&
         rt->c_light_map_descriptor.dynamic_light)
         (void)dm2_runtime_recalc_dynamic_light(
             rt, rt->gdat_scene_rain,
             rt->gdat_scene_highest_light_level);
+}
+
+/* What the last walk for the light found holds until the next one. */
+static void dm2_runtime_light_walk_done(DM2_V1_RuntimeState *rt)
+{
+    rt->c_light_visibility.v1e0974 = rt->light_walked[1];
+    rt->c_light_visibility.v1e0978 = rt->light_walked[2];
+    rt->c_light_visibility.current_map = rt->light_walked[0];
+    rt->c_light_visibility.mode8_complete = 1u;
+    rt->c_light_visibility.mode7_complete = 1u;
+    rt->c_light_visibility.source_state_hash =
+        ((uint32_t)(uint16_t)rt->light_walked[1] << 16) ^
+        (uint16_t)rt->light_walked[2] ^ 0x80000001u;
 }
 
 static void dm2_runtime_refresh_map_transition_context(DM2_V1_RuntimeState *rt)
@@ -3738,7 +3762,19 @@ static void dm2_runtime_refresh_map_transition_context(DM2_V1_RuntimeState *rt)
     dm2_runtime_refresh_music_map_trigger(rt);
     dm2_runtime_refresh_map_wall_gfx_list(rt);
     dm2_runtime_refresh_g1_runtime_materials(rt);
-    dm2_runtime_refresh_gdat_scene_control(rt);
+    /* Only a new level asks for its light at once (c_loadlevel.cpp:1081). A
+     * teleporter within the level leaves it to the next CHECK_RECOMPUTE_LIGHT
+     * (c_moverec.cpp:479). */
+    {
+        const DM2_V1_CLightM11Receipt light = rt->c_light_receipt;
+        const int16_t walked = rt->light_walked[0];
+        rt->light_kept = light.valid && walked == rt->dungeon_level;
+        dm2_runtime_refresh_gdat_scene_control(rt);
+        if (rt->light_kept) {
+            rt->c_light_receipt = light;
+            dm2_runtime_light_walk_done(rt);
+        }
+    }
 }
 
 int dm2_v1_runtime_see_thru_walls_active_for_queue(
@@ -5125,6 +5161,7 @@ void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
             &g_dm2_runtime, gs->current_level, gs->party_x, gs->party_y);
     }
     dm2_runtime_refresh_map_wall_gfx_list(&g_dm2_runtime);
+    g_dm2_runtime.light_kept = 0;
     dm2_runtime_refresh_gdat_scene_control(&g_dm2_runtime);
     {
         DM2_V1_CreatureFieldRuntime field_runtime;
@@ -5281,6 +5318,7 @@ int dm2_v1_runtime_bind_boot_profile(DM2_V1_BootProfile *boot_profile) {
     if (boot_profile->graphics_dat) {
         dm2_v1_runtime_set_viewport_asset_provider(
             dm2_v1_boot_viewport_asset_fetch, boot_profile);
+        g_dm2_runtime.light_kept = 0;
         dm2_runtime_refresh_gdat_scene_control(&g_dm2_runtime);
     }
     return 1;
@@ -5398,7 +5436,7 @@ static int dm2_runtime_create_cloud_at(
     dm2_v1_record_pool_set_free(&pool_before);
     free(raw_before);
     /* CREATE_CLOUD, skevent.cpp:834: lightning and fireballs light up. */
-    if (map == rt->dungeon_level) rt->light_check_pending = 1;
+    if (map == rt->dungeon_level) rt->light_check_pending |= 1;
     return 1;
 
 cloud_cast_rollback:
@@ -5466,7 +5504,7 @@ static int dm2_runtime_publish_missile_timer(
     }
     /* MOVE_RECORD_TO, skdungn.cpp:2604: something that glows moved. */
     if (dm2_runtime_record_rd16(rt, record + 2) == 0xff80u)
-        rt->light_check_pending = 1;
+        rt->light_check_pending |= 1;
     return 1;
 }
 
@@ -10279,7 +10317,7 @@ static void dm2_runtime_glow_moved(int16_t handle, int map)
     }
     (void)dm2_v1_query_gdat_entry_data_index(
         loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0xf8, &glow);
-    if (glow != 0u) rt->light_check_pending = 1;
+    if (glow != 0u) rt->light_check_pending |= 1;
 }
 
 static int32_t dm2_runtime_ccm_attack_party(
@@ -11621,7 +11659,7 @@ static int dm2_runtime_destroy_door_timer(void *user,
                                     (uint16_t)raw) < 0)
         return 0;
     if (game && map == game->current_level)
-        rt->light_check_pending = 1;
+        rt->light_check_pending |= 1;
     return 1;
 }
 
@@ -11731,7 +11769,7 @@ static int dm2_runtime_process_timer_59(
     game = rt && rt->boot
         ? (DM2_V1_GameState *)rt->boot->dm2_state : NULL;
     if (game && map == game->current_level)
-        rt->light_check_pending = 1;
+        rt->light_check_pending |= 1;
     record[4] &= (uint8_t)~0x01u;
     return 1;
 }
@@ -12083,6 +12121,12 @@ static int dm2_runtime_process_moverec_timer(
                     &direction, &sound) && direction != facing)
                 dm2_runtime_turn_creature(rt, dungeon, record_handle,
                                           direction);
+            if (dm2_runtime_creature_banished(rt, dungeon, record_handle, -1,
+                                              -1, -1, map, x, y)) {
+                if (receipt && receipt->handler_rejected_count > 0)
+                    receipt->handler_rejected_count--;
+                return 1;
+            }
         }
         if (!dm2_runtime_make_room(rt, dungeon, map, record_handle, &x, &y)) {
             /* One that stood on a tile that opened waits outside too. */
@@ -12266,6 +12310,10 @@ static int dm2_runtime_process_moverec_timer(
             moverec_failure_stage = 4;
             goto moverec_rollback;
         }
+        /* A party that is pushed aside meets missiles like one that walks
+         * (c_moverec.cpp:482). */
+        dm2_runtime_party_meets_missiles(rt, map, old_party_x, old_party_y, x,
+                                         y);
         game->party_x = x;
         game->party_y = y;
         rt->view_dir = game->party_dir & 3;
@@ -12876,6 +12924,23 @@ static int dm2_runtime_queue_shooter_noise(
     return 0;
 }
 
+/* Whether a closing door in this state strikes the creature on its tile: the
+ * test before ATTACK_CREATURE below. */
+static int dm2_runtime_door_strikes_creature(
+    DM2_V1_RuntimeState *rt, const DM2_V1_DungeonData *dungeon, int map, int x,
+    int y, uint16_t attributes, int state)
+{
+    const int16_t creature = dm2_v1_get_creature_at(&rt->record_pools, dungeon,
+                                                    map, x, y);
+    const uint8_t *record = creature == DM2_V1_RECORD_HANDLE_NULL ? NULL
+        : dm2_v1_record_pool_address(&rt->record_pools, creature);
+    uint16_t flags = 0u;
+    if (!record || !dm2_v1_creature_ai_spec_flags((int)record[4], &flags) ||
+        (flags & 0x20u) != 0u) return 0;
+    return ((attributes & 0x0020u) != 0u ? (int)((flags >> 6) & 3u) : 1) <=
+        state;
+}
+
 /*
  * dm2_runtime_door_step_timer — DM2-owned 0x01 handler for the source-order
  * timer dispatcher (DM2-003 follow-up, round 24).
@@ -12977,7 +13042,7 @@ static int dm2_runtime_door_step_timer(void *user,
      * checking DoorBit10. Keep the request even when the door is already
      * inactive, then consume it after the source timer batch. */
     if (game && map == game->current_level)
-        rt->light_check_pending = 1;
+        rt->light_check_pending |= 1;
 
     door_attributes = dm2_runtime_record_rd16(rt, live_door_record + 2);
     /* SKWINSPX skevent.cpp::STEP_DOOR reads DoorBit10 as the moving gate
@@ -13109,6 +13174,16 @@ static int dm2_runtime_door_step_timer(void *user,
             }
         }
 
+        /* One that shares the tile with the party is struck as well, and then
+         * its half lifts the door and times the next step
+         * (SKULLWIN/c_tim_proc.cpp:277-341). */
+        if (dm2_runtime_door_strikes_creature(rt, dungeon, map, x, y,
+                                              door_attributes,
+                                              current_state)) {
+            free(sound_entries_before);
+            goto creature_collision;
+        }
+
         /* bp1a forces one additional source tick before STEP_DOOR resumes;
          * queue insertion is part of the same rollback boundary as wounds,
          * RNG, sound and tile state. */
@@ -13144,6 +13219,7 @@ static int dm2_runtime_door_step_timer(void *user,
         return 1;
     }
 
+creature_collision:
     /* The source checks DB4 after the party collision. If a caught creature
      * is non-immune and its AI collision threshold admits this door state,
      * ATTACK_CREATURE runs first, then the tile moves one state toward open,
@@ -13196,10 +13272,12 @@ static int dm2_runtime_door_step_timer(void *user,
                     int source_noop;
 
                     memset(&pool_backup, 0, sizeof(pool_backup));
-                    if (map != rt->dungeon_level ||
-                        dungeon->square_bytes != 1 || door_type < 0 ||
+                    /* A door also strikes on a level without the party; its
+                     * strength is that of the level's own door. */
+                    if (dungeon->square_bytes != 1 || door_type < 0 ||
                         door_type >= 2 ||
-                        !rt->map_door_gfx_active[door_type] ||
+                        !(door_type == 0 ? dungeon->map_use_door0[map]
+                                         : dungeon->map_use_door1[map]) ||
                         !rt->caii_ready || !rt->caii.valid ||
                         !rt->caii.slots || rt->caii.capacity <= 0 ||
                         !rt->sound_queue_ready ||
@@ -13213,8 +13291,10 @@ static int dm2_runtime_door_step_timer(void *user,
                     }
                     (void)dm2_v1_asset_load_word_value(
                         loader, DM2_GDAT_CATEGORY_DOORS,
-                        rt->map_door_gfx_list[door_type], 0x0fu,
-                        &door_strength);
+                        (uint8_t)((door_type == 0
+                                       ? dungeon->map_door_set0[map]
+                                       : dungeon->map_door_set1[map]) & 0xff),
+                        0x0fu, &door_strength);
 
                     queue_backup = rt->timer_queue;
                     sound_backup = rt->sound_queue;
@@ -14091,12 +14171,12 @@ static int dm2_runtime_actuate_wall_mecha_timer(
         /* A launched fireball lights the room (c_item.cpp:1115-1121); a
          * lightning bolt, a cloud or a thing does not until it ends. */
         if (event.shooter_fireball && game && map == game->current_level)
-            rt->light_check_pending = 1;
+            rt->light_check_pending |= 1;
     }
     dm2_runtime_finish_actuator_event(rt, map, x, y, &event);
     if (event.ornate_light_check_requested && game &&
         map == game->current_level) {
-        rt->light_check_pending = 1;
+        rt->light_check_pending |= 1;
     }
     if (game) {
         memcpy(game->glob_vars.bit_vars, global_state.bit_vars,
@@ -14360,7 +14440,7 @@ static int dm2_runtime_actuate_floor_mecha_timer(
     }
     if (event.ornate_light_check_requested && game &&
         map == game->current_level) {
-        rt->light_check_pending = 1;
+        rt->light_check_pending |= 1;
     }
     if (game) {
         memcpy(game->glob_vars.bit_vars, global_state.bit_vars,
@@ -15077,7 +15157,7 @@ static int dm2_runtime_actuate_trickwall_timer(
             rt->actuator_tile_trickwall++;
             rt->actuator_tile_trickwall_requeues++;
             if (map == game->current_level)
-                rt->light_check_pending = 1;
+                rt->light_check_pending |= 1;
             return 1;
         }
     }
@@ -15088,7 +15168,7 @@ static int dm2_runtime_actuate_trickwall_timer(
         return 0;
     }
     if (map == game->current_level)
-        rt->light_check_pending = 1;
+        rt->light_check_pending |= 1;
     rt->actuator_tile_trickwall++;
     rt->actuator_tile_trickwall_mutations++;
     return 1;
@@ -15939,7 +16019,7 @@ static int dm2_runtime_process_cloud_timer(
     /* The flash goes out (SKULLWIN/c_cloud.cpp:759-766). */
     if (map == rt->dungeon_level &&
         (type == 0 || type == 2 || type == 0x30))
-        rt->light_check_pending = 1;
+        rt->light_check_pending |= 1;
     /* CUT_RECORD_FROM and DEALLOC_RECORD. */
     head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
     if (!DM2_V1_RECORD_HANDLE_IS_NONE(head) &&
@@ -17181,6 +17261,34 @@ static int dm2_runtime_push_place(DM2_V1_RuntimeState *rt,
     return 0;
 }
 
+/* MOVE_RECORD_TO for a party that is pushed onto something else than a plain
+ * floor: an open door, a false wall, a pit or a teleporter takes it in the
+ * same tick (c_moverec.cpp:690-760). */
+static void dm2_runtime_party_shoved_to(DM2_V1_RuntimeState *rt, int map,
+                                        int x, int y, int nx, int ny)
+{
+    DM2_V1_DungeonData *dungeon =
+        (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    DM2_V1_GameState *gs = (DM2_V1_GameState *)rt->boot->dm2_state;
+    const int kind = dm2_v1_dungeon_get_tile_raw(dungeon, map, nx, ny) >> 5;
+    const int late = kind == 2 || kind == 5;
+    const int left[3] = {map, x, y};
+    const uint8_t waited = rt->level_arrival_waits;
+    if (!gs) return;
+    dm2_runtime_party_meets_missiles(rt, map, x, y, nx, ny);
+    if (!late) dm2_runtime_party_tile_event(rt, map, x, y, 0, 0);
+    gs->party_x = nx;
+    gs->party_y = ny;
+    dm2_runtime_refresh_map_transition_context(rt);
+    dm2_runtime_refresh_source_weather_zone(rt);
+    rt->level_arrival_waits = 1;
+    dm2_runtime_party_follow_tiles(rt, dungeon, 0, 0, late ? left : NULL);
+    rt->level_arrival_waits = waited;
+    dm2_runtime_level_arrival(rt);
+    dm2_runtime_party_tile_event(rt, rt->dungeon_level, gs->party_x,
+                                 gs->party_y, 1, 0);
+}
+
 static void dm2_runtime_party_pushed(DM2_V1_RuntimeState *rt, int map, int x,
                                      int y, int nx, int ny, int weight)
 {
@@ -17213,10 +17321,7 @@ static void dm2_runtime_party_pushed(DM2_V1_RuntimeState *rt, int map, int x,
     move.value_a = (int16_t)(uint16_t)(nx | (ny << 8));
     move.value_b = (int16_t)0xffff;
     if (dm2_runtime_process_moverec_timer(rt, &move, 0u, NULL)) return;
-    /* Not a plain floor: the party steps there at the end of the tick. */
-    rt->source_creature_push =
-        (nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0) + 1;
-    rt->source_creature_push_force = 0xfe;
+    dm2_runtime_party_shoved_to(rt, map, x, y, nx, ny);
 }
 
 static void dm2_runtime_creature_gives_up_slot(DM2_V1_RuntimeState *rt,
@@ -17610,7 +17715,7 @@ static int dm2_runtime_missile_cloud(
                 return 0;
         }
         /* The flash is seen (SKULLWIN/c_cloud.cpp:434-437). */
-        if (map == rt->dungeon_level) rt->light_check_pending = 1;
+        if (map == rt->dungeon_level) rt->light_check_pending |= 1;
     } else if (effect == 0xff84u || effect == 0xff8du) {
         const int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
         const int16_t link = (int16_t)dm2_v1_dungeon_get_first_thing(
@@ -18676,7 +18781,7 @@ static int dm2_runtime_step_missile_timer(
             if (object == 0xff80u && map == rt->dungeon_level &&
                 (teleported || next_x != x || next_y != y ||
                  map != start_map))
-                rt->light_check_pending = 1;
+                rt->light_check_pending |= 1;
         }
     }
     dm2_v1_record_pool_set_free(&pool_backup);
@@ -18721,7 +18826,8 @@ missile_rollback:
 static void dm2_runtime_tick_hand_cooldowns(DM2_V1_RuntimeState *rt);
 static void dm2_runtime_refresh_enchanted_sheet(DM2_V1_RuntimeState *rt);
 static void dm2_runtime_tick_magic_map(DM2_V1_RuntimeState *rt);
-static void dm2_runtime_recompute_light(DM2_V1_RuntimeState *rt);
+static void dm2_runtime_recompute_light(DM2_V1_RuntimeState *rt,
+                                        int pending);
 static int dm2_v1_runtime_proceed_hand_command_variant(
     int slot_index, DM2_V1_CommandSlotVariant variant,
     int repeated,
@@ -19274,8 +19380,8 @@ static void dm2_runtime_tick(void) {
     }
     (void)dm2_v1_dungeon_release_empty_tiles(
         (DM2_V1_DungeonData *)rt->boot->dungeon_data);
-    dm2_runtime_level_arrival(rt);
     rt->tick_count++;
+    dm2_runtime_level_arrival(rt);
 
     /* SKW_2e62_0cfa(true) calls SKW_UPDATE_RIGHT_PANEL once per
      * source update. Its 2473-2489 direction cache can latch v1e0b30.
@@ -19481,14 +19587,11 @@ static void dm2_runtime_tick(void) {
             (const DM2_V1_GameState *)rt->boot->dm2_state;
         const int pose = game ? (game->current_level << 10) |
             (game->party_x << 5) | game->party_y : rt->light_pose;
-        const int moved = pose != rt->light_pose;
+        const int pending = rt->light_check_pending |
+            (pose != rt->light_pose);
         rt->light_pose = pose;
-        if (rt->light_check_pending) {
-            rt->light_check_pending = 0;
-            dm2_runtime_refresh_gdat_scene_control(rt);
-        } else if (moved) {
-            dm2_runtime_recompute_light(rt);
-        }
+        rt->light_check_pending = 0;
+        if (pending) dm2_runtime_recompute_light(rt, pending);
     }
 
     /* SKWINDOS/dm2byf.cpp:6209-6236 keeps the viewport and
@@ -28030,6 +28133,7 @@ void dm2_v1_runtime_set_viewport_asset_provider(
             : NULL;
     g_dm2_runtime.viewport_asset_palette_user =
         g_dm2_runtime.viewport_asset_palette_fetch ? user : NULL;
+    g_dm2_runtime.light_kept = 0;
     dm2_runtime_refresh_gdat_scene_control(&g_dm2_runtime);
 }
 
@@ -31419,7 +31523,7 @@ static void dm2_runtime_cursor_hand_changed(DM2_V1_RuntimeState *rt,
      * (SKULLWIN c_item.cpp:89-95, 1216; c_hero.cpp:2376). */
     if (((had ? dm2_runtime_item_word(rt, (uint16_t)before, 0) : 0u) |
          (has ? dm2_runtime_item_word(rt, (uint16_t)now, 0) : 0u)) & 0x10u)
-        rt->light_check_pending = 1;
+        rt->light_check_pending |= 2;
     dm2_runtime_party_tile_event(rt, rt->dungeon_level, gs->party_x,
                                  gs->party_y, has, 1);
 }
@@ -31802,7 +31906,7 @@ static int dm2_runtime_item_slot_transaction(
         dm2_runtime_set_source_light(rt, (int16_t)(
             rt->source_light_level + context.light_delta));
         if (context.light_recalc_pending)
-            rt->light_check_pending = 1;
+            rt->light_check_pending |= 2;
     }
     if (valid && out_receipt) *out_receipt = receipt;
     return valid;
@@ -37997,6 +38101,7 @@ static int32_t dm2_runtime_adjust_skills_get_window_tick(void *ctx)
 static int16_t dm2_runtime_adjust_skills_get_scale(void *ctx)
 {
     const DM2_V1_RuntimeState *rt = (const DM2_V1_RuntimeState *)ctx;
+    if (rt && rt->rope_scale != 0) return (int16_t)(rt->rope_scale - 1);
     return rt && rt->c_light_map_descriptor.valid
         ? (int16_t)rt->c_light_map_descriptor.difficulty : 0;
 }
@@ -39671,10 +39776,15 @@ static int dm2_runtime_engage_step(void *context, int16_t sx, int16_t sy,
         !rt->source_party_valid || !rt->record_pools_valid) return 0;
     game = rt->boot->dm2_state;
     if (game->party_x != sx || game->party_y != sy) return 0;
+    rt->rope_scale = (int16_t)(dm2_runtime_adjust_skills_get_scale(rt) + 1);
+    /* The level is only loaded in the next tick (v1d27f8, startend.cpp:780-794),
+     * after the command has given its practice. */
+    rt->level_arrival_waits = 1;
     rt->rope_descent = 1;
     dm2_runtime_transfer_party(rt, rt->boot->dungeon_data,
         game->current_level, dx, dy, game->party_dir);
     rt->rope_descent = 0;
+    rt->level_arrival_waits = 0;
     return 1;
 }
 
@@ -39763,7 +39873,7 @@ static int dm2_runtime_engage_equip(void *ctx, int hero_index, int hand)
     dm2_runtime_set_source_light(rt, (int16_t)(light_before +
         removed.light_w00_delta + bonus.light_w00_delta));
     if (removed.light_recalc_count || bonus.light_recalc_count)
-        rt->light_check_pending = 1;
+        rt->light_check_pending |= 2;
     rt->champion_inventory_objects[hero_index][slot] = 0xffffu;
     rt->champion_inventory_objects[hero_index][hand] = item;
     dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot,
@@ -40500,6 +40610,7 @@ int dm2_v1_runtime_engage_command(
         return 0;
     }
     patched = *request;
+    rt->rope_scale = 0;
     if (patched.cmd.action_id == 10) {
         static const int dx[4] = {0, 1, 0, -1};
         static const int dy[4] = {-1, 0, 1, 0};
@@ -41307,6 +41418,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
             return 0;
         }
     }
+    rt->rope_scale = 0;
     /* c_events.cpp:2840-2870: the charge is rolled for and spent when the
      * command has returned, after the draws of a new skill level. */
     {

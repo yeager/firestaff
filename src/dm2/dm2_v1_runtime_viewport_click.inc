@@ -214,7 +214,7 @@ static uint16_t dm2_runtime_hero_slot_swap(DM2_V1_RuntimeState *rt, int index,
                 &rt->record_pools, loader, &bonus)) {
             dm2_runtime_set_source_light(rt, (int16_t)(
                 rt->source_light_level + bonus.light_w00_delta));
-            if (bonus.light_recalc_count) rt->light_check_pending = 1;
+            if (bonus.light_recalc_count) rt->light_check_pending |= 2;
         }
     }
     (void)dm2_runtime_consume_weight(rt, hero, loader);

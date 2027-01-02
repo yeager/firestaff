@@ -143,6 +143,47 @@ through a gate used to vanish in the air.
 without this. The red frame around the eye, listed as missing earlier, was there
 already: it shows a lowered ability (`c_gui_draw.cpp:4580-4590`).
 
+## Lightning, merchants and teleporters against the DOS game, findings 290 to 300 (2027-01)
+
+About 2,000 recordings of the PC DOS game were replayed tick by tick; each item
+below was a difference in one of them and is gone now. Line numbers are those of
+`skproject/SKULLWIN`. Other editions were not recorded.
+
+290. **Where lightning can strike.** It picks a square as SUMMARIZE_STONE_ROOM sees it
+     (c_gui_vp.cpp:2570-2760): a floor, a closed pit, a teleporter unless its two lowest shape bits say
+     it is both seen and open, an open false wall; never a gate that shows another place. Firestaff
+     took teleporters only when switched off, and struck gates.
+291. **When the light is added up again.** CHECK_RECOMPUTE_LIGHT (c_light.cpp:490-592) walks when the
+     party has moved or something that glows has, and adds the light up only if the level or one of the
+     two sums of the walk has changed. Firestaff added up every time, so a cloud over the sky showed
+     too early. Things in the hands that shine still ask at once.
+292. **Light after a teleporter within the level.** It is not asked for on arrival but at the next
+     check (c_moverec.cpp:479, c_loadlevel.cpp:1081). Only a new level asks at once.
+293. **A creature that waits outside a level on whose list its kind is missing** vanishes when its turn
+     comes and drops what it carries (c_moverec.cpp:520-553). Firestaff let it in.
+294. **A closing door strikes both** when the party and a creature share its square
+     (c_tim_proc.cpp:205-341). Firestaff struck the party only.
+295. **The rope's experience** counts with the difficulty of the level that was left: MOVE_RECORD_TO
+     puts the old map back before the skill is counted (c_hero.cpp:1166).
+296. **The level below a rope** is loaded in the next tick (startend.cpp:780-794, v1d27f8), with its
+     weather and the things that react to an arrival.
+297. **A door on another level than the party's** strikes a creature that stands in it, with the
+     strength of that level's own door (c_tim_proc.cpp:150-360). Firestaff refused, and the door then
+     stood still with its timer waiting until the party came back.
+298. **A party that a creature pushes aside** is hit by a missile on the square it leaves or comes to,
+     as one that walks (c_moverec.cpp:482). Firestaff let the missile hit later in the tick.
+299. **A party that is pushed onto something else than a plain floor** (an open door, a false wall, a
+     pit, a teleporter) gets there in the same tick (c_moverec.cpp:690-760). Firestaff let it stand and
+     made it walk there at the end of the tick, with the step's delay.
+300. **What a merchant offers for goods.** Calling DM2_query_48ae_05ae with ecx 0 and argl0 1 takes the
+     creature's percentage off, at least one (c_ai.cpp:51 and 1909, c_querydb.cpp:2801-2935).
+     Firestaff handed the two switches over in the wrong order, so nothing was taken off: a flask worth
+     16 was asked for at 16, not 15. The calls where both are 0 or both 1 were right.
+
+Also measured and equal: payment from both of the party's corners of a shop
+table, change and money boxes (88 recordings), and champions whose stamina runs
+out while they walk, fight, throw and cast.
+
 ## The DOS rules and whole screens, findings 250 to 276 (2027-01)
 
 Compared with the PC DOS game in an emulator: about 900 recordings of play agree in

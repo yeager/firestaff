@@ -105,12 +105,19 @@ static int dm2_runtime_weather_strike(void *user, int attempts)
         const int party_x = game->party_x, party_y = game->party_y;
         int raw, distance;
         int16_t creature;
+        DM2_V1_SkprojectTeleporterDetail gate;
 
         if (x >= dungeon->level_widths[map] || y >= dungeon->level_heights[map])
             continue;
         raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
-        /* Open floor, also below a teleporter that is switched off. */
-        if (raw < 0 || ((raw >> 5) != 1 && ((raw >> 5) != 5 || (raw & 8))))
+        /* What SUMMARIZE_STONE_ROOM (c_gui_vp.cpp:2570-2760) calls floor: a
+         * closed pit, a teleporter that is off or not seen and an open trick
+         * wall too, but no gate (GET_TELEPORTER_DETAIL). */
+        if (raw < 0 ||
+            !((raw >> 5) == 1 || ((raw >> 5) == 2 && !(raw & 8)) ||
+              ((raw >> 5) == 5 && (raw & 12) != 12) ||
+              ((raw >> 5) == 6 && (raw & 4))) ||
+            dm2_runtime_gate_at(rt, map, x, y, &gate))
             continue;
         if (x == party_x && y == party_y &&
             (intensity < 0xb6 || rt->tick_count < 0x2ee0 ||

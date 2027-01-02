@@ -325,19 +325,26 @@ static void dm2_runtime_try_light_mode8(DM2_V1_RuntimeState *rt, int px, int py)
             }
         }
     }
-    rt->c_light_visibility.current_map = (int16_t)map;
-    rt->c_light_visibility.mode8_complete = 1u;
-    rt->c_light_visibility.mode7_complete = 1u;
-    rt->c_light_visibility.source_state_hash =
-        ((uint32_t)(uint16_t)rt->c_light_visibility.v1e0974 << 16) ^
-        (uint16_t)rt->c_light_visibility.v1e0978 ^ 0x80000001u;
+    rt->light_walked[0] = (int16_t)map;
+    rt->light_walked[1] = rt->c_light_visibility.v1e0974;
+    rt->light_walked[2] = rt->c_light_visibility.v1e0978;
+    dm2_runtime_light_walk_done(rt);
 }
 
-/* The party has moved, or something that glows has. */
-static void dm2_runtime_recompute_light(DM2_V1_RuntimeState *rt)
+/* CHECK_RECOMPUTE_LIGHT (SKULLWIN/c_light.cpp:490-592): the party has moved, or
+ * something that glows has. The light is only added up again when the walk
+ * finds another glow than the last one did, so a cloud that has darkened the
+ * sky meanwhile shows no sooner. */
+static void dm2_runtime_recompute_light(DM2_V1_RuntimeState *rt, int pending)
 {
     const DM2_V1_GameState *game = (const DM2_V1_GameState *)rt->boot->dm2_state;
     if (!game || !rt->c_light_map_descriptor.valid) return;
-    dm2_runtime_try_light_mode8(rt, game->party_x, game->party_y);
-    (void)dm2_runtime_recalc_dynamic_light(rt, rt->gdat_scene_rain, rt->gdat_scene_highest_light_level);
+    if (pending & 1) {
+        int16_t before[3];
+        memcpy(before, rt->light_walked, sizeof(before));
+        dm2_runtime_try_light_mode8(rt, game->party_x, game->party_y);
+        if (memcmp(before, rt->light_walked, sizeof(before)) != 0) pending |= 2;
+    }
+    if (pending & 2)
+        (void)dm2_runtime_recalc_dynamic_light(rt, rt->gdat_scene_rain, rt->gdat_scene_highest_light_level);
 }

@@ -56,6 +56,7 @@
 - In DM2, the rune buttons no longer stop answering while their panel is shown.
 - In DM2, things thrown through a gate, spells and clouds are seen on the other side of it.
 - In DM2, more of what happens at walls, falls and teleporters matches the original: clicks in alcoves take the thing you point at, shops offer only their own goods, and a creature where the party arrives is pushed aside.
+- In DM2, merchants offer what the original offers for your goods, a closing door hurts creatures also on other levels and next to the party, and lightning strikes where it does in the original.
 - In DM2, the disk on the champion's page now also lets you quit to the launcher, and restart except on FM Towns. It warns if the game is not saved.
 - In DM2 for PC, Macintosh and Amiga, you can rename a champion by clicking the name on the champion's page.
 - In DM2 for PC, a scroll in the right hand can be read on the champion's page, and the eye on a money box counts the coins.

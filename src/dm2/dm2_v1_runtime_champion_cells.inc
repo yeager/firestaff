@@ -53,7 +53,7 @@ static int dm2_runtime_give_item_to_hero(DM2_V1_RuntimeState *rt, int hero,
     if (click.light_delta != 0)
         dm2_runtime_set_source_light(rt, (int16_t)(rt->source_light_level +
                                                    click.light_delta));
-    if (click.light_recalc_pending) rt->light_check_pending = 1;
+    if (click.light_recalc_pending) rt->light_check_pending |= 2;
     return !click.failed;
 }
 
@@ -152,7 +152,7 @@ int dm2_v1_runtime_finish_champion(int revive)
             rt->champion_inventory_objects[index][slot] = 0u;
         dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot, index,
                                                  hero);
-        rt->light_check_pending = 1;
+        rt->light_check_pending |= 2;
         return 1;
     }
     /* DM2_DRAW_CRYOCELL_LEVER(1), SKULLWIN c_gui_draw.cpp:414-437, called

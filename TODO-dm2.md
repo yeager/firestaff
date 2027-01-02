@@ -18,7 +18,7 @@ model or texture across editions. Matching catalogue labels alone do not
 establish identical assets.
 
 
-## Left from the comparison of whole screens (findings 215 to 289, 2027-01)
+## Left from the comparison of whole screens (findings 215 to 300, 2027-01)
 
 - "GAME LOADED, READY TO PLAY" with an OK button after loading.
 - FM Towns: Firestaff repeats a CD track until another one starts. SKULL.EXP
@@ -35,6 +35,12 @@ establish identical assets.
   it in the DOS program first.
 - Seen in the DOS game with findings 277 to 289, but not built: on a fall through two
   storeys it shows the level in between for a moment.
+- When the party falls through several levels, the DOS game draws each view on
+  the way (SKULLWIN/c_move.cpp:2348-2370). Clouds and rain in such a view take
+  random numbers, so later rolls of that tick differ.
+- `dm2_runtime_ccm_*`, the older creature code, runs only if `mind_open` or
+  `mind_think` fails. That never happened in about 2,000 recordings; it may be
+  dead code.
 
 ## Remaining work after the 2026-12 audit
 

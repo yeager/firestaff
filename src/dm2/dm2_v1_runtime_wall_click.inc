@@ -353,7 +353,7 @@ static int dm2_runtime_click_wall(DM2_V1_RuntimeState *rt,
                             rt, dungeon, map, x, y, side, required);
                         if (taken == 0xffffu) continue;
                         reacted = 1;
-                        rt->light_check_pending = 1;
+                        rt->light_check_pending |= 1;
                     }
                 } else {
                     uint16_t own = 0xffffu;
@@ -365,7 +365,7 @@ static int dm2_runtime_click_wall(DM2_V1_RuntimeState *rt,
                         continue;
                     give = reacted = 1;
                     held = 0xffffu;
-                    rt->light_check_pending = 1;
+                    rt->light_check_pending |= 1;
                 }
                 stop = 1;
                 continue;
@@ -419,7 +419,7 @@ static int dm2_runtime_click_wall(DM2_V1_RuntimeState *rt,
                             rt, dungeon, map, x, y, side, wanted);
                         if (taken == 0xffffu) continue;
                         reacted = 1;
-                        rt->light_check_pending = 1;
+                        rt->light_check_pending |= 1;
                         if (usage == 8) {
                             /* The gem grows back after a while. */
                             DM2_V1_SourceTimer regrow;
@@ -447,7 +447,7 @@ static int dm2_runtime_click_wall(DM2_V1_RuntimeState *rt,
                         continue;
                     give = reacted = 1;
                     held = 0xffffu;
-                    rt->light_check_pending = 1;
+                    rt->light_check_pending |= 1;
                 }
                 stop = 1;
             } else if (held != 0xffffu) {
