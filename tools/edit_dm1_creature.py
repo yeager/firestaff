@@ -329,7 +329,58 @@ def lord_order(model):
     p, _, at = model.texels()
     blot = stains(p, 0.07, 0.025)
     mud = np.clip((0.42 + 0.10 * blot - p[:, 1]) / 0.38, 0, 1) ** 1.3 * 0.75 + np.clip(0.05 * blot, 0, 0.2)
-    model.maps["colour"][at] *= 1 + mud[:, None] * (np.array((0.42, 0.33, 0.24)) - 1)
+    tint = model.maps["colour"][at] * (1 + mud[:, None] * (np.array((0.42, 0.33, 0.24)) - 1))
+    # As in the original: a dark face in a steel helmet, blue shoulder pieces, and a red
+    # tunic over black trousers where the cloak opens.
+    light = tint.mean(1, keepdims=True)
+    x, y, front = p[:, 0], p[:, 1], ramp((p[:, 2] - 0.10) / 0.03)
+    helmet = ramp((y - 1.56) / 0.02)[:, None]
+    face = (ramp((0.055 - np.abs(x - 0.015)) / 0.012) * ramp((1.672 - y) / 0.008) * ramp((y - 1.545) / 0.02) * ramp((p[:, 2] - 0.060) / 0.015))[:, None]
+    hand = (ramp((tint[:, 0] - 1.25 * tint[:, 2] - 0.02) / 0.04) * (y > 0.98) * (y < 1.13) * (np.abs(x - 0.05) < 0.08) * front)[:, None]
+    skin = np.maximum(face, hand)
+    blue = (ramp((tint[:, 2] - tint[:, 0] - 0.015) / 0.02) * (y > 1.40) * (y < 1.56))[:, None]
+    left, right = np.interp(y, (0, 0.75, 1.42), (0.004, 0.020, 0.034)), np.interp(y, (0, 1.0, 1.3, 1.45), (0.102, 0.100, 0.085, 0.060))
+    gap = ramp((x - left) / 0.005) * ramp((right - x) / 0.005) * front * ramp((1.02 - y) / 0.02)
+    gap = np.maximum(gap, 0.9 * front * ramp((0.030 - np.abs(x - 0.02)) / 0.006) * ramp((y - 1.50) / 0.005) * ramp((1.56 - y) / 0.01))[:, None] * (1 - hand)
+    low = ramp((0.60 - y) / 0.03)[:, None]
+    white = (1 - helmet) * (1 - blue) * (1 - skin)
+    tint = tint * (1 - white) + white * light * np.array((0.94, 1.00, 1.10))
+    tint = tint * (1 - helmet * (1 - face)) + helmet * (1 - face) * light * np.array((1.10, 1.25, 1.50))
+    tint = tint * (1 - skin) + skin * (light + 0.02) * np.array((1.30, 0.70, 0.42))
+    tint = tint * (1 - blue) + blue * (light + 0.05) * np.array((0.10, 0.22, 1.30))
+    shade = light / 0.62
+    tint = tint * (1 - gap) + gap * shade * ((1 - low) * np.array((0.20, 0.008, 0.012)) + low * np.array((0.012, 0.013, 0.018)))
+    model.maps["colour"][at] = np.clip(tint, 0, 1)
+
+
+def lord_chaos(model):
+    """Larger, burning red eyes, and a cloak that turns black at the sides and the back, as in the original."""
+    p, _, at = model.texels()
+    tint = model.maps["colour"][at]
+    out = np.abs(p[:, 0] - 0.007)
+    eye = np.hypot((out - 0.049) / 0.021, (p[:, 1] - 1.632 - 0.30 * (out - 0.049)) / 0.0095)
+    eye = (ramp((1.15 - eye) / 0.3) * (p[:, 2] > 0.2))[:, None]
+    dark = 1 - 0.88 * ramp((0.20 - p[:, 2] - 0.25 * ramp((0.9 - p[:, 1]) / 0.9) * 0.5) / 0.14) * ramp((1.60 - p[:, 1]) / 0.1)
+    model.maps["colour"][at] = tint * dark[:, None] * (1 - eye) + eye * np.array((1.0, 0.09, 0.02))
+
+
+def grey_lord(model):
+    """A gray robe with golden braid, a darker face and whiter hair, as in the original."""
+    p, _, at = model.texels()
+    tint = model.maps["colour"][at]
+    light = tint.mean(1, keepdims=True)
+    lead = tint[:, 0] - tint[:, 2]
+    x, y = p[:, 0], p[:, 1]
+    head = ramp((y - 1.50) / 0.02) * (np.abs(x - 0.02) < 0.17)
+    belt = (y > 1.07) * (y < 1.20) * (np.abs(x - 0.02) < 0.2) + (x > 0.06) * (x < 0.15) * (y > 0.60) * (y < 1.1) * (light[:, 0] < 0.34) * (p[:, 2] > 0)
+    belt = np.clip(belt, 0, 1)
+    skin = ramp((lead - 0.10) / 0.06) * np.clip(head + ramp((np.abs(x) - 0.42) / 0.02) * (y > 1.0), 0, 1)
+    gold = ramp((lead - 0.045) / 0.04) * (1 - head) * (1 - belt) * (np.abs(x) < 0.22) * (p[:, 2] > 0) * (y > 0.12)
+    pale = ramp((light[:, 0] - 0.45) / 0.10) * (1 - skin) * (1 - gold) * (1 - belt)
+    cloth = (1 - skin) * (1 - gold) * (1 - pale) * (1 - belt) * (1 - head)
+    for share, to in ((cloth, light * (1.05, 1.16, 1.42) + 0.015), (gold, (light + 0.05) * (1.50, 0.92, 0.15)), (pale, light * (1.10, 1.16, 1.28)), (skin, light * (1.25, 0.70, 0.42))):
+        tint = tint * (1 - share[:, None]) + share[:, None] * to
+    model.maps["colour"][at] = np.clip(tint, 0, 1)
 
 
 def swamp_slime(model):
@@ -1102,7 +1153,7 @@ EDITS = {
     165: two_swords,
     482: quilled_beast,
     0: scorpion, 1: swamp_slime, 2: giggler, 16: trolin, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 14: vexirk,
-    17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 54: csb_vexirk, 62: viper_demon, 56: ant_man, 57: muncher,
+    17: wasp, 20: water, 21: oitu, 23: lord_chaos, 25: lord_order, 26: grey_lord, 41: slime_devil, 44: hound, 54: csb_vexirk, 62: viper_demon, 56: ant_man, 57: muncher,
     109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 156: tusk_plant, 166: axe_warrior, 173: wraith, 182: lion_man, 414: gray_brute, 415: banded_crawler,
     467: lambda model: ape_merchant(model, (0.36, 0.20, 0.09), False), 468: lambda model: ape_merchant(model, (0.07, 0.10, 0.43), True),
     211: gargoyle, 214: skull, 213: hollow_oak, 219: twisted_tree, 220: gate_leg, 118: tree_gorgon,

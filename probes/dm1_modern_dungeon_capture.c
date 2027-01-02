@@ -145,6 +145,16 @@ int main(int argc,char **argv)
                 view.world.things->groups[g].direction=(unsigned char)(face[4]-'0');
                 if(raw)raw[g*16+15]=(unsigned char)((raw[g*16+15]&~3u)|(unsigned)(face[4]-'0'));
             }
+        /* "kind25" turns every Lord Chaos into Lord Order, "kind26" into the
+         * Grey Lord, as the final fusion does. */
+        const char *kind=strstr(name,"kind");
+        if(kind && kind[4]=='2' && kind[5]>='3' && kind[5]<='6')
+            for(int g=0;g<view.world.things->groupCount;g++){
+                unsigned char *raw=view.world.things->rawThingData[THING_TYPE_GROUP],type=(unsigned char)(kind[5]-'0'+20);
+                if(view.world.things->groups[g].creatureType<23 || view.world.things->groups[g].creatureType==24)continue;
+                view.world.things->groups[g].creatureType=type;
+                if(raw)raw[g*16+4]=type;
+            }
         /* "live" activates the groups of the map, as F0003 does on arrival. */
         if(strstr(name,"live")){
             (void)F0196_DM1_GROUP_InitializeActiveGroups_Compat(&view.world);

@@ -1,3 +1,13 @@
+## The three lords of the final scene in DM1 Modern
+
+- When Lord Chaos is fused, F0446 turns him into Lord Order and then into the Grey
+  Lord without changing the direction of the group. The original has only a front
+  picture of those two. Modern could show their backs; now they face the party, also
+  in CSB Modern.
+- Their colors were compared with PC 3.4 Original on the square of Lord Chaos on map
+  12, with software OpenGL. The capture tool got the case names "kind25" and "kind26"
+  for this. The fusion itself was not played again. Made by Claude Opus 5.6.
+
 ## Gliding steps and turns in DM1 Modern
 
 A step and a quarter turn glide for 180 ms, as in CSB and DM2 Modern, and the

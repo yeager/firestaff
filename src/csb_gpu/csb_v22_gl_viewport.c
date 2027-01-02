@@ -2602,7 +2602,8 @@ static int viewport_sculpt_creature(CSB_V22_GLViewportState *state, int slot,
         place.square_x += 0.5f * (float)group->lateral;
     }
     place.lift = type == 3 || type == 17 ? 0.26f : 0.0f;
-    place.delta = (runtime->party_dir - direction + 4) & 3;
+    /* Lord Order and the Grey Lord have only a front picture. */
+    place.delta = type == 25 || type == 26 ? 2 : (runtime->party_dir - direction + 4) & 3;
     place.packed = group->active_cells != 0xffu && group->creature_count > 1;
     place.walk = &state->walk;
     place.stands = walk_place(group, member, runtime);

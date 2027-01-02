@@ -311,10 +311,10 @@ covers the shared meshes and uses another scale.
 | Water Elemental | 20 | 22 | 19 | 21 | 82 | The scene behind is not refracted |
 | Oitu | 22 | 21 | 18 | 21 | 82 | Front and hind legs overlap from the front |
 | Demon | 22 | 21 | 20 | 22 | 85 | Tentacles of two demons in one square cross |
-| Lord Chaos | 21 | 21 | 17 | 23 | 82 | The cloak hides every step |
+| Lord Chaos | 21 | 21 | 17 | 24 | 83 | The cloak hides every step |
 | Red Dragon | 22 | 21 | 19 | 23 | 85 | Hind feet slide slightly in the walk |
-| Lord Order | 20 | 22 | 16 | 19 | 77 | Not placed in the original dungeon, seen only in tests |
-| Grey Lord | 21 | 20 | 16 | 20 | 77 | Not placed in the original dungeon, seen only in tests |
+| Lord Order | 20 | 22 | 16 | 21 | 79 | Helmet and shoulder pieces are smaller than in Original |
+| Grey Lord | 21 | 22 | 16 | 22 | 81 | The braid follows the collar only, not the hem and cuffs |
 | Slime Devil (CSB) | 22 | 21 | 17 | 21 | 81 | The foot ripples but does not creep |
 | Flying Eye (CSB) | 21 | 20 | 16 | 21 | 78 | Four claws on each hand |
 | Hellhound (CSB) | 22 | 21 | 18 | 22 | 83 | Dark against dark halls |

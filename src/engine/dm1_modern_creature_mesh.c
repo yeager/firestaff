@@ -139,6 +139,10 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
   case 21:profile=oitu;break;
   case 22:profile=demon;break;
   case 23:profile=chaos;break;
+  /* G0219 holds no side or back picture of Lord Order and the Grey Lord. In
+   * the final fusion F0446 only changes the type, so they keep the direction
+   * of Lord Chaos and still face the party. */
+  case 25:case 26:return (partyFacing+2)&3;
   default:return facing;
  }
  /* F0115:5242,5529 subtracts the member from the camera direction.

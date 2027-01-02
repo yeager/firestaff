@@ -25,7 +25,7 @@ int main(void){
   * Each derived depth must agree with the source profile and mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=0&&t!=2&&t!=3&&t!=5&&t!=9&&t!=10&&t!=12&&t!=13&&t!=15&&t!=16&&t!=18&&t!=21&&t!=22&&t!=23)
+  for(int t=0;t<25;t++)if(t!=0&&t!=2&&t!=3&&t!=5&&t!=9&&t!=10&&t!=12&&t!=13&&t!=15&&t!=16&&t!=18&&t!=21&&t!=22&&t!=23)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
   /* The selected Giggler image can lag ACTIVE during a turn. */
   static const int giggler[3][3]={{590,775,774},{591,777,776},{592,779,778}};
@@ -64,6 +64,10 @@ int main(void){
     CHECK(dm1_modern_creature_draw_facing(type,dir,camera,0,ids[0],0)<0);
    }
   }
+ }
+ for(int dir=0;dir<4;dir++)for(int camera=0;camera<4;camera++){
+  CHECK(dm1_modern_creature_draw_facing(25,dir,camera,0,669,0)==((camera+2)&3));
+  CHECK(dm1_modern_creature_draw_facing(26,dir,camera,0,670,0)==((camera+2)&3));
  }
  CHECK(dm1_modern_creature_draw_facing(0,3,1,0,587,0)==3);
  CHECK(dm1_modern_creature_draw_facing(10,3,2,2,822,0)==3);
