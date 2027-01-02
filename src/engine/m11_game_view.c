@@ -2550,6 +2550,9 @@ static uint8_t s_m11_dm1_inscription_pixels[224u * 136u];
  * further away, and the sparks of a teleporter or fluxcage (F0113). */
 enum { M11_DM1_NOTE_FAR_TEXT=1, M11_DM1_NOTE_FIELD=2 };
 static uint8_t s_m11_dm1_surface_notes[224u * 136u];
+/* Places of objects whose scaled drawing has no opaque pixel, as the wand
+ * G530 whose only row F0129 skips. Later walls and doors clear them. */
+static uint8_t s_m11_dm1_progressive_empty_items[224u * 136u];
 
 
 static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y)
@@ -2566,6 +2569,7 @@ static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y
         s_m11_dm1_surface_notes[at]=0u;
         s_m11_dm1_progressive_creature_pixels[at]=0u;
         s_m11_dm1_progressive_item_pixels[at]=0u;
+        s_m11_dm1_progressive_empty_items[at]=0u;
     }
 }
 
@@ -74284,6 +74288,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
                sizeof(s_m11_dm1_progressive_creature_pixels));
         memset(s_m11_dm1_progressive_item_pixels, 0,
                sizeof(s_m11_dm1_progressive_item_pixels));
+        memset(s_m11_dm1_progressive_empty_items, 0,
+               sizeof(s_m11_dm1_progressive_empty_items));
         memset(s_m11_dm1_creature_background_item, 0,
                sizeof(s_m11_dm1_creature_background_item));
         memset(s_m11_dm1_creature_background_owner, 0,
@@ -82864,8 +82870,10 @@ static void m11_dm1_record_progressive_item(const M11_GameViewState *state,
         s_m11_dm1_progressive_item_invalid=1;
         return;
     }
+    int empty=1;
     for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++)
         if(pixels[y*width+x]!=(uint8_t)transparent){
+            empty=0;
             int dx=item->destinationX+(int)x,dy=item->destinationY+(int)y-33;
             if(dx<0 || dx>=224 || dy<0 || dy>=136)continue;
             size_t at=(size_t)dy*224u+(unsigned)dx;
@@ -82887,6 +82895,11 @@ static void m11_dm1_record_progressive_item(const M11_GameViewState *state,
             s_m11_dm1_progressive_creature_pixels[at]=0u;
             s_m11_dm1_progressive_item_pixels[at]=(uint8_t)(ordinal+1u);
         }
+    for(unsigned y=0;empty && y<height;y++)for(unsigned x=0;x<width;x++){
+        int dx=item->destinationX+(int)x,dy=item->destinationY+(int)y-33;
+        if(dx>=0 && dx<224 && dy>=0 && dy<136)
+            s_m11_dm1_progressive_empty_items[(size_t)dy*224u+(unsigned)dx]=(uint8_t)(ordinal+1u);
+    }
 }
 
 static int m11_draw_dm1_f0115_floor_item_sprite(
@@ -83548,6 +83561,15 @@ static void m11_dm1_forget_covered_creatures(const M11_GameViewState* state)
         if (s_m11_dm1_progressive_creature_pixels[at] <= count)
             s_m11_dm1_progressive_creature_pixels[at] =
                 next[s_m11_dm1_progressive_creature_pixels[at]];
+        /* So does the record of what a teleporter's field covers. */
+        const unsigned tag = s_m11_dm1_progressive_overlay_pixels[at];
+        if (tag >= M11_DM1_FIELD_UNDERLAY) {
+            const unsigned writer = (tag - M11_DM1_FIELD_UNDERLAY) /
+                M11_DM1_FIELD_WRITER_RANGE;
+            if (writer <= count)
+                s_m11_dm1_progressive_overlay_pixels[at] = (uint8_t)(tag -
+                    (writer - next[writer]) * M11_DM1_FIELD_WRITER_RANGE);
+        }
         /* The records that a spell or an explosion keeps count them too. */
         if (s_m11_dm1_modern_effects.owner == state &&
             s_m11_dm1_modern_effects.owners[at]) {
@@ -83583,6 +83605,9 @@ static void m11_dm1_forget_covered_items(const M11_GameViewState* state)
             if (owners[layer][at] <= count &&
                 (!layer || s_m11_dm1_progressive_creature_pixels[at]))
                 seen[owners[layer][at]] = 1;
+    for (unsigned at = 0; at < 224u * 136u; ++at)
+        if (s_m11_dm1_progressive_empty_items[at] <= count)
+            seen[s_m11_dm1_progressive_empty_items[at]] = 1;
     for (unsigned i = 0; i < count; ++i) {
         const M11_Dm1FloorItemHostPresentationReceipt* item =
             &s_m11_dm1_floor_item_draws[i];
@@ -90287,6 +90312,10 @@ static int m11_prepare_native_chaos_f0446(M11_GameViewState* state,
     /* DUNGEON.C F0148 assigns the entire ACTIVE.Directions byte, even
      * for count0. AI remains its scalar projection; stored GROUP.Direction
      * is untouched on the party map. */
+    if (nativeActive < 0 && mapIndex == state->world.partyMapIndex)
+        for (int i = 0; i < state->world.creatureAICount; ++i)
+            if (state->world.creatureAI[i].reserved0 == index &&
+                state->world.creatureAI[i].groupMapIndex == mapIndex) nativeActive = i;
     if (nativeActive >= 0)
         state->world.pc34ActiveGroupDirections[nativeActive] =
             (unsigned char)requestedDirection;
@@ -122140,6 +122169,7 @@ int M11_GameView_TestDrawDm1AlcoveChest(M11_GameViewState *view,
     cell.floorItemThings[0] = thing;
     s_m11_dm1_floor_item_draw_count = 0;
     memset(s_m11_dm1_progressive_item_pixels, 0, sizeof(s_m11_dm1_progressive_item_pixels));
+    memset(s_m11_dm1_progressive_empty_items, 0, sizeof(s_m11_dm1_progressive_empty_items));
     memset(s_m11_dm1_creature_background_item, 0, sizeof(s_m11_dm1_creature_background_item));
     memset(s_m11_dm1_creature_background_owner, 0, sizeof(s_m11_dm1_creature_background_owner));
     m11_draw_dm1_alcove_wall_items(view, framebuffer, 320, 200, &cell, &blit, 0);

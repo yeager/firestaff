@@ -401,14 +401,38 @@ static inline int m11_dm1_pc34_vexirk_draw(const M11_GameViewState *s,
 
 /* A foreground wall can cover a whole lateral robe. Require at least
  * one final sample and permit only a later member to cover the rest. */
-static inline int m11_dm1_pc34_vexirk_visible(
+/* F0115 draws shots last. Mark the pixels they take over from a robe. */
+static inline int m11_dm1_pc34_shot_pixels(const M11_GameViewState *view,uint8_t *shots)
+{
+    static uint8_t rgba[224*136*4];
+    memset(shots,0,224*136);
+    if(M11_GameView_GetDm1ProjectileDrawOverflow())return 0;
+    for(unsigned n=0;n<M11_GameView_GetDm1ProjectileDrawCount();n++){
+        M11_Dm1ProjectileHostPresentationReceipt shot={0};
+        unsigned width,height;
+        if(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba((M11_GameViewState *)view,
+               n,&shot,rgba,sizeof(rgba),&width,&height))return 0;
+        for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++){
+            int sx=shot.destinationX+(int)x,sy=shot.destinationY-33+(int)y;
+            if(rgba[(y*width+x)*4+3] && sx>=0 && sx<224 && sy>=0 && sy<136)
+                shots[sy*224+sx]=1;
+        }
+    }
+    return 1;
+}
+
+static inline int m11_dm1_pc34_vexirk_visible(const M11_GameViewState *view,
     const M11_Dm1CreatureHostPresentationReceipt *draw,const uint8_t *rgba,
     const uint8_t *writers,unsigned ordinal,unsigned count)
 {
+    static uint8_t shots[224*136];
     int visible=0;
+    if(!m11_dm1_pc34_shot_pixels(view,shots))return 0;
     for(int y=0;y<draw->destinationH;y++)for(int x=0;x<draw->destinationW;x++){
         if(!rgba[(y*draw->destinationW+x)*4+3])continue;
-        unsigned writer=writers[(draw->destinationY-33+y)*224+draw->destinationX+x];
+        int at=(draw->destinationY-33+y)*224+draw->destinationX+x;
+        unsigned writer=writers[at];
+        if(!writer && shots[at])continue;
         if(writer<=ordinal || writer>count)return 0;
         visible|=writer==ordinal+1;
     }

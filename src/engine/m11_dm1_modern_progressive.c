@@ -175,7 +175,16 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
     if(!things->groups || index>=things->groupCount ||
        !things->rawThingData[THING_TYPE_GROUP] || index>=things->thingCounts[THING_TYPE_GROUP] ||
        things->groups[index].next!=THING_ENDOFLIST ||
-       M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())return 0;
+       M11_GameView_GetDm1CreatureDrawOverflow())return 0;
+    /* F0115 clips a creature beside the party at the viewport edge. Its
+     * own strip may show there, but no other creature. */
+    unsigned drawn=M11_GameView_GetDm1CreatureDrawCount();
+    if(drawn){
+        M11_Dm1CreatureHostPresentationReceipt last={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&last);
+        if(drawn>1u+things->groups[index].count || !last.valid || last.groupThing!=thing ||
+           last.sourceMapX!=x || last.sourceMapY!=z)return 0;
+    }
     int type=things->groups[index].creatureType;
     const unsigned char *raw=dm1_v1_dungeon_get_thing_data_pc34(things,thing);
     unsigned short width,height;
@@ -2718,7 +2727,7 @@ typedef struct ProgressiveFloorSensor {
     int vexirkLane; /* Signed distance, negative on the left. */
     int wallX,wallY;
     uint8_t wallPixels[G358_WIDTH*G358_HEIGHT];
-    unsigned oituPairFirst; /* One-based F0115 ordinal of the lateral Oitu. */
+    int oituFront; /* An Oitu straight ahead faces the party. */
     unsigned short screamerGroup;
     M11_Dm1ModernMummyTrio trio;
     const uint8_t *plateWriters,*wallOrder;
@@ -2808,6 +2817,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
     int mummyItems=0,distantArmour=0,centerTrolin=0,distantWater=0,nearRock=0;
     unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
     unsigned short fullGroup=0,pair=0;
+    int groupLane=0;
     if(floorSensor && drawCount>=1 && drawCount<=4){
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
@@ -2821,13 +2831,13 @@ static int progressive_source_scope(const M11_GameViewState *view,
                draw.sourceMapX==24 && draw.sourceMapY==9 && direction==1 &&
                m11_dm1_pc34_center_lane(view,draw.sourceMapX,draw.sourceMapY,draw.depthIndex) &&
                draw.graphicsId==(draw.depthIndex==0?666:draw.depthIndex==1?925:924) &&
-               M11_GameView_GetDm1FloorItemDrawCount()==(draw.depthIndex==2?2u:0u))
+               M11_GameView_GetDm1FloorItemDrawCount()==(draw.depthIndex==2?3u:0u))
                 dragonDepth=draw.depthIndex+1;
             /* F0179 latches the Dragon's fireball after the G668 draw.
              * Keep the completed C14 pixels above the Dragon mesh. */
             if(shots==1 && planned && drawCount==1 && draw.creatureType==24 &&
                draw.groupThing==0x1061 && draw.sourceMapIndex==13 &&
-               draw.graphicsId==668 && draw.drawSequence==1)
+               draw.graphicsId==668 && draw.drawSequence<=2)
                 spellPair=3;
             if(shots && planned && drawCount==2 && draw.creatureType==14 &&
                draw.drawSequence==2 && draw.depthIndex>=1 && draw.depthIndex<=2){
@@ -2842,7 +2852,8 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 }
             }
             /* F0115 draws pairs and full groups in the centre lane.
-             * The full group can show three members in a side lane.
+             * In a side lane the viewport edge or a near wall can
+             * cut or hide members of a full group.
              * Verify every C3200 anchor and group member below. */
             if(planned && drawCount>=2 && !M11_GameView_GetDm1FloorItemDrawCount() &&
                draw.creatureType==6 &&
@@ -2851,13 +2862,13 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 int vx=draw.sourceMapX-view->world.party.mapX;
                 int vy=draw.sourceMapY-view->world.party.mapY;
                 int lane=vx*dx[(direction+1)&3]+vy*dy[(direction+1)&3];
-                if(vx*dx[direction]+vy*dy[direction]==1+draw.depthIndex &&
-                   abs(lane)==(drawCount==3)){
-                    unsigned index=THING_GET_INDEX(draw.groupThing);
-                    if(drawCount>=3)fullGroup=draw.groupThing;
-                    else if(THING_GET_TYPE(draw.groupThing)==THING_TYPE_GROUP && things->groups &&
-                            things->groupCount>0 && index<(unsigned)things->groupCount &&
-                            things->groups[index].count==1)pair=draw.groupThing;
+                unsigned index=THING_GET_INDEX(draw.groupThing);
+                if(vx*dx[direction]+vy*dy[direction]==1+draw.depthIndex && abs(lane)<=1 &&
+                   THING_GET_TYPE(draw.groupThing)==THING_TYPE_GROUP && things->groups &&
+                   things->groupCount>0 && index<(unsigned)things->groupCount){
+                    groupLane=lane;
+                    if(things->groups[index].count==3)fullGroup=draw.groupThing;
+                    else if(things->groups[index].count==1 && !lane)pair=draw.groupThing;
                 }
             }
             singleCreature=planned && drawCount==1 && !M11_GameView_GetDm1FloorItemDrawCount();
@@ -2916,13 +2927,13 @@ static int progressive_source_scope(const M11_GameViewState *view,
                     }
                 }
             }
-            if(planned && (drawCount==2 || drawCount==3) && draw.creatureType==21 &&
+            if(planned && drawCount && drawCount<=3 && draw.creatureType==21 &&
                (draw.graphicsId==653 || draw.graphicsId==656) && !draw.depthIndex &&
                (M11_GameView_GetFloorOrnamentOrdinal(view,3,-1)==2 ||
                 M11_GameView_GetFloorOrnamentOrdinal(view,3,1)==2))
-                floorSensor->oituPairFirst=drawCount-1;
+                floorSensor->oituFront=1;
             oituProfile=planned && drawCount<=3 && draw.creatureType==21 &&
-                (draw.graphicsId==654 || floorSensor->oituPairFirst) && draw.depthIndex==0;
+                (draw.graphicsId==654 || floorSensor->oituFront) && draw.depthIndex==0;
             int firstMummy=planned && drawCount==1 && draw.creatureType==10 &&
                 draw.sourceMapIndex==1 && draw.groupThing==0x10a9 && !draw.creatureOrdinal &&
                 !draw.mirrored && draw.depthIndex>=0 && draw.depthIndex<=2 &&
@@ -2983,7 +2994,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
             (floorSensor && forward==2 && abs(side)==2 &&
              ((element==DUNGEON_ELEMENT_PIT && (square&8u)) ||
               element==DUNGEON_ELEMENT_STAIRS)) ||
-            (floorSensor && drawCount==1 && forward==4 && abs(side)<=1 &&
+            (drawCount==1 && forward==4 && abs(side)<=1 &&
              element==DUNGEON_ELEMENT_STAIRS && !(square&DUNGEON_SQUARE_MASK_THING_LIST)) ||
             (floorSensor && abs(floorSensor->vexirkLane)==3 && outside &&
              ((forward==5 && element==DUNGEON_ELEMENT_STAIRS) ||
@@ -2999,7 +3010,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
         /* ReDMCSB DUNVIEW.C F0128:8466-8542 has no text or floor
          * ornament outside D4L..R, D3L2..R2 or D1L..R. F0678/F0679
          * at 6837-6900 draw walls and fields only in D2L2/R2. */
-        int remote=oituProfile && drawCount>1 &&
+        int remote=oituProfile &&
             (outside || (forward==4 && abs(side)==2) ||
              (forward<=2 && abs(side)==2)) &&
             M11_GameView_GetF0115ViewSquareIndex(forward,side)<0;
@@ -3100,7 +3111,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
              * outer or D5 wall pass. D3C cannot show a back-face text
              * behind the pair. Require an empty F0107 list. */
             int outerText=fullGroup && forward>=3 &&
-                (abs(side)==2 || (drawCount==3 && forward>=4 && abs(side)==3 &&
+                (abs(side)==2 || (groupLane && forward>=4 && abs(side)==3 &&
                                   M11_GameView_GetF0115ViewSquareIndex(forward,side)<0));
             int backText=pair && !side && forward==3;
             int rockText=nearRock && ((forward==5 && side==1) || (forward==4 && side==4)) &&
@@ -3326,8 +3337,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 /* Five C003 sensors may share one D3 side square.
                  * F0172 produces one M558 value. Require every record
                  * to agree before checking the final F0108 writer page. */
-                if(oituProfile && (drawCount==2 || floorSensor->oituPairFirst) &&
-                   forward==3 && abs(side)==1 &&
+                if(oituProfile && forward==3 && abs(side)==1 &&
                    element==DUNGEON_ELEMENT_CORRIDOR && things->sensors[index].sensorType==3 &&
                    things->sensors[index].ornamentOrdinal==2 && map->floorOrnamentCount>=2 &&
                    M11_GameView_GetFloorOrnamentOrdinal(view,forward,side)==2 &&
@@ -3637,7 +3647,8 @@ static int progressive_mummy_items(const M11_GameViewState *view,const uint8_t *
  * Accept the reviewed Vexirk pair and Dragon cast sequences only.
  * Their final opaque samples remain indexed over the creature mesh. */
 static int progressive_creature_spells(const M11_GameViewState *view,
-    const uint8_t *indexed,const uint8_t palette[256][3],ProgressiveFloorSensor *floorSensor)
+    const uint8_t *indexed,const uint8_t palette[256][3],const uint8_t *writers,
+    ProgressiveFloorSensor *floorSensor)
 {
     static uint8_t mask[SOURCE_W*SOURCE_H];
     uint8_t pixels[32*32*4];
@@ -3646,7 +3657,10 @@ static int progressive_creature_spells(const M11_GameViewState *view,
     M11_GameView_GetDm1CreatureHostPresentationReceipt(&creature);
     int dragon=creature.valid && creature.creatureType==24 &&
         creature.groupThing==0x1061 && creature.graphicsId==668 &&
-        creature.sourceMapIndex==13 && creature.drawSequence==1;
+        creature.sourceMapIndex==13;
+    /* F0115 visits the far cells first. A shot that has just left the
+     * mouth lies in a far cell and draws before the centred Dragon. */
+    int behind=dragon && creature.drawSequence==2;
     memset(mask,0,sizeof(mask));
     for(unsigned j=0;j<M11_GameView_GetDm1ProjectileDrawCount();j++){
         M11_Dm1ProjectileHostPresentationReceipt draw={0};
@@ -3654,7 +3668,7 @@ static int progressive_creature_spells(const M11_GameViewState *view,
         if(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba((M11_GameViewState *)view,
                j,&draw,pixels,sizeof(pixels),&w,&h) ||
            !draw.valid || !draw.projectileLane || draw.objectMaterial ||
-           draw.drawSequence!=(dragon?2:3)+(int)j || draw.sourceProjectileSlot<0 ||
+           draw.drawSequence!=(behind?1:dragon?2:3)+(int)j || draw.sourceProjectileSlot<0 ||
            draw.sourceProjectileSlot>=PROJECTILE_LIST_CAPACITY ||
            draw.destinationX<0 || draw.destinationY<VIEW_Y ||
            draw.destinationX+(int)w>SOURCE_W || draw.destinationY+(int)h>VIEW_Y+SOURCE_H)
@@ -3674,9 +3688,10 @@ static int progressive_creature_spells(const M11_GameViewState *view,
             if(!p[3])continue;
             unsigned sx=draw.destinationX+x,sy=draw.destinationY+y;
             unsigned at=(sy-VIEW_Y)*SOURCE_W+sx;
+            opaque++;
+            if(behind && writers[at])continue;
             if(mask[at] || memcmp(p,palette[indexed[sy*320u+sx]],3u))return 0;
             mask[at]=1;
-            opaque++;
         }
         if(!opaque)return 0;
     }
@@ -3711,7 +3726,7 @@ static void progressive_creature_body(const M11_GameViewState *view,int directio
  * graphic that F0115 selected for its sprite. */
 static void progressive_creature_pose(const M11_GameViewState *view,int direction,
     Dm1ModernPrimitive *primitive,const M11_Dm1CreatureHostPresentationReceipt *draw,
-    int width,int height,int forward,float depth,int single,int vexirkPair,int pairFirst,
+    int width,int height,int forward,float depth,int single,int vexirkPair,int oituFront,
     int meshFacing)
 {
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
@@ -3817,7 +3832,7 @@ static void progressive_creature_pose(const M11_GameViewState *view,int directio
         m11_dm1_pc34_trolin_pose(primitive,draw);
     else if(draw->creatureType==DM1_CREATURE_ANIMATED_ARMOUR)
         m11_dm1_pc34_armour_pose(primitive,draw);
-    else if(pairFirst)primitive->creatureAttack=draw->graphicsId==656?1.0f:0.0f;
+    else if(oituFront)primitive->creatureAttack=draw->graphicsId==656?1.0f:0.0f;
     else for(int ai=0;ai<view->world.creatureAICount;ai++){
         const struct CreatureAIState_Compat *active=&view->world.creatureAI[ai];
         if(active->reserved0==(int)index &&
@@ -3854,14 +3869,17 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                                                             SOURCE_W*SOURCE_H) ||
        !progressive_source_scope(view,dungeon,map,tiles,floorSensor))return 0;
     if(M11_GameView_GetDm1ProjectileDrawCount() &&
-       !progressive_creature_spells(view,indexed,palette,floorSensor))return 0;
+       !progressive_creature_spells(view,indexed,palette,writers,floorSensor))return 0;
     if(floorSensor->fieldForward && (floorSensor->side || floorSensor->oituProfiles ||
        !M11_GameView_CopyDm1ModernFieldBackground(view,ornaments,SOURCE_W*SOURCE_H)))return 0;
-    unsigned pairFirst=floorSensor->oituPairFirst;
-    if(pairFirst && (!floorSensor->oituProfiles || floorSensor->forward!=3 ||
+    int oituFront=floorSensor->oituFront;
+    if(oituFront && (!floorSensor->oituProfiles || floorSensor->forward!=3 ||
                      !floorSensor->side || floorSensor->fieldForward))return 0;
-    if(pairFirst || floorSensor->vexirkLane ||
-       ((floorSensor->fieldForward || floorSensor->screamerGroup) && count==3)){
+    int pair=floorSensor->screamerGroup &&
+        things->groups[THING_GET_INDEX(floorSensor->screamerGroup)].count==1;
+    if(oituFront || floorSensor->vexirkLane || (floorSensor->fieldForward && count>1) ||
+       (floorSensor->screamerGroup && !pair) ||
+       (floorSensor->oituProfiles && floorSensor->forward==3)){
         static uint8_t order[SOURCE_W*SOURCE_H];
         if(!M11_GameView_CopyDm1ModernWallCreatureOrder(view,order,sizeof(order)))return 0;
         floorSensor->wallOrder=order;
@@ -3883,7 +3901,6 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         if(marked!=floorSensor->fieldPlate)return 0;
         if(marked)floorSensor->plateWriters=marks;
     }
-    int pair=floorSensor->screamerGroup && count==2;
     if(pair || floorSensor->mummyWall){
         /* Verify all source overlays before reusing the actor masks.
          * Only creature writers and static surfaces may be relit. */
@@ -3908,19 +3925,17 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     }
     if(trio->floorMarks)floorSensor->plateWriters=trio->floorMarks;
     int floorSide=floorSensor->side;
-    int floorEdge=floorSide>0?SOURCE_W:-1;
     if(floorSide){
+        int marked=0;
         if(!M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(
             view,floorSensor->forward,floorSide,ornaments,SOURCE_W*SOURCE_H))return 0;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(ornaments[i]){
             if(writers[i] || scene->sourceSurfaceOwner[i]!=2u ||
                ornaments[i]!=indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W])
                 return 0;
-            int x=(int)(i%SOURCE_W);
-            if((floorSide>0 && x<floorEdge) || (floorSide<0 && x>floorEdge))
-                floorEdge=x;
+            marked=1;
         }
-        if(floorEdge<0 || floorEdge>=SOURCE_W)return 0;
+        if(!marked)return 0;
     }
     if(view->world.creatureAICount<0 ||
        view->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return 0;
@@ -3931,7 +3946,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         int visible=0,forward;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
             if(writers[i]==ordinal+1u){visible=1;break;}
-        if(!visible && (floorSensor->fieldForward || floorSensor->screamerGroup))goto fail;
+        if(!visible && floorSensor->fieldForward)goto fail;
         if(!visible && !floorSensor->oituProfiles)continue;
         if(used>=sizeof(arena) ||
            !M11_GameView_CopyDm1CreatureDrawProjectedRgba(
@@ -3945,7 +3960,10 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
            draw.creatureOrdinal<0 || draw.creatureOrdinal>=4 ||
            draw.creatureType<0 || draw.creatureType>=DM1_MODERN_CREATURE_TYPES ||
            draw.destinationW!=(int)width || draw.destinationH!=(int)height ||
-           (draw.creatureType!=14 && draw.assetWidth!=(int)width) ||
+           draw.assetWidth<(int)width ||
+           /* F0104 cuts an image at the edge of the viewport only. */
+           (draw.assetWidth!=(int)width && draw.destinationX &&
+            draw.destinationX+(int)width!=SOURCE_W) ||
            draw.destinationX<0 || draw.destinationX>=SOURCE_W ||
            draw.destinationY<VIEW_Y || draw.destinationY>=VIEW_Y+SOURCE_H ||
            width==0 || height==0 ||
@@ -3954,14 +3972,12 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         if(floorSensor->fieldForward){
             DM1_FieldRenderPlanPc34 field;
             int side=floorSensor->fieldSide,intersections=0;
-            if(!dm1_v1_field_render_plan_for_relative_pc34(floorSensor->fieldForward,side,&field) ||
-               (side && draw.destinationX<field.dstX+field.dstW &&
-                draw.destinationX+(int)width>field.dstX))goto fail;
+            /* An actor beside a field may reach its columns. The samples
+             * below show whether the field covers any part of it. */
+            if(!dm1_v1_field_render_plan_for_relative_pc34(floorSensor->fieldForward,side,&field))goto fail;
             DM1_FieldRenderPlanPc34 outer={0};
             int split=floorSensor->splitField,seenSide=0,seenOuter=0;
-            if(split && (!dm1_v1_field_render_plan_for_relative_pc34(2,-2*side,&outer) ||
-               (draw.destinationX<outer.dstX+outer.dstW &&
-                draw.destinationX+(int)width>outer.dstX)))goto fail;
+            if(split && !dm1_v1_field_render_plan_for_relative_pc34(2,-2*side,&outer))goto fail;
             int inscription=floorSensor->fieldTextSide!=0;
             if(inscription && !progressive_field_inscription(
                 view,&draw,indexed,palette,masks[ordinal]))goto fail;
@@ -3982,30 +3998,31 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 }
                 unsigned covered=ornaments[i]>>6;
                 intersections+=covered!=0;
-                if(!side || split){
-                    unsigned sx=(unsigned)(x-draw.destinationX);
-                    unsigned sy=(unsigned)(y+VIEW_Y-draw.destinationY);
-                    int opaque=sx<width && sy<height && arena[used+(sy*width+sx)*4u+3u]==255;
-                    unsigned last=covered?covered:writers[i];
-                    unsigned wallAfter=wallOrder?wallOrder[i]:0;
-                    unsigned surface=ornaments[i]?(ornaments[i]>>4)&3u:scene->sourceSurfaceOwner[i];
-                    if(!progressive_creature_writer_matches(ordinal,count,opaque,last,
-                                                            wallAfter,surface))goto fail;
-                }
+                unsigned sx=(unsigned)(x-draw.destinationX);
+                unsigned sy=(unsigned)(y+VIEW_Y-draw.destinationY);
+                int opaque=sx<width && sy<height && arena[used+(sy*width+sx)*4u+3u]==255;
+                unsigned last=covered?covered:writers[i];
+                unsigned wallAfter=wallOrder?wallOrder[i]:0;
+                unsigned surface=ornaments[i]?(ornaments[i]>>4)&3u:scene->sourceSurfaceOwner[i];
+                if(!progressive_creature_writer_matches(ordinal,count,opaque,last,
+                                                        wallAfter,surface))goto fail;
             }
             if(split && (!seenSide || !seenOuter))goto fail;
-            if(side?intersections!=0:intersections==0)goto fail;
+            /* The field must cover an actor in its own lane. In the other
+             * lanes F0113 may reach the image or miss it. */
+            int lane=(draw.sourceMapX-view->world.party.mapX)*dx[(direction+1)&3]+
+                     (draw.sourceMapY-view->world.party.mapY)*dy[(direction+1)&3];
+            if(lane==side && !intersections)goto fail;
         }
-        if(floorSensor->oituProfiles && !pairFirst){
+        if(floorSensor->oituProfiles && !oituFront){
             static const int profiles[3]={654,901,900};
             unsigned depth=count-1-ordinal;
             if(depth>=3 || draw.creatureType!=21 || draw.depthIndex!=(int)depth ||
                draw.graphicsId!=profiles[depth])goto fail;
-            /* In the D3 ornament view G901 is fully covered by static
-             * geometry and G654. Keep it out of the depth and shadow
-             * passes. Require visible writers for every other profile. */
-            if(floorSensor->forward==3 && depth==1){
-                if(visible)goto fail;
+            /* In the D3 ornament view static geometry and G654 can cover
+             * G901 fully. Keep it out of the depth and shadow passes then.
+             * Require visible writers for every other profile. */
+            if(floorSensor->forward==3 && depth==1 && !visible){
                 for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++){
                     if(!arena[used+(y*width+x)*4u+3u])continue;
                     unsigned i=(draw.destinationY-VIEW_Y+y)*SOURCE_W+draw.destinationX+x;
@@ -4015,9 +4032,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             }
             if(!visible)goto fail;
         }
-        if(pairFirst){
+        if(oituFront){
             /* The side face can reach the same columns as F0108. Check
-             * the actual opaque samples, including the hidden D3L2 Oitu. */
+             * the actual opaque samples, including a hidden Oitu. */
             for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++){
                 if(!arena[used+(y*width+x)*4u+3u])continue;
                 unsigned i=(draw.destinationY-VIEW_Y+y)*SOURCE_W+draw.destinationX+x;
@@ -4025,17 +4042,13 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                     ordinal,count,1,writers[i],wallOrder[i],scene->sourceSurfaceOwner[i]))
                     goto fail;
             }
-        }else if(floorSensor->forward==3){
-            /* G654's transparent margins can extend into the F0108
-             * strip. Verify the actual projected silhouette. */
-            for(unsigned x=0;x<width;x++){
-                int column=draw.destinationX+(int)x;
-                if(floorSide>0 ? column<floorEdge : column>floorEdge)continue;
-                for(unsigned y=0;y<height;y++)
-                    if(arena[used+(y*width+x)*4u+3u])goto fail;
-            }
-        }else if((floorSide>0 && draw.destinationX+(int)width>floorEdge) ||
-                 (floorSide<0 && draw.destinationX<=floorEdge))goto fail;
+        }else if(floorSide){
+            /* F0108 draws before F0115, so a creature can stand in front
+             * of the ornament. Keep each ornament sample that survives. */
+            for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++)
+                if(arena[used+(y*width+x)*4u+3u] && ornaments[
+                       (draw.destinationY-VIEW_Y+y)*SOURCE_W+draw.destinationX+x])goto fail;
+        }
         if(floorSensor->isolatedLane){
             /* G605/G606 and G894/G896 must be unobstructed. Every other pixel
              * belongs to a static surface, with no later overlay. */
@@ -4047,10 +4060,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         }
         if(floorSensor->trolinLane || floorSensor->dragonLane){
             /* G331 or G297 on the left wall remains indexed. At D3
-             * F0115 also draws two floor items after the Dragon.
+             * F0115 also draws three floor items after the Dragon.
              * Check their final writers before reusing the masks. */
             int dragon=floorSensor->dragonLane;
-            unsigned items=dragon==3?2u:0u;
+            unsigned items=dragon==3?3u:0u;
+            static const int besideDragon[3]={503,552,560};
             if(items && !M11_GameView_CopyDm1ModernProgressiveItemOwners(
                    view,masks[1],SOURCE_W*SOURCE_H))goto fail;
             for(unsigned n=0;n<items;n++){
@@ -4059,7 +4073,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba((M11_GameViewState *)view,
                        n,&r,masks[2],sizeof(masks[2]),&w,&h) || !r.valid || !r.floorItemLane ||
                    r.drawSequence!=2+n || r.sourceMapIndex!=13 || r.sourceMapX!=22 ||
-                   r.sourceMapY!=(n?10:8) || r.graphicsId!=(n?560:503) ||
+                   r.sourceMapY!=(n==2?10:8) || r.graphicsId!=besideDragon[n] ||
                    w>SOURCE_W || h>SOURCE_H)goto fail;
                 for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(masks[1][i]==n+1){
                     unsigned x=i%SOURCE_W,y=i/SOURCE_W+VIEW_Y;
@@ -4068,7 +4082,10 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                        memcmp(masks[2]+4u*(v*w+u),palette[indexed[y*320+x]],3))goto fail;
                     visible++;
                 }
-                if(!visible)goto fail;
+                /* A later item may lie on top of the whole image. */
+                if(!visible)for(unsigned v=0;v<h;v++)for(unsigned u=0;u<w;u++)
+                    if(masks[2][4u*(v*w+u)+3] && masks[1][(r.destinationY-VIEW_Y+(int)v)*SOURCE_W+
+                                                          r.destinationX+(int)u]<=n+1)goto fail;
             }
             unsigned pixels=0;
             M11_Dm1WallOrnamentHostPresentationReceipt wall={0};
@@ -4130,6 +4147,15 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         forward=(draw.sourceMapX-view->world.party.mapX)*dx[direction]+
                 (draw.sourceMapY-view->world.party.mapY)*dy[direction];
         if(!found || forward<1 || forward>5) goto fail;
+        /* A shut door is a solid square in the scene, so a body and the
+         * rebuilt floor behind it would turn black. Keep the sprite, which
+         * already shows between the bars of a grate. */
+        for(int f=1;f<forward;f++){
+            unsigned square=tiles->squareData[(view->world.party.mapX+f*dx[direction])*map->height+
+                                              view->world.party.mapY+f*dy[direction]];
+            if((square&DUNGEON_SQUARE_MASK_TYPE)>>5==DUNGEON_ELEMENT_DOOR &&
+               (square&7u) && (square&7u)<5u)goto fail;
+        }
         int centerPose=m11_dm1_pc34_center_pose(view,draw.creatureType,
             draw.sourceMapX,draw.sourceMapY,draw.depthIndex);
         const struct CreatureAIState_Compat *single=(draw.creatureType==21 || draw.creatureType==14 ||
@@ -4158,42 +4184,34 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                        !progressive_creature_writer_matches(ordinal,count,opaque,writers[i],
                                                              wallOrder[i],surface))goto fail;
                 }
-            }else if(!m11_dm1_pc34_vexirk_visible(&draw,arena+used,writers,ordinal,count))goto fail;
+            }else if(!m11_dm1_pc34_vexirk_visible(view,&draw,arena+used,writers,ordinal,count))goto fail;
             vexirkMembers++;
         }
         if(single && singleFacing<0)goto fail;
         if(!single && centerPose && m11_dm1_pc34_front_only(draw.creatureType) &&
            draw.sourceMapIndex==view->world.partyMapIndex)goto fail;
-        if(pairFirst){
+        if(oituFront){
             /* G0219:1648 supplies set 1. F0115:5616-5627 uses its C3200
-             * centre slot for each single Oitu. D1L/R precedes D1C. */
-            int hidden=ordinal+1<pairFirst;
-            int lane=hidden?-2:ordinal+1==pairFirst?-floorSide:0;
-            /* G2033 maps D3L2 to row 3 and D1C/L/R to 8/9/10. */
-            int row=dm1_v1_f0115_creature_row_pc34(forward,lane);
-            if(!single)goto fail;
+             * centre slot for each single Oitu, and F0128 draws the far
+             * squares first. Only the last one stands straight ahead. */
+            int lane=(draw.sourceMapX-view->world.party.mapX)*dx[(direction+1)&3]+
+                     (draw.sourceMapY-view->world.party.mapY)*dy[(direction+1)&3];
             int x,y;
-            if(draw.creatureType!=21 || draw.creatureOrdinal || things->groups[index].count ||
-               draw.assetWidth!=(int)width || draw.assetHeight!=(int)height ||
-               forward!=(hidden?3:1) || draw.depthIndex!=forward-1 ||
-               draw.sourceMapX!=view->world.party.mapX+forward*dx[direction]+lane*dx[(direction+1)&3] ||
-               draw.sourceMapY!=view->world.party.mapY+forward*dy[direction]+lane*dy[(direction+1)&3] ||
-               !dm1_v1_f0115_creature_zone_pc34(1,row,4,&x,&y) ||
-               draw.destinationX+((int)width+1)/2!=x || draw.destinationY+(int)height!=y+VIEW_Y+1)
-                goto fail;
-            if(hidden){
-                /* The third Oitu turns from rear G902 to profile G900
-                 * without ever owning a pixel in the west approach. */
-                if(visible || width!=49 ||
-                   !((draw.graphicsId==902 && height==34) ||
-                     (draw.graphicsId==900 && height==35)))goto fail;
-                continue;
-            }
-            /* On the west approach the D1L Oitu turns in place. */
-            if(!visible || width!=112 ||
-               !(((draw.graphicsId==653 || (!lane && draw.graphicsId==656)) &&
-                  height==77 && singleFacing==((direction+2)&3)) ||
-                 (lane==-1 && draw.graphicsId==654 && height==81)))goto fail;
+            if(!single || draw.creatureType!=21 || draw.creatureOrdinal ||
+               things->groups[index].count || forward>3 || draw.depthIndex!=forward-1 ||
+               (ordinal+1==count)!=(forward==1 && !lane) ||
+               !dm1_v1_f0115_creature_zone_pc34(1,dm1_v1_f0115_creature_row_pc34(forward,lane),
+                                                4,&x,&y))goto fail;
+            /* F0115 moves each of them a little by its own aspect. */
+            x+=dm1_viewport_3d_object_source_shift_value(forward-1,
+                dm1_creature_aspect_horizontal_offset(single->aspect[0]));
+            y+=dm1_viewport_3d_object_source_shift_value(forward-1,
+                dm1_creature_aspect_vertical_offset(single->aspect[0]));
+            if((draw.destinationX?draw.destinationX:(int)width-draw.assetWidth)+
+                   (draw.assetWidth+1)/2!=x ||
+               draw.destinationY+(int)height!=y+VIEW_Y+1)goto fail;
+            /* F0104 or a nearer Oitu may cover it. */
+            if(!visible)continue;
         }
         if(floorSensor->fieldForward && count>1){
             int side=(draw.sourceMapX-view->world.party.mapX)*dx[(direction+1)&3]+
@@ -4210,7 +4228,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         /* F0128 draws the lateral square before the centre. Project
          * its original rectangle at the diagonal square's distance so
          * its legs stay behind the centre face in both views. */
-        if(pairFirst && ordinal+1==pairFirst)depth=sqrtf(2.0f);
+        if(oituFront && forward==1 && ordinal+1<count)depth=sqrtf(2.0f);
         if(floorSensor->screamerGroup){
             static const int graphics[3]={603,799,798};
             unsigned cells=0;
@@ -4220,13 +4238,15 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             if(draw.groupThing!=floorSensor->screamerGroup || draw.creatureType!=6 ||
                things->groups[index].count!=(pair?1:3) ||
                forward>3 || draw.depthIndex!=forward-1 || draw.graphicsId!=graphics[forward-1] ||
-               abs(lane)!=(count==3) ||
+               abs(lane)>(pair?0:1) ||
                !dm1_v1_dungeon_get_group_cells_f0145_pc34(things,view->world.creatureAI,
                      view->world.creatureAICount,view->world.partyMapIndex,
                      view->world.party.mapIndex,(int)index,&cells) ||
                !progressive_member_zone(0,forward,lane,cells,draw.creatureOrdinal,direction,
                                         &x,&y,&screamerCells) ||
-               draw.destinationX+((int)width+1)/2!=x || draw.destinationY+(int)height!=y+VIEW_Y+1)goto fail;
+               (draw.destinationX?draw.destinationX:(int)width-draw.assetWidth)+
+                   (draw.assetWidth+1)/2!=x ||
+               draw.destinationY+(int)height!=y+VIEW_Y+1)goto fail;
             /* Each opaque sample must survive or yield to a later
              * member or a recorded foreground wall in a side view. */
             for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
@@ -4247,7 +4267,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;
-        if(vexirkPair)m11_dm1_pc34_vexirk_unclip(&primitive,&draw,direction);
+        m11_dm1_pc34_vexirk_unclip(&primitive,&draw,direction);
         if((single || vexirkPair) && (draw.creatureType==21 || m11_dm1_pc34_vexirk_cast(draw.graphicsId)))
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
         int meshFacing=vexirkPair?member.facing:single?singleFacing:dm1_modern_creature_draw_facing(draw.creatureType,
@@ -4288,7 +4308,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
            ((tiles->squareData[6*map->height+3]&DUNGEON_SQUARE_MASK_TYPE)>>5)==DUNGEON_ELEMENT_CORRIDOR)
             scene->sourceMummyFloor=DM1_MUMMY_BEYOND_THRESHOLD;
         progressive_creature_pose(view,direction,&primitive,&draw,(int)width,(int)height,
-            forward,depth,single!=NULL,vexirkPair,pairFirst!=0,meshFacing);
+            forward,depth,single!=NULL,vexirkPair,oituFront,meshFacing);
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             masks[ordinal][i*4u+0u]=255u;masks[ordinal][i*4u+1u]=255u;
             masks[ordinal][i*4u+2u]=255u;
@@ -4772,9 +4792,16 @@ static int progressive_bind_items(const M11_GameViewState *view,
         /* Project D0C at the front edge of the party square. Its centre
          * coincides with the camera. This keeps the native rectangle in
          * front of D1. C2548 puts the alcove chest on the near wall face.
-         * A carved wall ahead stands at 0.5 and would cut a mesh there, so
-         * those views use the middle of the two front cells. */
-        float depth=d0?(any?0.3f:0.5f):(float)forward-(item.floorItemLane?0.0f:0.55f);
+         * A wall ahead stands at 0.5 and would cut a mesh there, so those
+         * views use the middle of the two front cells. */
+        int wallAhead=any;
+        if(d0 && !any){
+            int x=view->world.party.mapX+dx[direction],y=view->world.party.mapY+dy[direction];
+            wallAhead=x>=0 && y>=0 && x<map->width && y<map->height &&
+                (dungeon->tiles[view->world.party.mapIndex].squareData[x*map->height+y]&
+                 DUNGEON_SQUARE_MASK_TYPE)>>5==DUNGEON_ELEMENT_WALL;
+        }
+        float depth=d0?(wallAhead?0.3f:0.5f):(float)forward-(item.floorItemLane?0.0f:0.55f);
         /* F0115 draws the things of a square over each other. A model has a
          * body, so it must stand in front of those it covers. The rectangle
          * keeps its place and size on the screen at every depth. */
@@ -5915,7 +5942,8 @@ static int puddle_distant_item(const M11_GameViewState *view,const Dm1ModernScen
         return puddle_hidden_cheese(view,scene,&r,pixels,w,h,transparent,writers);
     if(side || w>SOURCE_W || h>98 || r.destinationX>SOURCE_W-(int)w ||
        r.destinationY>VIEW_Y+98-(int)h)return 0;
-    /* D3C G498 behind a D2C teleporter. Its F0113 phase can change
+    /* D3C G498 behind a D2C teleporter. It lies in the left front cell,
+     * where F0115:4995 does not flip it. Its F0113 phase can change
      * each draw. Neither the field nor the chest enters the mirror. */
     if(forward==3){
         const struct DungeonDatState_Compat *d=view->world.dungeon;
@@ -5926,7 +5954,7 @@ static int puddle_distant_item(const M11_GameViewState *view,const Dm1ModernScen
            !progressive_visible_field(&d->maps[map],&d->tiles[map],x-fx,z-fz) ||
            r.graphicsId!=498 || r.assetWidth!=47 || r.assetHeight!=27 ||
            r.destinationX!=90 || r.destinationY!=93 || w!=17 || h!=10 ||
-           r.sourceScaleIndex!=4 || r.sourceScaleUnits!=12 || !r.sourceMirrored ||
+           r.sourceScaleIndex!=4 || r.sourceScaleUnits!=12 || r.sourceMirrored ||
            !dm1_modern_item_identity(view->world.things,r.sourceThing,498,&type,&subtype) ||
            type!=THING_TYPE_CONTAINER || subtype!=0)return 0;
     }else if(forward!=2)return 0;
@@ -6773,7 +6801,7 @@ static int progressive_compose(const M11_GameViewState *view,
     int stripSide=!normalItems && floorSensor.oituProfiles && floorSensor.forward==3 &&
         ((creatures==1 && M11_GameView_GetDm1CreatureDrawCount()==2 &&
           !creatureBound[0] && creatureBound[1]) ||
-         (creatures==2 && floorSensor.oituPairFirst))?floorSensor.side:0;
+         (creatures && (unsigned)creatures==M11_GameView_GetDm1CreatureDrawCount()) || (creatures && floorSensor.oituFront))?floorSensor.side:0;
     if(normalItems || stripSide ||
        (creatures>=2 && (unsigned)creatures==M11_GameView_GetDm1CreatureDrawCount() &&
         floorSensor.oituProfiles && !floorSensor.side))
@@ -6903,7 +6931,8 @@ static int progressive_compose(const M11_GameViewState *view,
             (primitive->sourceItemSubtype==56 || stripSide);
         /* A hidden Oitu counts in F0104 order but has no primitive. */
         unsigned ordinal=general?floorSensor.drawOf[p]:
-            p+(floorSensor.oituPairFirst?floorSensor.oituPairFirst-1:0);
+            p+(floorSensor.oituProfiles && floorSensor.wallOrder?
+               M11_GameView_GetDm1CreatureDrawCount()-(unsigned)creatures:0u);
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             int admitted=owner[i]!=0u ||
                 (creatureWriters[i] && creatureBound[creatureWriters[i]-1u]) ||

@@ -4374,7 +4374,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             static uint8_t writers[224 * 136];
                             if (!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
                                     view, writers, sizeof(writers)) ||
-                                !m11_dm1_pc34_vexirk_visible(draw, sourceCreatureArena +
+                                !m11_dm1_pc34_vexirk_visible(view, draw, sourceCreatureArena +
                                     sourceCreatureOffsets[match], writers, match, sourceCreatureCount)) return 0;
                         }
                         sourceDepth += member.cell < 2 ? 0.25f : -0.25f;
@@ -5018,12 +5018,15 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             uint8_t pigment[256][3],palette[256][3];
             /* Fill the old cutouts with the captured room before lighting.
              * F0115:5627 leaves isolated G630 sparks well beyond the
-             * robe. Restore the verified actor's original surface, as
-             * for the authenticated trio, before filtering wall light. */
+             * robe. Restore the original surface under every bound actor
+             * before filtering wall light. Its old outline would show as a
+             * dark shape around the narrower body otherwise. */
             if (M11_GameView_CopyDm1ModernPlanes(view,indices,marks,sizeof(indices)) &&
-                (!(trio.floorMarks || verifiedVexirks) ||
+                (!sourceCreatureBound ||
                  M11_GameView_RestoreDm1ModernCreatureBackground(
-                    view,sourceCreatureBound,0,sourceStaticOwnership,indices,sizeof(indices))) &&
+                    view,sourceCreatureBound,sourceItemMeshBound,sourceStaticOwnership,
+                    indices,sizeof(indices)) ||
+                 !(trio.floorMarks || verifiedVexirks)) &&
                 dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,map,pigment) &&
                 M11_Render_CopyIndexedPaletteRgb8(palette) &&
                 dm1_modern_source_luminance_build(sourceStaticLuminance,224u,

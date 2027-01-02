@@ -34,17 +34,12 @@ of the Ruster, distant Gigglers) show only without OpenGL.
 
 ## Progressive presenter test on original media
 
-`test_m11_dm1_modern_progressive_real` stops at the recorded creature walks
-beside the view (`lateral_creature_check`). They expect creatures on given
-squares at given ticks, recorded before creatures followed the party's scent,
-and need a new recording. The checks after them do not run. These still
-expect creatures in the old places, one member per slot in stored order, or
-models in views that now keep the original sprites:
+The CPU run passes. Creature walks there now start from a fixed seed
+(`masterRng.seed`) that leads to the wanted places, so a change in the order of
+random draws means looking for new seeds. Left in the fallback without OpenGL:
 
-- the Oitu pairs and trios on map 11, and the floor ornament poses,
-- `mixed_field_check`, `lateral_field_check` and `split_field_check`,
-- `mummy_trio_check`, `screamer_pair_check` and `screamer_group_check`,
-- `wizard_eye_check` and `vexirk_lateral_check`.
+- an Oitu two or three squares ahead in the side lane loses a strip of eight
+  pixels at the edge (columns 51 to 59 and the mirrored ones).
 
 Its GPU run (`m11_dm1_modern_progressive_gpu_real`) stops earlier in software
 OpenGL: the G561 key differs from the CPU picture by 1.05 of 255 (limit 1),

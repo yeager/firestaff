@@ -1,3 +1,26 @@
+## The Modern picture test without OpenGL runs to its end
+
+`m11_dm1_modern_progressive_real` stopped at walks recorded before creatures
+followed the party's scent. Each walk now starts from a fixed seed that leads to
+the wanted places, and all later checks run again. They found these faults:
+
+- A wand lying alone one or two squares ahead was missing in Modern. The
+  original's scaling drops its only row of pixels, and the clearing of hidden
+  things took it for a thing behind a wall (all renderers).
+- Without OpenGL: the middle of the view turned black with a Mummy behind a shut
+  grate, a dark outline stood round a creature among things on the floor, and
+  Vexirks went back to the original's flat picture when one of their own shots
+  passed in front of them.
+- Without OpenGL: a club beside a Mummy, necklaces at the foot of a wall, an
+  Oitu in front of three others, groups of Screamers in the side lanes and the
+  Red Dragon behind its own shot had no models.
+- On the older event list Lord Chaos did not turn to the party before he spoke
+  (TIMELINE.C F0446).
+
+The run takes three to thirteen minutes, so its time limit went from 2 to 30
+minutes. The entry `m11_dm1_modern_display_scales` started the same program
+with an argument it never read, so it ran the same test twice and is gone.
+
 ## The endings in DM1 Modern
 
 After the last champion died, the stone of the dungeon was drawn over THE END
