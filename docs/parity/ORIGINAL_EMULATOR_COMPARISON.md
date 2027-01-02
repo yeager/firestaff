@@ -89,6 +89,10 @@ entrance with that floppy in the drive, then put the game disk back.
 - DM2: leave the original four ticks between two actions. With two, its own
   real-time pauses for clicks change the result.
 - DM2: things poked into a hand leave the load and the light as they were.
+- DM2: the light is compared as it is when the view is drawn. It stays as it
+  was while a champion's sheet is open.
+- DM2: a party made smaller for a recording needs empty champion records and a
+  leader who exists, or ghosts are drawn.
 - Above the creature count, the original leaves old bits in the group's cells.
 
 - The picture of a teleporter field takes two random numbers, every time it is
@@ -115,20 +119,21 @@ entrance with that floppy in the drive, then put the game disk back.
   remaining known differences are listed in `TODO-csb.md`.
 - CSB, 2026-12-31: rest, all weapons, spells, food, clothes and throwing, each
   as its own run on map 7. Results in `DONE-csb.md`.
-- DM2 (DOS English): pictures, light and rules. About 600 recordings from all
+- DM2 (DOS English): pictures, light and rules. About 900 recordings from all
   levels and three saved games, with walking, clicks, fights, creatures
   against creatures, spells, potions, food, torches, chests, traps, launchers,
-  every kind of weapon, champions taken out of their cells, magic maps,
-  creatures that arrive where there is no room, and the final fight
-  with Dragoth's death. Some 380 of them are random play of 260 ticks or more.
-  With diagnostic patches for the faults found, 578 of the latest 597 are
-  identical in every tick. The other 19 come from the recordings themselves or
-  from values the original reads from unset or evicted memory. Main at
-  f6740183 holds items 1 to 201 of the findings; items 202 to 214 are listed
-  in the findings but not corrected there. The route from New Game to the
-  ending was not recorded.
-- DM2, whole screens: a picture at every fourth step of the random play, 3,713
-  in the last round. With the same patches the view is identical in 2,797. The
-  rest is mostly random grain, mirrored pictures chosen by chance, the mouse
-  pointer and single pixels of color. The Original view only, DOS English only.
+  every kind of weapon, magic maps, creatures that arrive where there is no
+  room, and the final fight with Dragoth's death. 80 more are random clicks on
+  the whole screen, 40 random play with an open sheet and things in the hands,
+  15 the choice of champions in the Hall. With diagnostic patches for the
+  faults found, all are identical in every tick except some 30 whose fault lies
+  in the recording or in values the original reads from unset or evicted
+  memory. Main holds items 1 to 249 of the findings, without 248; items 250 to
+  276 were handed over on 2027-01-02. The route from New Game to the ending was
+  not recorded.
+- DM2, whole screens: a picture at every fourth step of random play, some
+  8,500 in 28 rounds and more in 504 recordings. What differs with the same
+  patches is mostly random grain, mirrored pictures chosen by chance, the
+  mouse pointer and single pixels of color. The Original view only, DOS
+  English only.
 - One run per position is a sample. It does not prove a whole map.
