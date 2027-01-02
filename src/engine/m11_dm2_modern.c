@@ -1311,8 +1311,8 @@ static const ItemTwin s_items[] = {
     { 19, 9, 9, 8, 20, 1, 579, PLAIN, 11 },
     { 19, 10, 10, 8, 6, 1, 501, {0.02f, 0.26f, 0.11f}, 11 },
     { 19, 11, 11, 8, 6, 1, 501, {0.24f, 0.10f, 0.03f}, 11 },
-    { 19, 12, 12, 8, 6, 1, 501, {0.60f, 0.20f, 0.02f}, 11 },
-    { 19, 13, 13, 8, 6, 1, 501, {0.55f, 0.45f, 0.03f}, 11 },
+    { 19, 12, 12, 8, 6, 1, 501, {0.75f, 0.42f, 0.02f}, 11 },
+    { 19, 13, 13, 8, 6, 1, 501, {0.38f, 0.42f, 0.03f}, 11 },
     { 19, 14, 14, 8, 6, 1, 501, {0.02f, 0.05f, 0.60f}, 11 },
     { 19, 15, 15, 8, 6, 1, 501, {0.03f, 0.45f, 0.50f}, 11 },
     { 19, 19, 19, 8, 16, 1, 567, {0.55f, 0.02f, 0.02f}, 11 },
@@ -1323,8 +1323,8 @@ static const ItemTwin s_items[] = {
     { 21, 1, 1, 10, 1, 1, 505, PLAIN, 0 },    /* waterskin */
     { 21, 5, 5, 10, 0, 1, 533, PLAIN, 0 },    /* compass */
     { 21, 9, 16, 10, 9, 1, 517, PLAIN, 0 },   /* keys */
-    { 21, 17, 24, 10, 17, 1, 561, PLAIN, 0 },
-    { 21, 25, 25, 10, 25, 1, 575, PLAIN, 0 }, /* boulder */
+    { 21, 17, 24, 10, 17, 1, 561, {1.5f, 1.15f, 0.40f}, 0 },
+    { 21, 25, 25, 10, 25, 1, 575, {1.15f, 1.3f, 1.55f}, 0 }, /* boulder */
     { 21, 29, 29, 10, 29, 1, 526, PLAIN, 17 }, /* food */
     { 21, 31, 31, 10, 31, 1, 524, PLAIN, 0 },
     { 21, 32, 32, 10, 32, 1, 525, PLAIN, 25 },
@@ -1426,7 +1426,8 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
             body.z = (float)p->forward - (body.kind == 2 ? 0.47f : 0.40f);
             body.y = n->low;
             /* Flat things lean on the back, as in their picture. */
-            if (body.kind == 1 && p->category != 19) body.lean = 0.45f;
+            if (body.kind == 1 && p->category != 19)
+                body.lean = p->category == 17 && p->source_w > 50 ? 0.15f : 0.45f;
             if (scene->style) {
                 /* On the rough lip of the hole, where it can be seen. */
                 body.z -= 0.10f;
