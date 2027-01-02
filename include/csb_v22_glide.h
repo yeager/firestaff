@@ -21,6 +21,7 @@ typedef struct CSB_V22_Glide {
     int side, ahead, turn; /* Squares to the right and ahead, turns to the right. */
     uint64_t start, drawn; /* A start of 0 is no glide. */
     int frames, pause;
+    int late, slow; /* This glide has had a late frame; such glides in a row. */
 } CSB_V22_Glide;
 
 /* Where the camera is: seen from `pose`, squares to the right and ahead, and
@@ -39,8 +40,9 @@ static inline int csb_v22_glide_same_pose(const CSB_V22_GlidePose *a, const CSB_
 
 /* Call once for each frame with the pose of the party and the host time. Time
  * 0 or `enabled` 0 gives still views. Only a step to the next square and a
- * quarter turn glide. A computer that cannot keep up gets still views for a
- * while. */
+ * quarter turn glide. One late frame may come from another program and only
+ * makes that glide uneven. A computer that is late in two glides in a row
+ * cannot keep up and gets still views for a while. */
 static inline CSB_V22_GlideView csb_v22_glide_frame(CSB_V22_Glide *glide,
     const CSB_V22_GlidePose *now, uint64_t ms, int enabled)
 {
@@ -64,14 +66,21 @@ static inline CSB_V22_GlideView csb_v22_glide_frame(CSB_V22_Glide *glide,
                 glide->start = ms > 16 ? ms - 16 : 1;
                 glide->drawn = ms;
                 glide->frames = 0;
+                if (!glide->late) glide->slow = 0;
+                glide->late = 0;
             }
         }
         glide->last = *now;
         glide->known = 1;
     }
     if (!glide->start) return view;
-    if (glide->frames > 1 && ms > glide->drawn + CSB_V22_GLIDE_SLOW_MS)
-        glide->pause = CSB_V22_GLIDE_PAUSE;
+    if (!glide->late && glide->frames > 1 && ms > glide->drawn + CSB_V22_GLIDE_SLOW_MS) {
+        glide->late = 1;
+        if (++glide->slow > 1) {
+            glide->pause = CSB_V22_GLIDE_PAUSE;
+            glide->slow = 0;
+        }
+    }
     if (!ms || !enabled || ms < glide->start || glide->pause ||
         ms - glide->start >= CSB_V22_GLIDE_MS) {
         glide->start = 0;

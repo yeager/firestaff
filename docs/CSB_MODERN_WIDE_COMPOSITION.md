@@ -63,6 +63,7 @@ that the party left.
 
 Stairs, pits, teleporters farther than one square, half turns and steps through a
 false wall do not glide.
-When a frame takes more than 70 ms, the next 20 steps show still views. Scripted
+When two glides in a row have a frame of more than 70 ms, the next 20 steps
+show still views. One late frame may come from another program. Scripted
 runs have no clock and never glide. `FIRESTAFF_CSB_MODERN_GLIDE=0` turns it off.
 Original has no such movement, and neither has the narrow 4:3 window.

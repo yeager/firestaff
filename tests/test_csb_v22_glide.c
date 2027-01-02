@@ -98,10 +98,22 @@ int main(void)
         /* A slow computer gets still views for the next twenty steps. */
         CHECK(csb_v22_glide_frame(&glide, &ends[2], 4000, 1).gliding);
         CHECK(csb_v22_glide_frame(&glide, &ends[2], 4010, 1).gliding);
-        CHECK(!csb_v22_glide_frame(&glide, &ends[2], 4100, 1).gliding);
+        /* One late frame is forgiven, also when a smooth glide follows. */
+        CHECK(csb_v22_glide_frame(&glide, &ends[2], 4100, 1).gliding);
+        CHECK(!csb_v22_glide_frame(&glide, &ends[2], 4200, 1).gliding);
+        for (uint64_t ms = 4300; ms < 4460; ms += 20)
+            CHECK(csb_v22_glide_frame(&glide, &start, ms, 1).gliding);
+        CHECK(!csb_v22_glide_frame(&glide, &start, 4480, 1).gliding);
+        /* Two late glides in a row are not. */
+        CHECK(csb_v22_glide_frame(&glide, &ends[2], 4500, 1).gliding);
+        CHECK(csb_v22_glide_frame(&glide, &ends[2], 4510, 1).gliding);
+        CHECK(csb_v22_glide_frame(&glide, &ends[2], 4600, 1).gliding);
+        CHECK(csb_v22_glide_frame(&glide, &start, 4700, 1).gliding);
+        CHECK(csb_v22_glide_frame(&glide, &start, 4710, 1).gliding);
+        CHECK(!csb_v22_glide_frame(&glide, &start, 4800, 1).gliding);
         for (int i = 0; i < CSB_V22_GLIDE_PAUSE; ++i)
-            CHECK(!csb_v22_glide_frame(&glide, i & 1 ? &ends[2] : &start, 5000 + 300 * i, 1).gliding);
-        CHECK(csb_v22_glide_frame(&glide, &start, 20000, 1).gliding);
+            CHECK(!csb_v22_glide_frame(&glide, i & 1 ? &start : &ends[2], 5000 + 300 * i, 1).gliding);
+        CHECK(csb_v22_glide_frame(&glide, &ends[2], 20000, 1).gliding);
     }
     puts("CSB Modern steps and turns glide without a jump");
     return 0;

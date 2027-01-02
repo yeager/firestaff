@@ -29,7 +29,11 @@ DM1 Modern. See "Hidden switches in DM1 and CSB Modern" in DONE-dm1.md.
   100 places in FM Towns, Atari ST 2.1 and Amiga 3.1, and FM Towns also at 32:9,
   with software OpenGL. Also played in a real window with real keys, with the
   clock slowed down 12 times because software drawing is too slow for the glide.
-  Not seen on a real graphics card.
+  Timed without a window on the Radeon inside a Ryzen 9 9950X3D: in full at
+  1920 x 1080, while 4K is too slow there and shows still views. Nobody has
+  watched it on a screen with a graphics card.
+- One late picture, for example because of another program, no longer turns the
+  glide off for the next 20 steps. Two late steps in a row do.
   Tests: `csb_v22_glide`, `csb_v22_wide_scene_original_*`,
   `m11_csb_v22_wide_original_*`.
 - Views in which something moves lost the carved detail of stone and
