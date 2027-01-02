@@ -82,7 +82,9 @@ static void gate_cave(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     /* In a cave it is the rock of the walls. */
     static const Dm2Paint orange = { {1.42f, 0.70f, 0.13f}, 0 };
-    const Dm2Paint *paint = f->type == 2 ? NULL : &orange;
+    static const Dm2Paint brown = { {1.15f, 0.48f, 0.15f}, 0 }, black = { {0.20f, 0.20f, 0.21f}, 0 };
+    const int old = s_dm2gl.sixteen && f->type != 2;
+    const Dm2Paint *paint = f->type == 2 ? NULL : old ? &brown : &orange;
     const Dm2Mouth mouth = { f, frame };
     float middle[3];
     const int first = s_dm2gl.count;
@@ -106,7 +108,7 @@ static void gate_cave(const Dm2Frame *frame, const DM2_ModernFixture *f)
     {
         /* A slab leans out over it. */
         const Dm2Block slab = { f, frame, 114, 0, 10, 92, 15, 29, 0.05f, 0.45f, 3.0f, 9 };
-        stand_stone(f, &slab, paint);
+        stand_stone(f, &slab, old ? &black : paint);
     }
     /* No sky shows between the rim and the dark of the cave. */
     if (f->type == 6) stand_block(frame, f, 112, 14, -12, 66, 15, 12, 0, 0.25f, paint);
@@ -165,12 +167,15 @@ static void gate_boulders(const Dm2Frame *frame, const DM2_ModernFixture *f)
             y -= tall;
         }
     }
-    if (wood) stand_box(f, 43, 13, -15, 181, 24, 15, 4, &s_paintOak);
+    /* Red beams in the editions with sixteen colors. */
+    static const Dm2Paint red = { {0.62f, 0.125f, 0.03f}, 0 };
+    const Dm2Paint *beam = s_dm2gl.sixteen ? &red : &s_paintOak;
+    if (wood) stand_box(f, 43, 13, -15, 181, 24, 15, 4, beam);
     for (int i = 0; i < 2; ++i) {
         const float s = i ? 1.0f : -1.0f;
         for (int k = -1; k < 2; k += 2)
             wall_bar(f, 112 + 50 * s, wood ? 40 : 36, 8.0f * (float)k, 112 + 34 * s, wood ? 23 : 15, 8.0f * (float)k,
-                     3.4f, 3.4f, 4, &s_paintOak);
+                     3.4f, 3.4f, 4, beam);
     }
     if (!wood) {
         gate_cobble(frame, f, 52, 1, 2, 32, 15, 24, &tones[0]);
@@ -218,6 +223,7 @@ static void gate_arch(const DM2_ModernFixture *f)
 static void gate_curls(const DM2_ModernFixture *f, float x0, float y0, float x1, float y1, int turns)
 {
     static const Dm2Paint gold = { {1.99f, 1.90f, 1.10f}, 3 }, gray = { {1.25f, 1.24f, 1.16f}, 3 };
+    static const Dm2Paint white = { {1.7f, 1.7f, 1.65f}, 3 };
     const float dx = x1 - x0, dy = y1 - y0, size = hypotf(dx, dy);
     enum { STEPS = 12 };
     for (int side = 0; side < 2; ++side) {
@@ -227,7 +233,7 @@ static void gate_curls(const DM2_ModernFixture *f, float x0, float y0, float x1,
             const float turn = 6.2831853f * (float)i / STEPS, t = (float)i / (float)(STEPS * turns) + 0.55f / (float)turns * sinf(turn);
             const float wave = 2.9f * cosf(turn);
             const float x = x0 + dx * t - dy / size * wave, y = y0 + dy * t + dx / size * wave;
-            if (i) wall_bar(f, side ? 224 - px : px, py, 13.4f, side ? 224 - x : x, y, 13.4f, 0.75f, 0.75f, 3, f->type == 54 ? &gold : &gray);
+            if (i) wall_bar(f, side ? 224 - px : px, py, 13.4f, side ? 224 - x : x, y, 13.4f, 0.75f, 0.75f, 3, s_dm2gl.sixteen ? &white : f->type == 54 ? &gold : &gray);
             px = x;
             py = y;
         }
@@ -237,14 +243,14 @@ static void gate_curls(const DM2_ModernFixture *f, float x0, float y0, float x1,
 /* 54 and 55: the carved frame of a stronghold. */
 static void gate_carved(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint light = { {1.20f, 1.21f, 1.15f}, 3 }, dull = { {0.34f, 0.34f, 0.33f}, 3 }, edge = { {0.16f, 0.16f, 0.17f}, 3 };
+    static const Dm2Paint light = { {1.20f, 1.21f, 1.15f}, 3 }, dull = { {0.34f, 0.34f, 0.33f}, 3 }, dark = { {0.13f, 0.13f, 0.14f}, 3 }, edge = { {0.16f, 0.16f, 0.17f}, 3 };
     static const Dm2Paint panel = { {1.30f, 1.32f, 1.36f}, 3 }, sunk = { {0.42f, 0.43f, 0.46f}, 3 };
     static const float leg[4][2] = { {40, 26}, {49, 30}, {49, 111}, {40, 111} };
     static const float slope[4][2] = { {40, 26}, {60, 2}, {69, 11}, {49, 31} };
     static const float reveal[4][2] = { {49, 30}, {54, 33}, {54, 111}, {49, 111} };
     static const float bevel[4][2] = { {49, 30}, {68, 11}, {73, 15}, {54, 33} };
     const int outside = f->type == 54;
-    const Dm2Paint *stone = outside ? &light : &dull;
+    const Dm2Paint *stone = s_dm2gl.sixteen ? &dark : outside ? &light : &dull;
     gate_pair(f, leg, 4, -13, 13, stone);
     gate_pair(f, slope, 4, -13, 13, stone);
     gate_pair(f, reveal, 4, -13, 9, &edge);
@@ -395,8 +401,8 @@ static void gate_beasts(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* 29, 32 and 50: two old trees lean together over the way. */
 static void gate_trees(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint bark = { {0.50f, 0.31f, 0.17f}, 0 };
-    static const float tint[3] = { 0.84f, 0.80f, 0.60f };
+    const Dm2Paint bark = s_dm2gl.sixteen ? (Dm2Paint){ {1.15f, 0.52f, 0.21f}, 0 } : (Dm2Paint){ {0.50f, 0.31f, 0.17f}, 0 };
+    const float tint[3] = { s_dm2gl.sixteen ? 1.9f : 0.84f, s_dm2gl.sixteen ? 1.25f : 0.80f, 0.60f };
     static const float crown[][3] = { {24, 34, 20}, {38, 16, 22}, {58, 2, 22}, {82, -8, 22}, {112, -13, 22},
         {142, -8, 22}, {166, 2, 22}, {186, 16, 22}, {200, 34, 20}, {36, 50, 15}, {188, 50, 15},
         {60, 24, 13}, {164, 24, 13}, {96, 6, 13}, {128, 6, 13} };
@@ -432,12 +438,13 @@ static void gate_trees(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* 62: the altar with the sign of water. It fills its square. */
 static void gate_altar(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint stone = { {0.98f, 0.98f, 1.04f}, 0 };
+    static const Dm2Paint stone = { {0.98f, 0.98f, 1.04f}, 0 }, marble = { {0.20f, 0.36f, 0.20f}, 0 };
+    const Dm2Paint *front_ = s_dm2gl.sixteen ? &marble : &stone;
     static const Dm2Paint yellow = { {1.9f, 1.55f, 0.05f}, 3 };
     static const float front[][2] = { {43, 75}, {181, 75}, {120, 110}, {104, 110} };
-    wall_plate(f, front, 4, -96, 36, 1.0f, 3, 0, &stone);
+    wall_plate(f, front, 4, -96, 36, 1.0f, 3, 0, front_);
     stand_box(f, 43, 70, -98, 181, 75.5f, 38, 3, &stone);
-    wall_boss(f, 112, 89, 15, 15, (const float[4][2]){ {1, 35}, {1, 38}, {0.9f, 39}, {0, 39} }, 4, 40, 0, &stone);
+    wall_boss(f, 112, 89, 15, 15, (const float[4][2]){ {1, 35}, {1, 38}, {0.9f, 39}, {0, 39} }, 4, 40, 0, front_);
     wall_ring(f, 112, 89, 38.6f, 14.6f, 14.6f, 1.0f, &s_paintCarved);
     for (int row = 0; row < 2; ++row)
         for (int i = 0; i < 12; ++i) {

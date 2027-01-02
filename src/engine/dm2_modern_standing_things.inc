@@ -521,7 +521,7 @@ static void stand_reactor(const Dm2Frame *frame, const DM2_ModernFixture *f)
         {0.145f, 0.546f}, {0.175f, 0.532f}, {0.20f, 0.517f}, {0.22f, 0.501f}, {0.232f, 0.488f},
         {0.236f, 0.480f}, {0.230f, 0.474f}, {0.06f, 0.465f}, {0.055f, 0.445f}, {0.085f, 0.435f},
         {0.055f, 0.42f}, {0.09f, 0.40f}, {0.085f, 0.36f} };
-    static const Dm2Paint amber = { {1.5f, 0.62f, 0.05f}, 2 };
+    const Dm2Paint amber = { {s_dm2gl.sixteen ? 1.1f : 1.5f, s_dm2gl.sixteen ? 0.26f : 0.62f, 0.05f}, 2 };
     static const float front[][2] = { {92, 59}, {132, 59}, {136, 66}, {136, 98}, {131, 103}, {93, 103},
                                       {88, 98}, {88, 66} };
     add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, dome, SDL_arraysize(dome), 56, 3, &s_paintPlate, 0);
@@ -759,8 +759,10 @@ static void stand_thorns(const Dm2Frame *frame, const DM2_ModernFixture *f)
  * floor. Without it, it is the one that floats. */
 static void stand_chest(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint wood = { {1.20f, 0.66f, 0.20f}, 0 };
-    static const Dm2Paint band = { {1.90f, 1.50f, 0.62f}, 3 };
+    /* Red with yellow bands in the editions with sixteen colors. */
+    const int old = s_dm2gl.sixteen;
+    const Dm2Paint wood = old ? (Dm2Paint){ {0.62f, 0.06f, 0.035f}, 0 } : (Dm2Paint){ {1.20f, 0.66f, 0.20f}, 0 };
+    const Dm2Paint band = old ? (Dm2Paint){ {1.9f, 1.6f, 0.06f}, 3 } : (Dm2Paint){ {1.90f, 1.50f, 0.62f}, 3 };
     static const Dm2Paint lock = { {1.35f, 1.35f, 1.25f}, 1 };
     /* The one that floats is larger. */
     const float size = f->state ? 1.0f : 1.3f;

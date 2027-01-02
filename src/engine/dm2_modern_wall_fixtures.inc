@@ -9,8 +9,8 @@ static const Dm2Paint s_paintPipe = { {0.60f, 0.63f, 0.56f}, 3 };
 /* Green panels of the editions with sixteen colors. */
 static const Dm2Paint s_paintSage = { {0.125f, 0.215f, 0.175f}, 3 };
 static const Dm2Paint s_paintGray = { {1.20f, 1.18f, 1.05f}, 0 };
-static const Dm2Paint s_paintRust = { {0.95f, 0.38f, 0.08f}, 0 };
-static const Dm2Paint s_paintBrass = { {1.55f, 0.90f, 0.22f}, 1 };
+static Dm2Paint s_paintRust = { {0.95f, 0.38f, 0.08f}, 0 };
+static Dm2Paint s_paintBrass = { {1.55f, 0.90f, 0.22f}, 1 };
 static const Dm2Paint s_paintGem = { {0.10f, 0.75f, 0.25f}, 1 };
 static const Dm2Paint s_paintFence = { {0.55f, 0.52f, 0.50f}, 1 };
 static const Dm2Paint s_paintSoot = { {0.10f, 0.05f, 0.02f}, 0 };
@@ -590,7 +590,7 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         wall_ladder(f, 4, &s_paintOak, f->type == 60 ? -50.0f : 6.0f, f->type == 60 ? 121 : 175);
         break;
     case 122:
-        wall_ladder(f, 4, &s_paintGray, 6.0f, 175);
+        wall_ladder(f, 4, s_dm2gl.sixteen ? &(const Dm2Paint){ {0.11f, 0.12f, 0.085f}, 0 } : &s_paintGray, 6.0f, 175);
         break;
     case 62:
         wall_basin(frame, f);

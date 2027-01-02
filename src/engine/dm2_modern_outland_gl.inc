@@ -52,4 +52,6 @@
     " c=mix(c,vec3(0.45,0.85,1.0),clamp(motes*(1.0-a),0.0,1.0));a=max(a,min(motes,1.0));\n" \
     " float open=smoothstep(0.02,-0.02,d);if(open>0.0){vec3 land=crags(p,o,max(vStands.z+eye,0.35),px);\n" \
     "  land+=vec3(0.02,0.20,0.12)*exp(9.0*min(d,0.0));c=mix(c*a,mix(land,c,a),open);a=mix(a,1.0,open);if(a>0.0&&open<1.0)c/=mix(a,1.0,open);}\n" \
+    /* All of it is blue in the editions with sixteen colors. */ \
+    " if(old>0.0){float l=dot(c,vec3(0.35,0.45,0.20));c=mix(vec3(0.02,0.05,1.0)*min(1.0,2.1*pow(l,0.65)),vec3(1),smoothstep(0.55,1.0,min(c.r,c.b)));}\n" \
     " return vec4(c,a);}\n"

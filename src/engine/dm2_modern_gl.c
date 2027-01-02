@@ -219,7 +219,7 @@ static const char s_stoneFragment[] =
     "flat in vec4 vCorners,vPaint;flat in int vKind;\n"
     "out vec4 color;\n"
     "uniform sampler2DArray stoneMaps;uniform vec2 cameraXZ;\n"
-    "uniform float eye,light,sky,hedge,roof;uniform vec3 tint[3];uniform vec3 fog;\n"
+    "uniform float eye,light,sky,hedge,roof,old;uniform vec3 tint[3];uniform vec3 fog;\n"
     "uniform int grid[8];uniform vec4 blobs[48];uniform int blobCount;\n"
 #include "dm1_modern_stone_shade_gl.inc"
     DM2_LIGHT_GLSL
@@ -242,7 +242,8 @@ static const char s_stoneFragment[] =
     " base*=mix(vec3(0.85,1.0,0.8),vec3(1.25,1.08,0.7),fract(vCorners.x*5.3));\n"
     " if(vKind==5)base*=1.0+0.55*(1.0-smoothstep(0.0,0.14,x))-0.25*smoothstep(0.3,1.0,x/max(shape,0.01));\n"
     /* In the mist the young leaves are yellow and the old ones behind green. */
-    " if(vKind==5&&mist>0.0)base*=mix(vec3(0.30,0.95,0.55),vec3(1.0),smoothstep(0.08,0.30,vCorners.y));\n"
+    /* The Amiga and FM Towns editions have bright green leaves with blue in them. */
+    " if(vKind==5&&old>0.0)base*=vec3(0.45,1.45,1.25);else if(vKind==5&&mist>0.0)base*=mix(vec3(0.30,0.95,0.55),vec3(1.0),smoothstep(0.08,0.30,vCorners.y));\n"
     " if(vKind!=5)base*=0.45+0.9*y;\n"
     " vec3 to=carried(vec3(0.16,0.02,0.10))-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
     " float lit=seen(carried(vec3(0.16,0.02,0.10)).xz,vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
@@ -477,7 +478,7 @@ static const char s_spriteVertex[] =
 static const char s_spriteFragment[] =
     "#version 330 core\n"
     "noperspective in vec2 uv;in vec3 vStands;out vec4 color;\n"
-    "uniform sampler2D picture;uniform float relight,shade,seconds,eye;uniform vec3 fog;\n"
+    "uniform sampler2D picture;uniform float relight,shade,seconds,eye,old;uniform vec3 fog;\n"
     DM2_CAMERA_GLSL
     "uniform int effect;uniform vec4 puffTone,place,lens;\n"
     "float pick(vec2 p){p=fract(p*vec2(0.1031,0.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}\n"
@@ -2288,6 +2289,7 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform1f(uniform(program, "light"), buffer == s_dm2gl.craftVbo
                  ? 1.35f * (0.09f + 0.91f * scene->light) : scene->light);
     g->Uniform1f(uniform(program, "hedge"), scene->style == 2 ? 1.0f : 0.0f);
+    g->Uniform1f(uniform(program, "old"), scene->sixteen ? 1.0f : 0.0f);
     g->Uniform1f(uniform(program, "roof"), scene->top < DM2_SCENE_ROOF ? 0.10f : 1.0f);
     g->Uniform1f(uniform(program, "sky"), !scene->sky ? 0.0f : buffer == s_dm2gl.craftVbo
                  ? 1.9f * scene->day : scene->day);
@@ -2403,6 +2405,7 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
     set_camera(program, scene);
     g->Uniform3fv(uniform(program, "fog"), 1, scene->mist_shown);
+    g->Uniform1f(uniform(program, "old"), scene->sixteen ? 1.0f : 0.0f);
     g->Enable(GL_BLEND);
     g->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     g->DepthMask(GL_FALSE);
@@ -2542,7 +2545,7 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
         f[2] > 0 ? 0.5f * f[3] : 68.0f };
     const int width = scene->width, height = scene->height;
     const int changed = geometry_changed(scene);
-    const int count = (s_dm2gl.sixteen = scene->sixteen, changed) ? build_geometry(scene) : s_dm2gl.count;
+    const int count = (s_dm2gl.sixteen = scene->sixteen, choose_paints(scene->sixteen), changed) ? build_geometry(scene) : s_dm2gl.count;
     const int sides = scene->gap[1] > scene->gap[0];
     const char *setting = getenv("FIRESTAFF_DM2_MODERN_KEEP_STILL");
     const int can_keep = !sides && (!setting || strcmp(setting, "0") != 0);

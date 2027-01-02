@@ -586,6 +586,9 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
     if (!made || !s_known || scene->body_count >= DM2_SCENE_BODY_MAX) return;
     body.model = made->file;
     memcpy(body.tint, made->tint, sizeof(body.tint));
+    /* The globe plant is blue-green in the Amiga and FM Towns editions. */
+    if (scene->sixteen && f->type == 120)
+        for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 1.0f : i == 1 ? 2.5f : 2.3f;
     if (f->wall) {
         const float out = made->out / 160.0f + f->out;
         const float along = (f->heading ? -1.0f : 1.0f) * (made->x - DM2_SCENE_CENTER_X) / 160.0f;
@@ -626,7 +629,7 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
             for (int i = 0; i < 3; ++i) body.tint[i] = i == 2 ? 0.22f : 0.25f;
         /* Trunks are red-brown in the Amiga and FM Towns editions. */
         else if (scene->sixteen && (f->type == 4 || f->type == 20))
-            for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 2.5f : i == 1 ? 1.35f : 0.80f;
+            for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 2.0f : i == 1 ? 1.0f : 0.55f;
         f->out = 0.7f * (float)((7 * mx + 13 * my) & 15) -
             1.5707963f * (float)scene->direction;
         body.turn = f->out;

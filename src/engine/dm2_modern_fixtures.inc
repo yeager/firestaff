@@ -7,11 +7,12 @@ typedef void (*Dm2Shape)(const void *shape, float a, float b, float out[3]);
 
 static const Dm2Paint s_paintStone = { {0.98f, 1.02f, 0.88f}, 0 };
 static const Dm2Paint s_paintRock = { {1.55f, 0.76f, 0.30f}, 0 };
-static const Dm2Paint s_paintOak = { {0.68f, 0.36f, 0.13f}, 0 };
+/* choose_paints changes some of these. */
+static Dm2Paint s_paintOak = { {0.68f, 0.36f, 0.13f}, 0 };
 static const Dm2Paint s_paintPlank = { {0.92f, 0.54f, 0.19f}, 0 };
 static const Dm2Paint s_paintBark = { {0.95f, 0.72f, 0.46f}, 0 };
 static const Dm2Paint s_paintIron = { {0.34f, 0.34f, 0.36f}, 1 };
-static const Dm2Paint s_paintBronze = { {2.0f, 1.05f, 0.36f}, 1 };
+static Dm2Paint s_paintBronze = { {2.0f, 1.05f, 0.36f}, 1 };
 static const Dm2Paint s_paintWater = { {0.06f, 0.26f, 1.20f}, 3 };
 static const Dm2Paint s_paintBlood = { {0.55f, 0.02f, 0.02f}, 1 };
 

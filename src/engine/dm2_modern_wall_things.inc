@@ -1,7 +1,7 @@
 /* Part of dm2_modern_wall_fixtures.inc: machines, stones, statues, plates,
  * plants and other single things on a wall. Places are given as there. */
 
-static const Dm2Paint s_paintGold = { {1.70f, 0.85f, 0.09f}, 1 };
+static Dm2Paint s_paintGold = { {1.70f, 0.85f, 0.09f}, 1 };
 static const Dm2Paint s_paintRed = { {1.25f, 0.05f, 0.04f}, 3 };
 static const Dm2Paint s_paintRedPlate = { {1.05f, 0.09f, 0.07f}, 1 };
 static const Dm2Paint s_paintBone = { {1.75f, 1.62f, 1.28f}, 3 };
@@ -11,6 +11,17 @@ static const Dm2Paint s_paintMachine = { {0.72f, 0.76f, 0.83f}, 1 };
 static const Dm2Paint s_paintCarved = { {1.02f, 1.05f, 1.00f}, 3 };
 static const Dm2Paint s_paintLeaf = { {0.10f, 0.62f, 0.16f}, 3 };
 static const Dm2Paint s_paintRope = { {1.35f, 0.62f, 0.18f}, 0 };
+
+/* Wood, rust and bronze are red and gold is yellow in the sixteen colors of
+ * the Amiga and FM Towns editions. */
+static void choose_paints(int sixteen)
+{
+    static Dm2Paint *const paints[5] = { &s_paintOak, &s_paintRust, &s_paintBronze, &s_paintBrass, &s_paintGold };
+    static const float colors[2][5][3] = {
+        { {0.68f, 0.36f, 0.13f}, {0.95f, 0.38f, 0.08f}, {2.0f, 1.05f, 0.36f}, {1.55f, 0.90f, 0.22f}, {1.70f, 0.85f, 0.09f} },
+        { {0.52f, 0.130f, 0.035f}, {0.80f, 0.17f, 0.035f}, {1.05f, 0.26f, 0.06f}, {1.8f, 1.45f, 0.10f}, {1.8f, 1.5f, 0.06f} } };
+    for (int i = 0; i < 5; ++i) memcpy(paints[i]->color, colors[sixteen != 0][i], sizeof(paints[i]->color));
+}
 /* These shine by themselves. */
 static const Dm2Paint s_glowRed = { {1.0f, 0.04f, 0.02f}, 2 };
 static const Dm2Paint s_glowGreen = { {0.10f, 1.6f, 0.12f}, 2 };
@@ -355,8 +366,8 @@ static void wall_obelisk(const DM2_ModernFixture *place)
     static const Dm2Paint pale = { {1.95f, 1.84f, 1.46f}, 0 };
     static const float bolt[2][4][2] = { { {119, 68}, {106, 89}, {114, 88}, {117, 80} },
                                          { {106.5f, 107}, {121, 84}, {112, 85}, {109.5f, 93} } };
-    static const Dm2Paint sign = { {1.99f, 0.98f, 0.06f}, 1 };
-    static const Dm2Paint amber = { {1.99f, 0.78f, 0.08f}, 1 };
+    const Dm2Paint sign = { {1.99f, s_dm2gl.sixteen ? 1.8f : 0.98f, s_dm2gl.sixteen ? 0.30f : 0.06f}, s_dm2gl.sixteen ? 3 : 1 };
+    const Dm2Paint amber = { {1.99f, s_dm2gl.sixteen ? 1.8f : 0.78f, s_dm2gl.sixteen ? 0.30f : 0.08f}, s_dm2gl.sixteen ? 3 : 1 };
     const float x = 110, front = 25.2f;
     const Dm2Paint *stone = &pale;
     sunk.out -= 0.05f;
@@ -849,6 +860,8 @@ static void wall_drum(const DM2_ModernFixture *f)
     static const float out_[8][2] = { {57, 121}, {57, 61}, {66, 44}, {92, 26}, {132, 26}, {158, 44},
                                       {167, 61}, {167, 121} };
     const float o = -26;
+    static const Dm2Paint red = { {0.50f, 0.045f, 0.03f}, 3 };
+    const Dm2Paint *disc = s_dm2gl.sixteen ? &red : &s_paintOak;
     for (int i = 0; i < 7; ++i)
         wall_plate(f, (const float[4][2]){ {out_[i][0], out_[i][1]}, {out_[i + 1][0], out_[i + 1][1]},
                    {in_[i + 1][0], in_[i + 1][1]}, {in_[i][0], in_[i][1]} }, 4, -9, 5, 1.2f, 3, 0,
@@ -859,14 +872,14 @@ static void wall_drum(const DM2_ModernFixture *f)
                0, NULL);
     wall_bar(f, 111, 28, o, 111, 68, o, 3.2f, 3.2f, 3, &s_paintSteel);
     wall_ball(f, 111, 42, o, 9, 7, 9, &s_paintSteel);
-    wall_ball(f, 111, 69, o, 31, 2.4f, 25, &s_paintOak);
-    wall_bar(f, 111, 68.5f, o, 111, 72, o, 31, 30, 4, &s_paintOak);
+    wall_ball(f, 111, 69, o, 31, 2.4f, 25, disc);
+    wall_bar(f, 111, 68.5f, o, 111, 72, o, 31, 30, 4, disc);
     for (int i = 0; i < 9; ++i) {
         const float y = 74.0f + 4.4f * (float)i;
         wall_ball(f, 111, y, o, 26, 3.2f, 23, &s_paintBlack);
     }
-    wall_bar(f, 111, 113, o, 111, 117, o, 30, 31, 4, &s_paintOak);
-    wall_ball(f, 111, 113, o, 30, 2, 25, &s_paintOak);
+    wall_bar(f, 111, 113, o, 111, 117, o, 30, 31, 4, disc);
+    wall_ball(f, 111, 113, o, 30, 2, 25, disc);
 }
 
 /* The skeleton of a miner in the rock, with a pick. */
@@ -1559,11 +1572,12 @@ static void wall_small_thing(const DM2_ModernFixture *f)
         }
         break;
     }
-    case 118:
+    case 118: {
+        const Dm2Paint *pane = s_dm2gl.sixteen ? &s_paintSage : &disc;
         wall_boss(f, 111, 63.5f, 23, 23, (const float[4][2]){ {1, 0}, {1, 2}, {0.95f, 3}, {0, 3} }, 4,
-                  36, 0, &disc);
+                  36, 0, pane);
         for (int i = 1; i < 4; ++i)
-            wall_ring(f, 111, 63.5f, 2.6f, 5.2f * (float)i, 5.2f * (float)i, 0.8f, &disc);
+            wall_ring(f, 111, 63.5f, 2.6f, 5.2f * (float)i, 5.2f * (float)i, 0.8f, pane);
         wall_box(f, 110.2f, 43, 111.8f, 84, 3.8f, &s_paintDark);
         wall_box(f, 91, 62.7f, 131, 64.3f, 3.8f, &s_paintDark);
         wall_ring(f, 111, 63.5f, 4, 24, 24, 3.4f, &s_paintGold);
@@ -1576,6 +1590,7 @@ static void wall_small_thing(const DM2_ModernFixture *f)
                      &s_paintBrass);
         }
         break;
+    }
     default:
         break;
     }
