@@ -78,7 +78,7 @@ static const CreatureActs s_old_acts[] = {
     { 68, 17, "pp" }, { 68, 26, "A" }, { 68, 46, "A" }, { 68, 50, "5" },
     { 72, 5, "5Aqq" }, { 72, 17, "qq..444" },
     { 74, 5, "A" },
-    { 82, 5, "4A" }
+    { 82, 5, "AL" }
 };
 
 /* Return 1 if creature type is numbered in the older way. The Amiga has the

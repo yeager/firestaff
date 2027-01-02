@@ -1311,6 +1311,11 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     if (p->type == 9) {
         body.size *= p->heading & 1 ? 1.12f : 1.0f;
         body.tall = p->heading & 1 ? 0.55f : 0.85f;
+        if (old && p->field >> 2 != 6) {
+            /* With sixteen colors it rises only for its second blow. */
+            body.size *= p->heading & 1 ? 1.0f : 1.15f;
+            body.tall = 0.52f;
+        }
     }
     /* The stone giant is stockier than the Golem. */
     if (p->type == 12) {
