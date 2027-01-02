@@ -7,6 +7,7 @@
 #include "asset_status_m12.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_asset_loader.h"
+#include "dm2_v1_kana_text.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_runtime.h"
@@ -20,317 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* Exercise the native F31 squad dispatch with the authentic font and RECT_61.
- * The two passes differ only in the source-owned command-slot name request. */
-static int test_towns_command_slot_and_status_text(DM2_V1_BootProfile *profile)
-{
-    static DM2_V1_ViewportState viewport;
-    static DM2_V1_GdatHudM11CommandPlan plan;
-    static DM2_V1_GdatSceneM11CommandPlan scene;
-    static uint8_t before[DM2_VP_WIDTH * DM2_VP_HEIGHT];
-    static uint8_t after[DM2_VP_WIDTH * DM2_VP_HEIGHT];
-    DM2_V1_HudPartyState party;
-    DM2_V1_InterfacePalette palette;
-    DM2_V1_InterfaceRect rect;
-    DM2_V1_InterfaceRect button_rect;
-    DM2_V1_InterfaceHudLayout layout;
-    const uint8_t *font = NULL;
-    uint32_t font_hash = 0u;
-    uint8_t *button_pixels = NULL;
-    DM2_ImageFormat button_format = DM2_IMG_FMT_UNKNOWN;
-    int button_width = 0, button_height = 0;
-    int ok = 0, changed = 0, button_checks = 0;
-
-    memset(&party, 0, sizeof(party));
-    memset(&plan, 0, sizeof(plan));
-    memset(&scene, 0, sizeof(scene));
-    memset(&palette, 0, sizeof(palette));
-    memset(&layout, 0, sizeof(layout));
-    party.champion_count = 1;
-    party.towns_squad_route_valid = 1;
-    party.dos_drag_position_source_bound = 1;
-    party.towns_savegames1_b02_source_bound = 1;
-    party.towns_status_hero_source_bound = 1;
-    party.towns_status_hero_index = -1;
-    party.towns_selected_hero_source_bound = 1;
-    party.towns_selected_hero_index = 0;
-    party.champions[0].occupied = 1;
-    party.champions[0].leader = 1;
-    party.champions[0].towns_current_hp = 100;
-    party.champions[0].towns_party_position_source_bound = 1;
-    party.champions[0].towns_current_hp_source_bound = 1;
-    party.champions[0].towns_spell_cooldown_source_bound = 1;
-    party.champions[0].towns_absdir_source_bound = 1;
-    party.champions[0].towns_ench_aura_source_bound = 1;
-    memcpy(party.champions[0].name, "ALEX", 5);
-    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan) ||
-        !dm2_v1_boot_gdat_scene_m11_command_plan(profile, 2, &scene) ||
-        !dm2_v1_boot_interface_palette(profile, &palette) ||
-        !dm2_v1_boot_interface_hud_layout(profile, &layout) ||
-        !dm2_v1_boot_interface_font_table(profile, &font, &font_hash) ||
-        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x3d, 23, 5,
-                                                     &rect) ||
-        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x3b, 17, 9,
-                                                     &button_rect)) goto done;
-    button_pixels = dm2_v1_asset_load_image_field(dm2_v1_boot_asset_loader(profile),
-        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, 14, &button_width,
-        &button_height, &button_format);
-    if (!button_pixels || button_width != 17 || button_height != 9 ||
-        button_format != DM2_IMG_FMT_U4 || button_rect.w != 17 ||
-        button_rect.h != 9) goto done;
-    dm2_v1_viewport_init(&viewport, before, DM2_VP_WIDTH);
-    dm2_v1_viewport_set_asset_loader(&viewport, dm2_v1_boot_asset_loader(profile));
-    viewport.asset_profile = profile;
-    viewport.gdat_scene_material_plan = &scene;
-    dm2_v1_viewport_set_source_materials_required(&viewport, 1);
-    dm2_v1_viewport_set_gdat_interface_palette(&viewport, 1, palette.hash,
-                                               palette.palette16);
-    dm2_v1_viewport_set_gdat_interface_font(&viewport, font, font_hash);
-    dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &layout);
-    dm2_v1_viewport_set_gdat_hud_material_plan(&viewport, &plan);
-    dm2_v1_viewport_set_hud_party(&viewport, &party);
-    memset(before, 0xfe, sizeof(before));
-    dm2_v1_render_ui_chrome(&viewport);
-    if (viewport.blocked_material_mask) goto done;
-    party.towns_command_slot_name_source_bound = 1;
-    viewport.framebuffer = after;
-    dm2_v1_viewport_set_hud_party(&viewport, &party);
-    memset(after, 0xfe, sizeof(after));
-    dm2_v1_render_ui_chrome(&viewport);
-    if (viewport.blocked_material_mask) goto done;
-    for (int y = 0; y < DM2_VP_HEIGHT; ++y) {
-        for (int x = 0; x < DM2_VP_WIDTH; ++x) {
-            int in_name = x >= rect.x && x <= rect.x + rect.w &&
-                y >= rect.y && y <= rect.y + rect.h + 1;
-            int in_button = x >= button_rect.x &&
-                x < button_rect.x + button_rect.w && y >= button_rect.y &&
-                y < button_rect.y + button_rect.h;
-            if (in_button && !in_name) {
-                if (after[y * DM2_VP_WIDTH + x] != button_pixels[
-                        (y - button_rect.y) * button_width + x - button_rect.x])
-                    goto done;
-                ++button_checks;
-            }
-            if (before[y * DM2_VP_WIDTH + x] == after[y * DM2_VP_WIDTH + x])
-                continue;
-            if (!in_name && !in_button) goto done;
-            if (in_name) ++changed;
-        }
-    }
-    if (!changed || !button_checks) goto done;
-    /* A selected living status pane also draws the three local stat strings.
-     * The authentic RECT_550..552 anchors and font own their pixels. */
-    party.towns_command_slot_name_source_bound = 0;
-    party.towns_status_hero_index = 0;
-    party.status_hero_source_bound = 1;
-    party.status_hero_index = 0;
-    party.champions[0].current_hp_source_bound = 1;
-    party.champions[0].stats_text_source_bound = 1;
-    party.champions[0].current_hp = 100;
-    party.champions[0].max_hp = 120;
-    party.champions[0].current_stamina = 500;
-    party.champions[0].max_stamina = 600;
-    party.champions[0].current_mana = 30;
-    party.champions[0].max_mana = 50;
-    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
-    memset(&plan, 0, sizeof(plan));
-    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan))
-        goto done;
-    dm2_v1_viewport_set_hud_party(&viewport, &party);
-    memset(after, 0xfe, sizeof(after));
-    dm2_v1_render_ui_chrome(&viewport);
-    if (viewport.blocked_material_mask) goto done;
-    {
-        static const char *const texts[3] = { "100/120", " 50/ 60", " 30/ 50" };
-        const uint8_t foreground = viewport.gdat_interface_text_palette_ready
-            ? viewport.gdat_interface_text_palette16[13] : palette.palette16[13];
-        int foreground_pixels = 0;
-        for (int stat = 0; stat < 3; ++stat) {
-            if (!dm2_v1_boot_query_blit_rect_for_dimensions(
-                    profile, (uint16_t)(0x226 + stat), 41, 5, &rect)) goto done;
-            for (int glyph = 0; glyph < 7; ++glyph) {
-                for (int row = 0; row < 5; ++row) {
-                    uint8_t bits = font[row * 128 + (unsigned char)texts[stat][glyph]];
-                    for (int col = 0; col < 5; ++col) {
-                        if (!(bits & (0x10u >> col))) continue;
-                        int x = rect.x + glyph * 6 + col;
-                        int y = rect.y + 1 + row;
-                        if (x < 0 || x >= DM2_VP_WIDTH || y < 0 ||
-                            y >= DM2_VP_HEIGHT ||
-                            after[y * DM2_VP_WIDTH + x] != foreground) goto done;
-                        ++foreground_pixels;
-                    }
-                }
-            }
-        }
-        ok = foreground_pixels > 0;
-    }
-done:
-    dm2_v1_asset_free_pixels(button_pixels);
-    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
-    dm2_v1_gdat_scene_m11_command_plan_free(&scene);
-    return ok;
-}
-
-/* SKWINSPX v5 skguidrw.cpp:5126-5147 draws the formation aura
- * independently of the selected-hero aura at offset 94. */
-static int test_towns_formation_aura(DM2_V1_BootProfile *profile)
-{
-    static DM2_V1_ViewportState viewport;
-    static DM2_V1_GdatHudM11CommandPlan plan;
-    static DM2_V1_GdatSceneM11CommandPlan scene;
-    static uint8_t before[DM2_VP_WIDTH * DM2_VP_HEIGHT];
-    static uint8_t after[DM2_VP_WIDTH * DM2_VP_HEIGHT];
-    DM2_V1_HudPartyState party;
-    DM2_V1_InterfacePalette interface_palette;
-    DM2_V1_InterfaceHudLayout layout;
-    DM2_V1_InterfaceRect rect;
-    const uint8_t *font = NULL;
-    uint32_t font_hash = 0u, palette_hash = 0u;
-    uint8_t palette[16], *pixels = NULL;
-    int16_t sx = 0, sy = 0;
-    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
-    int width = 0, height = 0, changed = 0, ok = 0;
-    memset(&party, 0, sizeof(party));
-    memset(&plan, 0, sizeof(plan));
-    memset(&scene, 0, sizeof(scene));
-    party.champion_count = 1;
-    party.towns_squad_route_valid = 1;
-    party.dos_drag_position_source_bound = 1;
-    party.towns_savegames1_b02_source_bound = 1;
-    party.towns_status_hero_source_bound = 1;
-    party.towns_status_hero_index = -1;
-    party.towns_game_tick_source_bound = 1;
-    party.towns_game_tick = 2;
-    party.champions[0].occupied = 1;
-    party.champions[0].towns_current_hp = 100;
-    party.champions[0].towns_current_hp_source_bound = 1;
-    party.champions[0].towns_party_position_source_bound = 1;
-    party.champions[0].towns_spell_cooldown_source_bound = 1;
-    party.champions[0].towns_absdir_source_bound = 1;
-    party.champions[0].towns_absdir = 1;
-    party.champions[0].towns_ench_aura_source_bound = 1;
-    memcpy(party.champions[0].name, "ALEX", 5);
-    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan) ||
-        !dm2_v1_boot_gdat_scene_m11_command_plan(profile, 2, &scene) ||
-        !dm2_v1_boot_interface_palette(profile, &interface_palette) ||
-        !dm2_v1_boot_interface_hud_layout(profile, &layout) ||
-        !dm2_v1_boot_interface_font_table(profile, &font, &font_hash) ||
-        !dm2_v1_boot_query_blit_rect_details(profile, 0x53, 21, 21,
-                                             &rect, &sx, &sy) ||
-        !dm2_v1_asset_load_image_local_palette(dm2_v1_boot_asset_loader(profile),
-            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, 0, palette, &palette_hash))
-        goto done;
-    pixels = dm2_v1_asset_load_image_field(dm2_v1_boot_asset_loader(profile),
-        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, 0, &width, &height, &format);
-    if (!pixels || width != 84 || height != 84 || format != DM2_IMG_FMT_U4 ||
-        !palette_hash || sx < 0 || sy < 0 || sx + rect.w > 21 ||
-        sy + rect.h > 21 || rect.x < 0 || rect.y < 0 ||
-        rect.x + rect.w > DM2_VP_WIDTH || rect.y + rect.h > DM2_VP_HEIGHT)
-        goto done;
-    dm2_v1_viewport_init(&viewport, before, DM2_VP_WIDTH);
-    dm2_v1_viewport_set_asset_loader(&viewport, dm2_v1_boot_asset_loader(profile));
-    viewport.asset_profile = profile;
-    viewport.gdat_scene_material_plan = &scene;
-    dm2_v1_viewport_set_source_materials_required(&viewport, 1);
-    dm2_v1_viewport_set_gdat_interface_palette(&viewport, 1,
-        interface_palette.hash, interface_palette.palette16);
-    dm2_v1_viewport_set_gdat_interface_font(&viewport, font, font_hash);
-    dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &layout);
-    dm2_v1_viewport_set_gdat_hud_material_plan(&viewport, &plan);
-    dm2_v1_viewport_set_hud_party(&viewport, &party);
-    memset(before, 0xfe, sizeof(before));
-    dm2_v1_render_ui_chrome(&viewport);
-    if (viewport.blocked_material_mask) goto done;
-    party.champions[0].towns_ench_power = 1;
-    viewport.framebuffer = after;
-    dm2_v1_viewport_set_hud_party(&viewport, &party);
-    memset(after, 0xfe, sizeof(after));
-    dm2_v1_render_ui_chrome(&viewport);
-    if (viewport.blocked_material_mask) goto done;
-    for (int y = 0; y < rect.h; ++y) {
-        for (int x = 0; x < rect.w; ++x) {
-            int offset = (rect.y + y) * DM2_VP_WIDTH + rect.x + x;
-            uint8_t pixel = pixels[(2 * 21 + sy + y) * 84 + 21 + sx + x];
-            uint8_t expected = pixel == 12u ? before[offset] : palette[pixel];
-            if (after[offset] != expected) goto done;
-            changed += after[offset] != before[offset];
-        }
-    }
-    if (!changed) goto done;
-    /* The selected-hero pass uses the same source sheet at RECT_5E,
-     * with key 0x0c (SKWINSPX v5 skguidrw.cpp:796). */
-    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
-    party.towns_selected_hero_source_bound = 1;
-    party.towns_selected_hero_index = 0;
-    party.champions[0].towns_ench_power = 0;
-    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan) ||
-        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x5e, 17, 17,
-                                                    &rect)) goto done;
-    viewport.framebuffer = before;
-    dm2_v1_viewport_set_hud_party(&viewport, &party);
-    memset(before, 0xfe, sizeof(before));
-    dm2_v1_render_ui_chrome(&viewport);
-    if (viewport.blocked_material_mask) goto done;
-    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
-    party.champions[0].towns_ench_power = 1;
-    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan))
-        goto done;
-    viewport.framebuffer = after;
-    dm2_v1_viewport_set_hud_party(&viewport, &party);
-    memset(after, 0xfe, sizeof(after));
-    dm2_v1_render_ui_chrome(&viewport);
-    if (viewport.blocked_material_mask) goto done;
-    changed = 0;
-    for (int y = 0; y < 21; ++y) {
-        for (int x = 0; x < 21; ++x) {
-            int fx = rect.x + x, fy = rect.y + y;
-            if (fx < 0 || fy < 0 || fx >= DM2_VP_WIDTH ||
-                fy >= DM2_VP_HEIGHT) goto done;
-            int offset = fy * DM2_VP_WIDTH + fx;
-            uint8_t pixel = pixels[(2 * 21 + y) * 84 + 21 + x];
-            uint8_t expected = pixel == 12u ? before[offset] : palette[pixel];
-            if (after[offset] != expected) goto done;
-            changed += after[offset] != before[offset];
-        }
-    }
-    if (!changed) goto done;
-    /* A carried formation position is omitted before both its figure and
-     * aura. The selected-hero pass is disabled to isolate this source path. */
-    party.towns_selected_hero_source_bound = 0;
-    for (int relative = 0; relative < 4; ++relative) {
-        int figures = 0;
-        party.champions[0].towns_party_position = (uint8_t)relative;
-        party.dos_drag_position = (uint8_t)(relative + 1);
-        dm2_v1_gdat_hud_m11_command_plan_free(&plan);
-        if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, &party, &plan))
-            goto done;
-        for (int i = 0; i < plan.command_count; ++i)
-            figures += plan.commands[i].kind ==
-                DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_SQUAD_FIGURE;
-        if (figures) goto done;
-        viewport.framebuffer = before;
-        dm2_v1_viewport_set_hud_party(&viewport, &party);
-        memset(before, 0xfe, sizeof(before));
-        dm2_v1_render_ui_chrome(&viewport);
-        if (viewport.blocked_material_mask) goto done;
-        party.champions[0].towns_ench_power = 0;
-        viewport.framebuffer = after;
-        dm2_v1_viewport_set_hud_party(&viewport, &party);
-        memset(after, 0xfe, sizeof(after));
-        dm2_v1_render_ui_chrome(&viewport);
-        if (viewport.blocked_material_mask ||
-            memcmp(before, after, sizeof(before)) != 0) goto done;
-        party.champions[0].towns_ench_power = 1;
-    }
-    ok = 1;
-done:
-    dm2_v1_asset_free_pixels(pixels);
-    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
-    dm2_v1_gdat_scene_m11_command_plan_free(&scene);
-    return ok;
-}
 
 static int is_loose_fmtowns_root(const char *root)
 {
@@ -352,94 +42,19 @@ static int is_loose_fmtowns_root(const char *root)
     return 1;
 }
 
-static int find_towns_keyed_pixel_outside(
-    const DM2_V1_GdatHudM11Command *command,
-    const DM2_V1_ViewportRect *other_icon,
-    const DM2_V1_ViewportRect *formation,
-    int *out_x,
-    int *out_y)
+/* A new champion often fails a spell; every failed try trains the skill
+ * (c_events.cpp:2358-2368), so practise until the cast takes. */
+static int cast_with_practice(const uint8_t *runes, int count,
+                              DM2_V1_RuntimeSpellCastReceipt *cast)
 {
-    if (!command || !command->pixels || !other_icon || !formation ||
-        !out_x || !out_y || command->destination.w <= 0 ||
-        command->destination.h <= 0 || command->width <= 0 ||
-        command->height <= 0) return 0;
-    for (int y = 0; y < command->destination.h; ++y) {
-        int source_y = (y * command->height) / command->destination.h;
-        int target_y = command->destination.y + y;
-        for (int x = 0; x < command->destination.w; ++x) {
-            int source_x = (x * command->width) / command->destination.w;
-            int target_x = command->destination.x + x;
-            uint8_t pixel = command->pixels[
-                source_y * command->width + source_x];
-            int overlaps_other = target_x >= other_icon->x &&
-                target_x < other_icon->x + other_icon->w &&
-                target_y >= other_icon->y &&
-                target_y < other_icon->y + other_icon->h;
-            int overlaps_formation = target_x >= formation->x &&
-                target_x < formation->x + formation->w &&
-                target_y >= formation->y &&
-                target_y < formation->y + formation->h;
-            if (pixel == 4u && !overlaps_other && !overlaps_formation) {
-                *out_x = target_x;
-                *out_y = target_y;
-                return 1;
-            }
-        }
+    int result = 0;
+    for (int attempt = 0; attempt < 200; ++attempt) {
+        if (!dm2_v1_runtime_set_spell_runes(0, runes, count)) return 0;
+        memset(cast, 0, sizeof(*cast));
+        result = dm2_v1_runtime_cast_spell_player(0, 0, cast);
+        if (!cast->valid || cast->cast.cast_success) break;
     }
-    return 0;
-}
-
-static int find_towns_figure_transparency_sample(
-    const DM2_V1_GdatHudM11Command *figure,
-    const DM2_V1_GdatHudM11Command *underlay,
-    int *out_x,
-    int *out_y,
-    uint8_t *out_expected)
-{
-    if (!figure || !underlay || !figure->pixels || !underlay->pixels ||
-        !out_x || !out_y || !out_expected ||
-        figure->source_transparency_key != 2u ||
-        figure->width != 17 || figure->height != 17 ||
-        underlay->destination.w <= 0 || underlay->destination.h <= 0 ||
-        underlay->width <= 0 || underlay->height <= 0) return 0;
-    for (int y = 0; y < figure->height; ++y) {
-        const int target_y = figure->destination.y + y;
-        if (target_y < underlay->destination.y ||
-            target_y >= underlay->destination.y + underlay->destination.h)
-            continue;
-        for (int x = 0; x < figure->width; ++x) {
-            const int target_x = figure->destination.x + x;
-            int source_x;
-            int source_y;
-            uint8_t underlay_pixel;
-            int identity = 1;
-            if (target_x < underlay->destination.x ||
-                target_x >= underlay->destination.x + underlay->destination.w ||
-                figure->pixels[y * figure->width + x] != 2u) continue;
-            source_x = ((target_x - underlay->destination.x) *
-                underlay->width) / underlay->destination.w;
-            source_y = ((target_y - underlay->destination.y) *
-                underlay->height) / underlay->destination.h;
-            if (underlay->source_state_flags &
-                DM2_V1_GDAT_HUD_M11_TOWNS_MIRROR)
-                source_x = underlay->width - 1 - source_x;
-            underlay_pixel = underlay->pixels[
-                source_y * underlay->width + source_x];
-            /* The status icon is drawn before the figure. Pick a source
-             * pixel that is visible through its own color key so the final
-             * framebuffer proves the figure's key leaves prior pixels alone. */
-            if (underlay_pixel == 4u) continue;
-            for (int p = 0; p < 16; ++p) {
-                if (underlay->palette16[p] != (uint8_t)p) identity = 0;
-            }
-            *out_x = target_x;
-            *out_y = target_y;
-            *out_expected = identity ? underlay_pixel
-                                     : underlay->palette16[underlay_pixel];
-            return 1;
-        }
-    }
-    return 0;
+    return result;
 }
 
 static int exercise_light_cast_full_timer_queue_rollback(
@@ -503,7 +118,7 @@ static int exercise_light_cast_full_timer_queue_rollback(
     }
     memset(&cast, 0, sizeof(cast));
     if (!full ||
-        !dm2_v1_runtime_cast_spell_player(caster, 0, &cast) ||
+        !cast_with_practice(light_runes, (int)sizeof(light_runes), &cast) ||
         !cast.valid || !cast.cast.cast_success ||
         cast.cast.spell_index != 5 ||
         cast.cast.timer_kind != DM2_V1_SPELL_TIMER_LIGHT || cast.applied ||
@@ -707,14 +322,36 @@ static int exercise_remote_creature_moverec(
         !dungeon->record_graph_complete || !profile->dm2_state)
         return 0;
     game = (DM2_V1_GameState *)profile->dm2_state;
-    /* HME-242 DUNGEON.DAT: the live DB4 at map 1 (2,6) has an allocated
-     * CAII row, and map 3 (8,4) is a creature-free floor with a DB item
-     * chain.  Use the source 0x3c timer, rather than editing either map. */
-    if (!dm2_v1_runtime_query_creature_at(1, 2, 6, &creature) ||
-        creature == DM2_V1_RECORD_HANDLE_NULL ||
-        !dm2_v1_runtime_creature_record_receipt(
-            creature, &creature_record) ||
-        !creature_record.valid || creature_record.caii_slot == 0xffu ||
+    /* Map 3 (8,4) is a creature-free floor with a DB item chain. A creature
+     * moved to a level whose list lacks its kind is removed
+     * (c_moverec.cpp:520-540), so take a live remote DB4 with a CAII row of a
+     * kind that already lives on map 3. Use the source 0x3c timer, rather
+     * than editing either map. */
+    creature = DM2_V1_RECORD_HANDLE_NULL;
+    {
+        int on_map3[256] = {0};
+        for (int pass = 0; pass < dungeon->level_count + 1; ++pass) {
+            const int map = pass == 0 ? 3 : pass - 1;
+            if (pass > 0 && (map == 0 || map == 3)) continue;
+            for (int y = 0; y < dungeon->level_heights[map]; ++y)
+                for (int x = 0; x < dungeon->level_widths[map]; ++x) {
+                    if (creature != DM2_V1_RECORD_HANDLE_NULL ||
+                        !dm2_v1_runtime_query_creature_at(map, x, y,
+                                                          &occupant) ||
+                        occupant == DM2_V1_RECORD_HANDLE_NULL ||
+                        !dm2_v1_runtime_creature_record_receipt(
+                            occupant, &creature_record) ||
+                        !creature_record.valid)
+                        continue;
+                    if (pass == 0)
+                        on_map3[creature_record.creature_type & 0xff] = 1;
+                    else if (creature_record.caii_slot != 0xffu &&
+                             on_map3[creature_record.creature_type & 0xff])
+                        creature = occupant;
+                }
+        }
+    }
+    if (creature == DM2_V1_RECORD_HANDLE_NULL ||
         dm2_v1_dungeon_get_square_type(dungeon, 3, 8, 4) != 1 ||
         dm2_v1_dungeon_get_first_thing(dungeon, 3, 8, 4) < 0 ||
         !dm2_v1_runtime_query_creature_at(3, 8, 4, &occupant) ||
@@ -906,6 +543,509 @@ static void check(int condition, const char *message)
         fprintf(stderr, "FAIL: %s\n", message);
         ++failures;
     }
+}
+
+/* FM Towns draws the PC edition's right panel (dm2_v1_boot_uses_pc_interface).
+ * The checks below draw that panel from a party state built here and compare
+ * it with the original pictures. */
+static DM2_V1_HudPartyState pc_squad_party(void)
+{
+    DM2_V1_HudPartyState party;
+    memset(&party, 0, sizeof(party));
+    party.champion_count = 1;
+    party.leader_index = 0;
+    party.dos_squad_route_valid = 1;
+    party.dos_invisibility_source_bound = 1;
+    party.dos_drag_position_source_bound = 1;
+    party.dos_spell_selection_source_bound = 1;
+    party.dos_spell_selected_hero_index = -1;
+    party.dos_sleeping_source_bound = 1;
+    party.status_hero_source_bound = 1;
+    party.status_hero_index = -1;
+    party.towns_game_tick_source_bound = 1;
+    party.champions[0].occupied = 1;
+    party.champions[0].leader = 1;
+    memcpy(party.champions[0].name, "ALEX", 5u);
+    party.champions[0].current_hp_source_bound = 1;
+    party.champions[0].current_hp = 10;
+    party.champions[0].state_source_bound = 1;
+    party.champions[0].damage_source_bound = 1;
+    party.champions[0].damage_timeridx = -1;
+    party.champions[0].stat_bar_color = 7u;
+    party.champions[0].stat_bar_color_source_bound = 1;
+    party.champions[0].dos_party_position_source_bound = 1;
+    party.champions[0].dos_absdir_source_bound = 1;
+    party.champions[0].dos_spell_cooldown_source_bound = 1;
+    party.champions[0].towns_ench_aura_source_bound = 1;
+    return party;
+}
+
+typedef struct {
+    DM2_V1_BootProfile *profile;
+    DM2_V1_GdatSceneM11CommandPlan scene;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceHudLayout layout;
+    const uint8_t *font;
+    uint32_t font_hash;
+    int scene_graphicsset;
+} PcPanel;
+
+static uint8_t pc_frame[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+
+/* push_pull_arrow < 0: arrows at rest. action: the open command panel. */
+static int pc_panel_render(PcPanel *panel, const DM2_V1_HudPartyState *party,
+                           int push_pull_arrow,
+                           const DM2_V1_ViewportActionPanel *action)
+{
+    static DM2_V1_ViewportState viewport;
+    DM2_V1_GdatHudM11CommandPlan plan;
+    int ok;
+    memset(&plan, 0, sizeof(plan));
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(panel->profile, party, &plan))
+        return 0;
+    if (push_pull_arrow >= 0 &&
+        !dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
+            dm2_v1_boot_asset_loader(panel->profile), &plan, 1,
+            push_pull_arrow)) {
+        dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+        return 0;
+    }
+    memset(pc_frame, 0xfe, sizeof(pc_frame));
+    dm2_v1_viewport_init(&viewport, pc_frame, DM2_VP_WIDTH);
+    dm2_v1_viewport_set_asset_loader(&viewport,
+        dm2_v1_boot_asset_loader(panel->profile));
+    viewport.asset_profile = panel->profile;
+    viewport.gdat_scene_material_plan = &panel->scene;
+    dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+    dm2_v1_viewport_set_gdat_interface_palette(&viewport, 1,
+        panel->palette.hash, panel->palette.palette16);
+    dm2_v1_viewport_set_gdat_interface_font(&viewport, panel->font,
+                                            panel->font_hash);
+    dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &panel->layout);
+    dm2_v1_viewport_set_gdat_hud_material_plan(&viewport, &plan);
+    dm2_v1_viewport_set_hud_party(&viewport, party);
+    if (action) {
+        dm2_v1_viewport_set_action_panel(&viewport, action);
+        dm2_v1_viewport_render_screen_owned_passes(&viewport);
+    } else {
+        dm2_v1_render_ui_chrome(&viewport);
+    }
+    ok = !viewport.blocked_material_mask &&
+        viewport.gdat_hud_material_plan_consumed_count == plan.command_count;
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    return ok;
+}
+
+/* Lay one INTERFACE_GENERAL picture, or a cell of it, on the expected page.
+ * FM Towns pixels are physical colour indices, so they compare directly. */
+static int pc_expect(PcPanel *panel, uint8_t *page, int index, int field,
+                     uint16_t rect_id, int cell_w, int cell_h, int cell_x,
+                     int cell_y, int key, int mirror, int color_hero)
+{
+    const DM2_V1_AssetLoader *loader =
+        dm2_v1_boot_asset_loader(panel->profile);
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    DM2_V1_InterfaceRect rect;
+    int16_t sx = 0, sy = 0;
+    int width = 0, height = 0, ok = 0;
+    uint8_t *pixels = dm2_v1_asset_load_image_field(loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, index, field, &width, &height,
+        &format);
+    if (!pixels || format != DM2_IMG_FMT_U4) goto done;
+    if (!cell_w) { cell_w = width; cell_h = height; }
+    if ((cell_x + 1) * cell_w > width || (cell_y + 1) * cell_h > height ||
+        !dm2_v1_boot_query_blit_rect_details(panel->profile, rect_id,
+            cell_w, cell_h, &rect, &sx, &sy)) goto done;
+    if (color_hero >= 0)
+        dm2_v1_asset_color_squad_figure(loader, color_hero, pixels,
+                                        (size_t)width * (size_t)height);
+    for (int y = 0; y < rect.h; ++y)
+        for (int x = 0; x < rect.w; ++x) {
+            int u = sx + x;
+            uint8_t pixel = pixels[(cell_y * cell_h + sy + y) * width +
+                cell_x * cell_w + (mirror ? cell_w - 1 - u : u)];
+            if (pixel != key)
+                page[(rect.y + y) * DM2_VP_WIDTH + rect.x + x] = pixel;
+        }
+    ok = 1;
+done:
+    dm2_v1_asset_free_pixels(pixels);
+    return ok;
+}
+
+/* The whole formation panel: wells, spell and leader pictures, the ground
+ * picture at RECT 47, then each figure with its aura. */
+static int pc_squad_matches(PcPanel *panel, const DM2_V1_HudPartyState *party)
+{
+    static uint8_t expected[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    static uint8_t area[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    DM2_V1_BootExpandedRectReceipt well, ground;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    int width = 0, height = 0;
+    uint8_t *pixels;
+    int samples = 0;
+
+    if (!pc_panel_render(panel, party, -1, NULL)) return 0;
+    memset(expected, 0xfe, sizeof(expected));
+    memset(area, 0, sizeof(area));
+    if (!dm2_v1_boot_query_expanded_rect_receipt(panel->profile, 47u,
+                                                 &ground) || !ground.valid)
+        return 0;
+    for (int slot = 0; slot < party->champion_count; ++slot) {
+        const DM2_V1_HudChampionState *hero = &party->champions[slot];
+        int relative = (hero->dos_party_position + 4 -
+                        party->dos_party_direction) & 3;
+        int mirror = relative == 1 || relative == 2;
+        if (slot + 1 == party->dos_trial_champion) continue;
+        if (!dm2_v1_boot_query_expanded_rect_receipt(panel->profile,
+                (uint16_t)(0x4f + relative), &well) || !well.valid) return 0;
+        for (int y = well.rect.y; y < well.rect.y + well.rect.h; ++y)
+            for (int x = well.rect.x; x < well.rect.x + well.rect.w; ++x) {
+                expected[y * DM2_VP_WIDTH + x] = panel->palette.palette16[0];
+                area[y * DM2_VP_WIDTH + x] = 1;
+            }
+        if (hero->current_hp == 0) continue;
+        if (!pc_expect(panel, expected, 4, (relative <= 1 ? 6 : 8) +
+                    (party->dos_spell_selected_hero_index == slot),
+                (uint16_t)(0x57 + relative), 0, 0, 0, 0, 4, mirror, -1) ||
+            !pc_expect(panel, expected, 4, (relative <= 1 ? 10 : 12) +
+                    (party->leader_index == slot),
+                (uint16_t)(0x53 + relative), 0, 0, 0, 0, 4, mirror, -1))
+            return 0;
+    }
+    pixels = dm2_v1_asset_load_image_field(
+        dm2_v1_boot_asset_loader(panel->profile),
+        DM2_GDAT_CATEGORY_GRAPHICSSET, panel->scene.graphicsset, 0xf5,
+        &width, &height, &format);
+    if (!pixels || width != ground.rect.w || height != ground.rect.h) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            int at = (ground.rect.y + y) * DM2_VP_WIDTH + ground.rect.x + x;
+            expected[at] = pixels[y * width + x];
+            area[at] = 1;
+        }
+    dm2_v1_asset_free_pixels(pixels);
+    for (int slot = 0; slot < party->champion_count; ++slot) {
+        const DM2_V1_HudChampionState *hero = &party->champions[slot];
+        int relative = (hero->dos_party_position + 4 -
+                        party->dos_party_direction) & 3;
+        int direction = (hero->dos_absdir + 4 -
+                         party->dos_party_direction) & 3;
+        if (slot + 1 == party->dos_trial_champion || hero->current_hp == 0 ||
+            relative + 1 == party->dos_drag_position) continue;
+        if (!pc_expect(panel, expected, 6, 0, (uint16_t)(0x35 + relative),
+                17, 17, direction + (party->dos_invisibility ? 4 : 0), 0,
+                12, 0, slot) ||
+            (hero->towns_ench_power &&
+             !pc_expect(panel, expected, 7, hero->towns_ench_aura,
+                (uint16_t)(0x35 + relative), 21, 21, direction,
+                (int)(party->towns_game_tick & 3u), 12, 0, -1)))
+            return 0;
+    }
+    for (int at = 0; at < DM2_VP_WIDTH * DM2_VP_HEIGHT; ++at) {
+        if (!area[at]) continue;
+        if (pc_frame[at] != expected[at]) return 0;
+        ++samples;
+    }
+    return samples >= 43 * 43;
+}
+
+/* Glyphs of a name or number in one colour, without their shadow. */
+static int pc_text_matches(const uint8_t *page, const uint8_t *font, int left,
+                           int top, const char *text, int rows, uint8_t color)
+{
+    int samples = 0;
+    for (size_t glyph = 0; text[glyph]; ++glyph)
+        for (int y = 0; y < rows; ++y) {
+            uint8_t bits = font[y * 128 + (unsigned char)text[glyph]];
+            for (int x = 0; x < 5; ++x) {
+                if (!(bits & (0x10u >> x))) continue;
+                if (page[(top + y) * DM2_VP_WIDTH + left + (int)glyph * 6 +
+                         x] != color) return 0;
+                ++samples;
+            }
+        }
+    return samples > 0;
+}
+
+/* After gray overlay: black checker, the rest as awake. Pixels that the
+ * later leader picture covers (not 0xfe in over) keep their own colour. */
+static int pc_grayed(PcPanel *panel, const uint8_t *awake,
+                     const DM2_V1_InterfaceRect *rect, const uint8_t *over)
+{
+    DM2_V1_InterfaceRect group;
+    int changed = 0;
+    if (!dm2_v1_boot_query_scale_rect(panel->profile, 11u, 10000, 10000,
+                                      &group)) return 0;
+    for (int y = 0; y < rect->h; ++y)
+        for (int x = 0; x < rect->w; ++x) {
+            int at = (rect->y + y) * DM2_VP_WIDTH + rect->x + x;
+            int lx = rect->x - group.x, ly = rect->y - group.y;
+            int phase = (ly ^ (ly * group.w + lx)) & 1;
+            int black = ((phase + x + y) & 1) == 0;
+            uint8_t want = black ? panel->palette.palette16[0] : awake[at];
+            if (over && over[at] != 0xfe) want = awake[at];
+            if (pc_frame[at] != want) return 0;
+            changed += want != awake[at];
+        }
+    return changed > 0;
+}
+
+static void check_towns_pc_panel(DM2_V1_BootProfile *profile)
+{
+    static PcPanel panel;
+    static uint8_t rest[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_V1_HudPartyState squad = pc_squad_party();
+    DM2_V1_InterfaceRect rect;
+
+    memset(&panel, 0, sizeof(panel));
+    panel.profile = profile;
+    int ready = dm2_v1_boot_gdat_scene_m11_command_plan(profile, 2,
+                                                        &panel.scene) &&
+        dm2_v1_boot_interface_palette(profile, &panel.palette) &&
+        dm2_v1_boot_interface_hud_layout(profile, &panel.layout) &&
+        dm2_v1_boot_interface_font_table(profile, &panel.font,
+                                         &panel.font_hash);
+    check(ready, "FM Towns panel checks bind the original scene and interface");
+    if (!ready) goto done;
+    {
+        /* SKULL.EXP 0x3a004 fills the icon with the champion's color
+         * (table at 0x4570) and lays the one sheet over it. */
+        static const uint8_t colors[4] = { 7u, 11u, 8u, 14u };
+        int colored = 1;
+        for (int hero = 0; hero < 4; ++hero) {
+            uint8_t icon[3] = { 2u, 12u, 5u };
+            dm2_v1_asset_color_squad_figure(loader, hero, icon, 3u);
+            colored &= dm2_v1_asset_squad_figure_field(loader, hero) == 0 &&
+                icon[0] == colors[hero] && icon[1] == 12u && icon[2] == 5u;
+        }
+        check(colored, "FM Towns draws all four champions from one sheet, each in his own color");
+    }
+    {
+        int sheet_w = 0, sheet_h = 0, aura_w = 0, aura_h = 0;
+        DM2_ImageFormat sheet_format = DM2_IMG_FMT_UNKNOWN;
+        DM2_ImageFormat aura_format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t *sheet = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, 0, &sheet_w, &sheet_h,
+            &sheet_format);
+        uint8_t *aura = dm2_v1_asset_load_image_field(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, 0, &aura_w, &aura_h,
+            &aura_format);
+        check(sheet && sheet_w == 136 && sheet_h == 17 &&
+                  sheet_format == DM2_IMG_FMT_U4,
+              "HME-242 source sheet contains the four global-invisibility figure frames");
+        check(aura && aura_w == 84 && aura_h == 84 &&
+                  aura_format == DM2_IMG_FMT_U4,
+              "FM Towns authentic aura is a 4x4 U4 sheet");
+        dm2_v1_asset_free_pixels(sheet);
+        dm2_v1_asset_free_pixels(aura);
+    }
+    {
+        /* Command plan: six arrows, then one status pane per champion. */
+        DM2_V1_GdatHudM11CommandPlan plan;
+        DM2_V1_BootExpandedRectReceipt table;
+        memset(&plan, 0, sizeof(plan));
+        int bound = dm2_v1_boot_gdat_hud_m11_command_plan(profile, &squad,
+                                                          &plan) &&
+            plan.command_count == 7 &&
+            dm2_v1_boot_query_expanded_rect_receipt(profile, 0xa1u, &table) &&
+            table.valid && table.raw4_hash;
+        for (int arrow = 0; bound && arrow < 6; ++arrow) {
+            const DM2_V1_GdatHudM11Command *c = &plan.commands[arrow];
+            bound = dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                        (uint16_t)(40 + arrow), 29, 23, &rect) &&
+                c->kind == DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW &&
+                c->destination_rect_id == (uint16_t)(40 + arrow) &&
+                c->gdat_category == DM2_GDAT_CATEGORY_INTERFACE_GENERAL &&
+                c->gdat_index == 3 && c->gdat_field == 2 + arrow * 2 &&
+                c->width == 29 && c->height == 23 &&
+                c->destination.x == rect.x && c->destination.y == rect.y &&
+                c->destination.w == rect.w && c->destination.h == rect.h;
+        }
+        check(bound,
+              "FM Towns movement arrows bind all six authentic GDAT fields and RAW4 placements");
+        check(bound && plan.commands[6].gdat_index == 2 &&
+                  plan.commands[6].gdat_field == 0 &&
+                  plan.commands[6].destination_rect_id == 0xa1 &&
+                  plan.commands[6].destination_table_hash == table.raw4_hash &&
+                  plan.commands[6].destination.x == 0 &&
+                  plan.commands[6].destination.y == 0 &&
+                  plan.commands[6].destination.w == 77 &&
+                  plan.commands[6].destination.h == 37,
+              "FM Towns plan places the champion status pane at RECT 0xa1");
+        dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    }
+    for (int relative = 0; relative < 4; ++relative) {
+        squad.champions[0].dos_party_position = (uint8_t)relative;
+        for (int direction = 0; direction < 4; ++direction) {
+            squad.champions[0].dos_absdir = (uint8_t)direction;
+            for (int invisible = 0; invisible < 2; ++invisible) {
+                squad.dos_invisibility = (uint8_t)invisible;
+                check(pc_squad_matches(&panel, &squad),
+                      "FM Towns formation panel draws icons, ground and figure frame at each position and facing");
+            }
+        }
+    }
+    squad = pc_squad_party();
+    squad.champions[0].towns_ench_power = 12;
+    for (int direction = 0; direction < 4; ++direction)
+        for (int tick = 0; tick < 4; ++tick) {
+            squad.champions[0].dos_absdir = (uint8_t)direction;
+            squad.towns_game_tick = (uint32_t)tick;
+            check(pc_squad_matches(&panel, &squad),
+                  "FM Towns aura frame follows facing and game tick over the figure");
+        }
+    squad = pc_squad_party();
+    squad.champions[0].towns_ench_power = 12;
+    for (int relative = 0; relative < 4; ++relative) {
+        /* A figure carried by the pointer is omitted with its aura. */
+        squad.champions[0].dos_party_position = (uint8_t)relative;
+        squad.dos_drag_position = (uint8_t)(relative + 1);
+        check(pc_squad_matches(&panel, &squad),
+              "FM Towns omits the carried position's figure and aura");
+    }
+    squad = pc_squad_party();
+    squad.champion_count = 4;
+    for (int i = 1; i < 4; ++i) {
+        squad.champions[i] = squad.champions[0];
+        squad.champions[i].leader = 0;
+        squad.champions[i].dos_party_position = (uint8_t)i;
+        squad.champions[i].dos_absdir = (uint8_t)i;
+    }
+    squad.champions[0].towns_ench_power = 12;
+    check(pc_squad_matches(&panel, &squad),
+          "FM Towns four-hero formation draws every hero and the aura");
+    squad = pc_squad_party();
+    squad.champions[0].current_hp = 0;
+    check(pc_squad_matches(&panel, &squad),
+          "FM Towns dead squad slot clears its source well");
+    {
+        DM2_V1_GdatHudM11CommandPlan plan;
+        memset(&plan, 0, sizeof(plan));
+        check(dm2_v1_boot_gdat_hud_m11_command_plan(profile, &squad, &plan) &&
+                  plan.command_count == 7 && plan.commands[6].gdat_field == 1,
+              "FM Towns zero-HP hero selects the death pane");
+        dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    }
+    squad = pc_squad_party();
+    for (int leader = 0; leader < 2; ++leader) {
+        /* Only the event hero's name is orange. */
+        squad.champion_count = 2;
+        squad.champions[1] = squad.champions[0];
+        squad.champions[1].leader = !leader;
+        squad.champions[1].dos_party_position = 1;
+        squad.champions[0].leader = leader;
+        squad.leader_index = leader ? 0 : 1;
+        check(pc_panel_render(&panel, &squad, -1, NULL) &&
+                  dm2_v1_boot_query_blit_rect_for_dimensions(profile, 165,
+                      23, 5, &rect) &&
+                  pc_text_matches(pc_frame, panel.font, rect.x, rect.y,
+                      "ALEX", 6, panel.palette.palette16[leader ? 9 : 15]),
+              "FM Towns top status name uses the source font over the status pane");
+    }
+    squad = pc_squad_party();
+    {
+        int changed = 0;
+        int rendered = pc_panel_render(&panel, &squad, -1, NULL);
+        memcpy(rest, pc_frame, sizeof(rest));
+        rendered &= pc_panel_render(&panel, &squad, 2, NULL) &&
+            dm2_v1_boot_query_blit_rect_for_dimensions(profile, 42, 29, 23,
+                                                       &rect);
+        for (int y = 0; rendered && y < rect.h; ++y)
+            for (int x = 0; x < rect.w; ++x) {
+                int at = (rect.y + y) * DM2_VP_WIDTH + rect.x + x;
+                changed += pc_frame[at] != rest[at];
+            }
+        check(rendered && changed > 0,
+              "FM Towns active arrow panel retains squad HUD and highlights the selected source image");
+    }
+    {
+        DM2_V1_InterfaceRect icon;
+        DM2_V1_BootExpandedRectReceipt ground;
+        int awake = pc_panel_render(&panel, &squad, -1, NULL) &&
+            dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x57, 18, 13,
+                                                       &icon) &&
+            dm2_v1_boot_query_expanded_rect_receipt(profile, 47u, &ground) &&
+            ground.valid;
+        memcpy(rest, pc_frame, sizeof(rest));
+        static uint8_t over[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+        memset(over, 0xfe, sizeof(over));
+        awake = awake && pc_expect(&panel, over, 4, 11, 0x53, 0, 0, 0, 0, 4,
+                                   0, -1);
+        squad.champions[0].dos_spell_cooldown = 1;
+        check(awake && pc_panel_render(&panel, &squad, -1, NULL) &&
+                  pc_grayed(&panel, rest, &icon, over),
+              "FM Towns cooling spell icon gets the source gray checker");
+        squad.champions[0].dos_spell_cooldown = 0;
+        squad.dos_sleeping = 1;
+        check(awake && pc_panel_render(&panel, &squad, -1, NULL) &&
+                  pc_grayed(&panel, rest, &icon, NULL) &&
+                  pc_grayed(&panel, rest, &ground.rect, NULL),
+              "FM Towns sleeping party grays the spell icon and the formation");
+        squad.dos_sleeping = 0;
+    }
+    {
+        /* Command slot: both buttons and the name over the black RECT 11. */
+        static const int fields[2] = { 20, 14 };
+        static const uint16_t rects[2] = { 0x3c, 0x3b };
+        static uint8_t expected[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+        squad.dos_command_slot_name_source_bound = 1;
+        int drawn = pc_panel_render(&panel, &squad, -1, NULL);
+        memset(expected, 0xfe, sizeof(expected));
+        for (int i = 0; i < 2; ++i)
+            drawn &= pc_expect(&panel, expected, 4, fields[i], rects[i],
+                               0, 0, 0, 0, -1, 0, -1);
+        drawn = drawn && dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 0x3d, 23, 5, &rect);
+        for (int at = 0; drawn && at < DM2_VP_WIDTH * DM2_VP_HEIGHT; ++at) {
+            int x = at % DM2_VP_WIDTH, y = at / DM2_VP_WIDTH;
+            /* The name and its shadow lie over the wide button. */
+            if (x >= rect.x && x <= rect.x + rect.w &&
+                y >= rect.y && y <= rect.y + rect.h + 1) continue;
+            if (expected[at] != 0xfe && pc_frame[at] != expected[at])
+                drawn = 0;
+        }
+        check(drawn && pc_text_matches(pc_frame, panel.font, rect.x, rect.y,
+                      "ALEX", 6, panel.palette.palette16[9]),
+              "FM Towns native command-slot uses source pictures and font");
+    }
+    {
+        /* The acting champion's figure and aura stand at RECT 94. */
+        static uint8_t expected[DM2_VP_WIDTH * DM2_VP_HEIGHT];
+        DM2_V1_ViewportActionPanel action;
+        squad = pc_squad_party();
+        squad.champions[0].dos_absdir = 2;
+        memset(&action, 0, sizeof(action));
+        action.kind = DM2_V1_ACTION_PANEL_HAND;
+        int plain = pc_panel_render(&panel, &squad, -1, &action);
+        memcpy(rest, pc_frame, sizeof(rest));
+        squad.champions[0].towns_ench_power = 12;
+        squad.towns_game_tick = 2;
+        int enchanted = pc_panel_render(&panel, &squad, -1, &action);
+        memset(expected, 0xfe, sizeof(expected));
+        int composed = pc_expect(&panel, expected, 6, 0, 94, 17, 17, 2, 0,
+                                 12, 0, 0);
+        int figure = composed, aura = 0;
+        for (int at = 0; at < DM2_VP_WIDTH * DM2_VP_HEIGHT; ++at)
+            if (expected[at] != 0xfe && rest[at] != expected[at]) figure = 0;
+        composed &= pc_expect(&panel, expected, 7, 0, 94, 21, 21, 2, 2,
+                              12, 0, -1);
+        for (int at = 0; at < DM2_VP_WIDTH * DM2_VP_HEIGHT; ++at) {
+            if (expected[at] == 0xfe) continue;
+            if (pc_frame[at] != expected[at]) composed = 0;
+            aura += pc_frame[at] != rest[at];
+        }
+        check(plain && figure,
+              "FM Towns command panel draws the acting champion's facing figure");
+        check(enchanted && composed && aura > 0,
+              "FM Towns active enchantment adds its aura frame to the acting champion");
+    }
+done:
+    dm2_v1_gdat_scene_m11_command_plan_free(&panel.scene);
 }
 
 static int preselection_cell_matches(const DM2_V1_GameLoadWorldOwner *owner,
@@ -1168,11 +1308,6 @@ int main(void)
                   (DM2_V1_BootProfile *)view.dm2BootProfile,
                   &runtime_receipt) && runtime_receipt.runtime_ready,
               "FM Towns M11 publishes the complete source GAME_LOAD session");
-    check(test_towns_command_slot_and_status_text(
-              (DM2_V1_BootProfile *)view.dm2BootProfile),
-          "FM Towns native command-slot and selected status use source pixels");
-    check(test_towns_formation_aura((DM2_V1_BootProfile *)view.dm2BootProfile),
-          "FM Towns formation aura follows the figure and source transparency");
     /* FM Towns IMG2/IMG6 pixels are physical 16-colour indices.  The runtime
      * scene must therefore install its active GRAPHICSSET palette before the
      * M11 frame is presented; INTERFACE_GENERAL's menu palette produces the
@@ -1263,8 +1398,18 @@ int main(void)
             size_t right_panel_pixels = 0u;
             size_t squad_icon_pixels = 0u;
             size_t backdrop_matches = 0u;
-            size_t backdrop_source_black = 0u;
             size_t backdrop_sample_count = 0u;
+            DM2_V1_InterfaceRect figure;
+            DM2_V1_RuntimeSourceHeroStateReceipt first_hero;
+            int relative = 0;
+            memset(&first_hero, 0, sizeof(first_hero));
+            memset(&figure, 0, sizeof(figure));
+            if (dm2_v1_runtime_get_source_hero_state(0u, &first_hero))
+                relative = (first_hero.party_position + 4 -
+                            dm2_v1_runtime_get_party_dir()) & 3;
+            (void)dm2_v1_boot_query_blit_rect_for_dimensions(
+                (DM2_V1_BootProfile *)view.dm2BootProfile,
+                (uint16_t)(0x35 + relative), 17, 17, &figure);
             memset(&live_receipt, 0, sizeof(live_receipt));
             memset(&backdrop_rect, 0, sizeof(backdrop_rect));
             int live_ok = dm2_v1_runtime_last_m11_frame_receipt(&live_receipt);
@@ -1292,37 +1437,34 @@ int main(void)
                 backdrop_height == backdrop_rect.rect.h &&
                 backdrop_rect.rect.x + backdrop_width <= M11_FB_WIDTH &&
                 backdrop_rect.rect.y + backdrop_height <= M11_FB_HEIGHT) {
-                backdrop_sample_count =
-                    (size_t)backdrop_width * (size_t)backdrop_height;
                 for (int py = 0; py < backdrop_height; ++py) {
                     for (int px = 0; px < backdrop_width; ++px) {
-                        uint8_t source =
-                            backdrop_pixels[py * backdrop_width + px];
-                        uint8_t presented = framebuffer[
-                            (backdrop_rect.rect.y + py) * M11_FB_WIDTH +
-                            backdrop_rect.rect.x + px];
-                        if (source == 0u) ++backdrop_source_black;
-                        if (source == presented) ++backdrop_matches;
+                        int fx = backdrop_rect.rect.x + px;
+                        int fy = backdrop_rect.rect.y + py;
+                        /* The champion's figure stands over the ground. */
+                        if (fx >= figure.x && fx < figure.x + figure.w &&
+                            fy >= figure.y && fy < figure.y + figure.h)
+                            continue;
+                        ++backdrop_sample_count;
+                        /* The interface's colours are 16-31 of the frame. */
+                        if (framebuffer[fy * M11_FB_WIDTH + fx] ==
+                            16u + backdrop_pixels[py * backdrop_width + px])
+                            ++backdrop_matches;
                     }
                 }
-                printf("DM2 FM Towns authentic F5 backdrop: rect47=%d,%d,%d,%d "
-                       "image=%dx%d palette-index-0=%zu/%zu exact-pixels=%zu/%zu\n",
-                       backdrop_rect.rect.x, backdrop_rect.rect.y,
-                       backdrop_rect.rect.w, backdrop_rect.rect.h,
-                       backdrop_width, backdrop_height, backdrop_source_black,
-                       backdrop_sample_count, backdrop_matches,
-                       backdrop_sample_count);
             }
             check(live_ok && live_receipt.valid &&
                       dm2_v1_runtime_get_active_champion_index() == -1 &&
                       live_receipt.hud_material_plan_required &&
-                      live_receipt.hud_material_plan_command_count == 11 &&
+                      /* six arrows and one status pane */
+                      live_receipt.hud_material_plan_command_count == 7 &&
                       live_receipt.hud_material_plan_consumed &&
                       live_receipt.hud_material_plan_hash != 0u &&
                       backdrop_sample_count > 0u &&
                       backdrop_matches == backdrop_sample_count &&
                       right_panel_pixels > 1000u && squad_icon_pixels > 0u &&
-                      dm2_v1_runtime_last_asset_hud_portrait_count() > 0 &&
+                      /* a portrait is drawn only on an open sheet */
+                      dm2_v1_runtime_last_asset_hud_portrait_count() == 0 &&
                       dm2_v1_runtime_last_fallback_hud_portrait_count() == 0,
                   "FM Towns post-confirm M11 frame presents the authentic F5 backdrop and squad icons");
             dm2_v1_asset_free_pixels(backdrop_pixels);
@@ -1431,13 +1573,54 @@ int main(void)
               &hud_render_receipt) &&
               hud_render_receipt.v1_succeeded &&
               hud_render_receipt.runtime_m11_frame_hud_material_plan_required &&
-              hud_render_receipt.runtime_m11_frame_hud_material_plan_command_count >= 4 &&
+              hud_render_receipt.runtime_m11_frame_hud_material_plan_command_count == 7 &&
               hud_render_receipt.runtime_m11_frame_hud_material_plan_consumed &&
               hud_render_receipt.runtime_render_no_core_fallbacks &&
-              dm2_v1_runtime_last_asset_hud_portrait_count() > 0 &&
               dm2_v1_runtime_last_fallback_hud_portrait_count() == 0 &&
               hud_render_receipt.runtime_render_blocked_material_draw_count == 0,
-          "FM Towns keeps the source HeroType portrait and squad HUD after selecting an active champion");
+          "FM Towns keeps the squad HUD after selecting an active champion");
+    check(dm2_v1_runtime_select_status_champion(0) &&
+              dm2_v1_boot_runtime_render_frame(
+                  (DM2_V1_BootProfile *)view.dm2BootProfile, framebuffer,
+                  M11_FB_WIDTH, M11_FB_WIDTH, M11_FB_HEIGHT, NULL, NULL,
+                  &hud_render_receipt) &&
+              hud_render_receipt.runtime_m11_frame_hud_material_plan_command_count == 8 &&
+              dm2_v1_runtime_last_asset_hud_portrait_count() == 1 &&
+              dm2_v1_runtime_last_fallback_hud_portrait_count() == 0 &&
+              hud_render_receipt.runtime_render_blocked_material_draw_count == 0,
+          "FM Towns keeps the source HeroType portrait on the champion's sheet");
+    {
+        /* The sheet's health, stamina and mana numbers (RECT 0x226..). */
+        DM2_V1_BootProfile *boot = (DM2_V1_BootProfile *)view.dm2BootProfile;
+        const uint8_t *font = NULL;
+        uint32_t font_hash = 0u;
+        int v[6];
+        int numbers = dm2_v1_boot_interface_font_table(boot, &font,
+                                                       &font_hash) &&
+            dm2_v1_runtime_get_hero_vitals(0, v);
+        view.inventoryPanelActive = 1;
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        view.inventoryPanelActive = 0;
+        for (int i = 0; numbers && i < 3; ++i) {
+            char text[32];
+            DM2_V1_InterfaceRect at;
+            int text_w = 0, text_h = 0;
+            snprintf(text, sizeof(text), "%3d/%3d",
+                     i == 1 ? v[2] / 10 : v[i * 2],
+                     i == 1 ? v[3] / 10 : v[i * 2 + 1]);
+            dm2_v1_text_size(text, &text_w, &text_h);
+            numbers = dm2_v1_boot_query_blit_rect_for_dimensions(
+                          boot, (uint16_t)(0x226 + i), text_w, text_h, &at) &&
+                /* the sheet is drawn from line 40 down */
+                pc_text_matches(framebuffer, font, at.x,
+                                at.y + at.h - 5 + 40,
+                                text, 5,
+                                16u + 13u);
+        }
+        check(numbers, "FM Towns champion sheet writes the three live vitals in the source font");
+        (void)dm2_v1_runtime_select_status_champion(-1);
+    }
     {
         int source_slot = -1;
         uint32_t source_object = 0u;
@@ -1608,60 +1791,50 @@ int main(void)
               "FM Towns retains the source inventory eye context");
         check(!eye_native_geometry_available || exercised_m11_inventory_eye,
               "FM Towns M11 only dispatches the eye event with native RAW4 geometry");
-        for (candidate_index = 0u;
-             candidate_index < dm2_v1_dungeon_input_owner_fmtowns_candidate_count(
-                                   &input_owner) && !exercised_m11_inventory_pointer;
-             ++candidate_index) {
-            DM2_V1_FmtownsMouseInputCandidate candidate;
-            DM2_V1_BootExpandedRectReceipt native_rect;
-            unsigned int context_count;
-            unsigned int context_ordinal;
-            if (!dm2_v1_dungeon_input_owner_fmtowns_candidate(
-                    &input_owner, candidate_index, &candidate) ||
-                !(candidate.button_mask & 0x0003u) ||
-                !dm2_v1_dungeon_input_owner_fmtowns_candidate_native_rect(
-                    &input_owner, candidate_index, &native_rect) ||
-                !native_rect.valid)
-                continue;
-            context_count =
-                dm2_v1_dungeon_input_owner_fmtowns_candidate_context_count(
-                    &input_owner, candidate_index);
-            for (context_ordinal = 0u;
-                 context_ordinal < context_count &&
-                 !exercised_m11_inventory_pointer;
-                 ++context_ordinal) {
-                Dm2TouchClickZonePc34Compat context;
-                int source_slot = -1;
-                memset(&context, 0, sizeof(context));
-                if (!dm2_v1_dungeon_input_owner_fmtowns_candidate_context_at(
-                        &input_owner, candidate_index, context_ordinal,
-                        &context) ||
-                    context.view != DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT)
-                    continue;
-                check(M11_GameView_HandlePointerButton(
-                          &view, native_rect.rect.x,
-                          native_rect.rect.y,
-                          candidate.button_mask & 0x0003u) ==
-                          M11_GAME_INPUT_REDRAW,
-                      "FM Towns M11 pointer consumes an authenticated inventory context");
-                if (dm2_v1_fmtowns_inventory_slot_for_context(
-                        &context, &source_slot)) {
-                    check(view.inventorySelectedSlot == source_slot,
-                          "FM Towns M11 pointer retains the authenticated inventory slot");
-                    if (source_slot == populated_source_slot) {
-                        check(dm2_v1_runtime_get_champion_inventory_object(
-                                  0u, (uint8_t)source_slot) == 0u &&
-                                  dm2_v1_runtime_get_leader_hand_object() ==
-                                      populated_source_object,
-                              "FM Towns M11 inventory click commits the authenticated source item exchange");
-                        memset(&inventory_receipt, 0,
-                               sizeof(inventory_receipt));
-                        check(dm2_v1_boot_runtime_swap_inventory_slot(
-                                  (DM2_V1_BootProfile *)view.dm2BootProfile,
-                                  0, source_slot, &inventory_receipt) == 1,
-                              "FM Towns restores the source inventory after pointer transaction coverage");
+        {
+            const DM2_V1_BootProfile *boot =
+                (const DM2_V1_BootProfile *)view.dm2BootProfile;
+            DM2_V1_DungeonInputOwner pc_owner;
+            const int hero = dm2_v1_runtime_get_inventory_eye_champion_index();
+            int slot_x = -1, slot_y = -1;
+            if (populated_source_slot >= 0 && hero >= 0 &&
+                dm2_v1_dungeon_input_owner_init(&pc_owner,
+                                                boot->graphics_md5)) {
+                for (int py = 0; py < M11_FB_HEIGHT && slot_x < 0; ++py)
+                    for (int px = 0; px < M11_FB_WIDTH && slot_x < 0; ++px) {
+                        DM2_V1_DungeonInputReceipt hit;
+                        /* Sheet events 28.. are the champion's own slots. */
+                        if (dm2_v1_dungeon_input_owner_route_pc_view(
+                                &pc_owner,
+                                DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                                (int16_t)px, (int16_t)py,
+                                DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL,
+                                &hit) && hit.accepted &&
+                            hit.event_index ==
+                                28 + populated_source_slot) {
+                            slot_x = hit.source_x + hit.source_w / 2;
+                            slot_y = hit.source_y + hit.source_h / 2;
+                        }
                     }
-                }
+            }
+            if (slot_x >= 0) {
+                check(M11_GameView_HandlePointerButton(
+                          &view, slot_x, slot_y,
+                          DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                          M11_GAME_INPUT_REDRAW,
+                      "FM Towns M11 pointer consumes a source inventory slot");
+                check(view.inventorySelectedSlot == populated_source_slot,
+                      "FM Towns M11 pointer retains the authenticated inventory slot");
+                check(dm2_v1_runtime_get_champion_inventory_object(
+                          0u, (uint8_t)populated_source_slot) == 0u &&
+                          dm2_v1_runtime_get_leader_hand_object() ==
+                              populated_source_object,
+                      "FM Towns M11 inventory click commits the authenticated source item exchange");
+                memset(&inventory_receipt, 0, sizeof(inventory_receipt));
+                check(dm2_v1_boot_runtime_swap_inventory_slot(
+                          (DM2_V1_BootProfile *)view.dm2BootProfile,
+                          0, populated_source_slot, &inventory_receipt) == 1,
+                      "FM Towns restores the source inventory after pointer transaction coverage");
                 exercised_m11_inventory_pointer = 1;
             }
         }
@@ -1822,10 +1995,10 @@ int main(void)
                     }
                 }
             }
-            check(inventory_context_count == 129u,
-                  "FM Towns retains 129 source inventory contexts with native RAW4 geometry");
-            check(inventory_native_gap_count == 37u,
-                  "FM Towns keeps 37 inventory controls fail-closed without Towns RAW4 geometry");
+            check(inventory_context_count == 131u,
+                  "FM Towns retains 131 source inventory contexts with native RAW4 geometry");
+            check(inventory_native_gap_count == 35u,
+                  "FM Towns keeps 35 inventory controls fail-closed without Towns RAW4 geometry");
             check(exercised_inventory_route,
                   "FM Towns exercises an authenticated inventory route against real RAW4 data");
             check(equipment_slot_seen[0] && equipment_slot_seen[1] &&
@@ -1866,35 +2039,54 @@ int main(void)
               action_rect.rect.h > 0,
           "FM Towns exposes the champion-1 action-hand RAW4 rectangle at its party-relative slot");
     if (action_rect.valid) {
-        DM2_V1_RuntimeSourceHeroStateReceipt action_hero;
-        M11_GameInputResult action_result;
-        memset(&action_hero, 0, sizeof(action_hero));
-        (void)dm2_v1_runtime_get_source_hero_state(0u, &action_hero);
         memset(&input_receipt, 0, sizeof(input_receipt));
-        {
-            int route_ok = dm2_v1_dungeon_input_owner_route(
+        check(dm2_v1_dungeon_input_owner_route(
                   &input_owner, action_rect.rect.x,
                   action_rect.rect.y, DM1_V1_MOUSE_MASK_LEFT_PC34,
-                  NULL, NULL, &input_receipt);
-            check(route_ok && input_receipt.accepted &&
-                  input_receipt.event_index == 122u,
-                  "FM Towns native action-hand rect resolves to event 122 for party-relative slot 3");
-        }
-        action_result = M11_GameView_HandlePointerButton(
-            &view, action_rect.rect.x + action_rect.rect.w / 2,
-            action_rect.rect.y + action_rect.rect.h / 2,
-            DM1_V1_MOUSE_MASK_LEFT_PC34);
-        if (action_result != M11_GAME_INPUT_REDRAW) {
-            fprintf(stderr, "DM2 FM Towns action-hand click: result=%d rect="
-                    "%d,%d,%d,%d party-direction=%d hero={hp:%d "
-                    "position:%d} active=%d\n",
-                    (int)action_result, action_rect.rect.x,
-                    action_rect.rect.y, action_rect.rect.w,
-                    action_rect.rect.h, dm2_v1_runtime_get_party_dir(),
-                    action_hero.cur_hp, action_hero.party_position,
-                    dm2_v1_runtime_get_active_champion_index());
-        }
-        check(action_result == M11_GAME_INPUT_REDRAW,
+                  NULL, NULL, &input_receipt) && input_receipt.accepted &&
+              input_receipt.event_index == 122u,
+              "FM Towns native action-hand rect resolves to event 122 for party-relative slot 3");
+    }
+    {
+        /* On the PC panel the champion's hands stand at his place in the
+         * formation, and the open command panel covers them: close it with
+         * its cross (RECT 0x3b), then click. */
+        static const uint16_t hand_rects[4] = { 0x4a, 0x4b, 0x4c, 0x4d };
+        DM2_V1_RuntimeSourceHeroStateReceipt action_hero;
+        DM2_V1_BootExpandedRectReceipt cross, own, empty;
+        memset(&action_hero, 0, sizeof(action_hero));
+        int found = dm2_v1_runtime_get_source_hero_state(0u, &action_hero);
+        int relative = (action_hero.party_position + 4 -
+                        dm2_v1_runtime_get_party_dir()) & 3;
+        found = found && dm2_v1_boot_query_expanded_rect_receipt(
+                    (DM2_V1_BootProfile *)view.dm2BootProfile, 0x3bu,
+                    &cross) && cross.valid &&
+            dm2_v1_boot_query_expanded_rect_receipt(
+                (DM2_V1_BootProfile *)view.dm2BootProfile,
+                hand_rects[relative], &own) && own.valid &&
+            dm2_v1_boot_query_expanded_rect_receipt(
+                (DM2_V1_BootProfile *)view.dm2BootProfile,
+                hand_rects[(relative + 2) & 3], &empty) && empty.valid;
+        check(found && M11_GameView_HandlePointerButton(
+                  &view, cross.rect.x + cross.rect.w / 2,
+                  cross.rect.y + cross.rect.h / 2,
+                  DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+                  !dm2_v1_runtime_active_hand_panel_visible(),
+              "FM Towns command panel closes through its cross");
+        for (step = 0; step < 4; ++step)
+            (void)M11_GameView_AdvanceIdleTick(&view);
+        check(found && M11_GameView_HandlePointerButton(
+                  &view, empty.rect.x + empty.rect.w / 2,
+                  empty.rect.y + empty.rect.h / 2,
+                  DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_IGNORED,
+              "FM Towns empty formation place has no hand to click");
+        check(found && M11_GameView_HandlePointerButton(
+                  &view, own.rect.x + own.rect.w / 2,
+                  own.rect.y + own.rect.h / 2,
+                  DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+                  dm2_v1_runtime_active_hand_panel_visible() &&
+                  dm2_v1_runtime_get_active_champion_index() == 0 &&
+                  dm2_v1_runtime_get_active_hand() == 0,
               "FM Towns native action-hand click reaches the source event route");
     }
     memset(&command_rect, 0, sizeof(command_rect));
@@ -1930,8 +2122,10 @@ int main(void)
             memset(&input_receipt, 0, sizeof(input_receipt));
             check(dm2_v1_dungeon_input_owner_route(
                   &input_owner,
-                  (int16_t)(source_rect.rect.x + source_rect.rect.w / 2),
-                      (int16_t)(source_rect.rect.y + source_rect.rect.h / 2),
+                  /* near the top left: lower down, the command rows lie
+                   * over the upper hand rectangles */
+                  (int16_t)(source_rect.rect.x + 2),
+                      (int16_t)(source_rect.rect.y + 4),
                       DM1_V1_MOUSE_MASK_LEFT_PC34,
                       NULL, NULL, &input_receipt) && input_receipt.accepted &&
                       input_receipt.event_index ==
@@ -2009,6 +2203,11 @@ int main(void)
             int authentic_bars_visible = have_live_state && have_layout &&
                 have_palette && live_party.champion_count > 0;
 
+            DM2_V1_GdatHudM11CommandPlan pane_plan;
+            memset(&pane_plan, 0, sizeof(pane_plan));
+            authentic_bars_visible = authentic_bars_visible &&
+                dm2_v1_boot_gdat_hud_m11_command_plan(
+                    (DM2_V1_BootProfile *)profile, &live_party, &pane_plan);
             if (authentic_bars_visible) {
                 for (int slot = 0; slot < live_party.champion_count; ++slot) {
                     const DM2_V1_HudChampionState *hero =
@@ -2043,13 +2242,25 @@ int main(void)
                             authentic_bars_visible = 0;
                             break;
                         }
+                        const DM2_V1_GdatHudM11Command *pane =
+                            &pane_plan.commands[6 + slot];
+                        if (pane->gdat_index != 2 ||
+                            pane->destination_rect_id != 0xa1 + slot) {
+                            authentic_bars_visible = 0;
+                            break;
+                        }
                         for (int by = full.y; by < full.y + full.h; ++by) {
                             for (int bx = full.x; bx < full.x + full.w; ++bx) {
                                 int filled = scale && bx >= fill.x &&
                                     bx < fill.x + fill.w && by >= fill.y &&
                                     by < fill.y + fill.h;
-                                uint8_t expected = source_palette.palette16[
-                                    filled ? hero->stat_bar_color : 0];
+                                uint8_t expected = filled
+                                    ? source_palette.palette16[
+                                          hero->stat_bar_color]
+                                    : pane->palette16[pane->pixels[
+                                          (by - pane->destination.y) *
+                                              pane->width +
+                                          bx - pane->destination.x] & 15u];
                                 if (framebuffer[by * M11_FB_WIDTH + bx] != expected)
                                     authentic_bars_visible = 0;
                             }
@@ -2057,821 +2268,34 @@ int main(void)
                     }
                 }
             }
+            dm2_v1_gdat_hud_m11_command_plan_free(&pane_plan);
             check(authentic_bars_visible,
                   "FM Towns live champion vitals paint all three source-positioned bars from authenticated state and palette");
         }
+        check_towns_pc_panel((DM2_V1_BootProfile *)view.dm2BootProfile);
         {
-            const DM2_V1_BootProfile *profile =
-                (const DM2_V1_BootProfile *)view.dm2BootProfile;
-            DM2_V1_HudPartyState squad;
-            memset(&squad, 0, sizeof(squad));
-            squad.champion_count = 1;
-            squad.leader_index = 0;
-            squad.towns_squad_route_valid = 1;
-            squad.dos_drag_position_source_bound = 1;
-            squad.towns_savegames1_b02_source_bound = 1;
-            squad.towns_status_hero_source_bound = 1;
-            squad.towns_status_hero_index = -1;
-            squad.towns_party_direction = 0;
-            squad.champions[0].occupied = 1;
-            memcpy(squad.champions[0].name, "ALEX", 5u);
-            squad.champions[0].leader = 1;
-            squad.champions[0].towns_party_position_source_bound = 1;
-            squad.champions[0].towns_current_hp_source_bound = 1;
-            squad.champions[0].towns_current_hp = 10;
-            squad.champions[0].towns_spell_cooldown_source_bound = 1;
-            squad.champions[0].towns_absdir_source_bound = 1;
-            squad.champions[0].towns_ench_aura_source_bound = 1;
-            {
-                /* SKULL.EXP 0x3a004 fills the icon with the champion's color
-                 * (table at 0x4570) and lays the one sheet over it. */
-                static const uint8_t colors[4] = { 7u, 11u, 8u, 14u };
-                const DM2_V1_AssetLoader *loader =
-                    dm2_v1_boot_asset_loader(profile);
-                int colored = 1;
-                for (int hero = 0; hero < 4; ++hero) {
-                    uint8_t icon[3] = { 2u, 12u, 5u };
-                    dm2_v1_asset_color_squad_figure(loader, hero, icon, 3u);
-                    colored &= dm2_v1_asset_squad_figure_field(loader, hero) == 0 &&
-                        icon[0] == colors[hero] && icon[1] == 12u && icon[2] == 5u;
-                }
-                check(colored, "FM Towns draws all four champions from one sheet, each in his own color");
+            const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(
+                (const DM2_V1_BootProfile *)view.dm2BootProfile);
+            int fallback_width = 0;
+            int fallback_height = 0;
+            DM2_ImageFormat fallback_format = DM2_IMG_FMT_UNKNOWN;
+            uint8_t *fallback_pixels = dm2_v1_asset_load_image_field(
+                loader, DM2_GDAT_CATEGORY_MISCELLANEOUS, 0xfe, 0xfe,
+                &fallback_width, &fallback_height, &fallback_format);
+            int optional_slots_absent = 1;
+            for (int hero_index = 1; hero_index < 4; ++hero_index) {
+                size_t raw_size = 0u;
+                if (dm2_v1_asset_load_typed_sized(
+                        loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
+                        DM2_GDAT_ENTRY_TYPE_IMAGE, hero_index,
+                        &raw_size) != NULL || raw_size != 0u)
+                    optional_slots_absent = 0;
             }
-            for (int relative = 0; relative < 4; ++relative) {
-                DM2_V1_GdatHudM11CommandPlan plan;
-                DM2_V1_InterfaceRect spell_rect;
-                DM2_V1_InterfaceRect status_rect;
-                DM2_V1_InterfaceRect figure_rect;
-                int status_field = relative <= 1 ? 11 : 13;
-                check(dm2_v1_boot_query_blit_rect_for_dimensions(
-                          profile, (uint16_t)(0x57 + relative),
-                          18, 13, &spell_rect) &&
-                      dm2_v1_boot_query_blit_rect_for_dimensions(
-                          profile, (uint16_t)(0x53 + relative), 17, 17,
-                          &figure_rect) &&
-                      dm2_v1_boot_query_blit_rect_for_dimensions(
-                          profile, (uint16_t)(0x53 + relative), 19, 19,
-                          &status_rect),
-                      "FM Towns source icon crop queries cover each relative party position");
-                squad.champions[0].towns_party_position = (uint8_t)relative;
-                squad.champions[0].towns_absdir = (uint8_t)relative;
-                memset(&plan, 0, sizeof(plan));
-                check(dm2_v1_boot_gdat_hud_m11_command_plan(
-                          (DM2_V1_BootProfile *)profile, &squad, &plan) &&
-                      plan.command_count == 11 &&
-                      plan.commands[0].kind ==
-                          DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_SQUAD_FILL &&
-                      plan.commands[0].destination_rect_id ==
-                          (uint16_t)(0x4f + relative) &&
-                      plan.commands[0].destination.x ==
-                          ((relative == 0 || relative == 3) ? 229 : 296) &&
-                      plan.commands[0].destination.y ==
-                          (relative < 2 ? 62 : 86) &&
-                      plan.commands[3].kind ==
-                          DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_SQUAD_FIGURE &&
-                      plan.commands[3].gdat_category ==
-                          DM2_GDAT_CATEGORY_INTERFACE_GENERAL &&
-                      plan.commands[3].gdat_index == 6 &&
-                      plan.commands[3].gdat_field == 0 &&
-                      plan.commands[3].width == 17 &&
-                      plan.commands[3].height == 17 &&
-                      plan.commands[3].source_transparency_key == 12u &&
-                      plan.commands[3].source_state_flags ==
-                          (uint8_t)(relative <<
-                              DM2_V1_GDAT_HUD_M11_TOWNS_DIRECTION_SHIFT) &&
-                      plan.commands[3].destination_rect_id ==
-                          (uint16_t)(0x53 + relative) &&
-                      plan.commands[3].destination.x == figure_rect.x &&
-                      plan.commands[3].destination.y == figure_rect.y &&
-                      plan.commands[1].gdat_field ==
-                          (relative < 2 ? 6 : 8) &&
-                      plan.commands[1].destination_rect_id ==
-                          (uint16_t)(0x57 + relative) &&
-                      plan.commands[1].destination.x == spell_rect.x &&
-                      plan.commands[1].destination.y == spell_rect.y &&
-                      plan.commands[1].destination.w == spell_rect.w &&
-                      plan.commands[1].destination.h == spell_rect.h &&
-                      plan.commands[2].gdat_field == status_field &&
-                      plan.commands[2].destination_rect_id ==
-                          (uint16_t)(0x53 + relative) &&
-                      plan.commands[2].destination.x == status_rect.x &&
-                      plan.commands[2].destination.y == status_rect.y &&
-                      plan.commands[2].destination.w == status_rect.w &&
-                      plan.commands[2].destination.h == status_rect.h &&
-                      plan.commands[4].kind ==
-                          DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_STATUS_PANE &&
-                      plan.commands[4].gdat_category ==
-                          DM2_GDAT_CATEGORY_INTERFACE_GENERAL &&
-                      plan.commands[4].gdat_index == 2 &&
-                      plan.commands[4].gdat_field == 0 &&
-                      plan.commands[4].destination_rect_id == 0xa1 &&
-                      plan.commands[4].destination.x == 0 &&
-                      plan.commands[4].destination.y == 0 &&
-                      plan.commands[4].destination.w == 77 &&
-                      plan.commands[4].destination.h == 37 &&
-                      (plan.commands[1].source_state_flags &
-                       DM2_V1_GDAT_HUD_M11_TOWNS_COLOR_KEY_4) != 0u &&
-                      (plan.commands[2].source_state_flags &
-                       DM2_V1_GDAT_HUD_M11_TOWNS_COLOR_KEY_4) != 0u &&
-                      ((plan.commands[1].source_state_flags &
-                        DM2_V1_GDAT_HUD_M11_TOWNS_MIRROR) != 0u) ==
-                          (relative == 1 || relative == 2) &&
-                      ((plan.commands[2].source_state_flags &
-                        DM2_V1_GDAT_HUD_M11_TOWNS_MIRROR) != 0u) ==
-                          (relative == 1 || relative == 2),
-                      "FM Towns squad plan preserves fill, image fields, RAW4 destinations, and mirror state for each relative position");
-                {
-                    DM2_V1_BootExpandedRectReceipt table_identity;
-                    int arrows_bound = plan.valid &&
-                        plan.command_count == 11 &&
-                        dm2_v1_boot_query_expanded_rect_receipt(
-                            (DM2_V1_BootProfile *)profile, 0xa1u,
-                            &table_identity) && table_identity.valid &&
-                        table_identity.raw4_hash != 0u;
-                    for (int arrow = 0; arrows_bound && arrow < 6; ++arrow) {
-                        DM2_V1_InterfaceRect destination;
-                        const DM2_V1_GdatHudM11Command *command =
-                            &plan.commands[5 + arrow];
-                        arrows_bound =
-                            dm2_v1_boot_query_blit_rect_for_dimensions(
-                                (DM2_V1_BootProfile *)profile,
-                                (uint16_t)(40 + arrow), 29, 23,
-                                &destination) &&
-                            command->kind ==
-                                DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW &&
-                            command->destination_rect_id ==
-                                (uint16_t)(40 + arrow) &&
-                            command->gdat_category ==
-                                DM2_GDAT_CATEGORY_INTERFACE_GENERAL &&
-                            command->gdat_index == 3 &&
-                            command->gdat_field == 2 + arrow * 2 &&
-                            command->width == 29 && command->height == 23 &&
-                            command->destination_table_hash ==
-                                table_identity.raw4_hash &&
-                            command->destination.x == destination.x &&
-                            command->destination.y == destination.y &&
-                            command->destination.w == destination.w &&
-                            command->destination.h == destination.h;
-                    }
-                    check(arrows_bound,
-                          "FM Towns movement arrows bind all six authentic GDAT fields and RAW4 placements");
-                }
-                if (plan.command_count == 11) {
-                    const DM2_V1_AssetLoader *loader =
-                        dm2_v1_boot_asset_loader(profile);
-                    DM2_ImageFormat figure_format = DM2_IMG_FMT_UNKNOWN;
-                    int figure_width = 0;
-                    int figure_height = 0;
-                    int figure_crop_matches = 1;
-                    uint8_t *figure_sheet = dm2_v1_asset_load_image_field(
-                        loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, 0,
-                        &figure_width, &figure_height, &figure_format);
-                    if (figure_sheet && figure_width == 136 &&
-                        figure_height == 17) {
-                        dm2_v1_asset_color_squad_figure(loader, 0, figure_sheet,
-                                                        136u * 17u);
-                        for (int row = 0; row < 17; ++row) {
-                            if (memcmp(plan.commands[3].pixels + row * 17,
-                                    figure_sheet + row * 136 + relative * 17,
-                                    17u) != 0) figure_crop_matches = 0;
-                        }
-                    } else {
-                        figure_crop_matches = 0;
-                    }
-                    check(figure_sheet && figure_width == 136 &&
-                              figure_height == 17 &&
-                              figure_format == DM2_IMG_FMT_U4 &&
-                              figure_crop_matches &&
-                              plan.commands[3].source_transparency_key == 12u,
-                          "FM Towns living squad figure uses the source party-slot sheet and relative-facing frame");
-                    dm2_v1_asset_free_pixels(figure_sheet);
-                }
-                if (relative == 0) {
-                    DM2_V1_InterfacePalette interface_palette;
-                    DM2_V1_GdatSceneM11CommandPlan scene_plan;
-                    DM2_V1_ViewportState chrome;
-                    int main_key_x = -1;
-                    int main_key_y = -1;
-                    int status_key_x = -1;
-                    int status_key_y = -1;
-                    int figure_key_x = -1;
-                    int figure_key_y = -1;
-                    uint8_t figure_underlay_expected = 0u;
-                    int main_key_sample = find_towns_keyed_pixel_outside(
-                        &plan.commands[1], &plan.commands[2].destination,
-                        &plan.commands[3].destination,
-                        &main_key_x, &main_key_y);
-                    int status_key_sample = find_towns_keyed_pixel_outside(
-                        &plan.commands[2], &plan.commands[1].destination,
-                        &plan.commands[3].destination,
-                        &status_key_x, &status_key_y);
-                    int figure_key_sample =
-                        find_towns_figure_transparency_sample(
-                            &plan.commands[3], &plan.commands[2],
-                            &figure_key_x, &figure_key_y,
-                            &figure_underlay_expected);
-                    memset(&interface_palette, 0, sizeof(interface_palette));
-                    memset(&scene_plan, 0, sizeof(scene_plan));
-                    memset(framebuffer, 0xfe, sizeof(framebuffer));
-                    dm2_v1_viewport_init(&chrome, framebuffer, M11_FB_WIDTH);
-                    dm2_v1_viewport_set_asset_loader(&chrome,
-                        dm2_v1_boot_asset_loader(profile));
-                    chrome.asset_profile = profile;
-                    check(dm2_v1_boot_gdat_scene_m11_command_plan(
-                              (DM2_V1_BootProfile *)profile, 2,
-                              &scene_plan),
-                          "FM Towns squad renderer binds the active map graphics set");
-                    chrome.gdat_scene_material_plan = &scene_plan;
-                    dm2_v1_viewport_set_source_materials_required(&chrome, 1);
-                    dm2_v1_viewport_set_hud_party(&chrome, &squad);
-                    int palette_ready = dm2_v1_boot_interface_palette(
-                        (DM2_V1_BootProfile *)profile, &interface_palette);
-                    dm2_v1_viewport_set_gdat_interface_palette(
-                        &chrome, palette_ready, interface_palette.hash,
-                        interface_palette.palette16);
-                    DM2_V1_InterfaceHudLayout name_layout;
-                    int name_layout_ready = dm2_v1_boot_interface_hud_layout(
-                        (DM2_V1_BootProfile *)profile, &name_layout);
-                    if (name_layout_ready)
-                        dm2_v1_viewport_set_gdat_interface_hud_layout(
-                            &chrome, &name_layout);
-                    const uint8_t *name_font = NULL;
-                    uint32_t name_font_hash = 0u;
-                    int name_font_ready = dm2_v1_boot_interface_font_table(
-                        (DM2_V1_BootProfile *)profile, &name_font,
-                        &name_font_hash);
-                    if (name_font_ready)
-                        dm2_v1_viewport_set_gdat_interface_font(
-                            &chrome, name_font, name_font_hash);
-                    dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &plan);
-                    dm2_v1_render_ui_chrome(&chrome);
-                    {
-                        DM2_V1_InterfaceRect name_rect;
-                        int name_samples = 0, name_matches = 0;
-                        if (name_font_ready &&
-                            dm2_v1_boot_query_blit_rect_for_dimensions(
-                                profile, 165, 23, 5, &name_rect)) {
-                            const uint8_t expected_color = interface_palette.palette16[
-                                squad.champions[0].leader ? 9 : 15];
-                            for (int glyph = 0; glyph < 4; ++glyph) {
-                                for (int y = 0; y < 6; ++y) {
-                                    uint8_t bits = name_font[y * 128 +
-                                        (unsigned char)"ALEX"[glyph]];
-                                    for (int x = 0; x < 5; ++x) {
-                                        if (!(bits & (0x10u >> x))) continue;
-                                        ++name_samples;
-                                        if (framebuffer[(name_rect.y + y) *
-                                                M11_FB_WIDTH + name_rect.x +
-                                                glyph * 6 + x] == expected_color)
-                                            ++name_matches;
-                                    }
-                                }
-                            }
-                        }
-                        check(name_layout_ready && palette_ready &&
-                                  !(chrome.blocked_material_mask &
-                                    DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE) &&
-                                  name_samples > 0 &&
-                                  name_matches == name_samples,
-                              "FM Towns top status name uses the source font over the status pane");
-                    }
-                    {
-                        const DM2_V1_GdatHudM11Command *figure =
-                            &plan.commands[3];
-                        const DM2_V1_ViewportRect *well =
-                            &plan.commands[0].destination;
-                        int overlap_samples = 0, overlap_matches = 0;
-                        if (figure->pixels && figure->width == 17 &&
-                            figure->height == 17) {
-                            for (int y = 0; y < 17; ++y) {
-                                for (int x = 0; x < 17; ++x) {
-                                    int fx = figure->destination.x + x;
-                                    int fy = figure->destination.y + y;
-                                    uint8_t pixel = figure->pixels[y * 17 + x];
-                                    if (fx < well->x || fx >= well->x + well->w ||
-                                        fy < well->y || fy >= well->y + well->h ||
-                                        pixel >= 16u || pixel == 2u ||
-                                        figure->palette16[pixel] == interface_palette.palette16[0])
-                                        continue;
-                                    ++overlap_samples;
-                                    if (framebuffer[fy * M11_FB_WIDTH + fx] ==
-                                        figure->palette16[pixel]) ++overlap_matches;
-                                }
-                            }
-                        }
-                        check(palette_ready && overlap_samples > 0 &&
-                                  overlap_matches == overlap_samples,
-                              "FM Towns squad figure remains visible over the cleared formation well");
-                    }
-                    check(palette_ready && main_key_sample &&
-                              status_key_sample &&
-                              figure_key_sample &&
-                              chrome.gdat_hud_material_plan_consumed_count == 11 &&
-                              framebuffer[main_key_y * M11_FB_WIDTH + main_key_x] ==
-                                  0xfeu &&
-                              framebuffer[status_key_y * M11_FB_WIDTH + status_key_x] ==
-                                  0xfeu &&
-                              figure_key_sample &&
-                              framebuffer[figure_key_y * M11_FB_WIDTH + figure_key_x] ==
-                                  figure_underlay_expected,
-                    "FM Towns squad renderer draws the living figure after icons and preserves source index-2 transparency");
-                    {
-                        DM2_V1_GdatHudM11CommandPlan active_plan;
-                        static uint8_t normal_arrow[M11_FB_BYTES];
-                        int fields_match = 1, changed = 0;
-                        memset(&active_plan, 0, sizeof(active_plan));
-                        memcpy(normal_arrow, framebuffer, sizeof(normal_arrow));
-                        int ready = dm2_v1_boot_gdat_hud_m11_command_plan(
-                            (DM2_V1_BootProfile *)profile, &squad, &active_plan) &&
-                            dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
-                                dm2_v1_boot_asset_loader(profile), &active_plan, 1, 2);
-                        int arrows = 0;
-                        for (int i = 0; ready && i < active_plan.command_count; ++i) {
-                            const DM2_V1_GdatHudM11Command *c = &active_plan.commands[i];
-                            if (c->kind != DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW) continue;
-                            int arrow = (int)c->destination_rect_id - 40;
-                            if (arrow < 0 || arrow >= 6 ||
-                                c->gdat_field != 14 + 2 * arrow + (arrow == 2)) {
-                                fields_match = 0;
-                                continue;
-                            }
-                            ++arrows;
-                        }
-                        if (ready && fields_match && arrows == 6) {
-                            dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &active_plan);
-                            memset(framebuffer, 0xfe, sizeof(framebuffer));
-                            dm2_v1_render_ui_chrome(&chrome);
-                            for (int i = 0; i < active_plan.command_count; ++i) {
-                                const DM2_V1_GdatHudM11Command *c = &active_plan.commands[i];
-                                if (c->kind != DM2_V1_GDAT_HUD_M11_COMMAND_MOVE_ARROW ||
-                                    c->destination_rect_id != 42u) continue;
-                                for (int y = 0; y < c->destination.h; ++y)
-                                    for (int x = 0; x < c->destination.w; ++x) {
-                                        int p = (c->destination.y + y) * M11_FB_WIDTH +
-                                                c->destination.x + x;
-                                        if (framebuffer[p] != normal_arrow[p]) ++changed;
-                                    }
-                            }
-                        }
-                        check(ready && fields_match && arrows == 6 && changed > 0 &&
-                                  !(chrome.blocked_material_mask &
-                                    DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE),
-                              "FM Towns active arrow panel retains squad HUD and highlights the selected source image");
-                        dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &plan);
-                        memset(framebuffer, 0xfe, sizeof(framebuffer));
-                        dm2_v1_render_ui_chrome(&chrome);
-                        dm2_v1_gdat_hud_m11_command_plan_free(&active_plan);
-                    }
-                    {
-                        DM2_V1_HudPartyState sleeping = squad;
-                        DM2_V1_GdatHudM11CommandPlan sleep_plan;
-                        DM2_V1_InterfaceRect group;
-                        const DM2_V1_ViewportRect icon =
-                            plan.commands[1].destination;
-                        uint8_t expected[18 * 13];
-                        uint8_t sampled[18 * 13] = {0};
-                        int black_changes = 0, transparent_samples = 0;
-                        int matches = 0, samples = 0;
-                        int group_ready = dm2_v1_boot_query_scale_rect(
-                            profile, 11u, 10000, 10000, &group);
-                        int bounded = group_ready && plan.commands[1].pixels &&
-                            plan.commands[1].width == 18 &&
-                            plan.commands[1].height == 13 &&
-                            icon.w == 18 && icon.h == 13 &&
-                            icon.x >= 0 && icon.y >= 0 &&
-                            icon.x + icon.w <= M11_FB_WIDTH &&
-                            icon.y + icon.h <= M11_FB_HEIGHT;
-                        if (bounded) {
-                            int lx = icon.x - group.x;
-                            int ly = icon.y - group.y;
-                            int phase = (ly ^ (ly * group.w + lx)) & 1;
-                            for (int y = 0; y < icon.h; ++y) {
-                                for (int x = 0; x < icon.w; ++x) {
-                                    int fx = icon.x + x, fy = icon.y + y;
-                                    int covered = 0, index = y * 18 + x;
-                                    /* Keyed pixels can reveal the earlier
-                                     * icon pass, which also changes asleep. */
-                                    if (plan.commands[1].pixels[index] == 4u)
-                                        continue;
-                                    for (int i = 2; i < plan.command_count; ++i) {
-                                        const DM2_V1_ViewportRect *r =
-                                            &plan.commands[i].destination;
-                                        if (fx >= r->x && fx < r->x + r->w &&
-                                            fy >= r->y && fy < r->y + r->h)
-                                            covered = 1;
-                                    }
-                                    if (covered) continue;
-                                    uint8_t awake = framebuffer[
-                                        fy * M11_FB_WIDTH + fx];
-                                    int black = ((phase + x + y) & 1) == 0;
-                                    expected[index] = black
-                                        ? interface_palette.palette16[0] : awake;
-                                    sampled[index] = 1;
-                                    if (black && awake != expected[index])
-                                        ++black_changes;
-                                    if (!black) ++transparent_samples;
-                                }
-                            }
-                        }
-                        memset(&sleep_plan, 0, sizeof(sleep_plan));
-                        sleeping.towns_sleeping = 1;
-                        int sleep_ready = dm2_v1_boot_gdat_hud_m11_command_plan(
-                            (DM2_V1_BootProfile *)profile, &sleeping, &sleep_plan);
-                        if (bounded && sleep_ready) {
-                            dm2_v1_viewport_set_hud_party(&chrome, &sleeping);
-                            dm2_v1_viewport_set_gdat_hud_material_plan(
-                                &chrome, &sleep_plan);
-                            memset(framebuffer, 0xfe, sizeof(framebuffer));
-                            dm2_v1_render_ui_chrome(&chrome);
-                            for (int y = 0; y < icon.h; ++y) {
-                                for (int x = 0; x < icon.w; ++x) {
-                                    int index = y * 18 + x;
-                                    if (!sampled[index]) continue;
-                                    ++samples;
-                                    if (framebuffer[(icon.y + y) * M11_FB_WIDTH +
-                                                    icon.x + x] == expected[index])
-                                        ++matches;
-                                }
-                            }
-                        }
-                        check(bounded && sleep_ready && black_changes > 0 &&
-                                  transparent_samples > 0 && matches == samples,
-                              "FM Towns disabled icon checker follows the button-group bitmap phase");
-                        dm2_v1_viewport_set_hud_party(&chrome, &squad);
-                        dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &plan);
-                        dm2_v1_gdat_hud_m11_command_plan_free(&sleep_plan);
-                    }
-                    {
-                        DM2_V1_HudPartyState selecting = squad;
-                        DM2_V1_InterfaceRect name_rect;
-                        int samples = 0, matches = 0;
-                        selecting.champions[0].leader = 1;
-                        selecting.towns_next_champion_number = 1;
-                        dm2_v1_viewport_set_hud_party(&chrome, &selecting);
-                        memset(framebuffer, 0xfe, sizeof(framebuffer));
-                        dm2_v1_render_ui_chrome(&chrome);
-                        if (name_font_ready &&
-                            dm2_v1_boot_query_blit_rect_for_dimensions(
-                                profile, 165, 23, 5, &name_rect)) {
-                            for (int glyph = 0; glyph < 4; ++glyph) {
-                                for (int y = 0; y < 6; ++y) {
-                                    uint8_t bits = name_font[y * 128 +
-                                        (unsigned char)"ALEX"[glyph]];
-                                    for (int x = 0; x < 5; ++x) {
-                                        if (!(bits & (0x10u >> x))) continue;
-                                        ++samples;
-                                        if (framebuffer[(name_rect.y + y) *
-                                                M11_FB_WIDTH + name_rect.x +
-                                                glyph * 6 + x] ==
-                                            interface_palette.palette16[15])
-                                            ++matches;
-                                    }
-                                }
-                            }
-                        }
-                        check(palette_ready && samples > 0 && matches == samples &&
-                                  interface_palette.palette16[9] !=
-                                      interface_palette.palette16[15],
-                              "FM Towns champion selection suppresses the event hero's orange name");
-                    }
-                    dm2_v1_gdat_scene_m11_command_plan_free(&scene_plan);
-                }
-                dm2_v1_gdat_hud_m11_command_plan_free(&plan);
-            }
-            {
-                const DM2_V1_AssetLoader *loader =
-                    dm2_v1_boot_asset_loader(profile);
-                int sheet_width = 0, sheet_height = 0;
-                DM2_ImageFormat sheet_format = DM2_IMG_FMT_UNKNOWN;
-                uint8_t *sheet = dm2_v1_asset_load_image_field(
-                    loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6, 0,
-                    &sheet_width, &sheet_height, &sheet_format);
-                squad.towns_savegames1_b02 = 1u;
-                check(sheet && sheet_width == 136 && sheet_height == 17 &&
-                          sheet_format == DM2_IMG_FMT_U4,
-                      "HME-242 source sheet contains the four global-invisibility figure frames");
-                for (int direction = 0; direction < 4; ++direction) {
-                    DM2_V1_GdatHudM11CommandPlan invisible_plan;
-                    int crop_matches = 1;
-                    squad.champions[0].towns_party_position =
-                        (uint8_t)direction;
-                    squad.champions[0].towns_absdir = (uint8_t)direction;
-                    memset(&invisible_plan, 0, sizeof(invisible_plan));
-                    int plan_ok = dm2_v1_boot_gdat_hud_m11_command_plan(
-                        (DM2_V1_BootProfile *)profile, &squad,
-                        &invisible_plan);
-                    if (plan_ok && sheet) {
-                        const DM2_V1_GdatHudM11Command *figure =
-                            &invisible_plan.commands[3];
-                        for (int row = 0; row < 17; ++row) {
-                            if (memcmp(figure->pixels + row * 17,
-                                    sheet + row * 136 +
-                                        (direction + 4) * 17,
-                                    17u) != 0) crop_matches = 0;
-                        }
-                        check(invisible_plan.command_count == 11 &&
-                                  figure->source_state_flags ==
-                                      (uint8_t)((direction <<
-                                          DM2_V1_GDAT_HUD_M11_TOWNS_DIRECTION_SHIFT) |
-                                          DM2_V1_GDAT_HUD_M11_TOWNS_INVISIBLE_FIGURE) &&
-                                  crop_matches,
-                              "FM Towns invisibility uses the authentic direction-matched frame 4-7");
-                    } else {
-                        check(0, "FM Towns invisibility figure plan is source-bound");
-                    }
-                    dm2_v1_gdat_hud_m11_command_plan_free(&invisible_plan);
-                }
-                dm2_v1_asset_free_pixels(sheet);
-                squad.towns_savegames1_b02 = 0u;
-                squad.champions[0].towns_party_position = 0u;
-                squad.champions[0].towns_absdir = 0u;
-            }
-            {
-                DM2_V1_GdatHudM11CommandPlan aura_plan;
-                DM2_V1_InterfaceRect aura_rect;
-                const DM2_V1_AssetLoader *loader =
-                    dm2_v1_boot_asset_loader(profile);
-                DM2_ImageFormat aura_format = DM2_IMG_FMT_UNKNOWN;
-                int aura_width = 0;
-                int aura_height = 0;
-                uint8_t *aura_sheet;
-                squad.towns_selected_hero_source_bound = 1;
-                squad.towns_selected_hero_index = 0;
-                squad.towns_status_hero_index = 0;
-                squad.towns_savegames1_b02_source_bound = 1;
-                squad.towns_game_tick_source_bound = 1;
-                squad.towns_game_tick = 6u;
-                squad.champions[0].towns_absdir_source_bound = 1;
-                squad.champions[0].towns_absdir = 2u;
-                squad.champions[0].towns_ench_aura_source_bound = 1;
-                squad.champions[0].towns_ench_aura = 0u;
-                squad.champions[0].towns_ench_power = 12;
-                squad.champions[0].towns_current_hp = 10;
-                aura_sheet = dm2_v1_asset_load_image_field(
-                    loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, 0,
-                    &aura_width, &aura_height, &aura_format);
-                check(aura_sheet && aura_width == 84 && aura_height == 84 &&
-                          aura_format == DM2_IMG_FMT_U4 &&
-                          dm2_v1_boot_query_blit_rect_for_dimensions(
-                              profile, 0x5e, 17, 17, &aura_rect),
-                      "FM Towns authentic aura is a 4x4 U4 sheet with source placement");
-                if (aura_sheet) {
-                    for (int direction = 0; direction < 4; ++direction) {
-                        for (int frame = 0; frame < 4; ++frame) {
-                            DM2_V1_GdatHudM11CommandPlan frame_plan;
-                            squad.champions[0].towns_absdir =
-                                (uint8_t)direction;
-                            squad.towns_game_tick = (uint32_t)frame;
-                            memset(&frame_plan, 0, sizeof(frame_plan));
-                            int frame_plan_ok =
-                                dm2_v1_boot_gdat_hud_m11_command_plan(
-                                    (DM2_V1_BootProfile *)profile, &squad,
-                                    &frame_plan) &&
-                                frame_plan.command_count == 13 &&
-                                frame_plan.commands[5].animation_direction ==
-                                    (uint8_t)direction &&
-                                frame_plan.commands[5].animation_frame ==
-                                    (uint8_t)frame;
-                            check(frame_plan_ok,
-                                  "FM Towns aura command binds source facing and game tick");
-                            if (frame_plan_ok) {
-                                for (int y = 0; y < 21; ++y) {
-                                    check(memcmp(
-                                        frame_plan.commands[5].pixels + y * 21,
-                                        aura_sheet + (frame * 21 + y) * 84 +
-                                            direction * 21,
-                                        21u) == 0,
-                                        "FM Towns aura frame is cropped from its authentic sheet");
-                                }
-                            }
-                            dm2_v1_gdat_hud_m11_command_plan_free(&frame_plan);
-                        }
-                    }
-                    squad.champions[0].towns_absdir = 2u;
-                    squad.towns_game_tick = 6u;
-                }
-                memset(&aura_plan, 0, sizeof(aura_plan));
-                check(dm2_v1_boot_gdat_hud_m11_command_plan(
-                          (DM2_V1_BootProfile *)profile, &squad,
-                          &aura_plan) && aura_plan.command_count == 13 &&
-                          aura_plan.commands[5].kind ==
-                              DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_ENCHANTMENT_AURA &&
-                          aura_plan.commands[6].kind ==
-                              DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_STATUS_PANE &&
-                          aura_plan.commands[6].gdat_field == 9 &&
-                          aura_plan.commands[5].gdat_category ==
-                              DM2_GDAT_CATEGORY_INTERFACE_GENERAL &&
-                          aura_plan.commands[5].gdat_index == 7 &&
-                          aura_plan.commands[5].gdat_field == 0 &&
-                          aura_plan.commands[5].width == 21 &&
-                          aura_plan.commands[5].height == 21 &&
-                          aura_plan.commands[5].destination.x == aura_rect.x &&
-                          aura_plan.commands[5].destination.y == aura_rect.y &&
-                          aura_plan.commands[5].destination.w == 21 &&
-                          aura_plan.commands[5].destination.h == 21,
-                      "FM Towns active enchantment adds original field 7 at selected-hero RECT 0x5e");
-                if (aura_plan.command_count == 13 && aura_sheet) {
-                    for (int y = 0; y < 21; ++y) {
-                        check(memcmp(aura_plan.commands[5].pixels + y * 21,
-                                  aura_sheet + (2 * 21 + y) * 84 + 2 * 21,
-                                  21u) == 0,
-                              "FM Towns aura crop follows relative facing and tick frame");
-                    }
-                }
-                dm2_v1_asset_free_pixels(aura_sheet);
-                if (aura_plan.valid) {
-                    DM2_V1_GdatSceneM11CommandPlan scene_plan;
-                    DM2_V1_InterfacePalette interface_palette;
-                    DM2_V1_ViewportState chrome;
-                    memset(&scene_plan, 0, sizeof(scene_plan));
-                    memset(&interface_palette, 0, sizeof(interface_palette));
-                    memset(framebuffer, 0xa5, sizeof(framebuffer));
-                    dm2_v1_viewport_init(&chrome, framebuffer, M11_FB_WIDTH);
-                    dm2_v1_viewport_set_asset_loader(&chrome, loader);
-                    chrome.asset_profile = profile;
-                    check(dm2_v1_boot_gdat_scene_m11_command_plan(
-                              (DM2_V1_BootProfile *)profile, 2,
-                              &scene_plan),
-                          "FM Towns aura test binds original active map graphics set");
-                    chrome.gdat_scene_material_plan = &scene_plan;
-                    dm2_v1_viewport_set_source_materials_required(&chrome, 1);
-                    dm2_v1_viewport_set_hud_party(&chrome, &squad);
-                    int palette_ready = dm2_v1_boot_interface_palette(
-                        (DM2_V1_BootProfile *)profile, &interface_palette);
-                    dm2_v1_viewport_set_gdat_interface_palette(
-                        &chrome, palette_ready, interface_palette.hash,
-                        interface_palette.palette16);
-                    dm2_v1_viewport_set_gdat_hud_material_plan(
-                        &chrome, &aura_plan);
-                    dm2_v1_render_ui_chrome(&chrome);
-                    check(palette_ready &&
-                              chrome.gdat_hud_material_plan_consumed_count == 13,
-                          "FM Towns renderer consumes aura with authenticated HUD materials");
-                    dm2_v1_gdat_scene_m11_command_plan_free(&scene_plan);
-                }
-                dm2_v1_gdat_hud_m11_command_plan_free(&aura_plan);
-            }
-            {
-                DM2_V1_HudPartyState two_heroes = squad;
-                DM2_V1_GdatHudM11CommandPlan two_hero_plan;
-                const DM2_V1_AssetLoader *loader =
-                    dm2_v1_boot_asset_loader(profile);
-                int fallback_width = 0;
-                int fallback_height = 0;
-                DM2_ImageFormat fallback_format = DM2_IMG_FMT_UNKNOWN;
-                uint8_t *fallback_pixels = dm2_v1_asset_load_image_field(
-                    loader, DM2_GDAT_CATEGORY_MISCELLANEOUS, 0xfe, 0xfe,
-                    &fallback_width, &fallback_height, &fallback_format);
-                int optional_slots_absent = 1;
-                for (int hero_index = 1; hero_index < 4; ++hero_index) {
-                    size_t raw_size = 0u;
-                    if (dm2_v1_asset_load_typed_sized(
-                            loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 6,
-                            DM2_GDAT_ENTRY_TYPE_IMAGE, hero_index,
-                            &raw_size) != NULL || raw_size != 0u)
-                        optional_slots_absent = 0;
-                }
-                check(optional_slots_absent && fallback_pixels &&
-                          fallback_width == 31 && fallback_height == 31 &&
-                          fallback_format == DM2_IMG_FMT_U4,
-                      "FM Towns original media lacks squad sheets for slots 1-3 and exposes the source 31x31 default image");
-                dm2_v1_asset_free_pixels(fallback_pixels);
-                two_heroes.champion_count = 2;
-                two_heroes.towns_selected_hero_source_bound = 1;
-                two_heroes.towns_selected_hero_index = 0;
-                two_heroes.towns_status_hero_source_bound = 1;
-                two_heroes.towns_status_hero_index = 0;
-                two_heroes.champions[0].towns_ench_aura_source_bound = 0;
-                two_heroes.champions[0].towns_ench_power = 0;
-                two_heroes.champions[1] = two_heroes.champions[0];
-                two_heroes.champions[1].towns_party_position = 1u;
-                two_heroes.champions[1].towns_absdir = 1u;
-                memset(&two_hero_plan, 0, sizeof(two_hero_plan));
-                check(dm2_v1_boot_gdat_hud_m11_command_plan(
-                          (DM2_V1_BootProfile *)profile, &two_heroes,
-                          &two_hero_plan) && two_hero_plan.command_count == 16,
-                      "FM Towns keeps the squad HUD available while omitting only unverified fallback figure crops");
-                dm2_v1_gdat_hud_m11_command_plan_free(&two_hero_plan);
-                {
-                    DM2_V1_HudPartyState full = squad;
-                    DM2_V1_GdatHudM11CommandPlan full_plan;
-                    DM2_V1_GdatSceneM11CommandPlan full_scene;
-                    DM2_V1_InterfacePalette full_palette;
-                    DM2_V1_InterfaceHudLayout full_layout;
-                    static DM2_V1_ViewportState full_chrome;
-                    const uint8_t *full_font = NULL;
-                    uint32_t full_font_hash = 0u;
-                    memset(&full_plan, 0, sizeof(full_plan));
-                    memset(&full_scene, 0, sizeof(full_scene));
-                    memset(&full_palette, 0, sizeof(full_palette));
-                    full.champion_count = 4;
-                    for (int i = 1; i < 4; ++i) {
-                        full.champions[i] = full.champions[0];
-                        full.champions[i].towns_party_position = (uint8_t)i;
-                        full.champions[i].towns_absdir = (uint8_t)i;
-                        full.champions[i].towns_ench_power = 0;
-                    }
-                    int full_ready = dm2_v1_boot_gdat_hud_m11_command_plan(
-                            (DM2_V1_BootProfile *)profile, &full, &full_plan) &&
-                        dm2_v1_boot_gdat_scene_m11_command_plan(
-                            (DM2_V1_BootProfile *)profile, 2, &full_scene) &&
-                        dm2_v1_boot_interface_palette(
-                            (DM2_V1_BootProfile *)profile, &full_palette) &&
-                        dm2_v1_boot_interface_hud_layout(
-                            (DM2_V1_BootProfile *)profile, &full_layout) &&
-                        dm2_v1_boot_interface_font_table(
-                            (DM2_V1_BootProfile *)profile, &full_font, &full_font_hash);
-                    if (full_ready && full_plan.command_count == 25) {
-                        memset(framebuffer, 0xfe, sizeof(framebuffer));
-                        dm2_v1_viewport_init(&full_chrome, framebuffer, M11_FB_WIDTH);
-                        dm2_v1_viewport_set_asset_loader(&full_chrome, loader);
-                        full_chrome.asset_profile = profile;
-                        full_chrome.gdat_scene_material_plan = &full_scene;
-                        dm2_v1_viewport_set_source_materials_required(&full_chrome, 1);
-                        dm2_v1_viewport_set_hud_party(&full_chrome, &full);
-                        dm2_v1_viewport_set_gdat_interface_palette(&full_chrome, 1,
-                            full_palette.hash, full_palette.palette16);
-                        dm2_v1_viewport_set_gdat_interface_hud_layout(
-                            &full_chrome, &full_layout);
-                        dm2_v1_viewport_set_gdat_interface_font(
-                            &full_chrome, full_font, full_font_hash);
-                        dm2_v1_viewport_set_gdat_hud_material_plan(&full_chrome, &full_plan);
-                        dm2_v1_render_ui_chrome(&full_chrome);
-                    }
-                    check(full_ready && full_plan.command_count == 25 &&
-                              full_chrome.gdat_hud_material_plan_consumed_count == 25 &&
-                              !(full_chrome.blocked_material_mask &
-                                DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE),
-                          "FM Towns four-hero HUD retains all source commands and the selected aura");
-                    dm2_v1_gdat_hud_m11_command_plan_free(&full_plan);
-                    dm2_v1_gdat_scene_m11_command_plan_free(&full_scene);
-                }
-            }
-            squad.champions[0].towns_current_hp = 0;
-            squad.champions[0].towns_ench_power = 0;
-            squad.towns_status_hero_index = -1;
-            {
-                DM2_V1_GdatHudM11CommandPlan dead_plan;
-                memset(&dead_plan, 0, sizeof(dead_plan));
-                check(dm2_v1_boot_gdat_hud_m11_command_plan(
-                          (DM2_V1_BootProfile *)profile, &squad, &dead_plan) &&
-                      dead_plan.command_count == 9 &&
-                      dead_plan.commands[0].kind ==
-                          DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_SQUAD_FILL &&
-                      dead_plan.commands[1].kind ==
-                          DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_SELECTED_HERO_ICON &&
-                      dead_plan.commands[2].kind ==
-                          DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_STATUS_PANE &&
-                      dead_plan.commands[2].gdat_field == 1,
-                      "FM Towns zero-HP hero keeps formation, selection and death-pane state without active aura");
-                if (dead_plan.valid && dead_plan.command_count == 9) {
-                    DM2_V1_GdatSceneM11CommandPlan scene_plan;
-                    DM2_V1_InterfacePalette palette;
-                    DM2_V1_ViewportState chrome;
-                    const DM2_V1_ViewportRect *well =
-                        &dead_plan.commands[0].destination;
-                    int samples = 0, matches = 0;
-                    memset(&scene_plan, 0, sizeof(scene_plan));
-                    memset(&palette, 0, sizeof(palette));
-                    memset(framebuffer, 0xfe, sizeof(framebuffer));
-                    dm2_v1_viewport_init(&chrome, framebuffer, M11_FB_WIDTH);
-                    dm2_v1_viewport_set_asset_loader(&chrome,
-                        dm2_v1_boot_asset_loader(profile));
-                    chrome.asset_profile = profile;
-                    int scene_ready = dm2_v1_boot_gdat_scene_m11_command_plan(
-                        (DM2_V1_BootProfile *)profile, 2, &scene_plan);
-                    int palette_ready = dm2_v1_boot_interface_palette(
-                        (DM2_V1_BootProfile *)profile, &palette);
-                    chrome.gdat_scene_material_plan = &scene_plan;
-                    dm2_v1_viewport_set_source_materials_required(&chrome, 1);
-                    dm2_v1_viewport_set_hud_party(&chrome, &squad);
-                    dm2_v1_viewport_set_gdat_interface_palette(&chrome,
-                        palette_ready, palette.hash, palette.palette16);
-                    dm2_v1_viewport_set_gdat_hud_material_plan(&chrome, &dead_plan);
-                    dm2_v1_render_ui_chrome(&chrome);
-                    for (int y = well->y; y < well->y + well->h; ++y) {
-                        for (int x = well->x; x < well->x + well->w; ++x) {
-                            int covered = 0;
-                            for (int i = 1; i < dead_plan.command_count; ++i) {
-                                const DM2_V1_ViewportRect *r =
-                                    &dead_plan.commands[i].destination;
-                                if (x >= r->x && x < r->x + r->w &&
-                                    y >= r->y && y < r->y + r->h) covered = 1;
-                            }
-                            if (!covered) {
-                                ++samples;
-                                if (framebuffer[y * M11_FB_WIDTH + x] ==
-                                    palette.palette16[0]) ++matches;
-                            }
-                        }
-                    }
-                    check(scene_ready && palette_ready && samples > 0 &&
-                              matches == samples,
-                          "FM Towns dead squad slot clears its source RECT_4F well");
-                    dm2_v1_gdat_scene_m11_command_plan_free(&scene_plan);
-                }
-                dm2_v1_gdat_hud_m11_command_plan_free(&dead_plan);
-            }
+            check(optional_slots_absent && fallback_pixels &&
+                      fallback_width == 31 && fallback_height == 31 &&
+                      fallback_format == DM2_IMG_FMT_U4,
+                  "FM Towns original media lacks squad sheets for slots 1-3 and exposes the source 31x31 default image");
+            dm2_v1_asset_free_pixels(fallback_pixels);
         }
         {
             const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(
@@ -3095,13 +2519,11 @@ int main(void)
         int live_draw_found = 0;
         uint8_t count_before = 0u, count_active = 0u, count_expired = 0u;
         int selected = dm2_v1_runtime_select_mac_charsheet_champion(0);
-        int spell_ready = selected &&
-            dm2_v1_runtime_set_spell_runes(
-                0, invisibility_runes, 4);
+        int spell_ready = selected;
         memset(&cast, 0, sizeof(cast));
         check(spell_ready &&
                   dm2_v1_runtime_get_source_47_count(&count_before) &&
-                  dm2_v1_runtime_cast_spell_player(0, 0, &cast) &&
+                  cast_with_practice(invisibility_runes, 4, &cast) &&
                   cast.cast.spell_index == 3 && cast.applied &&
                   cast.timer_enqueued && cast.timer_ticket != 0u &&
                   cast.cast.timer_duration > 0 &&
@@ -3121,10 +2543,9 @@ int main(void)
         memset(&live_missile, 0, sizeof(live_missile));
         memset(&live_selector, 0, sizeof(live_selector));
         memset(&live_timer, 0, sizeof(live_timer));
-        spell_ready = selected && dm2_v1_runtime_set_spell_runes(
-            0, fireball_runes, 3);
+        spell_ready = selected;
         check(spell_ready &&
-                  dm2_v1_runtime_cast_spell_player(0, 0, &cast) &&
+                  cast_with_practice(fireball_runes, 3, &cast) &&
                   cast.applied && cast.timer_enqueued &&
                   cast.cast.timer_kind == DM2_V1_SPELL_TIMER_PROJECTILE &&
                   cast.cast.object_effect == DM2_OBJECT_EFFECT_FIREBALL &&
@@ -3150,8 +2571,10 @@ int main(void)
                       cast.missile_record, &live_timer) &&
                   live_timer.valid &&
                   live_timer.timer_index == live_missile.timer_index &&
-                  live_timer.timer_type == 0x1eu &&
-                  live_timer.value == (uint16_t)cast.missile_record &&
+                  /* first step: 0x1d, later steps 0x1e */
+                  live_timer.timer_type == 0x1du &&
+                  /* the two top bits of a link are the cell */
+                  ((live_timer.value ^ cast.missile_record) & 0x3fff) == 0 &&
                   live_timer.direction < 4u && live_timer.raw_timer_hash != 0u,
               "HME-242 live Fireball joins DB14 to its active source timer wvalueB");
         live_cell.x = (int16_t)live_timer.map_x;
@@ -3164,8 +2587,8 @@ int main(void)
                 sizeof(live_snapshots) / sizeof(live_snapshots[0]),
                 &live_snapshot_count)) {
             for (size_t i = 0u; i < live_snapshot_count; ++i) {
-                if (live_snapshots[i].source.object_id ==
-                        (uint16_t)cast.missile_record &&
+                if (((live_snapshots[i].source.object_id ^
+                      cast.missile_record) & 0x3fff) == 0 &&
                     live_snapshots[i].source.timer_index ==
                         live_timer.timer_index &&
                     live_snapshots[i].source.view_position_5x5 <= 24u &&
@@ -3197,8 +2620,8 @@ int main(void)
             for (int i = 0; i < live_plan.event_count; ++i) {
                 const DM2_V1_IndoorLiveMissileEvent *event =
                     &live_plan.events[i];
-                if (event->live.source.object_id ==
-                        (uint16_t)cast.missile_record &&
+                if (((event->live.source.object_id ^
+                      cast.missile_record) & 0x3fff) == 0 &&
                     event->live.timer_valid &&
                     event->live.timer.timer_index == live_timer.timer_index) {
                     live_plan_found = event->source_cell == 0 &&
