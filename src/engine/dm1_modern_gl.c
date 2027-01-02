@@ -956,7 +956,7 @@ static const char fragment_shader[]=
  "    mirror=(1.0-smoothstep(0.25,0.6,(top-low)/top))*smoothstep(0.05,0.2,glass/max(all,0.001))*smoothstep(0.15,0.3,paint);}\n"
  "   if(bevel!=221.0){float share=ornamentSample.g/max(ornamentSample.r,0.001),dull=1.0-smoothstep(0.35,0.6,ornamentSample.b/max(top,0.001));\n"
  "    float timber=dull*smoothstep(0.20,0.32,share)*(1.0-smoothstep(0.60,0.75,share)),gold=dull*smoothstep(0.70,0.90,share)*(1.0-smoothstep(1.1,1.3,share));\n"
- "    ornamentSample.rgb=mix(mix(ornamentSample.rgb,top*vec3(0.76,0.52,0.31)*(1.0+0.8*clamp(z-1.9,0.0,0.9)-0.5*clamp(z-2.8,0.0,1.0)),timber),top*vec3(0.98,0.76,0.40),gold);\n"
+ "    ornamentSample.rgb=mix(mix(ornamentSample.rgb,top*vec3(0.76,0.52,0.31)*(turned?1.0:1.0+0.8*clamp(z-1.9,0.0,0.9)-0.5*clamp(z-2.8,0.0,1.0)),timber),top*vec3(0.98,0.76,0.40),gold);\n"
  "    stoneForm.z=mix(mix(stoneForm.z,0.62,timber),0.36,gold);\n"
  "    if(turned&&bevel==220.0){vec2 worn=textureGrad(stoneMaps,vec3(p*0.55,7.0),gx*0.55,gy*0.55).xy*2.0-1.0;stoneForm.xy+=worn*0.14*(gold+timber);stoneForm.z=mix(stoneForm.z,mix(0.48,0.34,gold),max(gold,timber));plateGloss=0.9*gold+0.1*timber;}\n"
  /* The palette of a portrait has one red and one yellow, for lips, cloth,
@@ -982,7 +982,7 @@ static const char fragment_shader[]=
  "     stone=mix(vec3(0.07,0.46,0.58),vec3(0.06,0.17,0.46),deep)*top*(1.0+0.8*cloud);stone=mix(stone,vec3(0.13,0.09,0.06),0.6*(1.0-smoothstep(0.0,0.035,web)));\n"
  "     stoneForm.xy=mix(stoneForm.xy,0.35*lift,0.8*cool*(1.0-plateEdge.z));plateGloss=max(plateGloss,0.8*cool);}\n"
  "    ornamentSample.rgb=mix(ornamentSample.rgb,stone,0.97*cool);stoneForm.z=mix(stoneForm.z,0.24,cool);}\n"
- "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0&&bevel!=222.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
+ "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0&&bevel!=222.0&&!turned?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
  /* The slab of a stone lock is plain rock (dm1_modern_stone_lock). */
  "   if(turned&&bevel==220.0&&distance(parts,vec3(180,170,158)/255.0)<0.02){ornamentSample.rgb=vec3(0.78,0.66,0.48)*(0.55+0.9*skin.a);\n"
  "    stoneForm.xy=mix((form.xy*2.0-1.0)*1.0,stoneForm.xy,plateEdge.z);stoneForm.z=0.62;stoneForm.w=form.w;fixtureStone=1.0;}\n"

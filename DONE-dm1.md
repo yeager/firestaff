@@ -1,3 +1,11 @@
+## Bronze in the distance in DM1 Modern
+
+Bronze plates, wall grates and mirror frames were bright orange two and three
+squares away. The shader still lifted their tones for the dark palettes of the
+original, which Modern no longer uses there. They keep their color now. Looked
+at on 44 ornaments and 24 random views on PC 3.4 with software OpenGL only.
+Tests: `dm1_modern_carved_stone_gl`, `dm1_modern_still_gl`.
+
 ## Stone locks in DM1 Modern
 
 The frame of the stone locks was three pale lines without a lower edge, and the

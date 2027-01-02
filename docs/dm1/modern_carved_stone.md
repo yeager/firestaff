@@ -226,6 +226,10 @@ joint of the painted wall as its lower edge. `dm1_modern_stone_lock` marks the
 whole slab with one tone, and the shader draws it as plain rock with a round
 edge, without the joints of the wall behind it.
 
+Ornaments on walls two and three squares away use the picture of the near view
+in its own colors, so the shader does not lift their tones. Only pictures from
+the original distance palettes need that.
+
 ## Door buttons
 
 A door button is bronze in a dark hole. Its colored pixels become bronze,
