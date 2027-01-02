@@ -3138,6 +3138,28 @@ static void keep_off_walls(const Dm1ModernCamera *camera,const DM1ModernCreature
  fit[1]=(back<low?low-back:front>high?high-front:0.0f)/scale;
 }
 
+/* The same for a body that faces along the view, such as a worm with its tail
+ * to the side. Returns how far the model's x moves, so that no part of this
+ * pose stands outside the side walls of its square. */
+static float keep_sides_off_walls(const Dm1ModernCamera *camera,const DM1ModernCreatureSculpt *body,
+    const Dm1ModernPrimitive *p,float square,const float (*pose)[6],const float fit[2]){
+ static const float ahead[4][2]={{0,-1},{1,0},{0,1},{-1,0}};
+ const float *way=ahead[p->sourceCreatureFacing&3u],scale=p->width*body->span;
+ const float ch=cosf(camera->yawRadians),sh=sinf(camera->yawRadians);
+ const float along=way[0]*ch+way[1]*sh,side=(p->z-camera->z)*ch-(p->x-camera->x)*sh;
+ const float depth=(p->x-camera->x)*ch+(p->z-camera->z)*sh;
+ float left=-1e6f,right=-1e6f;
+ if(fabsf(along)<0.7f||!(depth>0.05f)||!(scale>0.0f))return 0.0f;
+ for(unsigned i=0;i<body->vertexCount;i++){
+  const float across=side-scale*along*pose[i][0];
+  const float room=stone_square(camera,fmaxf(0.3f,depth+scale*along*(fit[0]*pose[i][2]+fit[1])));
+  left=fmaxf(left,(square-0.48f)*room-across);
+  right=fmaxf(right,across-(square+0.48f)*room);
+ }
+ if(left<=0.0f&&right<=0.0f)return 0.0f;
+ const float move=left+right>0.0f?0.5f*(left-right):left>0.0f?left:-right;
+ return -move/(scale*along);
+}
 
 /* The sculpt keeps one size in every pose and stands on the sprite's floor. */
 static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
@@ -3145,19 +3167,20 @@ static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
                          VertexList *list,const DM1ModernCreatureSculpt *body,int skin){
  Dm1ModernPrimitive placed=*p;
  take_body(body->frame,&placed);
- float fit[2]={1.0f,0.0f};
- if(stone_maps_active(state,scene)&&!stone_side_view(state,scene)&&!p->stonePlaced){
+ float fit[2]={1.0f,0.0f},aside=0.0f,lane=0.0f;
+ const int walls=stone_maps_active(state,scene)&&!stone_side_view(state,scene)&&!p->stonePlaced;
+ if(walls){
   /* In squares of the stone camera. The nearest square beside the party
    * stands less than half a unit off the axis of this one. */
   const float ch=cosf(camera->yawRadians),sh=sinf(camera->yawRadians);
   const float depth=(p->x-camera->x)*ch+(p->z-camera->z)*sh;
-  const float lane=((p->z-camera->z)*ch-(p->x-camera->x)*sh)/
+  lane=((p->z-camera->z)*ch-(p->x-camera->x)*sh)/
                    fmaxf(0.1f,stone_square(camera,depth));
   /* PC34 draws the squares D1L and D1R 0.64 wide of the axis. Keep a body
    * there where the player sees it. */
-  const float square=fabsf(lane-roundf(lane))>0.3f?lane:roundf(lane);
+  if(fabsf(lane-roundf(lane))<=0.3f)lane=roundf(lane);
   stand_on_stone(camera,body->frame,&placed);
-  keep_off_walls(camera,body,&placed,square,fit);
+  keep_off_walls(camera,body,&placed,lane,fit);
  }
  p=&placed;
  int ok=0,moved=p->hasPreviousCreaturePose&&p->previousCreatureFacing<=3u&&
@@ -3171,8 +3194,11 @@ static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
     !dm1_modern_creature_sculpt_pose(body,p->creaturePhase,p->creatureAttack,now))goto done;
  if(moved)moved=dm1_modern_creature_sculpt_pose(body,p->previousCreaturePhase,
                                                 p->previousCreatureAttack,before);
+ if(walls)aside=keep_sides_off_walls(camera,body,p,lane,(const float (*)[6])now,fit);
  for(unsigned i=0;i<body->vertexCount;i++){
   float position[3],normal[3],ignored[3];
+  now[i][0]+=aside;
+  if(moved)before[i][0]+=aside;
   now[i][2]=fit[0]*now[i][2]+fit[1];
   if(moved)before[i][2]=fit[0]*before[i][2]+fit[1];
   place_sculpt(p->x,p->y,p->z,p->height,p->width*body->span,p->sourceCreatureFacing,

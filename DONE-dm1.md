@@ -1,3 +1,12 @@
+## Worms beside a wall in DM1 Modern
+
+A worm that faces along the view lies with its tail to the side. Beside a wall
+the tail stood in the stone: a ragged cut, with the tip floating on the wall, as
+at level 4, 14 27 north. `keep_sides_off_walls` moves a body by as much as the
+pose needs to stay inside its square. Of 213 views of monsters only those of the
+worm and the demon need it, the demon by at most 0.04 squares.
+`m11_dm1_modern_side_fill_real` checks the tail. PC 3.4, software OpenGL.
+
 ## Fire pits in DM1 and CSB Modern
 
 The fire pits of the Black Flames (floor ornament 5, level 13 in DM1 and level 3

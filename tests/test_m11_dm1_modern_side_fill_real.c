@@ -281,17 +281,20 @@ static int creature_pixels(int map,int x,int z,int direction,const int box[4])
  * wall is wider than its picture. The Beholder three squares from 9, 2 28
  * loses the stalks to a ceiling that hangs too low. From 1, 12 9 the wall
  * ahead hides the boots that lie beside and behind it, but not the flasks in
- * the alcove ahead of 6, 4 2. */
+ * the alcove ahead of 6, 4 2. The left worm ahead of 3, 14 27 has its tail
+ * beside the wall, not in it. */
 static int whole_creatures(void)
 {
     static const int door[4]={275,333,590,600},corner[4]={507,390,517,515},stalks[4]={317,315,360,353},
                      boots[4]={322,520,355,605},
-                     flasks[4]={419,525,447,625};
+                     flasks[4]={419,525,447,625},
+                     tail[4]={327,610,337,694};
     return (creature_pixels(11,0,13,0,door)>=5000) &
            (creature_pixels(11,21,12,1,corner)>=100) &
            (creature_pixels(9,2,28,1,stalks)>=150) &
            (creature_pixels(1,12,9,1,boots)==0) &
-           (creature_pixels(6,4,2,3,flasks)>=100);
+           (creature_pixels(6,4,2,3,flasks)>=100) &
+           (creature_pixels(3,14,27,0,tail)>=100);
 }
 
 /* A model replaces the torch on the wall ahead at map 0, 4 14. It looks

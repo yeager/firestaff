@@ -378,6 +378,9 @@ distance from its square, and the direction from the group. Pixels of a
 door, frame or stair behind a creature do not cut the model. Floor items
 beside creatures use their models as well.
 
+`keep_off_walls` slides a long body that stands across the view off the walls of
+its square, and `keep_sides_off_walls` does the same for a bent body along it.
+
 The dungeon's triangles are built for the camera of the source page. Once the
 stone is colored, a second depth target holds the walls where the stone camera
 shows them, and the bodies are tested against that. The ceiling is left out. Items
