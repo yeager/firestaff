@@ -21643,6 +21643,15 @@ static void m11_keep_page_behind_box(const M11_GameViewState *state,
     g_m11_behind_box.owner = state;
 }
 
+/* The view that last drew a dialog of the original (F0427). */
+static const M11_GameViewState *g_m11_source_dialog;
+
+int M11_GameView_Dm1SourceDialogShown(const M11_GameViewState *state)
+{
+    return state && g_m11_source_dialog == state && state->dialogOverlayActive &&
+        !state->graphicsPopupActive && !strcmp(state->sourceId, "dm1");
+}
+
 const unsigned char *M11_GameView_PageBehindBox(
     const M11_GameViewState *state, int box[4], int *dimmed)
 {
@@ -87134,6 +87143,7 @@ static int m11_draw_dm_dialog_backdrop(const M11_GameViewState* state,
     }
     M11_AssetLoader_Blit(slot, framebuffer, framebufferWidth, framebufferHeight,
                          M11_VIEWPORT_X, M11_VIEWPORT_Y, -1);
+    g_m11_source_dialog = state;
     return 1;
 }
 
@@ -117825,6 +117835,7 @@ static void m11_game_view_draw_page(M11_GameViewState* state,
     /* A non-dungeon draw must never reuse the preceding ornament page. */
     s_m11_dm1_modern_wall_ornaments.owner = NULL;
     g_m11_behind_box.owner = NULL;
+    g_m11_source_dialog = NULL;
     if(m11_dm1_loss_owner(state)) {
         m11_draw_dm1_source_loss(state,framebuffer,framebufferWidth,framebufferHeight);
         return;

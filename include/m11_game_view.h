@@ -2962,6 +2962,8 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
                                     unsigned char* framebuffer,
                                     int framebufferWidth,
                                     int framebufferHeight);
+/* Whether the page shows a dialog with the picture of the original (F0427). */
+int M11_GameView_Dm1SourceDialogShown(const M11_GameViewState *state);
 /* The DM1 Modern page as it was before the F10 panel, the question about the
  * start menu or the timer's pause was drawn, with the place of that box. NULL
  * when none of them is up, or when a page that replaces the dungeon is. */

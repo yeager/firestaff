@@ -606,6 +606,17 @@ cannot be made, or the text is so large that the panel fills the page, the whole
 page is enlarged as before. Pages that replace the dungeon (sleep, GAME FROZEN,
 the original's own dialogs) never have a scene.
 
+## The original's own dialogs
+
+The save dialogs (`DIALOG.C` F0427) fill the view with a gray plate and brown
+buttons. `dm1_modern_dialog_clean` takes away light pixels of at most 16 in a
+group that touch the black gap around a button, as they grew into blots.
+`dm1_modern_dialog_finish` then shades the enlarged page: gray becomes worn
+iron, brown becomes dark wood, torchlight falls from above, and the gaps shade
+what is next to them. It goes by the colors at hand, so edges, letters and the
+places to click stay. The last painted dialog is kept, since one at ten times
+the size takes about a quarter of a second.
+
 ## Cost
 
 Carved pixels skip the maps and lookups of the plain material. The number of

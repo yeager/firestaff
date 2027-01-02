@@ -9772,6 +9772,7 @@ set(M11_SOURCES
     src/engine/dm1_modern_soft_pixels.c
     src/engine/dm1_modern_effects.c
     src/engine/dm1_modern_entrance.c
+    src/engine/dm1_modern_dialog.c
     src/engine/dm1_modern_side_marks.c
     src/engine/m11_csb_modern_cursor.c
     src/engine/m11_csb_modern_hud.c
@@ -16251,6 +16252,10 @@ if(BUILD_TESTING)
     add_executable(test_dm1_modern_entrance tests/test_dm1_modern_entrance.c)
     target_link_libraries(test_dm1_modern_entrance PRIVATE firestaff_m12 firestaff_m11)
     add_test(NAME dm1_modern_entrance COMMAND test_dm1_modern_entrance)
+
+    add_executable(test_dm1_modern_dialog tests/test_dm1_modern_dialog.c)
+    target_link_libraries(test_dm1_modern_dialog PRIVATE firestaff_m11)
+    add_test(NAME dm1_modern_dialog COMMAND test_dm1_modern_dialog)
 
     add_executable(test_dm1_fmtowns_jp_names_real tests/test_dm1_fmtowns_jp_names_real.c)
     add_executable(test_dm1_atari_names_real tests/test_dm1_atari_names_real.c)

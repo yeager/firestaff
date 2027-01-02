@@ -30,6 +30,7 @@
 #include "m11_dm1_modern_glide.h"
 #include "dm1_modern_marks.h"
 #include "m11_modern_hud_scaler.h"
+#include "dm1_modern_dialog.h"
 #include "dm1_modern_entrance.h"
 #include "m11_neural_view.h"
 #include "m11_dm1_single_pose.h"
@@ -5629,8 +5630,15 @@ static int m11_present_dm1_modern_page(const M11_GameViewState *view,
             ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)!=M11_RENDER_OK ||
             x<0 || y<0 || w>dw || h>dh)) scale=4;
     uint8_t *rgba=M11_Render_AcquireRGBA(320*scale,200*scale);
+    static uint8_t dialog[320*200];
+    const int finish=M11_GameView_Dm1SourceDialogShown(view);
+    if (finish) {
+        dm1_modern_dialog_clean(indexed,dialog);
+        indexed=dialog;
+    }
     if (!rgba || !M11_Dm1ModernDrawPage(indexed,rgba,scale,
             !view->inventoryPanelActive && !m11_dm1_panel_covers_viewport(view))) return 0;
+    if (finish) dm1_modern_dialog_finish(indexed,rgba,scale);
     const int filter=M11_Render_GetScaleFilter();
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(1);

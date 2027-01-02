@@ -1,3 +1,10 @@
+## Save dialogs in DM1 Modern
+
+The original's dialogs (F0427) were enlarged as flat gray and orange with blots at
+the button corners. `dm1_modern_dialog.c` gives them iron and wood. Looked at with
+one, two and four choices on PC 3.4, Atari ST 1.2 and Amiga 3.6. CSB's dialogs are
+unchanged.
+
 ## Slow views of closed doors in DM1 Modern
 
 Measured on a Ryzen 9 9950X3D's own graphics: a closed door ahead, with no item or
