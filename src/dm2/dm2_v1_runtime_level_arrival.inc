@@ -72,6 +72,8 @@ static void dm2_runtime_level_actuators(DM2_V1_RuntimeState *rt,
         }
 }
 
+static void dm2_runtime_party_arrives(DM2_V1_RuntimeState *rt);
+
 /* Call once the party's level and its graphics lists are current. */
 static void dm2_runtime_level_arrival(DM2_V1_RuntimeState *rt)
 {
@@ -92,4 +94,6 @@ static void dm2_runtime_level_arrival(DM2_V1_RuntimeState *rt)
      * (c_loadlevel.cpp:1079). */
     if (left >= 0) (void)dm2_v1_runtime_update_weather_frame(NULL, NULL);
     dm2_runtime_level_actuators(rt, dungeon, map, 1);
+    /* The main loop then puts the party down once more (startend.cpp:794). */
+    if (left >= 0) dm2_runtime_party_arrives(rt);
 }

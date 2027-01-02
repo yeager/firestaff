@@ -11,6 +11,7 @@
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_modern_tap.h"
 #include "m11_game_view.h"
 #include "render_sdl_m11.h"
 #include <stdio.h>
@@ -566,6 +567,91 @@ static void throw_on_own_teleporter(void)
     EXPECT(things_at(8, 8, 19) == before + 1);
 }
 
+/* A party that comes to a level where a light creature stands pushes it to a
+ * free neighbour (SKULLWIN/c_moverec.cpp:1020-1110). */
+static void arrive_on_creature(void)
+{
+    const DM2_V1_BootProfile *boot =
+        (const DM2_V1_BootProfile *)view.dm2BootProfile;
+    const DM2_V1_DungeonData *dungeon =
+        (const DM2_V1_DungeonData *)boot->dungeon_data;
+    int pushed = 0;
+    for (int map = 1; map < dungeon->level_count && !pushed; ++map)
+        for (int y = 1; y < dungeon->level_heights[map] - 1 && !pushed; ++y)
+            for (int x = 1; x < dungeon->level_widths[map] - 1 && !pushed;
+                 ++x) {
+                static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+                int16_t there, now;
+                uint16_t flags = 0u;
+                DM2_V1_RuntimeCreatureRecordReceipt record;
+                int free_side = 0;
+                if (!dm2_v1_runtime_query_creature_at(map, x, y, &there) ||
+                    there == DM2_V1_RECORD_HANDLE_NULL ||
+                    !dm2_v1_runtime_creature_record_receipt(there, &record) ||
+                    !dm2_v1_creature_ai_spec_flags(record.creature_type,
+                                                   &flags) ||
+                    (flags & 0x8001u) != 0u) continue;
+                for (int d = 0; d < 4; ++d)
+                    free_side += open_tile(dungeon, map, x + dx[d],
+                                           y + dy[d]) &&
+                        dm2_v1_runtime_query_creature_at(map, x + dx[d],
+                                                         y + dy[d], &now) &&
+                        now == DM2_V1_RECORD_HANDLE_NULL;
+                if (free_side < 3) continue;
+                dm2_v1_runtime_set_position(0, 1, 1, NORTH);
+                dm2_v1_runtime_set_position(map, x, y, NORTH);
+                EXPECT(at(map, x, y));
+                EXPECT(dm2_v1_runtime_query_creature_at(map, x, y, &now));
+                EXPECT(now == DM2_V1_RECORD_HANDLE_NULL);
+                for (int d = 0; d < 4; ++d)
+                    if (dm2_v1_runtime_query_creature_at(map, x + dx[d],
+                                                         y + dy[d], &now) &&
+                        now == there) pushed = 1;
+                EXPECT(pushed);
+            }
+    EXPECT(pushed);
+}
+
+/* Pictures of things drawn in the hole of a gate. */
+static int things_in_gate(void)
+{
+    const DM2_ModernPictures *list;
+    const int mode = view.presentationMode;
+    int count = 0;
+    /* Modern mode keeps a list of the pictures the view is made of. */
+    view.presentationMode = M12_PRESENTATION_V22_MODERN;
+    draw();
+    view.presentationMode = mode;
+    list = dm2_modern_tap_pictures();
+    for (int i = 0; list && i < list->count; ++i) {
+        const DM2_ModernPicture *p = &list->pictures[i];
+        count += p->kind == DM2_MODERN_FLOOR && p->category >= 16 &&
+            p->category <= 21;
+    }
+    return count;
+}
+
+/* A thing thrown through a gate is seen on its way on the other level
+ * (SKULLWIN/c_gui_vp.cpp:4712 draws that level's squares with all they hold). */
+static void throw_through_gate(void)
+{
+    int lying, seen[6];
+    while (view.spellPanelOpen) click(311, 44);
+    if (held() < 0) click(13, 23);
+    if (held() < 0) click(33, 23);
+    EXPECT(held() >= 0);
+    dm2_v1_runtime_set_position(22, 3, 2, NORTH);
+    ticks(8);
+    lying = things_in_gate();
+    click(100, 70);
+    EXPECT(held() < 0);
+    for (int i = 0; i < 6; ++i) {
+        seen[i] = things_in_gate() - lying;
+        ticks(1);
+    }
+    EXPECT(seen[3] == 1);
+}
+
 /* Puts the party in front of the first still creature with these bits of the
  * words 0x1e (c_creature.cpp table, AIDefinition w30), or returns NULL. */
 static uint8_t *stand_before(uint16_t mask, uint16_t bits, int surface)
@@ -822,6 +908,8 @@ int main(void)
     if (!failed) fountain_gives_back();
     if (!failed) statue_refuses();
     if (!failed) throw_on_own_teleporter();
+    if (!failed) throw_through_gate();
+    if (!failed) arrive_on_creature();
     if (!failed) save_and_load_every_level(spec, archive);
     if (!failed) chest_on_table();
     M11_GameView_Shutdown(&view);

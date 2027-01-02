@@ -155,12 +155,12 @@ static int dm2_runtime_locate_storey(DM2_V1_RuntimeState *rt,
 
 static void dm2_runtime_wall_invoke(DM2_V1_RuntimeState *rt,
     const DM2_V1_DungeonData *dungeon, const DM2_V1_GameState *game,
-    uint16_t handle, int action, int delay)
+    uint16_t handle, int action, int delay, int action_first)
 {
     const uint8_t *live =
         dm2_v1_record_pool_address(&rt->record_pools, (int16_t)handle);
     if (!live) return;
-    if (delay == 0)
+    if (action_first)
         dm2_runtime_queue_wall_switch_sound(rt, dungeon, game, live, handle);
     (void)dm2_v1_invoke_actuator(&rt->timer_queue, &rt->record_pools, live,
         action, delay, rt->dungeon_level, rt->tick_count);
@@ -243,6 +243,7 @@ static int dm2_runtime_click_wall(DM2_V1_RuntimeState *rt,
             const int type = w2 & 0x7f, once = (w4 >> 2) & 1;
             const int revert = (w4 >> 5) & 1;
             int data = w2 >> 7, action = (w4 >> 3) & 3, idle = 1; /* di */
+            int late = 0;
             uint16_t held_type = 0xffffu;
             int required, matches;
             if (type == 0 || (!has_leader && type != 0x7e)) continue;
@@ -319,10 +320,13 @@ static int dm2_runtime_click_wall(DM2_V1_RuntimeState *rt,
                                             (uint16_t)(w4 | 1u));
                 reacted = 1;
                 idle = 0;
+                /* c_events.cpp:3680 vw_40: a push button with the revert
+                 * bit works sixteen ticks later. */
+                if (revert) late = 16;
                 if (action != 3) break;
-                dm2_runtime_wall_invoke(rt, dungeon, game, handle, 0, 0);
+                dm2_runtime_wall_invoke(rt, dungeon, game, handle, 0, late, 1);
                 dm2_runtime_wall_invoke(rt, dungeon, game, handle, 1,
-                                        data + 1);
+                                        data + 1 + late, 0);
                 continue;
             }
             case 0x17:
@@ -397,7 +401,7 @@ static int dm2_runtime_click_wall(DM2_V1_RuntimeState *rt,
                 idle = 0;
             }
             if (idle) continue;
-            dm2_runtime_wall_invoke(rt, dungeon, game, handle, action, 0);
+            dm2_runtime_wall_invoke(rt, dungeon, game, handle, action, late, 1);
             reacted = 1;
         } else if (db == 2) {
             const uint16_t word = dm2_runtime_record_rd16(rt, rec + 2);

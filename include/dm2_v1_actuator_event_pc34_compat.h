@@ -680,6 +680,13 @@ int dm2_v1_activate_shooter(DM2_V1_RecordPoolSet *pool_set,
 
 /* ACTIVATE_ITEM_TELEPORT — move items between tiles.
  * Source: skevent.cpp:1346-1500 */
+/* Where a thing that is put on a tile comes to lie: a pit, stair or teleporter
+ * there takes it on (MOVE_RECORD_TO, c_moverec.cpp:480-640).  The session
+ * supplies it; without one the thing stays on the tile. */
+typedef void (*DM2_V1_ItemDestinationFn)(int16_t item, int *map, int *x,
+                                         int *y, int *direction);
+void dm2_v1_item_teleport_set_destination(DM2_V1_ItemDestinationFn destination);
+
 int dm2_v1_activate_item_teleport(DM2_V1_RecordPoolSet *pool_set,
                                   DM2_V1_DungeonData *dungeon,
                                   const DM2_V1_AssetLoader *asset_loader,

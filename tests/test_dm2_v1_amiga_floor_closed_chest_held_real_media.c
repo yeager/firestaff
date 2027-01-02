@@ -96,6 +96,9 @@ int main(void)
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
     if (!dungeon || dm2_test_show_shop_goods(dungeon, 24, 2, 1) != 1)
         goto fail;
+    /* A party that comes to a level on a creature's square pushes it away,
+     * so this one enters the level elsewhere first. */
+    dm2_v1_runtime_set_position(24, 0, 0, 3);
     dm2_v1_runtime_set_position(24, 3, 1, 3);
     M11_GameView_Draw(&view, pixels, 320, 200);
     if (!dungeon || !view.dm2LastRuntimeFrameAccepted ||

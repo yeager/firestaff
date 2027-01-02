@@ -513,6 +513,9 @@ struct DM2_V1_RuntimeState {
     } table_clicks[DM2_MAX_TABLE_ITEMS];
     int table_click_count;
     int table_click_dir;
+    /* Things in the alcove ahead, in the order they were drawn. */
+    DM2_V1_SourceImageRender alcove_clicks[DM2_MAX_TABLE_ITEMS];
+    int alcove_click_count;
     int source_click_scene_x;
     /* Drawn ornament of the wall left of, in front of and right of the
      * party (MAKE_BUTTON_CLICKABLE type 6, skguidrw.cpp DRAW_WALL_ORNATE). */
@@ -971,10 +974,11 @@ typedef struct {
 static DM2_RuntimePartyPlace dm2_runtime_party_behind_gate(
     DM2_V1_RuntimeState *rt)
 {
-    const DM2_V1_GameState *gs =
-        (const DM2_V1_GameState *)rt->boot->dm2_state;
+    const DM2_V1_GameState *gs = rt->boot
+        ? (const DM2_V1_GameState *)rt->boot->dm2_state : NULL;
     DM2_RuntimePartyPlace place = {-1, -1, -1, 0};
     DM2_V1_SkprojectTeleporterDetail gate;
+    if (!gs) return place;
     if (dm2_runtime_gate_at(rt, gs->current_level, gs->party_x, gs->party_y,
                             &gate)) {
         place.map = gate.b_04;
@@ -11835,6 +11839,9 @@ static int dm2_runtime_moverec_move_between_maps(
     source_raw_head = source_pool_head;
     destination_pool_head = (int16_t)dm2_v1_dungeon_get_first_thing(
         dungeon, destination_map, destination_x, destination_y);
+    /* A tile with nothing on it has no list yet: APPEND_RECORD_TO makes one. */
+    const int bare = destination_pool_head == DM2_V1_RECORD_HANDLE_NULL;
+    if (bare) destination_pool_head = DM2_V1_RECORD_HANDLE_END;
     destination_raw_head = destination_pool_head;
     if (!dm2_v1_record_pool_cut_from_list(
             &rt->record_pools, &source_pool_head, record_handle) ||
@@ -11861,14 +11868,16 @@ static int dm2_runtime_moverec_move_between_maps(
             &rt->record_pools, &destination_pool_head, record_handle) ||
         !dm2_v1_skproject_append_record_to(
             dungeon, (uint16_t)record_handle,
-            (uint16_t *)&destination_raw_head, -1, -1, -1,
-            &append_receipt) || !append_receipt.valid ||
-        dm2_v1_dungeon_set_first_thing(
+            bare ? NULL : (uint16_t *)&destination_raw_head,
+            bare ? destination_map : -1, bare ? destination_x : -1,
+            bare ? destination_y : -1, &append_receipt) ||
+        !append_receipt.valid ||
+        (!bare && (dm2_v1_dungeon_set_first_thing(
             dungeon, destination_map, destination_x, destination_y,
             (uint16_t)destination_pool_head) != 0 ||
         dm2_v1_dungeon_set_first_thing(
             dungeon, destination_map, destination_x, destination_y,
-            (uint16_t)destination_raw_head) != 0)
+            (uint16_t)destination_raw_head) != 0)))
         return 0;
     dm2_v1_move_record_notify(&rt->record_pools, dungeon, &rt->timer_queue,
         DM2_V1_MOVE_TRIGGER_ADDED, (uint16_t)record_handle, destination_map,
@@ -11947,6 +11956,23 @@ static int dm2_runtime_creature_homeless(const DM2_V1_RuntimeState *rt,
                 }
             }
     return 1;
+}
+
+/* A creature that does not share its square with the party
+ * (c_moverec.cpp:1022-1027); those with flag 0x8000 do. */
+static int dm2_runtime_solid_creature_on(DM2_V1_RuntimeState *rt,
+                                         const DM2_V1_DungeonData *dungeon,
+                                         int map, int x, int y)
+{
+    const int16_t there =
+        dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y);
+    const uint8_t *record;
+    uint16_t flags = 0u;
+    if (DM2_V1_RECORD_HANDLE_IS_NONE(there)) return 0;
+    record = dm2_v1_record_pool_address(&rt->record_pools, there);
+    return !record ||
+           !dm2_v1_creature_ai_spec_flags((int)record[4], &flags) ||
+           (flags & 0x8000u) == 0u;
 }
 
 static int dm2_runtime_process_moverec_timer(
@@ -12029,8 +12055,7 @@ static int dm2_runtime_process_moverec_timer(
                   dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y)),
               dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y)) !=
               DM2_SQUARE_FLOOR ||
-          dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y) !=
-              DM2_V1_RECORD_HANDLE_NULL)) ||
+          dm2_runtime_solid_creature_on(rt, dungeon, map, x, y))) ||
         /* SKULLWIN/c_moverec.cpp:965-984 moves a DB4 with CAII byte 0xff
          * before optionally allocating its first slot at the destination. */
         (record_handle != (int16_t)0xffff &&
@@ -14414,14 +14439,21 @@ static void dm2_runtime_party_pit_fall_damage(DM2_V1_RuntimeState *rt,
 
 static void dm2_runtime_party_climb_down(DM2_V1_RuntimeState *rt);
 
+static void dm2_runtime_party_arrives(DM2_V1_RuntimeState *rt);
+
 /* Follows chained teleporters and pits from the party's tile, as many steps
  * as the source loop (SKULLWIN/c_move.cpp:2269-2280).
- * fell says that the step here already went through a pit. */
+ * fell says that the step here already went through a pit.  left is the tile
+ * (map, x, y) the party steps off: what it does comes after the falls
+ * (c_moverec.cpp:480-660). */
 static void dm2_runtime_party_follow_tiles(DM2_V1_RuntimeState *rt,
                                            DM2_V1_DungeonData *dungeon,
-                                           int storeys, int fell)
+                                           int storeys, int fell,
+                                           const int *left)
 {
     DM2_V1_GameState *gs = (DM2_V1_GameState *)rt->boot->dm2_state;
+    const int awake = !rt->source_sleeping;
+    int moved = fell;
     for (int step = 0; step < DM2_RUNTIME_TILE_CHAIN; ++step) {
         const int map = gs->current_level;
         const int x = gs->party_x;
@@ -14431,11 +14463,17 @@ static void dm2_runtime_party_follow_tiles(DM2_V1_RuntimeState *rt,
             if (gs->current_level == map && gs->party_x == x &&
                 gs->party_y == y)
                 break;
+            moved = 1;
             continue;
         }
         if (dm2_runtime_resolve_entered_pit(dungeon, map, x, y, &pit_map,
                                             &pit_x, &pit_y) <= 0)
             break;
+        /* A level that is only fallen through is loaded and shown too, and
+         * loading it updates the weather (c_move.cpp:2348-2370,
+         * c_loadlevel.cpp:1079). */
+        if (awake && storeys > 0 && !dm2_runtime_map_is_void(rt, dungeon, map))
+            (void)dm2_v1_runtime_update_weather_frame(NULL, NULL);
         dm2_runtime_cancel_pending_on_party_map_change(rt, pit_map);
         gs->current_level = pit_map;
         gs->party_x = pit_x;
@@ -14455,8 +14493,11 @@ static void dm2_runtime_party_follow_tiles(DM2_V1_RuntimeState *rt,
             continue;
         }
         dm2_runtime_party_pit_fall_damage(rt, storeys);
-        fell = 1;
+        fell = moved = 1;
     }
+    if (left)
+        dm2_runtime_party_tile_event(rt, left[0], left[1], left[2], 0, 0);
+    if (moved) dm2_runtime_party_arrives(rt);
     /* Every living champion cries out where the party lands
      * (SKULLWIN/c_move.cpp:2814-2852). */
     for (int i = 0; fell && rt->sound_queue_ready &&
@@ -14483,7 +14524,7 @@ static void dm2_runtime_party_tile_opened(DM2_V1_RuntimeState *rt,
     const int old_map = gs->current_level;
     const int old_x = gs->party_x;
     const int old_y = gs->party_y;
-    dm2_runtime_party_follow_tiles(rt, dungeon, 0, 0);
+    dm2_runtime_party_follow_tiles(rt, dungeon, 0, 0, NULL);
     if (gs->current_level != old_map && rt->stairs_callback)
         rt->stairs_callback(old_x, old_y, gs->party_x, gs->party_y,
                             (float)(gs->current_level - old_map));
@@ -17299,6 +17340,76 @@ static void dm2_runtime_creature_waits(DM2_V1_RuntimeState *rt, int map,
                                                 NULL, NULL);
 }
 
+/* GET_PARTY_SPECIAL_FORCE (c_hero.cpp:2382-2429): 40 for every living
+ * champion, 50 for one who carries something. */
+static int dm2_runtime_party_force(const DM2_V1_RuntimeState *rt)
+{
+    int force = 0;
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        const DM2_V1_Hero *hero = &rt->source_party.hero[i];
+        if (hero->curHP == 0) continue;
+        force += hero->weight / 10 + ((uint16_t)hero->heroflag & 0x10u) != 0
+            ? 50 : 40;
+    }
+    return force;
+}
+
+/* MOVE_RECORD_TO for a party that arrives where a creature stands
+ * (c_moverec.cpp:1020-1110): a light one is hurt and pushed to a free
+ * neighbour, beside a heavy fixture the party is put instead, and without
+ * room the creature waits outside the level until there is some. */
+static void dm2_runtime_party_arrives(DM2_V1_RuntimeState *rt)
+{
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_GameState *gs;
+    const DM2_AIDefinition *ai = NULL;
+    const uint8_t *record;
+    int16_t there;
+    int map, x, y, nx, ny;
+    if (!rt->boot || !rt->source_party_valid || !rt->record_pools_valid ||
+        !(gs = (DM2_V1_GameState *)rt->boot->dm2_state) ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data))
+        return;
+    map = gs->current_level;
+    nx = x = gs->party_x;
+    ny = y = gs->party_y;
+    there = dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y);
+    if (DM2_V1_RECORD_HANDLE_IS_NONE(there) ||
+        !(record = dm2_v1_record_pool_address(&rt->record_pools, there)) ||
+        !dm2_v1_creature_ai_spec_def((int)record[4], &ai) || !ai ||
+        (ai->w0AIFlags & 0x8000u) != 0u)
+        return;
+    if ((ai->w0AIFlags & 1u) != 0u && ai->Weight > 0xfdu) {
+        if (dm2_runtime_push_place(rt, dungeon, map, 1, &nx, &ny)) {
+            gs->party_x = nx;
+            gs->party_y = ny;
+            dm2_runtime_party_follow_tiles(rt, dungeon, 0, 0, NULL);
+            dm2_runtime_party_arrives(rt);
+            return;
+        }
+    } else if (dm2_runtime_push_place(rt, dungeon, map, 0, &nx, &ny)) {
+        const int quarter = dm2_runtime_party_force(rt) / 4;
+        const int wound = quarter + dm2_v1_drops_rand16(&rt->session_rng,
+            (uint16_t)(quarter / 2 + 1));
+        if (rt->caii_ready) {
+            DM2_V1_CaiiAttackReceipt attack;
+            memset(&attack, 0, sizeof(attack));
+            (void)dm2_v1_caii_attack_creature(
+                &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
+                &rt->session_rng, map, (unsigned long)rt->tick_count, there,
+                x, y, x, y, 0x2000u, 0, wound, &attack);
+            dm2_runtime_missile_reschedule_creature(rt, dungeon, map, there,
+                                                    &attack);
+        }
+        (void)dm2_runtime_move_record_between_tiles(
+            &rt->record_pools, dungeon, map, x, y, map, nx, ny, there, there);
+        dm2_runtime_creature_moved(rt, dungeon, map, nx, ny, there);
+        return;
+    }
+    if (dm2_runtime_creature_leaves(rt, dungeon, there, map, x, y, 1))
+        dm2_runtime_creature_waits(rt, map, x, y, there, 0);
+}
+
 /* PROJECTILE_GET_IMPACT_ATTACK for a live DB14. */
 static int dm2_runtime_missile_impact(
     DM2_V1_RuntimeState *rt, const uint8_t *record,
@@ -17975,9 +18086,14 @@ static void dm2_runtime_missile_shove(
                 dm2_v1_runtime_get_party_y(), 0x4002u, 10, 0, &felt);
         }
     }
-    if (map == rt->dungeon_level && x == dm2_v1_runtime_get_party_x() &&
-        y == dm2_v1_runtime_get_party_y()) {
-        rt->source_creature_push = (dir & 3) + 1;
+    /* c_move.cpp:740-747: also at the party's second place behind a gate,
+     * where it has another direction (v1e0258). */
+    const DM2_RuntimePartyPlace behind = dm2_runtime_party_behind_gate(rt);
+    const int here = map == rt->dungeon_level &&
+        x == dm2_v1_runtime_get_party_x() && y == dm2_v1_runtime_get_party_y();
+    if (here || (behind.map == map && behind.x == x && behind.y == y)) {
+        const int turn = here ? 0 : dm2_v1_runtime_get_party_dir() - behind.dir;
+        rt->source_creature_push = ((dir + turn) & 3) + 1;
         rt->source_creature_push_force = force;
         /* c_move.cpp:726-790 calls PERFORM_MOVE here, which also asks for the
          * champions' pace now; an aura of strength draws numbers for that. */
@@ -18555,8 +18671,11 @@ static int dm2_runtime_step_missile_timer(
                                                next_y, move_dir);
             if (!dm2_runtime_requeue_missile(rt, dungeon, missile, &continuation))
                 goto missile_rollback;
-            /* A fireball lights what it passes (c_tim_proc.cpp:770-778). */
-            if (object == 0xff80u && map == rt->dungeon_level)
+            /* A fireball lights what it passes, seen anew on every square
+             * and not on the half way across one (c_tim_proc.cpp:738-778). */
+            if (object == 0xff80u && map == rt->dungeon_level &&
+                (teleported || next_x != x || next_y != y ||
+                 map != start_map))
                 rt->light_check_pending = 1;
         }
     }
@@ -19088,11 +19207,25 @@ void dm2_v1_runtime_tick(void)
  * level, the loop loads the level and runs the timers once more before the
  * weather. again is set when a waited step has already changed the level in
  * this tick (startend.cpp:831-838). */
+/* An item moved by an actuator does not stay on a pit, stair or teleporter. */
+static void dm2_runtime_item_destination(int16_t item, int *map, int *x,
+                                         int *y, int *direction)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int sound;
+    if (!rt->boot || !rt->boot->dungeon_data || !rt->record_pools_valid)
+        return;
+    (void)dm2_runtime_record_tile_destination(
+        rt, (DM2_V1_DungeonData *)rt->boot->dungeon_data, item, *direction,
+        map, x, y, direction, &sound);
+}
+
 static void dm2_runtime_proceed_due_timers(
     DM2_V1_RuntimeState *rt, const DM2_V1_TimerDispatcher *dispatcher,
     int again)
 {
     int due = again ? rt->proceed_timers.due_count : 0;
+    dm2_v1_item_teleport_set_destination(dm2_runtime_item_destination);
     for (int round = 0; round < 50; ++round) {
         const int before = rt->dungeon_level;
         DM2_V1_ProceedTimersReceipt extra;
@@ -20799,14 +20932,15 @@ static int dm2_runtime_shop_party_has_item(
     return hand_mode == 0 || hand_mode == 5 ? 0 : -1;
 }
 
+static int dm2_runtime_itemspec_category(uint16_t itemspec, uint16_t *out);
+
 static int dm2_runtime_shop_stock_is_eligible(
     uint16_t item, uint16_t raw_entry, void *user)
 {
     DM2_V1_ShopStockFilterContext *context =
         (DM2_V1_ShopStockFilterContext *)user;
-    DM2_V1_SkprojectItemdbOfItemspecReceipt itemdb_receipt;
     DM2_V1_SkprojectItemtypeOfItemspecReceipt itemtype_receipt;
-    uint16_t itemdb = 0xffffu;
+    uint16_t category = 0xffffu;
     uint16_t itemtype = 0xffffu;
     uint16_t subtype_word = 0u;
     int on_tile;
@@ -20816,15 +20950,15 @@ static int dm2_runtime_shop_stock_is_eligible(
 
     if (!context || !context->runtime || !context->dungeon ||
         !context->loader) return -1;
-    if (!dm2_v1_skproject_get_itemdb_of_itemspec_actuator(
-            item, &itemdb, &itemdb_receipt) || !itemdb_receipt.valid ||
-        itemdb == 0xffffu ||
+    if (!dm2_runtime_itemspec_category(item, &category) ||
         !dm2_v1_skproject_get_itemtype_of_itemspec_actuator(
             item, &itemtype, &itemtype_receipt) ||
         !itemtype_receipt.valid || itemtype > 0xffu) return -1;
+    /* Word 0 with bit 0x1000: shown only while the shop or the party has one
+     * (c_gui_vp.cpp:5737-5757). */
     /* QUERY_GDAT_ENTRY_DATA_INDEX returns zero for an absent dtWordValue. */
     (void)dm2_v1_asset_load_word_value(
-        context->loader, (int)itemdb, (int)itemtype, 0, &subtype_word);
+        context->loader, (int)category, (int)itemtype, 0, &subtype_word);
     on_tile = -1;
     if ((subtype_word & 0x1000u) != 0u) {
         on_tile = dm2_runtime_shop_tile_has_item(
@@ -21612,6 +21746,7 @@ static void dm2_runtime_bind_alcove_items(
             }
             memset(render, 0, sizeof(*render));
             render->valid = 1u;
+            render->object_id = handle;
             render->category = category;
             render->index = item;
             render->field = field;
@@ -24527,6 +24662,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
     dm2_runtime_release_g1_scene_static_item_pixels(static_item_pixels);
     /* The wall plan is consumed synchronously by the viewport renderer. */
     memset(rt->wall_click_rects, 0, sizeof(rt->wall_click_rects));
+    rt->alcove_click_count = 0;
     for (int i = 0; i < wall_ornament_render_plan.ornament_count; ++i) {
         const DM2_V1_WallOrnamentRender *ornament =
             &wall_ornament_render_plan.ornaments[i];
@@ -24534,6 +24670,10 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
             : ornament->view_square == DM2_SQ_D1C ? 1
             : ornament->view_square == DM2_SQ_D0R ? 2 : -1;
         uint16_t alcove_type = 0u;
+        for (uint32_t n = 0; side == 1 && n < ornament->alcove_item_count &&
+                 rt->alcove_click_count < DM2_MAX_TABLE_ITEMS; ++n)
+            rt->alcove_clicks[rt->alcove_click_count++] =
+                ornament->alcove_items[n];
         /* SKULLWIN/c_gui_vp.cpp:6628-6643: an ornament of alcove type 3, such
          * as a champion's cell, has no click zone when seen from the side. */
         if (side == 0 || side == 2)
@@ -27002,6 +27142,22 @@ static void dm2_v1_runtime_append_mac_wall_targets(
         !g_dm2_runtime.record_pools_valid ||
         g_dm2_runtime.source_click_target_count >=
             DM2_V1_VIEWPORT_CLICK_TARGET_COUNT) return;
+    /* DOS tries a click on the wall's own picture, for a shop window the board
+     * around it (SKULLWIN c_events.cpp:715-719). */
+    for (unsigned i = 0u; i < g_dm2_runtime.source_click_target_count; ++i) {
+        DM2_V1_ViewportClickTarget *target =
+            &g_dm2_runtime.source_click_targets[i];
+        const DM2_V1_ViewportRect *board = &g_dm2_runtime.wall_click_rects[1];
+        if (target->target_kind != 4u || target->view_slot != DM2_SQ_D1C ||
+            board->w <= 0 || !dm2_runtime_dos_wall_clicks(&g_dm2_runtime))
+            continue;
+        target->x = (int16_t)board->x;
+        target->y = (int16_t)board->y;
+        target->w = (int16_t)board->w;
+        target->h = (int16_t)board->h;
+        target->source_frame_y = target->source_frame_h = 0;
+        target->source_image_h = 0;
+    }
     for (size_t i = 0; i < sizeof(cells) / sizeof(cells[0]); ++i) {
         const int square = cells[i].square;
         DM2_V1_ViewportRect rect;
@@ -29699,6 +29855,7 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
     int entered_pit = 0;
     const uint8_t arrival_waited = rt->level_arrival_waits;
     int pit_storeys = 0; /* 0 for a fall out of the void */
+    int left_tile[3], leaves_late;
     int pit_map = -1;
     int pit_x = -1;
     int pit_y = -1;
@@ -29966,8 +30123,16 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
         dm2_runtime_party_meets_missiles(rt, rt->dungeon_level, old_x, old_y,
                                          entered_stairs ? -1 : nx, ny);
         /* MOVE_RECORD_TO takes the party off its old tile first. */
-        dm2_runtime_party_tile_event(rt, rt->dungeon_level, old_x, old_y, 0,
-                                     0);
+        left_tile[0] = rt->dungeon_level;
+        left_tile[1] = old_x;
+        left_tile[2] = old_y;
+        leaves_late = !entered_stairs &&
+            (entered_pit || (dm2_v1_dungeon_get_tile_raw(
+                (const DM2_V1_DungeonData *)rt->boot->dungeon_data,
+                rt->dungeon_level, nx, ny) >> 5) == 5);
+        if (!leaves_late)
+            dm2_runtime_party_tile_event(rt, rt->dungeon_level, old_x, old_y,
+                                         0, 0);
         /* SKProject keeps the old pose and its glbIsPlayerMoving countdown
          * until PERFORM_MOVE commits the step. This V1 state has neither the
          * source hero/inventory inputs needed for CALC_PLAYER_WALK_DELAY nor
@@ -30014,14 +30179,14 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
         }
         /* c_moverec.cpp resolves an enabled DB1 teleporter after the party
          * enters its source tile. Keep the transition behind the complete
-         * source-owned 2fcf gate; ordinary movement remains unchanged. */
+         * source-owned 2fcf gate; ordinary movement remains unchanged. A pit
+         * behind the teleporter hurts before the new level loads as well. */
+        rt->level_arrival_waits = 1;
         dm2_runtime_party_follow_tiles(
             rt, (DM2_V1_DungeonData *)rt->boot->dungeon_data, pit_storeys,
-            entered_pit);
-        if (entered_pit) {
-            rt->level_arrival_waits = arrival_waited;
-            dm2_runtime_level_arrival(rt);
-        }
+            entered_pit, leaves_late ? left_tile : NULL);
+        rt->level_arrival_waits = arrival_waited;
+        dm2_runtime_level_arrival(rt);
         /* CD.DAT's trigger keys include the party's exact square. Re-evaluate
          * only CDDA after a committed step; PC HMP map music remains a
          * level-transition concern. */
@@ -31235,6 +31400,9 @@ int dm2_v1_runtime_set_leader_hand_object(uint32_t object) {
     return 0;
 }
 
+static uint16_t dm2_runtime_item_word(DM2_V1_RuntimeState *rt, uint16_t item,
+                                      uint8_t field);
+
 static void dm2_runtime_cursor_hand_changed(DM2_V1_RuntimeState *rt,
                                             uint32_t before, uint32_t now)
 {
@@ -31246,6 +31414,12 @@ static void dm2_runtime_cursor_hand_changed(DM2_V1_RuntimeState *rt,
     const int had = before != 0u && (before & 0xffffu) != 0xffffu;
     const int has = now != 0u && (now & 0xffffu) != 0xffffu;
     if (!gs || (!had && !has)) return;
+    /* PROCESS_ITEM_BONUS comes first, for the leader and no slot at all: a
+     * thing that glows lights the view from the pointer too
+     * (SKULLWIN c_item.cpp:89-95, 1216; c_hero.cpp:2376). */
+    if (((had ? dm2_runtime_item_word(rt, (uint16_t)before, 0) : 0u) |
+         (has ? dm2_runtime_item_word(rt, (uint16_t)now, 0) : 0u)) & 0x10u)
+        rt->light_check_pending = 1;
     dm2_runtime_party_tile_event(rt, rt->dungeon_level, gs->party_x,
                                  gs->party_y, has, 1);
 }

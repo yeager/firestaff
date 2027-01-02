@@ -116,6 +116,9 @@ int main(void)
     if (!chest_has_eight(dungeon, chest_head)) goto fail;
     /* This container is a quiver (class 3).  It has no lid picture, so it
      * cannot be opened on the floor. */
+    /* A party that comes to a level on a creature's square pushes it away,
+     * so this one enters the level elsewhere first. */
+    dm2_v1_runtime_set_position(24, 0, 0, 3);
     dm2_v1_runtime_set_position(24, 3, 1, 3);
     M11_GameView_Draw(&view, pixels, 320, 200);
     if (!dungeon || !view.dm2LastRuntimeFrameAccepted ||

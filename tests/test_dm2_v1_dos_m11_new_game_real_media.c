@@ -2507,6 +2507,9 @@ static int dos_new_game_sleep_pending_push_pull_check(void)
     int16_t source = DM2_V1_RECORD_HANDLE_NULL;
     int16_t destination = DM2_V1_RECORD_HANDLE_NULL;
     DM2_V1_RuntimeCreatureRecordReceipt body;
+    /* A party that comes to a level on a creature's square pushes it away,
+     * so this one enters the level elsewhere first. */
+    dm2_v1_runtime_set_position(11, 0, 0, 1);
     dm2_v1_runtime_set_position(11, 7, 10, 1);
     if (!dm2_v1_runtime_query_creature_at(11, 8, 10, &source) ||
         source == DM2_V1_RECORD_HANDLE_NULL ||
@@ -2575,6 +2578,9 @@ static int dos_new_game_push_pull_target_check(M11_GameViewState *view,
         fputs("FAIL: mounted New Game pushable body is absent\n", stderr);
         return 0;
     }
+    /* A party that comes to a level on a creature's square pushes it away,
+     * so this one enters the level elsewhere first. */
+    dm2_v1_runtime_set_position(11, 0, 0, 1);
     dm2_v1_runtime_set_position(11, 7, 10, 1);
     view->dm2State.party_x = 7;
     view->dm2State.party_y = 10;

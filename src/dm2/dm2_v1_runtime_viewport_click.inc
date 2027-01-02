@@ -827,6 +827,61 @@ static int dm2_runtime_table_chest_put(DM2_V1_RuntimeState *rt,
     return 2;
 }
 
+/* The things in the alcove ahead share one rectangle around all their
+ * pictures, at least 14 by 11 (c_gui_vp.cpp:3835-3890). A click in it takes
+ * the last one drawn that has a solid point there, or else the last of them
+ * (c_events.cpp:736-960). It counts before the wall itself. */
+static int dm2_runtime_alcove_take(DM2_V1_RuntimeState *rt, int x, int y)
+{
+    static const int dx[4] = { 0, 1, 0, -1 }, dy[4] = { -1, 0, 1, 0 };
+    DM2_V1_DungeonData *dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    const int dir = rt->view_dir & 3, side = (dir + 2) & 3;
+    const int tx = dm2_v1_runtime_get_party_x() + dx[dir];
+    const int ty = dm2_v1_runtime_get_party_y() + dy[dir];
+    DM2_V1_InterfaceRect zone;
+    uint16_t item;
+    int lying = 0;
+    int16_t cursor;
+    if (rt->alcove_click_count <= 0 || rt->view_dir != rt->table_click_dir ||
+        dm2_v1_runtime_get_party_dir() != dir) return 0;
+    for (int i = 0; i < (int)rt->source_floor_click_target_count; ++i) {
+        const DM2_V1_ViewportClickTarget *floor =
+            &rt->source_floor_click_targets[i];
+        if (x >= floor->x && y >= floor->y && x < floor->x + floor->w &&
+            y < floor->y + floor->h) return 0;
+    }
+    memset(&zone, 0, sizeof(zone));
+    for (int i = 0; i < rt->alcove_click_count; ++i)
+        dm2_runtime_table_zone_add(&zone, &rt->alcove_clicks[i].dst_rect);
+    if (x < zone.x || y < zone.y || x >= zone.x + zone.w ||
+        y >= zone.y + zone.h) return 0;
+    item = rt->alcove_clicks[rt->alcove_click_count - 1].object_id;
+    for (int i = 0; i < rt->alcove_click_count; ++i)
+        if (dm2_runtime_picture_hit(rt, &rt->alcove_clicks[i], x, y))
+            item = rt->alcove_clicks[i].object_id;
+    cursor = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon,
+        rt->dungeon_level, tx, ty);
+    for (int n = 0; n < 256 && !lying && !DM2_V1_RECORD_HANDLE_IS_NONE(cursor);
+         ++n) {
+        lying = (uint16_t)cursor == item;
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, cursor, &cursor))
+            break;
+    }
+    if (!lying || (item >> 14) != side || !dm2_runtime_wall_move_item(rt,
+            dungeon, rt->dungeon_level, tx, ty, item, 0)) return 0;
+    if (dm2_runtime_floor_moneybox(rt, item))
+        dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                       (int16_t)item)[7] &= (uint8_t)~0x04u;
+    (void)dm2_runtime_set_cursor_hand_object(rt, item & 0x3fffu);
+    rt->session_snapshot.original_leader_hand_object = item & 0x3fffu;
+    dm2_runtime_pools_to_image(rt, dungeon);
+    rt->source_click_target_count = 0u;
+    rt->source_floor_click_target_count = 0u;
+    rt->source_floor_click_selection_valid = 0;
+    rt->alcove_click_count = 0;
+    return 1;
+}
+
 /* CREATURE_121e_0222: put the item in the hand on the table ahead. */
 static int dm2_runtime_table_put(DM2_V1_RuntimeState *rt, int x, int y)
 {
@@ -936,7 +991,8 @@ int dm2_v1_runtime_viewport_click_stage(int screen_x, int screen_y, int stage)
     if (!dm2_runtime_click_ready(rt) || x < 0 || y < 0 || x >= DM2_VP_WIDTH ||
         y >= DM2_VP_HEIGHT) return 0;
     holding = rt->leader_hand_object != 0u && rt->leader_hand_object != 0xffffu;
-    if (stage == 0) return !holding && dm2_runtime_table_take(rt, x, y);
+    if (stage == 0) return !holding && (dm2_runtime_table_take(rt, x, y) ||
+                                        dm2_runtime_alcove_take(rt, x, y));
     game = (const DM2_V1_GameState *)rt->boot->dm2_state;
     dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
     tx = game->party_x + dx[game->party_dir & 3];

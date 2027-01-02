@@ -36,6 +36,8 @@
 - In DM2, time goes on while a champion's page is open, as in the original. Monsters, hunger and torches stood still before, so you could rest safely behind the page.
 - In DM2, you can use the letters S and W in the name of a save. They used to change the row and erase the name.
 - In DM2, the rune buttons no longer stop answering while their panel is shown.
+- In DM2, things thrown through a gate, spells and clouds are seen on the other side of it.
+- In DM2, more of what happens at walls, falls and teleporters matches the original: clicks in alcoves take the thing you point at, shops offer only their own goods, and a creature where the party arrives is pushed aside.
 - In DM2, the disk on the champion's page now also lets you quit to the launcher, and restart except on FM Towns. It warns if the game is not saved.
 - In DM2 for PC, Macintosh and Amiga, you can rename a champion by clicking the name on the champion's page.
 - In DM2 for PC, a scroll in the right hand can be read on the champion's page, and the eye on a money box counts the coins.

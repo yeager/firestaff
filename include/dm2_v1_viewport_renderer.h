@@ -591,6 +591,7 @@ typedef struct {
      * top left of dst_rect (x, y). A width of 0 means that dst_rect holds
      * all of src_rect. */
     DM2_V1_ViewportRect stretch;
+    uint16_t object_id; /* the thing in an alcove that is drawn, for clicks */
 } DM2_V1_SourceImageRender;
 
 /* light_distance of a picture that takes the light of the party's own square
@@ -620,7 +621,7 @@ typedef struct {
 /* DRAW_EXTERNAL_TILE: the picture on the floor of one source cell. A gate has
  * a hole in its frame, with a view and the things beyond it behind. */
 #define DM2_V1_FLOOR_PICTURE_CELLS 23
-#define DM2_V1_FLOOR_PICTURE_BEYOND 24
+#define DM2_V1_FLOOR_PICTURE_BEYOND 32
 typedef struct {
     DM2_V1_SourceImageRender behind;
     DM2_V1_SourceImageRender beyond[DM2_V1_FLOOR_PICTURE_BEYOND];

@@ -8,6 +8,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* A party that comes to a level on a creature's square pushes it away, so this
+ * one enters the level elsewhere first. */
+static void stand_on(int map, int x, int y, int dir)
+{
+    dm2_v1_runtime_set_position(map, 0, 0, dir);
+    dm2_v1_runtime_set_position(map, x, y, dir);
+}
+
 static int square_contains(const DM2_V1_DungeonData *dungeon,
                            int map, int x, int y, uint16_t target)
 {
@@ -181,7 +189,7 @@ int main(void)
         goto fail;
     view.dm2State.startup_menu_active = 0;
     view.dm2State.level_loaded = 1;
-    dm2_v1_runtime_set_position(9, 1, 6, 0);
+    stand_on(9, 1, 6, 0);
     view.dm2State.party_x = 1;
     view.dm2State.party_y = 6;
     view.dm2State.party_dir = 0;
@@ -205,7 +213,7 @@ int main(void)
         dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) == 0x2831 ||
         dm2_v1_runtime_route_viewport_click(click_x, click_y, &hit))
         goto fail;
-    dm2_v1_runtime_set_position(7, 14, 11, 0);
+    stand_on(7, 14, 11, 0);
     view.dm2State.party_x = 14;
     view.dm2State.party_y = 11;
     view.dm2State.party_dir = 0;
@@ -230,7 +238,7 @@ int main(void)
     }
     /* A second original DB4/DB8 chain keeps the item visible while its
      * grounded creature suppresses the same-square floor click. */
-    dm2_v1_runtime_set_position(20, 5, 5, 1);
+    stand_on(20, 5, 5, 1);
     view.dm2State.party_x = 5;
     view.dm2State.party_y = 5;
     view.dm2State.party_dir = 1;
@@ -252,7 +260,7 @@ int main(void)
         if (hits != 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
             goto fail;
     }
-    dm2_v1_runtime_set_position(20, 16, 4, 1);
+    stand_on(20, 16, 4, 1);
     view.dm2State.party_x = 16;
     view.dm2State.party_y = 4;
     view.dm2State.party_dir = 1;
@@ -277,7 +285,7 @@ int main(void)
         if (hits != 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
             goto fail;
     }
-    dm2_v1_runtime_set_position(40, 11, 9, 1);
+    stand_on(40, 11, 9, 1);
     view.dm2State.party_x = 11;
     view.dm2State.party_y = 9;
     view.dm2State.party_dir = 1;
@@ -310,7 +318,7 @@ int main(void)
         for (size_t i = 0; i < sizeof(hidden) / sizeof(hidden[0]); ++i) {
             int map = hidden[i][0], sx = hidden[i][1], sy = hidden[i][2];
             int blocked = 0;
-            dm2_v1_runtime_set_position(map, sx, sy, 1);
+            stand_on(map, sx, sy, 1);
             view.dm2State.party_x = sx;
             view.dm2State.party_y = sy;
             view.dm2State.party_dir = 1;
@@ -322,7 +330,7 @@ int main(void)
                 !dm2_v1_runtime_floor_item_creature_blocks_click(
                     map, sx, sy, 0u, &blocked) || !blocked)
                 goto fail;
-            dm2_v1_runtime_set_position(map, sx, sy, 0);
+            stand_on(map, sx, sy, 0);
             view.dm2State.party_dir = 0;
             M11_GameView_Draw(&view, frame, 320, 200);
             if (!frame_draws_item((uint16_t)hidden[i][3])) goto fail;
@@ -330,7 +338,7 @@ int main(void)
     }
     for (int dir = 0; dir < 4; ++dir) {
         int blocked = 0;
-        dm2_v1_runtime_set_position(43, 7, 8, dir);
+        stand_on(43, 7, 8, dir);
         view.dm2State.party_x = 7;
         view.dm2State.party_y = 8;
         view.dm2State.party_dir = dir;
@@ -344,7 +352,7 @@ int main(void)
             !dm2_v1_runtime_floor_item_creature_blocks_click(
                 43, 7, 8, 0u, &blocked) || !blocked) goto fail;
     }
-    dm2_v1_runtime_set_position(26, 3, 7, 0);
+    stand_on(26, 3, 7, 0);
     view.dm2State.party_x = 3;
     view.dm2State.party_y = 7;
     view.dm2State.party_dir = 0;
@@ -367,7 +375,7 @@ int main(void)
     }
     /* The source-cell-3 direction gate admits both of these orientations;
      * only the grounded/floating creature condition differs. */
-    dm2_v1_runtime_set_position(7, 14, 10, 2);
+    stand_on(7, 14, 10, 2);
     view.dm2State.party_x = 14;
     view.dm2State.party_y = 10;
     view.dm2State.party_dir = 2;
@@ -386,7 +394,7 @@ int main(void)
             if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
                 hit.accepted && hit.target_kind == 1u &&
                 hit.map_x == 14 && hit.map_y == 11) goto fail;
-    dm2_v1_runtime_set_position(26, 2, 7, 1);
+    stand_on(26, 2, 7, 1);
     view.dm2State.party_x = 2;
     view.dm2State.party_y = 7;
     view.dm2State.party_dir = 1;
@@ -416,7 +424,7 @@ int main(void)
         if (hits == 0 || dm2_v1_runtime_get_leader_hand_object() != 0x2831u)
             goto fail;
     }
-    dm2_v1_runtime_set_position(0, 4, 8, 0);
+    stand_on(0, 4, 8, 0);
     view.dm2State.party_x = 4;
     view.dm2State.party_y = 8;
     view.dm2State.party_dir = 0;
@@ -428,7 +436,7 @@ int main(void)
         (ownership.wall_ornament_material_consumed_mask & (1u << 13)) == 0u ||
         ownership.blocked_material_draws != 0)
         goto fail;
-    dm2_v1_runtime_set_position(0, 4, 5, 0);
+    stand_on(0, 4, 5, 0);
     view.dm2State.party_x = 4;
     view.dm2State.party_y = 5;
     view.dm2State.party_dir = 0;

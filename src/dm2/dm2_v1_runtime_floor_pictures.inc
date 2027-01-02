@@ -83,7 +83,35 @@ static void dm2_runtime_floor_gate_items(
     }
 }
 
-/* The creatures and items behind a gate, seen on the destination map.
+static int dm2_runtime_cell_clouds(
+    DM2_V1_RuntimeState *rt, const DM2_V1_AssetLoader *loader,
+    const DM2_V1_DungeonData *dungeon, int map, int map_x, int map_y, int dir,
+    int cell, int pass, int forward, DM2_V1_ViewportCloud *clouds,
+    int capacity);
+
+#define DM2_GATE_MISSILES 16
+
+/* DM2_DRAW_FLYING_ITEM for the missiles at one of the 25 places of a cell
+ * behind a gate. */
+static void dm2_runtime_floor_gate_missiles(
+    const DM2_V1_RuntimeVisibleMissileSnapshot *missiles, size_t count,
+    int place, int cell, int distance, int dir, DM2_V1_FloorPictureRender *out)
+{
+    for (size_t i = 0; i < count; ++i) {
+        DM2_V1_G1DirectMissileReceipt missile;
+        DM2_V1_G1FlyingItemSelectorReceipt selector;
+        if (missiles[i].source.view_position_5x5 != place) continue;
+        if (out->beyond_count >= DM2_V1_FLOOR_PICTURE_BEYOND) return;
+        if (!dm2_v1_runtime_live_missile_selector_receipt(
+                missiles[i].source.object_id, &missile, &selector)) continue;
+        if (dm2_v1_runtime_flying_item_picture(&missiles[i], selector.class1,
+                selector.class2, selector.missile_object, cell, distance, 0,
+                dir, &out->beyond[out->beyond_count]))
+            out->beyond[out->beyond_count++].colorkey = 10u;
+    }
+}
+
+/* Everything behind a gate, seen on the destination map.
  * c_gui_vp.cpp:4683-4725: farthest cell first, down to the one just behind
  * the gate. */
 static void dm2_runtime_floor_gate_things(DM2_V1_RuntimeState *rt,
@@ -101,29 +129,56 @@ static void dm2_runtime_floor_gate_things(DM2_V1_RuntimeState *rt,
         const int x = gate->b_02 + dx[dir] * (ahead - distance);
         const int y = gate->b_03 + dy[dir] * (ahead - distance);
         DM2_V1_SourceImageRender picture;
-        uint8_t pos;
-        int loaded;
+        DM2_V1_RuntimeVisibleMissileSnapshot missiles[DM2_GATE_MISSILES];
+        DM2_V1_ViewportCloud clouds[8];
+        DM2_V1_G1VisibleMapCell square;
+        size_t missile_count = 0u;
+        uint8_t pos = 0u, order[25];
+        int loaded, creature, places, cloud_count;
         int16_t handle;
+
         if (gate->b_04 >= dungeon->level_count || x < 0 || y < 0 ||
             x >= dungeon->level_widths[gate->b_04] ||
             y >= dungeon->level_heights[gate->b_04]) continue;
-        /* The back corners, the creature in the middle, the front corners. */
-        dm2_runtime_floor_gate_items(loader, dungeon, gate->b_04, x, y, dir,
-                                     cell_at[ahead], ahead, 0, out);
-        dm2_runtime_floor_gate_items(loader, dungeon, gate->b_04, x, y, dir,
-                                     cell_at[ahead], ahead, 1, out);
+        square.x = (int16_t)x;
+        square.y = (int16_t)y;
+        if (!dm2_v1_runtime_snapshot_visible_missile_chains(gate->b_04,
+                &square, 1u, (uint8_t)dir, missiles, DM2_GATE_MISSILES,
+                &missile_count)) missile_count = 0u;
         handle = dm2_v1_get_creature_at(&rt->record_pools, dungeon,
                                         gate->b_04, x, y);
-        if (handle != DM2_V1_RECORD_HANDLE_NULL &&
-            out->beyond_count < DM2_V1_FLOOR_PICTURE_BEYOND &&
+        creature = handle != DM2_V1_RECORD_HANDLE_NULL &&
             dm2_runtime_creature_picture(rt, loader, handle, cell_at[ahead],
                                          ahead, dir, &picture, &pos, &loaded) &&
-            picture.valid)
-            out->beyond[out->beyond_count++] = picture;
-        dm2_runtime_floor_gate_items(loader, dungeon, gate->b_04, x, y, dir,
-                                     cell_at[ahead], ahead, 3, out);
-        dm2_runtime_floor_gate_items(loader, dungeon, gate->b_04, x, y, dir,
-                                     cell_at[ahead], ahead, 2, out);
+            picture.valid;
+        /* DM2_DRAW_STATIC_OBJECT (c_gui_vp.cpp:4239-4425): at every place the
+         * things that lie there, the creature, and what flies there. After a
+         * creature the missiles of the seven places before it come again. */
+        places = dm2_v1_viewport_static_object_display_order(cell_at[ahead],
+                                                             order);
+        for (int i = 0; i < places; ++i) {
+            const int corner = order[i] == 6 ? 0 : order[i] == 8 ? 1 :
+                order[i] == 18 ? 2 : order[i] == 16 ? 3 : -1;
+            if (corner >= 0)
+                dm2_runtime_floor_gate_items(loader, dungeon, gate->b_04, x, y,
+                    dir, cell_at[ahead], ahead, corner, out);
+            if (creature && order[i] == pos &&
+                out->beyond_count < DM2_V1_FLOOR_PICTURE_BEYOND) {
+                out->beyond[out->beyond_count++] = picture;
+                for (int j = i < 7 ? i : i - 7; j < i; ++j)
+                    dm2_runtime_floor_gate_missiles(missiles, missile_count,
+                        order[j], cell_at[ahead], ahead, dir, out);
+            }
+            dm2_runtime_floor_gate_missiles(missiles, missile_count, order[i],
+                cell_at[ahead], ahead, dir, out);
+        }
+        cloud_count = dm2_runtime_cell_clouds(rt, loader, dungeon, gate->b_04,
+            x, y, dir, cell_at[ahead], 0, ahead, clouds,
+            (int)(sizeof(clouds) / sizeof(clouds[0])));
+        for (int i = 0; i < cloud_count &&
+             out->beyond_count < DM2_V1_FLOOR_PICTURE_BEYOND; ++i)
+            if (clouds[i].picture.valid)
+                out->beyond[out->beyond_count++] = clouds[i].picture;
     }
 }
 

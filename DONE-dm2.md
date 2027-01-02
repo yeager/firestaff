@@ -85,6 +85,64 @@ FM Towns has its own page without RESTART (menu 0x12, `SKWIN/SkWinCore.cpp:30613
 Tried in the real window: all four buttons on PC, QUIT on Macintosh from and back to the
 launcher, the page on Amiga and FM Towns. `dm2_v1_towns_hand_board_real_media` holds Amiga and FM Towns.
 
+## Walls, falls and light against the DOS game, findings 277 to 289 (2027-01)
+
+The party was put in front of every wall with a button, lock, lever, alcove or
+shop (630) and on every floor square with a plate, pit, teleporter, ladder or
+stairs (412) in the DOS game, where it clicked and threw things. Firestaff
+replayed the same actions tick by tick. Source: `skproject/SKULLWIN`.
+
+### Walls
+
+277. A click in an alcove takes the thing whose picture is solid at that point,
+     otherwise the last one drawn there, not always the first in the pile
+     (c_gui_vp.cpp:3835-3890, c_events.cpp:736-960).
+278. A glowing thing taken on or off the mouse pointer changes the light at once
+     (c_item.cpp:89-95, 1216; c_hero.cpp:2376).
+279. A push button that springs back (kinds 0x18 and 0x1c with bit 0x20 of w4)
+     acts 16 ticks later (c_events.cpp:3680). There is one: map 11, (16,10).
+284. A click on a shop window was tried against the navigation panel's
+     rectangle. Upper and lower half belong to the wall's own picture
+     (c_events.cpp:715-719, c_gui_vp.cpp:723-790).
+285. A shop window offered goods that neither the shop nor the party has: word 0
+     was looked up under the record's pool number, not its category
+     (c_gui_vp.cpp:5737-5757, c_record.cpp:449).
+
+### Falling, arriving and being pushed
+
+280. Falling through two storeys loads the level in between, which costs one
+     more turn of the weather (c_move.cpp:2348-2370, c_loadlevel.cpp:1079).
+281. A party that comes by ladder, stairs, pit or teleporter to a square with a
+     creature on it: a light creature is hurt and pushed, beside a heavy
+     fixture the party is put, and without room the creature waits outside
+     (c_moverec.cpp:1020-1110, c_hero.cpp:2382-2429). Only the push has been
+     seen in the DOS game.
+282. A creature could not be teleported to a square without things on another
+     level.
+286. A party pushed onto a square with a creature that shares it (flag 0x8000)
+     stayed where it was (c_moverec.cpp:1022-1027).
+287. A thing that an actuator moves onto a teleporter, pit or stair stayed
+     there. It goes on to where that leads (c_moverec.cpp:480-640); seen on map
+     39 at (26,14), by way of map 29 into the shop on map 18.
+288. A teleporter that leads onto a pit: the fall hurts before the new level
+     loads, as it does for a pit alone (startend.cpp:783-797).
+289. What the left tile does (a marsh, a plate) comes after the falls of the
+     same step, not before (c_moverec.cpp:480-660).
+
+### Light
+
+283. A flying fireball lights the view anew only when it enters a square, not at
+     its half step (c_tim_proc.cpp:738-778).
+
+### Through a gate
+
+Things in flight, explosions and clouds on the level behind a gate are drawn in
+its hole (`c_gui_vp.cpp:4712`, `DM2_DRAW_STATIC_OBJECT` at 4239). A thing thrown
+through a gate used to vanish in the air.
+`dm2_v1_dos_new_game_playthrough_real_media` throws one on map 22 and fails
+without this. The red frame around the eye, listed as missing earlier, was there
+already: it shows a lowered ability (`c_gui_draw.cpp:4580-4590`).
+
 ## The DOS rules and whole screens, findings 250 to 276 (2027-01)
 
 Compared with the PC DOS game in an emulator: about 900 recordings of play agree in

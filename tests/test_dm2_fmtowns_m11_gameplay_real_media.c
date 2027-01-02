@@ -324,7 +324,7 @@ static int exercise_remote_creature_moverec(
     game = (DM2_V1_GameState *)profile->dm2_state;
     /* Map 3 (8,4) is a creature-free floor with a DB item chain. A creature
      * moved to a level whose list lacks its kind is removed
-     * (c_moverec.cpp:520-540), so take a live remote DB4 with a CAII row of a
+     * (c_moverec.cpp:520-540), so take a remote DB4 of a
      * kind that already lives on map 3. Use the source 0x3c timer, rather
      * than editing either map. */
     creature = DM2_V1_RECORD_HANDLE_NULL;
@@ -345,8 +345,7 @@ static int exercise_remote_creature_moverec(
                         continue;
                     if (pass == 0)
                         on_map3[creature_record.creature_type & 0xff] = 1;
-                    else if (creature_record.caii_slot != 0xffu &&
-                             on_map3[creature_record.creature_type & 0xff])
+                    else if (on_map3[creature_record.creature_type & 0xff])
                         creature = occupant;
                 }
         }

@@ -56,6 +56,9 @@ int main(void)
     candidate->party.hero[3].maxMP = 999;
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
     stage = 1;
+    /* A party that comes to a level on a creature's square pushes it away,
+     * so this one enters the level elsewhere first. */
+    dm2_v1_runtime_set_position(34, 0, 0, 3);
     dm2_v1_runtime_set_position(34, 4, 5, 3);
     REQUIRE(dm2_v1_runtime_activate_action_hand(3, 0) &&
             cast_runes(reflector_runes, 4, &cloud) &&

@@ -18,7 +18,7 @@ model or texture across editions. Matching catalogue labels alone do not
 establish identical assets.
 
 
-## Left from the comparison of whole screens (findings 215 to 276, 2027-01)
+## Left from the comparison of whole screens (findings 215 to 289, 2027-01)
 
 - "GAME LOADED, READY TO PLAY" with an OK button after loading.
 - FM Towns: Firestaff repeats a CD track until another one starts. SKULL.EXP
@@ -27,9 +27,10 @@ establish identical assets.
   BIOS manual or the program in an emulator.
 - The Mac edition of the map 24 item test has the same new expectation as the
   Amiga one, but has not been run: it needs the retail Mac archive.
-- From findings 250 to 276, seen in the DOS game but not built: the eye has a red
-  frame while it is held; things in flight and clouds seen through a gate; on the level behind
-  a gate a shove does not push the party over (`c_moverec.cpp:777`, `c_move.cpp:742`).
+- A creature that arrives on the party's second place behind a gate does not
+  push the party away there (`c_moverec.cpp:777`).
+- Seen in the DOS game with findings 277 to 289, but not built: on a fall through two
+  storeys it shows the level in between for a moment.
 
 ## Remaining work after the 2026-12 audit
 

@@ -865,6 +865,13 @@ static int item_teleport_revive_champion(ItemTeleportCtx *ctx,
     return 1;
 }
 
+static DM2_V1_ItemDestinationFn g_item_destination;
+
+void dm2_v1_item_teleport_set_destination(DM2_V1_ItemDestinationFn destination)
+{
+    g_item_destination = destination;
+}
+
 static int item_teleport_process_item(ItemTeleportCtx *ctx,
                                       int16_t handle,
                                       int16_t possession_owner,
@@ -988,12 +995,16 @@ static int item_teleport_process_item(ItemTeleportCtx *ctx,
             }
         }
         memset(&move_receipt, 0, sizeof(move_receipt));
+        int to_map = ctx->map, to_x = ctx->dst_x, to_y = ctx->dst_y;
+        if (!dm2_actu_once_only(ctx->actu_record) && g_item_destination)
+            g_item_destination(handle, &to_map, &to_x, &to_y,
+                               &destination_direction);
         int moved = (dm2_actu_once_only(ctx->actu_record)
                          ? dm2_v1_move_record_into_holder
                          : dm2_v1_move_record_to)(
             ctx->pool_set, ctx->dungeon, ctx->queue, handle,
-            -1, -1, (int16_t)ctx->dst_x, (int16_t)ctx->dst_y,
-            (int16_t)destination_direction, ctx->map, ctx->game_tick,
+            -1, -1, (int16_t)to_x, (int16_t)to_y,
+            (int16_t)destination_direction, to_map, ctx->game_tick,
             &move_receipt);
         if (!moved || move_receipt.fail_closed) {
             ctx->receipt->fail_closed = 1;
