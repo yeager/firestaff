@@ -15,6 +15,13 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *v, const CSB_V1_BootProfile *p,
     const uint8_t b[16][3], const uint8_t *i, int d)
 { (void)v; (void)p; (void)r; (void)a; (void)b; (void)i; (void)d; return 0; }
 void M11_CsbV22Wide_Close(void) {}
+/* The corridor behind the entrance doors has its test with original media. */
+const uint8_t *M11_CsbV22Wide_Corridor(const CSB_V1_BootProfile *p, const uint8_t a[16][3])
+{ (void)p; (void)a; return NULL; }
+int M11_CsbV22Wide_HoldsCorridor(const CSB_V1_BootProfile *p) { (void)p; return 0; }
+int M11_GameView_CsbEntranceGap(const M11_GameViewState *v, M11_CsbEntranceGap *gap,
+    uint8_t palette[16][3])
+{ (void)v; (void)gap; (void)palette; return 0; }
 /* A carried object is lifted off the page and drawn over the 3D view. */
 static int suspends, cursor_there, cursors;
 void M11_CsbV22Wide_Suspend(void) { ++suspends; }

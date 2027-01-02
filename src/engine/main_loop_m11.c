@@ -5957,6 +5957,14 @@ static int m11_present_csb_modern_full_page(const M11_GameViewState *view,
     for (int i=0; i<256; ++i) for (int c=0; c<3; ++c)
         palette[i][c]=(uint8_t)((palette[i][c]<<2)|(palette[i][c]>>4));
     dm1_modern_title_draw(indexed,(const uint8_t (*)[3])palette,rgba);
+#if defined(FIRESTAFF_CSB_V22_GL)
+    /* Shaders and stone take a moment the first time. Spend it on the closed
+     * doors, after they are on the screen. */
+    const int closed=!view->csbState.startup_entrance_opening_active;
+    if (!closed) (void)M11_CsbV22Present_DrawCorridor(view,rgba);
+    if (!m11_present_modern_startup(rgba,DM1_TITLE_SCALE)) return 0;
+    if (!closed || !M11_CsbV22Present_DrawCorridor(view,NULL)) return 1;
+#endif
     return m11_present_modern_startup(rgba,DM1_TITLE_SCALE);
 }
 

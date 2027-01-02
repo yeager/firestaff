@@ -1,4 +1,5 @@
 #include "m11_csb_v22_wide.h"
+#include "csb_v1_f0797_startend_entrance_micro_dungeon_pc34_compat.h"
 #include "csb_v22_scene_source.h"
 #include "m11_csb_modern_cursor.h"
 #include "m11_csb_modern_hud.h"
@@ -59,6 +60,19 @@ void M11_CsbV22Wide_SetClock(uint64_t milliseconds) { s_glide.clock=milliseconds
 int M11_CsbV22Wide_Gliding(void)
 {
     return s_glide.state.start!=0 || csb_v22_gl_viewport_things_moving();
+}
+
+/* The corridor behind the entrance doors, kept until the game begins. */
+static struct {
+    uint8_t *rgba;
+    const CSB_V1_BootProfile *profile;
+    uint8_t palette[16][3];
+} s_corridor;
+
+static void forget_corridor(void)
+{
+    free(s_corridor.rgba);
+    memset(&s_corridor,0,sizeof(s_corridor));
 }
 
 /* A false wall that lets the party through still looks like a wall from the
@@ -158,6 +172,7 @@ void M11_CsbV22Wide_Close(void)
     if (s_wide.timer_context && s_wide.timer_context == SDL_GL_GetCurrentContext())
         csb_v22_gpu_timer_destroy(&s_wide.timer);
     memset(&s_wide,0,sizeof(s_wide));
+    forget_corridor();
     stop_glide();
 }
 
@@ -263,6 +278,38 @@ static int present_bytes(const CSB_V22_WideFrame *frame, const CSB_V22_HudPage *
     return M11_Render_PresentRGBA(pixels,w,h)==M11_RENDER_OK;
 }
 
+/* Open the scene in a context of its own. */
+static int open_private(const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t viewport_palette[16][3], int w, int h, int percent, float headroom, int adaptive)
+{
+    const size_t count=(size_t)w*(size_t)h*4u;
+    csb_v22_dynamic_scale_init(&s_wide.dynamic, adaptive);
+    /* Prefer the native RGBA16F render target representation. The
+     * float path remains available if readback or SDL rejects it. */
+    if (headroom>0.0f) s_wide.hdr_half_pixels=malloc(count*sizeof(uint16_t));
+    s_wide.hdr_half_failed=!s_wide.hdr_half_pixels;
+    s_wide.hdr_count=count;
+    if (adaptive) s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
+    for (;;) {
+        float scale=adaptive ? csb_v22_dynamic_scale_value(s_wide.dynamic.level) : percent/100.0f;
+        if (csb_v22_gl_session_open_scaled(&s_wide.hdr_session,w,h,scale,
+                                           profile,viewport_palette)) break;
+        if (!adaptive || s_wide.dynamic.level>=3) return 0;
+        ++s_wide.dynamic.level;
+    }
+    if (!csb_v22_gl_session_set_temporal_aa(&s_wide.hdr_session,1) ||
+        !csb_v22_gl_session_set_motion_blur(&s_wide.hdr_session,0.15f)) return 0;
+    /* Scene scale cannot reduce the full-size HDR readback or SDL upload.
+     * Prefer GPU draw time when the context supports timer queries. */
+    s_wide.hdr_gpu_timing=adaptive &&
+        csb_v22_gl_session_enable_wide_gpu_timer(&s_wide.hdr_session);
+    s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
+    s_wide.profile=profile; s_wide.runtime=runtime;
+    s_wide.graphics=csb_v22_scene_graphics(profile, NULL);
+    s_wide.executable=profile->fmtowns_executable_bytes;
+    return 1;
+}
+
 /* Draw in a private context and hand the pixels to SDL. A zero headroom
  * selects 8-bit SDR, otherwise linear HDR. */
 static int draw_private(const M11_GameViewState *view,
@@ -279,32 +326,8 @@ static int draw_private(const M11_GameViewState *view,
     if (w <= 0 || h <= 0 || (size_t)w > SIZE_MAX / (size_t)h / 4u) return 0;
     count=(size_t)w*(size_t)h*4u;
     if (count > SIZE_MAX / sizeof(float)) return 0;
-    if (!s_wide.hdr_session.state) {
-        csb_v22_dynamic_scale_init(&s_wide.dynamic, adaptive);
-        /* Prefer the native RGBA16F render target representation. The
-         * float path remains available if readback or SDL rejects it. */
-        if (headroom>0.0f) s_wide.hdr_half_pixels=malloc(count*sizeof(uint16_t));
-        s_wide.hdr_half_failed=!s_wide.hdr_half_pixels;
-        s_wide.hdr_count=count;
-        if (adaptive) s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
-        for (;;) {
-            float scale=adaptive ? csb_v22_dynamic_scale_value(s_wide.dynamic.level) : percent/100.0f;
-            if (csb_v22_gl_session_open_scaled(&s_wide.hdr_session,w,h,scale,
-                                               profile,viewport_palette)) break;
-            if (!adaptive || s_wide.dynamic.level>=3) return 0;
-            ++s_wide.dynamic.level;
-        }
-        if (!csb_v22_gl_session_set_temporal_aa(&s_wide.hdr_session,1) ||
-            !csb_v22_gl_session_set_motion_blur(&s_wide.hdr_session,0.15f)) return 0;
-        /* Scene scale cannot reduce the full-size HDR readback or SDL upload.
-         * Prefer GPU draw time when the context supports timer queries. */
-        s_wide.hdr_gpu_timing=adaptive &&
-            csb_v22_gl_session_enable_wide_gpu_timer(&s_wide.hdr_session);
-        s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
-        s_wide.profile=profile; s_wide.runtime=runtime;
-        s_wide.graphics=csb_v22_scene_graphics(profile, NULL);
-        s_wide.executable=profile->fmtowns_executable_bytes;
-    }
+    if (!s_wide.hdr_session.state &&
+        !open_private(profile,runtime,viewport_palette,w,h,percent,headroom,adaptive)) return 0;
     if (!csb_v22_wide_frame_build(w,h,ox,oy,adaptive ?
             (int)(100.0f*csb_v22_dynamic_scale_value(s_wide.dynamic.level)+0.5f) : percent,
             &frame)) return 0;
@@ -530,6 +553,158 @@ static SDL_Renderer *shared_renderer(void)
     return renderer;
 }
 
+/* Open the scene in the current context, that of SDL's renderer. */
+static int open_shared(const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t viewport_palette[16][3], int w, int h, int percent, int adaptive)
+{
+    float initial_scale=percent/100.0f;
+    csb_v22_dynamic_scale_init(&s_wide.dynamic,adaptive);
+    if (adaptive) {
+        s_wide.timer_context=SDL_GL_GetCurrentContext();
+        if (csb_v22_gpu_timer_init(&s_wide.timer)) {
+            s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
+        } else {
+            s_wide.dynamic.enabled=0;
+            s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
+            if (s_wide.dynamic.level<2) s_wide.dynamic.level=2;
+        }
+        initial_scale=csb_v22_dynamic_scale_value(s_wide.dynamic.level);
+    }
+    while (!csb_v22_gl_viewport_open_scaled(&s_wide.viewport,w,h,initial_scale,
+                                            profile,viewport_palette)) {
+        if (!adaptive || s_wide.dynamic.level>=3) return 0;
+        /* Retry at a smaller scale when the GPU cannot allocate the buffers. */
+        initial_scale=csb_v22_dynamic_scale_value(++s_wide.dynamic.level);
+    }
+    if (!csb_v22_gl_viewport_set_temporal_aa(&s_wide.viewport,1) ||
+        !csb_v22_gl_viewport_set_motion_blur(&s_wide.viewport,0.15f)) return 0;
+    s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
+    s_wide.profile=profile; s_wide.runtime=runtime;
+    s_wide.graphics=csb_v22_scene_graphics(profile, NULL);
+    s_wide.executable=profile->fmtowns_executable_bytes;
+    s_wide.adaptive_requested=adaptive;
+    return 1;
+}
+
+/* ENTRANCE.C F0797: five squares in a row with an opening on the right side,
+ * seen from the first one. It is no part of the player's dungeon. The original
+ * draws three squares ahead and leaves the rest black. This view sees further,
+ * so the row goes on into the dark here instead of ending at a wall. */
+static const CSB_V1_BootProfile *corridor_game(const CSB_V1_BootProfile *profile)
+{
+    enum { LENGTH=16 };
+    static uint8_t squares[CSB_V1_F0797_MICRO_DUNGEON_WIDTH_PC34*LENGTH];
+    static CSB_V1_DungeonData dungeon;
+    static CSB_V1_BootProfile game;
+    const int height=LENGTH, open=1<<5;
+    memset(squares,0,sizeof(squares));
+    memset(&dungeon,0,sizeof(dungeon));
+    for (int y=0;y<height;++y) squares[CSB_V1_F0797_CORRIDOR_COLUMN_X_PC34*height+y]=open;
+    squares[CSB_V1_F0797_CORRIDOR_SPUR_X_PC34*height+CSB_V1_F0797_CORRIDOR_SPUR_Y_PC34]=open;
+    dungeon.level_count=1;
+    dungeon.level_widths[0]=CSB_V1_F0797_MICRO_DUNGEON_WIDTH_PC34;
+    dungeon.level_heights[0]=height;
+    dungeon.square_bytes=1;
+    dungeon.raw_data=squares;
+    dungeon.raw_size=(int)sizeof(squares);
+    game=*profile;
+    memset(&game.f31_doors,0,sizeof(game.f31_doors));
+    game.runtime.dungeon_handle=&dungeon;
+    game.runtime.current_level=0;
+    game.runtime.party_x=CSB_V1_F0797_VIEW_X_PC34;
+    game.runtime.party_y=CSB_V1_F0797_VIEW_Y_PC34;
+    game.runtime.party_dir=CSB_V1_F0797_VIEW_DIRECTION_SOUTH_PC34;
+    game.runtime.dungeon_view_palette_index=0;
+    return &game;
+}
+
+/* Draw that corridor. The scene stays open for the game that follows, so its
+ * first view does not wait for shaders and stone. */
+static int draw_corridor(const CSB_V1_BootProfile *profile, const uint8_t palette[16][3],
+                         int w, int h, int ox, int oy, uint8_t *pixels)
+{
+    enum { FRAMES=8 }; /* The edges settle over some frames. */
+    const CSB_V1_BootProfile *game=corridor_game(profile);
+    const int percent=render_percent(),adaptive=adaptive_requested();
+    const size_t size=(size_t)w*(size_t)h*4u;
+    const float headroom=M11_Render_CsbHdrHeadroom();
+    const CSB_V22_HudRect all={0,0,w,h};
+    CSB_V22_WideFrame frame;
+    int quads;
+    if (!csb_v22_wide_frame_build(w,h,ox,oy,percent,&frame)) return 0;
+    if (headroom<=1.0f && shared_renderer()) {
+        if (!open_shared(profile,&profile->runtime,palette,w,h,percent,adaptive)) return 0;
+        for (int i=0;i<FRAMES;++i)
+            if (!(s_wide.texture=csb_v22_gl_viewport_draw_wide_contents_shared(&s_wide.viewport,
+                    game,&game->runtime,palette,frame.projection,&quads))) return 0;
+        return capture(NULL,pixels,size,w*4);
+    }
+    if (!open_private(profile,&profile->runtime,palette,w,h,percent,
+                      headroom>1.0f?headroom:0.0f,adaptive)) return 0;
+    s_wide.adaptive_requested=adaptive;
+    for (int i=0;i<FRAMES;++i)
+        if (!csb_v22_gl_session_draw_wide(&s_wide.hdr_session,game,&game->runtime,
+                palette,frame.projection,&quads)) return 0;
+    return csb_v22_gl_session_read_wide_spans(&s_wide.hdr_session,pixels,size,&all,1);
+}
+
+const uint8_t *M11_CsbV22Wide_Corridor(const CSB_V1_BootProfile *profile,
+                                       const uint8_t palette[16][3])
+{
+    const int scale=M11_CSB_CORRIDOR_SCALE;
+    int ww,wh,w,h,ox,oy;
+    uint8_t *pixels,*page=NULL;
+    CSB_V22_WideHud hud;
+    if (!profile || !palette) return NULL;
+    if (s_corridor.profile==profile && !memcmp(s_corridor.palette,palette,sizeof(s_corridor.palette)))
+        return s_corridor.rgba; /* NULL when this game could not be drawn. */
+    M11_CsbV22Wide_Close();
+    int drawn=0;
+    csb_v1_boot_viewport_origin_pc34(profile,&ox,&oy);
+    if (!M11_Render_GetWindowAndDrawableSize(&ww,&wh,&w,&h) || w<1 || h<1) return NULL;
+    /* The game's own view can go on with this scene, except in a window that
+     * the wide view does not cover, such as 4:3. */
+    const int goes_on=M11_CsbV22Wide_Requested() && csb_v22_wide_hud_layout(w,h,oy,&hud);
+    if (!goes_on) { w=320*scale; h=200*scale; }
+    if ((pixels=malloc((size_t)w*(size_t)h*4u)) &&
+        (page=malloc((size_t)M11_CSB_CORRIDOR_WIDTH*200*scale*scale*4u)))
+        drawn=draw_corridor(profile,palette,w,h,ox,oy,pixels);
+    if (!drawn || !goes_on) M11_CsbV22Wide_Close();
+    s_corridor.profile=profile;
+    memcpy(s_corridor.palette,palette,sizeof(s_corridor.palette));
+    if (!drawn) {
+        free(pixels);
+        free(page);
+        return NULL;
+    }
+    s_corridor.rgba=page;
+    /* Average the drawn pixels under each pixel of the page. */
+    const double zoom=h/200.0, left=(w-320.0*zoom)*0.5;
+    for (int y=0;y<200*scale;++y) for (int x=0;x<M11_CSB_CORRIDOR_WIDTH*scale;++x) {
+        const double step=zoom/scale;
+        int x0=(int)(left+x*step), x1=(int)(left+(x+1)*step);
+        int y0=(int)((oy+(double)y/scale)*zoom), y1=(int)((oy+(double)(y+1)/scale)*zoom);
+        unsigned sum[3]={0}, n=0;
+        if (x1<=x0) x1=x0+1;
+        if (y1<=y0) y1=y0+1;
+        for (int v=y0;v<y1;++v) for (int u=x0;u<x1;++u) {
+            const uint8_t *from=pixels+((size_t)(v<h?v:h-1)*w+(size_t)(u<w?u:w-1))*4u;
+            for (int c=0;c<3;++c) sum[c]+=from[c];
+            ++n;
+        }
+        uint8_t *to=s_corridor.rgba+((size_t)y*M11_CSB_CORRIDOR_WIDTH*scale+x)*4u;
+        for (int c=0;c<3;++c) to[c]=(uint8_t)((sum[c]+n/2)/n);
+        to[3]=255;
+    }
+    free(pixels);
+    return s_corridor.rgba;
+}
+
+int M11_CsbV22Wide_HoldsCorridor(const CSB_V1_BootProfile *profile)
+{
+    return profile && s_corridor.profile==profile && s_corridor.rgba;
+}
+
 int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
     const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
     const uint8_t palette[256][3], const uint8_t viewport_palette[16][3],
@@ -573,34 +748,8 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         return 0;
     }
     if (s_wide.hdr_session.state || s_wide.hdr_pixels) M11_CsbV22Wide_Close();
-    if (!s_wide.viewport.state) {
-        float initial_scale=percent/100.0f;
-        csb_v22_dynamic_scale_init(&s_wide.dynamic,adaptive);
-        if (adaptive) {
-            s_wide.timer_context=SDL_GL_GetCurrentContext();
-            if (csb_v22_gpu_timer_init(&s_wide.timer)) {
-                s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
-            } else {
-                s_wide.dynamic.enabled=0;
-                s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
-                if (s_wide.dynamic.level<2) s_wide.dynamic.level=2;
-            }
-            initial_scale=csb_v22_dynamic_scale_value(s_wide.dynamic.level);
-        }
-        while (!csb_v22_gl_viewport_open_scaled(&s_wide.viewport,w,h,initial_scale,
-                                                profile,viewport_palette)) {
-            if (!adaptive || s_wide.dynamic.level>=3) goto fail;
-            /* Retry at a smaller scale when the GPU cannot allocate the buffers. */
-            initial_scale=csb_v22_dynamic_scale_value(++s_wide.dynamic.level);
-        }
-        if (!csb_v22_gl_viewport_set_temporal_aa(&s_wide.viewport,1) ||
-            !csb_v22_gl_viewport_set_motion_blur(&s_wide.viewport,0.15f)) goto fail;
-        s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
-        s_wide.profile=profile; s_wide.runtime=runtime;
-        s_wide.graphics=csb_v22_scene_graphics(profile, NULL);
-        s_wide.executable=profile->fmtowns_executable_bytes;
-        s_wide.adaptive_requested=adaptive;
-    }
+    if (!s_wide.viewport.state &&
+        !open_shared(profile,runtime,viewport_palette,w,h,percent,adaptive)) goto fail;
     int actual_percent=adaptive_percent();
     if (!csb_v22_wide_frame_build(w,h,ox,oy,actual_percent,&frame)) goto fail;
     if (((discontinuity || !s_wide.accepted) &&
@@ -614,6 +763,7 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         !draw_cursor(renderer) ||
         !M11_Render_PresentWideSharedGL(w,h,capture_page,&s_wide)) goto fail;
     s_wide.accepted=1;
+    forget_corridor();
     return 1;
 fail:
     M11_CsbV22Wide_Suspend();

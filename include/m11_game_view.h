@@ -4214,6 +4214,14 @@ const uint8_t *M11_GameView_Dm1ModernLeaderCursorIcon(const M11_GameViewState *s
  * M11_GameView_Dm1ModernSlotBoxIcon call. */
 int M11_GameView_Dm1ModernLeaderCursorObject(const M11_GameViewState *state);
 int M11_GameView_Dm1ModernSlotBoxObject(int box);
+/* The opening of CSB's entrance doors on the page last drawn: the corridor of
+ * ENTRANCE.C F0797 from column left up to right. Its 224 x 136 view starts at
+ * row view_y, and the doorway ends at row bottom. Closed doors leave no
+ * columns. The palette is that of the dungeon in full light. Fails on every
+ * other page. */
+typedef struct M11_CsbEntranceGap { int left, right, view_y, bottom; } M11_CsbEntranceGap;
+int M11_GameView_CsbEntranceGap(const M11_GameViewState *state,
+                                M11_CsbEntranceGap *gap, uint8_t palette[16][3]);
 /* Lift the cursor off a CSB Modern page: the carried object, or the Atari ST
  * arrow or hand. Reports its 18x18 icon, with M11_CSB_CURSOR_CLEAR for empty
  * pixels, and its corner. Fails without a cursor or when an overlay hid it. */

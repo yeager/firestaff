@@ -274,7 +274,13 @@ static int present_dungeon(const M11_GameViewState *view, const unsigned char *i
         (csb_v22_scene_variant_atari((int)profile->variant_id) &&
          !view->csbAtariStRuntimeHandoffComplete) ||
         view->csbFmtownsUtilityJapaneseActive) {
-        M11_CsbV22Present_Close();
+        /* The scene of the entrance corridor goes on into the game. */
+        if (!M11_CsbV22Wide_HoldsCorridor(view ?
+                (const CSB_V1_BootProfile *)view->csbBootProfile : NULL) ||
+            view->csbState.startup_title_active || view->csbFmtownsStoryActive ||
+            view->csbFmtownsSwooshActive || view->gameWon || view->csbLossPhase ||
+            view->presentationMode != M12_PRESENTATION_V22_MODERN)
+            M11_CsbV22Present_Close();
         return 0;
     }
     /* A panel or an open menu covers the dungeon for a moment. Keep the GPU
@@ -445,4 +451,45 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     const int drawn = present_dungeon(view, indexed);
     profile->runtime.dungeon_view_palette_index = row;
     return drawn;
+}
+
+#define MAX3(a, b, c) ((a) > (b) ? ((a) > (c) ? (a) : (c)) : ((b) > (c) ? (b) : (c)))
+#define MIN3(a, b, c) ((a) < (b) ? ((a) < (c) ? (a) : (c)) : ((b) < (c) ? (b) : (c)))
+
+int M11_CsbV22Present_DrawCorridor(const M11_GameViewState *view, uint8_t *rgba)
+{
+    enum { S = M11_CSB_CORRIDOR_SCALE };
+    M11_CsbEntranceGap gap;
+    uint8_t palette[16][3];
+    const uint8_t *corridor;
+    CSB_V1_BootProfile *profile;
+    if (!M11_GameView_CsbEntranceGap(view, &gap, palette) ||
+        !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !csb_v22_scene_variant_supported((int)profile->variant_id) ||
+        !csb_v22_scene_source_prepare(profile) ||
+        (!rgba && M11_CsbV22Wide_HoldsCorridor(profile)) ||
+        !(corridor = M11_CsbV22Wide_Corridor(profile, (const uint8_t (*)[3])palette))) return 0;
+    if (!rgba) return 1;
+    if (gap.right <= gap.left) return 1;
+    for (int y = gap.view_y * S; y < gap.bottom * S && y < 200 * S; ++y) {
+        const uint8_t *from = corridor +
+            ((size_t)(y - gap.view_y * S) * M11_CSB_CORRIDOR_WIDTH * S) * 4u;
+        uint8_t *to = rgba + ((size_t)y * 320 * S) * 4u;
+        memcpy(to + (size_t)gap.left * S * 4u, from + (size_t)gap.left * S * 4u,
+               (size_t)(gap.right - gap.left) * S * 4u);
+        /* C004 draws the gray wall on between the brown teeth of the jamb,
+         * beside the 224 columns of the view. */
+        for (int x = 224 * S; x < M11_CSB_CORRIDOR_WIDTH * S; ++x) {
+            uint8_t *page = to + (size_t)x * 4u;
+            const int high = MAX3(page[0], page[1], page[2]);
+            const int low = MIN3(page[0], page[1], page[2]);
+            int part = (high - 40) * 8;          /* Black stays, */
+            if (part > 256) part = 256;
+            part -= (high - low - 8) * 8 > 0 ? (high - low - 8) * 8 : 0; /* and brown. */
+            if (part <= 0) continue;
+            for (int c = 0; c < 3; ++c)
+                page[c] = (uint8_t)((page[c] * (256 - part) + from[x * 4 + c] * part) >> 8);
+        }
+    }
+    return 1;
 }

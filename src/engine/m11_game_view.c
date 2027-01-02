@@ -12034,6 +12034,21 @@ static int m11_csb_present_atari_st_runtime_viewport(
     return 1;
 }
 
+/* Where the entrance page last drawn shows the corridor of F0797 between the
+ * doors, in source pixels. */
+static struct {
+    const M11_GameViewState *owner;
+    M11_CsbEntranceGap gap;
+} s_csbEntranceGap;
+
+static void m11_csb_entrance_gap(const M11_GameViewState *state,
+                                 int left, int right, int view_y, int bottom)
+{
+    s_csbEntranceGap.owner = state;
+    s_csbEntranceGap.gap = (M11_CsbEntranceGap){
+        left < 0 ? 0 : left, right > 224 ? 224 : right, view_y, bottom };
+}
+
 /* ReDMCSB STARTEND.C F0797 builds C255 before it asks the platform's native
  * F0128 path to paint the scene behind the opening Prison doors.  The Atari
  * renderer has a distinct planar material map (CSBWin Viewport.cpp), so the
@@ -12396,6 +12411,8 @@ static int m11_csb_present_atari_st_entrance(
                        (size_t)doors.right_width);
             }
         }
+        m11_csb_entrance_gap(state, doors.left_width,
+            doors.right_width > 0 ? doors.right_x : 224, 33, 191);
     }
     ok = 1;
 done:
@@ -16774,10 +16791,7 @@ static int m11_compute_dungeon_palette_index(const M11_GameViewState* state);
  * each channel to RGB6 without borrowing the PC VGA palette. MAIN.C E015
  * switches the palette at scanlines 31 and 170: bank 0 is the bright top and
  * bottom, banks 1..6 the dungeon rows with F0093's creature colours. */
-static int m11_dm1_atari_st_dungeon_palette_rgb6(
-    const M11_GameViewState *state, uint8_t out_rgb6[256][3])
-{
-    static const uint16_t dungeon_palette_rgb3[6][16] = {
+static const uint16_t s_atari_st_dungeon_palette_rgb3[6][16] = {
         {0x000u,0x333u,0x444u,0x310u,0x066u,0x420u,0x040u,0x060u,
          0x700u,0x750u,0x643u,0x770u,0x222u,0x555u,0x007u,0x777u},
         {0x000u,0x222u,0x333u,0x310u,0x066u,0x410u,0x030u,0x050u,
@@ -16790,7 +16804,11 @@ static int m11_dm1_atari_st_dungeon_palette_rgb6(
          0x300u,0x310u,0x200u,0x530u,0x000u,0x111u,0x003u,0x333u},
         {0x000u,0x000u,0x000u,0x000u,0x066u,0x000u,0x000u,0x010u,
          0x200u,0x200u,0x100u,0x320u,0x000u,0x000u,0x002u,0x222u}
-    };
+};
+
+static int m11_dm1_atari_st_dungeon_palette_rgb6(
+    const M11_GameViewState *state, uint8_t out_rgb6[256][3])
+{
     const struct DungeonMapDesc_Compat *map = m11_dm1_party_map(state);
     int color;
 
@@ -16798,7 +16816,7 @@ static int m11_dm1_atari_st_dungeon_palette_rgb6(
     for (color = 0; color < 256; ++color) {
         const int bank = color >> M11_FB_LEVEL_SHIFT;
         const int row = bank >= 1 && bank <= 6 ? bank - 1 : 0;
-        uint16_t source = dungeon_palette_rgb3[row][color & 15];
+        uint16_t source = s_atari_st_dungeon_palette_rgb3[row][color & 15];
         uint16_t creature[2];
         if (bank >= 1 && bank <= 6 && ((color & 15) == 9 || (color & 15) == 10) &&
             map && csb_v1_f0093_atari_st_palette_colors(map, row, creature))
@@ -18823,6 +18841,7 @@ static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
         M11_AssetLoader_BlitRegion(right, 0, 0, right->width, right->height, framebuffer,
                                    framebuffer_width, framebuffer_height,
                                    right_x, right_y, -1);
+        m11_csb_entrance_gap(state, left_x + (int)left->width, right_x, 33, left_y + 161);
         return 1;
     }
     step = state->csbState.startup_entrance_opening_step;
@@ -18843,6 +18862,8 @@ static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
                                        framebuffer, framebuffer_width,
                                        framebuffer_height, right_x + 2 * step, right_y, -1);
         }
+        m11_csb_entrance_gap(state, left_width > 0 ? left_x + left_width : 0,
+            right_width > 0 ? right_x + 2 * step : 224, 33, left_y + 161);
     }
     return 1;
 }
@@ -26582,9 +26603,10 @@ static int m11_csb_compose_fmtowns_entrance(
                 pixels, 320u * 200u))
             return 0;
     }
-    if (final_frame) return 1;
-    lw = (int)left->width - 4 * step;
-    rw = (int)right->width - 4 * step;
+    lw = final_frame ? 0 : (int)left->width - 4 * step;
+    rw = final_frame ? 0 : (int)right->width - 4 * step;
+    m11_csb_entrance_gap(state, lw > 0 ? lx + lw : 0,
+                         rw > 0 ? rx + 4 * step : 224, vy, ly + 161);
     if (lw > 0 && !m11_csb_blit_entrance_door_strip(
             pixels, 320, 200, left, 4 * step, 0, lw, 161, lx, ly))
         return 0;
@@ -26962,6 +26984,10 @@ static void m11_draw_csb_startup_entrance(M11_GameViewState *state,
                 &host_surface);
             return;
         }
+        if (plan->surface == CSB_V1_STARTUP_RENDER_ENTRANCE_OPENING_FRAME_PC34)
+            m11_csb_entrance_gap(state,
+                plan->opening_left_w > 0 ? plan->opening_left_dest_x + plan->opening_left_w : 0,
+                plan->opening_right_w > 0 ? plan->opening_right_dest_x : 224, 33, 191);
     }
     /* TITLE.C F0437 presents only its source-owned C001 phase rectangles.
      * Do not let a generic title host page or a collapsed phase sequence reach
@@ -96108,6 +96134,33 @@ static struct {
     uint8_t before[18*18],after[18*18],written[18*18];
     uint8_t pixels[16*16];
 } s_dm1ModernCursor;
+
+int M11_GameView_CsbEntranceGap(const M11_GameViewState *state,
+                                M11_CsbEntranceGap *gap, uint8_t palette[16][3])
+{
+    const CSB_V1_BootProfile *profile;
+    if (!state || !gap || !palette || s_csbEntranceGap.owner != state ||
+        state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+        !state->csbState.startup_entrance_active || state->csbState.startup_title_active ||
+        state->csbState.startup_entrance_credits_active || state->csbFmtownsStoryActive ||
+        state->csbFmtownsSwooshActive || state->csbFmtownsEndingActive ||
+        state->csbEntranceCreditsFadePhase || state->csbAtariStTitleEntranceFadePhase)
+        return 0;
+    /* The full light of row 0 of G0021, as in the first view of the game. */
+    if (m11_csb_is_fmtowns_profile(profile)) {
+        if (!state->csbFmtownsDungeonPalettesValid) return 0;
+        memcpy(palette, state->csbFmtownsDungeonRegistersRgb6, 16 * 3);
+        csb_v1_fmtowns_apply_dungeon_palette(palette, state->csbFmtownsDungeonPaletteRgb6, 0);
+    } else for (int color = 0; color < 16; ++color) for (int c = 0; c < 3; ++c) {
+        const int shift = 8 - 4 * c;
+        palette[color][c] = m11_csb_is_amiga_profile(profile)
+            ? (uint8_t)(((s_amiga_dungeon_palette_rgb4[0][color] >> shift) & 15u) * 17u >> 2)
+            : (uint8_t)(((s_atari_st_dungeon_palette_rgb3[0][color] >> shift) & 7u) * 9u);
+    }
+    *gap = s_csbEntranceGap.gap;
+    return 1;
+}
 
 int M11_GameView_CsbModernCursor(const M11_GameViewState *state,
     const uint8_t indexed[320*200],uint8_t restored[320*200],uint8_t icon[18*18],

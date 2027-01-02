@@ -26690,8 +26690,7 @@ and Amiga 3.1 from the logo through the prison doors, with real clicks. The
 endings of FM Towns and Amiga 3.1 played there too, with a game won by a probe;
 THE END and the Atari ST victory page were seen in test captures. The intro
 ends at most 0.4 seconds later than with plain pixels on four cores. Not seen:
-a real graphics card. The corridor behind the
-entrance doors is still the original's drawing. Tests: `m11_csb_v22_editions_*`.
+a real graphics card. Tests: `m11_csb_v22_editions_*`.
 
 ## FM Towns: the corridor behind the entrance doors
 
@@ -26702,3 +26701,16 @@ places, as `amiga_background_parity` does on Amiga. In the real window the walls
 equal those of the first view of the game; floor and ceiling are mirrored, as
 the parity of square (2,0) asks for. Not compared with the original program.
 Test: `csb_v1_viewport_phase3_rendering`.
+
+## The corridor behind the entrance doors in Modern
+
+`M11_CsbV22Wide_Corridor` draws the small corridor of `ENTRANCE.C` F0797 with the
+stone of the Modern dungeon, and `M11_CsbV22Present_DrawCorridor` puts it between
+the doors. `M11_GameView_CsbEntranceGap` tells where they stand. Two things differ
+from the original on purpose: the corridor goes on into the dark after the fifth
+square, because Modern sees further, and its floor reaches down to the threshold.
+It is drawn once, after the closed doors are on the screen, and its scene stays
+open for the game. Seen in the real window at 1280 x 800 with software OpenGL on FM
+Towns, Atari ST and Amiga 3.1, with real clicks. Windows of 4:3, 16:9 and 32:9 and
+SDL's software renderer: test captures on Atari ST. Not seen: HDR, and a real
+graphics card. Tests: `m11_csb_v22_editions_*` (doorway).

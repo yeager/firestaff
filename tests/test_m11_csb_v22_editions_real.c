@@ -264,12 +264,50 @@ static int victory(void)
     return shades > 32;
 }
 
+/* ENTRANCE.C F0438: between the opening doors lies the stone of the Modern
+ * dungeon, in the same place as the corridor of Original. */
+static int doorway(void)
+{
+    const int width = view.presentationWidth, height = view.presentationHeight;
+    M11_CsbEntranceGap gap;
+    uint8_t palette[16][3], seen[4096] = { 0 };
+    int w, h, warm = 0, all = 0, shades = 0;
+    M11_GameView_Draw(&view, M11_Render_GetFramebuffer(), 320, 200);
+    if (!M11_GameView_CsbEntranceGap(&view, &gap, palette) || gap.right - gap.left < 40) return 0;
+    view.presentationMode = M12_PRESENTATION_V22_MODERN;
+    view.presentationWidth = M11_Render_GetWindowWidth();
+    view.presentationHeight = M11_Render_GetWindowHeight();
+    (void)SDL_setenv_unsafe("FIRESTAFF_MODERN_HUD_SMOOTH", "1", 1);
+    (void)M11_MainLoop_TestPresentDm1ModernGameFrame(&view, 270, 150);
+    (void)SDL_setenv_unsafe("FIRESTAFF_MODERN_HUD_SMOOTH", "0", 1);
+    const uint8_t *rgba = M11_Render_GetPresentedRGBA(&w, &h);
+    view.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    view.presentationWidth = width;
+    view.presentationHeight = height;
+    if (!rgba || w != 1280 || h != 800) return 0;
+    capture("doorway", rgba, w, h);
+    /* The floor is gray in Original and lit by the torch here. */
+    for (int y = (gap.view_y + 100) * 4; y < (gap.view_y + 136) * 4; ++y)
+        for (int x = gap.left * 4 + 8; x < gap.right * 4 - 8; ++x) {
+            const uint8_t *p = rgba + ((size_t)y * w + x) * 4u;
+            const int color = (p[0] >> 4) << 8 | (p[1] >> 4) << 4 | p[2] >> 4;
+            ++all;
+            warm += p[0] > p[2] + 12;
+            shades += !seen[color];
+            seen[color] = 1;
+        }
+    printf("%s doorway %d to %d: %d of %d pixels warm, %d shades\n",
+           edition, gap.left, gap.right, warm, all, shades);
+    M11_CsbV22Present_Close();
+    return warm * 10 > all * 9 && shades > 40;
+}
+
 int main(int argc, char **argv)
 {
     M11_GameLaunchSpec spec = {0};
     const CSB_V1_BootProfile *profile;
     int width = argc > 4 ? atoi(argv[3]) : 1280, height = argc > 4 ? atoi(argv[4]) : 800;
-    int result = 1, clicked = 0;
+    int result = 1, clicked = 0, doors = 0;
     SDL_PathInfo info;
     if (argc < 3) return 2;
     if (!SDL_GetPathInfo(argv[1], &info)) return 77;
@@ -306,8 +344,14 @@ int main(int argc, char **argv)
         (void)M11_GameView_AdvanceIdleTick(&view);
         /* The Amiga leaves its language page after it has been drawn once. */
         M11_GameView_Draw(&view, M11_Render_GetFramebuffer(), 320, 200);
+        if (!doors && view.csbState.startup_entrance_opening_active &&
+            view.csbState.startup_entrance_opening_step >= (st ? 12 : 24)) {
+            doors = 1;
+            STEP(doorway());
+        }
     }
     M11_GameView_SetBootProbeMode(&view, 0);
+    STEP(doors);
     printf("%s: variant %d level %d at %d,%d facing %d\n", edition, (int)profile->variant_id,
            profile->runtime.current_level, profile->runtime.party_x,
            profile->runtime.party_y, profile->runtime.party_dir);

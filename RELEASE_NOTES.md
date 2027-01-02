@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In CSB Modern, the entrance doors open on a torchlit 3D corridor on FM Towns, Atari ST and Amiga. The game goes on in the same stone. The first look at the closed doors takes a moment while it is prepared, and the wait after the doors is gone.
 - On FM Towns, the entrance doors of CSB open on the right corridor, in Original and Modern. Its walls stood in the wrong places and had dark marks.
 - In CSB Modern, apples, flasks, boxes, helmets, crowns and breastplates on the floor are round and upright instead of flattened. Swords, axes and other long things no longer stick into the wall beside them.
 - In CSB Modern, the Serpent Staff on the floor is a green snake, as in the original. It was another staff with a blue stone.
