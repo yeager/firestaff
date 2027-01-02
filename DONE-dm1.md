@@ -45,6 +45,14 @@ places followed PC 3.4 everywhere:
   unset (BUG0_68); on Atari ST 1.2 it held 0 after a step and 55 after a blow in
   all 134 such events that were read.
 
+- Events of the same tick and type follow their priority strictly on every edition
+  but PC 3.4, which lets an event in a lower place of the list go first
+  (TIMELINE.C F0234, MEDIA331 against MEDIA707). Amiga 3.6 had the PC 3.4 rule, so
+  monsters moved in another order.
+- On Atari ST, Amiga 2.0, FM Towns and Apple IIgs a poison bolt does no damage of
+  its own and leaves no cloud (PROJEXPL.C F0216, MEDIA020). Keys thrown at a closed
+  door stop there, except on Atari ST 1.0a and 1.0b (PROJEXPL.C F0217).
+
 All editions:
 
 - A small thing on the floor can be taken by clicking a little above or beside
@@ -61,9 +69,11 @@ All editions:
 Checked with unit tests, with `m11_dm1_*_square_contents_real` on seven original
 editions (text, rope and a coin on the floor), and with the random player, which
 can now carry things with such links (`FIRESTAFF_SOAK_CHEST=1`): 13 levels, three games of 1200
-ticks each, without a refused event. Twenty-five more rounds of random play on
-Atari ST 1.2 (501-525) are equal after every tick, random numbers included; round
-517 is now a test. They found the walking rule and the clicks. The shot, generator
+ticks each, without a refused event. Twenty-eight more rounds of random play on
+Atari ST 1.2 (501-528) are equal after every tick, random numbers included; round
+517 is now a test, and so is round 12 with a poison bolt that hits the party. They
+found the walking rule and the clicks. The Amiga 3.6 original was played in the
+same way in an emulator, which found its event order. The shot, generator
 and discard rules follow the source and were not met in the original programs.
 
 ## Mirrors in the Hall of Champions in DM1 Modern

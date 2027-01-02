@@ -118,7 +118,8 @@ Outdated expectations left to repair:
 - `pit_falling_damage_gate` and `pit_chain_sensor_timeline_gate`: the landing
   sensor's text and the tick after the whole party died.
 - Scripted walkthroughs that need a new recording:
-  - `campaign_first_key`: Copper key and fountain, tick 4758.
+  - `campaign_first_key`: the party now dies in the fights before the Copper key
+    (ticks 4472 and 8384); with `RETRY_LIMIT` it reloads and goes on.
   - `campaign_level11_ruby_to_level13`: the walk to Skeleton lock 268.
   - `normal_map3_west_food`, `normal_prisoner_release`, `normal_door54`, the
     `natural_*` routes and `level9_campaign_*`: exact checks at the timed

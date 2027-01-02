@@ -53467,6 +53467,10 @@ static void m11_source_runtime_context(M11_GameViewState* state,
                 state->bootAssetMd5, &profile)) {
             context->projectileSourceProfileBound = 1;
             context->projectileSourceProfile = profile;
+            /* PROJEXPL.C F0217, MEDIA227: every edition but Atari ST 1.0. */
+            context->projectileKeysPassDoors =
+                !strcmp(state->bootAssetMd5, "b3cfd84e44cdf07ce2eeba47e87f772b") ||
+                !strcmp(state->bootAssetMd5, "7eee396993745e8af212f44d75ff6c1a");
         }
         if (state->theronCampaign)
             context->projectileSourceProfile = DM1_F0216_SOURCE_THERON;

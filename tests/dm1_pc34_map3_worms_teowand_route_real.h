@@ -88,6 +88,9 @@ static int dm1wt_dead(M11_GameViewState *s,int gi)
  int events=0,active=0;
  events=dm1g3_reactions(s,gi);
  for(int i=0;i<s->world.creatureAICount;i++)active+=s->world.creatureAI[i].groupMapIndex==3&&s->world.creatureAI[i].reserved0==gi;
+ if(g->health[0]||g->next!=THING_NONE||g->slot!=THING_ENDOFLIST||events||active)
+  fprintf(stderr,"Worm%d HP%u next%04x/%04x slot%04x/%04x type%d owners%d events%d active%d tick%u\n",gi,g->health[0],g->next,dm1topaz_word(raw),
+   g->slot,dm1topaz_word(raw+2),g->creatureType,dm1cavern_owners(s,(unsigned short)(0x1000|gi)),events,active,s->world.gameTick);
  WT_REQUIRE(!g->health[0]&&g->next==THING_NONE&&dm1topaz_word(raw)==THING_NONE&&g->slot==THING_ENDOFLIST&&
   dm1topaz_word(raw+2)==THING_ENDOFLIST&&dm1cavern_owners(s,(unsigned short)(0x1000|gi))==0&&!events&&!active,
   "actual complete Worm death frees native raw/typed C04, possessions, physical ownership, ACTIVE_GROUP and pending creature events");

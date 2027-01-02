@@ -789,6 +789,8 @@ typedef struct DM1RuntimeContext_Compat {
     int DM1_PC34_C13ProfileBound;
     int projectileSourceProfileBound;
     int projectileSourceProfile;
+    /* Only Atari ST 1.0 lets a thrown key through a closed door (F0217). */
+    int projectileKeysPassDoors;
     const DM1SourceSoundRuntime_Compat* sourceSoundRuntime;
     /* Borrowed exact EN I34E program policy, rebound by the frontend.
      * Explicit member, never old padding: context constructors and clients

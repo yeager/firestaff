@@ -99,7 +99,8 @@ static int projectile_create_removes_potion_on_impact(
 
 enum {
     PHASE17_SOUND_METALLIC_THUD = 0, /* C00_SOUND_METALLIC_THUD */
-    PHASE17_SOUND_WOODEN_THUD = 4 /* C04_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM */
+    PHASE17_SOUND_WOODEN_THUD = 4, /* C04_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM */
+    PHASE17_SOUND_SPELL = 16 /* M542_SOUND_SPELL, by its PC 3.4 number */
 };
 
 /* ==========================================================
@@ -256,6 +257,8 @@ static int projectile_non_explosion_impact_sound_code(
      * C04_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM. */
     if (!in) return PHASE17_SOUND_WOODEN_THUD;
     associatedThing = (unsigned int)in->reserved1;
+    /* Only the editions where it makes no explosion get here with it. */
+    if (associatedThing == 0xff86u) return PHASE17_SOUND_SPELL;
     if (THING_GET_TYPE(associatedThing) == THING_TYPE_WEAPON)
         return PHASE17_SOUND_METALLIC_THUD;
     /* The original classifies Projectile.Slot itself. It never infers a
@@ -721,7 +724,7 @@ static int populate_explosion_on_impact(
  * order; native callers must not omit this draw for a key/heavy object. */
 static int projectile_door_passes_source(
     const struct ProjectileInstance_Compat* in,
-    const struct CellContentDigest_Compat* digest, int keysThroughDoorFix,
+    const struct CellContentDigest_Compat* digest, int sourceRules,
     struct RngState_Compat* rng)
 {
     int roll;
@@ -734,7 +737,7 @@ static int projectile_door_passes_source(
     roll = F0732_COMBAT_RngRandom_Compat(rng, 128);
     if (in->attack <= roll || !(in->reserved2 &
             PROJECTILE_ASSOCIATED_ALLOWED_SLOTS_POUCH_PASS_THROUGH_DOORS)) return 0;
-    if (keysThroughDoorFix &&
+    if ((sourceRules & DM1_PROJECTILE_KEYS_STOP_AT_DOORS) &&
         THING_GET_TYPE((unsigned short)in->reserved1) == THING_TYPE_JUNK &&
         in->reserved0 >= PROJECTILE_ASSOCIATED_ICON_IRON_KEY &&
         in->reserved0 <= PROJECTILE_ASSOCIATED_ICON_MASTER_KEY) return 0;
@@ -763,7 +766,7 @@ static int projectile_resolve_collision_policy(
     int impactTarget,
     uint32_t currentTick,
     struct RngState_Compat* rng,
-    struct ProjectileTickResult_Compat* outResult, int keysThroughDoorFix,
+    struct ProjectileTickResult_Compat* outResult, int sourceRules,
     DM1ProjectileImpactResolver_Compat resolveImpact, void* context)
 {
     int impactAttack = 0;
@@ -793,6 +796,10 @@ static int projectile_resolve_collision_policy(
     if (resolveImpact && in->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
         in->projectileSubtype == PROJECTILE_SUBTYPE_OPEN_DOOR)
         createsExplosion = 1;
+    if ((sourceRules & DM1_PROJECTILE_POISON_BOLT_QUIET) &&
+        in->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
+        in->projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT)
+        createsExplosion = 0;
 
     switch (impactTarget) {
     case PROJECTILE_RESULT_HIT_CHAMPION: {
@@ -849,7 +856,7 @@ static int projectile_resolve_collision_policy(
     case PROJECTILE_RESULT_HIT_DOOR: {
         if (in->projectileSubtype != PROJECTILE_SUBTYPE_OPEN_DOOR) {
             int passes = 0;
-            if (resolveImpact) passes = projectile_door_passes_source(in, digest, keysThroughDoorFix, rng);
+            if (resolveImpact) passes = projectile_door_passes_source(in, digest, sourceRules, rng);
             else F0816_PROJECTILE_DoesPassThroughDoor_Compat(in, digest, rng, &passes);
             if (passes) {
                 outResult->resultKind = PROJECTILE_RESULT_FLEW;
@@ -993,13 +1000,13 @@ int F0820_PROJECTILE_ResolveCollision_Compat(
 int F0820_PROJECTILE_ResolveCollisionForSource_Compat(
     const struct ProjectileInstance_Compat* in,
     const struct CellContentDigest_Compat* digest, int target,
-    uint32_t tick, int keysThroughDoorFix, struct RngState_Compat* rng,
+    uint32_t tick, int sourceRules, struct RngState_Compat* rng,
     struct ProjectileTickResult_Compat* result,
     DM1ProjectileImpactResolver_Compat resolveImpact, void* context)
 {
     if (!resolveImpact) return 0;
     return projectile_resolve_collision_policy(in, digest, target, tick,
-        rng, result, keysThroughDoorFix, resolveImpact, context);
+        rng, result, sourceRules, resolveImpact, context);
 }
 
 /* ==========================================================
@@ -1086,7 +1093,7 @@ static int projectile_advance_policy(
     uint32_t currentTick,
     struct RngState_Compat* rng,
     struct ProjectileInstance_Compat* outNewState,
-    struct ProjectileTickResult_Compat* outResult, int partyMapIndex, int keysThroughDoorFix,
+    struct ProjectileTickResult_Compat* outResult, int partyMapIndex, int sourceRules,
     DM1ProjectileImpactResolver_Compat resolveImpact, void* context)
 {
     int crossesCell = 0;
@@ -1436,7 +1443,7 @@ RESOLVE:
 
         {
             int resolved = projectile_resolve_collision_policy(resolveIn,
-                resolveDigestPtr, dispatch, currentTick, rng, outResult, keysThroughDoorFix,
+                resolveDigestPtr, dispatch, currentTick, rng, outResult, sourceRules,
                 resolveImpact, context);
             if (resolveImpact && !resolved) return 0;
         }
@@ -1471,24 +1478,24 @@ int F0811_PROJECTILE_Advance_Compat(
 
 int F0811_PROJECTILE_AdvanceForSource_Compat(
     const struct ProjectileInstance_Compat* in,
-    const struct CellContentDigest_Compat* digest, uint32_t tick, int partyMapIndex, int keysThroughDoorFix,
+    const struct CellContentDigest_Compat* digest, uint32_t tick, int partyMapIndex, int sourceRules,
     struct RngState_Compat* rng, struct ProjectileInstance_Compat* state,
     struct ProjectileTickResult_Compat* result,
     DM1ProjectileImpactResolver_Compat resolveImpact, void* context)
 {
     if (!resolveImpact) return 0;
-    return projectile_advance_policy(in, digest, tick, rng, state, result, partyMapIndex, keysThroughDoorFix,
+    return projectile_advance_policy(in, digest, tick, rng, state, result, partyMapIndex, sourceRules,
         resolveImpact, context);
 }
 
 int F0219_PROJECTILE_ProcessEvents48To49ForSource_Compat(
     const struct ProjectileInstance_Compat* in,
-    const struct CellContentDigest_Compat* digest, uint32_t tick, int partyMapIndex, int keysThroughDoorFix,
+    const struct CellContentDigest_Compat* digest, uint32_t tick, int partyMapIndex, int sourceRules,
     struct RngState_Compat* rng, struct ProjectileInstance_Compat* state,
     struct ProjectileTickResult_Compat* result,
     DM1ProjectileImpactResolver_Compat resolveImpact, void* context)
 {
-    return F0811_PROJECTILE_AdvanceForSource_Compat(in, digest, tick, partyMapIndex, keysThroughDoorFix, rng,
+    return F0811_PROJECTILE_AdvanceForSource_Compat(in, digest, tick, partyMapIndex, sourceRules, rng,
         state, result, resolveImpact, context);
 }
 

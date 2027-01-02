@@ -2259,6 +2259,8 @@ static int world_init_default_with_seed_policy_compat(
                 nativeEdition == DM1_NATIVE_EDITION_ATARI_ST ||
                 nativeEdition == DM1_NATIVE_EDITION_AMIGA2
                     ? DM1_EVENT_ORDER_MEDIA203_STRICT
+                    : nativeEdition == DM1_NATIVE_EDITION_AMIGA36
+                    ? DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN
                     : DM1_EVENT_ORDER_PC34_MEDIA707)) return 0;
         world->dm1NativeEdition = nativeEdition;
         /* F0233 calls F0256 for a new game. */
@@ -14259,6 +14261,34 @@ struct OrchProjectileSourceImpactContext {
  * crossing hits after decay/pre-flip, and intra-door hits on the new cell.
  * Commit that real C14 energy transition before F0216:283-347 reads it;
  * the dispatched C48/C49 owner is still live until F0217's cleanup. */
+/* F0217's rules of the edition being played (DM1_PROJECTILE_*). */
+static int orch_projectile_rules_compat(const DM1RuntimeContext_Compat* context)
+{
+    int rules = 0;
+    if (!context->projectileKeysPassDoors)
+        rules |= DM1_PROJECTILE_KEYS_STOP_AT_DOORS;
+    if (context->projectileSourceProfile == DM1_F0216_SOURCE_LEGACY)
+        rules |= DM1_PROJECTILE_POISON_BOLT_QUIET;
+    return rules;
+}
+
+/* PROJEXPL.C F0217: what a projectile that makes no explosion sounds like when
+ * it hits flesh, or -1 when it explodes. */
+static int orch_projectile_hit_sound_compat(
+    const struct ProjectileInstance_Compat* projectile,
+    const DM1RuntimeContext_Compat* context)
+{
+    if (projectile->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT) return -1;
+    if (projectile->projectileCategory == PROJECTILE_CATEGORY_MAGICAL) {
+        if (projectile->projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT &&
+            (orch_projectile_rules_compat(context) & DM1_PROJECTILE_POISON_BOLT_QUIET))
+            return DM1_SND_SPELL;
+        if (projectile->projectileSubtype != PROJECTILE_SUBTYPE_SLIME) return -1;
+    }
+    return THING_GET_TYPE((unsigned short)projectile->reserved1) ==
+        THING_TYPE_WEAPON ? DM1_SND_METALLIC_THUD : DM1_SND_WOODEN_THUD;
+}
+
 static int orch_projectile_source_impact_f0216_compat(
     void* opaque, const struct ProjectileInstance_Compat* impact,
     int target, struct RngState_Compat* rng,
@@ -14450,7 +14480,7 @@ static int orch_process_native_f0266_impact_compat(
     if (!F0820_PROJECTILE_ResolveCollisionForSource_Compat(
             &projectile, &digest, group ? PROJECTILE_RESULT_HIT_CREATURE
                                         : PROJECTILE_RESULT_HIT_CHAMPION,
-            world->gameTick, source.profile != DM1_F0216_SOURCE_LEGACY,
+            world->gameTick, orch_projectile_rules_compat(runtimeContext),
             &world->masterRng, &impact,
             orch_projectile_source_impact_f0216_compat, &source)) goto queued_failure;
     if (!impact.despawn) {
@@ -14494,12 +14524,9 @@ static int orch_process_native_f0266_impact_compat(
     /* PROJEXPL.C F0217:559-600: physical/Slime impacts request a thud;
      * Black Flame's Fireball branch jumps past both explosion and sound.
      * Poison Bolt has its own PC34 explosion branch even at zero strength. */
-    if (!(projectile.projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
-          projectile.projectileSubtype != PROJECTILE_SUBTYPE_SLIME) &&
-        !(projectile.flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)) {
-        int sound = THING_GET_TYPE((unsigned short)projectile.reserved1) ==
-            THING_TYPE_WEAPON ? DM1_SND_METALLIC_THUD : DM1_SND_WOODEN_THUD;
-        if (!F0064_ORCH_RequestSourceSoundWithContext_Compat(
+    {
+        const int sound = orch_projectile_hit_sound_compat(&projectile, runtimeContext);
+        if (sound >= 0 && !F0064_ORCH_RequestSourceSoundWithContext_Compat(
                 world, sound, 1, projectile.mapIndex, projectile.mapX,
                 projectile.mapY, result, runtimeContext)) goto queued_failure;
     }
@@ -14758,7 +14785,7 @@ static int orch_handle_projectile_move_event_compat(
             runtimeContext->projectileSourceProfile;
         advanced = F0219_PROJECTILE_ProcessEvents48To49ForSource_Compat(
             &projectileForAdvance, &digest, world->gameTick, world->partyMapIndex,
-            sourceImpact.profile != DM1_F0216_SOURCE_LEGACY,
+            orch_projectile_rules_compat(runtimeContext),
             &world->masterRng, &newState, &tickResult,
             orch_projectile_source_impact_f0216_compat, &sourceImpact);
     } else advanced = F0219_PROJECTILE_ProcessEvents48To49_Compat(
@@ -14821,16 +14848,12 @@ static int orch_handle_projectile_move_event_compat(
         }
         if (sourceBound &&
             (tickResult.resultKind == PROJECTILE_RESULT_HIT_CHAMPION ||
-             tickResult.resultKind == PROJECTILE_RESULT_HIT_CREATURE) &&
-            !(projectile->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
-              projectile->projectileSubtype != PROJECTILE_SUBTYPE_SLIME) &&
-            !(projectile->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)) {
+             tickResult.resultKind == PROJECTILE_RESULT_HIT_CREATURE)) {
             /* PROJEXPL.C F0217:586-600 is reached from the creature and
              * champion branches too: an object or slime that hits flesh is
              * heard, not only one that hits a wall or a door. */
-            int sound = THING_GET_TYPE((unsigned short)projectile->reserved1) ==
-                THING_TYPE_WEAPON ? DM1_SND_METALLIC_THUD : DM1_SND_WOODEN_THUD;
-            if (!F0064_ORCH_RequestSourceSoundWithContext_Compat(
+            const int sound = orch_projectile_hit_sound_compat(projectile, runtimeContext);
+            if (sound >= 0 && !F0064_ORCH_RequestSourceSoundWithContext_Compat(
                     world, sound, 1, projectile->mapIndex, projectile->mapX,
                     projectile->mapY, result, runtimeContext)) return 0;
         }

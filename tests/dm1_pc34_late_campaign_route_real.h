@@ -1506,9 +1506,21 @@ static int dm1_pc34_late_keyb_to_level13_real(
                 /* Clear the real follower without stepping onto the still
                  * unconsumed direction plate during combat. If it flees,
                  * keep the party here and recheck the actual destination. */
-                for (int fight = 0; fight < 16; ++fight) {
+                for (int fight = 0, turn = 0; fight < 16 && turn < 512; ++turn) {
                     int blocker = dm1m4_group(s, 10, 23, 1);
-                    if (blocker < 0) break;
+                    if (blocker < 0) {
+                        /* It may come back while the party may not move yet. */
+                        if (!s->dm1V1MovementPipeline.disabledMovementTicks &&
+                            !s->dm1V1MovementPipeline.projectileDisabledMovementTicks &&
+                            (s->world.party.direction & 3) == 3) break;
+                        DM1_LATE_REQUIRE(s,
+                            (s->world.party.direction & 3) == 3 ?
+                                dm1fd_test_refill_idle_tick(s) :
+                                dm1fd_face_with_test_refill(s, 3),
+                            "the party waits facing west until it may step");
+                        continue;
+                    }
+                    ++fight;
                     fprintf(stderr, "EXTRA_SKELETON stationary blocker%d type%d HP%u\n",
                         blocker, s->world.things->groups[blocker].creatureType,
                         s->world.things->groups[blocker].health[0]);

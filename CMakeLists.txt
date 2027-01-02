@@ -16978,8 +16978,12 @@ if(BUILD_TESTING)
     add_executable(test_m11_dm1_recorded_rounds_real
         tests/test_m11_dm1_recorded_rounds_real.c)
     target_link_libraries(test_m11_dm1_recorded_rounds_real PRIVATE firestaff_m11)
-    foreach(round_number 107 110 111 114 118 517)
+    foreach(round_number 12 107 110 111 114 118 517)
         foreach(round_mode play save)
+            # Round 12 (a Poison Bolt that hits the party) has too few long waits.
+            if(round_number EQUAL 12 AND round_mode STREQUAL "save")
+                continue()
+            endif()
             add_test(NAME m11_dm1_atari12_round_${round_number}_${round_mode}_real
                 COMMAND test_m11_dm1_recorded_rounds_real 9ce2eaf7a9e78620e3f17594437caffa
                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/dm1_atari_st_rounds/round_${round_number}.txt

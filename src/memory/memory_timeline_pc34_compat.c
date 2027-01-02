@@ -50,7 +50,9 @@ static int timeline_native_queue_is_valid(
         queue->capacity < 1 ||
         queue->capacity > TIMELINE_QUEUE_STORAGE_CAPACITY ||
         queue->nativePool.maxEvents != queue->capacity ||
-        (queue->nativePool.orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707
+        (queue->nativePool.orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707 ||
+         queue->nativePool.orderingPolicy ==
+             DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN
             ? !queue->nativePool.pc34FreeListValid
             : queue->nativePool.orderingPolicy != DM1_EVENT_ORDER_MEDIA203_STRICT) ||
         queue->nativePool.gameTick != queue->nowTick ||

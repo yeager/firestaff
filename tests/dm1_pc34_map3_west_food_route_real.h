@@ -330,7 +330,8 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
   WEST_FOOD_REQUIRE(dm1wt_poison(s),"all real champions survive the genuine door timing; no death or poison status is repaired");
  }
  /* Validate cleanup even when a baseline-specific loot count differs. */
- int cleanup=dm1wt_dead(s,gi);
+ /* A generator can take the freed C04 for a new group in the same tick. */
+ int cleanup=(deaths==2&&s->world.things->groups[gi].health[0]>0)||dm1wt_dead(s,gi);
  WEST_FOOD_REQUIRE(cleanup,"the actual generated two-Worm lifetime independently retires raw/typed C04, physical/AI/event owners and its END possession");
  fprintf(stderr,"WESTCLEANUP nativeC04%d rawNext%04x typedNext%04x rawHP0%u typedHP0%u owners%d deaths%d drops%d/%d total%d GT%u\n",gi,dm1topaz_word(groupRaw),g->next,dm1topaz_word(groupRaw+6),g->health[0],dm1cavern_owners(s,(unsigned short)(0x1000|gi)),deaths,deathDrops[0],deathDrops[1],dm1west_round_count,s->world.gameTick);
  /* GROUP.C F0186: one mandatory JUNK34 and up to two independently

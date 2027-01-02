@@ -245,6 +245,27 @@ static void test_pc34_same_type_slot_reuse_heap_history(void) {
     TEST_ASSERT_INT_EQ(out.priority, 1,
                        "strict policy leaves lower priority second");
 
+    /* Amiga 3.6 and FM Towns: the strict order of MEDIA203 (F0234 MEDIA331),
+     * with the free chain of MEDIA707 (F0238). */
+    TEST_ASSERT(dm1v1_event_queue_init(&queue, 0),
+                "reinitialize an empty queue for the chain policy");
+    TEST_ASSERT(dm1v1_event_queue_set_ordering_policy(
+                    &queue, DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN),
+                "bind the chain policy before inserting events");
+    ev.priority = 0;
+    (void)dm1v1_event_add(&queue, &ev);
+    (void)dm1v1_event_add(&queue, &ev);
+    ev.priority = 2;
+    (void)dm1v1_event_add(&queue, &ev);
+    TEST_ASSERT(dm1v1_event_delete(&queue, 0) &&
+                    dm1v1_event_delete(&queue, 1),
+                "free slot zero, then slot one");
+    ev.priority = 1;
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&queue, &ev), 1,
+                       "the slot freed last is taken first");
+    TEST_ASSERT_INT_EQ(queue.timeline[0], 2,
+                       "a lower slot does not pass a higher priority");
+
     /* PC34 is opt-in and must be bound before F0238 creates heap history. */
     TEST_ASSERT(dm1v1_event_queue_init(&queue, 0),
                 "reinitialize an empty queue for PC34 policy");

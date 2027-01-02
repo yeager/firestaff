@@ -48,13 +48,17 @@ static int dm1ts_prepare_load(M11_GameViewState *s,unsigned char *fb)
    dm1west_eat_cursor(s,fb,ration,2),"the actual carried ration feeds WUUF through the native mouth");
 
  TS_REQUIRE(dm1ts_heal_feet(s,fb),"ordinary Vi doses heal every foot wound that slows the party");
- for(int transfer=0;transfer<CHAMPION_SLOT_COUNT&&dm1ts_move_ticks(s,1)>2;transfer++){
+ /* Whoever is too heavily laden hands things to the others. */
+ for(int transfer=0;transfer<3*CHAMPION_SLOT_COUNT;transfer++){
+  const int from=dm1ts_move_ticks(s,1)>2?1:dm1ts_move_ticks(s,2)>2?2:0;
+  if(dm1ts_move_ticks(s,from)<=2)break;
   int bestSlot=-1,bestOwner=-1,bestDestination=-1,bestWeight=-1;
   for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){
    if(slot==CHAMPION_SLOT_ACTION_HAND||slot==CHAMPION_SLOT_HAND_LEFT)continue;
-   unsigned short item=s->world.party.champions[1].inventory[slot];int weight=0;
+   unsigned short item=s->world.party.champions[from].inventory[slot];int weight=0;
    if(item==THING_NONE||item==THING_ENDOFLIST||!dm1_v1_dungeon_get_object_weight_f0140_pc34(s->world.things,item,&weight)||weight<=0)continue;
-   for(int owner=0;owner<3;owner+=2){
+   for(int owner=0;owner<3;owner++){
+    if(owner==from)continue;
     const struct ChampionState_Compat *recipient=&s->world.party.champions[owner];
     if((recipient->load+weight)*8>recipient->maxLoad*5)continue;
     for(int dest=CHAMPION_SLOT_BACKPACK_1;dest<=CHAMPION_SLOT_BACKPACK_17;dest++)if(dest!=CHAMPION_SLOT_HAND_LEFT&&dest!=CHAMPION_SLOT_HAND_RIGHT&&recipient->inventory[dest]==THING_NONE){
@@ -63,9 +67,9 @@ static int dm1ts_prepare_load(M11_GameViewState *s,unsigned char *fb)
    }
   }
   TS_REQUIRE(bestSlot>=0,"source-owned pack weight can be shared without making another hero the movement limiter");
-  unsigned short item=s->world.party.champions[1].inventory[bestSlot];unsigned before=s->world.party.champions[1].load,received=s->world.party.champions[bestOwner].load;uint32_t tick=s->world.gameTick;
-  TS_REQUIRE(dm1cavern_owners(s,item)==1&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,bestSlot)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==item&&s->world.party.champions[1].inventory[bestSlot]==THING_NONE&&dm1heal_open_inventory(s,fb,bestOwner)&&dm1heal_click_slot(s,fb,bestDestination)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&s->world.party.champions[bestOwner].inventory[bestDestination]==item&&dm1heal_close_inventory(s,fb,bestOwner)&&dm1cavern_owners(s,item)==1&&s->world.party.champions[1].load+bestWeight==before&&s->world.party.champions[bestOwner].load==received+bestWeight&&s->world.gameTick==tick,"ordinary inventory UI transfers exactly one original load without time, duplication or resource writes");
-  fprintf(stderr,"Timed Solid genuine load share Thing%04x weight%d IAIDOslot%d->hero%dslot%d load%u->%u recipient%u->%u ticks%d/%d/%d GT%u\n",item,bestWeight,bestSlot,bestOwner,bestDestination,before,s->world.party.champions[1].load,received,s->world.party.champions[bestOwner].load,dm1ts_move_ticks(s,0),dm1ts_move_ticks(s,1),dm1ts_move_ticks(s,2),s->world.gameTick);
+  unsigned short item=s->world.party.champions[from].inventory[bestSlot];unsigned before=s->world.party.champions[from].load,received=s->world.party.champions[bestOwner].load;uint32_t tick=s->world.gameTick;
+  TS_REQUIRE(dm1cavern_owners(s,item)==1&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&dm1heal_open_inventory(s,fb,from)&&dm1heal_click_slot(s,fb,bestSlot)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==item&&s->world.party.champions[from].inventory[bestSlot]==THING_NONE&&dm1heal_open_inventory(s,fb,bestOwner)&&dm1heal_click_slot(s,fb,bestDestination)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&s->world.party.champions[bestOwner].inventory[bestDestination]==item&&dm1heal_close_inventory(s,fb,bestOwner)&&dm1cavern_owners(s,item)==1&&s->world.party.champions[from].load+bestWeight==before&&s->world.party.champions[bestOwner].load==received+bestWeight&&s->world.gameTick==tick,"ordinary inventory UI transfers exactly one original load without time, duplication or resource writes");
+  fprintf(stderr,"Timed Solid genuine load share Thing%04x weight%d hero%dslot%d->hero%dslot%d load%u->%u recipient%u->%u ticks%d/%d/%d GT%u\n",item,bestWeight,from,bestSlot,bestOwner,bestDestination,before,s->world.party.champions[from].load,received,s->world.party.champions[bestOwner].load,dm1ts_move_ticks(s,0),dm1ts_move_ticks(s,1),dm1ts_move_ticks(s,2),s->world.gameTick);
  }
  TS_REQUIRE(dm1ts_move_ticks(s,0)<=2&&dm1ts_move_ticks(s,1)<=2&&dm1ts_move_ticks(s,2)<=2,"real loaded champions permit two-tick native movement during the four-tick pad window");return 1;
 }

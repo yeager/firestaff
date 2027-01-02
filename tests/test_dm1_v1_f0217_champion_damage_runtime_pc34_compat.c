@@ -237,9 +237,36 @@ static int run_case(int poison,int candidate)
         poison,candidate,damage,wounds,expected.seed,f.world.masterRng.seed,c75);
     return ok;
 }
+/* PROJEXPL.C F0217: before PC 3.4 a Poison Bolt that hits a champion leaves no
+ * cloud and makes the sound of a spell; PC 3.4 makes its explosion. */
+static int poison_bolt_case(int early)
+{
+    static Fixture f;
+    struct TickResult_Compat result;
+    DM1RuntimeContext_Compat context;
+    int clouds=0,spellSounds=0;
+    if(!setup(&f,1)) return 0;
+    memset(&context,0,sizeof(context)); context.leaderHandThing=THING_NONE;
+    context.projectileSourceProfileBound=1;
+    context.projectileSourceProfile=early?DM1_F0216_SOURCE_LEGACY:DM1_F0216_SOURCE_PC34;
+    memset(&result,0,sizeof(result));
+    (void)F0887_ORCH_DispatchTimelineEventsWithContext_Compat(&f.world,&result,&context);
+    for(int i=0;i<EXPLOSION_LIST_CAPACITY;++i) clouds+=f.world.explosions.entries[i].reserved0!=0;
+    for(int i=0;i<result.emissionCount;++i)
+        spellSounds+=result.emissions[i].kind==EMIT_SOUND_REQUEST&&
+                     result.emissions[i].payload[0]==16 /* the slot of the spell sound */;
+    printf("poison bolt early=%d clouds=%d spell sounds=%d\n",early,clouds,spellSounds);
+    /* F0216 returns 1 before PC 3.4, which this vitality turns to nothing. */
+    return expect(early==!f.world.pendingChampionCombat[1].damageApplied&&
+                  f.projectile.next==THING_NONE,"the bolt hits the champion with its edition's force")&
+           expect(clouds==!early,"only PC 3.4 leaves a poison cloud")&
+           expect(spellSounds==1,"both make the sound of a spell");
+}
 int main(void)
 {
     int ok=run_case(0,0);
+    ok &= poison_bolt_case(0);
+    ok &= poison_bolt_case(1);
     ok &= run_case(0,1);
     ok &= run_case(1,0);
     ok &= run_case(1,1);

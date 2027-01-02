@@ -222,6 +222,7 @@ static int raw_iron_key_bars_case(int late)
     memset(&context,0,sizeof(context));context.leaderHandThing=THING_NONE;
     context.projectileSourceProfileBound=1;
     context.projectileSourceProfile=late?DM1_F0216_SOURCE_PC34:DM1_F0216_SOURCE_LEGACY;
+    context.projectileKeysPassDoors=!late; /* as Atari ST 1.0 */
     ok &= expect(dm1_v1_dungeon_get_object_subtype_pc34(&f.things,THING_TYPE_JUNK<<10)==9&&
                  dm1_v1_dungeon_get_object_icon_index_pc34(&f.things,THING_TYPE_JUNK<<10,0)==176&&
                  (dm1_v1_dungeon_get_object_allowed_slots_pc34(&f.things,THING_TYPE_JUNK<<10)&0x0100),

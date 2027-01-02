@@ -421,19 +421,23 @@ typedef int (*DM1ProjectileImpactResolver_Compat)(
     int impactTarget, struct RngState_Compat* rng,
     DM1ProjectileImpactReceipt_Compat* out);
 
-/* keysThroughDoorFix is ephemeral source-edition admission (late PC34
- * correction); zero preserves the earlier source's passable-key rule. */
+/* sourceRules names the rules of the edition being played. Keys stop at a
+ * closed door from Atari ST 1.1 on (PROJEXPL.C F0217, MEDIA227). Before PC 3.4
+ * and Amiga 3.x a poison bolt leaves no explosion where it hits, only the spell
+ * sound (MEDIA020 against MEDIA720). */
+#define DM1_PROJECTILE_KEYS_STOP_AT_DOORS 1
+#define DM1_PROJECTILE_POISON_BOLT_QUIET  2
 int F0811_PROJECTILE_AdvanceForSource_Compat(
     const struct ProjectileInstance_Compat* in,
     const struct CellContentDigest_Compat* digest, uint32_t currentTick, int partyMapIndex,
-    int keysThroughDoorFix,
+    int sourceRules,
     struct RngState_Compat* rng, struct ProjectileInstance_Compat* outNewState,
     struct ProjectileTickResult_Compat* outResult,
     DM1ProjectileImpactResolver_Compat resolveImpact, void* context);
 int F0219_PROJECTILE_ProcessEvents48To49ForSource_Compat(
     const struct ProjectileInstance_Compat* in,
     const struct CellContentDigest_Compat* digest, uint32_t currentTick, int partyMapIndex,
-    int keysThroughDoorFix,
+    int sourceRules,
     struct RngState_Compat* rng, struct ProjectileInstance_Compat* outNewState,
     struct ProjectileTickResult_Compat* outResult,
     DM1ProjectileImpactResolver_Compat resolveImpact, void* context);
@@ -532,7 +536,7 @@ int F0820_PROJECTILE_ResolveCollision_Compat(
 int F0820_PROJECTILE_ResolveCollisionForSource_Compat(
     const struct ProjectileInstance_Compat* in,
     const struct CellContentDigest_Compat* digest, int impactTarget,
-    uint32_t currentTick, int keysThroughDoorFix, struct RngState_Compat* rng,
+    uint32_t currentTick, int sourceRules, struct RngState_Compat* rng,
     struct ProjectileTickResult_Compat* outResult,
     DM1ProjectileImpactResolver_Compat resolveImpact, void* context);
 

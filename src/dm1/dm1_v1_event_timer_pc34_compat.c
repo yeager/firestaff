@@ -233,14 +233,15 @@ int dm1v1_event_queue_set_ordering_policy(
         queue->firstUnusedIndex != 0 || queue->maxEvents <= 0 ||
         queue->maxEvents > DM1_EVENT_MAX_COUNT) return 0;
     if (policy != DM1_EVENT_ORDER_MEDIA203_STRICT &&
-        policy != DM1_EVENT_ORDER_PC34_MEDIA707) {
+        policy != DM1_EVENT_ORDER_PC34_MEDIA707 &&
+        policy != DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN) {
         return 0;
     }
     for (i = 0; i < queue->maxEvents; ++i) {
         if (queue->events[i].type != DM1_EVENT_NONE) return 0;
     }
     queue->orderingPolicy = (int)policy;
-    if (policy == DM1_EVENT_ORDER_PC34_MEDIA707) {
+    if (dm1v1_event_uses_free_chain(queue)) {
         dm1v1_event_init_pc34_free_list(queue);
         queue->allocationHistoryPresent = 0;
     } else {
@@ -822,7 +823,8 @@ int dm1v1_event_queue_deserialize_with_ordering_policy(
     enum DM1_EventOrderPolicy_V1 policy)
 {
     if (policy != DM1_EVENT_ORDER_MEDIA203_STRICT &&
-        policy != DM1_EVENT_ORDER_PC34_MEDIA707) {
+        policy != DM1_EVENT_ORDER_PC34_MEDIA707 &&
+        policy != DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN) {
         return 0;
     }
     if (!dm1v1_event_queue_deserialize(queue, buf, bufSize)) return 0;
@@ -831,7 +833,7 @@ int dm1v1_event_queue_deserialize_with_ordering_policy(
      * profile. Bind the caller's known edition without reheapifying or
      * replacing the serialized slot-history order. */
     queue->orderingPolicy = (int)policy;
-    if (policy == DM1_EVENT_ORDER_PC34_MEDIA707) {
+    if (dm1v1_event_uses_free_chain(queue)) {
         /* This helper wire has no NextUnusedEventIndex rows. */
         queue->pc34FreeListValid = 0;
         queue->allocationHistoryPresent = 1;

@@ -1,7 +1,7 @@
 # Original games in emulators against Firestaff
 
 How Original mode was compared with the original programs from 2026-12-30 to
-2027-01-01. Emulators are a measuring tool here. Firestaff has no emulator or
+2027-01-02. Emulators are a measuring tool here. Firestaff has no emulator or
 BIOS dependency at runtime, and no game data belongs in the repository.
 
 ## What was run
@@ -10,11 +10,13 @@ BIOS dependency at runtime, and no game data belongs in the repository.
 | --- | --- | --- |
 | DM1 | PC 3.4 English | DOSBox 0.74 |
 | DM1 | Atari ST 1.2 English | Hatari, with the free EmuTOS 1.3 (192 KB) |
+| DM1 | Amiga 3.6 English | FS-UAE 3.1.66, patched, with the free AROS ROM |
 | CSB | Atari ST 2.1 | Hatari, with a TOS image owned by the user |
 | DM2 | DOS English | DOSBox 0.74 |
 
-The Amiga and FM Towns originals were not run: no Kickstart or FM Towns system
-ROM was available.
+The FM Towns originals were not run: no FM Towns system ROM was available. Of the
+Amiga editions only DM1 3.6 was run, without its picture: AROS does not show the
+program's own copper list, so this compares state only.
 
 ## Method
 
@@ -43,6 +45,18 @@ limit to 7f00, then the stop flag and the gate to 1, and wait until the clock
 has moved. When G0321 is set after a tick, a step was taken and the next tick
 must begin at once. The event list is at the pointers 33196 (records) and 33192
 (order), with the count at 33190.
+
+DM1 Amiga 3.6 in FS-UAE (A500, 68000, 1 MB chip and 8 MB fast memory, A5 =
+0x2fe8bc; decimal offsets from A5): seed -12904, game time -16232 (long), blank
+count -16228 and its limit -16226, next party map -16274, stop flag -16276, game
+loop gate -16256, direction, x, y and map -16246, -16244, -16242, -16240,
+champion count -16248, champions -8716 (320 bytes each), thing data pointers
+-9334 + 4 * type, first things -9338, map table -9360, active groups -9022, event
+records -4072, event order -4068 and count -4064. Two patches in memory are
+needed. AROS waits for ever in RemakeDisplay: its two waits become no-ops. The
+program takes all free memory, so its AvailMem result is made 4096 smaller; the
+loader checks a byte sum, which the patch must keep. A file of commands served
+once per frame reads, writes and clicks.
 
 CSB Atari ST 2.1 in Hatari (A4 = 0x35c58): map 32e9c, direction 32e9e, y 32ea0,
 x 32ea2, next party map 32e74, game time 32e92, seed 32d86, champions 31bf6

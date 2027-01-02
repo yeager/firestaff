@@ -7300,7 +7300,7 @@ static int use_saved_event_pool(
             payload->aux3 = DM1_ATARI_C20_RECEIPT;
         }
     }
-    if (pool->policy != DM1_EVENT_ORDER_PC34_MEDIA707 && last < 0) {
+    if (pool->policy == DM1_EVENT_ORDER_MEDIA203_STRICT && last < 0) {
         /* F0238 looks for the lowest free slot and there is none. */
         queue->nativePool.firstUnusedIndex = pool->capacity;
     }
@@ -7413,7 +7413,8 @@ int dm1_v1_original_save_68000_use_event_pool(
     }
     memset(&pool, 0, sizeof(pool));
     pool.policy = native_edition == DM1_NATIVE_EDITION_AMIGA36
-        ? DM1_EVENT_ORDER_PC34_MEDIA707 : DM1_EVENT_ORDER_MEDIA203_STRICT;
+        ? DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN
+        : DM1_EVENT_ORDER_MEDIA203_STRICT;
     pool.edition = native_edition;
     pool.game_time = saved->gameTick;
     pool.capacity = pool.decoded_count = saved->maxEvents;

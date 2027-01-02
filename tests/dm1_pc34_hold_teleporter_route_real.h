@@ -35,6 +35,9 @@ static int dm1hold_mummy_group(M11_GameViewState *s,unsigned char *fb,int mummy)
         fprintf(stderr,"actual corridor Mummy%d %d,%d cells%02x HP%u->%u tick%u\n",mummy,x,y,cells,before,g->health[0],s->world.gameTick);
         idle(s,5);
     }
+    if(g->health[0]||g->next!=THING_NONE)
+        fprintf(stderr,"Mummy%d HP%u next%04x tick%u pose%d,%d,d%d\n",mummy,g->health[0],g->next,
+            s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.direction);
     HOLD_REQUIRE(!g->health[0]&&g->next==THING_NONE&&key_owner_count(s,0x1000|mummy)==0&&
         dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+mummy*16)==THING_NONE&&dm1iron_party_alive(s),
         "the actual Mummy dies through ordinary actions and loses raw/typed physical ownership");
