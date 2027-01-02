@@ -1,5 +1,43 @@
 ## 2026-12-30 — Native input and scene ownership
 
+## 2027-01-02 — spells that last, and what fighting does for the defense
+
+Four heroes stood still for 6,000 ticks in the original and in Firestaff. Their
+health, stamina, mana, food, water and statistics, and the torches of a hero in
+the first dungeon, go the same way. Then the spells that last were cast in both:
+
+- When a spell of light ran out, Firestaff took Dungeon Master's large steps
+  from Theron's small ones. The dungeon became pitch dark and stayed so, and no
+  new spell helped. A spell of darkness ended in too much light. Both now go
+  back one step every four ticks (program 0x9EE8).
+- Invisibility lasts 10,260 ticks, and 256 more for every place after the first
+  hero. It had Dungeon Master's length, about a hundred.
+- A fire shield lasts and protects by the square of its strength alone: 8 points
+  for 256 ticks at the third strength, where Firestaff gave 11 for 356.
+
+The original also has a fault in what a hero's own actions do for the defense
+(program 0x6F5E and 0x9DE0). It looks the number up with the row of the attack
+list instead of the action, and reads a byte too far. The first row adds 36 to
+the high byte, and the defense is then counted as the most there is, 100. That
+does not go away when the action ends. A hero who has used the first row once
+therefore takes only about a quarter of the harm: 65 points on average from a
+fireball that otherwise takes 284. Firestaff does the same now (71 and 313 with
+other dice), so the fights are as easy as in the original. All seven dungeons
+of both editions have this code; the harm was measured in the first two.
+
+## 2027-01-02 — bringing a hero back
+
+A hero was made to fall and brought back at an alcove in the original and in
+Firestaff. One thing was different and is corrected: the altar gives the hero
+all of the lowered maximum health, where DM1 gives half (program 0xDE47;
+900 becomes 885 of 885). The same in both: the seven ticks it takes, the order
+in which 30 carried things fall, the bones after them, the wounds that stay,
+and the load. Every alcove in the seven dungeons is such an altar.
+
+Potions made by spells were made 240 times in the original: kind, strength
+(power times 40, and up to 15 more) and the hand that is looked at first agree
+with what Firestaff does.
+
 ## 2027-01-02 — what hurts and what heals a hero
 
 Measured in the original, with the same things done in Firestaff. Three things

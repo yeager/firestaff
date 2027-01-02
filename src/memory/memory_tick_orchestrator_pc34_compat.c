@@ -11564,8 +11564,8 @@ static int orch_c71_can_create_pc34(const struct GameWorld_Compat* world,int ord
          world->partyMapIndex<world->dungeon->header.mapCount))&&
         DM1_PC34_C71PackNew(ordinal,world->gameTick,world->partyMapIndex,&source,&payload);
 }
-int DM1_PC34_C71CreateInvisibility(struct GameWorld_Compat* world,int ordinal,
-    struct TickResult_Compat* result)
+static int orch_c71_create_invisibility_pc34(struct GameWorld_Compat* world,int ordinal,
+    unsigned ticks,struct TickResult_Compat* result)
 {
     struct DM1_Event_V1 source;struct TimelineEvent_Compat payload;
     struct TimelineQueue_Compat staged;int physical,old;
@@ -11580,6 +11580,10 @@ int DM1_PC34_C71CreateInvisibility(struct GameWorld_Compat* world,int ordinal,
         payload.fireAtTick=world->gameTick+((unsigned)(ordinal+1)<<2);
         source.map_time=DM1_MAP_TIME_MAKE(world->partyMapIndex,payload.fireAtTick);
     }
+    if(ticks) { /* Theron's Quest has its own length. */
+        payload.fireAtTick=world->gameTick+ticks;
+        source.map_time=DM1_MAP_TIME_MAKE(world->partyMapIndex,payload.fireAtTick);
+    }
     /* F0412:1956 postincrements the unsigned source byte, then draws only
      * if old0. Both host mirrors represent that ONE byte, not timer count. */
     world->magic.event71CountInvisibility=(old+1)&255;
@@ -11591,6 +11595,11 @@ int DM1_PC34_C71CreateInvisibility(struct GameWorld_Compat* world,int ordinal,
     return 1;
 fault:
     world->pc34NativeTimelineFault=1;return 0;
+}
+int DM1_PC34_C71CreateInvisibility(struct GameWorld_Compat* world,int ordinal,
+    struct TickResult_Compat* result)
+{
+    return orch_c71_create_invisibility_pc34(world,ordinal,0u,result);
 }
 int DM1_PC34_C71CanCast(const struct GameWorld_Compat* world,int ordinal,
     int championIndex,int disabledTicks)
@@ -25962,8 +25971,13 @@ cmd_attack_legacy_marker:
             int nativeSourceStatus=nativeOtherType==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT||
                 nativeOtherType==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT||nativeOtherType==C4_SPELL_TYPE_OTHER_PARTY_SHIELD_COMPAT||
                 nativeOtherType==C6_SPELL_TYPE_OTHER_FOOTPRINTS_COMPAT||nativeOtherType==C8_SPELL_TYPE_OTHER_FIRESHIELD_COMPAT;
+            const int theronSpell=world->dm1MeleeEdition==DM1_MELEE_EDITION_THERON;
+            if(theronSpell)
+                orch_theron_spell_effect_compat(&effect,champIdx,
+                    world->magic.fireShieldDefense);
             if(nativeOtherType==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT) {
-                if(!DM1_PC34_C71CreateInvisibility(world,effect.powerOrdinal,result))return 0;
+                if(!orch_c71_create_invisibility_pc34(world,effect.powerOrdinal,
+                    theronSpell?(unsigned)effect.durationTicks:0u,result))return 0;
             }else if(nativeOtherType==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT) {
                 if(!DM1_PC34_C73CreateSpell(world,effect.powerOrdinal))return 0;
             }else if(nativeOtherType==C4_SPELL_TYPE_OTHER_PARTY_SHIELD_COMPAT) {
@@ -25975,9 +25989,6 @@ cmd_attack_legacy_marker:
                 if(effect.durationTicks<0 || effect.durationTicks>65535 ||
                    !DM1_PC34_C77C78CreateShield(world,champIdx,0,(uint16_t)effect.durationTicks,0,&successful))return 0;
             }else {
-                if (world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON)
-                    orch_theron_spell_effect_compat(&effect, champIdx,
-                        world->magic.fireShieldDefense);
                 F0760_MAGIC_ApplyStateDelta_Compat(&effect,&world->magic);
             }
             if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
@@ -26715,6 +26726,10 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                 handlerSucceeded=DM1_PC34_C70BindingMatches(&source,&ev)&&
                     DM1_PC34_C70Plan(ev.aux0,world->magic.magicalLightAmount,&nextAmount,&weaker);
                 if(!handlerSucceeded)break;
+                /* Theron's Quest (0x9EE8) keeps light in power steps and takes
+                 * one step for every event, not a step of G0039. */
+                if(world->dm1MeleeEdition==DM1_MELEE_EDITION_THERON)
+                    nextAmount=world->magic.magicalLightAmount+(ev.aux0>0)-(ev.aux0<0);
                 world->magic.magicalLightAmount=nextAmount;
                 if(weaker&&!orch_c70_schedule_native_pc34(world,weaker,4)) {handlerSucceeded=0;break;}
                 emit(result,EMIT_DM1_PC34_C70_PALETTE_REFRESH,world->partyMapIndex,0,0,0);

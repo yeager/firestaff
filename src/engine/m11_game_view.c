@@ -250,6 +250,8 @@ static void m11_theron_note_icon(const M11_GameViewState* state, const unsigned 
                                  int width, int height, int icon, int x, int y,
                                  int action);
 static int m11_theron_picture_number(int icon);
+static void m11_end_action_defense(M11_GameViewState* state, int championIndex,
+                                   int defenseDelta);
 static int m11_theron_campaign_dungeon(const M11_GameViewState* state);
 static M11_GameInputResult m11_theron_campaign_input(M11_GameViewState* state,
                                                      M12_MenuInput input);
@@ -33915,8 +33917,7 @@ static void m11_decrement_action_disabled_ticks(M11_GameViewState* state) {
             defenseIn.actionIndex = actionIndex;
             if (dm1_v1_action_defense_remove_plan_f0407_pc34(
                     &defenseIn, &defensePlan) && defensePlan.valid) {
-                state->world.party.champions[championIndex].actionDefense +=
-                    defensePlan.defenseDelta;
+                m11_end_action_defense(state, championIndex, defensePlan.defenseDelta);
                 state->world.party.champions[championIndex].actionIndex =
                     (unsigned char)defensePlan.resultingActionIndex;
             }
@@ -34000,8 +34001,7 @@ static void m11_enable_champion_action_from_timeline(M11_GameViewState* state,
         defenseIn.actionIndex = actionIndex;
         if (dm1_v1_action_defense_remove_plan_f0407_pc34(
                 &defenseIn, &defensePlan) && defensePlan.valid) {
-            state->world.party.champions[championIndex].actionDefense +=
-                defensePlan.defenseDelta;
+            m11_end_action_defense(state, championIndex, defensePlan.defenseDelta);
             state->world.party.champions[championIndex].actionIndex =
                 (unsigned char)defensePlan.resultingActionIndex;
         }
@@ -88862,9 +88862,22 @@ static int m11_apply_champion_stamina_cost_f0325(M11_GameViewState* state,
     return cost;
 }
 
+/* The defense of an action ends with its waiting time (F0253). */
+static void m11_end_action_defense(M11_GameViewState* state, int championIndex,
+                                   int defenseDelta)
+{
+    struct ChampionState_Compat* champ = &state->world.party.champions[championIndex];
+    if (state->theronCampaign)
+        champ->actionDefense = (int16_t)DM1_TheronActionDefenseEnd_Compat(
+            champ->actionDefense, -defenseDelta);
+    else
+        champ->actionDefense += defenseDelta;
+}
+
 static int m11_apply_action_begin_plan_f0407(
         M11_GameViewState* state,
         int championIndex,
+        int menuRow,
         unsigned char actionIndex,
         DM1_ActionF0407BeginPlanPc34* outPlan) {
     struct ChampionState_Compat* champ;
@@ -88923,6 +88936,9 @@ static int m11_apply_action_begin_plan_f0407(
                 &profile->runtime, championIndex, actionIndex)) return 0;
         champ->actionDefense = (int16_t)
             profile->runtime.party_state.Champions[championIndex].ActionDefense;
+    } else if (state->theronCampaign) {
+        champ->actionDefense = (int16_t)DM1_TheronActionDefenseBegin_Compat(
+            champ->actionDefense, menuRow);
     } else {
         champ->actionDefense += plan.defenseDelta;
     }
@@ -95113,7 +95129,7 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
     if(!m11_native_c70_action_admit(state,chosen,championIndex)||
        !m11_native_c73_window_admit(state,chosen,championIndex))return 0;
     if (!m11_apply_action_begin_plan_f0407(
-            state, championIndex, chosen, &beginPlan)) {
+            state, championIndex, actionListIndex, chosen, &beginPlan)) {
         M11_GameView_ClearActingChampion(state);
         return 0;
     }
@@ -95340,7 +95356,7 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
     state->actingChampionOrdinal = (unsigned int)(championIndex + 1);
     state->world.party.activeChampionIndex = championIndex;
     if (!m11_apply_action_begin_plan_f0407(
-            state, championIndex, (unsigned char)actionIndex, &beginPlan)) {
+            state, championIndex, 0, (unsigned char)actionIndex, &beginPlan)) {
         M11_GameView_ClearActingChampion(state);
         return 0;
     }

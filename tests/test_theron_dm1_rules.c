@@ -4,6 +4,8 @@
 #include "dm1_v1_champion_needs_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_inventory_consumables_pc34_compat.h"
+#include "dm1_pc34_c13_native_pc34_compat.h"
+#include "dm1_pc34_c70_native_timeline.h"
 #include "theron_dm1_campaign.h"
 #include "dm1_v1_movement_command_core_pc34_compat.h"
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
@@ -320,6 +322,69 @@ static void potions(void)
     assert(hero.food == 550);
 }
 
+/* What a hero's own actions do for the defense, as seen in the original: the
+ * first row of the menu with an action of defense 5, twice, a parry of 29 on
+ * the second row, and the fourth blow, after which the sum is negative. */
+static void actionDefense(void)
+{
+    int word = DM1_TheronActionDefenseBegin_Compat(0, 0);
+    assert(word == 0x2400);
+    word = DM1_TheronActionDefenseEnd_Compat(word, 5);
+    assert(word == 0x23FB);
+    word = DM1_TheronActionDefenseEnd_Compat(DM1_TheronActionDefenseBegin_Compat(word, 0), 5);
+    assert(word == 0x47F6);
+    assert(DM1_TheronActionDefenseEnd_Compat(0x2400, -5) == 0x2305);
+    assert(DM1_TheronActionDefenseEnd_Compat(DM1_TheronActionDefenseBegin_Compat(0, 1), 29) == 7);
+    assert(DM1_TheronActionDefenseEnd_Compat(DM1_TheronActionDefenseBegin_Compat(0, 1), 36) == 0);
+    assert(DM1_TheronActionDefenseBegin_Compat(5, 2) == 5);
+    word = DM1_TheronActionDefenseBegin_Compat(0x6C00, 0);
+    assert(word == 0x9000 - 0x10000);
+    assert(DM1_TheronActionDefenseEnd_Compat(word, 5) == 0);
+    assert(DM1_TheronActionDefenseEnd_Compat(word, 0) == word);
+}
+
+/* A light spell of 5 steps goes out step by step and leaves the dark as it
+ * was; darkness comes back the same way. */
+static void lightGoesOut(void)
+{
+    static struct GameWorld_Compat world;
+    static struct TickResult_Compat result;
+    for (int power = -5; power <= 5; power += 10) {
+        memset(&world, 0, sizeof world);
+        assert(F0881_WORLD_InitDefault_Compat(&world, 123));
+        world.gameTick = 100;
+        assert(F0730_TIMELINE_InitNativePC34_Compat(&world.timeline, 100, 8));
+        world.dm1MeleeEdition = DM1_MELEE_EDITION_THERON;
+        world.magic.magicalLightAmount = -power;
+        memset(&result, 0, sizeof result);
+        assert(DM1_PC34_C70CreateLightEvent(&world, power, 50, &result));
+        for (unsigned tick = 101; tick <= 180; tick++) {
+            int steps = tick < 150 ? 0 : 1 + (int)(tick - 150) / 4;
+            if (steps > 5) steps = 5;
+            assert(F0724_TIMELINE_Tick_Compat(&world.timeline, 1));
+            world.gameTick = tick;
+            memset(&result, 0, sizeof result);
+            assert(F0887_ORCH_DispatchTimelineEvents_Compat(&world, &result) >= 0);
+            assert(world.magic.magicalLightAmount ==
+                   (power < 0 ? 5 - steps : steps - 5));
+        }
+    }
+}
+
+/* The altar gives a hero back with the whole of the lowered maximum. */
+static void altar(void)
+{
+    static struct GameWorld_Compat world;
+    world.party.championCount = 2;
+    world.party.champions[0].present = world.party.champions[1].present = 1;
+    world.party.champions[0].hp.current = 10;
+    world.party.champions[1].hp.maximum = 900;
+    world.dm1MeleeEdition = DM1_MELEE_EDITION_THERON;
+    assert(DM1_PC34_C13Revive(&world, 1));
+    assert(world.party.champions[1].hp.current == 885);
+    assert(world.party.champions[1].hp.maximum == 885);
+}
+
 int main(void)
 {
     struct GameWorld_Compat *world;
@@ -398,6 +463,9 @@ int main(void)
     attackClock(world);
     loadedSteps();
     potions();
+    lightGoesOut();
+    altar();
+    actionDefense();
     memset(&things, 0, sizeof things);
     world->things = &things;
     world->dm1MeleeEdition = DM1_MELEE_EDITION_THERON;

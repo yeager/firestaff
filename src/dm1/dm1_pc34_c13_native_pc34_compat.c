@@ -66,7 +66,9 @@ int DM1_PC34_C13Revive(struct GameWorld_Compat* world, int championIndex)
     for (i = 0; i < CHAMPION_SLOT_COUNT; ++i) champion->inventory[i] = THING_NONE;
     health = F0863_RESURRECTION_ComputeRebirthHealth_Compat((int16_t)champion->hp.maximum);
     champion->hp.maximum = (unsigned short)health.newMaxHealth;
-    champion->hp.current = (unsigned short)health.newCurrentHealth;
+    /* F0283 halves the health; Theron's Quest (0xDE47) gives all of it. */
+    champion->hp.current = world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON ?
+        champion->hp.maximum : (unsigned short)health.newCurrentHealth;
     champion->hp.shifted = (unsigned short)(champion->hp.maximum << 1);
     champion->direction = (unsigned char)world->party.direction;
     return 1;

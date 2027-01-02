@@ -137,6 +137,32 @@ int F0732_COMBAT_RngRandom_Compat(
  *  Group B — Defence helpers (F0733–F0734).
  * ========================================================== */
 
+/* F0391 in Theron's Quest (file offset 0x6F5E) looks the defense up with the
+ * row of the menu instead of the action, and takes the next entry of the byte
+ * table as the high byte. The first row thus adds 36 * 256, the second 36 and
+ * the third nothing. Returned as the signed word the champion keeps. */
+int DM1_TheronActionDefenseBegin_Compat(int defense, int menuRow)
+{
+    int sum = (defense & 0xFFFF) + (menuRow == 0 ? 0x2400 : menuRow == 1 ? 36 : 0);
+    sum &= 0xFFFF;
+    return sum >= 0x8000 ? sum - 0x10000 : sum;
+}
+
+/* F0253 (0x9DE0) takes the action's own byte from the low byte. A borrow lowers
+ * the high byte, and both become zero when that leaves it negative. So a hero
+ * who used the first row stays hard to hurt afterwards. */
+int DM1_TheronActionDefenseEnd_Compat(int defense, int actionDefense)
+{
+    int low = (defense & 0xFF) - (actionDefense & 0xFF);
+    int high = (defense >> 8) & 0xFF;
+    if (low < 0) {
+        high = (high - 1) & 0xFF;
+        if (high & 0x80) return 0;
+        low &= 0xFF;
+    }
+    return ((high << 8) | low) - (high & 0x80 ? 0x10000 : 0);
+}
+
 int F0733_COMBAT_GetChampionWoundDefense_Compat(
     const struct CombatantChampionSnapshot_Compat* champ,
     int woundSlotIndex,
@@ -227,6 +253,9 @@ int F0733b_COMBAT_GetChampionWoundDefenseRng_Compat(
 
     adjusted = champ->woundDefense[woundSlotIndex] +
         (champ->separateBodyShield ? champ->bodyShieldDefense : champ->partyShieldDefense) + randomVitality;
+
+    /* Theron's Quest adds in an unsigned word (0x549E-0x54C8). */
+    if (champ->theronRules) adjusted &= 0xFFFF;
 
     /* ReDMCSB CHAMPION.C F0313 lines 1364-1366 subtracts
      * 8 + M004_RANDOM(4) for an already-wounded target slot. */

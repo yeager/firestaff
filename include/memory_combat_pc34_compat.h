@@ -379,6 +379,10 @@ typedef enum DM1MeleeEdition {
  * stamina, halves for a wounded hand and bounds to 100, without DM1's final
  * halving. A weapon adds only its weight: the original looks at what the hero
  * wears on the feet when it decides whether to add a weapon's strength. */
+/* The defense a hero's own action gives in Theron's Quest, as the original's
+ * two bytes: begun with a row of the action menu, ended with the action. */
+int DM1_TheronActionDefenseBegin_Compat(int defense, int menuRow);
+int DM1_TheronActionDefenseEnd_Compat(int defense, int actionDefense);
 int DM1_TheronHandStrength_Compat(int strengthPlusRandom, int maximumLoad,
     int objectWeight);
 /* The number added to Strength: 0..15, and the carry left by the dice. */
