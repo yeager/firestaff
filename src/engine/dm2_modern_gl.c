@@ -286,7 +286,7 @@ static const char s_stoneFragment[] =
     "  float wire=1.0-smoothstep(0.10,0.20,abs(r-0.36)),fine=1.0-smoothstep(2.2,4.5,far);\n"
     "  form=vec4(fine*0.75*c/max(r,0.05)*clamp((r-0.36)*6.0,-1.0,1.0),0.35,mix(0.62,0.16+0.84*wire,fine));skin.rgb=vec3(mix(0.62,0.12+0.80*wire,fine));}\n"
     " vec3 n=normalize(side*form.x+up*form.y+level*sqrt(max(0.05,1.0-dot(form.xy,form.xy))));\n"
-    " vec3 albedo=pow(skin.rgb,vec3(2.2))*(vPaint.a>0.0?vPaint.rgb*2.0:vKind==4?vec3(2.3,1.0,0.26):tint[vKind==3?0:vKind]*(vKind==3?1.25:hedge>0.0&&vKind==0?0.22:1.0));\n"
+    " vec3 albedo=pow(skin.rgb,vec3(2.2))*(vPaint.a>0.0?vPaint.rgb*2.0:vKind==4?(old>0.0?vec3(0.95,0.24,0.065):vec3(2.3,1.0,0.26)):tint[vKind==3?0:vKind]*(vKind==3?1.25:hedge>0.0&&vKind==0?0.22:1.0));\n"
     " if(vKind==1&&hedge>0.0&&mist>0.0)albedo*=vec3(0.45,0.45,0.27);\n"
     /* Dark where surfaces meet. */
     " float ao=corner(vLocal.x,vCorners.x)*corner(1.0-vLocal.x,vCorners.y)*\n"
@@ -325,6 +325,8 @@ static const char s_stoneFragment[] =
     " result*=exp(-7.0*max(0.0,max(vLevel.y-0.18,-0.50-vLevel.y)));\n"
     /* The battlements are lost in the dark, though there is a sky. */
     " result*=mix(1.0,vPaint.a>0.0?max(roof,0.35):roof,smoothstep(1.0,4.2,far));\n"
+    /* The vines sink into the dark behind the near ones. */
+    " if(old>0.0&&hedge>0.0&&vKind==3&&vPaint.a>0.0)result*=mix(1.0,0.42,smoothstep(1.6,4.5,far));\n"
     " result=distant(result,fog,far,vAt.y,0.16);\n"
     " color=vec4(tone(result),1.0);}\n";
 
@@ -1387,7 +1389,7 @@ static void add_branch(const float (*knots)[4], int count, int fine, int sides, 
  * The distance changes only how finely they are drawn, never their way. */
 enum { VINE_KNOTS = 15 };
 /* The Amiga and FM Towns editions have red-brown vines in every hedge. */
-static const Dm2Paint s_redBark = { {1.30f, 0.60f, 0.25f}, 3 };
+static const Dm2Paint s_redBark = { {1.10f, 0.50f, 0.21f}, 3 };
 
 static void vine_knot(const Dm2Face *face, int turned, float a, float b, float out, float thick, float knot[4])
 {
@@ -1437,7 +1439,7 @@ static void add_vines(const Dm2Face *face, int mx, int my, int turned, float dis
                 vine_knot(face, turned, a + sinf(fan) * reach * 1.5f * t, low[n], 0.10f + cosf(fan) * reach * t,
                           thick * (1.0f - 0.25f * (float)n), knots[n]);
             }
-            add_branch(knots, 4, fine, sides, s_dm2gl.sixteen ? &s_redBark : &bark);
+            add_branch(knots, 4, 1, middle ? 6 : 4, s_dm2gl.sixteen ? &s_redBark : &bark);
         }
     }
     /* Thin ones that stand up above the leaves. */

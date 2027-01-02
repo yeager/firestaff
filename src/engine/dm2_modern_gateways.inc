@@ -438,7 +438,7 @@ static void gate_trees(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* 62: the altar with the sign of water. It fills its square. */
 static void gate_altar(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint stone = { {0.98f, 0.98f, 1.04f}, 0 }, marble = { {0.20f, 0.36f, 0.20f}, 0 };
+    static const Dm2Paint stone = { {0.62f, 0.64f, 0.58f}, 0 }, marble = { {0.20f, 0.36f, 0.20f}, 0 };
     const Dm2Paint *front_ = s_dm2gl.sixteen ? &marble : &stone;
     static const Dm2Paint yellow = { {1.9f, 1.55f, 0.05f}, 3 };
     static const float front[][2] = { {43, 75}, {181, 75}, {120, 110}, {104, 110} };
