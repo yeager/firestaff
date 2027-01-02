@@ -18448,3 +18448,6 @@ boxes at the top and the spell panel were compared point by point.
   fire, light blue against spells, blue for the party's shield or the hero's
   own.  Read in the original's program (bank 20, file offsets 0x0ED6-0x0F0E)
   and compared in its picture.
+- The four lines of messages under the view stand six points apart, as in the
+  original. They stood seven apart, and the view cut the top line. What a hero
+  says when a spell fails, its colour and how long it stays are the same.

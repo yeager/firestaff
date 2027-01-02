@@ -1597,7 +1597,10 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
     (void)M11_Render_SetIndexedPaletteRgb8(rgb);
     memset(to, 0, 320u * 200u);
     if (jp) m11_theron_jp_message(state, c, to, from);
-    else m11_theron_move(to, from, 0, 176, 320, 24, 0, 176);
+    else {
+        /* Four lines of messages, six points apart instead of seven. */
+        for (i = 0; i < 4; ++i) m11_theron_move(to, from, 0, 173 + 7 * i, 320, 6, 0, 176 + 6 * i);
+    }
     m11_theron_held_name(state, to);
     m11_theron_move(to, from, 0, 33, 224, 136, 0, 33 + down);
     {
