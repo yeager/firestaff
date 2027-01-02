@@ -173,6 +173,41 @@ static int panel_while_held(int x, int y)
     return changed && back && view.candidateMirrorPanelActive;
 }
 
+static void click_icon(int champion)
+{
+    const int icon = (runtime()->party_state.Champions[champion].Cell + 4 -
+                      runtime()->party_state.PartyDirection) & 3;
+    click(icon == 0 || icon == 3 ? 290 : 310, icon < 2 ? 7 : 22);
+}
+
+/* C125..C128: two clicks swap two champions, but BASE.C F0071 and IO.C F0703
+ * put the icon back when the pointer leaves the four icons, and CHAMPION.C
+ * F0285 does not find a dead champion. */
+static void check_champion_icons(void)
+{
+    const int first = runtime()->party_state.Champions[0].Cell;
+    const int second = runtime()->party_state.Champions[1].Cell;
+    const unsigned int health = runtime()->party_state.Champions[1].CurrentHealth;
+    click_icon(0);
+    M11_GameView_HandlePointerMove(&view, 100, 100);
+    click_icon(1);
+    M11_GameView_HandlePointerMove(&view, 100, 100);
+    CHECK(runtime()->party_state.Champions[0].Cell == first &&
+          runtime()->party_state.Champions[1].Cell == second,
+          "a champion icon goes back when the pointer leaves the icons");
+    click_icon(0);
+    click_icon(1);
+    CHECK(runtime()->party_state.Champions[0].Cell == second &&
+          runtime()->party_state.Champions[1].Cell == first,
+          "two clicks swap two champions");
+    runtime()->party_state.Champions[1].CurrentHealth = 0;
+    click_icon(1);
+    CHECK(!view.csbAtariStHeldChampionIconOrdinal &&
+          !view.csbAmigaHeldChampionIconOrdinal,
+          "a dead champion's icon is not picked up");
+    runtime()->party_state.Champions[1].CurrentHealth = (uint16_t)health;
+}
+
 static void key(M12_MenuInput input)
 {
     M11_GameView_HandleInput(&view, input);
@@ -396,6 +431,7 @@ static int original(const char *platform, const char *media, const char *root)
     CHECK((csb_v1_dungeon_get_raw_square(
                runtime()->dungeon_handle, 0, 1, 14) & 7) == 4,
           "taking the champion closes the prison door");
+    check_champion_icons();
     CHECK(M11_GameView_QuickSave(&view), "the loaded game can be saved again");
     main_adventure(save, root);
     M11_GameView_Shutdown(&view);

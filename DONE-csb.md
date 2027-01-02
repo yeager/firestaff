@@ -26342,7 +26342,7 @@ Test: `test_csb_v1_viewport_phase3_rendering` (`explosion.rebirth.side`).
 Walking the prison without champions and taking champions from the mirrors,
 with names and titles of random lengths, was compared with ST 2.1 in Hatari
 after every tick: champions, party, random numbers, sounds and the screen.
-Three faults were found.
+Four faults were found.
 
 F0266 draws a random number (F0228) for every step to another square, also
 while the party has no champion. Firestaff skipped it, so the numbers after the
@@ -26360,6 +26360,14 @@ candidate's skills and F0345 the food and water for as long as the button is
 held, and F0347 then draws C040 again. Firestaff ignored those clicks in every
 edition (`m11_csb_candidate_inventory_pointer`, `m11_csb_candidate_face_held`).
 Opening another mirror draws the eye of C017 again, not C202.
+
+A champion icon that was picked up stayed at the pointer wherever it went, and
+the next click on an icon placed it. The Atari ST program lets go as soon as the
+pointer is left of x 274 or below y 28 (BASE.C F0071, seen at D7C2); Amiga sends
+C129 to F0703, which places the icon on its own position. FM Towns already did
+this. F0070 also took dead champions for occupants: F0285 finds only champions
+with health, and F0319 lets go of the icon of a champion who dies
+(`m11_csb_champion_icon_left`, `m11_csb_drop_dead_champion_icon`).
 
 The clicks came from a script. FM Towns was only looked at, in English and
 Japanese, without an original to compare with. Test:

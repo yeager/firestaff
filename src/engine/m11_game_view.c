@@ -15640,6 +15640,29 @@ static void m11_audio_emit_csb_amiga_runtime_stereo(
 
 static void m11_c71_refresh_icon_count(M11_GameViewState *state, int hero, int invisible);
 static void m11_sync_csb_action_gates(M11_GameViewState *state);
+/* CHAMPION.C F0319 lets go of the champion icon at the pointer when that
+ * champion dies. */
+static void m11_csb_drop_dead_champion_icon(M11_GameViewState *state,
+                                            const CSB_V1_BootProfile *profile)
+{
+    unsigned int *held[3] = { &state->csbAtariStHeldChampionIconOrdinal,
+        &state->csbAmigaHeldChampionIconOrdinal,
+        &state->csbFmtownsHeldChampionIconOrdinal };
+    const CSB_V1_PartyState *party = &profile->runtime.party_state;
+    int i, champion;
+    if (!profile->runtime.party_state_valid) return;
+    for (i = 0; i < 3; ++i) {
+        if (!*held[i]) continue;
+        for (champion = 0; champion < party->ChampionCount && champion < 4; ++champion)
+            if (party->Champions[champion].CurrentHealth &&
+                ((party->Champions[champion].Cell + 4 - party->PartyDirection) & 3) + 1u ==
+                    *held[i]) break;
+        if (champion < party->ChampionCount && champion < 4) continue;
+        *held[i] = 0;
+        if (i == 2) state->csbFmtownsChampionBoundArmed = 0;
+    }
+}
+
 static void m11_sync_csb_state_from_boot_profile(M11_GameViewState *state,
                                                  const void *boot_profile)
 {
@@ -15655,6 +15678,7 @@ static void m11_sync_csb_state_from_boot_profile(M11_GameViewState *state,
             &receipt)) {
         m11_apply_csb_runtime_m11_mirror_receipt(state, &receipt);
     }
+    m11_csb_drop_dead_champion_icon(state, profile);
     /* ReDMCSB SOUND.C F0064/F0065 owns immediate and delayed playback
      * arbitration. When its profile reports a new completed play, transport
      * that exact PC3.4 GRAPHICS.DAT sample; do not use marker fallback. */
@@ -61877,6 +61901,29 @@ static M11_GameInputResult m11_release_dm1_source_champion_icon(M11_GameViewStat
     return m11_dm1_formation_click_impl(state,(int)state->dm1HeldChampionIconOrdinal-1,1);
 }
 
+/* The picked up champion icon goes back when the pointer leaves the four
+ * icons. BASE.C:871-880 F0071 on Atari ST (x below 274 or y above 28, seen in
+ * the running program at D7C2) only draws it again. Amiga queues C129 for
+ * F0703, which places it on its own position. */
+static int m11_csb_champion_icon_left(M11_GameViewState *state, int x, int y)
+{
+    M11_GameInputResult ignored;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        (x >= 274 && y <= 28)) return 0;
+    if (state->csbAtariStHeldChampionIconOrdinal) {
+        state->csbAtariStHeldChampionIconOrdinal = 0;
+        return 1;
+    }
+    if (state->csbAmigaHeldChampionIconOrdinal) {
+        (void)m11_csb_native_champion_icon_pointer(state,
+            (int)state->csbAmigaHeldChampionIconOrdinal - 1,
+            &state->csbAmigaHeldChampionIconOrdinal, 1, &ignored);
+        state->csbAmigaHeldChampionIconOrdinal = 0;
+        return 1;
+    }
+    return 0;
+}
+
 M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
                                                    int x,
                                                    int y) {
@@ -61927,6 +61974,10 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
         if(was_armed && !bound.armed && queued)
             return m11_csb_fmtowns_source_command(state,0,x,y);
         if(!bound.armed) return M11_GAME_INPUT_REDRAW;
+    }
+    if (m11_csb_champion_icon_left(state, x, y)) {
+        state->pointerPositionKnown = 1; state->pointerX = x; state->pointerY = y;
+        return M11_GAME_INPUT_REDRAW;
     }
     if (M11_GameView_Dm1OriginalFrozen(state))return M11_GAME_INPUT_IGNORED;
     M12_MenuInput previous_theron_control = M12_MENU_INPUT_NONE;
@@ -62428,7 +62479,7 @@ static int m11_csb_native_champion_icon_pointer(
     CSB_V1_BootProfile *profile;
     CsbV1F0070ChampionFormationStatePc34 formation;
     CsbV1F0070ChampionFormationReceiptPc34 receipt;
-    int champion;
+    int living[4], count = 0, champion;
 
     if (out_result) *out_result = M11_GAME_INPUT_IGNORED;
     if (!state || !out_result || !held_icon_ordinal ||
@@ -62447,18 +62498,22 @@ static int m11_csb_native_champion_icon_pointer(
         return 0;
     }
     memset(&formation, 0, sizeof(formation));
-    formation.champion_count = profile->runtime.party_state.ChampionCount;
     formation.party_direction = profile->runtime.party_state.PartyDirection;
     formation.held_icon_ordinal = *held_icon_ordinal;
     for (champion = 0;
-         champion < formation.champion_count && champion < 4;
+         champion < profile->runtime.party_state.ChampionCount && champion < 4;
          ++champion) {
         const CSB_V1_Champion *source =
             &profile->runtime.party_state.Champions[champion];
-        formation.cell[champion] = source->Cell;
-        formation.direction[champion] = source->Direction;
-        formation.attributes[champion] = source->Attributes;
+        /* CHAMPION.C F0285 finds only champions with health. */
+        if (!source->CurrentHealth) continue;
+        living[count] = champion;
+        formation.cell[count] = source->Cell;
+        formation.direction[count] = source->Direction;
+        formation.attributes[count] = source->Attributes;
+        ++count;
     }
+    formation.champion_count = count;
     /* ReDMCSB COMMAND.C G0447:375-391 binds F31E/F31J C125..C128 through
      * C113..C116, while its A31/A35 table gives the distinct literal cells.
      * F0380:2164-2170 dispatches all of them solely to IO.C F0070.
@@ -62473,7 +62528,7 @@ static int m11_csb_native_champion_icon_pointer(
          champion < formation.champion_count && champion < 4;
          ++champion) {
         CSB_V1_Champion *destination =
-            &profile->runtime.party_state.Champions[champion];
+            &profile->runtime.party_state.Champions[living[champion]];
         destination->Cell = formation.cell[champion];
         destination->Direction = formation.direction[champion];
         destination->Attributes = formation.attributes[champion];
@@ -65503,6 +65558,7 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, i
 static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
+    (void)m11_csb_champion_icon_left(state, x, y);
     /* The session timer's pause dialog covers the game and takes keys only. */
     if (state && state->sessionTimerForcedPauseDialogActive)
         return M11_GAME_INPUT_IGNORED;
