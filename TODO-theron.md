@@ -17,10 +17,9 @@ and `src/engine/m11_theron_campaign.inc`.
    A random walk has since stood in 2,284 of the 2,736 squares that are not wall,
    opening doors only as the game does, but with its heroes kept healed and
    strong. Most of the rest cannot be stood in (pits, teleporters, closed-off
-   monster cages). Some puzzle rooms are still untried by
-   the game's own means: dungeon 3 map 2 (1,12) and
-   map 3 (1,7), and dungeon 7 map 1 behind the topaz doors (13,17) and (18,17) and
-   map 2 (16,16). Every
+   monster cages). The last
+   five puzzle rooms nobody had entered by the game's own means have been
+   solved by script, three of them in the route of `dungeon-7.txt`. Every
    floor plate, button, lock and alcove in all seven dungeons has been tried in
    the original program and in Firestaff (see DONE-theron.md). The same scripted player also
    plays the Japanese edition (`theron_dm1_playthrough_jp_dungeon_*`).

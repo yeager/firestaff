@@ -1,5 +1,26 @@
 ## 2026-12-30 — Native input and scene ownership
 
+## 2027-01-02 — the last untried rooms
+
+The five rooms that the random walk never entered have been solved by script,
+with the game's own keys and clicks:
+
+- Dungeon 3, map 2 (1,12): any thing laid in the wall at (2,10), such as the
+  boulder that lies there, opens the cell with a key and a potion.
+- Dungeon 3, map 3 (1,7): a wall behind a plate, open for one tick. A party that
+  is not loaded and has no wounded feet gets through. The original opens it six
+  ticks after the plate, shuts it five after leaving it, and lets the party in
+  on exactly the same tick.
+- Dungeon 7: all five topaz keys and locks. An axe on a plate closes a pit, a
+  monster lured off its plate closes another, and under "THROW IT ALL AWAY" a
+  stone thrown on each of four plates opens the middle to the cell at map 2
+  (16,16). The two last keys open (18,17) and (13,17) on map 1. This is now part
+  of `theron_dm1_playthrough_dungeon_7` and its Japanese twin; the heroes get no
+  help.
+
+No fault was found. In dungeon 3 the walk there was a random one with healed
+heroes.
+
 ## 2027-01-02 — what blows, throws, shots, staffs and steps do
 
 A hero was put before a monster in the original (development-only reference

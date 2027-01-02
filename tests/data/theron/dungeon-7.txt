@@ -132,6 +132,79 @@ stow
 wait 12
 go 11 11
 go 17 5
+# The fifth topaz key: an axe on the plate closes the pit, a switch opens the cell.
+go 17 8
+take 5 16
+drop
+wait 3
+go 16 8
+go 13 10
+go 4 20 0
+touch
+wait 3
+touch
+wait 3
+go 3 23
+grab
+stow
+rest 2000
+go 17 8
+# The way down: open the door from afar, and let the monster off its plate.
+go 17 8 2
+cast 3 16
+wait 20
+chase 200
+go 17 9
+go 17 11
+go 17 12
+go 1 7
+go 15 13
+grab
+stow
+go 16 14
+grab
+stow
+go 17 14
+grab
+stow
+go 17 15
+grab
+stow
+rest 4000
+rest 4000
+go 21 18
+go 20 18
+rest 3000
+# "Throw it all away": a stone on each of the four plates opens the middle.
+go 17 20 0
+wait 3
+take 5 30
+throw 0
+wait 12
+face 1
+take 5 30
+throw 0
+wait 12
+face 2
+take 5 30
+throw 0
+wait 12
+face 3
+take 5 30
+throw 0
+wait 12
+grab
+stow
+face 3
+touch
+wait 3
+go 17 15
+go 16 14
+go 15 12
+go 3 7
+go 17 11
+go 17 8
+# The last three topaz locks.
 go 21 5
 go 22 9 1
 go 22 9 2
@@ -146,6 +219,19 @@ go 19 12 3
 take 10 19
 touch
 wait 6
+go 19 14 3
+go 19 16 3
+take 10 19
+touch
+wait 6
+go 18 17
+go 17 17
+go 14 17 0
+take 10 19
+touch
+wait 6
+go 13 17
+go 12 17
 go 19 14 3
 go 17 14
 go 19 11
