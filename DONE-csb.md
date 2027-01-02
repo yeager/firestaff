@@ -1,3 +1,15 @@
+## Colors of creatures that CSB paints in its own way, in CSB Modern
+
+- CSB Modern used Dungeon Master's colors for the Vexirk and the worm, and three of
+  CSB's own creatures had colors that its original never shows. Now the Vexirk is
+  gray with a yellow cord and red eyes, the worm is ochre, the Ant Man dark blue, the
+  Slime Devil green and the Viper Demon brown with a red belly.
+- Compared with FM Towns Original on the levels where each creature lives, with the
+  replacement colors of F0093 for that level's list. Software OpenGL only. The
+  Flying Eye is on no level, so it was not compared. Made by Claude Opus 5.6.
+- Files 54 and 55 are skins for the bodies 14 and 15. The packaging script left out
+  skins without a body, which also missed four skins of DM2; it copies them now.
+
 ## Flat things in alcoves of the Atari ST edition
 
 - A staff, a sword or another flat thing in an alcove could only be picked up by

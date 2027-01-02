@@ -108,6 +108,12 @@ in the file are darker and purer than what the view shows. The export applies th
 after `grade`. The Trolin and the Giggler have several colors by body part and get
 them in `edit_dm1_creature.py`.
 
+CSB draws some of them otherwise, so it has skins of its own for the bodies 14 and
+15: 54 is the Vexirk in gray with a yellow cord, and 55 the worm in ochre. F0093 gives a level the
+replacement colors of the last creatures on its list, and CSB's only level with
+worms lists the Scorpion last. The same rule makes its Ant Man dark blue. Compare a
+CSB creature on a level where it lives, with those replacements applied.
+
 To compare, `face0` to `face3` in
 `dm1_modern_dungeon_capture` turn every creature in both presentations.
 

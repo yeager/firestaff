@@ -15,10 +15,10 @@ static float corners[2][DM1_MODERN_SCULPT_MAX_INDICES * 8u];
 int main(void)
 {
     int type = -1, bodies = 0;
-    static const int replaced[] = {1, 3, 4, 16, 17, 22}, shapeless[] = {8, 11, 19};
+    static const int replaced[] = {1, 3, 4, 14, 15, 16, 17, 22}, shapeless[] = {8, 11, 19};
     CHECK(csb_v22_sculpt_file(-1) < 0 && csb_v22_sculpt_file(27) < 0);
     /* DM1's version of a replaced creature must never appear. */
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 8; ++i)
         CHECK(csb_v22_sculpt_file(replaced[i]) == 40 + replaced[i]);
     for (int i = 0; i < 3; ++i) CHECK(csb_v22_sculpt_file(shapeless[i]) < 0);
 

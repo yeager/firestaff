@@ -488,5 +488,10 @@ RIGS[0] = dict(
     planted=False,
 )
 
+# CSB paints these two otherwise: its own Vexirk, and a worm in the ochre of the Scorpion, which its
+# only level with worms lists last (DUNVIEW.C F0093).
+RIGS[54] = dict(RIGS[14], name="Vexirk of CSB")
+RIGS[55] = dict(RIGS[15], name="Worm of CSB")
+
 for _creature in DYES:
     RIGS[_creature] = dict(RIGS[_creature], grade=dyed(_creature, RIGS[_creature].get("grade")))

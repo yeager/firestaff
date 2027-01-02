@@ -84,6 +84,9 @@ DYES = {
     20: lambda c: dye(c, (10, 44, 124), 0.70 * (1 - ramp((light(c) - 0.45) / 0.2))),
     21: lambda c: dye(c, (128, 60, 4), 0.90 * (light(c) > 0.12)),
     22: lambda c: dye(c, (56, 15, 4), 0.90 * not_pale(c, 0.66)),
+    41: lambda c: dye(c, (15, 76, 10), 0.84 * (1 - warm(c, 0.16, 0.24)) * not_pale(c, 0.5)),
+    55: lambda c: dye(c, (84, 62, 4), 0.92 * not_pale(c, 0.66) * (0.3 + 0.7 * skin(c, 0.05, 0.10))),
+    56: lambda c: dye(c, (3, 17, 118), 0.96 * ramp((c[..., 1] - c[..., 2] - 0.05) / 0.06) * not_pale(c, 0.6)),
     24: lambda c: dye(c, (62, 3, 2), 0.93 * (0.1 + 0.9 * warm(c, 0.06, 0.12))),
 }
 

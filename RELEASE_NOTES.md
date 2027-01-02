@@ -1,11 +1,13 @@
 # Unreleased development notes
 
+- Installed packages again hold the surfaces of four creatures in DM2 Modern that borrow another creature's body.
 - In DM1 Modern, bronze locks, grates and mirror frames keep the same color two squares away. They glowed orange there.
 - In DM1 Modern, stone locks in the walls are a smooth slab of stone with a keyhole instead of a pale painted frame that was open at the bottom.
 - In DM1 Modern, the blue lock in the walls is a plate of polished turquoise with veins and a clean edge.
 - In DM1 Modern, the red and blue stones on door locks have their color back, and door buttons are bronze in a dark hole, as far as three squares away. This includes the areas beside the view on wide screens.
+- In CSB Modern, monsters that CSB paints in its own way have those colors: a gray Vexirk with a yellow cord, an ochre Worm, a dark blue Ant Man, a green Slime Devil and a Viper Demon with a red belly.
 - In DM1 and CSB Modern, nineteen monsters have the original's colors: a purple Magenta Worm, a crimson Red Dragon, a red-brown Demon, a blue Trolin with green legs, a golden Scorpion and more. They were pale and pinkish.
-- In DM1 and CSB Modern, the Vexirk wears its orange-brown habit again and holds its hood upright, with a dark face and blue eyes. It was gray with a yellow cord, and looked headless from behind.
+- In DM1 Modern, the Vexirk wears its orange-brown habit again and holds its hood upright, with a dark face and blue eyes. It was gray with a yellow cord, and looked headless from behind.
 - In DM1 Modern, brass and bronze locks on walls have rounded metal edges and a thin shadow on the stone instead of painted white and red lines.
 - In DM1 and CSB Modern, the two small hidden switches in the walls are a dark hole with a stone knob, as in the original. They were pale patches that were hard to find.
 - In DM1 Modern, fountains, manacles and other ornaments on the outer walls of a map are visible again. They were missing on walls along the first column and row.

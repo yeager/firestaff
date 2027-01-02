@@ -15,10 +15,14 @@ ENVIRONMENT="$ROOT/assets-v2/environment"
 mkdir -p "$SHARE/creatures/skins" "$SHARE/items/skins" "$SHARE/items/pictures" "$SHARE/csb/shared-dungeon-pbr-v1/maps" \
   "$SHARE/csb/shared-dungeon-hdri-v1" "$SHARE/upscale" "$2"
 bodies=0
+# A skin without a body of its own lies over the body of another creature.
+for surface in "$SKINS"/*_surface.jpg; do
+  prefix="${surface%_surface.jpg}"
+  cp "$surface" "${prefix}_slope.jpg" "${prefix}_masks.jpg" "$SHARE/creatures/skins/"
+done
 for body in "$SKINS"/*_body.mesh; do
-  prefix="${body%_body.mesh}"
-  cp "$body" "${prefix}_surface.jpg" "${prefix}_slope.jpg" "${prefix}_masks.jpg" \
-    "$SHARE/creatures/skins/"
+  cp "$body" "$SHARE/creatures/skins/"
+  [ -e "${body%_body.mesh}_surface.jpg" ]
   bodies=$((bodies + 1))
 done
 items=0

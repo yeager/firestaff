@@ -44,7 +44,7 @@ colors are in `tools/dm1_creature_dyes.py` and two edits in
 PC 3.4 dungeon was compared with Original from the front, the side and the back,
 with software OpenGL only. DM2 Modern shares the Golem, Ghost, Mummy and Skeleton.
 
-## The Vexirk's robe and hood in DM1 and CSB Modern
+## The Vexirk's robe and hood in DM1 Modern
 
 The Vexirk had a gray habit with a yellow cord and red hands, and it stooped so
 far that it looked headless from behind. All Vexirks that the PC 3.4 dungeon

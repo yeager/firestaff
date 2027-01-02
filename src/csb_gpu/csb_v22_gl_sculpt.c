@@ -69,6 +69,9 @@ int csb_v22_sculpt_file(int type)
      * DM1. Rive, Black Flame and Zytaz have no solid body. */
     switch (type) {
     case 1: case 3: case 4: case 16: case 17: case 22: return 40 + type;
+    /* The bodies of DM1 in other colors. CSB drew its Vexirk again, in gray.
+     * F0093 paints its worms ochre, as their only level lists the Scorpion last. */
+    case 14: case 15: return 40 + type;
     case 8: case 11: case 19: return -1;
     default: return type >= 0 && type <= 26 ? type : -1;
     }
@@ -89,7 +92,8 @@ int csb_v22_sculpt_load(CSB_V22_Sculpt *sculpt, int type)
     if (!sculpt || file < 0) return 0;
     if (sculpt->tried) return sculpt->color != NULL;
     sculpt->tried = 1;
-    if (!dm1_modern_creature_sculpt_load(file, &sculpt->body)) return 0;
+    /* Two skins belong to bodies that DM1 has too. */
+    if (!dm1_modern_creature_sculpt_load(file == 54 || file == 55 ? file - 40 : file, &sculpt->body)) return 0;
     sculpt->pose = malloc((size_t)sculpt->body.vertexCount * sizeof(*sculpt->pose));
     sculpt->color = sculpt->pose ? dm1_modern_creature_skin_load(file) : NULL;
     if (!sculpt->color ||

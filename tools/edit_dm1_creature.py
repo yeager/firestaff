@@ -15,7 +15,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
-from dm1_creature_dyes import dye, light, spread
+from dm1_creature_dyes import dye as repaint, light, spread
 from dm1_creature_rigs_dm2 import TUSK_MOUTHS, tusk_line, tusk_out
 from dm1_joints import normals, turn, unit
 
@@ -412,6 +412,17 @@ def ant_man(model):
     fur(model, lambda p, tint: np.clip(4 * tint.max(1), 0.2, 1), lambda p: np.ones_like(p), length=0.004, shade=0.17, relief=0.55)
 
 
+def viper_demon(model):
+    """Brown hide and scales, and a red belly. The star and the plate stay."""
+    p, _, at = model.texels()
+    tint = model.maps["colour"][at]
+    lead = tint[:, 0] - tint[:, 1]
+    belly = ramp((lead - 0.12) / 0.10) * (p[:, 1] < 1.06) * (p[:, 1] > 0.17)
+    hide = ramp((lead - 0.02) / 0.03) * (1 - belly) * ((p[:, 1] < 1.20) | (np.abs(p[:, 0]) > 0.12) | (p[:, 1] > 1.40))
+    tint = repaint(tint, (72, 36, 10), 0.72 * hide * (1 - ramp((light(tint) - 0.50) / 0.1)))
+    model.maps["colour"][at] = repaint(tint, (150, 12, 4), 0.80 * belly, 0.40)
+
+
 def water(model):
     smooth(model, np.ones(len(model.p)), 5)
     swell_relief(model, 4)
@@ -480,21 +491,31 @@ def screamer(model):
     model.maps["colour"] = (c * (1 - lime) + lime * (0.35 * c * (0.85, 0.9, 1.0) + 0.65 * moss)).astype(c.dtype)
 
 
-def vexirk(model):
+def csb_vexirk(model):
+    """CSB draws its Vexirk anew: gray, with a yellow cord, and red eyes."""
+    vexirk(model, cloth=(1.20, 1.46, 2.10), cord=(1.0, 0.80, 0.06), iris=(1.0, 0.10, 0.03), skin=(0.30, 0.30, 0.33))
+
+
+def vexirk(model, cloth=(1.62, 0.84, 0.14), cord=None, iris=(0.10, 0.22, 1.0), skin=(0.70, 0.60, 0.20)):
     """An orange-brown habit without a cord, olive hands, and two blue eyes in a dark hood held upright."""
     p, _, at = model.texels()
     tint = model.maps["colour"][at]
     light = tint.mean(1, keepdims=True)
     out = np.abs(p[:, 0])
-    cloth = (light + 0.03) * np.array((1.62, 0.84, 0.14))
+    belt = ramp((0.024 - np.abs(p[:, 1] - 1.092)) / 0.006) * (out < 0.24)
+    end = ramp((light[:, 0] - 0.19) / 0.04) * (np.abs(p[:, 0] - 0.035) < 0.045) * (p[:, 1] > 0.55) * (p[:, 1] < 1.1) * (p[:, 2] > 0.1)
+    cloth = (light + 0.03) * np.array(cloth)
     hand = (ramp((out - 0.40) / 0.02) * ramp((p[:, 1] - 0.74) / 0.02) * ramp((1.02 - p[:, 1]) / 0.02) * ramp((light[:, 0] - 0.20) / 0.08))[:, None]
-    tint = cloth * (1 - hand) + hand * light * np.array((0.70, 0.60, 0.20))
+    tint = cloth * (1 - hand) + hand * light * np.array(skin)
+    if cord:
+        belt = np.maximum(belt, end)[:, None]
+        tint = tint * (1 - belt) + belt * np.clip(light * 2.2, 0, 1) * np.array(cord)
     face = np.linalg.norm((p - (0, 1.53, 0.33)) / (0.095, 0.14, 0.115), axis=1)
     dark = ramp((face - 0.92) / 0.12)[:, None]
     tint = tint * (0.06 + 0.94 * dark) + (1 - dark) * 0.16 * light * np.array((0.7, 0.8, 1.2))
     eye = np.hypot((out - 0.037) / 0.019, (p[:, 1] - 1.561 - 0.25 * (out - 0.037)) / 0.010)
     eye = (ramp((1.15 - eye) / 0.3) * (p[:, 2] > 0.34) * (p[:, 2] < 0.43))[:, None]
-    model.maps["colour"][at] = np.clip(tint * (1 - eye) + eye * np.array((0.10, 0.22, 1.0)), 0, 1)
+    model.maps["colour"][at] = np.clip(tint * (1 - eye) + eye * np.array(iris), 0, 1)
     # It used to stoop so far that the hood hid behind the shoulders.
     q = model.p
     root = np.array((0, 1.42, 0.10))
@@ -511,9 +532,9 @@ def giggler(model):
     arm = ramp((out - np.interp(p[:, 1], [0.2, 0.6, 1.0, 1.35, 1.5], [0.42, 0.40, 0.34, 0.24, 0.28])) / 0.05) * (p[:, 1] > 0.15)
     leg = ramp((0.86 - p[:, 1]) / 0.12) * (1 - arm)
     share = 0.74 * (1 - ramp((spread(tint) - 0.40) / 0.1))
-    tint = dye(tint, (104, 50, 20), 0.6 * (1 - arm) * (1 - leg) * share / 0.74)
-    tint = dye(tint, (18, 40, 124), arm * share)
-    model.maps["colour"][at] = dye(tint, (26, 78, 20), leg * share)
+    tint = repaint(tint, (104, 50, 20), 0.6 * (1 - arm) * (1 - leg) * share / 0.74)
+    tint = repaint(tint, (18, 40, 124), arm * share)
+    model.maps["colour"][at] = repaint(tint, (26, 78, 20), leg * share)
 
 
 def trolin(model):
@@ -523,8 +544,8 @@ def trolin(model):
     patch = ramp((stains(p, 0.07, 0.025) - 0.25) / 0.3) * ramp((1.05 - p[:, 1]) / 0.25) * (np.abs(p[:, 0]) < 0.52)
     club = (p[:, 0] < -0.5) * (p[:, 1] < 0.62) + (p[:, 2] < -0.30) * (p[:, 1] < 1.0)
     hide = 0.92 * (1 - ramp((light(tint) - 0.80) / 0.12)) * ~club
-    tint = dye(tint, (10, 16, 84), hide * (1 - patch))
-    model.maps["colour"][at] = dye(tint, (15, 48, 13), hide * patch)
+    tint = repaint(tint, (10, 16, 84), hide * (1 - patch))
+    model.maps["colour"][at] = repaint(tint, (15, 48, 13), hide * patch)
 
 
 def muncher(model):
@@ -994,7 +1015,7 @@ def ape_merchant(model, robe, hood):
 
 EDITS = {
     0: scorpion, 1: swamp_slime, 2: giggler, 16: trolin, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 14: vexirk,
-    17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man, 57: muncher,
+    17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 54: csb_vexirk, 62: viper_demon, 56: ant_man, 57: muncher,
     109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 156: tusk_plant, 166: axe_warrior, 173: wraith, 182: lion_man, 414: gray_brute, 415: banded_crawler,
     467: lambda model: ape_merchant(model, (0.36, 0.20, 0.09), False), 468: lambda model: ape_merchant(model, (0.07, 0.10, 0.43), True),
     211: gargoyle, 214: skull, 213: hollow_oak, 219: twisted_tree, 220: gate_leg, 118: tree_gorgon,
