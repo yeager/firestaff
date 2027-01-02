@@ -56,7 +56,10 @@ static struct {
 
 void M11_CsbV22Wide_SetClock(uint64_t milliseconds) { s_glide.clock=milliseconds; }
 
-int M11_CsbV22Wide_Gliding(void) { return s_glide.state.start!=0; }
+int M11_CsbV22Wide_Gliding(void)
+{
+    return s_glide.state.start!=0 || csb_v22_gl_viewport_doors_moving();
+}
 
 /* A false wall that lets the party through still looks like a wall from the
  * next square (DUNGEON.C F0172). The camera must not pass it slowly. */

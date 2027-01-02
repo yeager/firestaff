@@ -2,6 +2,7 @@
 #define FIRESTAFF_CSB_V22_WIDE_SCENE_H
 
 #include "csb_v1_runtime_pc34_compat.h"
+#include "csb_v22_door_glide.h"
 #include "csb_v22_scene_things_pc34.h"
 #include "csb_v22_wide_visible_packet.h"
 
@@ -79,6 +80,11 @@ typedef struct CSB_V22_WideGeometryCache {
     /* Set by the caller for an eye on its way through a step or a turn. Also
      * builds the squares around the party that the still view leaves out. */
     int passing;
+    /* Set the clock by the caller with csb_v22_door_glide_frame. How far each
+     * door is closed in this frame, from 0 to 4, and -1 for the door as the
+     * game has it. */
+    CSB_V22_DoorGlide doors;
+    float door_place[CSB_V22_WIDE_MAX_CELLS];
 } CSB_V22_WideGeometryCache;
 
 int csb_v22_wide_scene_prepare_frame_cached(

@@ -7189,6 +7189,17 @@ static int eye_passing(const float view_projection[16])
          fabsf(eye[2] - CSB_V22_PROJECTION_A / CSB_V22_PROJECTION_B) > 0.01f);
 }
 
+/* Doors go from step to step like the party, and stop with it. */
+static int s_doors_moving;
+
+int csb_v22_gl_viewport_doors_moving(void) { return s_doors_moving; }
+
+static uint64_t glide_clock(void)
+{
+    const char *setting = getenv("FIRESTAFF_CSB_MODERN_GLIDE");
+    return setting && !strcmp(setting, "0") ? 0 : csb_v22_sculpt_clock();
+}
+
 static int draw_wide_once(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
@@ -7218,10 +7229,12 @@ static int draw_wide_once(
         state->wide_scene = (CSB_V22_WideScene *)malloc(sizeof(*state->wide_scene));
     state->wide_geometry_cache.carved_stone = state->carved_stone;
     state->wide_geometry_cache.passing = eye_passing(view_projection);
+    csb_v22_door_glide_frame(&state->wide_geometry_cache.doors, glide_clock());
     if (!state->wide_scene || !csb_v22_wide_scene_prepare_frame_cached(runtime,
             state->width, state->height, material->rects,
             state->wide_scene, runtime->dungeon_handle == profile->runtime.dungeon_handle
                 ? &profile->f31_doors : NULL, &state->wide_geometry_cache)) return 0;
+    s_doors_moving = state->wide_geometry_cache.doors.moving;
     {
         const CSB_V22_WideScene *scene = state->wide_scene;
         /* The standalone visibility proof assumes the original eye. Keep

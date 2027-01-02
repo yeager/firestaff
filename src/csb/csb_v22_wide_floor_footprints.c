@@ -40,7 +40,7 @@ int csb_v22_wide_floor_footprints_build(
             runtime->party_x, runtime->party_y, &x, &y) ||
         x != cell->map_x || y != cell->map_y) return 0;
     raw = csb_v1_dungeon_f0151_get_square_pc34(dungeon, runtime->current_level, x, y);
-    if (raw < 0 || raw > 255 || raw != cell->raw_square) return 0;
+    if (raw < 0 || raw > 255 || !csb_v22_wide_same_square(raw, cell->raw_square)) return 0;
     slot = source_slot(cell->depth, cell->lateral);
     next.source_slot = slot;
     /* F0172:2700-2719 permits scents for all doors. F0124/F0121/F0118

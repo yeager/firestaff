@@ -2,6 +2,7 @@
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_source_projection.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -124,6 +125,44 @@ int main(int argc, char **argv)
         if (!check_cached_frame(runtime,16,9,&doors,0)) return 1;
         rects[0].u0=0.1f;
         dungeon.raw_data[off]=raw; dungeon.map_door_set0[0]=set;
+        /* This grate rises. With a clock it goes from step to step without a
+         * jump, and stands where the game has it at the end. */
+        {
+            static const int steps[]={4,3,2,1,0,1,2,3,4};
+            uint64_t ms=1000;
+            float last=0.0f, lowest=2.0f, highest=-1.0f;
+            for (int k=0; k<9*9; ++k, ms+=21) {
+                float bottom=2.0f, lower=2.0f;
+                dungeon.raw_data[off]=(uint8_t)((raw&~7)|steps[k/9]);
+                csb_v22_door_glide_frame(&geometry_cache.doors,ms);
+                if (!csb_v22_wide_scene_prepare_frame_cached(runtime,16,9,rects,
+                        &cached_scene,&doors,&geometry_cache)) return 1;
+                for (int q=0; q<cached_scene.mesh.quad_count; ++q) {
+                    const CSB_V22_MeshQuad *quad=&cached_scene.mesh.quads[q];
+                    const CSB_V22_WideCell *cell=&cached_scene.cells.cells[quad->source_square];
+                    if (quad->surface!=CSB_V22_MESH_DOOR || cell->depth!=1 || cell->lateral ||
+                        quad->normal[2]<0.5f) continue;
+                    for (int v=0; v<4; ++v) {
+                        if (quad->vertices[v].y<bottom) bottom=quad->vertices[v].y;
+                        if (quad->vertices[v].v<lower) lower=quad->vertices[v].v;
+                    }
+                }
+                if (bottom>1.0f) bottom=1.0f;
+                else if (lower>0.02f) return 1; /* It shows its lower part. */
+                if (k && fabsf(bottom-last)>0.05f) return 1;
+                last=bottom;
+                if (bottom<lowest) lowest=bottom;
+                if (bottom>highest) highest=bottom;
+                if (k%9==8 && steps[k/9]==2 && geometry_cache.doors.moving) return 1;
+            }
+            if (lowest>0.001f || highest<0.999f || last>0.05f) return 1;
+            /* Without a clock the door jumps, as the game has it. */
+            csb_v22_door_glide_frame(&geometry_cache.doors,0);
+            dungeon.raw_data[off]=(uint8_t)((raw&~7)|2);
+            if (!check_cached_frame(runtime,16,9,&doors,0) ||
+                geometry_cache.doors.moving) return 1;
+            dungeon.raw_data[off]=raw;
+        }
         if (!check_cached_frame(runtime,32,9,&doors,0) ||
             !check_cached_frame(runtime,32,9,&doors,1)) return 1;
         if (!csb_v22_wide_scene_prepare_full(runtime,32,9,rects,&cached_scene) ||

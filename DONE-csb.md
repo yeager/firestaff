@@ -56,6 +56,10 @@ DM1 Modern. See "Hidden switches in DM1 and CSB Modern" in DONE-dm1.md.
   Timed without a window on the Radeon inside a Ryzen 9 9950X3D: in full at
   1920 x 1080, while 4K is too slow there and shows still views. Nobody has
   watched it on a screen with a graphics card.
+- Doors rise, fall and slide evenly through the four steps of the game, with
+  their fittings and windows. The game still knows only the steps. Looked at
+  frame by frame for a wooden door, a grate and a split door in FM Towns, with
+  software OpenGL. Tests: `csb_v22_glide`, `csb_v22_wide_scene_original_*`.
 - One late picture, for example because of another program, no longer turns the
   glide off for the next 20 steps. Two late steps in a row do.
   Tests: `csb_v22_glide`, `csb_v22_wide_scene_original_*`,

@@ -319,8 +319,9 @@ int csb_v22_wide_things_collect_pc34(
                            cell->lateral * dx[right] ||
             cell->map_y != snapshot->party_y + cell->depth * dy[dir] +
                            cell->lateral * dy[right] ||
-            cell->raw_square != csb_v1_dungeon_f0151_get_square_pc34(
-                dungeon, snapshot->level, cell->map_x, cell->map_y)) return 0;
+            !csb_v22_wide_same_square(csb_v1_dungeon_f0151_get_square_pc34(
+                dungeon, snapshot->level, cell->map_x, cell->map_y),
+                cell->raw_square)) return 0;
         for (int j = 0; j < i; ++j)
             if (cells->cells[j].depth == cell->depth &&
                 cells->cells[j].lateral == cell->lateral) return 0;

@@ -21,6 +21,13 @@ typedef struct CSB_V22_WideCells {
     CSB_V22_WideCell cells[CSB_V22_WIDE_MAX_CELLS];
 } CSB_V22_WideCells;
 
+/* The square is still the one in the dungeon. A door on its way is drawn from
+ * another of its steps (csb_v22_door_glide.h), so its state may differ. */
+static inline int csb_v22_wide_same_square(int raw, int shown)
+{
+    return raw == shown || (raw >= 0 && shown >= 0 && raw >> 5 == 4 && raw >> 3 == shown >> 3);
+}
+
 /* Enumerate cells intersecting the horizontal projection cone through the
  * far edge of depth 4. Width/height are the intended aperture aspect, up to
  * 32:9. The source F0151 reader supplies square bytes and boundary semantics.

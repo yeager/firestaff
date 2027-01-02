@@ -42,6 +42,7 @@ int csb_v22_sculpt_build(const CSB_V22_Sculpt *sculpt,
 /* Host time in milliseconds moves the bodies between game ticks. Zero, the
  * initial value, follows the tick and makes captures repeatable. */
 void csb_v22_sculpt_set_clock(uint64_t milliseconds);
+uint64_t csb_v22_sculpt_clock(void);
 /* True while the newest scene holds a jointed body and a clock runs. */
 int csb_v22_sculpt_moving(void);
 void csb_v22_sculpt_begin_scene(void);

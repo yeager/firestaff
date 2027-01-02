@@ -13,6 +13,7 @@ static uint64_t s_clock;
 static int s_bodies;
 
 void csb_v22_sculpt_set_clock(uint64_t milliseconds) { s_clock = milliseconds; }
+uint64_t csb_v22_sculpt_clock(void) { return s_clock; }
 int csb_v22_sculpt_moving(void) { return s_clock && s_bodies; }
 void csb_v22_sculpt_begin_scene(void) { s_bodies = 0; }
 

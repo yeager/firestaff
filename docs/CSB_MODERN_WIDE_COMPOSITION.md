@@ -61,6 +61,10 @@ that the party left.
 - No older frame is mixed in on the way. The temporal history smeared the stone
   and made its light weaker while the camera moved.
 
+A door goes evenly from step to step in one tick of 166 ms
+(`csb_v22_door_glide.h`). The mesh is built for one of the steps 1 to 3, and
+`move_door_panels` pushes the panel the rest of the way, so its fittings follow.
+
 Stairs, pits, teleporters farther than one square, half turns and steps through a
 false wall do not glide.
 When two glides in a row have a frame of more than 70 ms, the next 20 steps

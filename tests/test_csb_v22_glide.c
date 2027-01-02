@@ -1,3 +1,4 @@
+#include "csb_v22_door_glide.h"
 #include "csb_v22_glide.h"
 #include "csb_v22_source_projection.h"
 
@@ -114,6 +115,35 @@ int main(void)
         for (int i = 0; i < CSB_V22_GLIDE_PAUSE; ++i)
             CHECK(!csb_v22_glide_frame(&glide, i & 1 ? &start : &ends[2], 5000 + 300 * i, 1).gliding);
         CHECK(csb_v22_glide_frame(&glide, &ends[2], 20000, 1).gliding);
+    }
+    {
+        CSB_V22_DoorGlide doors = {0};
+        float last = 4.0f;
+        /* A door closes or opens one step in a tick, at an even speed. */
+        for (uint64_t ms = 1000; ms < 2000; ms += 20) {
+            const int state = ms < 1166 ? 4 : ms < 1332 ? 3 : ms < 1498 ? 2 : 1;
+            float place;
+            csb_v22_door_glide_frame(&doors, ms);
+            place = csb_v22_door_glide_place(&doors, 0, 3, 4, state);
+            CHECK(place <= last && last - place < 0.16f && place >= (float)state);
+            CHECK(csb_v22_door_glide_place(&doors, 0, 3, 5, 4) == 4.0f);
+            last = place;
+        }
+        CHECK(last == 1.0f && !doors.moving);
+        /* A door that has not been seen for a while is where it is. */
+        csb_v22_door_glide_frame(&doors, 9000);
+        CHECK(csb_v22_door_glide_place(&doors, 0, 3, 4, 4) == 4.0f && !doors.moving);
+        /* No clock, and a broken door. */
+        csb_v22_door_glide_frame(&doors, 0);
+        CHECK(csb_v22_door_glide_place(&doors, 0, 3, 4, 2) == 2.0f);
+        csb_v22_door_glide_frame(&doors, 9020);
+        CHECK(csb_v22_door_glide_place(&doors, 0, 3, 4, 5) == 5.0f && !doors.moving);
+        /* A computer that is always late shows the steps for a while. */
+        for (int k = 0; k < 12; ++k) {
+            csb_v22_door_glide_frame(&doors, 9100 + 100 * (uint64_t)k);
+            (void)csb_v22_door_glide_place(&doors, 0, 3, 4, k & 1);
+        }
+        CHECK(!doors.moving && doors.rest);
     }
     puts("CSB Modern steps and turns glide without a jump");
     return 0;

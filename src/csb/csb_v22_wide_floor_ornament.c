@@ -43,7 +43,7 @@ int csb_v22_wide_floor_ornament_build(
             runtime->party_x, runtime->party_y, &x, &y) ||
         x != cell->map_x || y != cell->map_y) return 0;
     raw = csb_v1_dungeon_f0151_get_square_pc34(dungeon, level, x, y);
-    if (raw < 0 || raw > 255 || raw != cell->raw_square) return 0;
+    if (raw < 0 || raw > 255 || !csb_v22_wide_same_square(raw, cell->raw_square)) return 0;
     slot = source_slot(cell->depth, cell->lateral);
     next.source_slot = slot;
     next.graphic_index = next.zone_index = -1;

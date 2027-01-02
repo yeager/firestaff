@@ -203,9 +203,11 @@ static int draw_far(CSB_V22_WideScene *scene, const CSB_V22_AtlasRect *rects)
 static int geometry_cache_matches(const CSB_V22_WideGeometryCache *cache,
     const CSB_V22_WideScene *scene, const CSB_V1_RuntimeProfile *runtime,
     int width, int height, const CSB_V22_AtlasRect *rects,
-    const CSB_V1_F31DoorFrame *doors, const int8_t *vertical, const int8_t *sets)
+    const CSB_V1_F31DoorFrame *doors, const int8_t *vertical, const int8_t *sets,
+    const float *places)
 {
-    if (cache->dungeon!=runtime->dungeon_handle || cache->width!=width ||
+    if (memcmp(cache->door_place,places,sizeof(cache->door_place)) ||
+        cache->dungeon!=runtime->dungeon_handle || cache->width!=width ||
         cache->height!=height || cache->has_doors!=!!doors ||
         memcmp(&cache->snapshot,&scene->snapshot,sizeof(scene->snapshot)) ||
         memcmp(&cache->cells,&scene->cells,sizeof(scene->cells)) ||
@@ -220,6 +222,23 @@ static int geometry_cache_matches(const CSB_V22_WideGeometryCache *cache,
         !memcmp(cache->door_state,doors->state,sizeof(cache->door_state)));
 }
 
+/* How much of the door ahead F0111 shows at a step, and the top of that part
+ * in the picture. */
+static int panel_step(int depth, int state, float *height, float *top)
+{
+    static const int panel_width[] = {96, 64, 44};
+    static const int panel_height[] = {88, 61, 38};
+    DM1_CenterDoorBlitPc34 blits[2];
+    *height = *top = state >= 4 ? 1.0f : 0.0f;
+    if (state < 1 || state > 3) return 1;
+    if (csb_v1_viewport_f31_center_door_blits_pc34(depth - 1, state, 1,
+            panel_width[depth-1], panel_height[depth-1], blits) != 1) return 0;
+    *height = (float)blits[0].height / panel_height[depth-1];
+    /* Atlas bounds are texel centers, so N rows span N-1 intervals. */
+    *top = (float)(blits[0].height - 1) / (panel_height[depth-1] - 1);
+    return 1;
+}
+
 /* F31 F0111 draws the front door at C3790, C3760, C3730.
  * A full world-width panel hides outer uprights or boards behind the
  * jambs. Fit the relief to the C726/727, C724/725 and C722/723
@@ -228,7 +247,8 @@ static int geometry_cache_matches(const CSB_V22_WideGeometryCache *cache,
  * the back, edges and moving leaves before building the shadow packet.
  * Keep the floor and ceiling contacts of the world-space panel. */
 static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
-                              const CSB_V1_F31DoorFrame *doors, int carved_stone)
+                              const CSB_V1_F31DoorFrame *doors, int carved_stone,
+                              const float *places)
 {
     static const float widths[] = {
         155 - (44 + 25), 141 - (65 + 18), 132 - (82 + 10)
@@ -240,19 +260,19 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
     for (int i = 0; i < CSB_V22_SCENE_SNAPSHOT_CELLS; ++i) {
         const CSB_V22_SnapshotCell *cell = &scene->snapshot.cells[i];
         const int depth = cell->local.depth;
+        float place = (float)cell->door_state;
         if (depth < 1 || depth > 3 || cell->local.lateral ||
             cell->door_vertical != 1 || cell->door_state < 1 ||
             cell->door_state > 3) continue;
-        static const int panel_width[] = {96, 64, 44};
-        static const int panel_height[] = {88, 61, 38};
-        DM1_CenterDoorBlitPc34 blits[2];
-        if (csb_v1_viewport_f31_center_door_blits_pc34(depth - 1,
-                cell->door_state, 1, panel_width[depth-1], panel_height[depth-1],
-                blits) == 1) {
-            visible_height[depth] = (float)blits[0].height / panel_height[depth-1];
-            /* Atlas bounds are texel centers, so N rows span N-1 intervals. */
-            top_v[depth] = (float)(blits[0].height - 1) / (panel_height[depth-1] - 1);
-        }
+        for (int c = 0; places && c < scene->cells.count; ++c)
+            if (scene->cells.cells[c].depth == depth && !scene->cells.cells[c].lateral &&
+                places[c] >= 0.0f) place = places[c];
+        const int below = (int)place;
+        float height[2], top[2];
+        if (!panel_step(depth, below, &height[0], &top[0]) ||
+            !panel_step(depth, below < 4 ? below + 1 : 4, &height[1], &top[1])) continue;
+        visible_height[depth] = height[0] + (place - (float)below) * (height[1] - height[0]);
+        top_v[depth] = top[0] + (place - (float)below) * (top[1] - top[0]);
     }
     for (int i = 0; i < scene->mesh.quad_count; ++i) {
         CSB_V22_MeshQuad *quad = &scene->mesh.quads[i];
@@ -294,6 +314,66 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
     }
 }
 
+/* The mesh has the doors on their way at one of the steps 1 to 3. Move them to
+ * where they are. A rising door shows the lower part of its picture, and the
+ * halves of a split door go to their sides. */
+static void move_door_panels(CSB_V22_WideScene *scene, int direction,
+                             const int8_t *vertical, const float *places)
+{
+    for (int i = 0; i < scene->mesh.quad_count; ++i) {
+        CSB_V22_MeshQuad *quad = &scene->mesh.quads[i];
+        const int at = quad->source_square;
+        if (quad->surface != CSB_V22_MESH_DOOR || at < 0 || at >= scene->cells.count ||
+            places[at] < 0.0f) continue;
+        const CSB_V22_WideCell *cell = &scene->cells.cells[at];
+        const float state = (float)(cell->raw_square & 7), place = places[at];
+        if (vertical[at]) {
+            for (int v = 0; v < 4; ++v) {
+                CSB_V22_MeshVertex *vertex = &quad->vertices[v];
+                if (vertex->y < 0.999f) vertex->y += (state - place) * 0.25f;
+                else if (fabsf(quad->normal[1]) < 0.5f) vertex->v *= place / state;
+            }
+        } else {
+            const int along = ((cell->raw_square >> 3) & 1) == (direction & 1);
+            const float middle = along ? -(float)cell->depth : (float)cell->lateral;
+            float sum = 0.0f;
+            for (int v = 0; v < 4; ++v)
+                sum += along ? quad->vertices[v].z : quad->vertices[v].x;
+            const float shift = (sum * 0.25f < middle ? -0.125f : 0.125f) * (state - place);
+            for (int v = 0; v < 4; ++v)
+                if (along) quad->vertices[v].z += shift;
+                else quad->vertices[v].x += shift;
+        }
+    }
+}
+
+/* Give the squares of moving doors the step of the mesh to start from. */
+static void find_moving_doors(const CSB_V1_RuntimeProfile *runtime, CSB_V22_WideScene *scene,
+                              CSB_V22_DoorGlide *glide, float *places)
+{
+    for (int i = 0; i < scene->cells.count; ++i) {
+        CSB_V22_WideCell *cell = &scene->cells.cells[i];
+        const int state = cell->raw_square & 7;
+        if ((cell->raw_square >> 5) != 4 || cell->depth > 3 || state > 4) continue;
+        float place = csb_v22_door_glide_place(glide, runtime->current_level,
+                                               cell->map_x, cell->map_y, state);
+        if (place == (float)state) continue;
+        if (place < 0.04f) place = 0.04f;
+        const int from = place > 3.0f ? 3 : (int)ceilf(place);
+        places[i] = place;
+        cell->raw_square = (cell->raw_square & ~7) | from;
+        for (int k = 0; k < CSB_V22_SCENE_SNAPSHOT_CELLS; ++k) {
+            CSB_V22_SnapshotCell *shown = &scene->snapshot.cells[k];
+            if (shown->local.depth != cell->depth || shown->local.lateral != cell->lateral)
+                continue;
+            shown->raw_square = cell->raw_square;
+            shown->door_state = from;
+            shown->door_vertical = csb_v22_door_vertical_from_dungeon(
+                runtime->dungeon_handle, runtime->current_level, cell->map_x, cell->map_y);
+        }
+    }
+}
+
 /* DUNVIEW.C F0112 through F0128: an open pit on the level above shows in the
  * ceiling of squares up to two steps ahead. Front doors and stairs ahead skip
  * it, and so do walls. */
@@ -320,7 +400,9 @@ static int prepare(
     CSB_V22_WideGeometryCache *cache)
 {
     int8_t vertical[CSB_V22_WIDE_MAX_CELLS], sets[CSB_V22_WIDE_MAX_CELLS];
+    float places[CSB_V22_WIDE_MAX_CELLS];
     int was_cached, reused=0;
+    for (int i=0; i<CSB_V22_WIDE_MAX_CELLS; ++i) places[i]=-1.0f;
     if (!workspace) return 0;
     was_cached=cache && cache->valid && cache->owner==workspace &&
         workspace->cache_owner==cache;
@@ -342,6 +424,7 @@ static int prepare(
             runtime->current_level, runtime->party_x, runtime->party_y,
             runtime->party_dir, width, height, &workspace->cells))
         return 0;
+    if (cache) find_moving_doors(runtime, workspace, &cache->doors, places);
     ceiling_pits(runtime, &workspace->cells);
     memset(&workspace->beyond, 0, sizeof(workspace->beyond));
     if (cache && cache->passing)
@@ -355,7 +438,7 @@ static int prepare(
         geometry_door_fields(runtime->dungeon_handle,runtime->current_level,
                              &workspace->cells,vertical,sets);
         reused=was_cached && geometry_cache_matches(cache,workspace,runtime,
-            width,height,rects,doors,vertical,sets);
+            width,height,rects,doors,vertical,sets,places);
     }
     if (!reused) {
         CSB_V22_WideCells cells=workspace->cells;
@@ -369,9 +452,10 @@ static int prepare(
         if (!csb_v22_wide_mesh_build(&cells, runtime->current_level,
                 runtime->party_dir, csb_v22_door_vertical_from_dungeon,
                 read_door_set, runtime->dungeon_handle, &workspace->mesh)) return 0;
+        if (cache) move_door_panels(workspace, runtime->party_dir, vertical, places);
     }
     if (!reused && full) fit_center_panels(workspace, runtime->party_dir, doors,
-                                              cache && cache->carved_stone);
+                                              cache && cache->carved_stone, places);
     if ((!reused && !(full ? csb_v22_wide_draw_packet_build(&workspace->mesh, rects,
                      &workspace->packet) :
                  csb_v22_wide_visible_packet_build(&workspace->cells,
@@ -406,6 +490,7 @@ static int prepare(
         cache->beyond=workspace->beyond;
         memcpy(cache->door_vertical,vertical,sizeof(vertical));
         memcpy(cache->door_set,sets,sizeof(sets));
+        memcpy(cache->door_place,places,sizeof(places));
         memcpy(cache->rects,rects,sizeof(cache->rects));
         cache->has_doors=!!doors;
         if (doors) {
