@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, manacles, torches and other fittings on a wall three squares ahead no longer show through the wall beside you.
 - In DM1 Modern, a closed door four squares or more away is dimly seen as a grate, boards, iron or the lightning of Ra. It looked like an open passage, or like a black hole.
 - In CSB Modern, long corridors and large halls fade into the dark, with their walls and closed doors dimly seen. They ended in a black box three squares away.
 - In DM2 on FM Towns and Amiga, all four champions are shown in the formation panel, each in his own color. Only the first was there, in the wrong color, and the attack panel of the others lacked its picture.

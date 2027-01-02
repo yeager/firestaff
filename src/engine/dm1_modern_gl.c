@@ -1459,6 +1459,8 @@ static const char fragment_shader[]=
  " else if(fitted){vec3 at=vModelPosition;\n"
  "  vec2 side=vec2(-cameraForward.y,cameraForward.x),ground=cameraXZ+cameraForward*stoneLamp.x+side*stoneLamp.y;\n"
  "  vec2 back=cameraXZ-cameraForward*stoneBack;float away=dot(at.xz-back,cameraForward);\n"
+ /* The picture can show a nearer wall where the mesh of the grid has none. */
+ "  StonePlace wall=stonePlace(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),-1);if(wall.kind==0&&wall.far<away-0.3)discard;\n"
  "  vec3 toLamp=vec3(ground.x,stoneLamp.z,ground.y)-at;float reach=length(toLamp);toLamp/=reach;\n"
  "  vec3 eye=normalize(vec3(back.x,0.0,back.y)-at),mid=normalize(eye+toLamp);\n"
  "  float facing=max(dot(n,toLamp),0.0),level=stoneLamp.w/(reach*reach+0.22),seen=1.0,sheen=max(rough,0.45);\n"

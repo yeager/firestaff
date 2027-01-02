@@ -1,3 +1,10 @@
+## Fittings behind the nearest side wall in DM1 Modern
+
+Half of the manacles on level 13, 6 5 west, hung on the wall beside the party.
+The mesh of the grid stands elsewhere than the wall in the picture there, so the
+shader now leaves out the pixels of a fitting that lie behind the stone it sees.
+Test: `dm1_modern_carved_stone_gl`. Looked at on PC 3.4 with software OpenGL.
+
 ## Closed doors in the distance in DM1 Modern
 
 The stone shader looked through closed doors more than three squares ahead, so

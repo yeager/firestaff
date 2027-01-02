@@ -751,6 +751,35 @@ static int check_fountain(float *still,float *later)
     return moved>60*S*S&&left>=70*S&&right<154*S&&top>=60*S&&bottom<90*S?0:74;
 }
 
+/* Manacles three squares ahead and one to the left reach behind the wall
+ * beside the party. They must not show through it. */
+static int check_hidden_fitting(float *bare,float *hung)
+{
+    static uint8_t page[224*136];
+    int through=0,seen=0;
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!((z==5&&x>=5&&x<=8)||(z==4&&x>=6&&x<=7)),0))return 120;
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++)
+        page[y*224+x]=x<32||x>=192||(y>=25&&y<=74&&(x<74||x>150))?1:y<50?3:2;
+    scene.sourceSurfaceOwner=page;scene.sourceSurfaceOwnerStride=224;
+    if(!draw(bare))return 121;
+    scene.fittingCount=1;
+    scene.fitting[0].x=8;scene.fitting[0].z=4;scene.fitting[0].face=3;
+    scene.fitting[0].kind=DM1_FITTING_MANACLES;
+    scene.fitting[0].left=56;scene.fitting[0].width=112;
+    scene.fitting[0].top=32;scene.fitting[0].height=66;
+    if(!draw(hung))return 122;
+    for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+        const int i=(y*W+x)*3;
+        if(fabsf(bare[i]-hung[i])<0.004f)continue;
+        if(x<31*S)through++;else seen++;
+    }
+    printf("distant manacles: %d pixels, %d through the nearest wall\n",seen,through);
+    return seen>50*S*S&&!through?0:123;
+}
+
 /* A burning creature one square ahead lights the stone around it. */
 static int check_fire(float *plain,float *lit)
 {
@@ -883,6 +912,8 @@ int main(void)
     if(corner){fprintf(stderr,"wall corner failed: %d\n",corner);return corner;}
     int distance=check_distance(again);
     if(distance){fprintf(stderr,"distant wall failed: %d\n",distance);return distance;}
+    int hidden=check_hidden_fitting(carved,again);
+    if(hidden){fprintf(stderr,"hidden fitting failed: %d\n",hidden);return hidden;}
     int lying=check_lying(again);
     if(lying){fprintf(stderr,"flask on the floor failed: %d\n",lying);return lying;}
     scene.carvedStone=1;
