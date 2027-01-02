@@ -358,10 +358,12 @@ int csb_v1_atari_save_decode_timeline_pc34_compat(
     queue.eventCount = (int)count;
     /* Atari's 800-byte CHAMPION records identify S12/S13. F0234
      * compares the full Type_Priority word, and F0238 scans for the
-     * lowest unused slot. Other formats retain their existing policy. */
+     * lowest unused slot. The Amiga editions compare the same way
+     * (TIMELINE.C F0234, MEDIA331 lists A31E to A35M; only I34E/I34M
+     * use MEDIA707), but take unused slots from a chain. */
     int atari = info.character_record_bytes == 800u;
     queue.orderingPolicy = atari ? DM1_EVENT_ORDER_MEDIA203_STRICT
-                                : DM1_EVENT_ORDER_PC34_MEDIA707;
+                                : DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN;
     queue.pc34FreeListValid = !atari;
     queue.allocationHistoryPresent = 1;
     queue.firstUnusedIndex = DM1_EVENT_FREE_SLOT_END;

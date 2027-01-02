@@ -102,6 +102,30 @@ static void container(int amiga)
               (info.portrait_data_bytes != 0u) == (amiga != 0) &&
               info.dungeon_size == SIZE + 2u,
           "the decoder accepts it with its platform, capacities and dungeon");
+    {
+        /* F0234: of two events of one kind at the same time the one with the
+         * higher priority comes first on both platforms, wherever they lie in
+         * the array. Only I34E and I34M (MEDIA707) let a lower address win. */
+        static struct DM1_EventQueue_V1 queue;
+        struct DM1_Event_V1 event;
+        int low, high;
+        memset(&queue, 0, sizeof(queue));
+        CHECK(csb_v1_atari_save_decode_timeline_pc34_compat(
+                  bytes, size, &queue) == CSB_V1_ATARI_SAVE_OK,
+              "the timeline of the save is read");
+        memset(&event, 0, sizeof(event));
+        event.type = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
+        event.map_time = 100u;
+        event.priority = 10u;
+        low = dm1v1_event_add(&queue, &event);
+        event.priority = 200u;
+        high = dm1v1_event_add(&queue, &event);
+        event.priority = 10u;
+        CHECK(low >= 0 && high > low && dm1v1_event_delete(&queue, low) &&
+                  dm1v1_event_add(&queue, &event) == low &&
+                  queue.timeline[0] == (uint16_t)high,
+              "simultaneous events go by priority");
+    }
     CHECK(csb_v1_atari_save_create_pc34_compat(&dungeon, amiga, 13u, 60u, 110u,
               7u, &copy, &copy_size) == CSB_V1_ATARI_SAVE_OK && copy &&
               csb_v1_atari_save_adopt_identity_pc34_compat(

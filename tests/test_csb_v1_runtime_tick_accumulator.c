@@ -17418,6 +17418,52 @@ static void test_csb_f0219_object_drops_before_door(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+/* PROJEXPL.C F0219 looks for walls, doors, creatures and champions, never
+ * for another projectile: two that meet fly on. */
+static void test_csb_f0219_projectiles_pass_each_other(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    uint8_t raw[128];
+    struct ProjectileCreateInput_Compat input;
+    struct TimelineEvent_Compat move;
+    int slot, i, ticks;
+
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_ST21_EN;
+    p.current_level = 0;
+    p.party_x = p.party_y = 0;
+    p.csbwin_random_seed_valid = 1;
+    p.csbwin_random_seed = 2;
+    for (i = 0; i < 2; ++i) {
+        memset(&input, 0, sizeof(input));
+        input.category = PROJECTILE_CATEGORY_MAGICAL;
+        input.subtype = PROJECTILE_SUBTYPE_FIREBALL;
+        input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+        input.ownerIndex = -1;
+        input.mapX = 1;
+        input.mapY = i ? 1 : 2; /* The second waits where the first lands. */
+        input.cell = i ? 2 : 1;
+        input.direction = 0;
+        input.kineticEnergy = 200;
+        input.attack = 100;
+        input.associatedThing = THING_NONE;
+        CHECK(F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &move),
+              "F0219 creates two fireballs in a row");
+        if (i == 0) queue_projectile_move_event(&p, &move);
+    }
+    for (ticks = 0; ticks < 3; ++ticks)
+        CHECK(csb_v1_runtime_tick_v1(&p), "F0219 moves the fireballs");
+    CHECK(p.projectiles.count == 2 && p.explosions.count == 0 &&
+              p.projectiles.entries[0].mapY == 1 &&
+              p.projectiles.entries[0].cell == 1,
+          "a fireball that reaches another one flies on");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 /* F0220:822-831 passes its independently rolled attack to F0232
  * with magic=true and ticks=0, for fireball and lightning only. */
 static void test_explosion_c25_door_destruction_writeback(void)
@@ -20876,7 +20922,7 @@ static void test_csb_native_save_keeps_things_in_flight(void)
         shot.subtype = PROJECTILE_SUBTYPE_FIREBALL;
         shot.attackTypeCode = COMBAT_ATTACK_FIRE;
         shot.mapX = 2; shot.mapY = 0; shot.cell = 0; shot.direction = 3;
-        shot.associatedThing = THING_NONE; shot.firstMoveGraceFlag = 1;
+        shot.associatedThing = 0xff80; shot.firstMoveGraceFlag = 1;
         (void)F0810_PROJECTILE_Create_Compat(
             &shot, &profile->projectiles, &slot, &first);
         event.type = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
@@ -35487,6 +35533,7 @@ int main(int argc, char **argv)
     test_explosion_c25_party_damage_and_group_hp_writeback();
     test_f0190_death_transaction_rolls_back_bad_slot_chain();
     test_csb_f0217_projectile_door();
+    test_csb_f0219_projectiles_pass_each_other();
     test_csb_f0219_object_drops_before_door();
     test_explosion_c25_door_destruction_writeback();
     test_timeline_wall_gate_and_generator_sensor_mutations();

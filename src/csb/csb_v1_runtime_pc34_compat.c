@@ -670,7 +670,9 @@ void csb_v1_runtime_native_effects_import_pc34(
             if (object >= 0xff80u && object < 0xfffeu) {
                 input.category = PROJECTILE_CATEGORY_MAGICAL;
                 input.subtype = object & 0xff;
-                input.associatedThing = THING_NONE;
+                /* Names the spell, as for one cast here: without it F0216
+                 * would not draw from the game's own random numbers. */
+                input.associatedThing = object;
                 input.attackTypeCode =
                     csb_v1_runtime_projectile_attack_type_from_subtype(
                         input.subtype);
@@ -989,7 +991,7 @@ int csb_v1_runtime_write_new_game_original_save_to_path(
     /* F0651 (Amiga) or F0238's lowest-free scan (Atari ST) own the free
      * entries of the array that the file declares. */
     queue->maxEvents = capacity;
-    queue->orderingPolicy = amiga ? DM1_EVENT_ORDER_PC34_MEDIA707
+    queue->orderingPolicy = amiga ? DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN
                                   : DM1_EVENT_ORDER_MEDIA203_STRICT;
     queue->pc34FreeListValid = amiga;
     queue->firstUnusedIndex = amiga ? DM1_EVENT_FREE_SLOT_END : (unsigned int)capacity;
@@ -30813,21 +30815,9 @@ static int csb_v1_runtime_build_projectile_digest(
     out->destTeleporterNewDirection = -1;
     out->destDoorState = PROJECTILE_DOOR_STATE_NONE;
 
-    for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
-        const struct ProjectileInstance_Compat *other =
-            &profile->projectiles.entries[i];
-        if (i == projectile_index ||
-            !csb_v1_runtime_projectile_instance_active(other)) {
-            continue;
-        }
-        if (other->mapIndex == projectile->mapIndex &&
-            other->mapX == projectile->mapX &&
-            other->mapY == projectile->mapY &&
-            other->cell == projectile->cell) {
-            out->sourceHasOtherProjectile = 1;
-            break;
-        }
-    }
+    /* PROJEXPL.C F0219 never looks for other projectiles: two that meet fly
+     * on, so neither sourceHasOtherProjectile nor destHasOtherProjectile is
+     * ever set here. */
 
     /* F0219 checks the square containing the new cell. Intra-square
      * flips inspect the source square, including its door state. */
@@ -30984,29 +30974,6 @@ static int csb_v1_runtime_build_projectile_digest(
             out->destCreatureIsNonMaterial =
                 (group_receipt.creature_attributes.attributes &
                  CREATURE_ATTR_MASK_NON_MATERIAL) != 0;
-        }
-    }
-    for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
-        const struct ProjectileInstance_Compat *other =
-            &profile->projectiles.entries[i];
-        int new_cell;
-        if (i == projectile_index ||
-            !csb_v1_runtime_projectile_instance_active(other)) {
-            continue;
-        }
-        if (other->mapIndex != out->destMapIndex ||
-            other->mapX != dest_x ||
-            other->mapY != dest_y) {
-            continue;
-        }
-        if ((projectile->direction & 1) == (projectile->cell & 1)) {
-            new_cell = (projectile->cell - 1) & 3;
-        } else {
-            new_cell = (projectile->cell + 1) & 3;
-        }
-        if (other->cell == new_cell) {
-            out->destHasOtherProjectile = 1;
-            break;
         }
     }
     return 1;

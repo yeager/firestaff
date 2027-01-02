@@ -1,3 +1,30 @@
+## Fireballs in a loaded save, and the order of events on the Amiga
+
+- A fireball (or any other spell in flight) that came from an Atari ST or
+  Amiga save burst without F0213's own random draw, so the creatures and the
+  dice of the whole game went another way than in the original from there on.
+  The loaded projectile did not name its spell, and F0216 then used random
+  numbers of its own. Found by playing section 11 of the scripted walk in the
+  original Atari ST program and in Firestaff.
+  Source: LOADSAVE.C F0435, PROJEXPL.C F0213 and F0216.
+  Test: `test_csb_v1_runtime_tick_accumulator`.
+- On the Amiga two events of one kind at the same time now go by priority
+  first, as on the Atari ST. Firestaff used the rule of the PC edition of
+  Dungeon Master, where a lower place in the array can win. Found in the source and
+  in the original Amiga 3.6 program of Dungeon Master, not played in the
+  original Amiga CSB. Source: TIMELINE.C F0234 (MEDIA331).
+  Test: `test_csb_v1_new_game_save_and_adventure`.
+
+## Fireballs that meet in the air
+
+- Two projectiles that reach the same corner of a square fly on. Firestaff
+  let them destroy each other in an explosion, which the original never does:
+  F0219 looks for walls, doors, creatures and champions only. The prison of
+  fireballs between teleporters on level 5 now keeps all eight in the air, as
+  in the original Atari ST program. Found by playing section 6 of the
+  scripted walk in both games.
+  Source: PROJEXPL.C F0219. Test: `test_csb_v1_runtime_tick_accumulator`.
+
 ## The next step of a creature that dies in its group
 
 - A blast that killed some creatures of a group also took the next aspect
