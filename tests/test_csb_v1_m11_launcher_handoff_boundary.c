@@ -9100,6 +9100,14 @@ static void expect_atari_native_active_action_menu(M11_GameViewState *view)
         for (int y = 42; y < 45; ++y)
             for (int x = 0; x < 96; ++x)
                 bad += frame[(77 + y) * 320 + 224 + x] != panel->pixels[y * 96 + x];
+        /* CHAMPION.C F0319 clears G0506 only from MEDIA485 on: the menu of
+         * a champion who dies stays on show in the Atari ST editions. */
+        profile->runtime.party_state.Champions[0].CurrentHealth = 0;
+        memset(frame, 0xff, 320u * 200u);
+        M11_GameView_Draw(view, frame, 320, 200);
+        for (int y = 42; y < 45; ++y)
+            for (int x = 0; x < 96; ++x)
+                bad += frame[(77 + y) * 320 + 224 + x] != panel->pixels[y * 96 + x];
     }
     profile->runtime.party_state.Champions[0] = native_saved;
     profile->runtime.acting_champion_ordinal = native_acting;

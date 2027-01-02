@@ -105,6 +105,16 @@ whatever the door (`csb_v1_atari_f0128_square_has_door_passes`). Amiga
 and FM Towns were right. Found by a random round against the original, in
 which the blast draws two random numbers.
 
+## The action menu of a champion who dies, Atari ST
+
+- On the Atari ST the action menu of a champion who dies while it is open now
+  stays on the screen until it is clicked, as in the original: F0319 clears
+  the acting champion only from MEDIA485 on (Amiga 3.x, FM Towns). The rules
+  already followed that, but the view left the action area black. Found by
+  playing the walk with the normal rules in both games.
+  Source: CHAMPION.C F0319, MENU.C F0388, F0390 and F0391.
+  Test: `test_csb_v1_m11_launcher_handoff_boundary`.
+
 ## Creatures in Atari ST, Amiga and FM Towns saves
 
 Two fields of the events in a saved game did not stand as the original has

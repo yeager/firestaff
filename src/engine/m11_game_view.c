@@ -8304,8 +8304,8 @@ static int m11_csb_atari_st_draw_active_action_menu(
         actor >= 4) return 0;
     champion = &profile->runtime.party_state.Champions[actor];
     /* F0387 and F0391 do not test MASK0x0008: an open menu stays usable
-     * after the same champion has cast a spell. */
-    if (!champion->CurrentHealth) return 0;
+     * after the same champion has cast a spell, and before MEDIA485 F0319
+     * leaves the menu of a champion who dies on show until it is clicked. */
     if (!M11_GameView_GetActingActionIndices(state, actions)) return 0;
     rows = m11_count_source_action_menu_rows(actions);
     if (rows < 1 || rows > 3) return 0;
