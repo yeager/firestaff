@@ -1,8 +1,8 @@
 /* Recorded rounds of random play, replayed on original media:
  *   test_m11_dm1_recorded_rounds_real <GRAPHICS.DAT md5> <round file> [save]
  * Each round was played in the original program in an emulator (Dungeon Master
- * 1.2 for Atari ST, docs/parity/ORIGINAL_EMULATOR_COMPARISON.md), held between
- * game ticks. Firestaff gets the same clicks in the same ticks and must have
+ * 1.2 for Atari ST or 3.6 for Amiga, docs/parity/ORIGINAL_EMULATOR_COMPARISON.md),
+ * held between game ticks. Firestaff gets the same clicks in the same ticks and must have
  * the same random number, party place and champion values after every tick.
  * With "save" the game is also saved and loaded again before every long wait.
  *
@@ -110,7 +110,11 @@ static void picture_draws(const struct Tick *original)
 {
     unsigned random = game.world.masterRng.seed;
     if (original->tick != game.world.gameTick) return;
-    for (int i = 0; i <= 12; ++i) {
+    for (int i = 0; i <= 30; ++i) {
+        /* One number while a step waits is the step's own: the original was
+         * read in the middle of it. */
+        if (random == original->random && i == 1 && original >= early &&
+            original < early + earlyCount && M11_GameView_Dm1EditionQueueReady(&game)) return;
         if (random == original->random) { game.world.masterRng.seed = random; return; }
         random = random * 0xbb40e62du + 11u;
     }
@@ -177,12 +181,16 @@ static void arrival_scent(int map, int x, int y)
     DM1_V1_NeedsScentPc34Compat *scent;
     if (!game.world.party.championCount) return;
     if (scents->count >= 24) DM1_V1_Needs_DeleteScentPc34Compat(scents, 0);
-    if (scents->count) DM1_V1_Needs_AddScentStrengthToAllPc34Compat(scents,
+    if (scents->count && game.assetLoader.atariStDm1) DM1_V1_Needs_AddScentStrengthToAllPc34Compat(scents,
         (uint16_t)(game.world.gameTick - game.lastPartyMovementTick));
     game.lastPartyMovementTick = game.world.gameTick;
     scent = &scents->entries[scents->count++];
     scent->mapIndex = map; scent->mapX = x; scent->mapY = y; scent->strength = 0;
-    DM1_V1_Needs_AddScentStrengthToAllPc34Compat(scents, 0x8000 | 24u);
+    if (game.assetLoader.atariStDm1)
+        DM1_V1_Needs_AddScentStrengthToAllPc34Compat(scents, 0x8000 | 24u);
+    else
+        DM1_V1_Needs_AddScentStrengthPc34Compat(scents, (uint16_t)map, (uint16_t)x, (uint16_t)y,
+            0x8000 | 24u);
 }
 
 static int place_party(int map, int x, int y, int direction)
@@ -299,6 +307,8 @@ int main(int argc, char **argv)
             M11_GameView_HandlePointerButton(&game, x, y, mask);
             if (!hold) M11_GameView_HandlePointerButtonRelease(&game, x, y, mask);
             for (int k = 0; k < 4 && game.world.gameTick == before; ++k) poll();
+            for (int k = 0; game.world.gameTick != before && k < earlyCount; ++k)
+                picture_draws(&early[k]);
             M11_GameView_HandlePointerMove(&game, 319, 199);
         }
         if (!play_ticks(count)) return 1;

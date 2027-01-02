@@ -40,7 +40,7 @@ places followed PC 3.4 everywhere:
 - On Atari ST a champion may climb down a pit with the rope although a creature
   floats over it (MENU.C F0407).
 - The Ninja bonus for damage to the champion is left out before those editions.
-- On Atari ST a group strikes back at once when the party walks into it. Elsewhere
+- On Atari ST and Amiga 3.6 a group strikes back at once when the party walks into it. Elsewhere
   it first waits half its attack time. The original leaves a byte of that event
   unset (BUG0_68); on Atari ST 1.2 it held 0 after a step and 55 after a blow in
   all 134 such events that were read.
@@ -72,8 +72,9 @@ can now carry things with such links (`FIRESTAFF_SOAK_CHEST=1`): 13 levels, thre
 ticks each, without a refused event. Twenty-eight more rounds of random play on
 Atari ST 1.2 (501-528) are equal after every tick, random numbers included; round
 517 is now a test, and so is round 12 with a poison bolt that hits the party. They
-found the walking rule and the clicks. The Amiga 3.6 original was played in the
-same way in an emulator, which found its event order. The shot, generator
+found the walking rule and the clicks. More than twenty rounds (139 to 628 ticks) in the original for Amiga 3.6
+are equal too, event list included; they found the event order and the blow at
+once. Three are the tests `m11_dm1_amiga36_round_*_real`. The shot, generator
 and discard rules follow the source and were not met in the original programs.
 
 ## Mirrors in the Hall of Champions in DM1 Modern

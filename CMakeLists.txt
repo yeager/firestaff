@@ -16995,6 +16995,24 @@ if(BUILD_TESTING)
         endforeach()
     endforeach()
 
+    # The same in the original for Amiga 3.6.
+    foreach(round_number 8 107 110)
+        foreach(round_mode play save)
+            # Round 8 (a group that strikes back at once) has too few long waits.
+            if(round_number EQUAL 8 AND round_mode STREQUAL "save")
+                continue()
+            endif()
+            add_test(NAME m11_dm1_amiga36_round_${round_number}_${round_mode}_real
+                COMMAND test_m11_dm1_recorded_rounds_real 7f9458e4a3972d06e649a6fa85a7f34b
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/dm1_amiga36_rounds/round_${round_number}.txt
+                    ${round_mode})
+            set_tests_properties(m11_dm1_amiga36_round_${round_number}_${round_mode}_real PROPERTIES
+                SKIP_RETURN_CODE 77 TIMEOUT 300
+                ENVIRONMENT "SDL_AUDIODRIVER=dummy;SDL_VIDEODRIVER=dummy;FIRESTAFF_QUICKSAVE_PATH=${CMAKE_CURRENT_BINARY_DIR}/amiga_round_${round_number}_${round_mode}.sav;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Amiga_36.zip"
+                LABELS "dm1;amiga;real-media;save;skip-safe")
+        endforeach()
+    endforeach()
+
     add_test(NAME m11_dm1_pc34_soak_modern_real COMMAND test_m11_dm1_pc34_soak_real 1 400)
     set_tests_properties(m11_dm1_pc34_soak_modern_real PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 600

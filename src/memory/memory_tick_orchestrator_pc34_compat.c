@@ -22114,13 +22114,15 @@ static int orch_f0209_insert_next_event_f0238_compat(
  * in PC 3.4 I34E under DOSBox: all above any AttackTicks / 2 + 3, so the
  * minimum at 2124 does not shorten the wait before the first blow. Zero
  * marks the undefined byte here; a value from an original save is kept. On the
- * Atari ST the byte of C31 is known, and zero makes the group strike at once. */
+ * Atari ST the byte of C31 is known, and zero makes the group strike at once.
+ * On Amiga 3.6 it was zero in every C31 event read in FS-UAE. */
 static int orch_f0209_reaction_ticks_undefined_compat(
     const struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     const struct DM1GroupBehaviorContext_Compat* ctx)
 {
-    if (world->dm1NativeEdition == DM1_NATIVE_EDITION_ATARI_ST &&
+    if ((world->dm1NativeEdition == DM1_NATIVE_EDITION_ATARI_ST ||
+         world->dm1NativeEdition == DM1_NATIVE_EDITION_AMIGA36) &&
         ev->aux2 == DM1_EVENT_REACTION_PARTY_IS_ADJACENT) return 0;
     return ev->aux2 >= DM1_EVENT_REACTION_DANGER_ON_SQUARE &&
         ev->aux2 <= DM1_EVENT_REACTION_PARTY_IS_ADJACENT && ctx->eventTicks == 0;
