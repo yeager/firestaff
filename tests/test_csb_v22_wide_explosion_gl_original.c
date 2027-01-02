@@ -64,6 +64,14 @@ static int install_effect(CSB_V1_DungeonData *d,int level,int x,int y)
     return csb_v1_dungeon_get_first_thing(d,level,x,y)==(15u<<10);
 }
 
+/* By the effect itself. Its light also reaches the far walls, and changes them
+ * a little at any strength. */
+static int changed(const unsigned char *plain,const unsigned char *decorated)
+{
+    for (int c=0;c<3;++c) if (abs(plain[c]-decorated[c])>40) return 1;
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     static CSB_V1_BootProfile profile;
@@ -163,12 +171,12 @@ int main(int argc, char **argv)
             projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
     size_t small=0,large=0;
     for (size_t i=0;i<sizeof(plain);i+=4)
-        small+=memcmp(plain+i,decorated+i,3)!=0;
+        small+=changed(plain+i,decorated+i);
     write16(dungeon.raw_data+record+2,0xff80u);
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
     for (size_t i=0;i<sizeof(plain);i+=4)
-        large+=memcmp(plain+i,decorated+i,3)!=0;
+        large+=changed(plain+i,decorated+i);
     if (small<5 || large<=small) FAIL();
     printf("F31%s C15 attack scaling: %zu to %zu pixels\n",argv[4],small,large);
     write16(dungeon.raw_data+record+2,0x80b2u); /* flux is a separate pass */
