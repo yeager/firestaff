@@ -49,20 +49,20 @@ msgstr "NO SE PUDO CARGAR LA MAZMORRA"
 msgid "CHECK DUNGEON.DAT"
 msgstr "REVISA DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:762 src/engine/main_loop_m11.c:15953
-#: src/engine/main_loop_m11.c:15976 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:762 src/engine/main_loop_m11.c:16002
+#: src/engine/main_loop_m11.c:16025 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
-#: src/engine/main_loop_m11.c:15949 src/engine/main_loop_m11.c:15972
+#: src/engine/main_loop_m11.c:15998 src/engine/main_loop_m11.c:16021
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "DISCO DE UTILIDADES CSB NO DISPONIBLE"
 
-#: src/engine/main_loop_m11.c:15951
+#: src/engine/main_loop_m11.c:16000
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "SE NECESITAN ARCHIVOS CSB DE FM TOWNS VERIFICADOS"
 
-#: src/engine/main_loop_m11.c:15974
+#: src/engine/main_loop_m11.c:16023
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "SE NECESITA ATARI R1: HCSB.HTC, HCSB.DAT Y MINI.DAT"
 
