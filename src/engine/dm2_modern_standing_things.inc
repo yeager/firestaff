@@ -1063,7 +1063,7 @@ static void stand_blood_fountain(const Dm2Frame *frame, const DM2_ModernFixture 
 static void stand_grave_signs(const Dm2Frame *frame, const DM2_ModernFixture *place)
 {
     static const Dm2Paint cut = { {0.16f, 0.16f, 0.14f}, 0 };
-    static const Dm2Paint lit = { {1.75f, 1.75f, 1.55f}, 0 };
+    const Dm2Paint lit = s_dm2gl.sixteen ? (Dm2Paint){ {0.85f, 0.87f, 0.90f}, 0 } : (Dm2Paint){ {1.75f, 1.75f, 1.55f}, 0 };
     static const Dm2Paint rust = { {0.95f, 0.62f, 0.30f}, 0 };
     static const float sign[6][5][2] = {
         { {-3, -4}, {-3, 0}, {2, -1}, {3, -4}, {3, 4} }, { {3, -4}, {-3, -4}, {-3, -1}, {3, 0}, {-2, 4} },

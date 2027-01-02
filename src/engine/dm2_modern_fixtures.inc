@@ -903,9 +903,11 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         add_fountain(frame, x, z);
         break;
     case 57: {
-        static const Dm2Paint pale = { {1.66f, 1.62f, 1.30f}, 0 };
-        static const Dm2Paint edge = { {1.92f, 1.88f, 1.55f}, 0 };
-        static const Dm2Paint worn = { {1.30f, 1.27f, 1.02f}, 0 };
+        /* A plain gray in the Amiga and FM Towns editions. */
+        const int old = s_dm2gl.sixteen;
+        const Dm2Paint pale = old ? (Dm2Paint){ {0.70f, 0.70f, 0.67f}, 0 } : (Dm2Paint){ {1.66f, 1.62f, 1.30f}, 0 };
+        const Dm2Paint edge = old ? (Dm2Paint){ {0.97f, 0.96f, 0.92f}, 0 } : (Dm2Paint){ {1.92f, 1.88f, 1.55f}, 0 };
+        const Dm2Paint worn = old ? (Dm2Paint){ {0.58f, 0.58f, 0.55f}, 0 } : (Dm2Paint){ {1.30f, 1.27f, 1.02f}, 0 };
         /* Two stones side by side, across the way they face, and the coffin
          * behind them. */
         static const float step[7][4] = { /* half its length, how high, half its depth, how tall */

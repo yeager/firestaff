@@ -635,7 +635,11 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
             /* The wood of the entwined tree (219) is paler than the oak's. */
             for (int i = 0; i < 3; ++i) {
                 static const float wood[2][3] = { {3.3f, 2.20f, 1.32f}, {1.6f, 0.84f, 0.45f} };
-                body.tint[i] = wood[f->type == 4][i] * fminf(1.0f, 0.3f + 1.4f * scene->day);
+                /* The mesh shader makes what is far away brighter, so the trunk
+                 * close by gets more here. */
+                const float away = fminf(1.0f, fmaxf(0.0f, (f->z + DM2_SCENE_EYE - 1.2f) / 1.6f));
+                body.tint[i] = wood[f->type == 4][i] * (1.9f - 0.9f * away) *
+                    fminf(1.0f, 0.3f + 1.4f * scene->day);
             }
         f->out = 0.7f * (float)((7 * mx + 13 * my) & 15) -
             1.5707963f * (float)scene->direction;
@@ -888,7 +892,7 @@ static int add_floor_thing(DM2_ModernScene *scene, const DM2_ModernPicture *p, D
     if (p->type == 1) add_blob(scene, f->x, f->z + 0.12f, 0.2f, 0.7f);
     if (p->type == 8) {
         static const float ember[3] = { 1.0f, 0.25f, 0.08f };
-        add_lamp(scene, f->x, 0.2f - DM2_SCENE_GROUND, f->z, 0.35f, ember);
+        add_lamp(scene, f->x, 0.2f - DM2_SCENE_GROUND, f->z, 0.15f, ember);
     }
     if (p->type == 26 || p->type == 28 || p->type == 31 || p->type == 50) {
         /* The Original paints a dark way on behind these. The map soon has a
