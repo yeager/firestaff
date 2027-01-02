@@ -17,52 +17,52 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/engine/main_loop_m11.c:722
+#: src/engine/main_loop_m11.c:723
 msgid "NEXUS LOAD FAILED"
 msgstr "NO SE PUDO CARGAR NEXUS"
 
-#: src/engine/main_loop_m11.c:724
+#: src/engine/main_loop_m11.c:725
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
 msgstr "REVISA LA ISO/BIN O LOS ARCHIVOS EXTRAÍDOS"
 
-#: src/engine/main_loop_m11.c:731
+#: src/engine/main_loop_m11.c:732
 msgid "THERON STARTUP FAILED"
 msgstr "NO SE PUDO INICIAR THERON"
 
-#: src/engine/main_loop_m11.c:733
+#: src/engine/main_loop_m11.c:734
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
 msgstr "REVISA EL CUE/BIN Y LOS DATOS DE INICIO"
 
-#: src/engine/main_loop_m11.c:751
+#: src/engine/main_loop_m11.c:752
 msgid "CSB LOAD FAILED"
 msgstr "NO SE PUDO CARGAR CSB"
 
-#: src/engine/main_loop_m11.c:753
+#: src/engine/main_loop_m11.c:754
 msgid "CHECK GRAPHICS/DUNGEON DATA"
 msgstr "REVISA GRAPHICS.DAT Y DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:756
+#: src/engine/main_loop_m11.c:757
 msgid "DUNGEON LOAD FAILED"
 msgstr "NO SE PUDO CARGAR LA MAZMORRA"
 
-#: src/engine/main_loop_m11.c:758
+#: src/engine/main_loop_m11.c:759
 msgid "CHECK DUNGEON.DAT"
 msgstr "REVISA DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:761 src/engine/main_loop_m11.c:15774
-#: src/engine/main_loop_m11.c:15797 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:762 src/engine/main_loop_m11.c:15953
+#: src/engine/main_loop_m11.c:15976 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
-#: src/engine/main_loop_m11.c:15770 src/engine/main_loop_m11.c:15793
+#: src/engine/main_loop_m11.c:15949 src/engine/main_loop_m11.c:15972
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "DISCO DE UTILIDADES CSB NO DISPONIBLE"
 
-#: src/engine/main_loop_m11.c:15772
+#: src/engine/main_loop_m11.c:15951
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "SE NECESITAN ARCHIVOS CSB DE FM TOWNS VERIFICADOS"
 
-#: src/engine/main_loop_m11.c:15795
+#: src/engine/main_loop_m11.c:15974
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "SE NECESITA ATARI R1: HCSB.HTC, HCSB.DAT Y MINI.DAT"
 

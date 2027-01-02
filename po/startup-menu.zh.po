@@ -17,52 +17,52 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/engine/main_loop_m11.c:722
+#: src/engine/main_loop_m11.c:723
 msgid "NEXUS LOAD FAILED"
 msgstr "无法载入 NEXUS"
 
-#: src/engine/main_loop_m11.c:724
+#: src/engine/main_loop_m11.c:725
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
 msgstr "请检查 ISO/BIN 或解压的文件"
 
-#: src/engine/main_loop_m11.c:731
+#: src/engine/main_loop_m11.c:732
 msgid "THERON STARTUP FAILED"
 msgstr "无法启动 THERON"
 
-#: src/engine/main_loop_m11.c:733
+#: src/engine/main_loop_m11.c:734
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
 msgstr "请检查 CUE/BIN 和启动信息"
 
-#: src/engine/main_loop_m11.c:751
+#: src/engine/main_loop_m11.c:752
 msgid "CSB LOAD FAILED"
 msgstr "无法载入 CSB"
 
-#: src/engine/main_loop_m11.c:753
+#: src/engine/main_loop_m11.c:754
 msgid "CHECK GRAPHICS/DUNGEON DATA"
 msgstr "请检查 GRAPHICS.DAT 和 DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:756
+#: src/engine/main_loop_m11.c:757
 msgid "DUNGEON LOAD FAILED"
 msgstr "无法载入地牢"
 
-#: src/engine/main_loop_m11.c:758
+#: src/engine/main_loop_m11.c:759
 msgid "CHECK DUNGEON.DAT"
 msgstr "请检查 DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:761 src/engine/main_loop_m11.c:15774
-#: src/engine/main_loop_m11.c:15797 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:762 src/engine/main_loop_m11.c:15953
+#: src/engine/main_loop_m11.c:15976 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC 返回菜单"
 
-#: src/engine/main_loop_m11.c:15770 src/engine/main_loop_m11.c:15793
+#: src/engine/main_loop_m11.c:15949 src/engine/main_loop_m11.c:15972
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB 工具盘不可用"
 
-#: src/engine/main_loop_m11.c:15772
+#: src/engine/main_loop_m11.c:15951
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "需要已验证的 FM TOWNS 版 CSB 文件"
 
-#: src/engine/main_loop_m11.c:15795
+#: src/engine/main_loop_m11.c:15974
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "需要 ATARI R1 的 HCSB.HTC、HCSB.DAT 和 MINI.DAT"
 
