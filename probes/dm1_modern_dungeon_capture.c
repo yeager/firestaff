@@ -99,10 +99,43 @@ int main(int argc,char **argv)
     for(int i=5;i<argc;i++){
         char name[64],path[1024];
         int map,x,y,dir,light;
+        /* "groups" lists the placed creatures and how many squares are free
+         * ahead of them to the north, east, south and west. */
+        if(!strcmp(argv[i],"groups")){
+            static const int gx[4]={0,1,0,-1},gy[4]={-1,0,1,0};
+            for(int m=0;m<view.world.dungeon->header.mapCount;m++){
+                const struct DungeonMapDesc_Compat *desc=&view.world.dungeon->maps[m];
+                const unsigned char *squares=view.world.dungeon->tiles[m].squareData;
+                for(int gxy=0;gxy<desc->width*desc->height;gxy++){
+                    const int cx=gxy/desc->height,cy=gxy%desc->height;
+                    unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+                        view.world.dungeon,view.world.things,m,cx,cy);
+                    for(;thing!=THING_ENDOFLIST && thing!=THING_NONE;
+                        thing=F0512_DUNGEON_GetThingNext_Compat(view.world.things,thing)){
+                        if(THING_GET_TYPE(thing)!=THING_TYPE_GROUP)continue;
+                        const struct DungeonGroup_Compat *g=&view.world.things->groups[THING_GET_INDEX(thing)];
+                        printf("group type %d count %d at %d:%d:%d free",g->creatureType,g->count+1,m,cx,cy);
+                        for(int d=0;d<4;d++){
+                            int n=0;
+                            for(int px=cx+gx[d],py=cy+gy[d];n<4 && px>=0 && py>=0 && px<desc->width &&
+                                py<desc->height && squares[px*desc->height+py]>>5==1;px+=gx[d],py+=gy[d])n++;
+                            printf(" %d",n);
+                        }
+                        printf("\n");
+                    }
+                }
+            }
+            continue;
+        }
         if(sscanf(argv[i],"%63[^:]:%d:%d:%d:%d:%d",name,&map,&x,&y,&dir,&light)!=6 ||
            map<0 || map>=view.world.dungeon->header.mapCount){
             fprintf(stderr,"Bad case %s\n",argv[i]);failed=1;continue;
         }
+        /* "face0" to "face3" turns every creature north, east, south or west. */
+        const char *face=strstr(name,"face");
+        if(face && face[4]>='0' && face[4]<='3')
+            for(int g=0;g<view.world.things->groupCount;g++)
+                view.world.things->groups[g].direction=(unsigned char)(face[4]-'0');
         /* "live" activates the groups of the map, as F0003 does on arrival. */
         if(strstr(name,"live")){
             (void)F0196_DM1_GROUP_InitializeActiveGroups_Compat(&view.world);
