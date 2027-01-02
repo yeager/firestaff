@@ -105,9 +105,64 @@ static void fill_ground(uint8_t *page, const uint8_t *ink)
     }
 }
 
+void m11_modern_page_text_erase(uint8_t *page, const uint8_t palette[256][3],
+                                int x, int y, int width, int height)
+{
+    static uint8_t gone[W * H], before[W * H];
+    memset(gone, 0, sizeof(gone));
+    memcpy(before, page, sizeof(before));
+    /* What touches the place, such as the bar below, gives it no color. */
+    for (int j = y - 1; j <= y + height; ++j) for (int i = x - 1; i <= x + width; ++i) {
+        if (i < 0 || j < 0 || i >= W || j >= H) continue;
+        const uint8_t *rgb = palette[page[j * W + i]];
+        int low = rgb[0], high = rgb[0];
+        for (int c = 1; c < 3; ++c) {
+            if (rgb[c] < low) low = rgb[c];
+            if (rgb[c] > high) high = rgb[c];
+        }
+        gone[j * W + i] = high - low > 100 || dark(rgb);
+    }
+    fill_ground(page, gone);
+    for (int j = y - 1; j <= y + height; ++j) for (int i = x - 1; i <= x + width; ++i)
+        if (i >= 0 && j >= 0 && i < W && j < H && (i < x || j < y || i == x + width || j == y + height))
+            page[j * W + i] = before[j * W + i];
+}
+
+/* Japanese letters have no even grid. Where a place holds nothing but thin
+ * strokes in a few colors on a single one, all of them belong to letters. */
+static int written(const Scan *s, uint8_t *page, int x0, int y0, int x1, int y1,
+                   const uint8_t palette[256][3], uint8_t *ink, uint8_t *tint)
+{
+    int many[256] = {0}, ground = 0, colors = -1, found = 0;
+    if (x0 < s->x1 && x1 > s->x0 && y0 < s->y1 && y1 > s->y0) return 0;
+    for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x)
+        if (++many[s->page[y * W + x]] > many[ground]) ground = s->page[y * W + x];
+    for (int c = 0; c < 256; ++c) colors += many[c] != 0;
+    if (x0 == 104 && !dark(palette[ground])) return 0; /* The choices are written on black. */
+    if (colors < 1 || colors > 3 || many[ground] * 2 < (x1 - x0) * (y1 - y0)) return 0;
+    for (int y = y0; y + 2 < y1; ++y) for (int x = x0; x + 2 < x1; ++x) {
+        const uint8_t *at = s->page + y * W + x;
+        int same = at[0] != ground;
+        for (int k = 1; k < 9 && same; ++k) same = at[k / 3 * W + k % 3] == at[0];
+        if (same) return 0;
+    }
+    for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) {
+        const int at = y * W + x, before = at - W - 1;
+        const uint8_t color = s->page[at];
+        if (color == ground || ink[at]) continue;
+        ink[at] = colors > 1 && dark(palette[color]) && x > x0 && y > y0 &&
+            ink[before] && !dark(palette[tint[before]]) ? M11_INK_SHADOW : M11_INK_LETTER;
+        tint[at] = color;
+        ++found;
+    }
+    for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x)
+        if (ink[y * W + x]) page[y * W + x] = (uint8_t)ground;
+    return found;
+}
+
 int m11_modern_page_text(uint8_t *page, const uint8_t palette[256][3],
                          int skipX, int skipY, int skipWidth, int skipHeight,
-                         uint8_t *ink, uint8_t *tint)
+                         int japanese, uint8_t *ink, uint8_t *tint)
 {
     const Scan s = {page, skipX, skipY, skipX + skipWidth, skipY + skipHeight};
     int letters = 0;
@@ -143,17 +198,29 @@ int m11_modern_page_text(uint8_t *page, const uint8_t palette[256][3],
             letters += drawn;
         }
     }
-    if (!letters) return 0;
-    /* A shadow lies one step down of every pixel, and one step right of that. */
-    for (int y = 0; y + 1 < H; ++y) for (int x = 0; x + 1 < W; ++x) {
-        const int at = y * W + x;
-        if (ink[at] != M11_INK_LETTER || dark(palette[tint[at]])) continue;
-        for (int below = at + W; below <= at + W + 1; ++below) {
-            if (ink[below] || !dark(palette[page[below]])) continue;
-            ink[below] = M11_INK_SHADOW;
-            tint[below] = page[below];
+    if (letters) {
+        /* A shadow lies one step down of every pixel, and one step right of that. */
+        for (int y = 0; y + 1 < H; ++y) for (int x = 0; x + 1 < W; ++x) {
+            const int at = y * W + x;
+            if (ink[at] != M11_INK_LETTER || dark(palette[tint[at]])) continue;
+            for (int below = at + W; below <= at + W + 1; ++below) {
+                if (ink[below] || !dark(palette[page[below]])) continue;
+                ink[below] = M11_INK_SHADOW;
+                tint[below] = page[below];
+            }
         }
+        fill_ground(page, ink);
     }
-    fill_ground(page, ink);
+    if (japanese) {
+        /* Messages by line; names of the three bars; food, water and poison
+         * beside their bars; the three choices at a mirror. */
+        static const uint8_t places[][4] = {
+            {0, 167, 232, 184}, {0, 184, 232, 200}, {4, 139, 44, 148}, {4, 148, 44, 157}, {4, 157, 44, 167},
+            {112, 84, 148, 102}, {112, 112, 148, 126}, {112, 136, 148, 150},
+            {104, 84, 217, 107}, {104, 112, 217, 134}, {104, 140, 217, 154}};
+        for (size_t i = 0; i < sizeof(places) / sizeof(places[0]); ++i)
+            letters += written(&s, page, places[i][0], places[i][1], places[i][2], places[i][3],
+                               palette, ink, tint);
+    }
     return letters;
 }

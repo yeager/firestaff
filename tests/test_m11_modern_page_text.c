@@ -42,23 +42,42 @@ int main(void)
     /* Nothing is a letter before a font is known. */
     for (int c = 0; c < 3; ++c) letter(page, c, 20 + 6 * c, 180, 1);
     memcpy(before, page, sizeof(page));
-    CHECK(m11_modern_page_text(page, palette, 0, 0, 0, 0, ink, tint) == 0);
+    CHECK(m11_modern_page_text(page, palette, 0, 0, 0, 0, 0, ink, tint) == 0);
     CHECK(!memcmp(before, page, sizeof(page)));
     m11_modern_page_text_font(NULL);
     m11_modern_page_text_font(font);
 
-    CHECK(m11_modern_page_text(page, palette, 0, 0, 0, 0, ink, tint) == 3);
+    CHECK(m11_modern_page_text(page, palette, 0, 0, 0, 0, 0, ink, tint) == 3);
     CHECK(ink[180 * W + 20] == M11_INK_LETTER && tint[180 * W + 20] == 1);
     for (int i = 0; i < W * H; ++i) if (page[i]) { CHECK(!"ground left"); break; }
 
     /* The same place inside the skipped rectangle is left alone. */
     memcpy(page, before, sizeof(page));
-    CHECK(m11_modern_page_text(page, palette, 0, 100, 224, 100, ink, tint) == 0);
+    CHECK(m11_modern_page_text(page, palette, 0, 100, 224, 100, 0, ink, tint) == 0);
 
     /* One pixel too many makes it a drawing, not a line of letters. */
     memcpy(page, before, sizeof(page));
     page[182 * W + 22] = 1;
-    CHECK(m11_modern_page_text(page, palette, 0, 0, 0, 0, ink, tint) < 3);
+    CHECK(m11_modern_page_text(page, palette, 0, 0, 0, 0, 0, ink, tint) < 3);
+
+    /* Strokes without a grid count only on the Japanese page, and only where
+     * nothing solid is drawn. */
+    memset(page, 2, sizeof(page));
+    for (int i = 0; i < 12; ++i) page[172 * W + 30 + i] = page[(170 + i) * W + 36] = 1;
+    memcpy(before, page, sizeof(page));
+    CHECK(m11_modern_page_text(page, palette, 0, 31, 224, 136, 0, ink, tint) == 0);
+    CHECK(m11_modern_page_text(page, palette, 0, 31, 224, 136, 1, ink, tint) == 23);
+    CHECK(ink[172 * W + 30] == M11_INK_LETTER && page[172 * W + 30] == 2);
+    memcpy(page, before, sizeof(page));
+    for (int j = 0; j < 3; ++j) for (int i = 0; i < 3; ++i) page[(174 + j) * W + 100 + i] = 1;
+    CHECK(m11_modern_page_text(page, palette, 0, 31, 224, 136, 1, ink, tint) == 0);
+
+    /* A word goes, the bar below it stays and does not run into its place. */
+    memset(page, 0, sizeof(page));
+    memset(page + 110 * W, 1, W);
+    for (int i = 0; i < 20; ++i) page[109 * W + 50 + i] = page[108 * W + 50 + i] = 1;
+    m11_modern_page_text_erase(page, palette, 50, 108, 20, 2);
+    CHECK(!page[108 * W + 55] && !page[109 * W + 55] && page[110 * W + 55] == 1);
 
     /* On uneven ground with a shadow: the slash becomes one straight line, and
      * the ground shows between the letters. */

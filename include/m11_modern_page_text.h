@@ -22,6 +22,11 @@ void m11_modern_page_text_font(const uint8_t *rows);
  * the number of letters. */
 int m11_modern_page_text(uint8_t *page, const uint8_t palette[256][3],
                          int skipX, int skipY, int skipWidth, int skipHeight,
-                         uint8_t *ink, uint8_t *tint);
+                         int japanese, uint8_t *ink, uint8_t *tint);
+
+/* Remove a word from a place of the page: everything colorful or dark, with
+ * what lies around it shown instead. */
+void m11_modern_page_text_erase(uint8_t *page, const uint8_t palette[256][3],
+                                int x, int y, int width, int height);
 
 #endif

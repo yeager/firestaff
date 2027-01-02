@@ -286,7 +286,8 @@ void m11_modern_page_draw(const M11_PagePart *part, const uint8_t palette[256][3
                 alpha += from[3];
             }
             for (int c = 0; c < 3; ++c)
-                to[c] = (uint8_t)((sum[c] + (n * n * 255 - alpha) * ground[c]) / (n * n * 255));
+                to[c] = (uint8_t)((sum[c] + (n * n * 255 - alpha) *
+                    (part->inked == M11_PAGE_WORD ? to[c] : ground[c])) / (n * n * 255));
             to[3] = 255;
         }
     }

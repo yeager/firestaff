@@ -1202,9 +1202,32 @@ def paint_dm2(o):
         save(c * a[..., None] + lin(0.22, 0.14, 0.10) * (1 - a[..., None]), 1, n, o)
 
 
+def paint_words(o):
+    """FOOD and WATER with the shadow two pixels down and right. The display
+    gives them the page's own color, so the letters are grey: 128 is that color."""
+    from PIL import ImageDraw, ImageFilter, ImageFont
+    font = ImageFont.truetype('DejaVuSerif-Bold.ttf', 400)
+    for name, text, wide in (('food', 'FOOD', 32), ('water', 'WATER', 43)):
+        c = Canvas(wide + 3, 9)
+        left, top, right, bottom = font.getbbox(text)
+        im = Image.new('L', (right - left, bottom - top))
+        ImageDraw.Draw(im).text((-left, -top), text, 255, font)
+        im = im.resize((wide * Q, 7 * Q), Image.LANCZOS)
+        letter = np.zeros_like(c.X)
+        letter[:7 * Q, :wide * Q] = np.asarray(im) / 255.0
+        shadow = np.zeros_like(letter)
+        shadow[3 * Q // 2:, 3 * Q // 2:] = letter[:-3 * Q // 2, :-3 * Q // 2]
+        depth = Image.fromarray(np.uint8(letter * 255)).filter(ImageFilter.GaussianBlur(Q * 0.28))
+        depth = np.asarray(depth) / 255.0
+        lift = (np.roll(depth, Q // 5, (0, 1)) - np.roll(depth, -Q // 5, (0, 1))) * 0.35
+        grey = np.clip(128 / 255 - lift, 0.3, 0.75) ** 2.2 * letter
+        c.save(np.repeat(grey[..., None], 3, 2), np.maximum(letter, 0.8 * shadow), 'word-' + name, o)
+
+
 if __name__ == '__main__':
     target = Path(sys.argv[1])
     paint_face(target)
     paint_places(target)
     paint_controls(target)
     paint_dm2(target)
+    paint_words(target)

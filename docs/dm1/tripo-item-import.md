@@ -917,6 +917,8 @@ every sixth pixel, in any color. The scaler then draws lines between their
 pixels instead of enlarging them, with the shadow that Dungeon Master II puts
 below them, and fills the ground behind from what lies around. A line counts
 from three letters, two large ones, or one on a single color, such as a rune.
-Everything else, among it Japanese text and the words FOOD and WATER, is
-enlarged as before. Checked with DM1 for PC, CSB for FM Towns in English and
-DM2 for PC. `FIRESTAFF_MODERN_TEXT=0` turns it off.
+Japanese letters have no such grid; they are taken from the places where the
+page writes them, if nothing solid is drawn there. The words FOOD and WATER are
+pictures, `page-word-*`, in the page's own colors. Everything else, such as the
+same words in other languages, is enlarged as before. Checked with DM1 for PC, CSB for FM Towns in both
+languages and DM2 for PC. `FIRESTAFF_MODERN_TEXT=0` turns it off.

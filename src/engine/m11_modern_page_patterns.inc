@@ -69,3 +69,7 @@
 {0x44E60E7BB002DAE5u, "page-framed-sleep-pressed", -2, 1, 21, 13, 0, 0, 0, 0, 0, 0},
 {0x860D0AA2C73338E2u, "page-framed-close", 1, 1, 13, 13, 0, 0, 0, 0, 0, 0},
 {0x533DF4BCCCA472CCu, "page-framed-close-pressed", 1, 1, 13, 13, 0, 0, 0, 0, 0, 0},
+{0x007D72DA772514E3u, "page-word-food", 3, 7, 35, 9, 0, 0, 0, 0, 3, 0},
+{0xC2160234A4191541u, "page-word-water", 3, 7, 46, 9, 0, 0, 0, 0, 3, 0},
+{0x576BED34C7782CE3u, "page-word-food", 3, 7, 35, 9, 0, 0, 0, 0, 3, 0},
+{0xF34F36B99BD36CB8u, "page-word-water", 3, 7, 46, 9, 0, 0, 0, 0, 3, 0},

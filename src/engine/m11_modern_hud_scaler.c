@@ -553,6 +553,9 @@ static void cover(M11_ModernHudScaler *s, const M11_PagePart *part,
     for (int y = 0; y < part->height; ++y)
         for (int x = 0; x < part->width; ++x) whole &= ready[y * 320 + x] == CELL_COVERED;
     if (whole) return;
+    if (part->inked == M11_PAGE_WORD)
+        for (int y = 0; y < part->height; ++y)
+            for (int x = 0; x < part->width; ++x) draw_cell(s, part->x + x, part->y + y);
     m11_modern_page_draw(part, palette, s->scale, s->rgba);
     for (int y = 0; y < part->height; ++y) memset(ready + y * 320, CELL_COVERED, (size_t)part->width);
 }
@@ -571,8 +574,12 @@ int m11_modern_hud_draw_page(M11_ModernHudScaler *scaler,
     fill_hatched(page, colors, viewportY == 31);
     const int count = m11_modern_page_parts(page, indexed, viewportX, viewportY, skipViewport, parts);
     if (scaler) uncover(scaler, parts, count);
+    for (int i = 0; i < count; ++i)
+        if (parts[i].inked == M11_PAGE_WORD)
+            m11_modern_page_text_erase(page, (const uint8_t (*)[3])colors, parts[i].x, parts[i].y,
+                                       parts[i].width, parts[i].height);
     (void)m11_modern_page_text(page, (const uint8_t (*)[3])colors, viewportX, viewportY,
-                               skipViewport ? viewport.width : 0, viewport.height, ink, tint);
+                               skipViewport ? viewport.width : 0, viewport.height, viewportY == 31, ink, tint);
     if (!draw_lettered(scaler, page, ink, tint, 320, 200, (const uint8_t (*)[3])colors,
             &viewport, skipViewport, scale, NULL, 0)) return 0;
     for (int i = 0; i < count; ++i) cover(scaler, &parts[i], (const uint8_t (*)[3])colors);
