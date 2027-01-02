@@ -459,8 +459,20 @@ def wasp(model):
 
 
 def ant_man(model):
-    """Pits and stains in the shell, so that it reads as grown chitin and not as painted plate."""
+    """Pits and stains in the shell, so that it reads as grown chitin and not as painted plate.
+    CSB paints it dark blue, with bright red eyes, white mandibles and a brown club."""
     fur(model, lambda p, tint: np.clip(4 * tint.max(1), 0.2, 1), lambda p: np.ones_like(p), length=0.004, shade=0.17, relief=0.55)
+    p, _, at = model.texels()
+    tint = model.maps["colour"][at]
+    x, y, z = p.T
+    eye = ramp((0.085 - np.hypot(y - 1.655, z)) / 0.01) * ramp((np.abs(x - 0.05) - 0.055) / 0.01) * (np.abs(x - 0.05) < 0.16) * ramp((tint[:, 0] - 1.9 * tint[:, 1]) / 0.02)
+    club = ramp((z - 0.05) / 0.02) * (x < -0.25) * ((y > 1.11) | (y < 0.93)).astype(float)
+    tusk = ramp((light(tint) - 0.48) / 0.08) * (y > 1.36) * (y < 1.62) * (np.abs(x - 0.05) < 0.10) * (z > 0)
+    # Worn edges stay pale and old stains dark, or the shell looks like plastic.
+    tint = repaint(tint * (0.45 + 1.3 * light(tint))[:, None], (7, 17, 70), 0.86 * (1 - eye) * (1 - club) * (1 - tusk) * ramp((light(tint) - 0.05) / 0.05))
+    tint = repaint(tint, (40, 27, 14), 0.60 * club, float(np.median(light(tint[club > 0.5]))))
+    eye = eye[:, None]
+    model.maps["colour"][at] = tint * (1 - eye) + eye * np.clip(tint[:, :1] * 1.9 + 0.15, 0, 1) * np.array((1.0, 0.05, 0.02))
 
 
 def viper_demon(model):

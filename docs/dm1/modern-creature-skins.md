@@ -318,7 +318,7 @@ covers the shared meshes and uses another scale.
 | Slime Devil (CSB) | 22 | 21 | 17 | 21 | 81 | The foot ripples but does not creep |
 | Flying Eye (CSB) | 21 | 20 | 16 | 21 | 78 | Four claws on each hand |
 | Hellhound (CSB) | 22 | 21 | 18 | 22 | 83 | Dark against dark halls |
-| Ant Man (CSB) | 20 | 21 | 17 | 19 | 77 | Club and hand form one stiff piece |
+| Ant Man (CSB) | 20 | 22 | 17 | 21 | 80 | Club and hand form one stiff piece |
 | Muncher (CSB) | 22 | 21 | 18 | 21 | 82 | The middle mouth stays half closed |
 | Viper Demon (CSB) | 22 | 21 | 18 | 21 | 82 | The coil does not slither |
 
