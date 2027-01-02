@@ -551,7 +551,7 @@ static void door_stone_point(const void *shape, float a, float b, float to[3])
     const float five = powf(powf(fabsf(d[0]), 5) + powf(fabsf(d[1]), 5) + powf(fabsf(d[2]), 5), 0.2f);
     const float ten = powf(powf(fabsf(d[0]), 11) + powf(fabsf(d[1]), 11) + powf(fabsf(d[2]), 11), 1.0f / 11);
     const Dm2Block full = { s->f, s->frame, s->x, s->y, s->out, s->wide * five / ten, s->tall * five / ten,
-                            s->deep * five / ten, s->taper, s->rough };
+                            s->deep * five / ten, s->taper, s->rough, 5, 0 };
     block_point(&full, a, b, to);
 }
 
@@ -559,7 +559,7 @@ static void door_stone_point(const void *shape, float a, float b, float to[3])
 static void door_stone(const Dm2Frame *frame, const DM2_ModernFixture *f, float x, float y, float out,
                        float wide, float tall, float deep, float taper, float rough, const Dm2Paint *paint)
 {
-    const Dm2Block block = { f, frame, x, y, out, wide, tall, deep, taper, rough };
+    const Dm2Block block = { f, frame, x, y, out, wide, tall, deep, taper, rough, 5, 0 };
     float middle[3];
     wall_at(f, x, y, out, middle);
     add_patch(door_stone_point, &block, 28, 16, 3, middle,

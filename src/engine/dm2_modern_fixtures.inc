@@ -538,14 +538,14 @@ static void add_leaf_ball(const Dm2Frame *frame, int mx, int my, int id, const f
     }
 }
 
-/* Its leaves are lighter than a hedge, and green in the marsh too. */
-static void lighten_leaves(int first, float light)
+/* Its leaves are lighter than a hedge, and a dull green in the mist. */
+static void lighten_leaves(int first, float light, int mist)
 {
     for (int i = first; i < s_dm2gl.count; ++i) {
-        static const uint8_t green[4] = { 70, 147, 64, 200 };
+        static const uint8_t greens[2][4] = { { 70, 147, 64, 200 }, { 84, 112, 52, 200 } };
         if (s_dm2gl.vertices[i].kind != 5) continue;
-        s_dm2gl.vertices[i].corners[1] *= light;
-        memcpy(s_dm2gl.vertices[i].paint, green, sizeof(green));
+        s_dm2gl.vertices[i].corners[1] *= mist ? 0.5f * light : light;
+        memcpy(s_dm2gl.vertices[i].paint, greens[mist != 0], sizeof(greens[0]));
     }
 }
 
@@ -588,7 +588,7 @@ static void add_crown(const Dm2Frame *frame, const DM2_ModernFixture *f)
         add_leaf_ball(frame, mx, my, i, at, (thin ? 0.075f : 0.16f) + 0.04f * hash3(mx, my, i, 106),
                       leaves, thin ? 1.8f * grow : grow);
     }
-    lighten_leaves(first, thin ? 2.2f : 1.7f);
+    lighten_leaves(first, thin ? 2.2f : 1.7f, frame->vines);
 }
 
 /* A leafy tree: a trunk that forks twice and a cloud of leaves at the ends. */
@@ -677,7 +677,7 @@ static void add_twisted_tree(const Dm2Frame *frame, float x, float z)
         add_leaf_ball(frame, mx, my, 40 + i, end, 0.085f, leaves, 1.9f);
         add_leaf_ball(frame, mx, my, 60 + i, twig, 0.055f, leaves / 2, 1.7f);
     }
-    lighten_leaves(first, 2.2f);
+    lighten_leaves(first, 2.2f, frame->vines);
 }
 
 #include "dm2_modern_wall_fixtures.inc"

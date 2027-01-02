@@ -2043,7 +2043,7 @@ static void add_door_button(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     body->y = (DM2_SCENE_HORIZON - ((float)p->y + 0.5f * (float)p->h)) * depth / DM2_SCENE_FOCAL -
         6.5f / DOOR_UNIT;
     body->z = (float)p->forward - 0.10f;
-    body->tint[0] = door_shade(scene, p) * (scene->style == 2 ? 2.2f : 1.0f);
+    body->tint[0] = door_shade(scene, p) * (const float[3]){ 1.0f, 0.55f, 2.2f }[scene->style];
     if (scene->style && !p->side && !aside) {
         const float from = body->z, before = before_the_hedge(scene, p, out);
         if (before < from) {

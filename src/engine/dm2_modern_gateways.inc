@@ -187,7 +187,7 @@ static void gate_boulders(const Dm2Frame *frame, const DM2_ModernFixture *f)
         gate_leaves(frame, f, i, x, 20 + (wood ? 4.3f : 6.2f) * (float)i, 17, 6, 26);
     }
     /* Seen from indoors it is as green as outside. */
-    if (wood) lighten_leaves(ivy, 1.1f);
+    if (wood) lighten_leaves(ivy, 1.1f, 0);
 }
 
 /* 26, 27 and 28 are arches of dressed stone, with joints between the blocks. */
