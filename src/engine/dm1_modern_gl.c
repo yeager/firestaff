@@ -800,14 +800,22 @@ static const char fragment_shader[]=
  " if(carved){sourceFloor=false;\n"
  "  int kind=stoneMapsReady==2?-1:sourceMaterial==0.0?0:sourceMaterial==1.0?1:2;\n"
  "  place=stonePlace(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),kind);\n"
- "  if(kind==0&&place.kind!=0){sourceMaterial=place.kind==1?1.0:7.0;sourceColor=place.kind==1?sourceFloorColor:sourceCeilingColor;}\n"
- "  if(kind>=1)stonePit(place);\n"
+ "  if(kind>=0&&place.kind!=0){sourceMaterial=place.kind==1?1.0:7.0;sourceColor=place.kind==1?sourceFloorColor:sourceCeilingColor;}\n"
+ "  float plane=place.far;if(kind>=1)stonePit(place);\n"
  "  vec2 frag=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),lampAt=cameraXZ+cameraForward*stoneLamp.x+vec2(-cameraForward.y,cameraForward.x)*stoneLamp.y;\n"
  /* A niche or a flight of stairs decides for itself which pixels it covers.
   * The wall beside a flight reaches from the floor to the ceiling. */
  "  if((stoneRoomCount>0||stoneRail!=0)&&kind>=0){StonePlace inner=stonePlace(frag,-1);\n"
  "   if(stoneRoom(inner,frag,lampAt,stoneLamp.z)||recess||roomFace>=4){place=inner;sourceMaterial=place.kind==1?1.0:place.kind==2?7.0:0.0;\n"
  "    sourceColor=place.kind==1?sourceFloorColor:place.kind==2?sourceCeilingColor:sourceWallColor;}}\n"
+ /* The original leaves everything more than three squares ahead black. Show
+  * the walls there as well, until they fade. A closed door hides them. */
+ "  if(kind>=1&&plane>3.9&&roomPart<0){StonePlace beyond=stonePlace(frag,-1);\n"
+ /* The source leaves some pixels beside a nearer front black. Look past it.
+  * The side of a wall ends where the grid says. */
+ "   bool front=abs(dot(beyond.n.xz,cameraForward))>0.5;\n"
+ "   for(int i=2;i<=16&&front&&beyond.kind==0&&beyond.far<4.7;i++){stoneAside=float(i/2)*(i%2==0?1.2:-1.2);beyond=stonePlace(frag,-1);}stoneAside=0.0;\n"
+ "   if(beyond.kind==0&&(beyond.far>4.7||!front)&&beyond.far<min(plane,9.0)&&!stoneShut(beyond.ray.xz,beyond.far)){place=beyond;sourceMaterial=0.0;sourceColor=sourceWallColor;}}\n"
  "  if(kind<0){\n"
  "   stoneRoom(place,frag,lampAt,stoneLamp.z);\n"
  /* Door frames stand in front of the walls that the grid gives. */
@@ -1426,14 +1434,14 @@ static const char fragment_shader[]=
  "  shaded+=base*(cool+warm*0.05)*stoneOpen*(0.75+0.25*n.y);\n"
  "  shaded+=base*fireLight(place.at,n,stoneOpen);\n"
  "  if(carved)shaded+=hearth.part==3?hearth.glow:base*hearth.glow*stoneOpen;\n"
- "  float haze=1.0-exp(-max(place.far-1.8,0.0)*0.16);\n"
- "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-smoothstep(4.6,9.0,place.far));\n"
+ "  float haze=1.0-exp(-max(place.far-1.8,0.0)*0.16),dark=smoothstep(4.6,9.0,place.far);\n"
+ "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-dark);\n"
  "  if(fixtureKind==5.0)shaded+=base*(1.0-fixtureStone)*0.045*(1.0+1.5*clamp(place.far-1.9,0.0,2.0));\n"
  /* Water mirrors the lit walls, most at a flat angle. */
  "  if(fixtureWet>0.0){float swell=textureLod(stoneMaps,vec3(place.at.xz*0.55,6.0),3.0).a-0.5;\n"
  "   shaded+=vec3(1.0,0.68,0.40)*fixtureWet*level*pow(1.0-clamp(eye.y,0.0,1.0),3.0)*(0.012+0.05*smoothstep(0.0,0.16,swell));}\n"
  "  shaded+=vec3(0.55,0.030,0.012)*fixtureGlow;\n"
- "  if(roomPart>=0)shaded+=base*roomHit.fire;\n"
+ "  if(roomPart>=0)shaded+=base*roomHit.fire*(1.0-haze)*(1.0-dark);\n"
  "  if(roomPart==6)shaded=mix(vec3(0.42,0.07,0.008),vec3(0.80,0.47,0.12),smoothstep(0.30,0.95,0.25*roomHit.row-roomHit.n.z*0.85));\n"
  "  shaded*=roomScale;}\n"
  /* A door leaf in a side band takes the same light. Its tint is dark. */
@@ -1505,6 +1513,8 @@ static const char fragment_shader[]=
  "    shaded=mix(shaded,reflected,clamp(fresnel,0.02,0.98));}}\n"
  "#ifdef CARVED_STONE\n"
  " if(!torchOnly&&!fitted&&!waterSurface)shaded+=base*fireLight(vec3(vWorldPosition.x,vWorldPosition.y*0.7145-0.1608,vWorldPosition.z),n,1.0);\n"
+ /* Things far ahead go into the dark with the stone around them. */
+ " if(!carved)shaded*=1.0-smoothstep(4.6,9.0,stoneBack+dot(vWorldPosition.xz-cameraXZ,cameraForward));\n"
  "#endif\n"
  " hdrColor=vec4(shaded*(vTint< -1.5||(vTint>1.5&&vSpriteLayer>=0.0)?1.0:abs(vTint)),rough);\n"
  /* The floor reflection pass first removes environment light that the
@@ -2531,6 +2541,8 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
  }
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
   if(!scene->solid[z][x]&&scene->ceilingPit[z]>>x&1u)pits[z][x/8]+=(float)(256<<(x%8));
+ for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+  if(scene->solid[z][x]&&scene->sourceClass[z][x]==4)pits[z][x/8]+=(float)(65536<<(x%8));
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
   if(!scene->solid[z][x])floors[z][x/8]+=(float)((scene->floorSet[z][x]&7)<<(3*(x%8)));
  stone_warp_uniform(s,scene,s->program);

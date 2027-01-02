@@ -440,6 +440,16 @@ there is a black speck. The ceiling uses half the slope, 30 percent of the
 close grain, 70 percent of the enclosed shade and relief shadows that stop at
 55 percent. CSB uses the same numbers in `csb_v22_carved_stone_glsl.inc`.
 
+## Beyond three squares
+
+The source page ends three squares ahead (ReDMCSB DUNVIEW.C F0128). For floor
+and ceiling pixels farther than that, the shader follows its own ray and shows
+the wall it meets, until the stone is black nine squares away. Where the page
+paints a wall but the grid has none that near, the grid decides. Beside a nearer
+front wall, whose painted edge differs by a few pixels, the ray looks past it.
+Closed doors travel in bits 16 to 23 of `stonePits` and stop the ray, so nothing
+behind them shows.
+
 ## Cost
 
 Carved pixels skip the maps and lookups of the plain material. The number of

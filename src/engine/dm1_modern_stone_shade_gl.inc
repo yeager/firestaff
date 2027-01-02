@@ -51,12 +51,17 @@
  "#endif\n"
  "struct StonePlace{int kind;vec3 at,n,t,b,ray;vec2 uv,gx,gy;float far;};\n"
  /* Kind is 0 wall, 1 floor or 2 ceiling, or -1 to find it from the grid. */
+ "float stoneAside=0.0;\n"
  "StonePlace stonePlace(vec2 screen,int kind){StonePlace s;\n"
  " vec2 at=(screen-stoneView.xy)/stoneView.z;float x=at.x,row=at.y;\n"
  " vec2 wall=vec2(0);float z=0.0;\n"
  " if(kind<=0){z=stoneWall(x,wall);\n"
  "#ifdef CARVED_STONE\n"
- "  z=stoneCorner(x,z,wall);\n"
+ "  if(stoneAside==0.0)z=stoneCorner(x,z,wall);\n"
+ "  else{z=stoneWall(x+stoneAside,wall);if(abs(dot(wall,cameraForward))<0.5)z*=(x+stoneAside)/x;}\n"
+ /* The graphics of the side walls three squares ahead reach past the end of
+  * the wall. The source draws no wall farther away than that. */
+ "  if(kind==0&&z>4.85)kind=-1;\n"
  "#endif\n"
  "  float miss=max(stoneCeilingAt(z)-row,row-stoneFloorAt(z));\n"
  "  if(kind<0)kind=miss<=0.0?0:row<0.5*(stoneTopRow+stoneFootRow)?2:1;\n"
@@ -75,6 +80,10 @@
  "  if(kind==0&&miss>0.0)kind=row<0.5*(stoneTopRow+stoneFootRow)?2:1;\n"
  " }\n"
  " vec2 right=vec2(-cameraForward.y,cameraForward.x);float h=0.5*(stoneTopRow+stoneFootRow);\n"
+ "#ifdef CARVED_STONE\n"
+ /* The Amiga 2.0 floor graphic begins above the horizon. */
+ " if(kind>0)kind=row<h?2:1;\n"
+ "#endif\n"
  " if(kind==1){h=stoneFootRow;z=-stoneGround*stoneFocal/max(row-h,1.0);}\n"
  " if(kind==2){h=stoneTopRow;z=stoneRoof*stoneFocal/max(h-row,0.4);}\n"
  " s.far=z;s.kind=kind;\n"
@@ -94,6 +103,11 @@
  " dx=(dx-s.ray*(dot(s.n,dx)/facing))*z;dy=(dy-s.ray*(dot(s.n,dy)/facing))*z;\n"
  " s.gx=vec2(dot(dx,s.t),dot(dx,s.b)*rise)/stoneTile;s.gy=vec2(dot(dy,s.t),dot(dy,s.b)*rise)/stoneTile;\n"
  " return s;}\n"
+ /* Does a closed door stand in this direction, nearer than the wall? */
+ "bool stoneShut(vec2 dir,float far){vec2 eye=cameraXZ-cameraForward*stoneBack;\n"
+ " for(float z=4.4;z<far;z+=0.3){ivec2 c=ivec2(floor(eye+dir*z));\n"
+ "  if(all(greaterThanEqual(c,ivec2(0)))&&all(lessThan(c,ivec2(32)))&&(int(stonePits[c.y][c.x/8]+0.5)&(65536<<(c.x%8)))!=0)return true;}\n"
+ " return false;}\n"
  /* An open pit in the floor or the ceiling. Follow the ray from the plane to
   * the wall of the shaft. The walls fade with the height. The ceiling bits lie
   * above those of the floor. */

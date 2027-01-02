@@ -11,6 +11,23 @@ graphic with black glass and a jagged frame. It counted as the mirror straight
 ahead, because both are drawn at full size. It now gets the front graphic turned
 onto the wall, as on the other editions. No test covers this.
 
+## Distant walls in DM1 Modern
+
+The source draws nothing more than three squares ahead (ReDMCSB DUNVIEW.C F0128),
+so every corridor ended in a black box with sharp edges. An altar farther away
+still showed there and floated like a glowing chest, as at level 1, 4 14 south.
+The stone shader now follows its own ray past the source page and shows the walls
+until they fade nine squares from the camera. A closed door farther ahead than
+three squares still hides what is behind it and stays black. The altar's candles
+fade with the wall, and only their flames remain. Models fade too.
+
+The same change removed a black notch at the end of side walls three squares
+ahead, loose pieces of the nearest wall (level 1, 15 8 south) and, on Atari ST
+and Amiga 2.0, a black gap in distant side walls. Looked at on PC 3.4, Atari ST
+1.2, Amiga 2.0 and 3.6, also at 32:9, with software OpenGL only. There a frame
+takes one to three percent longer. `dm1_modern_carved_stone_gl` checks the light
+of a wall five squares ahead, a closed door and an open corridor.
+
 ## Distant doors beside the view in DM1 Modern
 
 At 32:9 the shader lets stone go black nine squares away, but door leaves in the

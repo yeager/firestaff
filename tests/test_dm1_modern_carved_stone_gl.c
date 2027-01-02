@@ -499,6 +499,35 @@ static int check_corner(float *hdr)
     return 0;
 }
 
+/* The source page is black five squares ahead. The wall there shows faintly,
+ * unless a closed door stands before it. */
+static int check_distance(float *hdr)
+{
+    static uint8_t page[224*136];
+    static float depth[N],normal[N*3],velocity[N*2];
+    static uint16_t ids[N];
+    Dm1ModernCamera camera={0};
+    Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,ids};
+    double level[3]={0};
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++)
+        page[y*224+x]=(x<60||x>163)?1:y<47?3:2;
+    for(int mode=0;mode<3;mode++){
+        dm1_modern_scene_init(&scene);
+        scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+        for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+            if(!dm1_modern_scene_set_cell(&scene,x,z,!(z==5&&x>=5&&x<=(mode==2?20:9)),0))return 110;
+        if(mode==1){scene.solid[5][9]=1;scene.sourceClass[5][9]=4;}
+        scene.sourceSurfaceOwner=page;scene.sourceSurfaceOwnerStride=224;
+        camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=5.5f;
+        camera.fieldOfViewRadians=1.1f;
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 111;
+        for(int y=42*S;y<54*S;y++)for(int x=105*S;x<119*S;x++)level[mode]+=hdr[(y*W+x)*3]/(12*S*14*S);
+    }
+    printf("wall five squares ahead %.5f, behind a closed door %.5f, open corridor %.5f\n",level[0],level[1],level[2]);
+    if(!(level[0]>0.002) || level[1]>0.1*level[0] || level[2]>0.1*level[0])return 112;
+    return 0;
+}
+
 /* A pit in the ceiling opens a shaft, and a gray plate looks like the floor. */
 static int check_roof_and_plate(float *hdr)
 {
@@ -848,6 +877,8 @@ int main(void)
     if(pit)return pit;
     int corner=check_corner(again);
     if(corner){fprintf(stderr,"wall corner failed: %d\n",corner);return corner;}
+    int distance=check_distance(again);
+    if(distance){fprintf(stderr,"distant wall failed: %d\n",distance);return distance;}
     int lying=check_lying(again);
     if(lying){fprintf(stderr,"flask on the floor failed: %d\n",lying);return lying;}
     scene.carvedStone=1;
