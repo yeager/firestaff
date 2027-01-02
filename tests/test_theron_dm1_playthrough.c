@@ -1245,6 +1245,13 @@ static int script(FILE *file) {
             tick(1);
             continue;
         }
+        if (sscanf(l, "shield %d %d %d %d", &x, &y, &z, &n) == 4) { /* fire, spells, party, Theron */
+            st.world.magic.fireShieldDefense = x;
+            st.world.magic.spellShieldDefense = y;
+            st.world.magic.partyShieldDefense = z;
+            st.world.lifecycle.champions[0].shieldDefense = (int16_t)n;
+            continue;
+        }
         if (sscanf(l, "hurt %d", &x) == 1) { /* shows a wound; the health stays */
             st.championDamageTimer[0] = x ? 4 : 0;
             st.championDamageAmount[0] = x;

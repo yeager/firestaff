@@ -18443,3 +18443,8 @@ boxes at the top and the spell panel were compared point by point.
 - The red strip over a wounded hero's name had grey specks and sat one column
   to the left.  Strip, portrait burst and numbers now equal the original point
   by point; both show for the same time (five ticks).
+- A shield spell lights one of the three small lamps beside a hero's hands, as
+  in the original, instead of drawing Dungeon Master's frame: green against
+  fire, light blue against spells, blue for the party's shield or the hero's
+  own.  Read in the original's program (bank 20, file offsets 0x0ED6-0x0F0E)
+  and compared in its picture.

@@ -1157,6 +1157,13 @@ static void m11_theron_status_box(const M11_GameViewState* state, unsigned char*
     const struct ChampionState_Compat* hero = &state->world.party.champions[slot];
     const long now[3] = { hero->hp.current, hero->stamina.current, hero->mana.current };
     const long most[3] = { hero->hp.maximum, hero->stamina.maximum, hero->mana.maximum };
+    /* Three lamps, where Dungeon Master frames the box: the shield against
+     * fire, the one against spells, and the party's or the hero's own. */
+    const int shields[3] = { state->world.magic.fireShieldDefense,
+                             state->world.magic.spellShieldDefense,
+                             state->world.magic.partyShieldDefense ||
+                                 state->world.lifecycle.champions[slot].shieldDefense };
+    static const unsigned char lamp[3] = { 6u, 4u, 14u };
     const int x = 69 * slot, toX = M11_THERON_BOX * slot;
     int i;
     if (from[28 * 320 + x + 66] == 0u) return;
@@ -1177,6 +1184,7 @@ static void m11_theron_status_box(const M11_GameViewState* state, unsigned char*
     }
     for (i = 0; i < 3; ++i) {
         m11_draw_rect(to, 320, 200, toX + 43, 7 + 7 * i, 7, 6, 1u);
+        if (shields[i]) m11_fill_rect(to, 320, 200, toX + 44, 8 + 7 * i, 5, 4, lamp[i]);
         /* No bar at all where Dungeon Master keeps one line. */
         if (now[i] * 25 >= most[i])
             m11_theron_move(to, from, x + 46 + 7 * i, 0, 3, 29, toX + 52 + 6 * i, 0);

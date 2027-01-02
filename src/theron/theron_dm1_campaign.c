@@ -1609,20 +1609,8 @@ static void build_interface(const Block* b, Graphic* set, const PictureTable* ic
             graphic_box(&set[33 + i], 0, 0, 18, 18, frame[i]);
         }
     }
-    for (i = 0; i < 3; ++i) {
-        static const uint8_t colour[3] = { 14, 7, 4 };
-        if (!graphic_new(set, 37 + i, 67, 29, 10u)) continue;
-        for (x = 0; x < 67; ++x) {
-            if (((x + 2 * i) & 3) > 1) continue;
-            graphic_put(&set[37 + i], x, 0, colour[i]);
-            graphic_put(&set[37 + i], x, 28, colour[i]);
-        }
-        for (y = 0; y < 29; ++y) {
-            if (((y + 2 * i) & 3) > 1) continue;
-            graphic_put(&set[37 + i], 0, y, colour[i]);
-            graphic_put(&set[37 + i], 66, y, colour[i]);
-        }
-    }
+    /* No frames for the shields: three lamps in the status box show them. */
+    for (i = 0; i < 3; ++i) (void)graphic_new(set, 37 + i, 67, 29, 10u);
     /* Champion portraits: 24 cells of 32 by 29, eight to a row. */
     if (graphic_new(set, 26, 256, 87, 1u)) {
         unsigned bank = block_byte(b, b->at.portraitBank);

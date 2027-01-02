@@ -22,6 +22,16 @@ point 60 15
 hurt 7
 looks 0 0 70 29 0x5825ac9e
 hurt 0
+# A lamp for each kind of shield.
+shield 20 0 0 0
+looks 0 0 140 29 0x18404f33
+shield 0 20 0 0
+looks 0 0 140 29 0x51ce308b
+shield 0 0 20 0
+looks 0 0 140 29 0x7ec737d7
+shield 0 0 0 20
+looks 0 0 140 29 0x7ec737d7
+shield 0 0 0 0
 point 60 15
 wait 3
 point 60 15
