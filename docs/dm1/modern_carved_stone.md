@@ -224,7 +224,8 @@ three squares away.
 The red stones on door locks are red pixels between gray or yellow ones on both
 sides; the dark pixels beside them belong to the stone. Two squares away the
 original paints them brown. There, a brown pixel with gold on all four sides
-and a blue stone close by is a red stone. Invisible pits stay hidden, also in the side views.
+and a blue stone close by is a red stone. `dm1_modern_side_marks.c` draws the
+same stones and buttons in the side bands at 32:9. Invisible pits stay hidden, also in the side views.
 The CPU renderer keeps the original pixels for all of these.
 
 The frame of a door directly ahead keeps the original joints.

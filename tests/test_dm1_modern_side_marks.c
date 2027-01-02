@@ -282,6 +282,22 @@ int main(void)
         }
         printf("boards: %d pixels, %d black\n",changed,teeth);
         CHECK(changed>100*100*SCALE*SCALE && !teeth);
+        /* A red stone in a gold lock stays red, with its brown shadow side.
+         * A red rivet does not. */
+        for(int y=0;y<88;y++)for(int x=0;x<96;x++)
+            pages[0][y*224+x]=x==30 && y==45?17:x>=44 && x<48 && y>=42 && y<47?17:
+                x>=48 && x<51 && y>=42 && y<47?20:x>=26 && x<70 && y>=36 && y<54?19:20;
+        clear();
+        for(int y=0;y<HEIGHT;y++)for(int x=20*SCALE;x<141*SCALE;x++)pixel(x,y)[3]=2;
+        dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&closed,
+            (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f,NULL);
+        int ruby=0;
+        for(int y=51*SCALE;y<HEIGHT;y++)for(int x=22*SCALE;x<138*SCALE;x++){
+            const uint8_t *p=pixel(x,y);
+            ruby+=p[0]>45 && p[1]*4<p[0] && p[2]*4<p[0];
+        }
+        printf("stone: %d pixels\n",ruby/(SCALE*SCALE));
+        CHECK(ruby>30*SCALE*SCALE && ruby<75*SCALE*SCALE);
         /* Crossed beams are darker than the same boards without them, and the
          * boards between them keep their color. */
         float lit[2][2]={{0}};

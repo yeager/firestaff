@@ -211,14 +211,36 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
     }
 }
 
+/* The colored part of a button picture, from its first to its last pixel. */
+static int button_body(const uint8_t *page,const float (*color)[3],int body[4])
+{
+    int found=0;
+    for(int y=0;y<DM1_MODERN_BUTTON_H;y++)for(int x=0;x<DM1_MODERN_BUTTON_W;x++){
+        const uint8_t index=page[y*PAGE_W+DM1_MODERN_BUTTON_X+x];
+        if(index==255u)continue;
+        const float *c=color[index&31u];
+        if(c[0]<64.0f || c[2]*2.0f>c[0])continue;
+        if(!found || x<body[0])body[0]=x;
+        if(!found || x>=body[1])body[1]=x+1;
+        if(!found)body[2]=y;
+        body[3]=y+1;
+        found=1;
+    }
+    return found;
+}
+
 /* One column of a button on the right jamb. In the D1 view the 8x9 button
  * reaches from 0.29 to 0.40 of the height of the panel (DUNVIEW.C F0110,
- * GRAPHICS.DAT item 696 zone 1953) and fills half the width of the jamb. */
+ * GRAPHICS.DAT item 696 zone 1953) and fills half the width of the jamb.
+ * It is bronze in a dark hole, as in the middle view. */
 static void button_column(uint8_t *rgba,int scale,int x,float jamb,float high,float lines,
-    const uint8_t *page,const float (*color)[3],const float *bright,uint16_t *linear,float gain)
+    const int body[4],uint16_t *linear,float gain)
 {
-    static const float edge=0.28f,top=0.29f,tall=0.105f;
+    static const float edge=0.28f,top=0.29f,tall=0.105f,bronze[3]={150.0f,80.0f,36.0f};
     const float px=(jamb-edge)/(1.0f-2.0f*edge)*DM1_MODERN_BUTTON_W;
+    /* One pixel of hole around the button. */
+    const float aside=fabsf(px-0.5f*(body[0]+body[1]))-0.5f*(body[1]-body[0]);
+    if(aside>1.3f)return;
     int from=(int)floorf((high+(top-0.02f)*lines)*scale);
     int to=(int)ceilf((high+(top+tall+0.05f)*lines)*scale);
     if(from<0)from=0;
@@ -228,17 +250,15 @@ static void button_column(uint8_t *rgba,int scale,int x,float jamb,float high,fl
         uint8_t *out=rgba+at*4u;
         if(out[3]!=WALL)continue;
         const float py=(((y+0.5f)/scale-high)/lines-top)/tall*DM1_MODERN_BUTTON_H;
-        const float left=DM1_MODERN_BUTTON_X+px;
-        const Sample s=sample(page,color,bright,left,py);
-        const float cover=ramp(0.25f,0.75f,s.cover);
-        const float shade=ramp(0.1f,1.0f,sample(page,color,bright,left-1.2f,py-1.8f).cover);
-        if(cover<=0.0f && shade<=0.0f)continue;
-        const float light=light_at(x,y,scale);
-        const float above=sample(page,color,bright,left-0.6f,py-0.9f).cover;
-        const float relief=1.0f+0.35f*(1.0f-ramp(0.2f,0.9f,above));
+        const float over=fabsf(py-0.5f*(body[2]+body[3]))-0.5f*(body[3]-body[2]);
+        const float beside=aside>over?aside:over;
+        const float hole=1.0f-ramp(0.9f,1.2f,beside),cover=1.0f-ramp(-0.35f,0.15f,beside);
+        if(hole<=0.0f)continue;
+        /* The edge is round and turns away from the light. */
+        const float light=light_at(x,y,scale)*(0.6f+0.4f*(1.0f-ramp(-1.2f,-0.1f,beside)));
         for(int c=0;c<3;c++){
-            float v=out[c]*(1.0f-0.6f*shade*(1.0f-cover));
-            if(cover>0.0f)v+=(light*relief*s.color[c]/s.cover-v)*cover;
+            float v=out[c]*(1.0f-0.97f*hole);
+            v+=(light*bronze[c]-v)*cover;
             out[c]=(uint8_t)(v>255.0f?255.0f:v);
         }
         if(linear)dm1_modern_side_linear(linear+at*4u,out,gain);
@@ -473,7 +493,7 @@ static float on_beam(float x,float y,unsigned *kind)
 /* G0693's wooden panel draws its grain and the shade of its boards in the dark
  * gray of iron. Turn that gray into wood, and the white shine of gold into
  * gold. Dark gray between light gray belongs to a fitting. */
-static int wooden_panel(const uint8_t *page,const uint8_t (*palette)[3],uint8_t *boards)
+static int wooden_panel(const uint8_t *page,const uint8_t (*palette)[3],uint8_t *boards,uint8_t *stones)
 {
     static uint8_t kinds[PAGE_W*88]; /* 1 wood, 2 dark, 3 bright, 4 gold */
     int count[32]={0},all=0,wood=0,brown=-1,gold=-1;
@@ -508,6 +528,33 @@ static int wooden_panel(const uint8_t *page,const uint8_t (*palette)[3],uint8_t 
         if(kinds[at]==2 && c[1]>=20u && (sides&3)!=3 && (sides&12)!=12)boards[at]=(uint8_t)brown;
         if(kinds[at]==3 && c[1]>=200u && yellow>=3)boards[at]=(uint8_t)gold;
     }
+    /* Red between light gray or gold is a stone, and so are the dark pixels
+     * between it and the gold: 1 is the lit side, 2 the other. */
+    memset(stones,0,PAGE_W*PAGE_H);
+    for(int turn=0;turn<9;turn++)for(int y=1;y<87;y++)for(int x=1;x+1<PAGE_W;x++){
+        const int at=y*PAGE_W+x;
+        const uint8_t *c=page[at]==255u?NULL:palette[page[at]&31u];
+        const int red=c && c[0]>=160u && c[1]*5<c[0] && c[2]*5<c[0];
+        int held=0,metal=-1;
+        if(!c || stones[at] || (turn?kinds[at]!=1 && kinds[at]!=2 && c[0]>=48u:!red) ||
+           (turn && !stones[at-1] && !stones[at+1] && !stones[at-PAGE_W] && !stones[at+PAGE_W]))continue;
+        for(int way=-1;way<=1;way+=2)for(int step=1;step<=8 && x+way*step>=0 && x+way*step<PAGE_W;step++){
+            const int next=at+way*step;
+            if(page[next]==255u)break;
+            const uint8_t *by=palette[page[next]&31u];
+            if(kinds[next]==4 || (!turn && kinds[next]==3 && by[1]*5>=by[0]*2)){held++;metal=next;break;}
+        }
+        if(held==2){stones[at]=turn?2u:1u;boards[at]=page[metal];}
+    }
+    /* A rivet is a pixel or two. */
+    for(int y=2;y<86;y++)for(int x=2;x<PAGE_W-2;x++){
+        const int at=y*PAGE_W+x;
+        int around=0;
+        if(!stones[at] || stones[at]>2u)continue;
+        for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++)around+=stones[at+j*PAGE_W+i]!=0;
+        if(around<6)stones[at]=(uint8_t)(stones[at]+2u);
+    }
+    for(int at=0;at<PAGE_W*PAGE_H;at++)if(stones[at]>2u){stones[at]=0u;boards[at]=page[at];}
     /* The ragged rim of the picture is black or open. The boards go on there,
      * with the joints of the next whole row. */
     for(int y=0;y<88;y++)for(int x=0;x<PAGE_W;x++){
@@ -575,10 +622,13 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
         static const float gold[3]={0.98f,0.76f,0.40f},bronze[3]={0.30f,0.17f,0.08f};
         if(yellow || red)for(int c=0;c<3;c++)
             grate[i][c]=panel[i][c]=paint*(yellow?gold[c]:bronze[c])*p[0];
+        /* Sapphires on a lock. */
+        static const float blue[3]={0.14f,0.25f,0.95f};
+        if(p[2]>=64u && p[0]*5<p[2] && p[1]*5<p[2])for(int c=0;c<3;c++)panel[i][c]=blue[c]*p[2];
     }
     if(!light_of_stone(rgba,scale,first,last,columns,WALL,1))return;
-    static uint8_t boards[PAGE_W*PAGE_H];
-    int ready=-1,energy=0,timber=0;
+    static uint8_t boards[PAGE_W*PAGE_H],stones[PAGE_W*PAGE_H];
+    int ready=-1,energy=0,timber=0,body[4]={0},button=0;
     for(int x=first;x<last;x++){
         const Dm1ModernSideColumn *column=&columns[x];
         if((column->page<0 && column->page!=DM1_SIDE_DOORWAY) || !(column->depth>0.1f))continue;
@@ -590,8 +640,9 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
         if(shown && ready!=column->page){
             ready=column->page;
             energy=door->seeThrough && energy_panel(page,palette);
-            timber=!energy && wooden_panel(page,palette,boards);
+            timber=!energy && wooden_panel(page,palette,boards,stones);
             if(timber)make_rock();
+            button=door->button && button_body(page,(const float (*)[3])color,body);
         }
         if(shown && timber)page=boards;
         /* A wooden door with a barred window is see-through as well. */
@@ -604,9 +655,8 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
         const float lines=height*unit;
         /* The stone of the shader goes black at this distance. */
         const float seen=powf(1.0f-ramp(4.6f,9.0f,column->depth),1.0f/2.2f);
-        if(u>1.0f && door->button && seen>0.5f)button_column(rgba,scale,x,
-            (column->along-jamb-width)/(1.0f-jamb-width),high,lines,page,
-            (const float (*)[3])color,bright,linear,gain);
+        if(u>1.0f && button && seen>0.5f)button_column(rgba,scale,x,
+            (column->along-jamb-width)/(1.0f-jamb-width),high,lines,body,linear,gain);
         if(u<0.0f || u>1.0f)continue;
         lintel_column(rgba,scale,x,column->depth,high,(column->depth<2.8f?0.045f:0.032f)*unit,seen,linear,gain,things);
         if(door->closed<=0.0f)continue;
@@ -658,6 +708,24 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
                     light*=(1.0f+brown*(WOOD*(plain+(along-plain)*beam)-1.0f))*(1.0f-0.6f*shade);
                     for(int c=0;c<3;c++)s.color[c]*=1.0f+brown*beam*(aged[c]-1.0f);
                 }else light*=1.0f+brown*(WOOD*plain-1.0f);
+            }
+            if(timber){
+                float any=0.0f,side=0.0f;
+                for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){
+                    const int qx=(int)floorf(px-0.5f)+i,qy=(int)floorf(py-0.5f)+j;
+                    if(qx<0 || qy<0 || qx>=PAGE_W || qy>=88 || !stones[qy*PAGE_W+qx])continue;
+                    const float dx=qx+0.5f-px,dy=qy+0.5f-py,d=1.0f-(dx*dx+dy*dy)*0.25f;
+                    if(d<=0.0f)continue;
+                    any+=d*d*d;
+                    if(stones[qy*PAGE_W+qx]==1u)side+=d*d*d;
+                }
+                if(any>0.0f){
+                    /* The weights add up to about pi. */
+                    static const float ruby[3]={175.0f,24.0f,18.0f};
+                    const float gem=ramp(0.38f,0.62f,any/3.14f);
+                    const float facet=0.62f+0.38f*ramp(0.35f,0.65f,side/any);
+                    for(int c=0;c<3;c++)s.color[c]+=(ruby[c]*facet*s.cover-s.color[c])*gem;
+                }
             }
             for(int c=0;c<3;c++){
                 const float lit=out[c]+(light*relief*s.color[c]/s.cover-out[c])*cover;

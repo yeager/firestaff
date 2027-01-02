@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, the red and blue stones on door locks have their color back, and door buttons are bronze in a dark hole, as far as three squares away. This includes the areas beside the view on wide screens.
 - In DM1 Modern, the red and blue stones on door locks have their color back, and door buttons are bronze in a dark hole, as far as three squares away.
 - In DM1 and CSB Modern, the Vexirk wears its orange-brown habit again and holds its hood upright, with a dark face and blue eyes. It was gray with a yellow cord, and looked headless from behind.
 - In DM1 Modern, brass and bronze locks on walls have rounded metal edges and a thin shadow on the stone instead of painted white and red lines.
