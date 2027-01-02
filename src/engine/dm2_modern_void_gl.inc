@@ -23,7 +23,11 @@ static const char s_voidFragment[] =
     "vec2 chart(vec2 p){return party+axes.xy*p.x+axes.zw*p.y;}\n"
     "bool lies(ivec2 c){c+=ivec2(10,2);return c.x>=0&&c.x<21&&c.y>=0&&c.y<8&&(land[c.y]>>c.x&1)!=0;}\n"
     /* 1 well within the clouds, 0 out in the void. Their edge is ragged. */
-    "float cover(vec2 p){vec2 w=chart(p);vec2 q=p+0.16*(vec2(cloud(w*3.1+0.10*seconds),cloud(w*3.1+37.0-0.08*seconds))-0.5)\n"
+    "float cover(vec2 p){ivec2 near_=ivec2(floor(p+0.5));vec2 mid=abs(p-vec2(near_));\n"
+    /* The noise moves it by less than 0.115, so most places are decided here. */
+    " if(max(mid.x,mid.y)<0.285)return lies(near_)?1.0:0.0;\n"
+    " if(!lies(ivec2(floor(p+0.38)))&&!lies(ivec2(floor(p+0.62)))&&!lies(ivec2(floor(p+vec2(0.38,0.62))))&&!lies(ivec2(floor(p+vec2(0.62,0.38)))))return 0.0;\n"
+    " vec2 w=chart(p);vec2 q=p+0.16*(vec2(cloud(w*3.1+0.10*seconds),cloud(w*3.1+37.0-0.08*seconds))-0.5)\n"
     "  +0.07*(vec2(cloud(w*9.0+3.0),cloud(w*9.0+19.0))-0.5);\n"
     " ivec2 c=ivec2(floor(q+0.5));if(lies(c)){vec2 f=q-vec2(c),s=sign(f);ivec2 n=ivec2(s);float d=1.0;\n"
     "   if(!lies(c+ivec2(n.x,0)))d=min(d,0.5-abs(f.x));if(!lies(c+ivec2(0,n.y)))d=min(d,0.5-abs(f.y));\n"
@@ -34,14 +38,16 @@ static const char s_voidFragment[] =
     "  vec2 d=c+0.5+0.36*vec2(sin(t+6.28*a),cos(0.8*t+6.28*b))-f;float r=0.62+0.30*pick(s+133.0);\n"
     "  best=max(best,sqrt(max(r*r-dot(d,d),0.0))*(0.85+0.3*b));}return best;}\n"
     "float rough(vec2 w){return 0.72*heap(w*2.0,0.35*seconds)+0.28*heap(w*4.3+5.0,0.5*seconds);}\n"
+    /* Whether the heaps reach up to a height. The small ones are seldom needed. */
+    "bool under(vec2 w,float y){float big=0.72*heap(w*2.0,0.35*seconds);return y<=big||(y<=big+0.30&&y<=big+0.28*heap(w*4.3+5.0,0.5*seconds));}\n"
     "float high(vec2 w){return rough(w)+0.10*heap(w*9.0+9.0,0.7*seconds)+0.09*(cloud(w*17.0+0.3*seconds)-0.5)+0.05*(cloud(w*39.0)-0.5);}\n"
     "void main(){if(hidden(vAt,eye))discard;vec3 from=carried(vec3(0,0,-eye)),ray=normalize(vAt-vec3(from.x,0.0,from.z));\n"
     " float far=length(vAt-vec3(from.x,0.0,from.z));\n"
     /* Down through the heaps, which are TALL squares high. */
-    " const float TALL=0.15;const int STEPS=24;float run=min(TALL/max(-ray.y,0.03),far*0.6);vec3 q=vAt-ray*run;float c=0.0;bool met=false;\n"
-    " for(int i=0;i<=STEPS;i++){q=vAt-ray*run*(1.0-float(i)/float(STEPS));c=cover(q.xz);\n"
-    "  float gap=(q.y-ground)-TALL*sqrt(c)*rough(chart(q.xz));if(c>0.0&&gap<=0.0){vec3 was=q-ray*run/float(STEPS);\n"
-    "   for(int k=0;k<5;k++){vec3 m=0.5*(was+q);float u=cover(m.xz);if(u>0.0&&m.y-ground<=TALL*sqrt(u)*rough(chart(m.xz)))q=m;else was=m;}c=cover(q.xz);met=true;break;}}\n"
+    " const float TALL=0.15;float run=min(TALL/max(-ray.y,0.03),far*0.6);int steps=int(clamp(ceil(run/0.045),6.0,24.0));vec3 q=vAt-ray*run;float c=0.0;bool met=false;\n"
+    " for(int i=0;i<=steps;i++){q=vAt-ray*run*(1.0-float(i)/float(steps));c=cover(q.xz);\n"
+    "  if(c>0.0&&under(chart(q.xz),(q.y-ground)/(TALL*sqrt(c)))){vec3 was=q-ray*run/float(steps);\n"
+    "   for(int k=0;k<5;k++){vec3 m=0.5*(was+q);float u=cover(m.xz);if(u>0.0&&under(chart(m.xz),(m.y-ground)/(TALL*sqrt(u))))q=m;else was=m;}c=cover(q.xz);met=true;break;}}\n"
     " if(!met){q=vAt;c=cover(q.xz);}\n"
     " float dim=exp(-0.62*max(far-1.55,0.0)),a=0.0;vec3 sum=vec3(0);\n"
     " if(c>0.0){vec2 w=chart(q.xz);float h=high(w),e=0.02+0.006*far;vec2 s=vec2(high(w+vec2(e,0))-h,high(w+vec2(0,e))-h)/e;\n"

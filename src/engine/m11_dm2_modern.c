@@ -983,7 +983,7 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
         add_lamp(scene, x, 0.36f - DM2_SCENE_GROUND, z - 0.1f, 0.5f, blue);
     }
     if (p->type == 92) {
-        static const float cyan[3] = { 0.02f, 0.10f, 0.30f };
+        static const float cyan[3] = { 0.11f, 0.09f, 0.34f };
         for (int i = -1; i < 2; i += 2) {
             const float along = 0.25f * (float)i, away = out + 0.13f;
             add_lamp(scene, f->x + (f->wall == 1 ? along : f->wall == 2 ? -away : away), 0.02f,
