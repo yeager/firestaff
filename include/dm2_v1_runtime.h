@@ -2074,6 +2074,9 @@ int dm2_v1_runtime_get_charsheet_option_mode_mask(uint16_t *out_mask);
 /* SKWINDOS R_5BFB: the two sound-dialog selections are independent. */
 int dm2_v1_runtime_get_sound_modes(uint8_t *a, uint8_t *b);
 int dm2_v1_runtime_set_sound_mode(unsigned int bank, unsigned int value);
+/* FM Towns: the note on the champion's page turns the CD music on and off.
+ * Returns 0 for the editions that open the sound settings instead. */
+int dm2_v1_runtime_toggle_music_button(int *out_on);
 /* Diagnostic for the most recent effects-level confirmation request.
  * queued is -1 when the source queue rejected the request, 0 when no
  * queue was available, and 1 when accepted. played reports backend acceptance. */

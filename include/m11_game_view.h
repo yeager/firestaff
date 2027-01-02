@@ -2270,6 +2270,8 @@ typedef struct M11_GameViewState {
     uint64_t dm2DosFatalUntilMs; /* the dead party's last view, held 4 s */
     int dm2DosSoundDialogActive;
     int dm2DosLastSaveSlotPlusOne;
+    /* The save the game was started with, while no numbered one is known. */
+    char dm2DosStartSavePath[512];
     int dm2StartupSaveSelectSelectedRow;
     uint8_t dm2StartupSaveSelectVisibleCount;
     uint8_t dm2StartupSaveSelectVisibleSlots[10];

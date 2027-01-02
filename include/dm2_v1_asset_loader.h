@@ -1413,6 +1413,13 @@ int dm2_v1_asset_load_physical_lighting_palette(
     DM2_V1_InterfacePalette *out_palette);
 /* True when an authenticated big-endian V5 interface palette has only the
  * original physical 16-color bank; Macintosh V5 uses a 256-color bank. */
+/* The boards with a champion's hands show the carried thing in the board's
+ * own browns. DOS and Macintosh translate its palette through INTERFACE_GENERAL/
+ * 0/RAW7/1. FM Towns and Amiga have no such entry: their programs hold sixteen
+ * screen colours instead, one per colour of the picture (SKULL.EXP function at
+ * file offset 0x2beb4, table at file offset 0x3be8; SKUL.FTL 0xcd8). NULL for
+ * editions with the entry. */
+const uint8_t *dm2_v1_asset_hand_board_colors(const DM2_V1_AssetLoader *loader);
 /* The sheet of champion figures (INTERFACE_GENERAL/6). PC and Macintosh carry
  * one coloured sheet per champion. FM Towns and Amiga carry one sheet, field
  * 0, for all four: SKULL.EXP fills the 17x17 icon with the champion's colour

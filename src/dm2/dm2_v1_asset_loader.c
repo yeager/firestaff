@@ -5097,6 +5097,14 @@ static int dm2_v1_asset_shares_squad_figures(const DM2_V1_AssetLoader *loader)
                           loader));
 }
 
+const uint8_t *dm2_v1_asset_hand_board_colors(const DM2_V1_AssetLoader *loader)
+{
+    static const uint8_t colors[16] = {
+        2u, 1u, 2u, 2u, 13u, 1u, 2u, 13u, 1u, 13u, 1u, 13u, 12u, 13u, 2u, 13u
+    };
+    return dm2_v1_asset_shares_squad_figures(loader) ? colors : NULL;
+}
+
 int dm2_v1_asset_squad_figure_field(const DM2_V1_AssetLoader *loader,
                                     int champion)
 {

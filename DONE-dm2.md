@@ -1,3 +1,40 @@
+## Played in the program window, five faults (2027-01-02)
+
+Short scripted sessions with real key presses and clicks in the real window, in
+Original and in Modern, on PC, Macintosh, Amiga and FM Towns: title, New, walking,
+the sheet, the attack panel, sleep, saving, quitting and resuming. These faults
+were found and fixed.
+
+- A short press of a movement key turned or stepped twice. A held key now waits
+  250 ms before it repeats, as in DM1 and CSB (`main_loop_m11.c`).
+- FM Towns and Amiga: the item on the hand board of the attack panel was missing.
+  Those files have no color table for it (INTERFACE_GENERAL/0, raw 7/1); the
+  programs hold it (SKULL.EXP function 0x2beb4, table at file offset 0x3be8;
+  SKUL.FTL 0xcd8).
+- FM Towns: the note on the sheet opened an invisible sound menu that took all
+  input. It turns the CD music off and on there (SKULL.EXP event 0x8d at 0x1c19c,
+  flag DS 0x64c, drawn dark at 0x3a6f9).
+- Escape pauses the game behind a black view with GAME PAUSED, and Escape or a
+  click anywhere goes on (`SKWIN/skval1.h` `_4976_13a4` and `_4976_0d9e[12]`;
+  `SKULLWIN/c_input.cpp:421-448`; SKULL.EXP 0x1c062, 0x1c083). On PC, Amiga and
+  FM Towns Escape did nothing. On Macintosh it only stopped the controls: time
+  went on, without any sign on the screen. Two differences are left: an open
+  sheet is closed by Escape, where the original pauses, and sound effects stop
+  along with the music.
+
+A party was also left to die to a skeleton in the window, in the PC edition.
+RESTART GAME in the death menu loaded the save, and the game ran on behind a black
+screen: the fresh session was not given its picture provider again, nor its sound
+and CD player (`dm2_v1_boot_reset_defeated_session`, `m11_dm2_reset_defeated_session`).
+A game started from a save in the launcher closed instead, because only numbered
+saves counted as the last one. Both are fixed and were seen to work in the window,
+and `dm2_v1_dos_lethal_defeat_real_media` now draws the restarted game. Modern
+shows the black sleep and pause screens.
+
+`dm2_v1_towns_hand_board_real_media` holds the board, the note and the pause on
+FM Towns and Amiga, and `test_dm2_v1_dos_native_cli_boot.sh` the pause on PC. The
+pause was not compared with a picture from the original programs.
+
 ## The figures of the formation panel (2027-01-02)
 
 - FM Towns and Amiga carry one sheet of figures (INTERFACE_GENERAL/6, field 0)

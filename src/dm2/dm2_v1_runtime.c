@@ -679,6 +679,8 @@ struct DM2_V1_RuntimeState {
     void (*cdda_play_cb)(void *ctx, const uint8_t *pcm, size_t size, int loop);
     void (*cdda_stop_cb)(void *ctx);
     void *cdda_cb_ctx;
+    /* The CD track that was started last, plus one. */
+    int cdda_track_plus_one;
 };
 
 /* SKWINSPX/src/v5/startend.cpp::DM2_GAME_LOOP (853-865) and
@@ -3571,6 +3573,15 @@ static void dm2_runtime_refresh_music_map_trigger(DM2_V1_RuntimeState *rt)
         uint8_t *pcm = NULL;
         size_t pcm_size;
         int media_verified = 0;
+        /* SKULL.EXP (function at file offset 0x14dd4) looks for a trigger
+         * only while the music is on, and lets a track that is already the
+         * current one play on. */
+        if (rt->source_option_mode_b == 0u ||
+            rt->cdda_track_plus_one == track + 1) {
+            rt->music_map_receipt = receipt;
+            return;
+        }
+        rt->cdda_track_plus_one = track + 1;
         if (rt->cdda_stop_cb)
             rt->cdda_stop_cb(rt->cdda_cb_ctx);
         pcm_size = dm2_v1_boot_load_cdda_track(rt->boot, track, &pcm,
@@ -6705,6 +6716,11 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
         rt->source_option_mode_a > 7u ? 7 : rt->source_option_mode_a;
     dm2_v1_sound_set_source_sfx_level(rt->sound_queue.master_sfx_volume);
     dm2_v1_sound_set_source_music_level(rt->source_option_mode_b);
+    /* SKULL.EXP stops the CD and forgets the track when a game is loaded
+     * (calls of 0x14d84). */
+    if (rt->cdda_track_plus_one != 0 && rt->cdda_stop_cb)
+        rt->cdda_stop_cb(rt->cdda_cb_ctx);
+    rt->cdda_track_plus_one = 0;
     rt->source_last_champion_tick = candidate->source_last_champion_tick;
     rt->source_experience_window_tick =
         candidate->source_experience_window_tick;
@@ -35094,6 +35110,14 @@ int dm2_v1_runtime_add_charsheet_option_bits(uint8_t mask)
     return hero;
 }
 
+/* FM Towns has no sound settings (GDAT 0x1a/0x87 is missing). Event 0x8d
+ * turns the CD music on and off there (SKULL.EXP, file offset 0x1c19c), and
+ * the note is drawn pressed while it is off (0x3a6f9). */
+static int dm2_runtime_music_button(const DM2_V1_RuntimeState *rt)
+{
+    return rt->boot && rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA;
+}
+
 int dm2_v1_runtime_get_charsheet_option_mode_mask(uint16_t *out_mask)
 {
     const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -35102,8 +35126,24 @@ int dm2_v1_runtime_get_charsheet_option_mode_mask(uint16_t *out_mask)
     /* SKWINDOS/dm2bye.cpp:969-971 derives bit 0x10 from both
      * sound modes before drawing the option icons. */
     *out_mask = rt->source_charsheet_option_bits & (uint16_t)~0x10u;
-    if (rt->source_option_mode_a == 0u && rt->source_option_mode_b == 0u)
+    if (rt->source_option_mode_b == 0u &&
+        (rt->source_option_mode_a == 0u || dm2_runtime_music_button(rt)))
         *out_mask |= 0x10u;
+    return 1;
+}
+
+int dm2_v1_runtime_toggle_music_button(int *out_on)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (out_on) *out_on = 0;
+    if (!rt->source_party_valid || !rt->session_snapshot_valid ||
+        !dm2_runtime_music_button(rt)) return 0;
+    /* 7 and 5 are the values of a new game (v1d26a0/2). */
+    (void)dm2_v1_runtime_set_sound_mode(
+        1u, rt->source_option_mode_b == 0u ? 5u : 0u);
+    if (rt->source_option_mode_b != 0u)
+        dm2_runtime_refresh_music_map_trigger(rt);
+    if (out_on) *out_on = rt->source_option_mode_b != 0u;
     return 1;
 }
 

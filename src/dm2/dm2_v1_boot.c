@@ -17195,6 +17195,6 @@ int dm2_v1_boot_reset_defeated_session(DM2_V1_BootProfile *profile)
         free(owner);
         profile->game_load_world_owner = NULL;
     }
-    dm2_v1_runtime_init(profile);
-    return 1;
+    /* Bind and not only init: the next frame needs the picture provider. */
+    return dm2_v1_runtime_bind_boot_profile(profile);
 }

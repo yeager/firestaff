@@ -23,10 +23,11 @@ establish identical assets.
 - The first page of the save menu, SAVE, QUIT, RESTART or RESUME (menu 0x1b),
   and its warning (menu 0x0c, `c_savegame.cpp:2106-2153`). Savegame work is
   deferred.
-- Pause with "GAME PAUSED" on a black view (`c_input.cpp:421-448`). Firestaff
-  uses Esc for its own menu.
 - "GAME LOADED, READY TO PLAY" with an OK button after loading.
-- Modern's 3D view does not show the black sleep screen yet (not checked).
+- FM Towns: Firestaff repeats a CD track until another one starts. SKULL.EXP
+  starts a track once (0x14cb4, CD BIOS function 0x50 with CX = 1) and never
+  asks whether it has ended. What CX = 1 means is not known: check it with the
+  BIOS manual or the program in an emulator.
 - The Mac edition of the map 24 item test has the same new expectation as the
   Amiga one, but has not been run: it needs the retail Mac archive.
 

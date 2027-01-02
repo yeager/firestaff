@@ -3022,6 +3022,19 @@ static void m11_dm2_cdda_stop(void *ctx)
     M11_Audio_StopCdda(&s->audioState);
 }
 
+/* The note: sound settings, or on FM Towns the switch for the CD music.
+ * SKULL.EXP stops the disc at once (0x14eea). The music that was playing goes
+ * on after the next pause (0x14d24), another piece begins at its trigger. */
+static void m11_dm2_note_button(M11_GameViewState *state)
+{
+    int on;
+    if (!dm2_v1_runtime_toggle_music_button(&on)) {
+        state->dm2DosSoundDialogActive = 1;
+        return;
+    }
+    if (!on) (void)M11_Audio_PauseCdda(&state->audioState);
+}
+
 static void m11_dm2_bind_verified_sound_playback(M11_GameViewState* state)
 {
     static DM2_V1_SoundPlaybackBackend backend;
@@ -44163,6 +44176,8 @@ static int m11_start_with_menu_newgame_policy(
                 m11_set_status(state, NULL, NULL);
                 return 0;
             }
+            snprintf(state->dm2DosStartSavePath,
+                     sizeof(state->dm2DosStartSavePath), "%s", spec->savePath);
         } else {
             DM2_V1_StartupLaunchReceipt receipt;
             if (!dm2_v1_boot_startup_launch_from_launch(
@@ -50453,6 +50468,40 @@ int M11_GameView_GetAmbientContext(const M11_GameViewState* state) {
                    : M11_AMBIENT_CONTEXT_UNDERGROUND;
 }
 
+/* Music and sounds rest while the host or the player has paused the game. */
+static void m11_dm2_apply_sound_pause(M11_GameViewState *state)
+{
+    const int paused = state->pauseReasons != 0u || state->dm2GameFrozen;
+    dm2_v1_amiga_music_set_paused(state->dm2AmigaMusic, paused);
+    (void)dm2_v1_sound_sdl_backend_set_host_paused(paused);
+}
+
+static int m11_dm2_can_pause(const M11_GameViewState *state)
+{
+    return !state->dm2DosSoundDialogActive && !state->dm2SaveMenuActive &&
+        !state->dm2SaveDialoguePanelActive &&
+        !state->dm2StartupSaveSelectActive && !state->dm2DosFatalMenuActive &&
+        !state->dm2MacOpenGameActive && !dm2_v1_runtime_game_ended() &&
+        !dm2_v1_runtime_all_heroes_defeated();
+}
+
+/* GAME PAUSED, events 0x93 and 0x94 (SKULLWIN/c_input.cpp:421-448;
+ * SKULL.EXP 0x1c062 and 0x1c083, which also pause the CD). */
+static void m11_dm2_set_frozen(M11_GameViewState *state, int frozen)
+{
+    uint8_t effects, music;
+    state->dm2GameFrozen = frozen;
+    if (m11_dm2_is_fmtowns_profile(state->dm2BootProfile)) {
+        if (frozen)
+            (void)M11_Audio_PauseCdda(&state->audioState);
+        else if (dm2_v1_runtime_get_sound_modes(&effects, &music) &&
+                 music != 0u)
+            (void)M11_Audio_ResumeCdda(&state->audioState);
+    }
+    m11_dm2_apply_sound_pause(state);
+    m11_set_status(state, "DM2", frozen ? "FROZEN" : "ACTIVE");
+}
+
 void M11_GameView_SetPauseReason(M11_GameViewState* state,
                                   unsigned int reason, int enabled) {
     unsigned int previous;
@@ -50491,13 +50540,11 @@ void M11_GameView_SetPauseReason(M11_GameViewState* state,
     }
     /* Idempotent audio owners also permit retry after an SDL failure. */
     (void)M11_Audio_SetHostPaused(&state->audioState, paused);
-    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT)
-        dm2_v1_amiga_music_set_paused(state->dm2AmigaMusic, paused);
     if (state->dm2DosMveIntroActive)
         (void)dm2_v1_mve_audio_sdl_owner_set_host_paused(
             &state->dm2DosMvePresenter.audio, paused);
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT)
-        (void)dm2_v1_sound_sdl_backend_set_host_paused(paused);
+        m11_dm2_apply_sound_pause(state);
 }
 
 SessionTimerRuntimeEvent M11_GameView_TickSessionTimer(
@@ -52343,6 +52390,17 @@ static int m11_dm2_dos_fatal_handoff(const M11_GameViewState *state)
     return profile && (dm2_v1_boot_uses_pc_interface(profile));
 }
 
+/* The fresh runtime has no sound and no CD player, as before a launch. */
+static int m11_dm2_reset_defeated_session(M11_GameViewState *state,
+                                          DM2_V1_BootProfile *profile)
+{
+    if (!dm2_v1_boot_reset_defeated_session(profile)) return 0;
+    m11_dm2_bind_verified_sound_playback(state);
+    dm2_v1_runtime_set_cdda_callback(
+        m11_dm2_cdda_play, m11_dm2_cdda_stop, state);
+    return 1;
+}
+
 static M11_GameInputResult m11_dm2_dos_fatal_choice(
     M11_GameViewState *state, int choice)
 {
@@ -52355,11 +52413,19 @@ static M11_GameInputResult m11_dm2_dos_fatal_choice(
          * savegamew4 (SKWINDOS/src/c_savegame.cpp:101-103, 797).
          * An unselected slot or failed load falls through to exit. */
         launch.profile = (DM2_V1_BootProfile *)state->dm2BootProfile;
-        if (state->dm2DosLastSaveSlotPlusOne > 0 &&
+        int known = state->dm2DosLastSaveSlotPlusOne > 0 &&
             state->dm2DosLastSaveSlotPlusOne <= 10 &&
             m11_dm2_startup_save_path_for_slot(state,
-                (uint8_t)(state->dm2DosLastSaveSlotPlusOne - 1), save_path) &&
-            dm2_v1_boot_reset_defeated_session(launch.profile) &&
+                (uint8_t)(state->dm2DosLastSaveSlotPlusOne - 1), save_path);
+        /* A save opened in the launcher is the last one as well. */
+        if (!known && state->dm2DosLastSaveSlotPlusOne == 0 &&
+            state->dm2DosStartSavePath[0]) {
+            snprintf(save_path, sizeof(save_path), "%s",
+                     state->dm2DosStartSavePath);
+            known = 1;
+        }
+        if (known &&
+            m11_dm2_reset_defeated_session(state, launch.profile) &&
             m11_dm2_resume_from_save_path(state, &launch, save_path)) {
             state->dm2DosFatalMenuActive = 0;
             return M11_GAME_INPUT_REDRAW;
@@ -52380,7 +52446,8 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
             M11_THERON_CAMPAIGN_SHELL_INTERVAL_MS);
     /* R_AB26 owns a blocking source dialogue while the game loop waits. */
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-        (state->dm2DosSoundDialogActive || state->dm2SaveMenuActive))
+        (state->dm2DosSoundDialogActive || state->dm2SaveMenuActive ||
+         state->dm2GameFrozen))
         return M11_GAME_INPUT_IGNORED;
     if (m11_dm2_dos_fatal_handoff(state)) {
         if (!state->dm2DosFatalMenuActive) {
@@ -59588,6 +59655,15 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             return m11_dm2_startup_handle_input(state, input);
         }
         if (!state->dm2World) return M11_GAME_INPUT_IGNORED;
+        if (input == M12_MENU_INPUT_FREEZE_TOGGLE) {
+            /* SKWIN/skval1.h _4976_13a4: Escape is event 0x93 in the dungeon
+             * and asleep, and 0x94 while paused.  Boxes do not have it. */
+            if (!state->dm2GameFrozen && !m11_dm2_can_pause(state))
+                return M11_GAME_INPUT_IGNORED;
+            m11_dm2_set_frozen(state, !state->dm2GameFrozen);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        if (state->dm2GameFrozen) return M11_GAME_INPUT_IGNORED;
         if (input >= M12_MENU_INPUT_CHAMPION_1_INVENTORY &&
             input <= M12_MENU_INPUT_CHAMPION_4_INVENTORY) {
             /* Refresh the presentation mirror before resolving a native Mac
@@ -59621,14 +59697,6 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 state->inventorySelectedSlot = 0;
             }
             return M11_GAME_INPUT_REDRAW;
-        }
-        if (input == M12_MENU_INPUT_FREEZE_TOGGLE) {
-            state->dm2GameFrozen = !state->dm2GameFrozen;
-            m11_set_status(state, "DM2", state->dm2GameFrozen ? "FROZEN" : "ACTIVE");
-            return M11_GAME_INPUT_REDRAW;
-        }
-        if (state->dm2GameFrozen) {
-            return M11_GAME_INPUT_IGNORED;
         }
         if (state->dm2DosSoundDialogActive) {
             if (input == M12_MENU_INPUT_BACK || input == M12_MENU_INPUT_ACCEPT) {
@@ -64333,7 +64401,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             int hero, next;
             if (!dm2_v1_runtime_get_inventory_name_source_state(&hero, &next) ||
                 next != 0) return M11_GAME_INPUT_IGNORED;
-            state->dm2DosSoundDialogActive = 1;
+            m11_dm2_note_button(state);
             return M11_GAME_INPUT_REDRAW;
         }
         /* SKW_DRAW_PLAYER_STAT_DISP and SKW_CLICK_INVENTORY_EYE use
@@ -65330,7 +65398,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             case 141:
                 if ((dm2_v1_boot_uses_pc_interface(profile)) &&
                     !dm2_v1_runtime_is_sleeping()) {
-                    state->dm2DosSoundDialogActive = 1;
+                    m11_dm2_note_button(state);
                     return M11_GAME_INPUT_REDRAW;
                 }
                 return M11_GAME_INPUT_IGNORED;
@@ -65715,6 +65783,14 @@ static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, i
             : M11_GAME_INPUT_IGNORED;
     if (state && state->active && state->csbLossPhase)
         return m11_csb_loss_input(state, 0, 0, x, y, buttonMask);
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2GameFrozen) {
+        /* Either button anywhere is event 0x94 (_4976_0d9e[12] and [13]). */
+        if (!(buttonMask & (DM1_V1_BUTTON_LEFT | DM1_V1_BUTTON_RIGHT)))
+            return M11_GAME_INPUT_IGNORED;
+        m11_dm2_set_frozen(state, 0);
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosSoundDialogActive)
         return m11_dm2_dos_sound_pointer(state, x, y, buttonMask);
@@ -117735,6 +117811,7 @@ int M11_GameView_DismissDialogOverlay(M11_GameViewState* state) {
     if(restoreCsbDiskInput) m11_csb_fmtowns_discard_after_list_change(state);
     state->dm2MacOpenGameActive = 0;
     state->dm2MacOpenGamePage = 0;
+    state->dm2GameFrozen = 0;
     state->dm2SaveMenuActive = 0;
     state->dm2SaveMenuEditing = 0;
     state->dm2SaveMenuName[0] = '\0';

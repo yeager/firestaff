@@ -38,7 +38,7 @@ static int m11_dm2_press_possible(const M11_GameViewState *state)
         !state->dm2StartupSaveSelectActive && !state->dm2SaveMenuActive &&
         !state->dm2DosSoundDialogActive && !state->dm2DosFatalMenuActive &&
         !dm2_v1_runtime_game_ended() && !dm2_v1_runtime_all_heroes_defeated() &&
-        !dm2_v1_runtime_is_sleeping();
+        !dm2_v1_runtime_is_sleeping() && !state->dm2GameFrozen;
 }
 
 /* Which button a click is on, asked before the click changes the panel. */

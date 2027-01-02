@@ -382,7 +382,7 @@ FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$bare_cli_runtime_probe" \
 FIRESTAFF_DATA="$runtime_data_root" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --width 320 --height 200 --game dm2 --data-dir "$runtime_data_root" \
-    --debug --script 'wait-dm2-menu,click:dm2-new-game,wait20,key:escape,wait20,key:up' \
+    --debug --script 'wait-dm2-menu,click:dm2-new-game,wait20,key:escape,wait20,key:escape,wait20,key:up' \
     --duration 90000 >"$bare_cli_runtime_log" 2>&1 || {
         cat "$bare_cli_runtime_log" >&2
         exit 1

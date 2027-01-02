@@ -13664,6 +13664,7 @@ static int dm2_v1_render_hud_wood_panel_image(
 {
     uint8_t local_palette[16];
     const uint8_t *translation = NULL;
+    const uint8_t *board_colors = NULL;
     size_t translation_size = 0u;
     int item_x;
     int item_y;
@@ -13677,7 +13678,11 @@ static int dm2_v1_render_hud_wood_panel_image(
         translation = dm2_v1_asset_load_typed_sized(
             s->asset_loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
             DM2_GDAT_ENTRY_TYPE_RAW7, 1, &translation_size);
-        if (!translation || translation_size < 256u) return 0;
+        if (!translation || translation_size < 256u) {
+            translation = NULL;
+            board_colors = dm2_v1_asset_hand_board_colors(s->asset_loader);
+            if (!board_colors) return 0;
+        }
     }
     for (int color = 0; color < 16; ++color) {
         local_palette[color] = s->active_asset_palette_ready
@@ -13722,7 +13727,9 @@ static int dm2_v1_render_hud_wood_panel_image(
                 continue;
             color = pixel < 16u ? local_palette[pixel] : pixel;
             if (translation) color = translation[color];
-            if (!s->active_asset_palette_ready && color < 16u &&
+            if (board_colors) {
+                color = dm2_v1_hud_palette_color(s, board_colors[pixel & 15u]);
+            } else if (!s->active_asset_palette_ready && color < 16u &&
                 s->gdat_interface_palette_ready) {
                 ++s->gdat_interface_palette_consumed_count;
                 color = s->gdat_interface_palette16[color];

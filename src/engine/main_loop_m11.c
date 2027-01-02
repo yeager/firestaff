@@ -17428,12 +17428,14 @@ static M12_MenuInput m11_physical_escape_input(const M11_GameViewState *gameView
         gameView->dm1Pc34F0446Phase))return M12_MENU_INPUT_BACK;
     /* A physical Escape key is not the host Return to Launcher command.
      * The old BACK mapping exited a live DM2 session immediately. Retain
-     * BACK when a character sheet is open so Escape still closes it. */
+     * BACK when a character sheet is open so Escape still closes it.  In the
+     * dungeon it pauses the game (SKWIN/skval1.h _4976_13a4, event 0x93). */
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         !gameView->dm2State.startup_menu_active &&
         !gameView->dm2State.startup_credits_active &&
         !gameView->inventoryPanelActive)
-        return M12_MENU_INPUT_NONE;
+        return gameView->dm2World ? M12_MENU_INPUT_FREEZE_TOGGLE
+                                  : M12_MENU_INPUT_NONE;
     return gameView && (gameView->dm1IigsActive ||
         M11_GameView_Dm1OriginalFrozen(gameView) ||
         M11_GameView_Dm1OriginalFreezeAvailable(gameView) ||
@@ -23305,8 +23307,11 @@ native_end_return_to_menu:
             !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
             /* A key that stays down a little longer than a tick is one key.
              * The Atari ST, the Amiga and the FM Towns wait at least as long
-             * as the PC before a held key repeats. */
+             * as the PC before a held key repeats. DM2 reads the same
+             * keyboards: its tick is shorter than an ordinary key press, so
+             * without the wait one press turned or stepped twice. */
             ((gameView.sourceKind != M11_GAME_SOURCE_BUILTIN_CATALOG &&
+              gameView.sourceKind != M11_GAME_SOURCE_DM2_BOOT &&
               !m11_game_view_is_csb(&gameView)) ||
              M11_InputHeldMotionRepeats(dm1MotionPressedMs, SDL_GetTicks())) &&
             /* CSB and THQUEST own their clocks independently of DM1's

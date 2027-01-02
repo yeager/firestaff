@@ -427,6 +427,17 @@ int main(void)
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
                 M11_GAME_INPUT_REDRAW || view.dm2DosFatalMenuActive != 0)
             goto done;
+        /* The loaded game is on the screen again, not a black frame. */
+        {
+            static uint8_t page[320 * 200];
+            DM2_V1_BootRuntimeRenderReceipt drawn;
+            int lit = 0;
+            if (!dm2_v1_boot_runtime_render_frame(launch.profile, page, 320,
+                    320, 200, NULL, NULL, &drawn) || drawn.render_result != 0)
+                goto done;
+            for (int i = 0; i < 320 * 200; ++i) lit += page[i] != 0;
+            if (lit < 10000) goto done;
+        }
     }
     stage = 12;
     if (dm2_v1_runtime_all_heroes_defeated() ||

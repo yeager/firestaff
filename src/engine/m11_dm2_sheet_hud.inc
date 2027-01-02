@@ -356,7 +356,8 @@ static void m11_dm2_darken_arrows(const M11_GameViewState *state,
 }
 
 /* Asleep the view is black with one line of text (DM2_DRAW_WAKE_UP_TEXT,
- * SKULLWIN/c_gui_draw.cpp:147-166). */
+ * SKULLWIN/c_gui_draw.cpp:147-166).  A paused game looks the same with GAME
+ * PAUSED (SKULLWIN/c_input.cpp:421-434: text 0x12, rectangle 6, colour 4). */
 static void m11_dm2_draw_sleep_screen(const M11_GameViewState *state,
                                       uint8_t *fb, int width, int height)
 {
@@ -367,7 +368,8 @@ static void m11_dm2_draw_sleep_screen(const M11_GameViewState *state,
     uint32_t font_hash = 0u;
     uint8_t colors[16];
     int text_width = 0;
-    if (!dm2_v1_runtime_is_sleeping() || height < 200 ||
+    if ((!dm2_v1_runtime_is_sleeping() && !state->dm2GameFrozen) ||
+        height < 200 ||
         !m11_dm2_ui_colors(profile, colors)) return;
     m11_fill_rect(fb, width, height, 0, 40, 224, 136, colors[0]);
     m11_dm2_darken_panels(profile, fb, width, height, colors[0], 1, 1);
@@ -376,7 +378,8 @@ static void m11_dm2_draw_sleep_screen(const M11_GameViewState *state,
                                           &font, &font_hash) || !font ||
         !dm2_v1_query_gdat_text_receipt(
             dm2_v1_boot_asset_loader((DM2_V1_BootProfile *)profile),
-            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, 0x11, &line) ||
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
+            state->dm2GameFrozen ? 0x12 : 0x11, &line) ||
         !line.accepted) return;
     dm2_v1_text_size((const char *)line.text, &text_width, NULL);
     m11_draw_dm2_panel_string(fb, width, height, font, colors,

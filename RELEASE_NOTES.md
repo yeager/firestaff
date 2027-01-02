@@ -10,6 +10,10 @@
 - In DM1 Modern, manacles, torches and other fittings on a wall three squares ahead no longer show through the wall beside you.
 - In DM1 Modern, a closed door four squares or more away is dimly seen as a grate, boards, iron or the lightning of Ra. It looked like an open passage, or like a black hole.
 - In CSB Modern, long corridors and large halls fade into the dark, with their walls and closed doors dimly seen. They ended in a black box three squares away.
+- In DM2, Escape pauses the game with "GAME PAUSED" on a black view. Escape again, or a click, goes on. On the Macintosh edition monsters and time went on during a pause before.
+- In DM2, RESTART GAME after the party has died loads the last save again. Before, the screen stayed black, or the game closed if it had been started from a save in the launcher.
+- In DM2, a short press of an arrow key turns or steps once. It could do so twice.
+- In DM2 on FM Towns and Amiga, the item in hand is shown on the attack button. On FM Towns, the note on a champion's page turns the CD music off and on; it used to lock the game.
 - In DM2 on FM Towns and Amiga, all four champions are shown in the formation panel, each in his own color. Only the first was there, in the wrong color, and the attack panel of the others lacked its picture.
 - In DM2, a champion you pick up in the formation panel follows the pointer, as in the original.
 - In Modern, the small figures that show the marching order in DM1 and CSB are painted figures in the champion's color while they face the way the party does. Checked with DM1 for PC and CSB for FM Towns.
