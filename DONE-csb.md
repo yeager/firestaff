@@ -26472,3 +26472,11 @@ with health, and F0319 lets go of the icon of a champion who dies
 The clicks came from a script. FM Towns was only looked at, in English and
 Japanese, without an original to compare with. Test:
 `csb_v1_new_game_save_and_adventure_st_real` and `_amiga_real`.
+
+## Steel doors
+
+Iron doors in CSB Modern are smooth, cool steel instead of blotchy brown plates,
+without the row of black teeth below them. Looked at on FM Towns in three views
+at 1280 x 800 and four at 1920 x 540, in software OpenGL only. Passed:
+`csb_v22_wide_door_button_gl_original_E`,
+`csb_v22_wide_stone_door_button_gl_original_E`, `csb_v22_carved_stone_gl`.

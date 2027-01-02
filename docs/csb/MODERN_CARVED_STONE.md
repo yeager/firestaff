@@ -156,3 +156,10 @@ opens rebuilds the packet. Test: `test_csb_v22_wide_scene`.
   drawn. The game only makes them in an altar.
 - A niche or barred cell window on a side wall three squares ahead is faint.
   Colored locks, levers and plates get extra light there.
+
+## Iron doors
+
+G254 is smooth, rolled steel in the carved dungeon: `riveted_material` keeps a
+fifth of its relief and gets a cool tone and a faint grain along the plates,
+like the iron doors of DM1 Modern. The last row of the graphic, a broken line of
+black pixels, is left out.

@@ -724,7 +724,18 @@ static const char scene_fragment_source[] =
     "detail=vec4(0.5,0.5,1.0,0.23);metal=0.0;emission=0.20;}"
     "else if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,rr.xy))&&"
     "all(lessThanEqual(uv,rr.zw))){"
-    "riveted_material(uv,rr,uv_dx,uv_dy,albedo,detail);metal=0.64;}"
+    "riveted_material(uv,rr,uv_dx,uv_dy,albedo,detail);metal=0.64;\n"
+    /* Rolled steel, as on the doors of DM1 Modern: nearly flat and cool, with a
+     * faint grain along the plates. The last source row of G254 is a broken
+     * line of black pixels, its shadow on the floor. */
+    "#ifdef CSB_STONE\n"
+    "{vec2 plate=(uv-rr.xy)*vec2(textureSize(albedo_atlas,0));"
+    "if(uv.y<rr.y+1.0/float(textureSize(albedo_atlas,0).y))discard;"
+    "float roll=wood_noise(plate*vec2(0.10,2.2))-0.5;"
+    "detail.xy=0.5+(detail.xy-0.5)*0.22;detail.a=clamp(detail.a+0.02,0.2,0.9);"
+    "albedo=mix(albedo,dot(albedo,vec3(0.30,0.59,0.11))*vec3(0.80,0.92,1.12),0.85)*(1.0+0.16*roll);}\n"
+    "#endif\n"
+    "}"
     "else if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,tr.xy))&&"
     "all(lessThanEqual(uv,tr.zw))){"
     "timber_material(uv,tr,uv_dx,uv_dy,albedo,detail);metal=0.0;\n"
