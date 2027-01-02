@@ -288,8 +288,8 @@ static void wall_obelisk(const DM2_ModernFixture *place)
     static const Dm2Paint pale = { {1.95f, 1.84f, 1.46f}, 0 };
     static const float bolt[2][4][2] = { { {119, 68}, {106, 89}, {114, 88}, {117, 80} },
                                          { {106.5f, 107}, {121, 84}, {112, 85}, {109.5f, 93} } };
-    static const Dm2Paint sign = { {2.3f, 1.45f, 0.30f}, 1 };
-    static const Dm2Paint amber = { {2.0f, 0.95f, 0.18f}, 1 };
+    static const Dm2Paint sign = { {1.99f, 0.98f, 0.06f}, 1 };
+    static const Dm2Paint amber = { {1.99f, 0.78f, 0.08f}, 1 };
     const float x = 110, front = 25.2f;
     const Dm2Paint *stone = &pale;
     sunk.out -= 0.05f;
@@ -968,14 +968,15 @@ static void wall_plant(const DM2_ModernFixture *place)
     static const Dm2Paint coral = { {1.05f, 0.05f, 0.05f}, 3 };
     static const Dm2Paint sky = { {0.12f, 0.35f, 1.5f}, 3 };
     static const Dm2Paint cap = { {0.62f, 0.34f, 0.22f}, 3 };
+    static const Dm2Paint pad[3] = { { {0.07f, 0.75f, 0.36f}, 3 }, { {0.08f, 0.52f, 0.12f}, 3 }, { {0.05f, 0.62f, 0.50f}, 3 } };
     static const Dm2Paint twig = { {1.35f, 0.55f, 0.12f}, 3 };
     sunk.out -= 0.07f;
     if (f->figure) {
         for (int i = 0; f->type == 119 && i < 26; ++i) {
             const float x = 74.0f + 3.4f * (float)i, o = 26 + 11 * sinf(2.6f * (float)i);
             wall_petal(f, (const float[3][3]){ {x, 121, o}, {x + 1, 116, o + 3},
-                       {x + 5 * sinf(1.7f * (float)i), 113 + 2 * cosf((float)i), o + 6} }, 2.2f,
-                       i % 3 ? &s_paintLeaf : &sky);
+                       {x + 5 * sinf(1.7f * (float)i), 113 + 2 * cosf((float)i), o + 6} }, 2.6f,
+                       &pad[i % 3]);
         }
         /* DM2's fruit is large and glossy. */
         if (f->type == 120) wall_ball(f, 115, 36, 11, 10.5f, 10, 10.5f, &s_paintFruit);

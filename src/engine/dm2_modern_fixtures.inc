@@ -321,10 +321,10 @@ static void add_table(const Dm2Frame *frame, float x, float z, int lion)
     /* The boards run along one axis of the map. */
     for (int i = 0; i < PLANKS; ++i) {
         enum { CUTS = 6 };
-        const float r = 0.489f, gap = 0.0030f;
+        const float r = 0.489f, gap = 0.0055f;
         const float lo = -r + 2 * r * (float)i / PLANKS + gap;
         const float hi = -r + 2 * r * (float)(i + 1) / PLANKS - gap;
-        const float tone = 0.62f + 0.42f * hash3(i, 3, 7, 95);
+        const float tone = 0.55f + 0.60f * hash3(i, 3, 7, 95);
         Dm2Paint paint = s_paintPlank;
         for (int k = 0; k < 3; ++k) paint.color[k] *= tone;
         for (int c = 0; c < CUTS; ++c) {
@@ -365,8 +365,8 @@ static void add_barrel(const Dm2Frame *frame, float x, float z)
         for (int ring = 0; ring < RINGS; ++ring) {
             const float t0 = (float)ring / RINGS, t1 = (float)(ring + 1) / RINGS;
             const Dm2Band band = { frame, x, z,
-                0.225f + 0.24f * t0 * (1 - t0), base + tall * t0,
-                0.225f + 0.24f * t1 * (1 - t1), base + tall * t1, 0,
+                0.258f + 0.26f * t0 * (1 - t0), base + tall * t0,
+                0.258f + 0.26f * t1 * (1 - t1), base + tall * t1, 0,
                 ((float)i + 0.02f) / STAVES, ((float)i + 0.98f) / STAVES };
             const int first = s_dm2gl.count;
             add_patch(band_point, &band, 2, 1, 4, inside, (float[2]){ 0.12f, 0.05f },
@@ -384,16 +384,16 @@ static void add_barrel(const Dm2Frame *frame, float x, float z)
             }
         }
     }
-    for (int i = 0; i < 3; ++i) {
-        static const float heights[3] = { 0.075f, 0.29f, 0.505f };
+    for (int i = 0; i < 4; ++i) {
+        static const float heights[4] = { 0.002f, 0.165f, 0.385f, 0.556f };
         const float y = heights[i], t = y / tall, s = (y + 0.045f) / tall;
-        const float r = 0.232f + 0.24f * t * (1 - t), q = 0.232f + 0.24f * s * (1 - s);
+        const float r = 0.265f + 0.26f * t * (1 - t), q = 0.265f + 0.26f * s * (1 - s);
         const float hoop[4][2] = { {r - 0.012f, y}, {r, y}, {q, y + 0.045f},
                                    {q - 0.012f, y + 0.045f} };
         add_turned(frame, x, z, base, hoop, 4, 32, 3, &s_paintIron, 0);
     }
     {
-        static const float head[][2] = { {0.225f, 0.60f}, {0.205f, 0.60f}, {0.200f, 0.575f},
+        static const float head[][2] = { {0.258f, 0.60f}, {0.238f, 0.60f}, {0.232f, 0.575f},
                                          {0.0f, 0.575f} };
         add_turned(frame, x, z, base, head, SDL_arraysize(head), 28, 4, &s_paintOak, 0);
     }

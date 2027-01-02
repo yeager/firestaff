@@ -294,49 +294,110 @@ static void stand_ore(const Dm2Frame *frame, const DM2_ModernFixture *f)
     }
 }
 
-/* The skull that decorates the cauldron. */
-static void stand_mask(const DM2_ModernFixture *f, const Dm2Paint *paint)
+/* The cauldron is cast in one piece: a smooth pot with a skull on each of its
+ * four sides and flames between them, all raised from its surface. */
+static float cauldron_bump(float x, float y, float rx, float ry)
 {
-    static const Dm2Paint socket = { {0.20f, 0.08f, 0.02f}, 3 };
-    static const Dm2Paint tooth = { {1.7f, 1.05f, 0.45f}, 1 };
-    wall_ball(f, 112, 71, 46, 13, 11, 13, paint);
-    wall_ball(f, 112, 82, 52, 9, 6, 8, paint);
-    wall_ball(f, 112, 91, 51, 8, 5, 7, paint);
-    for (int i = 0; i < 2; ++i) {
-        const float s = i ? 1.0f : -1.0f;
-        wall_ball(f, 112 + 4.6f * s, 76, 57.0f, 3.2f, 2.9f, 2.6f, &socket);
-        wall_bar(f, 112 + 5 * s, 80, 55, 112 + 10 * s, 76, 49, 2, 1.6f, 3, paint);
-        for (int k = 0; k < 4; ++k)
-            wall_petal(f, (const float[3][3]){ {112 + 16 * s, 72.0f + 4 * (float)k, 48},
-                       {112 + 26 * s, 68.0f + 4 * (float)k, 48}, {112 + 32 * s, 80.0f + 5 * (float)k, 40} }, 3,
-                       paint);
+    const float d = sqrtf(x * x / (rx * rx) + y * y / (ry * ry));
+    const float t = fminf(1.0f, fmaxf(0.0f, (1.16f - d) / 0.32f));
+    return t * t * (3 - 2 * t);
+}
+
+/* u runs around the pot from the middle of a skull and v down, in the units of
+ * the wall things. */
+static float cauldron_relief(float u, float v)
+{
+    const float side = fabsf(u), x = side / 1.24f, y = (v + 1) / 1.24f;
+    float up = 3.4f * fmaxf(cauldron_bump(x, y + 4, 13.0f, 10.5f), 0.9f * cauldron_bump(x, y - 8, 8.0f, 7.0f));
+    up += 1.0f * cauldron_bump(x - 9.0f, y - 2.6f, 3.0f, 1.5f); /* cheek */
+    up += 0.8f * cauldron_bump(x, y + 1, 1.1f, 3.0f); /* bridge of the nose */
+    up -= 5.0f * cauldron_bump(x - 5.2f, y + 2.0f - 0.22f * (x - 5.2f), 3.5f, 2.9f);
+    up -= 3.0f * cauldron_bump(x, y - 3.4f, 0.9f + 0.30f * fmaxf(0, y - 2), 1.8f);
+    if (y > 6.2f && y < 13 && x < 7) {
+        const float row = fminf(1.0f, fminf(y - 6.2f, 13 - y)) * fminf(1.0f, 7 - x);
+        up += row * (0.8f * fabsf(sinf(1.5f * x)) - 1.6f * expf(-3.0f * (y - 9.6f) * (y - 9.6f)));
     }
-    wall_ball(f, 112, 82.5f, 58.6f, 1.2f, 1.7f, 1.2f, &socket);
-    for (int i = 0; i < 6; ++i)
-        wall_bar(f, 107.5f + 1.8f * (float)i, 86.5f, 57.5f, 107.5f + 1.8f * (float)i, 92, 57, 0.9f, 0.8f, 3, &tooth);
+    if (side > 17) {
+        /* Tongues of fire that rise and lean away from the skull. */
+        const float w = side - 17, lick = sinf(0.62f * w + 0.30f * v + 1.1f * sinf(0.33f * v + 0.2f * w));
+        const float top = -12 + 5 * sinf(0.8f * w);
+        const float room = fminf(1.0f, 0.3f * w) * fminf(1.0f, fmaxf(0.0f, 0.10f * (v - top))) *
+            fminf(1.0f, fmaxf(0.0f, 0.2f * (18 - v)));
+        up += 3.2f * room * powf(0.5f + 0.5f * lick, 1.4f);
+    }
+    return up;
+}
+
+static void cauldron_point(const void *shape, float a, float b, float out[3])
+{
+    static const float pot[][2] = { /* radius and height */
+        {29, 0}, {43, 2.5f}, {52, 9}, {55, 18}, {52, 28}, {45, 36.5f}, {40.5f, 41}, {42.5f, 43.5f}, {46.5f, 46},
+        {46.5f, 48.6f}, {42, 49.6f} };
+    const DM2_ModernFixture *f = shape;
+    const float turn = 1.5707963f * (a - 0.5f), at = b * (float)(SDL_arraysize(pot) - 1);
+    const int i = (int)fminf(fmaxf(at, 0), (float)SDL_arraysize(pot) - 2);
+    const float t = at - (float)i;
+    float p[2], y, r;
+    for (int k = 0; k < 2; ++k) {
+        /* A curve through the points, so that the pot has no edges. */
+        const float p1 = pot[i][k], p2 = pot[i + 1][k];
+        const float p0 = i ? pot[i - 1][k] : p1, p3 = i + 2 < (int)SDL_arraysize(pot) ? pot[i + 2][k] : p2;
+        p[k] = p1 + 0.5f * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+    }
+    y = STAND_FLOOR - p[1];
+    r = p[0] + (p[1] < 40 ? cauldron_relief(51 * turn, y - 79) * fminf(1.0f, 0.3f * (40 - p[1])) : 0.0f);
+    wall_at(f, 112 + r * sinf(turn), y, r * cosf(turn), out);
 }
 
 static void stand_cauldron(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const float pot[][2] = { {0.25f, 0}, {0.36f, 0.03f}, {0.425f, 0.09f}, {0.440f, 0.15f},
-        {0.41f, 0.23f}, {0.34f, 0.31f}, {0.320f, 0.325f}, {0.350f, 0.335f}, {0.372f, 0.36f},
-        {0.365f, 0.385f}, {0.335f, 0.395f}, {0.300f, 0.385f}, {0.285f, 0.34f} };
-    static const float brew[][2] = { {0.300f, 0.362f}, {0, 0.362f} };
+    static const float lip[][2] = { {0.335f, 0.3955f}, {0.318f, 0.392f}, {0.300f, 0.382f}, {0.285f, 0.34f} };
+    static const float brew[][2] = { {0.303f, 0.372f}, {0, 0.372f} };
     static const float hood[][2] = { {0, 0.590f}, {0.38f, 0.585f}, {0.41f, 0.570f}, {0.43f, 0.578f},
         {0.425f, 0.635f}, {0.40f, 0.645f}, {0.29f, 0.70f}, {0.28f, 0.72f} };
-    static const Dm2Paint green = { {0.06f, 0.42f, 0.10f}, 1 };
+    static const Dm2Paint green = { {0.05f, 0.55f, 0.10f}, 3 };
     const float base = -DM2_SCENE_GROUND;
-    add_turned(frame, f->x, f->z, base, pot, SDL_arraysize(pot), 52, 3, &s_paintBronze, 0);
+    add_turned(frame, f->x, f->z, base, lip, SDL_arraysize(lip), 52, 3, &s_paintBronze, 0);
     add_turned(frame, f->x, f->z, base, brew, 2, 40, 3, &green, 0);
     add_turned(frame, f->x, f->z, base, hood, SDL_arraysize(hood), 52, 3, &s_paintPlate, 0);
     for (int i = 0; i < 20; ++i) {
         const float a = 0.314159f * (float)i;
         wall_ball(f, 112 + 53.5f * cosf(a), 27, 53.5f * sinf(a), 1.2f, 1.2f, 1.2f, &s_paintSteel);
     }
+    for (int i = 0; i < 9; ++i) {
+        const float a = 2.4f * (float)i, r = 10.0f * sqrtf((float)i);
+        wall_ball(f, 112 + r * cosf(a), STAND_FLOOR - 46.8f, r * sinf(a), 3.2f - 0.2f * (float)i, 1.5f,
+                  3.2f - 0.2f * (float)i, &green);
+    }
     /* The Original shows the skull from every side. */
     for (int side = 0; side < 4; ++side) {
+        float inside[3];
         stand_way(frame, f->heading + side);
-        stand_mask(f, &s_paintBronze);
+        wall_at(f, 112, 80, 0, inside);
+        for (int i = 0; i < 2; ++i) {
+            static const Dm2Paint soot = { {0.05f, 0.022f, 0.008f}, 3 };
+            wall_ball(f, 112 + (i ? 6.6f : -6.6f), 75.4f, 47.6f, 3.5f, 2.9f, 3.2f, &soot);
+        }
+        /* Nobody sees the far side. */
+        if (s_standOut[1] > 0.5f)
+            add_patch(cauldron_point, f, 16, 20, 3, inside, (float[2]){ 0.65f, 0.45f }, &s_paintBronze, 0);
+        else
+        {
+            static const Dm2Paint worn = { {1.25f, 0.56f, 0.12f}, 3 };
+            const int first = s_dm2gl.count;
+            add_patch(cauldron_point, f, 84, 84, 3, inside, (float[2]){ 0.65f, 0.45f }, &worn, 0);
+            /* Soot stays where nobody can polish. */
+            for (int n = first; n + 5 < s_dm2gl.count; n += 6) {
+                /* One color for both triangles of a patch, from its middle. */
+                Dm2Vertex *q = &s_dm2gl.vertices[n];
+                const float u = 80 * (0.5f * (q[0].uv[0] + q[2].uv[0]) * 1.5f / 0.65f - 0.5f);
+                const float y = DM2_SCENE_HORIZON - 62.5f * (q[0].at[1] + q[2].at[1]);
+                const float clean = y < 62 ? 1.0f
+                    : fminf(1.0f, fmaxf(0.30f, 0.50f + 0.17f * cauldron_relief(u, y - 79)));
+                for (int i = 0; i < 6; ++i)
+                    for (int k = 0; k < 3; ++k) q[i].paint[k] = (uint8_t)((float)q[i].paint[k] * clean);
+            }
+        }
     }
 }
 

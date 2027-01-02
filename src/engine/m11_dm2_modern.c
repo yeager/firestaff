@@ -561,7 +561,7 @@ static const Figure s_figures[] = {
     { 1, 9, 212, 112.0f, 124.0f, 4.0f, 38.0f, {1.0f, 1.0f, 1.0f} },   /* knight on a slab */
     { 1, 113, 214, 112.0f, 72.5f, 4.0f, 17.0f, {1.0f, 1.0f, 1.0f} },  /* skull */
     { 1, 120, 216, 115.0f, 122.0f, 1.0f, 44.0f, {1.15f, 1.75f, 1.2f} }, /* globe plant */
-    { 1, 119, 217, 124.0f, 123.0f, 4.0f, -56.0f, {1.55f, 1.35f, 0.72f} }, /* star flower */
+    { 1, 119, 217, 124.0f, 123.0f, 4.0f, -56.0f, {2.2f, 1.9f, 0.90f} }, /* star flower */
     { 1, 69, 218, 115.0f, 124.0f, 1.0f, 31.0f, {1.0f, 1.0f, 1.0f} },  /* toadstools */
     { 1, 70, 218, 115.0f, 124.0f, 1.0f, 31.0f, {0.50f, 0.72f, 0.66f} },
     { 0, 4, 219, 0, 0, 0, 112.0f, {1.0f, 1.0f, 1.0f} },   /* entwined tree */
@@ -585,6 +585,11 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
         body.y = (DM2_SCENE_HORIZON - made->foot) / 160.0f;
         body.z = f->z + (f->wall == 1 ? -out : f->wall == 2 ? -along : along);
         body.turn = f->wall == 1 ? 3.1415927f : f->wall == 2 ? -1.5707963f : 1.5707963f;
+        if (f->type == 119 && f->wall != 1) {
+            /* This flower turns its face to the party, as Original shows. */
+            body.turn += f->wall == 2 ? -0.85f : 0.85f;
+            body.x += f->wall == 2 ? -0.05f : 0.05f;
+        }
         body.width = f->heading ? -made->wide : made->wide;
         body.size = fabsf(made->wide) * 125.4f / 160.0f;
     } else {
@@ -1005,9 +1010,16 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     if ((p->type == 25 || p->type == 56) && f->state) {
         const float away = out + (p->type == 25 ? 0.075f : 0.06f);
         const int hearth = p->type == 56;
-        add_effect(scene, 1, f->x + (f->wall == 2 ? -away : f->wall == 3 ? away : 0),
-                   f->z - (f->wall == 1 ? away : 0), hearth ? 0.035f : 0.385f,
-                   hearth ? 0.38f : 0.60f, hearth ? 0.46f : 0.17f, 1.0f);
+        if (hearth && f->wall != 1) {
+            /* The flames face the eye, so along a side wall they come in
+             * narrow pieces, or they would stand out into the room. */
+            for (int i = 2; i >= 0; --i)
+                add_effect(scene, 1, f->x + (f->wall == 2 ? -away : away), f->z + 0.13f * (float)(i - 1),
+                           0.035f, i == 1 ? 0.36f : 0.27f, 0.13f, i == 1 ? 1.0f : 0.0f);
+        } else
+            add_effect(scene, 1, f->x + (f->wall == 2 ? -away : f->wall == 3 ? away : 0),
+                       f->z - (f->wall == 1 ? away : 0), hearth ? 0.035f : 0.385f,
+                       hearth ? 0.38f : 0.60f, hearth ? 0.46f : 0.17f, 1.0f);
     }
     if (p->type == 66) {
         /* The gate stands just before its wall. */
