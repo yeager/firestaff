@@ -80,7 +80,9 @@ static int draw_state(void* user,struct GameWorld_Compat* world,int champion)
     struct Service* s=user;if(world!=&f.world||champion!=0||s->draws>=s->removes){s->bad=1;return 0;}
     ++s->draws;return !s->rejectDraw;
 }
-static int actual_c38_theft(uint32_t coldSeed,int requiredThefts,int initialLuck,int initialMin,int initialMax)
+/* staleChest: both things come from a chest and still point at each other, as
+ * CHEST.C F0333 leaves them. The theft has to end that list (BUG0_12). */
+static int actual_c38_theft_from(int staleChest,uint32_t coldSeed,int requiredThefts,int initialLuck,int initialMin,int initialMax)
 {
     struct TickInput_Compat input={0};struct TickResult_Compat result={0};
     DM1RuntimeContext_Compat context={0};
@@ -102,6 +104,9 @@ static int actual_c38_theft(uint32_t coldSeed,int requiredThefts,int initialLuck
         scrolls[i].next=THING_ENDOFLIST;scrolls[i].textStringThingIndex=0;scrolls[i].closed=1;
         rt_word(rawScrolls+4*i,THING_ENDOFLIST);rt_word(rawScrolls+4*i+2,1u<<10);
         hero->inventory[dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(i+8)]=(unsigned short)((7<<10)|i);
+    }
+    for(int i=0;staleChest&&i<2;++i){
+        scrolls[i].next=(unsigned short)((7<<10)|(1-i));rt_word(rawScrolls+4*i,scrolls[i].next);
     }
     f.things.scrolls=scrolls;f.things.rawThingData[7]=rawScrolls;
     f.things.scrollCount=f.things.thingCounts[7]=f.dungeon.header.thingCounts[7]=2;
@@ -192,6 +197,10 @@ static int actual_c38_theft(uint32_t coldSeed,int requiredThefts,int initialLuck
         f.world.timeline.nowTick==103);
     RT_CHECK(f.rawGroups[5]==0&&f.groups[0].health[0]==100&&F0729a_TIMELINE_ValidateNativePC34_Compat(&f.world.timeline));
     return 1;
+}
+static int actual_c38_theft(uint32_t coldSeed,int requiredThefts,int initialLuck,int initialMin,int initialMax)
+{
+    return actual_c38_theft_from(0,coldSeed,requiredThefts,initialLuck,initialMin,initialMax);
 }
 static int literal_first_removal(struct Oracle* o)
 {
@@ -314,7 +323,8 @@ int main(void)
 {
     /* Seeds come from the literal model above, not from engine results. */
     if(!actual_c38_theft(0,2,0,0,0)||!actual_c38_theft(22,0,0,0,0)||
-       !actual_c38_theft(8,2,-5,-10,50))return 1;
+       !actual_c38_theft(8,2,-5,-10,50)||
+       !actual_c38_theft_from(1,0,2,0,0,0)||!actual_c38_theft_from(1,8,2,-5,-10,50))return 1;
     if(!actual_c38_service_failure(1)||!actual_c38_service_failure(0))return 1;
     puts("PASS genuine native C38 F0193 hand theft and Lucky no-theft");return 0;
 }

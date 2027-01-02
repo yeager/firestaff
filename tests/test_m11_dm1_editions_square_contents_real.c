@@ -340,8 +340,9 @@ static int wall_text(const char *archive, const char *md5)
 {
     static unsigned char visible[1024];
     static uint8_t page[VIEW_WIDTH * VIEW_HEIGHT];
+    static unsigned char hole[WIDTH * HEIGHT];
     unsigned key;
-    int top, bottom, count, i, drawn = 0;
+    int top, bottom, count, i, drawn = 0, uneven = 0, through;
     M11_GameView_Shutdown(&game);
     M11_GameView_Init(&game);
     CHECK(start(archive, md5), "start");
@@ -363,6 +364,29 @@ static int wall_text(const char *archive, const char *md5)
     count = changed(&top, &bottom);
     CHECK(count > 200 && count < 2500 && top >= 28 && bottom <= 90,
           "wall text: %d pixels, rows %d to %d", count, top, bottom);
+    /* F0107 writes the text with its wall, so it grows dark with the view. */
+    game.world.magic.magicalLightAmount = 0;
+    draw("text", 1, 1, 0);
+    for (i = VIEW_TOP * WIDTH; i < (VIEW_TOP + VIEW_HEIGHT) * WIDTH; ++i)
+        if (i % WIDTH < VIEW_WIDTH) uneven += frame[i] >> 4 != frame[VIEW_TOP * WIDTH] >> 4;
+    SHOWN(!uneven && frame[VIEW_TOP * WIDTH] >> 4, "wall text in the dark: %d pixels of another"
+          " light than %d", uneven, frame[VIEW_TOP * WIDTH] >> 4);
+    /* F0124 opens the hole of Thieves Eye in the finished wall, text and all. */
+    game.world.magic.magicalLightAmount = 300;
+    game.world.lifecycle.status.thievesEyeCount = 1;
+    draw("text", 2, 1, 0);
+    memcpy(hole, frame, sizeof(hole));
+    for (i = 0; i < game.world.things->textStringCount; ++i)
+        game.world.things->textStrings[i].visible = 0;
+    M11_GameView_Draw(&game, empty, WIDTH, HEIGHT);
+    for (i = 0; i < game.world.things->textStringCount; ++i)
+        game.world.things->textStrings[i].visible = visible[i];
+    memcpy(frame, hole, sizeof(hole));
+    through = changed(&top, &bottom);
+    SHOWN(through < count * 3 / 4,
+          "wall text with Thieves Eye: %d of %d pixels", through, count);
+    printf("wall text: %d pixels, %d with Thieves Eye\n", count, through);
+    game.world.lifecycle.status.thievesEyeCount = 0;
     memset(page, 255, sizeof(page));
     key = M11_GameView_DrawDm1ModernWallFace(&game, 1, 0, 0, page);
     for (i = 0; i < VIEW_WIDTH * VIEW_HEIGHT; ++i) drawn += page[i] != 255;
@@ -426,6 +450,90 @@ static int hidden_door(const char *archive, const char *md5)
     return 1;
 }
 
+/* MENU.C F0407 (MEDIA263): only the Atari ST program lets a champion climb
+ * down a pit that a creature floats over. */
+static int rope(const char *archive, const char *md5)
+{
+    const struct DungeonMapDesc_Compat *map;
+    int x, y, pass;
+    unsigned short *first = NULL;
+    for (pass = 0; pass < 2; ++pass) {
+        M11_GameView_Shutdown(&game);
+        M11_GameView_Init(&game);
+        CHECK(start(archive, md5), "start");
+        map = &game.world.dungeon->maps[MAP];
+        for (x = 0; x < map->width; ++x) {
+            for (y = 1; y < map->height; ++y) {
+                first = first_thing(MAP, x, y);
+                if (first && *first < 0xfffe && ((*first >> 10) & 15) == 4) break;
+            }
+            if (y < map->height) break;
+        }
+        CHECK(x < map->width, "a group on level 2");
+        game.world.dungeon->tiles[MAP].squareData[x * map->height + y] = 2 << 5 | 0x18;
+        game.world.dungeon->tiles[MAP].squareData[x * map->height + y - 1] =
+            (unsigned char)(0x20 |
+                (game.world.dungeon->tiles[MAP].squareData[x * map->height + y - 1] & 0x10));
+        if (!pass) *first = 0xfffe;
+        game.world.party.mapIndex = game.world.partyMapIndex = MAP;
+        game.world.party.mapX = x;
+        game.world.party.mapY = y - 1;
+        game.world.party.direction = SOUTH;
+        game.world.newPartyMapIndex = -1;
+        game.world.party.championCount = 1;
+        game.world.party.champions[0].present = 1;
+        game.world.party.champions[0].hp.current = game.world.party.champions[0].hp.maximum = 100;
+        (void)M11_GameView_TriggerNonMeleeActionByIndex(&game, 0, 10 /* CLIMB DOWN */);
+        SHOWN((game.world.party.mapY != y - 1 || game.world.party.mapIndex != MAP) ==
+                  (!pass || game.assetLoader.atariStDm1),
+              "rope over a pit %s: level %d (%d,%d)",
+              pass ? "under a creature" : "without a creature",
+              game.world.party.mapIndex + 1, game.world.party.mapX, game.world.party.mapY);
+    }
+    return 1;
+}
+
+/* DUNVIEW.C F0115 gives a small thing on the floor more room than its picture
+ * for the click: seven rows above its middle, in every edition. */
+static int small_thing(const char *archive, const char *md5)
+{
+    static const int above[3] = {0, 3, 9};
+    int i, pass, x, y, left = VIEW_WIDTH, right = -1, top, bottom;
+    for (pass = 0; pass < 3; ++pass) {
+        struct DungeonThings_Compat *things;
+        const unsigned short coin = (unsigned short)(10 << 10 | 3 << 14);
+        CHECK(open_field(archive, md5), "start");
+        things = game.world.things;
+        things->junks[0].type = 6; /* COPPER COIN */
+        things->junks[0].next = 0xfffe;
+        things->rawThingData[10][0] = 0xfe;
+        things->rawThingData[10][1] = 0xff;
+        things->rawThingData[10][2] = 6;
+        M11_GameView_Draw(&game, empty, WIDTH, HEIGHT);
+        CHECK(F0514_DUNGEON_LinkThingToList_Compat(game.world.dungeon, things, coin,
+                  0xfffe, MAP, X, Y), "put a coin at the party's feet");
+        draw("coin", pass, 0, 0);
+        CHECK(changed(&top, &bottom) > 4 && bottom - top < 10, "coin rows %d to %d", top, bottom);
+        for (y = top; y <= bottom; ++y)
+            for (x = 0; x < VIEW_WIDTH; ++x)
+                if (frame[(VIEW_TOP + y) * WIDTH + x] != empty[(VIEW_TOP + y) * WIDTH + x]) {
+                    if (x < left) left = x;
+                    if (x > right) right = x;
+                }
+        game.world.party.championCount = 1;
+        game.world.party.activeChampionIndex = 0;
+        game.world.party.champions[0].present = 1;
+        game.world.party.champions[0].hp.current = game.world.party.champions[0].hp.maximum = 100;
+        (void)M11_GameView_HandlePointerButton(&game, (left + right) / 2,
+            VIEW_TOP + top - above[pass], M11_DM1_MOUSE_MASK_LEFT);
+        for (i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(&game);
+        SHOWN((DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&game) != 0xffff) == (pass < 2),
+              "click %d rows above a coin in rows %d to %d: hand %04x", above[pass], top, bottom,
+              DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&game));
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PANELS_ARCHIVE");
@@ -438,9 +546,9 @@ int main(int argc, char **argv)
     if (!start(archive, argv[1])) { fprintf(stderr, "FAIL start\n"); return 1; }
     early_edition = game.assetLoader.atariStDm1 ||
         (game.assetLoader.legacyDm1 && game.assetLoader.legacyBigEndian);
-    ok = wall_text(archive, argv[1]) && teleporters(archive, argv[1]) &&
+    ok = wall_text(archive, argv[1]) && small_thing(archive, argv[1]) && teleporters(archive, argv[1]) &&
          spells(archive, argv[1]) && explosions(archive, argv[1]) && creatures() &&
-         hidden_door(archive, argv[1]) && !missing;
+         hidden_door(archive, argv[1]) && rope(archive, argv[1]) && !missing;
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS");
     return !ok;

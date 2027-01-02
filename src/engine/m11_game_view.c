@@ -2305,12 +2305,32 @@ typedef struct M11_Dm1RenderedPileTarget {
     int y;
     int w;
     int h;
+    int alcove; /* F0115 C04: lies in the alcove of the wall, not on the floor */
 } M11_Dm1RenderedPileTarget;
 
 #define M11_DM1_RENDERED_PILE_TARGET_MAX 256
 static M11_Dm1RenderedPileTarget
     s_m11_dm1_rendered_pile_targets[M11_DM1_RENDERED_PILE_TARGET_MAX];
 static int s_m11_dm1_rendered_pile_target_count;
+static void m11_dm1_publish_alcove_target(const M11_GameViewState* state,
+    unsigned short thing, int mapX, int mapY,
+    const M11_Dm1FloorItemHostPresentationReceipt* drawn)
+{
+    M11_Dm1RenderedPileTarget* target;
+    if (!drawn->valid || drawn->destinationW <= 0 || drawn->destinationH <= 0 ||
+        s_m11_dm1_rendered_pile_target_count >= M11_DM1_RENDERED_PILE_TARGET_MAX)
+        return;
+    target = &s_m11_dm1_rendered_pile_targets[s_m11_dm1_rendered_pile_target_count++];
+    target->valid = target->alcove = 1;
+    target->thing = thing;
+    target->mapIndex = state->world.party.mapIndex;
+    target->mapX = mapX;
+    target->mapY = mapY;
+    target->x = drawn->destinationX;
+    target->y = drawn->destinationY;
+    target->w = drawn->destinationW;
+    target->h = drawn->destinationH;
+}
 /* ReDMCSB DUNVIEW.C F0115:4923-5109 resolves each C2500/F0635 object box;
  * CLIKVIEW.C F0377:410-415 hit-tests the frame-owned view-cell zone. Firestaff
  * pairs its current successfully drawn box with that source view-cell so input
@@ -33499,8 +33519,19 @@ static void m11_c71_refresh_icon(M11_GameViewState* state,int hero)
     if(state)m11_c71_refresh_icon_count(state,hero,state->world.magic.event71CountInvisibility>0);
 }
 static int m11_v1_champion_icon_invisibility_remap(int paletteIndex);
+/* CHAMDRAW.C F0622 and PANEL.C F0354 (MEDIA720): only PC 3.4, Amiga 3.x and
+ * FM Towns 3.1 show that the party is invisible. Atari ST, Amiga 2.x, FM Towns
+ * 2.0 and Apple IIgs draw the icons and the portrait as always. */
+static int m11_dm1_shows_invisibility(const M11_GameViewState* state)
+{
+    return state && (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ||
+        (!state->world.iigsCreatureProfileBound &&
+         state->world.dm1MeleeEdition != DM1_MELEE_EDITION_ATARI_AMIGA2 &&
+         state->world.dm1MeleeEdition != DM1_MELEE_EDITION_FMTOWNS));
+}
 static int m11_c71_icon_invisible(const M11_GameViewState* state,int hero)
 {
+    if (!m11_dm1_shows_invisibility(state)) return 0;
     /* CHAMDRAW.C F0622:39-65 reads the party's Event71 count for every
      * F31 formation icon. The M11 magic mirror can lag a native cast/expiry. */
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
@@ -70580,6 +70611,7 @@ static int m11_dm1_front_wall_click_point(M11_GameViewState *state,
  * material below C05's generic wall-ornament rectangle.  Keep the C05 box
  * for bare ornaments and sensors, but let the rendered original material
  * own the object interaction zone. */
+static int m11_dm1_pile_at(const M11_GameViewState* state, int localX, int localY);
 static int m11_dm1_alcove_item_hit_test(
     const M11_GameViewState *state, int x, int y) {
     const M11_Dm1FloorItemHostPresentationReceipt *receipt =
@@ -70591,6 +70623,13 @@ static int m11_dm1_alcove_item_hit_test(
         m11_is_dm1_source_kind(state->sourceKind);
     const int sourceBlitOwnsHitBox = dm1Source &&
         (receipt->usesF0791Blit || receipt->sourceZone == -1);
+    if (dm1Source) {
+        /* F0377 asks the alcove's own rectangle only with an empty hand. */
+        const int top = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) ==
+            THING_NONE ? m11_dm1_pile_at(state, x - M11_VIEWPORT_X,
+                                         y - M11_VIEWPORT_Y) : -1;
+        return top >= 0 && s_m11_dm1_rendered_pile_targets[top].alcove;
+    }
 
     return receipt->valid && !receipt->floorItemLane &&
            sourceBlitOwnsHitBox && receipt->destinationW > 0 &&
@@ -70841,37 +70880,94 @@ int M11_GameView_TheronPileBox(const M11_GameViewState* state, int cell,
     return 1;
 }
 
-/* ReDMCSB CLIKVIEW.C F0373 tests the G2210 rectangle assembled by F0115,
- * then moves that rectangle's G0292 pile-top object into G4055.  Targets are
- * stored in paint order, so scan backwards to match the visible top object. */
+/* DUNVIEW.C F0115 keeps one clickable rectangle for each of the five piles in
+ * reach: the two at the party's feet, the two nearest cells of the square ahead
+ * and the alcove (4). The first object drawn in a pile sets it, and a small one gets more
+ * room; later objects only widen it. The last one drawn is the pile's top.
+ * CLIKVIEW.C F0377 asks the piles in cell order. Returns the top's index in
+ * the painted list, or -1. */
+static int m11_dm1_pile_at(const M11_GameViewState* state,
+                           int localX, int localY)
+{
+    struct { int top, left, right, upper, lower; } pile[5];
+    const int direction = state->world.party.direction & 3;
+    int i, viewCell, dx, dy;
+    for (i = 0; i < 5; ++i) pile[i].top = -1;
+    F0701_MOVEMENT_GetStepDelta_Compat(direction, MOVE_FORWARD, &dx, &dy);
+    for (i = 0; i < s_m11_dm1_rendered_pile_target_count; ++i) {
+        const M11_Dm1RenderedPileTarget* target =
+            &s_m11_dm1_rendered_pile_targets[i];
+        const int ahead = target->mapX != state->world.party.mapX ||
+                          target->mapY != state->world.party.mapY;
+        int left = target->x - M11_VIEWPORT_X, right = left + target->w - 1;
+        int upper = target->y - M11_VIEWPORT_Y, lower = upper + target->h - 1;
+        if (!target->valid || target->mapIndex != state->world.party.mapIndex ||
+            target->w <= 0 || target->h <= 0 ||
+            (ahead && (target->mapX != state->world.party.mapX + dx ||
+                       target->mapY != state->world.party.mapY + dy))) continue;
+        viewCell = (int)((THING_GET_CELL(target->thing) - (unsigned int)direction) & 3u);
+        if (target->alcove) viewCell = 4;
+        if ((viewCell >= 2) != ahead) continue;
+        if (pile[viewCell].top >= 0) {
+            if (left < pile[viewCell].left) pile[viewCell].left = left;
+            if (right > pile[viewCell].right) pile[viewCell].right = right;
+            if (upper < pile[viewCell].upper) pile[viewCell].upper = upper;
+            if (lower > pile[viewCell].lower) pile[viewCell].lower = lower;
+        } else if (m11_is_dm1_media009(state)) {
+            /* MEDIA009: Atari ST and Amiga 2.x give height only. */
+            if (lower - upper < 14) {
+                const int half = (lower - upper) >> 1;
+                upper += half - 7;
+                if (half < 4) lower -= half - 3;
+            }
+            pile[viewCell].left = left;
+            pile[viewCell].right = right;
+            pile[viewCell].upper = upper;
+            pile[viewCell].lower = lower;
+        } else {
+            int width = target->w, height = target->h;
+            if (target->h < 15) {
+                if (height < 11) height = 11;
+                upper += (target->h >> 1) - 7;
+            }
+            if (target->w < 14) {
+                width = 14;
+                left += (target->w >> 1) - 7;
+            }
+            pile[viewCell].left = left;
+            pile[viewCell].right = left + width - 1;
+            pile[viewCell].upper = upper;
+            pile[viewCell].lower = upper + height - 1;
+        }
+        pile[viewCell].top = i;
+    }
+    for (viewCell = 0; viewCell < 5; ++viewCell)
+        if (pile[viewCell].top >= 0 &&
+            localX >= pile[viewCell].left && localX <= pile[viewCell].right &&
+            localY >= pile[viewCell].upper && localY <= pile[viewCell].lower)
+            return pile[viewCell].top;
+    return -1;
+}
+
+/* CLIKVIEW.C F0373 moves the top of the clicked pile (G0292) into the
+ * leader's hand. */
 static int m11_c080_grab_rendered_pile_target(M11_GameViewState* state,
                                               int localX,
                                               int localY) {
     int i;
-    int top;
-    int screenX;
-    int screenY;
 
     if (!state || !state->active ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE) {
         return 0;
     }
-    screenX = localX + M11_VIEWPORT_X;
-    screenY = localY + M11_VIEWPORT_Y;
-    top = state->theronCampaign
-        ? m11_theron_pile_top_at(state, localX, localY) : -1;
-    if (state->theronCampaign && top < 0) return 0;
-    for (i = s_m11_dm1_rendered_pile_target_count - 1; i >= 0; --i) {
+    /* Theron's Quest takes things out of an alcove by the same test. */
+    i = state->theronCampaign ? m11_theron_pile_top_at(state, localX, localY)
+                              : m11_dm1_pile_at(state, localX, localY);
+    if (i >= 0 && (state->theronCampaign ||
+                   !s_m11_dm1_rendered_pile_targets[i].alcove)) {
         const M11_Dm1RenderedPileTarget* target =
             &s_m11_dm1_rendered_pile_targets[i];
         char itemName[48];
-        if (top >= 0 ? i != top :
-            !target->valid || target->mapIndex != state->world.party.mapIndex ||
-            screenX < target->x ||
-            screenX >= target->x + target->w || screenY < target->y ||
-            screenY >= target->y + target->h) {
-            continue;
-        }
         if (target->mapX != state->world.party.mapX ||
             target->mapY != state->world.party.mapY) {
             /* CLIKVIEW.C F0373:99-116 leaves a front-square object alone
@@ -72083,7 +72179,9 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         /* Wall ornament zone: alcove grab or wall sensor trigger */
         if (alcoveItemHit ||
             m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
-            if (facingAlcove) {
+            if (facingAlcove &&
+                (alcoveItemHit || !m11_is_dm1_source_kind(state->sourceKind) ||
+                 strcmp(state->sourceId, "dm1") != 0)) {
                 /* Grab from alcove (front cell, view cell 2 = back-right
                  * for front square in DM1's cell numbering). Theron's Quest
                  * wants the click on the things themselves, tried above. */
@@ -77337,6 +77435,8 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
                     pile, cell->relForward, cell->relSide, 1, -1, -1)) continue;
             M11_Dm1FloorItemHostPresentationReceipt *item =
                 &s_m11_dm1_alcove_item_host_presentation_receipt;
+            m11_dm1_publish_alcove_target(state, cell->floorItemThings[ii],
+                cell->mapX, cell->mapY, item);
             if (item->modernPage <= 0) continue;
             if (!dm1_v1_f0115_alcove_item_material_plan_pc34(
                     &material, cell->floorItemTypes[ii], sourceSubtype,
@@ -77399,6 +77499,8 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
                     cell->floorItemTypes[ii], sourceSubtype, cell->mapX,
                     cell->mapY, cell->floorItemCells[ii], ii,
                     cell->relForward - 1,
+                    &s_m11_dm1_alcove_item_host_presentation_receipt);
+                m11_dm1_publish_alcove_target(state, thing, cell->mapX, cell->mapY,
                     &s_m11_dm1_alcove_item_host_presentation_receipt);
             }
             continue;
@@ -77485,6 +77587,9 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
                 cell->floorItemTypes[ii], sourceSubtype,
                 cell->mapX, cell->mapY, cell->floorItemCells[ii], ii,
                 cell->relForward - 1,
+                &s_m11_dm1_alcove_item_host_presentation_receipt);
+            m11_dm1_publish_alcove_target(state, cell->floorItemThings[ii],
+                cell->mapX, cell->mapY,
                 &s_m11_dm1_alcove_item_host_presentation_receipt);
         }
     }
@@ -82777,6 +82882,7 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
             target->y = presentation->destinationY;
             target->w = presentation->destinationW;
             target->h = presentation->destinationH;
+            target->alcove = 0;
         }
     }
     return drawn;
@@ -85330,6 +85436,7 @@ static void m11_draw_dm1_d0c_floor_item_pass(const M11_GameViewState* state,
                         target->y = receipt->destinationY;
                         target->w = receipt->destinationW;
                         target->h = receipt->destinationH;
+                        target->alcove = 0;
                     }
                 }
             }
@@ -89253,8 +89360,7 @@ static int m11_spawn_action_projectile_ex(M11_GameViewState* state,
             if (sourceCall != M11_SOURCE_PROJECTILE_F0328_DIRECT) {
                 /* CHAMPION.C F0326:2070-2074 / MEDIA348 I34E. Direct
                  * F0328 owns its separate identical tail after this call. */
-                state->world.projectileDisabledMovementTicks = 4;
-                state->world.lastProjectileDisabledMovementDirection = input.direction;
+                F0326_ORCH_DisableMovementAfterShot_Compat(&state->world, input.direction);
             }
         }
         m11_process_emissions_only(state, &reclaimed);
@@ -94601,7 +94707,9 @@ static int m11_perform_climb_down_f0407(M11_GameViewState* state,
             ((frontSquare & DUNGEON_SQUARE_MASK_TYPE) >> 5) ==
             DUNGEON_ELEMENT_PIT;
     }
-    climbIn.frontSquareHasGroup =
+    /* MENU.C F0407 (MEDIA263): the Atari ST game does not look for a group
+     * levitating over the pit. */
+    climbIn.frontSquareHasGroup = !state->assetLoader.atariStDm1 &&
         F0708_MOVEMENT_IsPartyStepBlockedByGroup_Compat(
             state->world.dungeon, state->world.things, &state->world.party,
             MOVE_FORWARD);
@@ -95450,7 +95558,7 @@ static int m11_draw_dm1_formation_cursor(const M11_GameViewState* state,
         strip->height != 14 ||
         !DM1_ChampionPanel_BuildIconBitmapModel(hero, state->world.party.champions[hero].direction,
             state->world.party.direction,
-            F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)?state->dm1C71HeldIconInvisible:
+            !m11_dm1_shows_invisibility(state)?0:F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)?state->dm1C71HeldIconInvisible:
                 state->world.magic.event71CountInvisibility, &model)) return 1;
     for (int y = 0; y < 14; ++y) for (int x = 0; x < 18; ++x) {
         unsigned char pixel = strip->pixels[y * strip->width + model.sourceX + x] & 15;
@@ -102231,7 +102339,7 @@ static void m11_repaint_dm1_f0128_front_wall_inscription(
         return;
     }
     /* F0128:8318-8616 already cleared both surfaces at frame entry.
-     * This post-palette D1C pass must preserve F0107's side/depth material. */
+     * This D1C pass must preserve F0107's side/depth material. */
     memset(&s_m11_dm1_inscription_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_inscription_host_presentation_receipt));
     if (!state || !framebuffer ||
@@ -103891,6 +103999,11 @@ static void m11_draw_viewport(M11_GameViewState* state,
     m11_dm1_f0128_dispatch_foreground_square(
         state, framebuffer, framebufferWidth, framebufferHeight, frames,
         cells, &visibility, &dm1F0128Plan, DM1_V1_F0128_VIEW_SQUARE_D1C);
+    /* F0107 writes the text with its wall (F0124 C00), so the Thieves Eye
+     * opens through it, whatever flies on the party's square covers it, and it
+     * grows dark with the rest of the view. */
+    m11_repaint_dm1_f0128_front_wall_inscription(
+        state, framebuffer, framebufferWidth, framebufferHeight);
     /* F0124's post-transaction Thieves Eye restore is a D1C square-tail
      * callback phase because wall routes have no F0115 token to own it. */
     (void)m11_dm1_f0128_dispatch_raster_phase(
@@ -104095,10 +104208,6 @@ skip_debug_legacy_texture_tiling:
                                         M11_VIEWPORT_W, M11_VIEWPORT_H,
                                         paletteIndex);
     }
-    /* F0128 has completed the tuple's wall/ornament composition.  Repaint
-     * the selected D1C F0107 material once, after the host palette pass. */
-    m11_repaint_dm1_f0128_front_wall_inscription(
-        state, framebuffer, framebufferWidth, framebufferHeight);
     if (state->presentationMode == M12_PRESENTATION_V22_MODERN) {
         /* CSB keeps its F0128 source page intact until the V2.2 route has a
          * source-owned perspective projection receipt. See the boot renderer
@@ -106862,7 +106971,8 @@ static int m11_draw_dm1_v1_top_row_receipt(
                 DM1_ChampionPanel_PortraitScreenX(selected), 0);
             /* PANEL.C F0354:2238 hatches the portrait of an invisible party.
              * It names C12 darkest gray, which only the Amiga uses. */
-            if (state->world.magic.event71CountInvisibility > 0)
+            if (m11_dm1_shows_invisibility(state) &&
+                state->world.magic.event71CountInvisibility > 0)
                 m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
                                DM1_ChampionPanel_PortraitScreenX(selected), 0,
                                32, 29,

@@ -21,6 +21,23 @@ static int at(unsigned tick)
  RT_CHECK(tick>=world.timeline.nowTick&&F0724_TIMELINE_Tick_Compat(&world.timeline,tick-world.timeline.nowTick));
  world.gameTick=tick;memset(&result,0,sizeof(result));return 1;
 }
+/* MENU.C F0412: power ordinal 1 lasts 64 ticks on PC 3.4 and Amiga 3.6, and 8
+ * on the editions before MEDIA720. F0326: only the later ones also hold the
+ * party back after a spell or a shot. */
+static int edition_case(int edition,int iigs,unsigned fireAt,int lock)
+{
+ struct DM1_Event_V1 source;struct TimelineEvent_Compat event;int physical;
+ RT_CHECK(setup(4,0));world.dm1MeleeEdition=edition;world.iigsCreatureProfileBound=iigs;
+ RT_CHECK(DM1_PC34_C71CreateInvisibility(&world,1,&result)&&
+  F0735_TIMELINE_NativePeek_Compat(&world.timeline,&physical,&source,&event)&&event.fireAtTick==fireAt&&
+  DM1_PC34_C71BindingMatches(&source,&event)&&at(fireAt)&&
+  F0887_ORCH_DispatchTimelineEvents_Compat(&world,&result)==1&&!world.magic.event71CountInvisibility);
+ world.lastProjectileDisabledMovementDirection=3;
+ F0326_ORCH_DisableMovementAfterShot_Compat(&world,2);
+ RT_CHECK(world.projectileDisabledMovementTicks==lock&&
+  world.lastProjectileDisabledMovementDirection==(lock?2:3));
+ return 1;
+}
 static int source_byte_and_opaque(void)
 {
  struct DM1_Event_V1 source;struct TimelineEvent_Compat event;int physical;
@@ -369,7 +386,9 @@ done:
 }
 int main(void)
 {
- if(!frontend_same_time_redraw_value()||!frontend_wrap_icon_material()||!native_frontend_visibility(0)||!native_frontend_visibility(1)||!preserves_sparse_c71_source_owners()||!source_byte_and_opaque()||!invalid_and_capacity()||!frontend_redraw_and_clock(1,0)||
+ if(!edition_case(DM1_MELEE_EDITION_UNKNOWN,0,164,4)||!edition_case(DM1_MELEE_EDITION_AMIGA36,0,164,4)||
+  !edition_case(DM1_MELEE_EDITION_ATARI_AMIGA2,0,108,0)||!edition_case(DM1_MELEE_EDITION_FMTOWNS,0,108,0)||
+  !edition_case(DM1_MELEE_EDITION_UNKNOWN,1,108,0)||!frontend_same_time_redraw_value()||!frontend_wrap_icon_material()||!native_frontend_visibility(0)||!native_frontend_visibility(1)||!preserves_sparse_c71_source_owners()||!source_byte_and_opaque()||!invalid_and_capacity()||!frontend_redraw_and_clock(1,0)||
   !frontend_redraw_and_clock(6,0)||!frontend_redraw_and_clock(1,1)||!frontend_redraw_and_clock(1,2))return 1;
  puts("PASS native C71 source byte/opaque ownership and paid frontend redraw/clock");return 0;
 }

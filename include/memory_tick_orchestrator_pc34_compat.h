@@ -1075,6 +1075,11 @@ int F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
 int DM1_PC34_CanCastSourceProjectileWithActionDisable(
     const struct GameWorld_Compat* world, int championIndex, int disabledTicks);
 
+/* F0326: no step the same way for four ticks after a spell or a shot, in the
+ * editions that have that rule. */
+void F0326_ORCH_DisableMovementAfterShot_Compat(struct GameWorld_Compat* world,
+                                                int direction);
+
 enum DM1SourceProjectileCreateOutcomePc34_Compat {
     DM1_SOURCE_PROJECTILE_CREATE_FAILED = 0,
     DM1_SOURCE_PROJECTILE_CREATE_BORN = 1,

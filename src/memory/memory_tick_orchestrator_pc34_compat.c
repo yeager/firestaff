@@ -306,6 +306,8 @@ static int orch_plan_native_nonprojectile_c14_compat(
  * Functional source/payload disagreement is invalid even before it is due. */
 static int orch_consumed_fluxcage_proof_matches_pc34(const struct GameWorld_Compat*, const struct TimelineEvent_Compat*);
 static int orch_retired_c24_receipt_pc34(const struct GameWorld_Compat*, const struct TimelineEvent_Compat*, int);
+/* CombatAction flag: the party walked into the group (CLIKMENU.C F0366). */
+#define ORCH_REACTION_FROM_STEP_COMPAT 0x4000
 static int orch_schedule_group_reaction_checked_compat(struct GameWorld_Compat*,int,
     const struct DungeonGroup_Compat*,const struct CombatAction_Compat*,int);
 static int orch_moved_fluxcages_admissible_pc34(const struct GameWorld_Compat* world);
@@ -2821,6 +2823,32 @@ static int orch_edition_before_media720_compat(const struct GameWorld_Compat* wo
                      world->dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS);
 }
 
+/* Atari ST, Amiga 2.x, FM Towns 2.0 and Apple IIgs: everything older than the
+ * program PC 3.4 and Amiga 3.x share. */
+static int orch_early_edition_compat(const struct GameWorld_Compat* world)
+{
+    return world && (world->iigsCreatureProfileBound ||
+                     orch_edition_before_media720_compat(world));
+}
+
+/* DUNGEON.C F0165 (MEDIA278, CHANGE7_17_FIX): every edition but Atari ST DM1
+ * leaves squares with an enabled sensor alone when it looks for a thing to
+ * throw away. On the Atari ST such a thing is taken, sensor and all (BUG0_09). */
+static int orch_discard_skips_sensor_squares_compat(const struct GameWorld_Compat* world)
+{
+    return !world || world->dm1NativeEdition != DM1_NATIVE_EDITION_ATARI_ST;
+}
+
+/* CHAMPION.C F0326 (MEDIA348): after a spell or a shot the party may not step
+ * the same way for four ticks. Before MEDIA720 only a throw (F0328) does so. */
+void F0326_ORCH_DisableMovementAfterShot_Compat(struct GameWorld_Compat* world,
+                                                int direction)
+{
+    if (!world || orch_early_edition_compat(world)) return;
+    world->projectileDisabledMovementTicks = 4;
+    world->lastProjectileDisabledMovementDirection = direction;
+}
+
 /* GROUP.C F0179: only Atari ST and FM Towns 2.0 flip an idle Couatl as any
  * other creature. The later ones (MEDIA355) also play its wings. */
 static int orch_creature_edition_rules_compat(const struct GameWorld_Compat* world)
@@ -4141,6 +4169,7 @@ int F0322_ORCH_BuildDefenderSnapshot_Compat(
     /* CHAMPION.C F0321 C2 adds F0303 Ninja in MEDIA720.
      * The Atari DM1 builds predate that addition. */
     if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        !orch_edition_before_media720_compat(world) &&
         !world->pc34PreserveMegamaxF0307Bug) {
         outChampion->skillLevelNinja = F0888_ORCH_GetChampionF0303SkillLevel_Compat(
             world, championIndex, DM1_SKILL_IDX_NINJA);
@@ -11419,7 +11448,8 @@ static int orch_paid_projectile_pool_state_pc34(const struct GameWorld_Compat* w
                         unsigned sensor = THING_GET_INDEX(thing);
                         if (!t->sensors || sensor >= (unsigned)t->sensorCount ||
                             t->sensors[sensor].sensorType != (r_u16(raw + 2) & 127u)) return -1;
-                        if (r_u16(raw + 2) & 127u)
+                        if ((r_u16(raw + 2) & 127u) &&
+                            orch_discard_skips_sensor_squares_compat(world))
                             sensorBarrier = 1; /* DUNGEON.C F0165:1997-2001. */
                     }
                     if (THING_GET_TYPE(thing) == THING_TYPE_PROJECTILE) {
@@ -11534,6 +11564,12 @@ int DM1_PC34_C71CreateInvisibility(struct GameWorld_Compat* world,int ordinal,
     old=world->magic.event71CountInvisibility;
     if(!old&&(!result||result->emissionCount<0||result->emissionCount>=TICK_EMISSION_CAPACITY))goto fault;
     if(!DM1_PC34_C71PackNew(ordinal,world->gameTick,world->partyMapIndex,&source,&payload))goto fault;
+    if(orch_early_edition_compat(world)) {
+        /* MENU.C F0412 (MEDIA123): the spell lasts an eighth as long before
+         * MEDIA720 added "SpellPower <<= 3". */
+        payload.fireAtTick=world->gameTick+((unsigned)(ordinal+1)<<2);
+        source.map_time=DM1_MAP_TIME_MAKE(world->partyMapIndex,payload.fireAtTick);
+    }
     /* F0412:1956 postincrements the unsigned source byte, then draws only
      * if old0. Both host mirrors represent that ONE byte, not timer count. */
     world->magic.event71CountInvisibility=(old+1)&255;
@@ -12272,6 +12308,7 @@ int F0209G_WORLD_SchedulePartyAdjacent_Compat(struct GameWorld_Compat* world,
     action.targetMapIndex = mapIndex;
     action.targetMapX = mapX;
     action.targetMapY = mapY;
+    action.flags = ORCH_REACTION_FROM_STEP_COMPAT;
     /* CLIKMENU.C F0366:312-313 calls F0209 with CM1 on the
      * blocked destination. F0209 creates C31 at T+1 unless frozen. */
     return orch_schedule_group_reaction_checked_compat(world, groupIndex,
@@ -15584,11 +15621,15 @@ static int orch_schedule_group_reaction_checked_compat(
     reaction.aux2 = schedulePlan.eventType;
     if (native) {
         /* GROUP.C F0209:1972-1979 maps CM3/CM2/CM1 to C29/C30/C31
-         * without RNG. BUG0_68 leaves C.Ticks uninitialized; retain the
-         * port's defined zero policy, never absolute GameTime. Priority
+         * without RNG. BUG0_68 leaves C.Ticks uninitialized. Atari ST 1.2
+         * always holds the same bytes there for C31: 0 after a step into the
+         * group and 55 after a blow (134 events read in Hatari). Elsewhere
+         * keep the port's defined zero, never absolute GameTime. Priority
          * uses the unnormalized source MovementTicks (including 255). */
         if (reaction.aux2 != reactionKind + DM1_EVENT_UPDATE_ASPECT_GROUP) return 0;
-        reaction.aux3 = 0;
+        reaction.aux3 = world->dm1NativeEdition == DM1_NATIVE_EDITION_ATARI_ST &&
+            reactionKind == DM1_CM1_REACTION_PARTY_IS_ADJACENT &&
+            !(action->flags & ORCH_REACTION_FROM_STEP_COMPAT) ? 55 : 0;
         reaction.aux4 = 0x100 | TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
                         (255 - sourceInfo.movementTicks);
         return orch_schedule_group_wander_with_c14_indices_compat(world, &reaction);
@@ -16413,7 +16454,8 @@ static unsigned short orch_f0165_discard_for_f0166(void* opaque,
     result = F0165_DUNGEON_GetDiscardedThingWithPolicy_Compat(
         &state, &g_orchF0165DiscardOps, &ctx, thingType,
         world->dungeon->header.mapCount, (uint16_t)world->partyMapIndex,
-        (int16_t)world->party.mapX, (int16_t)world->party.mapY, 1, 1);
+        (int16_t)world->party.mapX, (int16_t)world->party.mapY, 1,
+        orch_discard_skips_sensor_squares_compat(world));
     world->pc34F0165DiscardState = state;
     return result;
 }
@@ -16488,7 +16530,8 @@ static int orch_reserve_c14_with_context_pc34(
     found = F0165_DUNGEON_GetDiscardedThingWithPolicyAndChainLimit_Compat(
         &cursor, &ops, &selected, THING_TYPE_PROJECTILE,
         world->dungeon->header.mapCount, (uint16_t)world->partyMapIndex,
-        (int16_t)world->party.mapX, (int16_t)world->party.mapY, 1, 1, 0x4000u);
+        (int16_t)world->party.mapX, (int16_t)world->party.mapY, 1,
+        orch_discard_skips_sensor_squares_compat(world), 0x4000u);
     if (found == THING_NONE) {
         if (state != 0) return -1;
         world->pc34F0165DiscardState = cursor;
@@ -18712,9 +18755,10 @@ int F0189_ORCH_DeleteGroup_Compat(
 }
 
 /* DUNGEON.C F0166:2115-2136 and F0165:1973-2073. C04 eligibility
- * is identical for I34E/I34M (MEDIA720): a protected group or nonempty
- * Slot cannot be reclaimed. Consequently F0188(mode -1) has no work:
- * no fixed drops, Slot moves, sound or RNG are permitted for this path. */
+ * for MEDIA720 (PC 3.4, Amiga 3.x): a protected group or nonempty Slot cannot
+ * be reclaimed, so F0188(mode -1) has no work. Earlier editions reclaim a
+ * group that carries something too; F0188(mode -1) then drops those things,
+ * but no fixed possessions, and plays nothing. */
 static int orch_c04_row_source_matches_pc34(const struct GameWorld_Compat* world,int index)
 {
     const struct DungeonThings_Compat* things=world->things;
@@ -18868,12 +18912,14 @@ enum DM1_PC34_C04AllocationOutcome DM1_PC34_C04Allocate(
                 int type=THING_GET_TYPE(thing),i=THING_GET_INDEX(thing);
                 if(type==THING_TYPE_SENSOR) {
                     if(!orch_f0245_sensor_source_bound_compat(things,i))goto fault;
-                    if(things->sensors[i].sensorType)break;
+                    if(things->sensors[i].sensorType&&
+                        orch_discard_skips_sensor_squares_compat(world))break;
                 }else if(type==THING_TYPE_GROUP) {
                     if(i>=count||!orch_c04_row_source_matches_pc34(world,i)||
                         (map!=partyMap&&orch_find_active_group_state_index_compat(world,i)>=0))goto fault;
                     const struct DungeonGroup_Compat* g=&things->groups[i];
-                    if(!g->doNotDiscard&&g->slot==THING_ENDOFLIST) {
+                    if(!g->doNotDiscard&&(g->slot==THING_ENDOFLIST||
+                        orch_early_edition_compat(world))) {
                         if(!orch_c04_floor_owner_matches_pc34(world,thing,map,x,y)||
                             !orch_c04_active_owner_matches_pc34(world,i,map,x,y)||
                             orch_c04_floor_owner_count_pc34(world,i)!=1)goto fault;
@@ -18896,6 +18942,15 @@ reclaim:
     /* The source's temporary GCurrentMap has no host global counterpart:
      * every owned operation receives selectedMap explicitly; party map is
      * unchanged. F0189 owns real floor sensors, ACTIVE and physical events. */
+    if(selectedThing!=THING_NONE&&things->groups[index].slot!=THING_ENDOFLIST) {
+        /* Before MEDIA720: F0188(mode -1) lays what the group carries on the
+         * floor, without its fixed possessions and without a sound. */
+        int sound;
+        if(!orch_drop_group_slot_possessions_compat(world,&things->groups[index],
+            selectedMap,selectedX,selectedY,&sound,result))goto fault;
+        things->groups[index].slot=THING_ENDOFLIST;
+        w_u16(things->rawThingData[THING_TYPE_GROUP]+16u*index+2,THING_ENDOFLIST);
+    }
     if(selectedThing==THING_NONE||!F0189_ORCH_DeleteGroup_Compat(world,
         selectedMap,selectedX,selectedY,result)||world->pc34NativeTimelineFault||
         things->groups[index].next!=THING_NONE||
@@ -22035,11 +22090,15 @@ static int orch_f0209_insert_next_event_f0238_compat(
  * C.Ticks, so the byte holds what the stack held. 24, 174 and 216 were read
  * in PC 3.4 I34E under DOSBox: all above any AttackTicks / 2 + 3, so the
  * minimum at 2124 does not shorten the wait before the first blow. Zero
- * marks the undefined byte here; a value from an original save is kept. */
+ * marks the undefined byte here; a value from an original save is kept. On the
+ * Atari ST the byte of C31 is known, and zero makes the group strike at once. */
 static int orch_f0209_reaction_ticks_undefined_compat(
+    const struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     const struct DM1GroupBehaviorContext_Compat* ctx)
 {
+    if (world->dm1NativeEdition == DM1_NATIVE_EDITION_ATARI_ST &&
+        ev->aux2 == DM1_EVENT_REACTION_PARTY_IS_ADJACENT) return 0;
     return ev->aux2 >= DM1_EVENT_REACTION_DANGER_ON_SQUARE &&
         ev->aux2 <= DM1_EVENT_REACTION_PARTY_IS_ADJACENT && ctx->eventTicks == 0;
 }
@@ -22088,7 +22147,7 @@ static int orch_f0209_begin_attack_compat(
         if (ev->aux2 < DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
             int delay = (ctx->creatureInfo.attackTicks >> 1) +
                 F0732_COMBAT_RngRandom_Compat(&rng, 4);
-            if (!orch_f0209_reaction_ticks_undefined_compat(ev, ctx) &&
+            if (!orch_f0209_reaction_ticks_undefined_compat(world, ev, ctx) &&
                 delay > ctx->eventTicks) delay = ctx->eventTicks;
             time += delay;
         }
@@ -22276,15 +22335,19 @@ static int orch_f0193_steal_i34e_pc34(
                THING_GET_TYPE(thing)>THING_TYPE_JUNK||!raw||
                r_u16(raw)==THING_NONE||r_u16(raw)!=orch_next_thing_compat(world->things,thing)||
                !orch_f0193_group_chain_valid_pc34(world,group->slot,thing))return 0;
-            /* Known original BUG0_12 is not repaired: an empty possession
-             * chain cannot honestly admit a stale inventory Next tail. */
-            if(group->slot==THING_ENDOFLIST&&r_u16(raw)!=THING_ENDOFLIST)return 0;
             int taken=service->removeFromSlot(service->user,world,championIndex,sourceSlot,
                     thing,&removed);
             if(!taken&&theron)goto next;
             if(!taken||removed!=thing||champion->inventory[hostSlot]!=THING_NONE)return 0;
             stolen=1;
-            if(group->slot==THING_ENDOFLIST)group->slot=removed;
+            if(group->slot==THING_ENDOFLIST){
+                /* A thing taken out of a chest still points at the one that
+                 * followed it. The original keeps that (BUG0_12) and so clones
+                 * the rest of the chest, which can crash the game: end the
+                 * list here instead, as every later theft does. */
+                if(!orch_set_next_thing_compat(world->things,removed,THING_ENDOFLIST))return 0;
+                group->slot=removed;
+            }
             else if(!F0514_DUNGEON_LinkThingToList_Compat(world->dungeon,world->things,
                     removed,group->slot,ev->mapIndex,-1,0))return 0;
             orch_write_group_raw_for_map_pc34_compat(world,ev->aux0);
@@ -23456,7 +23519,7 @@ static int orch_f0209_set_behavior_attack_compat(struct OrchF0209Run_Compat* run
         if (ev->aux2 < DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
             int delay = (info->attackTicks >> 1) + F0732_COMBAT_RngRandom_Compat(rng, 4);
             plan.nextEventFireAtTick += (uint32_t)(
-                orch_f0209_reaction_ticks_undefined_compat(ev, run->ctx) ||
+                orch_f0209_reaction_ticks_undefined_compat(run->world, ev, run->ctx) ||
                 delay < run->ctx->eventTicks ? delay : run->ctx->eventTicks);
         }
         if (!orch_f0209_aspect_time_compat(run, i, 0, &aspectTime)) goto failed;
@@ -24654,7 +24717,11 @@ static int orch_handle_group_generator_trigger_runtime_compat(
         : 1;
     ctx.isOnPartyMap = (ev->mapIndex == world->partyMapIndex) ? 1 : 0;
     ctx.currentActiveGroupCount = world->creatureAICount;
-    ctx.maxActiveGroupCount = 60;
+    /* GROUP.C F0196: room for 110 active groups on PC 3.4 and Amiga 3.6
+     * (MEDIA725), and for 60 on Atari ST, Amiga 2.x, Apple IIgs and FM
+     * Towns. Theron's Quest keeps 60. F0185 stops five below that. */
+    ctx.maxActiveGroupCount = orch_early_edition_compat(world) ||
+        world->dm1MeleeEdition == DM1_MELEE_EDITION_THERON ? 60 : DM1_PC34_ACTIVE_GROUP_CAPACITY;
 
     if (!F0860_RUNTIME_HandleGroupGenerator_Compat(
             &ctx, &world->masterRng, world->gameTick, &generator)) {
@@ -25712,8 +25779,7 @@ cmd_attack_legacy_marker:
             if (poolState == 0) {
                 world->pc34F0165DiscardState.last_discarded_map[THING_TYPE_PROJECTILE] =
                     (unsigned char)world->partyMapIndex;
-                world->projectileDisabledMovementTicks = 4;
-                world->lastProjectileDisabledMovementDirection = projectileInput.direction;
+                F0326_ORCH_DisableMovementAfterShot_Compat(world, projectileInput.direction);
                 break;
             }
             if (sourceProjectilePc34) {
@@ -25723,8 +25789,7 @@ cmd_attack_legacy_marker:
                         world->pc34NativeTimelineFault = 1;
                     return 0;
                 }
-                world->projectileDisabledMovementTicks = 4;
-                world->lastProjectileDisabledMovementDirection = projectileInput.direction;
+                F0326_ORCH_DisableMovementAfterShot_Compat(world, projectileInput.direction);
                 break;
             }
             projectilesBefore = world->projectiles;

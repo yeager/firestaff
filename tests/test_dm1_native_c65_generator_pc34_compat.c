@@ -109,6 +109,36 @@ static int n65_phase(struct GameWorld_Compat *world,const struct TickInput_Compa
     return F0884_ORCH_EndSourceInputPhaseWithContext_Compat(world,result,NULL,NULL,NULL,context);
 }
 
+/* F0185 places no group on the party's map when 5 or fewer places are left:
+ * 110 places on PC 3.4 and Amiga 3.6, 60 on Atari ST and Amiga 2.x (F0196). */
+static int n65_limit_case(int edition,int groups,int placed)
+{
+    static struct GameWorld_Compat world;
+    struct TickInput_Compat input={0};
+    struct TickResult_Compat result;
+    DM1RuntimeContext_Compat context={0};
+    int ok=1;
+    if (!n65_prepare(&world,16,0)) return 0;
+    DM1_BindMeleeEdition_Compat(&world,edition);
+    for (int i=0;i<groups;i++) {
+        memset(&world.creatureAI[i],0,sizeof(world.creatureAI[i]));
+        world.creatureAI[i].reserved0=100+i;
+        world.pc34ActiveGroupSourceSlot[i]=(int16_t)i;
+        world.pc34ActiveGroupSourceSlotValid[i]=1;
+    }
+    world.creatureAICount=groups;
+    N65_CHECK(n65_sender(&world),"queued C05 sender on a crowded map");
+    context.leaderHandThing=THING_NONE;
+    (void)n65_phase(&world,&input,&result,&context);
+    N65_CHECK((world.things->groups[0].next!=THING_NONE)==placed,
+              "generator obeys the edition's number of active groups");
+    N65_CHECK(world.creatureAICount==groups+placed,"active groups on the crowded map");
+done:
+    if (!ok) fprintf(stderr,"edition %d, %d groups: now %d\n",edition,groups,world.creatureAICount);
+    F0883_WORLD_Free_Compat(&world);
+    return ok;
+}
+
 static int n65_case(int full)
 {
     static struct GameWorld_Compat world;
@@ -240,5 +270,11 @@ done:
 
 int main(void)
 {
-    return n65_case(0)&&n65_case(1)&&n65_disabled_noop()?0:1;
+    return n65_case(0)&&n65_case(1)&&n65_disabled_noop()&&
+        n65_limit_case(DM1_MELEE_EDITION_UNKNOWN,55,1)&&
+        n65_limit_case(DM1_MELEE_EDITION_UNKNOWN,104,1)&&
+        n65_limit_case(DM1_MELEE_EDITION_UNKNOWN,105,0)&&
+        n65_limit_case(DM1_MELEE_EDITION_AMIGA36,104,1)&&
+        n65_limit_case(DM1_MELEE_EDITION_ATARI_AMIGA2,54,1)&&
+        n65_limit_case(DM1_MELEE_EDITION_ATARI_AMIGA2,55,0)?0:1;
 }

@@ -23,6 +23,49 @@ distant doors and 26 random ones on PC 3.4, in 16:10 and 32:9, with software
 OpenGL. Tests: `dm1_modern_carved_stone_gl`, `dm1_modern_still_gl`,
 `dm2_modern_gl`.
 
+## Rules that differ between the editions, read from the original source
+
+Every DM1 file of the Atari ST 1.2 source was compared with PC 3.4, and these
+places followed PC 3.4 everywhere:
+
+- Atari ST, Amiga 2.0, FM Towns 2.0 and Apple IIgs stop making new monsters at 60
+  groups on the level, PC 3.4 and Amiga 3.6 at 110 (TIMELINE.C F0245).
+- After a shot or a spell the party may not step that way for four ticks. That
+  rule came with the later editions (CHAMPION.C F0326).
+- Invisibility lasts an eighth as long on the early editions (MENU.C F0412), and
+  they show no sign of it on the icons and the portrait (CHAMDRAW.C, PANEL.C).
+- When the dungeon's table of groups is full, the early editions also throw away
+  a group that carries something, and leave its things on the floor. Atari ST
+  also takes things from squares with an active sensor (DUNGEON.C F0165).
+- On Atari ST a champion may climb down a pit with the rope although a creature
+  floats over it (MENU.C F0407).
+- The Ninja bonus for damage to the champion is left out before those editions.
+- On Atari ST a group strikes back at once when the party walks into it. Elsewhere
+  it first waits half its attack time. The original leaves a byte of that event
+  unset (BUG0_68); on Atari ST 1.2 it held 0 after a step and 55 after a blow in
+  all 134 such events that were read.
+
+All editions:
+
+- A small thing on the floor can be taken by clicking a little above or beside
+  its picture, as the original allows, and things in an alcove by clicking them
+  and not the bare alcove. Each of the piles in reach has one place to click, and
+  the piles are asked in the original's order (DUNVIEW.C F0115, CLIKVIEW.C F0377).
+- A Giggler that stole from a champion whose things had lain in a chest stopped
+  the game, which then stepped back in time. Such a thing still points at the
+  next one in the chest (BUG0_12); the theft now cuts that link.
+- Text on a wall is part of the wall: Thieves Eye opens through it, a spell or a
+  monster on the party's own square covers it, and it grows dark with the view.
+  It was drawn on top of everything.
+
+Checked with unit tests, with `m11_dm1_*_square_contents_real` on seven original
+editions (text, rope and a coin on the floor), and with the random player, which
+can now carry things with such links (`FIRESTAFF_SOAK_CHEST=1`): 13 levels, three games of 1200
+ticks each, without a refused event. Twenty-five more rounds of random play on
+Atari ST 1.2 (501-525) are equal after every tick, random numbers included; round
+517 is now a test. They found the walking rule and the clicks. The shot, generator
+and discard rules follow the source and were not met in the original programs.
+
 ## Mirrors in the Hall of Champions in DM1 Modern
 
 A mirror two or three squares away had brown patches of stone in its glass: the

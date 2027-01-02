@@ -134,6 +134,15 @@ static int map_order_and_slot_protection(void)
  RT_CHECK(DM1_PC34_C04Allocate(&f.world,&thing,&result)==DM1_PC34_C04_ALLOCATION_EXHAUSTED&&
   !f.world.pc34NativeTimelineFault&&!memcmp(&original,&f.groups[0],sizeof(original))&&
   !memcmp(&rng,&f.world.masterRng,sizeof(rng))&&weapon.next==THING_ENDOFLIST);
+ /* Before MEDIA720 (Atari ST, Amiga 2.0) the same group is thrown away and
+  * the weapon stays on its square: one draw for the cell, no sound. */
+ f.world.dm1MeleeEdition=DM1_MELEE_EDITION_ATARI_AMIGA2;
+ f.world.pc34F0165DiscardState.last_discarded_map[4]=0;memset(&result,0,sizeof(result));
+ (void)F0732_COMBAT_RngRandom_Compat(&rng,4);
+ RT_CHECK(DM1_PC34_C04Allocate(&f.world,&thing,&result)==DM1_PC34_C04_ALLOCATION_RECLAIMED&&thing==0x1000&&
+  !f.world.pc34NativeTimelineFault&&!result.emissionCount&&!memcmp(&rng,&f.world.masterRng,sizeof(rng))&&
+  f.world.creatureAICount==0&&(f.heads[0]&0x3fff)==0x1400&&weapon.next==THING_ENDOFLIST&&
+  DM1_PC34_C04CancelAllocation(&f.world,thing));
  return 1;
 }
 static int reserve_second(unsigned short* thing)

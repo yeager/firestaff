@@ -171,13 +171,15 @@ static int export_and_compare(const char *first, const char *second)
         same = bytesA && bytesB && sizeA == sizeB &&
                memcmp(bytesA, bytesB, sizeA) == 0;
         if (!same) fputs("  the exported saves differ\n", stderr);
-        /* The loaded game must also play on. */
+        /* The loaded game must also play on, until nobody is alive. */
         for (int tick = 0; same && tick < 60; ++tick) {
             const uint32_t before = resumed.world.gameTick;
             (void)M11_GameView_AdvanceIdleTick(&resumed);
+            if (resumed.world.partyDead) break;
             same = resumed.world.gameTick == before + 1u &&
                    !resumed.world.pc34NativeTimelineFault;
-            if (!same) fprintf(stderr, "  the loaded game stops at tick %u\n", before);
+            if (!same) fprintf(stderr, "  the loaded game stops at tick %u%s\n", before,
+                resumed.world.pc34NativeTimelineFault ? " (rejected event)" : "");
         }
     }
     free(bytesA);
@@ -263,6 +265,43 @@ static int place(int map)
     game.world.newPartyMapIndex = -1;
     note("place %d,%d", x, y);
     return 1;
+}
+
+/* What a thing out of a chest looks like: CHEST.C F0333 leaves it pointing at
+ * the one that followed it, so a carried thing may name any other. */
+static int point_at(unsigned short thing, unsigned short next)
+{
+    struct DungeonThings_Compat *things = game.world.things;
+    const int type = THING_GET_TYPE(thing), index = THING_GET_INDEX(thing);
+    static const unsigned char bytes[] = {4, 4, 4, 4, 8, 4};
+    unsigned char *raw;
+    if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+        type < THING_TYPE_WEAPON || type > THING_TYPE_JUNK ||
+        index >= things->thingCounts[type] || !things->rawThingData[type]) return 0;
+    switch (type) {
+        case THING_TYPE_WEAPON: things->weapons[index].next = next; break;
+        case THING_TYPE_ARMOUR: things->armours[index].next = next; break;
+        case THING_TYPE_SCROLL: things->scrolls[index].next = next; break;
+        case THING_TYPE_POTION: things->potions[index].next = next; break;
+        case THING_TYPE_CONTAINER: things->containers[index].next = next; break;
+        default: things->junks[index].next = next; break;
+    }
+    raw = things->rawThingData[type] + index * bytes[type - THING_TYPE_WEAPON];
+    raw[0] = (unsigned char)next;
+    raw[1] = (unsigned char)(next >> 8);
+    return 1;
+}
+
+static void carry_from_chest(void)
+{
+    unsigned short last = THING_NONE;
+    for (int i = 0; i < game.world.party.championCount; ++i)
+        for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot) {
+            const unsigned short thing = game.world.party.champions[i].inventory[slot];
+            if (thing == THING_NONE || thing == THING_ENDOFLIST) continue;
+            if (last != THING_NONE) (void)point_at(thing, last);
+            last = thing;
+        }
 }
 
 static void click(int x, int y, int mask)
@@ -389,6 +428,7 @@ static int play(int map, uint32_t seed, int ticks, const char *first,
         const uint32_t before = game.world.gameTick;
         if (tick % 250 == 249 &&
             (game.world.partyMapIndex != map || roll(2)) && !place(map)) return 0;
+        if (tick % 5 == 0 && getenv("FIRESTAFF_SOAK_CHEST")) carry_from_chest();
         if (roll(3) == 0) random_command();
         if (roll(8) == 0) M11_GameView_Draw(&game, frame, 320, 200);
         for (int i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(&game);

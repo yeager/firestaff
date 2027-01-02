@@ -6209,6 +6209,11 @@ int main(void)
     idle(&state, 8);
     REQUIRE(input(&state, M12_MENU_INPUT_UP), "firstdoor passage");
     REQUIRE(pose(&state, 1, 6, 1, 2), "mummy approach");
+    /* PC 3.4 wins this fight at once. The dice fall differently in the other
+     * editions, so they save first. Recorded PC paths keep their numbers. */
+    if ((state.assetLoader.atariStDm1 || state.assetLoader.legacyBigEndian) &&
+        !getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST"))
+        (void)dm1retry_checkpoint(&state, "first mummy", 40, 3);
     for (int attempts = 0; attempts < 120 && state.world.things->groups[169].health[0];
          ++attempts) {
         int x, y, w, h;
