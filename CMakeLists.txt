@@ -10841,6 +10841,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin|Windows)$")
             # Exercise the SDL compositor without linking the whole game.
             add_executable(test_csb_v22_shared_m11 tests/test_csb_v22_shared_m11.c)
             target_include_directories(test_csb_v22_shared_m11 PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}
                 ${CMAKE_CURRENT_SOURCE_DIR}/include
                 ${CMAKE_CURRENT_BINARY_DIR}/generated/include)
             target_compile_definitions(test_csb_v22_shared_m11 PRIVATE
@@ -10853,6 +10854,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin|Windows)$")
             set_tests_properties(csb_v22_shared_m11 PROPERTIES SKIP_RETURN_CODE 77)
             add_executable(test_csb_v22_shared_m11_scaled tests/test_csb_v22_shared_m11_scaled.c)
             target_include_directories(test_csb_v22_shared_m11_scaled PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}
                 ${CMAKE_CURRENT_SOURCE_DIR}/include
                 ${CMAKE_CURRENT_BINARY_DIR}/generated/include)
             target_compile_definitions(test_csb_v22_shared_m11_scaled PRIVATE
