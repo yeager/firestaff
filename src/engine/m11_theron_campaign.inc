@@ -1283,7 +1283,8 @@ static void m11_theron_jp_actions(const M11_GameViewState* state, const M11_Ther
     int row;
     m11_fill_rect(to, 320, 200, 233, 74, 87, 58, 0u);
     (void)M11_GameView_GetActingActionIndices(state, actions);
-    for (row = 0; row < 3; ++row) {
+    /* The frame ends below the last action. */
+    for (row = 0; row < 3 && actions[row] != 255u; ++row) {
         m11_draw_rect(to, 320, 200, 233, 74 + 19 * row, 87, 20, M11_COLOR_CYAN);
         if (theron_dm1_jp_action(&c->disc, c->dungeon, actions[row], &text, &length))
             (void)theron_jp_font_draw_text(text, length, to, 320, 200, 236, 76 + 19 * row,

@@ -18436,3 +18436,7 @@ boxes at the top and the spell panel were compared point by point.
   points applied. The harm, spells and blows used the right level already.
 - The Japanese edition was held against the original the same way: six scrolls,
   three chests and the ranks and abilities.
+- The list of attacks was held against the original for 365 things in all seven
+  dungeons (American) and 62 in the first (Japanese). The choices are the same.
+  The Japanese list had an empty row under fewer than three attacks; its frame
+  now ends below the last one.
