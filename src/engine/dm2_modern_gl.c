@@ -233,7 +233,7 @@ static const char s_stoneFragment[] =
     "   top=1.0-d;return uv+into*d;}\n"
     "  before=gap;last=d;}\n"
     " top=0.0;return uv+into;}\n"
-    "float corner(float d,float solid){return 1.0-solid*0.55*exp(-d*7.0);}\n"
+    "float corner(float d,float solid){return max(0.0,1.0-solid*0.55*exp(-d*7.0));}\n"
     /* Leaves and blades: an outline, a rib and light that shines through. */
     "void foliage(){float x=abs(vLocal.x),y=vLocal.y,shape=vKind==5?sin(3.1416*pow(y,0.75)):1.0-y;\n"
     " if(x>shape)discard;float far=seen_from(vAt).z+eye;vec3 n=normalize(vNormal),toward=normalize(carried(vec3(0,0,-eye))-vAt);\n"
@@ -317,7 +317,7 @@ static const char s_stoneFragment[] =
     " result*=mix(0.55,1.0,ao);\n"
     " if(vPaint.a>0.2&&vPaint.a<0.3)result+=vPaint.rgb*0.9*min(0.12+1.7*light,1.0)*mix(1.0,0.16,smoothstep(1.7,4.9,seen_from(vAt).z+eye));\n"
     /* Little light gets into an alcove. */
-    " if(vCorners.y>1.2)result*=0.62;\n"
+    " result*=mix(1.0,0.62,smoothstep(1.05,1.4,vCorners.y))*mix(1.0,0.14,smoothstep(1.5,2.1,vCorners.y));\n"
     /* A door out of doors is half as bright two squares away. */
     " if(vCorners.z>1.2){float ahead=seen_from(vAt).z;\n"
     "  result*=ahead<2.0?mix(1.0,0.50,clamp(ahead-1.0,0.0,1.0)):mix(0.50,0.16,clamp(ahead-2.0,0.0,1.0));}\n"
@@ -1660,7 +1660,8 @@ static void hold_opening(const Dm2Face *wall, const DM2_ModernNiche *niche, floa
 static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
                       const DM2_ModernNiche *niche, int shallow)
 {
-    const float deep = shallow ? 0.21f : niche->kind ? 0.38f : 0.34f;
+    const int rock = niche->kind == 1 || niche->kind == 2;
+    const float deep = shallow ? 0.21f : rock ? 0.38f : 0.34f;
     /* The right of a wall, as wall_at has it. */
     const float right = niche->side == 0 ? wall->u[0] : niche->side == 1 ? -wall->u[2] : wall->u[2];
     const float middle = 0.5f + (right < 0 ? -niche->across : niche->across);
@@ -1669,15 +1670,64 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
     const float up[4] = { 0, (niche->low - wall->corner[1]) / height,
                           (niche->high - wall->corner[1]) / height, 1 };
     /* The back is a little smaller, as in the pictures. */
-    const float draw = niche->kind ? 0.05f : 0.015f;
-    const int start = s_dm2gl.count;
+    const float draw = rock ? 0.05f : 0.015f;
+    const int start = s_dm2gl.count, round = niche->kind == 2 && frame->cave;
     float at[2][2][2][3], in[3];
     int first;
-    for (int j = 0; j < 3; ++j)
+    for (int j = 0; j < 3 && !round; ++j)
         for (int i = 0; i < 3; ++i)
             if (i != 1 || j != 1)
                 add_part(frame, wall, across[i], up[j], across[i + 1], up[j + 1]);
+    if (round) add_face(frame, wall);
+    if (niche->kind == 3) {
+        /* The wall goes on around the arch of wall_drum. */
+        static const float edge[3][2] = { {0, 58}, {42, 47}, {19, 30} };
+        for (int i = 0; i < 2; ++i)
+            for (int n = 0; n < 2; ++n) {
+                Dm2Vertex *v = more_vertices(3);
+                if (!v) break;
+                for (int k = 0; k < 3; ++k) {
+                    const float x = k ? edge[n + k - 1][0] / 160 : 0;
+                    const float wide = x > 0 ? x : niche->half;
+                    const float y = k ? (DM2_SCENE_HORIZON - edge[n + k - 1][1]) / 160 : niche->high;
+                    put_vertex(frame, wall, middle + (i ? wide : -wide), (fminf(y, niche->high) + 0.003f - wall->corner[1]) / height, &v[k]);
+                }
+            }
+    }
     if (frame->cave) hold_opening(wall, niche, middle, start, wall->normal);
+    if (round) {
+        /* A worn hole has no corners. Triangles inside it go, and those on its
+         * edge are drawn back to it. Its rim is in wall_cave_hole. */
+        const float mid = 0.5f * (niche->low + niche->high), tall = 0.5f * (niche->high - niche->low);
+        int kept = start;
+        for (int n = start; n + 2 < s_dm2gl.count; n += 3) {
+            Dm2Vertex *v = &s_dm2gl.vertices[n];
+            float back[3];
+            int inside = 0;
+            for (int k = 0; k < 3; ++k) {
+                const float x = (v[k].flat[0] - wall->corner[0]) * wall->u[0] +
+                    (v[k].flat[2] - wall->corner[2]) * wall->u[2] - middle;
+                const float share = powf(fabsf(x) / niche->half, 3) + powf(fabsf(v[k].flat[1] - mid) / tall, 3);
+                back[k] = share < 1 ? powf(fmaxf(share, 1e-3f), -1.0f / 3.0f) - 1 : 0;
+                inside += share < 1;
+            }
+            if (inside == 3) continue;
+            for (int k = 0; k < 3; ++k) {
+                const float x = (v[k].flat[0] - wall->corner[0]) * wall->u[0] +
+                    (v[k].flat[2] - wall->corner[2]) * wall->u[2] - middle;
+                const float y = back[k] * (v[k].flat[1] - mid);
+                v[k].at[1] += y;
+                v[k].flat[1] += y;
+                for (int i = 0; i < 3; i += 2) {
+                    v[k].at[i] += back[k] * x * wall->u[i];
+                    v[k].flat[i] += back[k] * x * wall->u[i];
+                }
+            }
+            if (kept != n) memmove(&s_dm2gl.vertices[kept], v, 3 * sizeof(*v));
+            kept += 3;
+        }
+        s_dm2gl.count = kept;
+    }
     for (int i = 0; i < 3; ++i) in[i] = -wall->normal[i];
     for (int back = 0; back < 2; ++back)
         for (int j = 0; j < 2; ++j)
@@ -1685,7 +1735,7 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
                 for (int k = 0; k < 3; ++k)
                     at[back][j][i][k] = wall->corner[k] +
                         wall->u[k] * (across[i + 1] + (float)back * draw * (i ? -1.0f : 1.0f)) +
-                        wall->v[k] * up[j + 1] + in[k] * deep * (float)back -
+                        wall->v[k] * up[j + 1] + in[k] * (back ? deep : round ? 0.05f : 0.0f) -
                         (k == 1 ? (float)(back * j) * draw : 0.0f);
     first = s_dm2gl.count;
     for (int side = 0; side < 5; ++side) {
@@ -1696,7 +1746,7 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
                        : side == 2 ? at[0][1][1] : side == 3 ? at[1][0][0] : at[1][0][1];
         const float *v = side == 0 ? at[1][1][0] : side == 1 ? at[1][0][0]
                        : side == 2 ? at[1][1][0] : side == 3 ? at[0][1][0] : at[0][1][1];
-        Dm2Face face = { .kind = niche->kind ? 0 : 3 };
+        Dm2Face face = { .kind = rock ? 0 : 3 };
         for (int k = 0; k < 3; ++k) {
             face.corner[k] = c[k];
             face.u[k] = u[k] - c[k];
@@ -1705,9 +1755,9 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
                 : side == 1 ? (float)(k == 1) : side == 2 ? -(float)(k == 1)
                 : wall->u[k] * (side == 3 ? 1.0f : -1.0f);
         }
-        if (niche->kind && (side == 1 || side == 2)) face.kind = side == 1 ? 1 : 2;
+        if (rock && (side == 1 || side == 2)) face.kind = side == 1 ? 1 : 2;
         /* Above 1.2 it is dark inside, which a wide hollow in a cave is not. */
-        for (int k = 0; k < 4; ++k) face.corners[k] = niche->kind && niche->half > 0.25f ? 0.9f : 1.45f;
+        for (int k = 0; k < 4; ++k) face.corners[k] = rock && niche->half > 0.25f ? 0.9f : k == 1 && (round || niche->kind == 3) ? (round ? 2.1f : 1.75f) : 1.45f;
         /* Only the edges at the back are corners. */
         if (side == 1 || side == 2) face.corners[2] = 0;
         if (side > 2) face.corners[0] = 0;
@@ -2293,6 +2343,11 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     memcpy(tint, scene->wall, sizeof(scene->wall));
     memcpy(tint + 3, scene->floor, sizeof(scene->floor));
     memcpy(tint + 6, scene->ceiling, sizeof(scene->ceiling));
+    if (scene->sixteen && scene->style == 1) {
+        /* As the sixteen colors grow darker the rock of the caves turns red. */
+        const float dusk = 1.0f - fminf(1.0f, scene->light / 0.55f);
+        for (int i = 0; i < 9; ++i) tint[i] *= i % 3 == 0 ? 1.0f : 1.0f - (i % 3 == 1 ? 0.52f : 0.66f) * dusk;
+    }
     grid_rows(scene, grid);
     g->BindBuffer(GL_ARRAY_BUFFER, buffer);
     if (changed) g->BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof(Dm2Vertex)),

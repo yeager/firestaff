@@ -633,8 +633,13 @@ static void wall_terminal(const DM2_ModernFixture *place)
     DM2_ModernFixture sunk = *place;
     const DM2_ModernFixture *f = &sunk;
     const int old = s_dm2gl.sixteen;
-    const Dm2Paint shell = old ? (Dm2Paint){ {0.60f, 0.27f, 0.09f}, 3 }
-                               : (Dm2Paint){ {0.31f, 0.37f, 0.35f}, 1 };
+    const Dm2Paint shell = old ? (Dm2Paint){ {0.33f, 0.125f, 0.035f}, 3 }
+                               : (Dm2Paint){ {0.135f, 0.15f, 0.15f}, 1 };
+    const Dm2Paint edge = old ? (Dm2Paint){ {0.60f, 0.40f, 0.22f}, 3 }
+                              : (Dm2Paint){ {0.36f, 0.39f, 0.36f}, 1 };
+    const Dm2Paint deep = old ? (Dm2Paint){ {0.125f, 0.045f, 0.014f}, 3 }
+                              : (Dm2Paint){ {0.055f, 0.06f, 0.06f}, 1 };
+    static const Dm2Paint stain = { {0.155f, 0.062f, 0.036f}, 3 };
     static const Dm2Paint yellow = { {1.9f, 1.3f, 0.05f}, 0 };
     static const float inside[3] = { 111, 60, 0 };
     sunk.out -= 0.08f;
@@ -652,7 +657,7 @@ static void wall_terminal(const DM2_ModernFixture *place)
     }
     for (int i = 0; i < 2; ++i) {
         const float x = i ? 115.0f : 104.0f;
-        wall_window(f, x - 5, 54, x + 5, 64, 2.4f, 28, 26, &shell);
+        wall_window(f, x - 5, 54, x + 5, 64, 2.4f, 28, 26, &edge);
         wall_box(f, x - 2.6f, 56.4f, x + 2.6f, 61.6f, 27, &s_glowGreen);
     }
     /* The rounded trunk. */
@@ -667,39 +672,111 @@ static void wall_terminal(const DM2_ModernFixture *place)
         wall_sheet(f, at, inside, 3, &shell);
         wall_sheet(f, lid, inside, 3, &shell);
     }
-    wall_box(f, 101, 64, 122, 121, 25, &shell);
-    wall_box(f, 109.4f, 64, 111, 121, 25.5f, &s_paintBlack);
-    for (int i = 0; i < 4; ++i) {
-        const float y = 74.0f + 13.0f * (float)i;
-        wall_box(f, 104, y, 107, y + 5, 26, &s_paintBlack);
-        wall_box(f, 114, y + 3, 119, y + 4.5f, 25.8f, &s_paintBlack);
-    }
-    wall_box(f, 83, 67, 99, 80, 21.5f, &shell);
     if (old) {
-        /* Worn paint is left on its two doors. */
-        static const Dm2Paint worn = { {1.15f, 1.0f, 0.68f}, 3 };
-        wall_box(f, 84, 84, 99, 116, 21.0f, &worn);
-        wall_box(f, 124, 72, 139, 116, 21.0f, &worn);
+        /* Two doors with the worn paint left on them, between pale strips. */
+        static const Dm2Paint worn = { {0.66f, 0.56f, 0.35f}, 3 };
+        for (int i = 0; i < 2; ++i) {
+            const float s = i ? 1.0f : -1.0f, top = i ? 68.0f : 82.0f;
+            static const float way[4][2] = { {0, 0}, {1, 0}, {1, 1}, {0, 1} };
+            /* The doors bend with the trunk: three strips each. */
+            for (int n = 0; n < 3; ++n) {
+                float plate[20][2];
+                const float x0 = 110.5f + s * (8.0f + 7.2f * (float)n), x1 = x0 + 7.4f * s;
+                const float first = top + (n == 1 ? 0.0f : 0.8f);
+                const float last = 118.5f - 1.2f * (float)n;
+                for (int k = 0; k < 20; ++k) {
+                    const float t = (float)(k % 5) / 5.0f, *a = way[k / 5], *b = way[(k / 5 + 1) & 3];
+                    const float u = a[0] + t * (b[0] - a[0]), v = a[1] + t * (b[1] - a[1]);
+                    /* Rust eats the free edges. */
+                    const float bite = 1.5f * hash3(k, i, n, 223);
+                    plate[k][0] = x0 + u * (x1 - x0);
+                    plate[k][1] = first + v * (last - first) + (v < 0.01f ? bite : v > 0.99f ? -bite : 0.0f);
+                    if (n == 0 && u < 0.01f) plate[k][0] += 0.8f * bite * s;
+                    if (n == 2 && u > 0.99f) plate[k][0] -= 0.8f * bite * s;
+                }
+                wall_plate(f, plate, 20, 10, (const float[3]){ 23.2f, 21.6f, 18.0f }[n], 0.3f, 3, 0, &worn);
+            }
+            for (int k = 0; k < 4; ++k) {
+                const float y = 78.0f + 11.0f * (float)k;
+                wall_bar(f, 110.5f + 7.5f * s, y, 23.6f, 110.5f + 11.5f * s, y, 23.4f, 0.9f, 0.9f, 3, &stain);
+            }
+            wall_box(f, 110.5f + 3.6f * s - 2.2f, 63, 110.5f + 3.6f * s + 2.2f, 122.5f, 24.6f, &shell);
+            wall_bar(f, 110.5f + 3.6f * s, 64, 24.8f, 110.5f + 3.6f * s, 122, 24.8f, 0.9f, 0.9f, 3, &edge);
+        }
+        wall_box(f, 109.8f, 63, 111.2f, 122.5f, 24.2f, &s_paintBlack);
+        /* A small green light behind a flap. */
+        wall_window(f, 83, 66, 102, 79, 1.2f, 23.4f, 21, &deep);
+        wall_bar(f, 86, 69.5f, 23.4f, 100, 69.5f, 23.8f, 0.7f, 0.7f, 3, &edge);
+        wall_ball(f, 88, 74.5f, 21, 1.5f, 1.8f, 1.4f, &s_glowGreen);
     } else {
-        wall_ball(f, 85, 71, 21.5f, 1.4f, 1.4f, 1, &s_glowGreen);
+        /* Patches of rust, x, y, width and height, on the worn iron. */
+        static const float rust[9][4] = { {97, 90, 1.5f, 5}, {100.5f, 101, 2.2f, 3}, {87, 88, 1.6f, 3},
+            {120, 94, 1.3f, 4}, {121, 112, 1.5f, 4}, {127, 82, 2.4f, 1.6f}, {97, 114, 1.2f, 4}, {131, 109, 1.6f, 3},
+            {90, 110, 2.0f, 2} };
+        for (int i = 0; i < 9; ++i) {
+            const float *k = rust[i], a = (k[0] - 112) / 33;
+            for (int n = 0; n < 3; ++n)
+                wall_ball(f, k[0] + k[2] * (hash3(i, n, 0, 224) - 0.5f) * 1.6f, k[1] + k[3] * ((float)n - 1) * 0.6f,
+                          3.9f + 18.6f * sqrtf(1 - a * a), k[2] * (0.5f + 0.5f * hash3(i, n, 1, 224)), 0.5f * k[3], 0.35f, &stain);
+        }
+        /* The strips at the seam grip each other with teeth. */
+        wall_box(f, 102, 64, 108.4f, 122, 24.4f, &shell);
+        wall_box(f, 112.6f, 64, 118.5f, 122, 24.4f, &shell);
+        wall_box(f, 108, 64, 113, 122, 23.4f, &s_paintBlack);
+        for (int i = 0; i < 11; ++i) {
+            const float y = 66.0f + 5.0f * (float)i;
+            if (i & 1) wall_box(f, 108, y, 111.2f, y + 4.0f, 24.4f, &shell);
+            else wall_box(f, 109.8f, y, 113, y + 4.0f, 24.4f, &shell);
+        }
+        wall_bar(f, 102.2f, 64.5f, 24.3f, 102.2f, 121.5f, 24.3f, 0.5f, 0.5f, 3, &edge);
+        wall_bar(f, 118.3f, 64.5f, 24.3f, 118.3f, 121.5f, 24.3f, 0.5f, 0.5f, 3, &edge);
+        for (int i = 0; i < 3; ++i) {
+            const float y = 78.0f + 15.0f * (float)i;
+            wall_box(f, 93, y, 98, y + 1.8f, 22.0f, &s_paintBlack);
+            wall_box(f, 120, y, 125, y + 1.8f, 22.0f, &s_paintBlack);
+            wall_bar(f, 93, y + 2.2f, 21.8f, 98, y + 2.2f, 22.4f, 0.35f, 0.35f, 3, &edge);
+            wall_bar(f, 120, y + 2.2f, 22.4f, 125, y + 2.2f, 21.8f, 0.35f, 0.35f, 3, &edge);
+        }
+        wall_boss(f, 123, 69.5f, 4.2f, 2.3f, (const float[4][2]){ {1, 18}, {1, 22.6f}, {0.8f, 23.4f}, {0, 23.4f} }, 4,
+                  18, 1, &edge);
+        /* The flap with its green light and the pipe down from it. */
+        wall_window(f, 82, 66, 101, 80, 1.1f, 22.6f, 20.8f, &edge);
+        wall_box(f, 83, 67, 100, 79, 21.2f, &deep);
+        wall_ball(f, 86, 72.5f, 21.2f, 1.4f, 1.7f, 1, &s_glowGreen);
+        wall_bar(f, 90, 70, 21.6f, 99, 69, 22.0f, 0.5f, 0.5f, 3, &edge);
+        wall_bar(f, 84.5f, 82, 16.2f, 83.5f, 120, 17.0f, 0.9f, 0.9f, 3, &edge);
+        wall_ball(f, 84, 108, 16.8f, 2.0f, 2.0f, 1.8f, &edge);
+        wall_bar(f, 127.5f, 82, 20.0f, 127.8f, 121, 20.4f, 0.6f, 0.6f, 3, &edge);
         wall_window(f, 131, 86, 144, 104, 1.6f, 19.5f, 17, &shell);
+        for (int i = 0; i < 5; ++i)
+            wall_bar(f, 133, 89 + 2.9f * (float)i, 18, 142, 89 + 2.9f * (float)i, 18, 0.9f, 0.9f, 3, &s_paintBronze);
     }
-    for (int i = 0; i < 3 && !old; ++i)
-        wall_bar(f, 134, 90 + 2.4f * (float)i, 18, 141, 90 + 2.4f * (float)i, 18, 0.9f, 0.9f, 3,
-                 &s_paintBronze);
     /* The hoses at its sides. */
     for (int i = 0; i < 2; ++i) {
         const float s = i ? 1.0f : -1.0f;
-        const float hose[5][4] = { {111 + 33 * s, 48, 9, 3.4f}, {111 + 39 * s, 51, 9, 3.4f},
-            {111 + 44 * s, 58, 9, 3.4f}, {111 + 45 * s, 68, 9, 3.4f}, {111 + 45 * s, 121, 9, 3.4f} };
-        static const Dm2Paint hose_cream = { {1.45f, 1.28f, 0.92f}, 3 };
-        wall_limb(f, hose, 5, &s_paintBlack);
-        for (int k = 0; k < 12; ++k) {
-            const float y = 57.0f + 4.0f * (float)k, x = 111 + (y < 60 ? 43.5f : 45.0f) * s;
-            wall_bar(f, x, y, 9, x, y + 2.6f, 9, 4.6f, 4.6f, 3, old ? &hose_cream : &s_paintSteel);
+        static const Dm2Paint hose_cream = { {1.05f, 0.92f, 0.64f}, 3 }, hose_iron = { {0.46f, 0.47f, 0.44f}, 1 };
+        /* In sixteen colors they bend in again at the floor. */
+        const float hose[7][3] = { {111 + 33 * s, 47, 9}, {111 + 38.5f * s, 51, 9}, {111 + 42.5f * s, 59, 9},
+            {111 + 44 * s, 70, 9}, {111 + 44.5f * s, 88, 9}, {111 + 43.5f * s, 104, 9},
+            {111 + (old ? 38.0f : 44.0f) * s, old ? 117.0f : 106.0f, 9} };
+        float limb[7][4];
+        for (int k = 0; k < 7; ++k) {
+            memcpy(limb[k], hose[k], sizeof(hose[k]));
+            limb[k][3] = 3.2f;
         }
-        wall_bar(f, 111 + 45 * s, 103, 9, 111 + 45 * s, 109, 9, 6.4f, 6.4f, 3, &shell);
-        wall_bar(f, 111 + 45 * s, 109, 9, 111 + 45 * s, 121, 9, 4.8f, 4.8f, 3, &shell);
+        wall_limb(f, limb, 7, old ? &stain : &s_paintBlack);
+        for (int n = 0; n < 6; ++n) {
+            const float dx = hose[n + 1][0] - hose[n][0], dy = hose[n + 1][1] - hose[n][1];
+            const int count = (int)(sqrtf(dx * dx + dy * dy) / 3.7f + 0.5f);
+            for (int k = 0; k < count; ++k) {
+                const float t = ((float)k + 0.2f) / (float)count, u = t + 0.62f / (float)count;
+                wall_bar(f, hose[n][0] + t * dx, hose[n][1] + t * dy, 9, hose[n][0] + u * dx, hose[n][1] + u * dy, 9,
+                         4.3f, 4.3f, 3, old ? &hose_cream : &hose_iron);
+            }
+        }
+        if (old) continue;
+        wall_bar(f, 111 + 44 * s, 102, 9, 111 + 44 * s, 107, 9, 7.0f, 7.0f, 3, &hose_iron);
+        wall_bar(f, 111 + 44 * s, 107, 9, 111 + 44 * s, 121, 9, 4.0f, 3.4f, 3, &hose_iron);
     }
 }
 
@@ -751,6 +828,22 @@ static void wall_rim(const DM2_ModernFixture *f, float x, float y, float wide, f
         float in[3];
         wall_at(f, x, y, -300, in);
         add_patch(lip_point, &lip, 48, 1, 0, in, (float[2]){ 0.2f, 0.1f }, NULL, 0);
+        /* The inside of the hole looks towards its middle. */
+        if (ring[i + 1][1] < ring[i][1] - 4)
+            for (int n = first; n < s_dm2gl.count; ++n) {
+                Dm2Vertex *v = &s_dm2gl.vertices[n];
+                float mid[3], away = 0, deep = 0, size = 0;
+                wall_at(f, x, y, 0, mid);
+                /* Little light reaches its back. */
+                for (int k = 0; k < 3; ++k) {
+                    deep += 300 * (mid[k] - v->at[k]) * (mid[k] - in[k]);
+                    size += (mid[k] - in[k]) * (mid[k] - in[k]);
+                }
+                v->local[0] = 0;
+                v->corners[1] = 1 + 1.1f * fminf(1, fmaxf(0, (deep / size - 2) / 18));
+                for (int k = 0; k < 3; ++k) away += v->normal[k] * (mid[k] - v->at[k]);
+                if (away < 0) for (int k = 0; k < 3; ++k) v->normal[k] = -v->normal[k];
+            }
         wall_lay_grain(f, first, 0);
     }
 }
@@ -764,8 +857,10 @@ static void wall_lip(const DM2_ModernFixture *f, float x, float y, float wide, f
 /* The hole in a cave wall is nearly square, and things lie in it. */
 static void wall_cave_hole(const DM2_ModernFixture *f)
 {
-    static const float ring[4][2] = { {1.52f, -5}, {1.30f, 1.0f}, {0.90f, -1.5f}, {0.82f, -16} };
-    wall_rim(f, 112, 59.7f, 32, 21.2f, ring, 4);
+    static const float ring[4][2] = { {1.20f, -12}, {1.10f, -3.4f}, {0.99f, -2.2f}, {0.93f, -16} };
+    static const float in[4][2] = { {0.93f, -16}, {0.91f, -30}, {0.86f, -44}, {0.70f, -56} };
+    wall_rim(f, 113.5f, 64.0f, 36, 22.7f, ring, 3);
+    wall_rim(f, 113.5f, 64.0f, 36, 22.7f, in, 3);
 }
 
 /* A hiding place under the hedge: roots bend around a dark hollow with old
@@ -866,10 +961,6 @@ static void wall_drum(const DM2_ModernFixture *f)
         wall_plate(f, (const float[4][2]){ {out_[i][0], out_[i][1]}, {out_[i + 1][0], out_[i + 1][1]},
                    {in_[i + 1][0], in_[i + 1][1]}, {in_[i][0], in_[i][1]} }, 4, -9, 5, 1.2f, 3, 0,
                    &s_paintStone);
-    wall_plate(f, (const float[4][2]){ {60, 30}, {93, 30}, {72, 49}, {60, 62} }, 4, -8, 2, 0.4f, 3, 0,
-               NULL);
-    wall_plate(f, (const float[4][2]){ {131, 30}, {164, 30}, {164, 62}, {152, 49} }, 4, -8, 2, 0.4f, 3,
-               0, NULL);
     wall_bar(f, 111, 28, o, 111, 68, o, 3.2f, 3.2f, 3, &s_paintSteel);
     wall_ball(f, 111, 42, o, 9, 7, 9, &s_paintSteel);
     wall_ball(f, 111, 69, o, 31, 2.4f, 25, disc);

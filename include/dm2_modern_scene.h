@@ -93,7 +93,8 @@ typedef struct DM2_ModernQuad {
  * right, 2 the near and 3 the left. */
 typedef struct DM2_ModernNiche {
     int8_t row, column, side;
-    int8_t kind;          /* 0 has dressed stone inside, 1 raw rock */
+    int8_t kind;          /* 0 has dressed stone inside, 1 raw rock, 2 is a round hole,
+                           * 3 dressed stone under an arch */
     float half, low, high; /* half of the width, sill and lintel */
     float across;         /* how far its middle is to the right on the wall */
 } DM2_ModernNiche;

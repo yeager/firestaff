@@ -124,16 +124,29 @@ FIGHTER_READY = stance(
     right_arm=((-0.85, 0.25, -0.30), (-0.05, 0.85, 0.50), (0.1, 0.7, 0.7)),
     left_foot=(0, 0, 0.10), right_foot=(0, 0, -0.10), toes=(0, 12),
 )
+def fighter_grade(c):
+    """Scarlet trimmings with gold thread, white fur and plates, green-gray cloth."""
+    c = bright(1.35)(c)
+    mean = c.mean(-1, keepdims=True)
+    red = np.clip((c[..., :1] / np.maximum(c[..., 1:2], 1e-3) - 1.35) / 0.4, 0, 1)
+    gold = np.clip((c[..., :1] - 0.50) / 0.14, 0, 1) * np.clip((c[..., 1:2] - 0.30) / 0.12, 0, 1)
+    gold = gold * np.clip((c[..., :1] / np.maximum(c[..., 2:], 1e-3) - 1.25) / 0.2, 0, 1)
+    pale = np.clip((mean - 0.36) / 0.16, 0, 1)
+    plain = mean * (1 - pale) * (1.02, 1.16, 1.06) + pale * np.clip(1.35 * mean, 0, 1) * (1.0, 0.99, 0.95)
+    dyed = red * np.clip(c * (1.75, 0.42, 0.30), 0, 1) + (1 - red) * plain
+    return gold * np.array((0.98, 0.72, 0.10)) + (1 - gold) * dyed
+
+
 RIGS[444] = dict(
     name="Ape fighter",
     sha256="360e839af01bc38a9b9b5f733a2de1388ce6661f470b43c01499a60599e45249",
     joints=biped(FIGHTER, dict(pelvis=0.24, spine=0.26, chest=0.29, head=0.22, upper=0.17, fore=0.14, hand=0.11, thigh=0.19, shin=0.16, foot=0.13)),
+    grade=fighter_grade,
     limits=fighter_limits(),
     relax=6,
     walk=lambda t: swagger(FIGHTER, t, GUARD, mirrored(GUARD), stride=0.11, lift=0.08, lean=5),
     strike=lambda u: biped_pose(FIGHTER, between_two(FIGHTER_READY, KICK)(u)),
     stretch=(1.18, 1, 1.15),
-    grade=bright(1.35),
     **tall(103),
 )
 
@@ -288,13 +301,13 @@ def banded_limits():
     return keep
 
 
-def banded_pose(t, body=(0, 0, 0), neck=(0, 0, 0), head=(0, 0, 0), jaw=0.0, left=(0, 0, 0), right=(0, 0, 0), shift=(0, 0, 0), sweep=1.0):
-    """left and right move the claws out, up and forward. jaw closes the mouth."""
+def banded_pose(t, body=(0, 0, 0), neck=(0, 0, 0), head=(0, 0, 0), jaw=0.0, left=(0, 0, 0), right=(0, 0, 0), shift=(0, 0, 0), sweep=1.0, coil=0.0):
+    """left and right move the claws out, up and forward. jaw closes the mouth and coil curls the tail to one side."""
     pose = {"shift": {"Body": tuple(shift)}, "Body": attitude(*body), "Neck": attitude(*neck), "Head": attitude(*head), "Jaw": pitch(-float(jaw)), "legs": {}}
     # The body tips about its middle, so the first joint of the tail stays level.
     pose["Tail0"] = attitude(*body).T @ turn((0, 1, 0), 6 * sweep * wave(t))
     for i in range(1, 6):
-        pose[f"Tail{i}"] = turn((0, 1, 0), 6 * sweep * wave(t - 0.11 * i)) @ pitch(3 * sweep * wave(2 * t - 0.1 * i))
+        pose[f"Tail{i}"] = turn((0, 1, 0), 6 * sweep * wave(t - 0.11 * i) - float(coil)) @ pitch(3 * sweep * wave(2 * t - 0.1 * i))
     for n, s, move in (("L", 1, left), ("R", -1, right)):
         x, y, z = BANDED_LEG[2]
         ankle = (s * (x + float(move[0])), y + float(move[1]), z + float(move[2]))
@@ -326,8 +339,8 @@ RIGS[415] = dict(
     strike=lambda u: banded_pose(
         0.1,
         **between_two(
-            dict(body=(-24, 0, 0), neck=(-8, 0, 0), head=(18, 0, 0), jaw=-6, left=(0.14, 0.42, -0.10), right=(0.14, 0.42, -0.10), shift=(0, 0.10, -0.20), sweep=1.0),
-            dict(body=(-4, 0, 0), neck=(4, 0, 0), head=(2, 0, 0), jaw=14, left=(0.10, 0.04, 0.10), right=(0.10, 0.04, 0.10), shift=(0, 0, 0.25), sweep=0.3),
+            dict(body=(-24, 0, 0), neck=(-8, 0, 0), head=(18, 0, 0), jaw=-6, left=(0.14, 0.42, -0.10), right=(0.14, 0.42, -0.10), shift=(0, 0.10, -0.10), sweep=0.5, coil=24),
+            dict(body=(-4, 0, 0), neck=(4, 0, 0), head=(2, 0, 0), jaw=14, left=(0.10, 0.04, 0.10), right=(0.10, 0.04, 0.10), shift=(0, 0, 0.25), sweep=0.3, coil=14),
         )(u),
     ),
     stretch=(1.18, 1, 0.80),
@@ -368,6 +381,19 @@ def round_pose(t, left=(0, 0, 0), right=(0, 0, 0), wild=1.0):
     return pose
 
 
+def round_grade(c):
+    """Red-brown bark with moss in patches, and pale tusks."""
+    c = bright(1.25)(c)
+    mean = c.mean(-1, keepdims=True)
+    gray = c[..., 2:] / np.maximum(c[..., :1], 1e-3)
+    tusk = np.clip((gray - 0.66) / 0.12, 0, 1) * np.clip((mean - 0.42) / 0.14, 0, 1)
+    down, across = np.mgrid[0:c.shape[0], 0:c.shape[1]] / c.shape[1]
+    patch = sum(np.sin(a * down + b * across + d) for a, b, d in ((61, 23, 0), (-37, 71, 2), (97, 88, 4), (-149, 113, 1)))
+    moss = 0.85 * np.clip((patch[..., None] + 1.2 * np.sin(23 * mean) + 0.1) / 0.8, 0, 1)
+    bark = mean * ((1 - moss) * (1.22, 0.66, 0.28) + moss * (0.42, 1.0, 0.24))
+    return np.clip((1 - tusk) * bark + tusk * 1.3 * mean, 0, 1)
+
+
 RIGS[456] = dict(
     name="Round-headed tusk plant",
     sha256="56dcbb0d68f0826094b53bb679f768ac847725612e287cb3948f983f57a53dee",
@@ -379,6 +405,6 @@ RIGS[456] = dict(
         0.1, **between_two(dict(left=(-26, 6, 0), right=(-22, 4, 0), wild=0.5), dict(left=(38, -22, 16), right=(52, -30, 26), wild=0.5))(u)
     ),
     stretch=(1.10, 0.92, 1.10),
-    grade=lambda c: bright(1.25)(c) * (1.16, 0.96, 0.80),
+    grade=round_grade,
     **tall(84),
 )

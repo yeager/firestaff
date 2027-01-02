@@ -401,7 +401,8 @@ Its output holds original graphics. Keep it out of Git.
 - Something in a square that no recorded view shows is missing in the sides.
   That can happen behind corners more than three squares away.
 - The hollow in the hedge (WALL_GFX 105) is a niche with roots (`wall_hollow`). From the side the roots hide most of its opening.
-- Openings in cave walls: `hold_opening` keeps the bent rock level with the wall fixture (0.14 out) around a niche, and `wall_rim` draws the worn rim. The alcove WALL_GFX 38 gets its rim as a fixture from `add_niche`. Behind every other fixture on a cave wall the rock is held the same way (`has_fixture`).
+- Openings in cave walls: `hold_opening` keeps the bent rock level with the wall fixture (0.14 out) around a niche, and `wall_rim` draws the worn rim. The alcove WALL_GFX 38 gets its rim as a fixture from `add_niche`. Behind every other fixture on a cave wall the rock is held the same way (`has_fixture`). `DM2_ModernNiche.kind` 2 cuts a round hole: `add_niche` drops the triangles of the wall inside a superellipse and draws the corners at its edge back to it. Kind 3 is a hollow in dressed stone under an arch, whose wall is filled up to the arch. Both are darker inside through `vCorners.y` (1.75 and 2.1).
+- The rock of the caves turns red as the light sinks in the editions with sixteen colors, because their palette does (`tint` in `dm2_modern_gl.c`).
 - The pole WALL_GFX 33 has a round hole at its foot: `find_hatch` places it and `add_cave_shaft` cuts it.
 - Which wall an ornament hangs on follows from its picture: `field & 3` is 1 from the front and 0 or 2 from the sides (`on_side_wall`).
   start. They have only been looked at in made-up scenes, not in a game.

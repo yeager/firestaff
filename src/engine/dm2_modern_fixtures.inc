@@ -272,12 +272,12 @@ static void add_slab(const Dm2Frame *frame, float x, float z, float half, float 
                                 : (float[2]){ 2 * tall, thick }, paint, slab.face < 2 ? 1.0f : 0);
 }
 
-/* 59 and 60 stand on lion's feet. The others have a fluted post on a star. */
+/* 59 and 60 stand on four feet with petals. The others have a fluted post on a star. */
 static void add_table(const Dm2Frame *frame, float x, float z, int lion)
 {
-    static const float leg[][2] = { {0.085f, 0.035f}, {0.10f, 0.05f}, {0.10f, 0.085f}, {0.075f, 0.10f},
-        {0.065f, 0.12f}, {0.080f, 0.17f}, {0.088f, 0.20f}, {0.070f, 0.235f}, {0.095f, 0.25f}, {0.095f, 0.265f},
-        {0.13f, 0.29f}, {0.20f, 0.305f} };
+    static const float leg[][2] = { {0.045f, 0.045f}, {0.068f, 0.065f}, {0.070f, 0.10f}, {0.058f, 0.12f},
+        {0.072f, 0.14f}, {0.070f, 0.20f}, {0.082f, 0.235f}, {0.100f, 0.25f}, {0.105f, 0.275f}, {0.13f, 0.29f},
+        {0.20f, 0.305f} };
     static const float rim[][2] = { {0.30f, 0.300f}, {0.47f, 0.305f}, {0.494f, 0.311f}, {0.498f, 0.348f},
         {0.488f, 0.356f} };
     /* The editions with sixteen colors have red wood. */
@@ -285,7 +285,6 @@ static void add_table(const Dm2Frame *frame, float x, float z, int lion)
     const Dm2Paint foot = { {0.58f * red[0], 0.34f * red[1], 0.12f * red[2]}, 0 };
     const Dm2Paint edge = { {0.36f * red[0], 0.21f * red[1], 0.08f * red[2]}, 0 };
     const Dm2Paint plank = { {0.92f * red[0], 0.54f * red[1], 0.19f * red[2]}, 0 };
-    static const Dm2Paint claw = { {1.15f, 1.10f, 0.95f}, 0 };
     enum { PLANKS = 9 };
     const float base = -DM2_SCENE_GROUND;
     if (lion) add_turned(frame, x, z, base, leg, SDL_arraysize(leg), 24, 4, &foot, 0);
@@ -305,22 +304,45 @@ static void add_table(const Dm2Frame *frame, float x, float z, int lion)
         add_bar(from, to, 0.034f, 0.008f, 4, &plank);
     }
     for (int i = 0; i < 4 && lion; ++i) {
-        /* Lion's feet with pale claws. */
-        static const float way[6][3] = { {0.07f, 0.13f, 0.034f}, {0.13f, 0.125f, 0.040f}, {0.185f, 0.095f, 0.036f},
-            {0.215f, 0.055f, 0.030f}, {0.245f, 0.030f, 0.032f}, {0.270f, 0.022f, 0.022f} };
-        const float a = 0.7854f + 1.5708f * (float)i, cx = cosf(a), cy = sinf(a);
+        /* Four short legs in a cross. Each ends in three thick petals behind a
+         * band of steel. The posts of the editions with sixteen colors have a
+         * blue stone over each leg. */
+        static const Dm2Paint steel = { {0.72f, 0.74f, 0.72f}, 1 }, blue = { {0.01f, 0.03f, 1.5f}, 1 };
+        static const float petal[5][3] = { {0.120f, 0.064f, 0.022f}, {0.155f, 0.066f, 0.044f}, {0.195f, 0.054f, 0.043f},
+            {0.230f, 0.034f, 0.027f}, {0.252f, 0.014f, 0.006f} };
+        const float a = 1.5707963f * (float)i, cx = cosf(a), cy = sinf(a);
         float from[3], to[3];
-        for (int k = 0; k < 5; ++k) {
-            beside(frame, x, z, way[k][0] * cx, way[k][0] * cy, base + way[k][1], from);
-            beside(frame, x, z, way[k + 1][0] * cx, way[k + 1][0] * cy, base + way[k + 1][1], to);
-            add_bar(from, to, way[k][2], way[k + 1][2], 4, &foot);
-        }
-        for (int k = -1; k <= 1; ++k) {
-            const float side = 0.022f * (float)k;
-            beside(frame, x, z, 0.250f * cx - side * cy, 0.250f * cy + side * cx, base + 0.036f, from);
-            beside(frame, x, z, 0.305f * cx - 1.4f * side * cy, 0.305f * cy + 1.4f * side * cx, base + 0.006f, to);
-            add_bar(from, to, 0.013f, 0.003f, 3, &claw);
-        }
+        beside(frame, x, z, 0.03f * cx, 0.03f * cy, base + 0.155f, from);
+        beside(frame, x, z, 0.095f * cx, 0.095f * cy, base + 0.100f, to);
+        add_bar(from, to, 0.030f, 0.036f, 4, &foot);
+        memcpy(from, to, sizeof(from));
+        beside(frame, x, z, 0.145f * cx, 0.145f * cy, base + 0.060f, to);
+        add_bar(from, to, 0.036f, 0.046f, 4, &foot);
+        beside(frame, x, z, 0.120f * cx, 0.120f * cy, base + 0.066f, from);
+        beside(frame, x, z, 0.136f * cx, 0.136f * cy, base + 0.064f, to);
+        add_bar(from, to, 0.057f, 0.057f, 3, &steel);
+        add_bar(to, from, 0.057f, 0.030f, 3, &steel);
+        add_bar(from, to, 0.057f, 0.040f, 3, &steel);
+        for (int k = -1; k <= 1; ++k)
+            for (int n = 0; n < 4; ++n) {
+                const float turn = a + 0.52f * (float)k * (float)n / 4, next = a + 0.52f * (float)k * (float)(n + 1) / 4;
+                const float *u = petal[n], *v = petal[n + 1], less = k ? 0.84f : 1.0f;
+                beside(frame, x, z, u[0] * cosf(turn), u[0] * sinf(turn), base + u[1] * less, from);
+                beside(frame, x, z, v[0] * cosf(next), v[0] * sinf(next), base + v[1] * less, to);
+                add_bar(from, to, u[2] * less, v[2] * less, 4, k ? &foot : &edge);
+            }
+        if (!s_dm2gl.sixteen) continue;
+        beside(frame, x, z, 0.060f * cx, 0.060f * cy, base + 0.215f, from);
+        beside(frame, x, z, 0.094f * cx, 0.094f * cy, base + 0.213f, to);
+        add_bar(from, to, 0.038f, 0.034f, 4, &edge);
+        memcpy(from, to, sizeof(from));
+        beside(frame, x, z, 0.090f * cx, 0.090f * cy, base + 0.213f, to);
+        add_bar(from, to, 0.034f, 0.020f, 4, &edge);
+        beside(frame, x, z, 0.104f * cx, 0.104f * cy, base + 0.213f, to);
+        add_bar(from, to, 0.025f, 0.018f, 3, &blue);
+        memcpy(from, to, sizeof(from));
+        beside(frame, x, z, 0.109f * cx, 0.109f * cy, base + 0.213f, to);
+        add_bar(from, to, 0.018f, 0.0f, 3, &blue);
     }
     /* The boards run along one axis of the map. */
     for (int i = 0; i < PLANKS; ++i) {
