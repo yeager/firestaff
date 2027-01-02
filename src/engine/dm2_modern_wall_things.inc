@@ -167,6 +167,8 @@ static void wall_window(const DM2_ModernFixture *f, float x0, float y0, float x1
 
 /* The machine of a shop: a dial, a screen, a grille and two covers that are
  * different from shop to shop. The screen shows a part of the picture. */
+static void wall_old_machine(const DM2_ModernFixture *f);
+
 static void wall_machine(const DM2_ModernFixture *f)
 {
     static const Dm2Paint cream = { {1.15f, 1.05f, 0.72f}, 3 };
@@ -178,6 +180,10 @@ static void wall_machine(const DM2_ModernFixture *f)
     static const float rivets[][2] = { {55, 94}, {55, 108}, {55, 119}, {109, 94}, {109, 108},
         {109, 119}, {117, 94}, {117, 108}, {117, 119}, {168, 94}, {168, 108}, {168, 119} };
     const float face = 24.6f;
+    if (s_dm2gl.sixteen) {
+        wall_old_machine(f);
+        return;
+    }
     /* The dial. */
     const float dial[6][2] = { {1, 0}, {1, 7}, {0.94f, 9.5f}, {0.86f, 9.5f}, {0.80f, 7}, {0, 7} };
     wall_boss(f, 111.5f, 27, 20.5f, 17.5f, dial, 5, 36, 0, &s_paintMachine);
@@ -275,6 +281,65 @@ static void wall_machine(const DM2_ModernFixture *f)
             wall_box(f, x - 0.8f, 98.5f, x + 0.8f, 118.5f, face + 6.6f, &s_paintBlack);
         }
     }
+}
+
+/* The machine of the editions with sixteen colors: a plain bench with a
+ * screen and a thick dial, over two green doors with rivets and scratches. */
+static void wall_old_machine(const DM2_ModernFixture *f)
+{
+    static const Dm2Paint cream = { {0.95f, 0.92f, 0.74f}, 3 }, bench = { {0.66f, 0.66f, 0.54f}, 3 };
+    static const Dm2Paint black = { {0.045f, 0.048f, 0.045f}, 3 }, door = { {0.045f, 0.095f, 0.055f}, 3 };
+    static const Dm2Paint scratch = { {0.40f, 0.40f, 0.32f}, 3 }, yellow = { {1.2f, 0.95f, 0.05f}, 3 };
+    static const Dm2Paint blue = { {0.03f, 0.04f, 0.45f}, 3 };
+    static const float inside[3] = { 111, 75, 0 };
+    static const float rim[7][2] = { {1, 0}, {1, 8}, {0.95f, 11}, {0.82f, 11.5f}, {0.74f, 9}, {0.70f, 7}, {0, 7} };
+    static const float slope[4][3] = { {53, 66, 9}, {170, 66, 9}, {172, 83, 23}, {51, 83, 23} };
+    const float face = 23.4f;
+    wall_boss(f, 111.5f, 28, 18.5f, 17.0f, rim, 6, 40, 0, &black);
+    wall_boss(f, 111.5f, 28, 18.5f, 17.0f, rim + 5, 2, 40, 0, &cream);
+    for (int i = 0; i < 9; ++i) {
+        const float turn = 3.1415927f * (0.10f + 0.10f * (float)i);
+        wall_bar(f, 111.5f - 4.5f * cosf(turn), 32 - 4 * sinf(turn), 7.2f, 111.5f - 9 * cosf(turn),
+                 32 - 10.5f * sinf(turn), 7.2f, 0.35f, 0.45f, 3, &s_paintDark);
+    }
+    wall_box(f, 105, 32, 108, 33.4f, 7.3f, &blue);
+    wall_box(f, 112, 32, 115.5f, 33.4f, 7.3f, &yellow);
+    wall_box(f, 115.5f, 32, 118, 33.4f, 7.3f, &s_paintRed);
+    wall_bar(f, 113, 32, 7.8f, 101.5f, 24.5f, 7.8f, 0.7f, 0.3f, 3, &s_paintRed);
+    /* The bench: an upright back, a slope and its black edges. */
+    wall_box(f, 53, 53, 170, 67, 8, &scratch);
+    wall_sheet(f, slope, inside, 3, &bench);
+    for (int i = 0; i < 2; ++i) {
+        const float x = i ? 171.5f : 51.5f, s = i ? 1.0f : -1.0f;
+        wall_sheet(f, (const float[4][3]){ {x - s, 66, 0}, {x - s, 66, 9}, {x + s, 83, 23}, {x + s, 83, 0} },
+                   inside, 3, &black);
+        wall_bar(f, x - s, 64, 8.5f, x + 4 * s, 83, 23, 3, 3, 3, &black);
+        wall_box(f, x - (i ? 1 : 4), 82, x + (i ? 4 : 1), 122, 24, &black);
+    }
+    wall_box(f, 47, 82, 176, 90, 26, &black);
+    wall_box(f, 47, 89, 176, 122, 21, &black);
+    wall_box(f, 53, 91, 111, 121, face, &door);
+    wall_box(f, 112, 91, 170, 121, face, &door);
+    for (int i = 0; i < 20; ++i) {
+        static const float across[4] = { 56, 108.5f, 114.5f, 167 };
+        wall_stud(f, across[i & 3], 94 + 6.0f * (float)(i >> 2), 0.9f, face, &bench);
+    }
+    /* Scratches, others on each machine. */
+    for (int i = 0; i < 16; ++i) {
+        const float x = 62 + 98 * hash3(i, f->type, 1, 181), y = 97 + 18 * hash3(i, f->type, 2, 181);
+        const float turn = 2.6f * hash3(i >> 2, f->type, 3, 181) + 0.5f * hash3(i, f->type, 4, 181);
+        const float reach = 2 + 6 * hash3(i, f->type, 5, 181);
+        if (fabsf(x - 111.5f) < 9) continue;
+        wall_bar(f, x - reach * cosf(turn), y - 0.6f * reach * sinf(turn), face,
+                 x + reach * cosf(turn), y + 0.6f * reach * sinf(turn), face, 0.5f, 0.15f, 3, &scratch);
+    }
+    /* Rust runs down from the edge. */
+    for (int i = 0; i < 5; ++i) {
+        static const Dm2Paint rust = { {0.34f, 0.045f, 0.02f}, 3 };
+        const float x = i < 2 ? 58 + 4.0f * (float)i : 150 + 7.0f * (float)(i - 2);
+        wall_bar(f, x, 90, face, x + 1, 94 + 5 * hash3(i, f->type, 6, 181), face, 1.3f, 0.3f, 3, &rust);
+    }
+    wall_window(f, 88, 46, 133, 85, 5.5f, 28, 24, &black);
 }
 
 /* The standing stones of the forest, each with its own sign. */
@@ -556,20 +621,24 @@ static void wall_terminal(const DM2_ModernFixture *place)
     /* It stands back in the rock. */
     DM2_ModernFixture sunk = *place;
     const DM2_ModernFixture *f = &sunk;
-    static const Dm2Paint shell = { {0.31f, 0.37f, 0.35f}, 1 };
+    const int old = s_dm2gl.sixteen;
+    const Dm2Paint shell = old ? (Dm2Paint){ {0.60f, 0.27f, 0.09f}, 3 }
+                               : (Dm2Paint){ {0.31f, 0.37f, 0.35f}, 1 };
     static const Dm2Paint yellow = { {1.9f, 1.3f, 0.05f}, 0 };
     static const float inside[3] = { 111, 60, 0 };
     sunk.out -= 0.08f;
     wall_window(f, 81, 16, 140, 62, 5.5f, 24, 19, &shell);
-    wall_box(f, 83, 12, 138, 17, 20, &s_paintBlack);
-    for (int i = 0; i < 10; ++i) {
+    wall_box(f, 83, 12, 138, 17, 20, old ? &shell : &s_paintBlack);
+    for (int i = 0; i < 10 && !old; ++i) {
         const float x = (i < 5 ? 84.0f : 117.0f) + 3.8f * (float)(i % 5);
         wall_plate(f, (const float[4][2]){ {x + 1, 13}, {x + 3, 13}, {x + 2, 16}, {x, 16} }, 4, 19,
                    20.4f, 0.1f, 3, 0, &yellow);
     }
-    wall_boss(f, 110, 14, 8, 4.5f, (const float[4][2]){ {1, 0}, {1, 23}, {0.8f, 25}, {0, 25} }, 4,
-              20, 1, &shell);
-    wall_box(f, 106, 13, 114, 15.5f, 25.6f, &s_glowRed);
+    if (!old) {
+        wall_boss(f, 110, 14, 8, 4.5f, (const float[4][2]){ {1, 0}, {1, 23}, {0.8f, 25}, {0, 25} }, 4,
+                  20, 1, &shell);
+        wall_box(f, 106, 13, 114, 15.5f, 25.6f, &s_glowRed);
+    }
     for (int i = 0; i < 2; ++i) {
         const float x = i ? 115.0f : 104.0f;
         wall_window(f, x - 5, 54, x + 5, 64, 2.4f, 28, 26, &shell);
@@ -595,9 +664,16 @@ static void wall_terminal(const DM2_ModernFixture *place)
         wall_box(f, 114, y + 3, 119, y + 4.5f, 25.8f, &s_paintBlack);
     }
     wall_box(f, 83, 67, 99, 80, 21.5f, &shell);
-    wall_ball(f, 85, 71, 21.5f, 1.4f, 1.4f, 1, &s_glowGreen);
-    wall_window(f, 131, 86, 144, 104, 1.6f, 19.5f, 17, &shell);
-    for (int i = 0; i < 3; ++i)
+    if (old) {
+        /* Worn paint is left on its two doors. */
+        static const Dm2Paint worn = { {1.15f, 1.0f, 0.68f}, 3 };
+        wall_box(f, 84, 84, 99, 116, 21.0f, &worn);
+        wall_box(f, 124, 72, 139, 116, 21.0f, &worn);
+    } else {
+        wall_ball(f, 85, 71, 21.5f, 1.4f, 1.4f, 1, &s_glowGreen);
+        wall_window(f, 131, 86, 144, 104, 1.6f, 19.5f, 17, &shell);
+    }
+    for (int i = 0; i < 3 && !old; ++i)
         wall_bar(f, 134, 90 + 2.4f * (float)i, 18, 141, 90 + 2.4f * (float)i, 18, 0.9f, 0.9f, 3,
                  &s_paintBronze);
     /* The hoses at its sides. */
@@ -605,10 +681,11 @@ static void wall_terminal(const DM2_ModernFixture *place)
         const float s = i ? 1.0f : -1.0f;
         const float hose[5][4] = { {111 + 33 * s, 48, 9, 3.4f}, {111 + 39 * s, 51, 9, 3.4f},
             {111 + 44 * s, 58, 9, 3.4f}, {111 + 45 * s, 68, 9, 3.4f}, {111 + 45 * s, 121, 9, 3.4f} };
+        static const Dm2Paint hose_cream = { {1.45f, 1.28f, 0.92f}, 3 };
         wall_limb(f, hose, 5, &s_paintBlack);
         for (int k = 0; k < 12; ++k) {
             const float y = 57.0f + 4.0f * (float)k, x = 111 + (y < 60 ? 43.5f : 45.0f) * s;
-            wall_bar(f, x, y, 9, x, y + 2.6f, 9, 4.6f, 4.6f, 3, &s_paintSteel);
+            wall_bar(f, x, y, 9, x, y + 2.6f, 9, 4.6f, 4.6f, 3, old ? &hose_cream : &s_paintSteel);
         }
         wall_bar(f, 111 + 45 * s, 103, 9, 111 + 45 * s, 109, 9, 6.4f, 6.4f, 3, &shell);
         wall_bar(f, 111 + 45 * s, 109, 9, 111 + 45 * s, 121, 9, 4.8f, 4.8f, 3, &shell);
@@ -1407,9 +1484,11 @@ static void wall_small_thing(const DM2_ModernFixture *f)
         wall_ring(f, 112, 67, 7, 2.4f, 2.0f, 2.0f, &s_paintRope);
         wall_ball(f, 112, 67, 7.4f, 4.4f, 3.6f, 3.6f, &s_paintRope);
         break;
-    case 63:
-        wall_box(f, 87, 43, 136, 81, 4, &s_paintRedPlate);
-        wall_window(f, 105, 38, 118, 46, 2, 5, 2, &s_paintRedPlate);
+    case 63: {
+        static const Dm2Paint rust = { {0.78f, 0.20f, 0.05f}, 1 };
+        const Dm2Paint *plate = s_dm2gl.sixteen ? &rust : &s_paintRedPlate;
+        wall_box(f, 87, 43, 136, 81, 4, plate);
+        wall_window(f, 105, 38, 118, 46, 2, 5, 2, plate);
         wall_studs(f, (const float[4][2]){ {90, 46}, {133, 46}, {90, 78}, {133, 78} }, 4, 1.3f, 4,
                    &s_paintSteel);
         wall_ring(f, 111.5f, 61.5f, 4.5f, 15, 15, 1.2f, &s_paintBrass);
@@ -1423,6 +1502,7 @@ static void wall_small_thing(const DM2_ModernFixture *f)
             wall_bar(f, x, 74, 3, x, 74, 8.5f, 2, 2, 3, &s_paintSteel);
         }
         break;
+    }
     case 73:
         wall_box(f, 102, 42, 119, 68, 3, &s_paintPlate);
         wall_ring(f, 110.5f, 53, 3, 3.4f, 3.4f, 0.8f, &s_paintSteel);
@@ -1500,6 +1580,22 @@ static void wall_small_thing(const DM2_ModernFixture *f)
 
 /* ---- The battlements ---- */
 
+static void wall_timbers(const DM2_ModernFixture *f)
+{
+    /* The Amiga and FM Towns editions have no mask there but an opening with
+     * three posts under a rail, between long slabs of pale stone. */
+    static const Dm2Paint pale = { {1.05f, 1.05f, 1.0f}, 0 }, wood = { {0.95f, 0.30f, 0.055f}, 0 };
+    wall_box(f, 32.2f, 40.2f, 91, 54, 5, &pale);
+    wall_box(f, 133, 40.2f, 191.8f, 54, 5, &pale);
+    wall_box(f, 91, 40.4f, 133, 73, 2.2f, &s_paintDark);
+    wall_box(f, 88, 53.5f, 91.5f, 74, 4.4f, &pale);
+    wall_box(f, 132.5f, 53.5f, 136, 74, 4.4f, &pale);
+    wall_box(f, 88, 72.5f, 136, 76, 5, &pale);
+    for (int i = -1; i < 2; ++i)
+        wall_box(f, 110.1f + 13.8f * (float)i, 46, 113.9f + 13.8f * (float)i, 73, 4, &wood);
+    wall_box(f, 91, 42, 133, 46.6f, 5, &wood);
+}
+
 /* A horned mask under the coping, once on every square of the parapet, and
  * four flat stones on top. They are painted into the walls of GRAPHICSSET 4. */
 static void wall_parapet(const DM2_ModernFixture *f)
@@ -1509,6 +1605,10 @@ static void wall_parapet(const DM2_ModernFixture *f)
                                        {100, 74}, {95.5f, 66} };
     static const float brow[][2] = { {112, 60}, {99.5f, 53.5f}, {99, 50}, {106, 52}, {112, 55},
                                      {118, 52}, {125, 50}, {124.5f, 53.5f} };
+    if (s_dm2gl.sixteen) {
+        wall_timbers(f);
+        return;
+    }
     for (int i = 0; i < 4; ++i)
         wall_box(f, 32.4f + 40 * (float)i, 40.2f, 71.6f + 40 * (float)i, 45.6f, 5, &gray);
     if (s_dm2gl.mask_count < DM2_MASKS) {

@@ -409,6 +409,111 @@ static void stand_cauldron(const Dm2Frame *frame, const DM2_ModernFixture *f)
     }
 }
 
+/* A bar that follows a round wall of radius `r` around the middle. */
+static void stand_rib(const DM2_ModernFixture *f, float u0, float y0, float u1, float y1, float r,
+                      float thick0, float thick1, const Dm2Paint *paint)
+{
+    wall_bar(f, 112 + r * sinf(u0 / r), y0, r * cosf(u0 / r), 112 + r * sinf(u1 / r), y1,
+             r * cosf(u1 / r), thick0, thick1, 3, paint);
+}
+
+/* The cauldron of the Amiga and FM Towns editions: a straight iron pot with a
+ * hanging handle and a fan of ribs on each side. */
+static void stand_iron_pot(const Dm2Frame *frame, const DM2_ModernFixture *f)
+{
+    static const float pot[][2] = { {0.27f, 0}, {0.355f, 0.018f}, {0.392f, 0.06f}, {0.402f, 0.13f},
+        {0.400f, 0.30f}, {0.392f, 0.345f}, {0.415f, 0.355f}, {0.420f, 0.385f}, {0.408f, 0.396f},
+        {0.372f, 0.394f}, {0.362f, 0.34f} };
+    static const float brew[][2] = { {0.368f, 0.368f}, {0, 0.368f} };
+    static const float hood[][2] = { {0, 0.590f}, {0.38f, 0.585f}, {0.41f, 0.570f}, {0.43f, 0.578f} };
+    static const float skirt[][2] = { {0.43f, 0.578f}, {0.34f, 0.655f}, {0.29f, 0.665f}, {0.28f, 0.72f} };
+    static const Dm2Paint iron = { {0.085f, 0.105f, 0.08f}, 3 }, worn = { {0.30f, 0.31f, 0.24f}, 3 };
+    static const Dm2Paint green = { {0.06f, 0.30f, 0.07f}, 3 }, red = { {0.55f, 0.03f, 0.02f}, 3 };
+    static const Dm2Paint brass = { {1.10f, 0.85f, 0.10f}, 3 };
+    const float base = -DM2_SCENE_GROUND;
+    add_turned(frame, f->x, f->z, base, pot, SDL_arraysize(pot), 60, 3, &iron, 0);
+    add_turned(frame, f->x, f->z, base, brew, 2, 40, 3, &green, 0);
+    add_turned(frame, f->x, f->z, base, hood, SDL_arraysize(hood), 52, 3, &red, 0);
+    add_turned(frame, f->x, f->z, base, skirt, SDL_arraysize(skirt), 52, 3, &s_paintPlate, 0);
+    for (int i = 0; i < 26; ++i) {
+        const float a = 2.4f * (float)i, r = 8.6f * sqrtf((float)i);
+        wall_ball(f, 112 + r * cosf(a), STAND_FLOOR - 46.2f, r * sinf(a), 2.6f - 0.06f * (float)i, 1.2f,
+                  2.6f - 0.06f * (float)i, i % 7 == 3 ? &brass : &green);
+    }
+    for (int side = 0; side < 4; ++side) {
+        const float top = STAND_FLOOR - 45, r = 50.6f;
+        stand_way(frame, f->heading + side);
+        for (int i = 0; i < 2; ++i) {
+            const float s = i ? 1.0f : -1.0f;
+            wall_ball(f, 112 + 14 * s, top, 52.5f, 3.6f, 2.6f, 2.4f, &worn);
+            wall_ball(f, 112 + 14 * s, top, 54.6f, 1.5f, 1.2f, 1, &red);
+            wall_bar(f, 112 + 13 * s, top, 54, 112 + 13 * s, top + 13, 54.5f, 1.5f, 1.5f, 3, &worn);
+            wall_bar(f, 112 + 13 * s, top + 13, 54.5f, 112 + 8 * s, top + 18, 54.5f, 1.5f, 1.5f, 3, &worn);
+            for (int k = 0; k < 3; ++k)
+                wall_ball(f, 112 + 13 * s, top + 4 + 4 * (float)k, 55.7f, 0.9f, 1.3f, 0.8f, &brass);
+            /* The fan. */
+            for (int k = 0; k < 7; ++k) {
+                const float a = -0.95f + 0.19f * (float)k, in = 10, reach = 30 - 1.0f * fabsf((float)k - 3);
+                stand_rib(f, s * (3 + in * cosf(a)), STAND_FLOOR - 15 + in * sinf(a),
+                          s * (3 + reach * cosf(a)), STAND_FLOOR - 15 + 0.72f * reach * sinf(a), r,
+                          0.5f, 1.35f, &worn);
+            }
+            stand_rib(f, 0, STAND_FLOOR - 21, s * 9, STAND_FLOOR - 17, r, 0.9f, 0.8f, &worn);
+            stand_rib(f, s * 9, STAND_FLOOR - 17, s * 6, STAND_FLOOR - 7, r, 0.8f, 0.8f, &worn);
+            stand_rib(f, s * 6, STAND_FLOOR - 7, 0, STAND_FLOOR - 5, r, 0.8f, 0.8f, &worn);
+            stand_rib(f, s * 9, STAND_FLOOR - 17, s * 17, STAND_FLOOR - 7, r, 0.9f, 0.5f, &worn);
+            wall_ball(f, 112 + 4.5f * s, STAND_FLOOR - 15, r - 0.3f, 2, 1.5f, 1.5f, &worn);
+        }
+        wall_bar(f, 104, top + 18, 54.5f, 120, top + 18, 54.5f, 1.5f, 1.5f, 3, &worn);
+        wall_ball(f, 112, top + 18, 55.8f, 2.4f, 1.8f, 1.2f, &red);
+    }
+}
+
+/* The Amiga and FM Towns editions burn their fires in a bowl of bone with a
+ * skull on each side, on a thin stem. */
+static void stand_skull_brazier(const Dm2Frame *frame, const DM2_ModernFixture *place)
+{
+    const DM2_ModernFixture standing = { .x = place->x, .z = place->z, .heading = place->heading, .wall = 4 };
+    const DM2_ModernFixture *f = &standing;
+    static const float bowl[][2] = { {0.020f, 0.345f}, {0.045f, 0.362f}, {0.068f, 0.392f}, {0.108f, 0.430f},
+        {0.165f, 0.464f}, {0.213f, 0.496f}, {0.216f, 0.508f}, {0.200f, 0.506f}, {0.160f, 0.470f},
+        {0, 0.440f} };
+    static const float stem[][2] = { {0.070f, 0}, {0.072f, 0.010f}, {0.036f, 0.016f}, {0.034f, 0.030f},
+        {0.028f, 0.046f}, {0.020f, 0.052f}, {0.020f, 0.36f} };
+    static const Dm2Paint bone = { {1.45f, 1.42f, 1.18f}, 0 }, old = { {1.20f, 1.17f, 0.96f}, 3 };
+    static const Dm2Paint red = { {0.80f, 0.03f, 0.02f}, 3 }, blue = { {0.03f, 0.05f, 0.75f}, 3 };
+    static const Dm2Paint green = { {0.03f, 0.42f, 0.09f}, 2 }, band = { {0.05f, 0.30f, 0.07f}, 3 };
+    const float base = -DM2_SCENE_GROUND;
+    add_turned(frame, f->x, f->z, base, bowl, SDL_arraysize(bowl), 40, 3, &old, 0);
+    add_turned(frame, f->x, f->z, base, stem, SDL_arraysize(stem), 20, 3, &old, 0);
+    for (int i = 0; i < 4; ++i) {
+        static const float up[4] = { 0.088f, 0.140f, 0.215f, 0.315f };
+        const float r = i ? 0.030f : 0.033f, y = up[i];
+        const float ring[4][2] = { {0.018f, y - 0.012f}, {r, y - 0.008f}, {r, y + 0.008f}, {0.018f, y + 0.012f} };
+        add_turned(frame, f->x, f->z, base, ring, 4, 20, 3, i ? &bone : &band, 0);
+    }
+    for (int side = 0; side < 4; ++side) {
+        stand_way(frame, f->heading + side);
+#define UP(h) (STAND_FLOOR - 125.0f * (h))
+        wall_ball(f, 112, UP(0.462f), 13.5f, 9.6f, 7.0f, 8.0f, &bone);
+        wall_ball(f, 112, UP(0.418f), 13.0f, 5.6f, 4.6f, 6.0f, &bone);
+        wall_ball(f, 112, UP(0.492f), 21.0f, 2.9f, 2.9f, 1.7f, &green);
+        for (int i = 0; i < 2; ++i) {
+            const float s = i ? 1.0f : -1.0f;
+            wall_ball(f, 112 + 7.4f * s, UP(0.432f), 14.5f, 2.6f, 1.9f, 3.0f, &bone);
+            wall_ball(f, 112 + 4.1f * s, UP(0.449f), 20.0f, 3.1f, 2.3f, 2.2f, &s_paintDark);
+            wall_ball(f, 112 + 11.2f * s, UP(0.455f), 14.6f, 0.9f, 2.9f, 1.4f, &blue);
+            wall_ball(f, 112 + 1.0f * s, UP(0.423f), 19.0f, 0.7f, 1.3f, 0.9f, &s_paintDark);
+            wall_ball(f, 112 + 2.5f * s, UP(0.315f), 3.0f, 0.9f, 2.0f, 0.9f, &red);
+            wall_ball(f, 112 + 2.5f * s, UP(0.140f), 3.0f, 0.9f, 2.0f, 0.9f, &red);
+        }
+        for (int i = 0; i < 5; ++i)
+            wall_bar(f, 109.2f + 1.4f * (float)i, UP(0.402f), 17.6f, 109.4f + 1.3f * (float)i, UP(0.380f),
+                     15.6f, 0.45f, 0.35f, 3, &s_paintDark);
+#undef UP
+    }
+}
+
 /* The reactor with its four insulators. */
 static void stand_reactor(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
@@ -949,7 +1054,10 @@ static int add_standing(const Dm2Frame *frame, const DM2_ModernFixture *place)
     switch (f->type) {
     case 17: stand_ore(frame, f); break;
     case 24: stand_rockfall(frame, f); break;
-    case 26: stand_cauldron(frame, f); break;
+    case 26:
+        if (s_dm2gl.sixteen) stand_iron_pot(frame, f);
+        else stand_cauldron(frame, f);
+        break;
     case 37: stand_blood_fountain(frame, f); break;
     case 41: stand_reactor(frame, f); break;
     case 46: stand_case(frame, f); break;

@@ -279,15 +279,18 @@ static void add_table(const Dm2Frame *frame, float x, float z, int lion)
         {0.13f, 0.29f}, {0.20f, 0.305f} };
     static const float rim[][2] = { {0.30f, 0.300f}, {0.47f, 0.305f}, {0.494f, 0.311f}, {0.498f, 0.348f},
         {0.488f, 0.356f} };
-    static const Dm2Paint foot = { {0.58f, 0.34f, 0.12f}, 0 };
-    static const Dm2Paint edge = { {0.36f, 0.21f, 0.08f}, 0 };
+    /* The editions with sixteen colors have red wood. */
+    const float red[3] = { s_dm2gl.sixteen ? 0.95f : 1, s_dm2gl.sixteen ? 0.42f : 1, s_dm2gl.sixteen ? 0.32f : 1 };
+    const Dm2Paint foot = { {0.58f * red[0], 0.34f * red[1], 0.12f * red[2]}, 0 };
+    const Dm2Paint edge = { {0.36f * red[0], 0.21f * red[1], 0.08f * red[2]}, 0 };
+    const Dm2Paint plank = { {0.92f * red[0], 0.54f * red[1], 0.19f * red[2]}, 0 };
     static const Dm2Paint claw = { {1.15f, 1.10f, 0.95f}, 0 };
     enum { PLANKS = 9 };
     const float base = -DM2_SCENE_GROUND;
     if (lion) add_turned(frame, x, z, base, leg, SDL_arraysize(leg), 24, 4, &foot, 0);
     add_turned(frame, x, z, base, rim, SDL_arraysize(rim), 48, 4, &edge, 0);
     for (int i = 0; i < 12 && !lion; ++i) {
-        static const Dm2Paint dark = { {0.26f, 0.17f, 0.10f}, 0 };
+        const Dm2Paint dark = { {0.26f * red[0], 0.17f * red[1], 0.10f * red[2]}, 0 };
         const float a = 0.5236f * (float)i, cx = cosf(a), cy = sinf(a), reach = i & 1 ? 0.20f : 0.235f;
         float from[3], to[3];
         beside(frame, x, z, 0.055f * cx, 0.055f * cy, base + 0.06f, from);
@@ -295,10 +298,10 @@ static void add_table(const Dm2Frame *frame, float x, float z, int lion)
         add_bar(from, to, 0.021f, 0.034f, 4, &dark);
         beside(frame, x, z, 0.03f * cx, 0.03f * cy, base + 0.075f, from);
         beside(frame, x, z, 0.62f * reach * cx, 0.62f * reach * cy, base + 0.050f, to);
-        add_bar(from, to, 0.030f, 0.034f, 4, &s_paintPlank);
+        add_bar(from, to, 0.030f, 0.034f, 4, &plank);
         memcpy(from, to, sizeof(from));
         beside(frame, x, z, reach * cx, reach * cy, base + 0.010f, to);
-        add_bar(from, to, 0.034f, 0.008f, 4, &s_paintPlank);
+        add_bar(from, to, 0.034f, 0.008f, 4, &plank);
     }
     for (int i = 0; i < 4 && lion; ++i) {
         /* Lion's feet with pale claws. */
@@ -325,7 +328,7 @@ static void add_table(const Dm2Frame *frame, float x, float z, int lion)
         const float lo = -r + 2 * r * (float)i / PLANKS + gap;
         const float hi = -r + 2 * r * (float)(i + 1) / PLANKS - gap;
         const float tone = 0.55f + 0.60f * hash3(i, 3, 7, 95);
-        Dm2Paint paint = s_paintPlank;
+        Dm2Paint paint = plank;
         for (int k = 0; k < 3; ++k) paint.color[k] *= tone;
         for (int c = 0; c < CUTS; ++c) {
             static const int spot[6][2] = { {0,0}, {1,0}, {1,1}, {0,0}, {1,1}, {0,1} };
@@ -685,6 +688,7 @@ static void add_twisted_tree(const Dm2Frame *frame, float x, float z)
 #include "dm2_modern_gateways.inc"
 
 static void add_doorway(const Dm2Frame *frame, const DM2_ModernFixture *place);
+static void stand_skull_brazier(const Dm2Frame *frame, const DM2_ModernFixture *f);
 
 /* A drum of masonry that is filled to the brim with dark stone. */
 static void add_well(const Dm2Frame *frame, float x, float z)
@@ -861,7 +865,8 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         add_barrel(frame, x, z);
         break;
     case 22:
-        add_bowl_of_fire(frame, x, z);
+        if (s_dm2gl.sixteen) stand_skull_brazier(frame, f);
+        else add_bowl_of_fire(frame, x, z);
         break;
     case 77:
         add_well(frame, x, z);

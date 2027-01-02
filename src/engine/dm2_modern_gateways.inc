@@ -472,7 +472,8 @@ static void gate_brush(const Dm2Frame *frame, const DM2_ModernFixture *f)
         add_twig(from, mid, 0.010f, 0.007f, &dead);
         add_twig(mid, to, 0.007f, 0.0015f, &dead);
         /* The leaves are fallen or few. */
-        if (leafy && i % 5 < 1) add_leaf_ball(frame, mx, my, 400 + i, mid, 0.05f, f->z < 2.0f ? 26 : 12, f->z < 2.0f ? 0.9f : 1.3f);
+        /* Clover covers all of it in the editions with sixteen colors. */
+        if (s_dm2gl.sixteen ? i % 3 < 1 : leafy && i % 5 < 1) add_leaf_ball(frame, mx, my, 400 + i, mid, 0.05f, f->z < 2.0f ? 26 : 12, f->z < 2.0f ? 0.9f : 1.3f);
     }
 }
 

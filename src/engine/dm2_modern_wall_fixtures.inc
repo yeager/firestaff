@@ -6,6 +6,8 @@
 static const Dm2Paint s_paintSteel = { {0.72f, 0.74f, 0.77f}, 1 };
 static const Dm2Paint s_paintPlate = { {0.52f, 0.53f, 0.50f}, 1 };
 static const Dm2Paint s_paintPipe = { {0.60f, 0.63f, 0.56f}, 3 };
+/* Green panels of the editions with sixteen colors. */
+static const Dm2Paint s_paintSage = { {0.125f, 0.215f, 0.175f}, 3 };
 static const Dm2Paint s_paintGray = { {1.20f, 1.18f, 1.05f}, 0 };
 static const Dm2Paint s_paintRust = { {0.95f, 0.38f, 0.08f}, 0 };
 static const Dm2Paint s_paintBrass = { {1.55f, 0.90f, 0.22f}, 1 };
@@ -173,6 +175,7 @@ static void wall_stud(const DM2_ModernFixture *f, float x, float y, float r, flo
 static void wall_bracket(const DM2_ModernFixture *f, float x0, float y0, float x1, float y1)
 {
     wall_box(f, x0, y0, x1, y1, 7.0f, &s_paintPipe);
+    if (s_dm2gl.sixteen) wall_box(f, x0 + 4.5f, y0 + 4, x1 - 4.5f, y1 - 4, 7.6f, &s_paintSage);
     for (int i = 0; i < 4; ++i)
         wall_stud(f, i & 1 ? x1 - 3.5f : x0 + 3.5f, i & 2 ? y1 - 3.5f : y0 + 3.5f, 1.3f, 7.0f,
                   &s_paintSteel);
@@ -319,10 +322,15 @@ static void wall_basin(const Dm2Frame *frame, const DM2_ModernFixture *f)
     static const float bowl[][2] = { {0.0f, 0.268f}, {0.045f, 0.275f}, {0.11f, 0.305f},
         {0.165f, 0.345f}, {0.182f, 0.352f}, {0.182f, 0.364f}, {0.160f, 0.364f}, {0.13f, 0.34f} };
     static const float pool[2][2] = { {0.158f, 0.356f}, {0.0f, 0.356f} };
+    static const Dm2Paint red = { {0.50f, 0.12f, 0.035f}, 3 };
     float at[3];
     wall_at(f, 112, 60, 0, at);
     add_turned(frame, at[0], at[2], -DM2_SCENE_GROUND, bowl, SDL_arraysize(bowl), 40, 3,
-               &s_paintBronze, 0);
+               s_dm2gl.sixteen ? &red : &s_paintBronze, 0);
+    for (int i = 0; i < 7 && s_dm2gl.sixteen; ++i) {
+        const float turn = 0.45f * (float)(i - 3);
+        wall_stud(f, 112 + 27 * sinf(turn), 69, 1.1f, 27 * cosf(turn), &s_paintSteel);
+    }
     add_turned(frame, at[0], at[2], -DM2_SCENE_GROUND, pool, 2, 36, 3, &s_paintWater, 0);
     wall_box(f, 101, 42, 123, 55, 5, &s_paintPlate);
     wall_bar(f, 112, 48, 4, 112, 50, 13, 3.6f, 3.0f, 3, &s_paintSteel);
@@ -363,7 +371,8 @@ static void curtain_point(const void *shape, float a, float b, float out[3])
 
 static void wall_curtain(const DM2_ModernFixture *f, float x0, float x1, float flare)
 {
-    static const Dm2Paint cloth = { {0.37f, 0.160f, 0.024f}, 4 };
+    const Dm2Paint cloth = s_dm2gl.sixteen ? (Dm2Paint){ {0.42f, 0.065f, 0.018f}, 4 }
+                                          : (Dm2Paint){ {0.37f, 0.160f, 0.024f}, 4 };
     const Dm2Curtain curtain = { f, x0, x1, 34, 92, flare };
     const int first = s_dm2gl.count;
     float inside[3];
@@ -618,8 +627,8 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     }
     case 87: {
         static const Dm2Paint plate = { {0.24f, 0.25f, 0.27f}, 1 };
-        wall_box(f, 72, 29, 152, 99, 3, &plate);
-        wall_box(f, 82, 39, 142, 89, 5, &plate);
+        wall_box(f, 72, 29, 152, 99, 3, s_dm2gl.sixteen ? &s_paintSage : &plate);
+        wall_box(f, 82, 39, 142, 89, 5, s_dm2gl.sixteen ? &s_paintSage : &plate);
         for (int i = 0; i < 12; ++i) {
             const float across = 77.0f + 70.0f * (float)(i % 4) / 3.0f;
             const float up = 34.0f + 60.0f * (float)(i % 4) / 3.0f;
@@ -636,12 +645,22 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         /* Light behind eight small panes in a wooden frame. */
         Dm2Paint glow = { {0.70f, 0.36f, 0.02f}, 2 };
         Dm2Paint core = { {1.60f, 1.35f, 0.22f}, 2 };
-        static const Dm2Paint frame_wood = { {0.36f, 0.17f, 0.04f}, 4 };
+        const Dm2Paint frame_wood = s_dm2gl.sixteen ? (Dm2Paint){ {0.33f, 0.075f, 0.016f}, 4 }
+                                                    : (Dm2Paint){ {0.36f, 0.17f, 0.04f}, 4 };
         /* The Original leaves it dark in the distance. */
         const float dim = fminf(1.0f, fmaxf(0.06f, 2.75f - 0.80f * hypotf(f->x, f->z)));
         for (int k = 0; k < 3; ++k) {
             glow.color[k] *= dim;
             core.color[k] *= dim;
+        }
+        if (s_dm2gl.sixteen) {
+            /* A closed shutter with light between its bars. */
+            wall_box(f, 103, 27, 118, 44, 5, &glow);
+            for (int i = 0; i < 4; ++i) {
+                wall_box(f, 102 + 4.3f * (float)i, 26, 105 + 4.3f * (float)i, 45, 6, &frame_wood);
+                wall_box(f, 101.5f, 25.6f + 5.4f * (float)i, 119, 28.4f + 5.4f * (float)i, 7, &frame_wood);
+            }
+            break;
         }
         /* It stands out like a lantern, so its sides shine along the wall. */
         wall_box(f, 103, 27, 118, 44, 6, &glow);

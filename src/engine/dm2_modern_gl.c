@@ -124,6 +124,7 @@ static struct {
      * smaller picture for a view on its way. See keep_still and draw_scene. */
     struct { GLuint fbo, color, depth, rough, rough_color; int width, height;
              uint64_t seen, held; } still;
+    int sixteen; /* the scene's, for the geometry */
     DM2_ModernBody masks[DM2_MASKS]; /* on the battlements */
     int mask_count;
     uint32_t built; /* counts the calls of build_geometry */
@@ -1802,7 +1803,7 @@ static int geometry_changed(const DM2_ModernScene *scene)
     now.y = scene->party_y;
     now.direction = scene->direction;
     now.style = scene->style;
-    now.sky = scene->sky | scene->hollow << 1;
+    now.sky = scene->sky | scene->hollow << 1 | scene->sixteen << 2;
     now.niche_count = scene->niche_count;
     memcpy(now.niches, scene->niches, sizeof(now.niches));
     now.fixture_count = scene->fixture_count;
@@ -2510,7 +2511,7 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
         f[2] > 0 ? 0.5f * f[3] : 68.0f };
     const int width = scene->width, height = scene->height;
     const int changed = geometry_changed(scene);
-    const int count = changed ? build_geometry(scene) : s_dm2gl.count;
+    const int count = (s_dm2gl.sixteen = scene->sixteen, changed) ? build_geometry(scene) : s_dm2gl.count;
     const int sides = scene->gap[1] > scene->gap[0];
     const char *setting = getenv("FIRESTAFF_DM2_MODERN_KEEP_STILL");
     const int can_keep = !sides && (!setting || strcmp(setting, "0") != 0);
