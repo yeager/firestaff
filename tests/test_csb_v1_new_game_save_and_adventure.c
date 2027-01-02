@@ -208,6 +208,25 @@ static void check_champion_icons(void)
     runtime()->party_state.Champions[1].CurrentHealth = (uint16_t)health;
 }
 
+/* F0040 and F0644 clear only five columns under each figure, so C016 shows
+ * in the column behind the last one. */
+static void check_damage_number(void)
+{
+    const M11_AssetSlot *burst;
+    M11_GameView_HandleInput(&view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+    play(1);
+    runtime()->champion_display_damage[0] = 262;
+    M11_GameView_Draw(&view, frame, 320, 200);
+    burst = M11_AssetLoader_Load(&view.assetLoader, 16u);
+    CHECK(burst && burst->width == 32 && frame[14 * 320 + 27] == 8 &&
+          frame[17 * 320 + 32] == burst->pixels[17 * 32 + 25] &&
+          frame[17 * 320 + 32] != 8,
+          "the red behind a damage number is five columns wide");
+    runtime()->champion_display_damage[0] = 0;
+    M11_GameView_HandleInput(&view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+    play(1);
+}
+
 static void key(M12_MenuInput input)
 {
     M11_GameView_HandleInput(&view, input);
@@ -432,6 +451,7 @@ static int original(const char *platform, const char *media, const char *root)
                runtime()->dungeon_handle, 0, 1, 14) & 7) == 4,
           "taking the champion closes the prison door");
     check_champion_icons();
+    check_damage_number();
     CHECK(M11_GameView_QuickSave(&view), "the loaded game can be saved again");
     main_adventure(save, root);
     M11_GameView_Shutdown(&view);

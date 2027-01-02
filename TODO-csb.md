@@ -268,9 +268,6 @@ programs and is covered by tests: compare object and compass descriptions, the
 F31J scroll, the door opening and the animation pace when such a machine or a
 trusted emulator with its ROM is at hand.
 
-Not yet tried in the Atari ST comparison: a champion raised at a Vi Altar,
-watched from two or three squares away.
-
 ## CSB F31J and D0C raster verification
 
 Compare compass text and front stairs with matching original captures. The source and synthetic placement checks do not establish pixel parity.

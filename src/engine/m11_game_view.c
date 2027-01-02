@@ -12976,7 +12976,23 @@ static int m11_csb_v1_install_runtime_champion_materials(
  * 67x29 status boxes at a 69px stride, name origins x+1/y=5, and C028/C033-
  * C035 materials. Keep this pass separate from C232: C232 owns the CSBWin
  * control surfaces, while F0292 owns each champion's live state. */
-static void m11_draw_v1_damage_number_text(unsigned char *framebuffer,
+/* TEXT.C F0040 on Atari ST and TEXT2.C F0644 on Amiga clear five columns under
+ * a letter (mask 07FF); PC and FM Towns fill all six (G2087). */
+static int m11_text_background_is_narrow(const M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!state) return 0;
+    if (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT)
+        return state->assetLoader.atariStDm1 || state->assetLoader.dm1Amiga36 ||
+            (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian);
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    return profile && (m11_csb_is_amiga_profile(profile) ||
+                       profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                       profile->variant_id == CSB_V1_VARIANT_ST21_EN);
+}
+
+static void m11_draw_v1_damage_number_text(const M11_GameViewState *state,
+    unsigned char *framebuffer,
     int framebufferWidth, int framebufferHeight, int x, int y, const char *text);
 
 /* CSBWin DisplayCharacterDamage draws C015/C016 after the portrait
@@ -13021,7 +13037,7 @@ static void m11_draw_fixed_damage_indicator(const M11_GameViewState *state,
     x = slot * 69 + (big ? (amount < 10 ? 21 : amount < 100 ? 18 : 15)
                           : (amount < 10 ? 19 : amount < 100 ? 16 : 13));
     snprintf(number, sizeof(number), "%d", amount);
-    m11_draw_v1_damage_number_text(pixels, width, height, x, big ? 16 : 5, number);
+    m11_draw_v1_damage_number_text(state, pixels, width, height, x, big ? 16 : 5, number);
 }
 
 static void m11_csb_draw_atari_st_damage_indicators(
@@ -22570,12 +22586,14 @@ static void m11_draw_dm1_status_name_text(unsigned char* framebuffer,
 
 /* CHAMDRAW.C F0623:697 passes F0288(damage, C0_FALSE, 3) to F0053 with
  * C15 foreground and C08 background. A missing original font is no-draw. */
-static void m11_draw_v1_damage_number_text(unsigned char* framebuffer,
+static void m11_draw_v1_damage_number_text(const M11_GameViewState* state,
+                                           unsigned char* framebuffer,
                                            int framebufferWidth,
                                            int framebufferHeight,
                                            int x,
                                            int y,
                                            const char* text) {
+    const int narrow = m11_text_background_is_narrow(state);
     int i;
     if (!framebuffer || !g_activeOriginalFont ||
         !M11_Font_IsLoaded(g_activeOriginalFont)) {
@@ -22597,10 +22615,21 @@ static void m11_draw_v1_damage_number_text(unsigned char* framebuffer,
         if (!text || text[i] == '\0') {
             break;
         }
+        const int edge = x + i * DM1_V1_CPNBC_GLYPH_WIDTH_PC34 + 5;
+        unsigned char kept[M11_FONT_CHAR_VISIBLE_H];
+        int row;
+        for (row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+            kept[row] = edge >= 0 && edge < framebufferWidth && y + row >= 0 &&
+                y + row < framebufferHeight
+                ? framebuffer[(y + row) * framebufferWidth + edge] : 0;
         (void)M11_Font_DrawChar(
             g_activeOriginalFont, framebuffer, framebufferWidth,
             framebufferHeight, x + i * DM1_V1_CPNBC_GLYPH_WIDTH_PC34, y,
             (unsigned char)text[i], M11_COLOR_WHITE, M11_COLOR_RED, 1);
+        for (row = 0; narrow && row < M11_FONT_CHAR_VISIBLE_H; ++row)
+            if (edge >= 0 && edge < framebufferWidth && y + row >= 0 &&
+                y + row < framebufferHeight)
+                framebuffer[(y + row) * framebufferWidth + edge] = kept[row];
     }
 }
 
@@ -106651,7 +106680,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
                         geometry.x, geometry.y, M11_COLOR_FLESH);
                     snprintf(number, sizeof(number), "%d", source->pendingDamageAmount);
                     m11_draw_v1_damage_number_text(
-                        framebuffer, framebufferWidth, framebufferHeight,
+                        state, framebuffer, framebufferWidth, framebufferHeight,
                         geometry.text_x, geometry.text_baseline, number);
                     continue;
                 }
@@ -106676,7 +106705,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
                     snprintf(damageText, sizeof(damageText), "%d",
                              source->pendingDamageAmount);
                     m11_draw_v1_damage_number_text(
-                        framebuffer, framebufferWidth, framebufferHeight,
+                        state, framebuffer, framebufferWidth, framebufferHeight,
                         origin.x, origin.y, damageText);
                 }
             }
@@ -107424,7 +107453,7 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                              state->championDamageAmount[slot]);
                     if (f31Damage) {
                         if (haveF31Geometry && drewDamageSurface)
-                            m11_draw_v1_damage_number_text(framebuffer,
+                            m11_draw_v1_damage_number_text(state, framebuffer,
                                 framebufferWidth, framebufferHeight,
                                 f31Geometry.text_x, f31Geometry.text_baseline, dmgNum);
                     } else if (!useV2PartyHud) {
@@ -107436,7 +107465,7 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                             dmgNumY = origin.y;
                             if (drewDamageSurface) {
                                 m11_draw_v1_damage_number_text(
-                                    framebuffer, framebufferWidth,
+                                    state, framebuffer, framebufferWidth,
                                     framebufferHeight,
                                     dmgNumX, dmgNumY, dmgNum);
                             }

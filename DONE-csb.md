@@ -26313,6 +26313,15 @@ victory page has the same pixels for three parties with different skills, and
 so has the credits page after the whole party has died.
 Test: `csb_atari_title_entrance_fade`.
 
+## The red behind a damage number
+
+F0040 on the Atari ST and F0644 on the Amiga clear five columns under a letter,
+PC and FM Towns all six (G2087). Firestaff always filled six and so covered one
+yellow pixel of the burst on a champion's portrait (C016). Seen in random rounds
+with the champion's page open; also right for DM1 on those machines now
+(`m11_text_background_is_narrow`).
+Test: `csb_v1_new_game_save_and_adventure_st_real` and `_amiga_real`.
+
 ## A champion raised at a Vi Altar
 
 On the Atari ST the lightning and the fire (C100, C101) were not drawn in the
@@ -26334,7 +26343,10 @@ after the champion's return was another one than in the original.
 Checked against ST 2.1 in Hatari at four altars (levels 5, 7 and 8) with the
 party next to the altar: a champion dies, the bones are put in by clicks, and
 the whole dungeon, the events, the sounds and the pictures stay alike to the
-end of each round. The views from a distance follow the source and a test only.
+end of each round, also when the party steps aside or turns as soon as the
+bones are in. The views from a distance follow the source and a test only. They
+hardly matter: behind the square in front of every altar is a wall or a closed
+false wall, except on level 5 at (24,15), where both squares are open pits.
 Test: `test_csb_v1_viewport_phase3_rendering` (`explosion.rebirth.side`).
 
 ## The prison of a new game on the Atari ST
