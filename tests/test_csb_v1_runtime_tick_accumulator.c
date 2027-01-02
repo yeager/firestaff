@@ -11263,6 +11263,86 @@ static void test_c38_red_dragon_launches_source_projectile(void)
         CHECK(found_miss, "missed melee attack leaves health and direction unchanged after F0390");
     }
 
+    /* GROUP.C F0207 without a default: case (Atari ST) lets the Grey Lord
+     * and Lord Order throw the Thing that has their own number, a door
+     * record. MEDIA529 (FM Towns, Amiga 3.x) gives them a fireball. */
+    {
+        static const CSB_V1_VariantId variants[] = {
+            CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+            CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_AMIGA31_EN
+        };
+        unsigned int v, seed;
+        int lord;
+        for (v = 0u; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+            for (lord = CSB_CREATURE_TYPE_LORD_ORDER;
+                 lord <= CSB_CREATURE_TYPE_GREY_LORD; ++lord) {
+                int thrown = 0, struck = 0, wrong = 0;
+                for (seed = 1u; seed < 200u; ++seed) {
+                    make_c38_giggler_steal_fixture(
+                        &profile, &dungeon, raw, sizeof(raw), 41u);
+                    raw[86] = (unsigned char)lord;
+                    profile.party_state.Champions[0].CurrentHealth = 500;
+                    profile.variant_id = variants[v];
+                    profile.csbwin_random_seed_valid = 1;
+                    profile.csbwin_random_seed = seed * 7919u;
+                    (void)csb_v1_runtime_tick_v1(&profile);
+                    if (profile.projectiles.count == 1) {
+                        const struct ProjectileInstance_Compat *shot =
+                            &profile.projectiles.entries[0];
+                        thrown++;
+                        if (v < 2u
+                                ? shot->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+                                  shot->reserved1 != lord
+                                : shot->projectileCategory != PROJECTILE_CATEGORY_MAGICAL ||
+                                  shot->projectileSubtype != PROJECTILE_SUBTYPE_FIREBALL)
+                            wrong++;
+                        if (profile.party_state.Champions[0].CurrentHealth != 500)
+                            wrong++;
+                    } else if (profile.party_state.Champions[0].CurrentHealth < 500) {
+                        struck++;
+                    }
+                }
+                CHECK(thrown > 0 && wrong == 0,
+                      "Lord Order and the Grey Lord throw what their edition's F0207 chooses");
+                CHECK(struck > 0,
+                      "Lord Order and the Grey Lord also strike when F0207 M005 fails");
+            }
+        }
+    }
+    {
+        /* F0216 0x1ad76 and F0140 0x15d0c: the weight of a door record is
+         * the M004 draw itself. */
+        struct ProjectileInstance_Compat shot;
+        struct RngState_Compat rng, same;
+        DM1ProjectileImpactReceipt_Compat receipt;
+        int ok = 1;
+        unsigned int seed;
+        memset(&shot, 0, sizeof(shot));
+        shot.projectileCategory = PROJECTILE_CATEGORY_KINETIC;
+        shot.projectileSubtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+        shot.ownerKind = PROJECTILE_OWNER_CREATURE;
+        shot.reserved1 = CSB_CREATURE_TYPE_GREY_LORD;
+        shot.kineticEnergy = 77;
+        shot.attack = 255;
+        for (seed = 1u; seed < 64u; ++seed) {
+            int first, attack;
+            rng.seed = same.seed = seed * 7919u;
+            first = F0732_COMBAT_RngRandom_Compat(&same, 4);
+            attack = ((first + (first >> 1) + 77) >> 4) + 1;
+            attack += F0732_COMBAT_RngRandom_Compat(&same, (attack >> 1) + 1);
+            attack += F0732_COMBAT_RngRandom_Compat(&same, 4);
+            attack = (attack >> 1) > attack - 1 ? attack >> 1 : attack - 1;
+            if (!csb_v1_runtime_projectile_impact_f0216_for_source(
+                    &shot, CSB_V1_VARIANT_ST21_EN, 0u,
+                    PROJECTILE_RESULT_HIT_CHAMPION, &rng, &receipt) ||
+                receipt.impactAttack != attack ||
+                receipt.poisonAttack != 0 ||
+                receipt.attackTypeCode != COMBAT_ATTACK_BLUNT ||
+                rng.seed != same.seed) ok = 0;
+        }
+        CHECK(ok, "the Grey Lord's thrown door record hits with F0216's three draws");
+    }
+
     make_c38_giggler_steal_fixture(
         &profile, &dungeon, raw, sizeof(raw), 41u);
     /* Keep the verified C04 layout and C38 scheduling, but bind the group to

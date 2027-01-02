@@ -20,6 +20,24 @@
 - Files 54 and 55 are skins for the bodies 14 and 15. The packaging script left out
   skins without a body, which also missed four skins of DM2; it copies them now.
 
+## The Grey Lord in the last room throws and keeps his own pace
+
+- Firestaff let the Grey Lord and Lord Order only strike, for about 70 damage.
+  Their attack range is larger than one, so GROUP.C F0207 lets them throw half of
+  the time. FM Towns and Amiga 3.x give them a fireball (`default:` in MEDIA529).
+  Atari ST 2.0 and 2.1 have no such case: the variable still holds the creature
+  type, so they throw the Thing 26 or 25, a door record. It is never drawn, hits
+  as a blunt object and does about 10 damage. F0140 has no weight for it and
+  returns the random number that F0216 has just drawn.
+- On Atari ST the Grey Lord attacked every 260 ticks. The program has 22 attack
+  ticks and 12 movement ticks for him (creature table in memory at 0x33698).
+  FM Towns and Amiga 3.x have 255 for both, as before.
+- Found by random play beside the original Atari ST 2.1 program from the end of
+  the scripted walk. The recorded rounds from that room now agree in random
+  numbers, champions, creatures, pictures and sound. One thing is left out on
+  purpose: the original links the thrown door record into the square where it
+  lands, which breaks the list of the door's own square. Made by Claude Opus 5.6.
+
 ## Flat things in alcoves of the Atari ST edition
 
 - A staff, a sword or another flat thing in an alcove could only be picked up by

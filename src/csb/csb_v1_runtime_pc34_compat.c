@@ -3922,6 +3922,8 @@ static int csb_v1_runtime_creature_movement_ticks(
 static int csb_v1_runtime_creature_info(
     const CSB_V1_RuntimeProfile *profile, int creature_type,
     struct DM1CreatureInfo_Compat *info);
+static int csb_v1_runtime_projectile_is_creature_type_thing(
+    const struct ProjectileInstance_Compat *projectile);
 static int csb_v1_runtime_f0267_finish_group(
     CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
     int source_level, int source_x, int source_y,
@@ -7347,6 +7349,13 @@ static int csb_v1_runtime_creature_info(
     if (creature_type == DM1_CREATURE_BLACK_FLAME &&
         !csb_v1_runtime_uses_media720_creature_table(profile))
         info->ranges = 0x1314;
+    /* MEDIA357's Grey Lord moves in 12 ticks and attacks in 22 (checked in
+     * the program in memory at 0x33698 + 26 * 26); MEDIA720 has 255 for both. */
+    if (creature_type == CSB_CREATURE_TYPE_GREY_LORD &&
+        !csb_v1_runtime_uses_media720_creature_table(profile)) {
+        info->movementTicks = 12;
+        info->attackTicks = 22;
+    }
     return 1;
 }
 
@@ -14743,6 +14752,10 @@ static int csb_v1_runtime_materialize_projectile_associated_object(
     if (thing_type == 14 || associated_thing >= DM1_THING_FIRST_EXPLOSION) {
         return 0;
     }
+    /* The original links the door record into the square here. F0115 never
+     * draws it and nobody can take it, but it breaks the list of the door's
+     * own square. Firestaff keeps the dungeon whole. */
+    if (csb_v1_runtime_projectile_is_creature_type_thing(projectile)) return 0;
 
     map_index = tick_result->newMapIndex;
     map_x = tick_result->newMapX;
@@ -18407,8 +18420,27 @@ static int csb_v1_runtime_projectile_type_from_main_rng(
     case CSB_CREATURE_TYPE_RED_DRAGON:
         return CSB_PROJECTILE_FIREBALL;
     default:
-        return CSB_PROJECTILE_NONE;
+        /* MEDIA529 (FM Towns and Amiga 3.x) added a default: fireball for
+         * the Grey Lord and Lord Order. CSB on Atari ST has no such case. */
+        return profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+               profile->variant_id == CSB_V1_VARIANT_ST21_EN
+            ? CSB_PROJECTILE_NONE : CSB_PROJECTILE_FIREBALL;
     }
+}
+
+/* GROUP.C F0207 on CSB Atari ST 2.0 and 2.1 switches on the creature type
+ * without a default. The variable that should receive the spell is the one
+ * that holds the type, so the Grey Lord (26) and Lord Order (25) throw the
+ * Thing 26 or 25: a door record. It flies unseen and hits as a blunt object.
+ * It is never drawn. */
+static int csb_v1_runtime_projectile_is_creature_type_thing(
+    const struct ProjectileInstance_Compat *projectile)
+{
+    return projectile &&
+        projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
+        projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
+        (projectile->reserved1 == CSB_CREATURE_TYPE_LORD_ORDER ||
+         projectile->reserved1 == CSB_CREATURE_TYPE_GREY_LORD);
 }
 
 static int csb_v1_runtime_try_launch_creature_projectile(
@@ -18432,6 +18464,7 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     int attack_type;
     int poison;
     int slot = -1;
+    int type_thing = 0;
     struct DM1CreatureInfo_Compat source_info;
 
     if (!profile || !record || !group_record || creature_index < 0 ||
@@ -18439,18 +18472,7 @@ static int csb_v1_runtime_try_launch_creature_projectile(
         return -1;
     }
     creature_type = (int)group_record[4];
-    switch (creature_type) {
-    case CSB_CREATURE_TYPE_VEXIRK:
-    case CSB_CREATURE_TYPE_LORD_CHAOS:
-    case CSB_CREATURE_TYPE_SWAMP_SLIME:
-    case CSB_CREATURE_TYPE_WIZARD_EYE:
-    case CSB_CREATURE_TYPE_ZYTAZ:
-    case CSB_CREATURE_TYPE_DEMON:
-    case CSB_CREATURE_TYPE_RED_DRAGON:
-        break;
-    default:
-        return -1;
-    }
+    /* F0207 asks only for the attack range here, not for the type. */
     creature = CREATURE_GetProfile_Compat(creature_type);
     if (!creature || creature->baseAttack <= 0) return 0;
     distance = abs((int)record->mapX - profile->party_x) +
@@ -18474,12 +18496,19 @@ static int csb_v1_runtime_try_launch_creature_projectile(
         profile, creature_type);
     if (!csb_v1_runtime_csb_monster_projectile_subtype(
             source_projectile, &subtype, &attack_type, &poison)) {
-        return 0;
+        if (source_projectile != CSB_PROJECTILE_NONE ||
+            (creature_type != CSB_CREATURE_TYPE_LORD_ORDER &&
+             creature_type != CSB_CREATURE_TYPE_GREY_LORD)) return 0;
+        type_thing = 1;
+        subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+        attack_type = COMBAT_ATTACK_NORMAL;
+        poison = 0;
     }
 
     memset(&input, 0, sizeof(input));
     memset(&first_move, 0, sizeof(first_move));
-    input.category = PROJECTILE_CATEGORY_MAGICAL;
+    input.category = type_thing ? PROJECTILE_CATEGORY_KINETIC
+                                : PROJECTILE_CATEGORY_MAGICAL;
     input.subtype = subtype;
     input.ownerKind = PROJECTILE_OWNER_CREATURE;
     input.ownerIndex = ((int)group_thing << 2) | (creature_index & 3);
@@ -18505,7 +18534,7 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     input.currentTick = (int)profile->game_time;
     input.poisonAttack = poison ? creature->poisonAttack : 0;
     input.attackTypeCode = attack_type;
-    input.associatedThing = THING_NONE;
+    input.associatedThing = type_thing ? creature_type : (int)THING_NONE;
     input.firstMoveGraceFlag = 1;
     if (F0810_PROJECTILE_Create_Compat(
             &input, &profile->projectiles, &slot, &first_move)) {
@@ -31394,6 +31423,28 @@ int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
 
     if (!out_receipt) return 0;
     memset(out_receipt, 0, sizeof(*out_receipt));
+    if (projectile && rng &&
+        csb_v1_runtime_projectile_is_creature_type_thing(projectile)) {
+        int attack;
+        if (impact_target != PROJECTILE_RESULT_HIT_CHAMPION &&
+            impact_target != PROJECTILE_RESULT_HIT_CREATURE &&
+            impact_target != PROJECTILE_RESULT_HIT_DOOR) return 1;
+        /* F0216 at 0x1ad76 draws M004_RANDOM(4) into D6. F0140 (0x15d0c)
+         * has no branch for a door and returns D6 as it found it, so the
+         * "weight" is that same number. */
+        attack = F0732_COMBAT_RngRandom_Compat(rng, 4);
+        attack += attack >> 1;
+        attack = ((attack + (projectile->kineticEnergy & 0xff)) >> 4) + 1;
+        attack += F0732_COMBAT_RngRandom_Compat(rng, (attack >> 1) + 1);
+        attack += F0732_COMBAT_RngRandom_Compat(rng, 4);
+        if (attack >> 1 > attack - (32 - ((projectile->attack & 0xff) >> 3)))
+            attack >>= 1;
+        else
+            attack -= 32 - ((projectile->attack & 0xff) >> 3);
+        out_receipt->impactAttack = attack;
+        out_receipt->attackTypeCode = COMBAT_ATTACK_BLUNT;
+        return 1;
+    }
     if (!projectile || !rng || source_event_index == 0xffffu ||
         (projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL &&
          !((projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER ||
@@ -31574,6 +31625,7 @@ static int csb_v1_runtime_projectile_has_f0216_source(
     default:
         return 0;
     }
+    if (csb_v1_runtime_projectile_is_creature_type_thing(projectile)) return 1;
     if (!projectile ||
         (projectile->ownerKind != PROJECTILE_OWNER_CREATURE &&
          projectile->ownerKind != PROJECTILE_OWNER_LAUNCHER &&
@@ -48116,6 +48168,7 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
             if (!csb_v1_runtime_consume_projectile_bomb(d, p)) goto rollback;
         /* Spell pseudo-Things are deleted without placing an object. */
         } else if (p->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
+            !csb_v1_runtime_projectile_is_creature_type_thing(p) &&
             !csb_v1_runtime_materialize_projectile_associated_object(profile, p, &impact))
             goto rollback;
         if (record) csb_v1_runtime_write_u16(record, 0xffffu);
