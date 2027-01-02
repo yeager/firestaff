@@ -5,7 +5,7 @@ The keys are 400 plus the GDAT CREATURES type. The sculpts are Tripo text-to-mod
 
 import numpy as np
 
-from dm1_creature_poses import attitude, between_two, biped, biped_pose, chain, pitch, stance
+from dm1_creature_poses import attitude, between_two, biped, biped_pose, chain, gait, pitch, stance
 from dm1_creature_rigs_dm2 import RIGS as PC_RIGS, bright, mirrored, swagger, tall, wave
 from dm1_creature_rigs_robed import robed, robed_pose, side_limits, sleeve_limits
 from dm1_joints import turn
@@ -412,3 +412,148 @@ RIGS[456] = dict(
 
 # The lion man is a gray beast with quills there. edit_dm1_creature.py makes it from the same sculpt.
 RIGS[482] = {**PC_RIGS[182], "name": "Quilled beast", "grade": bright(1.3), **tall(113)}
+
+
+# Snake warrior, for type 29. edit_dm1_creature.py turns its head ahead, adds two horns and puts a bow in the left hand.
+SNAKE_BODY = [(-0.04, 0.24, 0.40), (-0.12, 0.50, 0.36), (-0.07, 0.78, 0.22), (0, 1.02, 0.07)]
+SNAKE_TAIL = [(0.00, 0.15, 0.42), (0.34, 0.13, 0.20), (0.29, 0.13, -0.20), (0.24, 0.10, -0.55), (0.42, 0.07, -0.88), (0.75, 0.05, -0.92), (0.96, 0.03, -0.55)]
+SNAKE_ARM = ((0.25, 1.38, 0.04), (0.33, 1.10, 0.08), (0.44, 0.95, 0.18), (0.50, 0.78, 0.26))
+BOW = (0.49, 0.86, 0.23)
+
+
+def snake_joints():
+    joints = [("Base", None, SNAKE_BODY[0], SNAKE_BODY[1], 0.30, 1, 1)]
+    joints += [("Loin", "Base", SNAKE_BODY[1], SNAKE_BODY[2], 0.27, 1, 1), ("Waist", "Loin", SNAKE_BODY[2], SNAKE_BODY[3], 0.24, 1, 1)]
+    joints += [("Chest", "Waist", SNAKE_BODY[3], (0, 1.42, 0.06), 0.28, 1, 1), ("Head", "Chest", (0, 1.44, 0.07), (0, 1.66, 0.14), 0.20, 1, 1)]
+    joints += chain("Tail", None, SNAKE_TAIL, [0.24, 0.20, 0.17, 0.15, 0.12, 0.08])
+    for side, s in (("L", 1), ("R", -1)):
+        joints += chain("Arm" + side, "Chest", [(s * x, y, z) for x, y, z in SNAKE_ARM], [0.14, 0.11, 0.14])
+    return joints
+
+
+def snake_limits():
+    out = lambda p: np.abs(p[:, 0])
+    bow = lambda p: (np.abs(p[:, 0] - BOW[0]) < 0.03) & (p[:, 1] > BOW[1] - 0.05) & (p[:, 1] < 1.10)
+    quiver = lambda p: ~bow(p) & (((p[:, 2] < -0.045) & (p[:, 1] > 1.0)) | ((p[:, 1] > 1.44) & (out(p) > 0.175) & (p[:, 2] < 0.11)))
+    arm = lambda p: bow(p) | (
+        ~quiver(p) & (p[:, 1] > 0.68) & (p[:, 1] < 1.47) & (out(p) > np.interp(p[:, 1], [0.7, 0.9, 1.0, 1.1, 1.2, 1.3, 1.45], [0.34, 0.33, 0.27, 0.24, 0.225, 0.21, 0.19]))
+    )
+    body = lambda p: ~arm(p) & ~quiver(p)
+    keep = {
+        "Base": lambda p: body(p) & (p[:, 1] < 0.62) & (p[:, 2] > 0.02),
+        "Loin": lambda p: body(p) & (p[:, 1] > 0.34) & (p[:, 1] < 0.90),
+        "Waist": lambda p: body(p) & (p[:, 1] > 0.62) & (p[:, 1] < 1.20),
+        "Chest": lambda p: quiver(p) | (~arm(p) & (p[:, 1] > 0.92) & (p[:, 1] < 1.56)),
+        "Head": lambda p: body(p) & (p[:, 1] > 1.42),
+    }
+    keep.update({f"Tail{i}": lambda p: body(p) & (p[:, 1] < 0.36) for i in range(6)})
+    for side, s in (("L", 1), ("R", -1)):
+        mine = lambda p, s=s: arm(p) & (s * p[:, 0] > 0)
+        keep.update({f"Arm{side}{i}": (lambda p, f=mine: f(p) & ~bow(p)) if side == "L" and i < 2 else mine for i in range(3)})
+    return keep
+
+
+def snake_pose(t, loin=(0, 0, 0), waist=(0, 0, 0), chest=(0, 0, 0), head=(0, 0, 0), left=(0, 0, 0), right=(0, 0, 0), hand=(0, 0, 0), rise=0.0, wild=1.0):
+    """left and right lift the arms forward and out and bend the elbows, hand turns the one with the bow. In degrees."""
+    pose = {"shift": {"Base": (0, float(rise), 0)}, "Loin": attitude(*loin), "Waist": attitude(*waist), "Chest": attitude(*chest), "Head": attitude(*head)}
+    for i in range(1, 6):
+        pose[f"Tail{i}"] = turn((0, 1, 0), 7 * wild * wave(t - 0.14 * i))
+    for side, s, (forward, out, bend) in (("L", 1, left), ("R", -1, right)):
+        pose[f"Arm{side}0"] = turn((0, 1, 0), s * 0.5 * float(out)) @ pitch(-float(forward)) @ turn((0, 0, 1), s * float(out))
+        pose[f"Arm{side}1"] = pitch(-float(bend))
+        pose[f"Arm{side}2"] = attitude(*hand) if side == "L" else pitch(-0.3 * float(bend))
+    return pose
+
+
+def snake_walk(t):
+    """Sways on its coil with the bow low beside it."""
+    s = wave(t)
+    return snake_pose(
+        t, loin=(1 * wave(2 * t), 0, 4 * s), waist=(1 * wave(2 * t + 0.1), 4 * s, -5 * wave(t - 0.1)), chest=(2 * wave(2 * t + 0.2), 4 * s, -3 * wave(t - 0.2)),
+        head=(4 + 3 * wave(2 * t), 8 * wave(t + 0.2), 3 * s), left=(6 + 6 * s, 3, 8), right=(6 - 8 * s, 3, 12 - 6 * s), hand=(14, 52, 0),
+    )
+
+
+# It lifts the bow with a straight left arm, draws the string to the cheek and lets go.
+RIGS[429] = dict(
+    name="Snake warrior",
+    sha256="e94ce78ee915902e68874dfa9e3c9f3a63f1acd061401aaa80dbfd3bb9ffacc5",
+    joints=snake_joints(),
+    limits=snake_limits(),
+    relax=8,
+    walk=snake_walk,
+    strike=lambda u: snake_pose(
+        0.1,
+        **between_two(
+            dict(loin=(0, 0, 0), waist=(-2, -14, 0), chest=(0, -26, 0), head=(4, 38, 0), left=(66, 0, 8), right=(40, 46, 105), hand=(-30, 30, 0), rise=0.0, wild=0.4),
+            dict(loin=(3, 0, 0), waist=(4, -10, 0), chest=(2, -18, 0), head=(2, 26, 0), left=(72, 0, 4), right=(20, 60, 70), hand=(-34, 22, 0), rise=0.0, wild=0.4),
+        )(u),
+    ),
+    stretch=(1.15, 1, 0.75),
+    offset=(0, 0, 0.05),
+    **tall(110),
+)
+
+
+# One-eyed stone giant, for type 12: a stump for a head and fists of rock.
+CYCLOPS = dict(
+    crown=(0, 1.78, 0.08),
+    pelvis=(0, 0.80, 0.0),
+    waist=(0, 0.95, 0.0),
+    chest=(0, 1.16, 0.0),
+    neck=(0, 1.54, 0.04),
+    shoulder=(0.40, 1.42, -0.02),
+    elbow=(0.56, 1.08, 0.0),
+    wrist=(0.68, 0.78, 0.05),
+    palm=(0.70, 0.62, 0.08),
+    tips=(0.70, 0.46, 0.10),
+    hip=(0.22, 0.80, -0.02),
+    knee=(0.29, 0.47, -0.02),
+    ankle=(0.34, 0.14, -0.08),
+    toe=(0.42, 0.03, 0.18),
+)
+
+
+def cyclops_walk(t):
+    """Shifts its weight from one foot to the other with the fists before the belly."""
+    left, right = gait(t, 0.10, 0.06)
+    s, c, d = wave(t), wave(t + 0.25), wave(2 * t + 0.25)
+    return biped_pose(
+        CYCLOPS,
+        stance(
+            drop=0.05 + 0.014 * d,
+            shift=(-0.04 * c, 0),
+            hips=(3, 5 * s, -4 * c),
+            chest=(8 + 2 * d, -9 * s, 5 * c),
+            head=(-6, 8 * s, -3 * c),
+            left_arm=((0.42, -0.86, 0.16 - 0.14 * s), (0.10, -0.90, 0.42 - 0.08 * s), (0.02, -0.92, 0.38)),
+            right_arm=((-0.42, -0.86, 0.16 + 0.14 * s), (-0.10, -0.90, 0.42 + 0.08 * s), (-0.02, -0.92, 0.38)),
+            curl=(0, 0),
+            left_foot=left[0],
+            right_foot=right[0],
+            toes=(0.6 * left[1], 0.6 * right[1]),
+            splay=(4, 4),
+        ),
+    )
+
+
+# It lifts a fist as if it threw a boulder and lunges with both arms ahead.
+RIGS[412] = dict(
+    name="One-eyed stone giant",
+    sha256="2dc19ba57b0e60833b02374e1d57ae4a0facd77dada443b54d2e0b1922304214",
+    joints=biped(CYCLOPS, dict(pelvis=0.26, spine=0.26, chest=0.30, head=0.16, upper=0.19, fore=0.19, hand=0.20, thigh=0.19, shin=0.17, foot=0.16)),
+    limits=side_limits(0, ([0.30, 0.38, 0.6, 0.8, 1.0, 1.1, 1.2, 1.3, 1.4, 1.55], [5, 0.50, 0.50, 0.46, 0.41, 0.37, 0.35, 0.36, 0.35, 0.33]), 0.84, 0.60, 1.56),
+    relax=6,
+    walk=cyclops_walk,
+    strike=lambda u: biped_pose(
+        CYCLOPS,
+        between_two(
+            stance(drop=0.03, hips=(-3, -12, 0), chest=(-8, -16, -6), head=(4, 22, 4), left_arm=((0.80, -0.20, 0.50), (0.30, 0.30, 0.90), (0.1, 0.5, 0.8)),
+                   right_arm=((-0.85, 0.40, -0.10), (-0.20, 0.97, 0.05), (0.10, 0.99, -0.05)), curl=(0, 0), left_foot=(0, 0, 0.10), right_foot=(0, 0, -0.10), toes=(0, 8), splay=(4, 4)),
+            stance(drop=0.14, shift=(0.0, 0.10), hips=(10, 8, 0), chest=(22, 14, 2), head=(-24, -8, 0), left_arm=((0.62, -0.25, 0.75), (0.25, 0.05, 0.97), (0.1, 0.1, 1)),
+                   right_arm=((-0.55, -0.10, 0.85), (-0.10, 0.0, 1), (0, -0.1, 1)), curl=(0, 0), left_foot=(0.04, 0, 0.22), right_foot=(0.04, 0, -0.14), toes=(0, 16), splay=(4, 4)),
+        )(u),
+    ),
+    grade=lambda c: c * (0.95, 0.90, 0.88),
+    **tall(59),
+)

@@ -1164,7 +1164,96 @@ def two_swords(model):
     model.drop(np.concatenate([left, np.zeros(len(model.f) - len(left), bool)]))
 
 
+def snake_warrior(model):
+    """DM2 in sixteen colours: the archer looks ahead, has four horns and a bow in the left hand. The sculpt stands beside its tail."""
+    middle = np.array((-0.235, 0.0, 0.27))
+    for island in model.islands(np.ones(len(model.f), bool), 1):
+        spot = model.p[model.f[island]].reshape(-1, 3)
+        if len(island) < 300 and spot[:, 1].max() < 0.5 and spot[:, 1].min() > 0.2:
+            model.drop(np.isin(np.arange(len(model.f)), island))
+            break
+    p = model.p
+    # A second tip grows out of the tail. Press it flat.
+    spur = (p[:, 0] < -0.12) & (p[:, 2] > -0.28) & (p[:, 2] < 0.10) & (p[:, 1] < 0.26)
+    p[spur, 0] = -0.12 + 0.06 * (p[spur, 0] + 0.12)
+    out = np.abs(p[:, 0] - middle[0])
+    head = ~((p[:, 2] < 0.31) & (out > 0.175)) & (p[:, 1] > 1.38) & (out < 0.34)
+    share = ramp((p[:, 1] - 1.38) / 0.16) * head
+    for i in np.flatnonzero(share):
+        p[i] = turn((0, 1, 0), -52 * share[i]) @ (p[i] - middle) + middle
+    c = model.sample("colour", model.uv.mean(1))
+    at = model.middle() - middle
+    horn = (at[:, 1] > 1.63) & (np.abs(at[:, 0]) < 0.24) & (c[:, 2] > 0.34) & (c.max(1) - c.min(1) < 0.36) & (at[:, 2] < 0.06)
+    for side in (1, -1):
+        mine = np.flatnonzero(horn & (side * at[:, 0] > 0))
+        if len(mine) < 10:
+            continue
+        q = model.p[model.f[mine]].reshape(-1, 3)
+        root = q[q[:, 2] > np.quantile(q[:, 2], 0.9)].mean(0)
+        away = turn((0, 0, 1), -side * 42)
+        model.copy(mine, lambda q, root=root, away=away, side=side: (q - root) @ away.T * 0.72 + root + (side * 0.035, -0.06, -0.01))
+    # The markings of the front go on over the back.
+    at, _, (row, column) = model.texels()
+    c = model.maps["colour"][row, column]
+    wave3 = lambda k: np.sin(at @ np.array(k[:3]) + k[3])
+    field = wave3((21, 9, 5, 0.3)) + wave3((-7, 17, 13, 1.9)) + wave3((9, -13, 19, 4.0)) + 0.5 * wave3((31, 27, -23, 2.0))
+    green = np.clip((c[:, 1] - 0.90 * c[:, 0]) / 0.04, 0, 1) * np.clip((c[:, 1] - 1.12 * c[:, 2]) / 0.03, 0, 1) * (at[:, 1] < 1.72)
+    edge = np.clip(1 - np.abs(field - 0.35) / 0.30, 0, 1)
+    blotch = np.clip((0.1 - field) / 0.15, 0, 1)
+    belly = np.clip(((c[:, 0] - c[:, 1]) / np.maximum(c[:, 0], 1e-3) - 0.12) / 0.06, 0, 1) * np.clip((1.02 - at[:, 1]) / 0.08, 0, 1) * (1 - green)
+    belly *= 1 - np.clip(((c[:, 1] - c[:, 2]) / np.maximum(c[:, 0], 1e-3) - 0.34) / 0.08, 0, 1)
+    c = dye(c, 0.85 * green * (1 - blotch), (0.12, 0.36, 0.11), 0.22)
+    c = dye(c, 0.80 * green * blotch, (0.32, 0.42, 0.13), 0.24)
+    c = dye(c, 0.45 * green * edge, (0.06, 0.16, 0.05), 0.24)
+    c = dye(c, 0.65 * belly, (0.48, 0.20, 0.09), 0.34)
+    low = np.clip((0.95 - at[:, 1]) / 0.1, 0, 1)
+    along = np.where(at[:, 1] > 0.3, at[:, 1], 0.3 - 0.9 * (0.6 - at[:, 2]))
+    ring = np.clip((np.cos(2 * np.pi * along / 0.23) - 0.80) / 0.1, 0, 1)
+    model.maps["colour"][row, column] = dye(c, 0.75 * green * low * ring, (0.48, 0.07, 0.04), 0.24)
+    add_bow(model, np.array((0.255, 0.86, 0.43)))
+    model.p -= (middle[0], 0, 0.20)
+
+
+def add_bow(model, grip, half=0.62, bend=0.20):
+    """A wooden bow that lies along the way of the body, with the string over it, and stands upright when the arm is lifted ahead."""
+    left, top, right, bottom = model.free_patch(1.0)
+    size = model.maps["colour"].shape[0]
+    for name in MAPS:
+        m = model.maps[name]
+        part = m.shape[0] / size
+        at = (slice(int(top * part), int(bottom * part)), slice(int(left * part), int(right * part)))
+        v, u = np.meshgrid(np.linspace(0, 1, at[0].stop - at[0].start), np.linspace(0, 1, at[1].stop - at[1].start), indexing="ij")
+        if name == "colour":
+            grain = 0.85 + 0.15 * np.sin(40 * u + 3 * np.sin(9 * v)) - 0.45 * (np.abs(v - 0.4) < 0.045)
+            m[at] = np.where(v[..., None] > 0.85, (0.72, 0.68, 0.58), grain[..., None] * np.array((0.38, 0.17, 0.07)))
+        elif name == "ao":
+            m[at] = 1.0
+        else:
+            m[at] = (0.0, 0.6, 0.0) if name == "surface" else (0.5, 0.5, 1.0)
+    def tube(line, girth, low, high):
+        n, rings = 7, len(line)
+        ahead = rows(np.gradient(line, axis=0))
+        side = np.tile((1.0, 0.0, 0.0), (rings, 1))
+        up = np.cross(ahead, side)
+        a = np.linspace(0, 2 * np.pi, n)
+        ring = line[:, None] + girth[:, None, None] * (np.cos(a)[None, :, None] * side[:, None] + np.sin(a)[None, :, None] * up[:, None])
+        i, j = [k.ravel() for k in np.mgrid[0 : rings - 1, 0 : n - 1]]
+        f = np.concatenate([np.stack([i * n + j, i * n + j + 1, i * n + n + j], 1), np.stack([i * n + j + 1, i * n + n + j + 1, i * n + n + j], 1)])
+        uv = np.stack(np.meshgrid(left + 4 + np.linspace(0, 1, n) * (right - left - 8), top + (low + (high - low) * np.linspace(0, 1, rings)) * (bottom - top)), -1) / size
+        q = ring.reshape(-1, 3)
+        outward = np.einsum("ij,ij->", np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]), q[f].mean(1) - line[np.concatenate([i, i])])
+        f = f if outward > 0 else f[:, ::-1]
+        model.add(q, f, uv.reshape(-1, 2)[f])
+
+    t = np.linspace(-1, 1, 23)
+    wood = grip + np.stack([0 * t, half * (bend * 2 * np.abs(t) ** 1.7 - 0.12 * np.abs(t) ** 6), half * t], 1)
+    tube(wood, np.interp(np.abs(t), [0, 0.15, 0.9, 1], [0.024, 0.021, 0.012, 0.004]), 0.05, 0.75)
+    tip = wood[[1, -2]]
+    tube(tip[0] + np.linspace(0, 1, 5)[:, None] * (tip[1] - tip[0]), np.full(5, 0.0035), 0.90, 0.97)
+
+
 EDITS = {
+    429: snake_warrior,
     165: two_swords,
     482: quilled_beast,
     0: scorpion, 1: swamp_slime, 2: giggler, 16: trolin, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 14: vexirk,

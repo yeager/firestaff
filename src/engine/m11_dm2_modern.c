@@ -1094,6 +1094,8 @@ static const CreatureTwin *creature_twin(int type, int sixteen)
     static const CreatureTwin old[] = {
         { 0, 300, 0, 1.22f, 0.0f, {0.66f, 0.33f, 0.22f} },
         { 9, 309, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
+        { 12, 412, 0, 1.0f, 0.0f, {1.5f, 1.95f, 2.4f} },    /* one-eyed stone giant */
+        { 29, 429, 0, 1.0f, 0.0f, {1.05f, 1.45f, 1.45f} },    /* snake warrior */
         { 14, 414, 0, 0.85f, 0.0f, {1.35f, 1.48f, 1.62f} },
         { 15, 415, 0, 0.88f, 0.0f, {1.35f, 1.22f, 0.80f} },
         { 34, 434, 0, 1.04f, 0.0f, {1.5f, 1.45f, 1.4f} },
@@ -1328,7 +1330,7 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         }
     }
     /* The stone giant is stockier than the Golem. */
-    if (p->type == 12) {
+    if (p->type == 12 && !scene->sixteen) {
         body.size *= 1.22f;
         body.tall = 0.84f;
     }

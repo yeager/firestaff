@@ -242,8 +242,8 @@ tried and not used, because its thorns stood in one row across the shoulders.
 Flat crowns are turned about the trunk by `spread_crown` in
 `edit_dm1_creature.py`.
 
-The Amiga and FM Towns editions draw six creatures in another way: the gray
-brute 14, the banded cave crawler 15, Lord Dragoth 23 in mail, the ape-faced
+The Amiga and FM Towns editions draw eight creatures in another way: the
+one-eyed stone giant 12, the snake warrior 29, the gray brute 14, the banded cave crawler 15, Lord Dragoth 23 in mail, the ape-faced
 merchants 34, 67 and 68, the ape fighter 44 and the round-headed tusk plant 56.
 Their files are 400 plus the type. 467 and 468 are maps for the mesh of 434;
 `ape_merchant` in the edit tool dyes the robe, and the head of 68 gets its blue
@@ -253,6 +253,9 @@ side: prepare it with `--half -1`, which keeps the one on the creature's right.
 Files 300 to 366 are other bodies in those editions' colors (`old_color`), and
 310, 313, 329, 330 and 332 the PC edition's slime, plant, archer and two mages.
 344 and 345 are the wolf, a gray Hellhound.
+File 412 is the one-eyed stone giant and 429 the snake warrior of Amiga and FM
+Towns. `snake_warrior` turns its head ahead, adds two horns and the markings of
+the back, and `add_bow` puts a bow in its left hand.
 File 482 is the gray lion man of Amiga and FM Towns. File 165 is DM1's skeleton
 with a sword in each hand, as every edition of DM2 draws it: `two_swords` puts a
 mirrored copy of the sword arm in place of the shield. Prepare it from the
