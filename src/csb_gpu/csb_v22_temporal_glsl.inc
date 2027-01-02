@@ -65,6 +65,22 @@
     "if(tap.a==owner){prior+=tap.rgb*w;coverage+=w;}}}}"
     "if(coverage<0.01){result=vec4(current,owner);return;}"
     "prior/=coverage;"
+    /* The jitter moves the history by part of a texel in every frame. Linear
+     * filtering would blur it again each time, until carved stone and skin are flat.
+     * A Catmull-Rom filter keeps it sharp. Nine linear taps read its 4 x 4
+     * texels. The color bounds below also remove its overshoot. */
+    "if(complete&&coverage>0.999&&all(greaterThan(base,ivec2(0)))&&"
+    "all(lessThan(base+2,size))){"
+    "vec2 center=vec2(base)+0.5,texel=1.0/vec2(size);"
+    "vec2 w0=f*(-0.5+f*(1.0-0.5*f)),w1=1.0+f*f*(1.5*f-2.5);"
+    "vec2 w3=f*f*(0.5*f-0.5),w2=1.0-w0-w1-w3,w12=w1+w2;"
+    "vec2 at[3]=vec2[3]((center-1.0)*texel,(center+w2/w12)*texel,(center+2.0)*texel);"
+    "vec2 weight[3]=vec2[3](w0,w12,w3);"
+    "vec4 sharp=vec4(0.0);bool same=true;"
+    "for(int y=0;y<3;y++)for(int x=0;x<3;x++){"
+    "vec4 tap=texture(history_hdr,vec2(at[x].x,at[y].y));"
+    "sharp+=tap*weight[x].x*weight[y].y;same=same&&tap.a==owner;}"
+    "if(same)prior=sharp.rgb;}"
     /* The current neighborhood can include an independently lit
      * actor or reactive surface. Neither can supply a bound for this
      * owner's history, even at matching depths. */

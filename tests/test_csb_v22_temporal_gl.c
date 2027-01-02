@@ -313,6 +313,41 @@ int main(void)
         }
         glUniform2f(glGetUniformLocation(program,"offset"),0,0);
     }
+    /* A still scene moves through the history by the jitter in every frame.
+     * A quarter of a texel beside a bright column, a linear filter keeps 75
+     * percent of it and the sharp filter 86.71875, also on an actor. Another
+     * owner in the outer texels brings the linear filter back. */
+    for (int k=0;k<3;++k) {
+        const int actor=k==1;
+        const float owner=k==2?-3.0f:1.0f;
+        float now[36*4],way[36*4],old[36*4],flat[36];
+        for (int i=0;i<36;++i) {
+            for (int c=0;c<3;++c) {
+                now[4*i+c]=i%6==3?0.25f:i%6==4?1.0f:0.0f;
+                old[4*i+c]=i%6==3?1.0f:0.0f;
+            }
+            now[4*i+3]=owner; old[4*i+3]=actor && i%6==2?-2.0f:owner;
+            way[4*i]=0.125f; way[4*i+1]=0.5f/6; way[4*i+2]=0.5f; way[4*i+3]=1;
+            flat[i]=0.5f;
+        }
+        glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex[0]);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,6,6,0,GL_RGBA,GL_FLOAT,now);
+        glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,tex[1]);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,6,6,0,GL_RGBA,GL_FLOAT,way);
+        glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,tex[2]);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,6,6,0,GL_RGBA,GL_FLOAT,old);
+        glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,tex[3]);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,6,6,0,GL_RED,GL_FLOAT,flat);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+        const float expected=0.05f+0.8f*(actor?0.75f:0.8671875f);
+        /* Hardware keeps eight bits of a linear filter's place. */
+        if (glGetError()!=GL_NO_ERROR || !(fabsf(pixel[0]-expected)<0.004f)) {
+            fprintf(stderr,"Temporal sharpness %d: got %.5f expected %.5f\n",
+                    k,pixel[0],expected);
+            goto cleanup;
+        }
+    }
     puts("CSB temporal resolve: depth, ownership and invalid history passed");
     result=0;
 cleanup:

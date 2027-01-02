@@ -32,6 +32,11 @@ DM1 Modern. See "Hidden switches in DM1 and CSB Modern" in DONE-dm1.md.
   Not seen on a real graphics card.
   Tests: `csb_v22_glide`, `csb_v22_wide_scene_original_*`,
   `m11_csb_v22_wide_original_*`.
+- Views in which something moves lost the carved detail of stone and
+  creatures after a few frames, in every CSB edition. The blend with older
+  frames read them with a linear filter and blurred them again each time. It
+  uses a Catmull-Rom filter now. Seen in the FM Towns prison at 640 x 360: a third more of the contrast
+  between neighbor pixels is left after 20 frames. Test: `csb_v22_temporal_gl`.
 - At 32:9 the leaf of a closed door beside the party ended in the air. The wall
   goes on from there now.
 - On 2 January 2027 every open square was drawn in all four directions in
