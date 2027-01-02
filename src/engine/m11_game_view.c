@@ -51607,11 +51607,14 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
     }
     /* ReDMCSB GAMELOOP.C:81-128 changes painting for G0423 inventory,
      * but still applies pending damage and advances G0313 game time.
+     * Dungeon Master II goes on the same way behind an open sheet: only the
+     * drawing of the view is skipped (SKULLWIN/startend.cpp:783-905).
      * Keep other games' overlay policy until their loops are verified. */
     if (state->gameWon || state->dialogOverlayActive ||
         state->mapOverlayActive ||
         (state->inventoryPanelActive && !m11_is_dm1_source_kind(state->sourceKind) &&
-         state->sourceKind != M11_GAME_SOURCE_CSB_BOOT)) {
+         state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+         state->sourceKind != M11_GAME_SOURCE_DM2_BOOT)) {
         return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }
     if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
@@ -52234,9 +52237,19 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
              * owns its title-to-menu timing before a runtime world exists. */
             return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
-        (void)dm2_v1_boot_runtime_tick(
-            (DM2_V1_BootProfile *)state->dm2BootProfile,
-            NULL);
+        {
+            const int open = dm2_v1_runtime_get_inventory_eye_champion_index();
+            (void)dm2_v1_boot_runtime_tick(
+                (DM2_V1_BootProfile *)state->dm2BootProfile,
+                NULL);
+            /* The sheet of a champion who dies closes
+             * (SKULLWIN/c_hero.cpp:2655-2683). */
+            if (open >= 0 && state->inventoryPanelActive &&
+                dm2_v1_runtime_get_inventory_eye_champion_index() < 0) {
+                state->inventoryPanelActive = 0;
+                state->inventorySelectedSlot = -1;
+            }
+        }
         m11_sync_dm2_state_from_runtime(state);
         if (m11_dm2_is_mac_profile(
                 (const DM2_V1_BootProfile *)state->dm2BootProfile)) {

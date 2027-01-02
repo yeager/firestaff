@@ -31,8 +31,17 @@ saves counted as the last one. Both are fixed and were seen to work in the windo
 and `dm2_v1_dos_lethal_defeat_real_media` now draws the restarted game. Modern
 shows the black sleep and pause screens.
 
-`dm2_v1_towns_hand_board_real_media` holds the board, the note and the pause on
-FM Towns and Amiga, and `test_dm2_v1_dos_native_cli_boot.sh` the pause on PC. The
+Then the same round in all four editions: save, load, die, restart, die again, and
+the ending with its film or credits. Death (except one on PC) and the ending were
+forced with a debugger. One more fault came out of it: the world stood still for as
+long as a champion's sheet was open, in every edition. The original only skips
+drawing the view (`SKULLWIN/startend.cpp:783-905`). Monsters, food, light and
+poison now go on behind the sheet, and the sheet of a champion who dies closes
+(`SKULLWIN/c_hero.cpp:2655-2683`). Everything played before this, the castle
+included, had that rest for free while a sheet was open.
+
+`dm2_v1_towns_hand_board_real_media` holds the board, the note, the pause and the
+time behind the sheet on FM Towns and Amiga, and `test_dm2_v1_dos_native_cli_boot.sh` the pause on PC. The
 pause was not compared with a picture from the original programs.
 
 ## The figures of the formation panel (2027-01-02)

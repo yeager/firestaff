@@ -121,6 +121,15 @@ static int play(const char *archive, const char *version, int towns)
     }
     if (pause_game(&view, page, version)) return 1;
     (void)click(&view, 100, 100, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+    {
+        /* Time goes on behind the open sheet. */
+        const unsigned tick = (unsigned)view.dm2State.tick_count;
+        for (int i = 0; i < 20; ++i) (void)M11_GameView_AdvanceIdleTick(&view);
+        if (!view.inventoryPanelActive || (unsigned)view.dm2State.tick_count < tick + 15u) {
+            fprintf(stderr, "%s: time stands still behind the sheet\n", version);
+            return 1;
+        }
+    }
     (void)click(&view, 165, 50, DM1_V1_MOUSE_MASK_LEFT_PC34);
     (void)dm2_v1_runtime_get_sound_modes(&effects, &music);
     (void)dm2_v1_runtime_get_charsheet_option_mode_mask(&options);
