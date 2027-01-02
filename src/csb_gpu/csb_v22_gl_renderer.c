@@ -1004,7 +1004,10 @@ static const char scene_fragment_source[] =
     "float key_visibility=1.0;"
     "if(nl>0.0&&key_actor_shadows!=0&&receiver_shadow_bit!=0u){"
     "uint bits=receiver_key_bits;"
-    "if(bits!=0u)key_visibility=body_visibility(party_key,world_pos,bits,0.045);}"
+    "if(bits!=0u)key_visibility=body_visibility(party_key,world_pos,bits,0.045);"
+    /* The bodies are coarse, and F0115 (DUNVIEW.C) draws every creature of
+     * a group equally light. The one behind must not become a black shape. */
+    "\n#ifdef CSB_STONE\nkey_visibility=mix(0.40,1.0,key_visibility);\n#endif\n}"
     /* The camera key is a fill approximation. Its coarse body proxy
      * grounds actors on horizontal surfaces, but projects conspicuous
      * circles onto walls. Wall and wall-decal shadows use actual torch

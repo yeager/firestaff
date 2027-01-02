@@ -179,6 +179,9 @@
 "seen*=mix(0.25,1.0,body_visibility(stone_lamp,stone_pos,bits,0.045));}"
 "if(facing>0.0&&fade>0.0)seen*=mix(1.0,(kind==2?0.55:0.12)+(kind==2?0.45:0.88)*stoneShadow(uv,top,"
 "vec3(dot(to_lamp,t),dot(to_lamp,b),dot(to_lamp,n0)),layer,stoneLevel(gx,gy)),fade*smoothstep(0.05,0.30,dot(to_lamp,n0)));"
+/* Along a side wall the view meets the end of the next stone deep in the
+ * joint. The lamp would light it like a face. DM1 Modern does the same. */
+"if(kind==0&&part<0){float deep=fade*(1.0-smoothstep(0.18,0.50,top));deep*=mix(1.0,0.35,abs(slant));seen*=1.0-0.8*deep;open*=1.0-0.5*deep;}"
 "if(part>=0)seen*=roomLit(room_type,room.at,room_lamp);"
 "else if(kind==0&&stone_fitting_count>0&&side.y<0.5&&!shaft&&!above){float shade=stone_fitting_shadow(stone_pos,face);seen*=shade;open*=0.4+0.6*shade;}"
 "float level=stone_power*source_fog_light/(reach*reach+0.22),r4=rough*rough*rough*rough;"

@@ -1,3 +1,12 @@
+## Dark joints and readable shaded creatures in CSB Modern
+
+Seen along a wall, the lamp lit the end of the next stone inside each joint, so
+the joints of side walls looked pale. Points deep in a joint now get less light,
+as in DM1 Modern. A creature behind another one in the same group lost all its
+light to a coarse shadow body and became a black shape. It now keeps 40 percent
+of the lamp. Compared before and after in six views with software OpenGL, and
+looked at in four more. Not seen on a real graphics card.
+
 ## Dungeon Master's creatures in the torchlight of CSB Modern
 
 - The torch of CSB Modern is yellower than that of DM1 Modern, for which the shared

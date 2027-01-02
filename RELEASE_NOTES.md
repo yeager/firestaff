@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In CSB Modern, the joints between the stones of side walls are dark, and a creature that stands in the shadow of another one keeps its shape and color instead of turning black.
 - In DM1 Modern, the sparks of a teleporter hang in a blue mist and light the walls, floor and ceiling around them. They were even dots in a plain rectangle.
 - In DM1 Modern, the light of a burning creature no longer shines through a wall.
 - In DM1 Modern, the joints between the stones of side walls are dark. They showed as bright strips.
