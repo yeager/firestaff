@@ -9,7 +9,7 @@
  * v4 and the DOS program differ, the DOS program is followed.
  *
  * The strategy tables are the DOS ones and are used for every edition with
- * byte maps, because no other edition's tables have been recovered.
+ * byte maps but FM Towns, whose program holds older ones of its own.
  */
 
 typedef struct {
@@ -42,7 +42,37 @@ typedef struct {
     uint8_t list;
 } DM2_MindRule;
 
+typedef struct {
+    const uint8_t (*steps)[7];
+    uint8_t count;
+} DM2_MindMachine;
+
 #include "dm2_v1_creature_mind_tables.inc"
+#include "dm2_v1_creature_mind_tables_fmtowns.inc"
+
+/* What a creature of an edition goes by. */
+typedef struct {
+    const DM2_MindRule *const *rules;
+    const uint32_t *flags;
+    int brains;
+    const DM2_MindList *lists;
+    int stroll; /* the two lists the program knows by their address */
+    int idle;
+    const DM2_MindMachine *machines;
+    int machine_count;
+} DM2_MindTables;
+
+static const DM2_MindTables dm2_mind_tables_pc = {
+    dm2_mind_rules, dm2_mind_flags, 0x2f, dm2_mind_lists,
+    DM2_MIND_LIST_STROLL, DM2_MIND_LIST_IDLE, dm2_mind_machines, 63
+};
+/* SKULL.EXP 0x1efa9 picks the brain; 0x1f95e and 0x1f972 compare the list with
+ * 0x1c18 (idle) and 0x1c10 (stroll).  A PC-only habit, such as the Dark
+ * Vexirk's change of shape (machine 43), is not in these tables. */
+static const DM2_MindTables dm2_mind_tables_towns = {
+    dm2_towns_rules, dm2_towns_flags, 42, dm2_towns_lists,
+    DM2_TOWNS_LIST_STROLL, DM2_TOWNS_LIST_IDLE, dm2_towns_machines, 56
+};
 
 #define DM2_MIND_END 0xfffeu
 #define DM2_MIND_NULL 0xffffu
@@ -99,6 +129,7 @@ typedef struct {
     DM2_V1_GameState *game;
     const DM2_V1_AssetLoader *loader;
     const DM2_AIDefinition *ai;
+    const DM2_MindTables *tables;
     DM2_MindMemory *memory;
     uint8_t *record;
     uint8_t *slot;
@@ -3018,11 +3049,10 @@ static void mind_build(DM2_Mind *m, int how, int arg, int machine,
 
 static const uint8_t *mind_step(const DM2_Mind *m, int machine, int row)
 {
-    (void)m;
-    if (machine < 0 || machine >= 63 || row < 0 ||
-        row >= dm2_mind_machines[machine].count)
+    if (machine < 0 || machine >= m->tables->machine_count || row < 0 ||
+        row >= m->tables->machines[machine].count)
         return NULL;
-    return dm2_mind_machines[machine].steps[row];
+    return m->tables->machines[machine].steps[row];
 }
 
 /* DM2_14cd_062e: what the running state machine says about interruptions. */
@@ -3856,7 +3886,7 @@ static const DM2_MindList *mind_pick_list(DM2_Mind *m, int *index)
 {
     uint16_t word = dm2_runtime_record_rd16(m->rt, m->record + 10);
     const int draw = mind_rand(m);
-    const DM2_MindRule *rule = dm2_mind_rules[m->brain];
+    const DM2_MindRule *rule = m->tables->rules[m->brain];
     int any = -1, full = -1, chosen = -1, rows = 2;
     if (m->map != mind_party_map(m)) {
         if ((draw & (m->slot[0x12] == 0xffu ? 0x30 : 0x70)) == 0) {
@@ -3920,7 +3950,7 @@ static const DM2_MindList *mind_pick_list(DM2_Mind *m, int *index)
         }
     }
     *index = rule[chosen].list;
-    return &dm2_mind_lists[rule[chosen].list];
+    return &m->tables->lists[rule[chosen].list];
 }
 
 /* DM2_13e4_01a3: can the creature act right now?  Drawn once per think, after
@@ -3963,12 +3993,14 @@ static int mind_open(DM2_Mind *m, DM2_RuntimeCcmGoalContext *goal,
         goal->x >= m->dungeon->level_widths[goal->map] ||
         goal->y >= m->dungeon->level_heights[goal->map] ||
         !dm2_v1_creature_ai_spec_def((int)m->record[4], &m->ai) || !m->ai ||
-        !dm2_v1_creature_gdat_word1((int)m->record[4], &brain) ||
-        brain >= 0x2fu)
+        !dm2_v1_creature_gdat_word1((int)m->record[4], &brain))
         return 0;
+    m->tables = rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA
+        ? &dm2_mind_tables_towns : &dm2_mind_tables_pc;
+    if (brain >= m->tables->brains) return 0;
     m->type = m->record[4];
     m->brain = brain;
-    m->flags = dm2_mind_flags[brain];
+    m->flags = m->tables->flags[brain];
     m->x = goal->x;
     m->y = goal->y;
     m->home = m->map = goal->map;
@@ -4061,11 +4093,11 @@ static int mind_think(DM2_Mind *m)
 
     list = mind_pick_list(m, &index);
     m->mode = (m->flags & 0x40u) != 0u ? 0 : (m->flags & 0x20u) != 0u ? 4 : 5;
-    if (index == DM2_MIND_LIST_IDLE) {
+    if (index == m->tables->idle) {
         slot[0x1a] = 0u;
         return 1;
     }
-    if (index == DM2_MIND_LIST_STROLL) {
+    if (index == m->tables->stroll) {
         const int draw = mind_rand(m) & 7, dir = mind_facing(m);
         const int x = m->x + dm2_v1_dir_dx[dir], y = m->y + dm2_v1_dir_dy[dir];
         int kind;
@@ -4099,7 +4131,7 @@ static int mind_think(DM2_Mind *m)
         }
         return 1;
     }
-    if (machine >= 0 && machine < 63) {
+    if (machine >= 0 && machine < m->tables->machine_count) {
         slot[0x12] = (uint8_t)machine;
         slot[0x13] = 0u;
     }

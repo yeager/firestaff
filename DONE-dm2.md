@@ -143,6 +143,28 @@ through a gate used to vanish in the air.
 without this. The red frame around the eye, listed as missing earlier, was there
 already: it shows a lowered ability (`c_gui_draw.cpp:4580-4590`).
 
+## The creatures of FM Towns go by their own rules (2027-01)
+
+- The FM Towns program holds other strategy tables than the DOS one: 42 brains
+  against 47 and 56 state machines against 63 (`SKULL.EXP`, data addresses
+  0x36a4, 0x35c4 and 0x1870; an address X lies at file offset X + 0x200). 40 of
+  the brains are, byte for byte, those of skproject `SKWIN/sk37fc.h`; 30 differ
+  from DOS. Firestaff used the DOS tables for every edition.
+- It was found by playing: on castle level 8 the Dark Vexirks changed into the
+  other kind and back every five ticks without end, and their king stood still
+  with the staff that opens the way on. By the tables of FM Towns no creature
+  there changes its kind (state machine 43 of DOS).
+- `src/dm2/dm2_v1_creature_mind_tables_fmtowns.inc` holds the tables, picked by
+  edition in `mind_open`. Commands are 7 lower in that program; the file has
+  the DOS numbers.
+- `dm2_v1_towns_creature_plans_real_media` plays the original disc: a Dark
+  Vexirk on level 8 walks and keeps his kind. It fails with the DOS tables.
+- The test of a creature moved on another level in
+  `test_dm2_fmtowns_m11_gameplay_real_media.c` now allows other creatures to
+  walk in the same tick.
+- Not compared: the tables of the Amiga and Macintosh programs. The Amiga
+  program uses the DOS numbers.
+
 ## Lightning, merchants and teleporters against the DOS game, findings 290 to 300 (2027-01)
 
 About 2,000 recordings of the PC DOS game were replayed tick by tick; each item

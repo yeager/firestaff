@@ -1446,8 +1446,7 @@ static const uint8_t dm2_mind_steps_62[][7] = {
     {0x51, 0xfb, 0xfd, 0x00, 0x00, 0x01, 0x23},
     {0x47, 0xfe, 0xfd, 0x06, 0x00, 0x01, 0x24},
 };
-static const struct { const uint8_t (*steps)[7]; uint8_t count; }
-    dm2_mind_machines[63] = {
+static const DM2_MindMachine dm2_mind_machines[63] = {
     {dm2_mind_steps_0, 2},
     {dm2_mind_steps_1, 2},
     {dm2_mind_steps_2, 2},

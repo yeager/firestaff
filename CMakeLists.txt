@@ -72026,6 +72026,20 @@ set_tests_properties(dm2_v1_towns_hand_board_real_media PROPERTIES
         "FIRESTAFF_DM2_FMTOWNS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip;FIRESTAFF_DM2_AMIGA_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_Amiga_EN.zip"
     LABELS "dm2;fmtowns;amiga;m11;real-media;in-memory")
 
+add_executable(test_dm2_v1_towns_creature_plans_real_media
+    tests/test_dm2_v1_towns_creature_plans_real_media.c)
+target_include_directories(test_dm2_v1_towns_creature_plans_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_towns_creature_plans_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_dm2)
+add_test(NAME dm2_v1_towns_creature_plans_real_media
+    COMMAND test_dm2_v1_towns_creature_plans_real_media)
+set_tests_properties(dm2_v1_towns_creature_plans_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT
+        "FIRESTAFF_DM2_FMTOWNS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip"
+    LABELS "dm2;fmtowns;m11;real-media;in-memory")
+
 add_executable(test_dm2_v1_dos_new_game_playthrough_real_media
     tests/test_dm2_v1_dos_new_game_playthrough_real_media.c)
 target_include_directories(test_dm2_v1_dos_new_game_playthrough_real_media PRIVATE
