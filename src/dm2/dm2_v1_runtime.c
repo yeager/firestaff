@@ -24802,6 +24802,10 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         if (side >= 0 && alcove_type != 3u) rt->wall_click_rects[side] =
             ornament->cell_champion.valid ? ornament->cell_champion.dst_rect
                                           : ornament->dst_rect;
+        /* The board with the arrows is drawn last and is larger than the
+         * glass on FM Towns (SKWIN/SkWinCore.cpp _32cb_0f82). */
+        if (side >= 0 && alcove_type != 3u && ornament->shop_navigation.valid)
+            rt->wall_click_rects[side] = ornament->shop_navigation.dst_rect;
         if (side == 0 || side == 2) {
             /* DRAW_W_ORNATE (SKWINSPX/src/v4/skguidrw.cpp:4008-4031): a small
              * picture beside the party can be clicked anywhere in its box. */
@@ -26399,8 +26403,7 @@ int dm2_v1_runtime_route_viewport_click(
             /* Straight ahead any point of the wall counts (_32cb_0287 with
              * si == 3, SKWINSPX/src/v4/skguidrw.cpp:4030). */
             (target->target_kind == 4u && target->click_mask_ordinal != 0u &&
-             !(target->view_slot == DM2_SQ_D1C &&
-               dm2_runtime_dos_wall_clicks(&g_dm2_runtime))) ||
+             target->view_slot != DM2_SQ_D1C) ||
             target->target_kind == 5u) {
             int local_x = screen_x - g_dm2_runtime.source_click_scene_x;
             int local_y = screen_y - g_dm2_runtime.source_click_scene_y;
@@ -27260,14 +27263,15 @@ static void dm2_v1_runtime_append_mac_wall_targets(
         !g_dm2_runtime.record_pools_valid ||
         g_dm2_runtime.source_click_target_count >=
             DM2_V1_VIEWPORT_CLICK_TARGET_COUNT) return;
-    /* DOS tries a click on the wall's own picture, for a shop window the board
-     * around it (SKULLWIN c_events.cpp:715-719). */
+    /* A click is tried on the wall's own picture, for a shop window the board
+     * around it with both arrows (SKULLWIN c_events.cpp:715-719; the same in
+     * the older program of FM Towns, SKWIN/SkWinCore.cpp _32cb_0287). */
     for (unsigned i = 0u; i < g_dm2_runtime.source_click_target_count; ++i) {
         DM2_V1_ViewportClickTarget *target =
             &g_dm2_runtime.source_click_targets[i];
         const DM2_V1_ViewportRect *board = &g_dm2_runtime.wall_click_rects[1];
         if (target->target_kind != 4u || target->view_slot != DM2_SQ_D1C ||
-            board->w <= 0 || !dm2_runtime_dos_wall_clicks(&g_dm2_runtime))
+            board->w <= 0)
             continue;
         target->x = (int16_t)board->x;
         target->y = (int16_t)board->y;

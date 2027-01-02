@@ -143,6 +143,18 @@ through a gate used to vanish in the air.
 without this. The red frame around the eye, listed as missing earlier, was there
 already: it shows a lowered ability (`c_gui_draw.cpp:4580-4590`).
 
+## The arrows of the shops on FM Towns (2027-01)
+
+- In front of a shop's picture on FM Towns only the glass answered a click, and
+  only its upper half turned the page; the arrows did nothing and there was no
+  way back. The click zone was the glass (96 by 57), but the board with the
+  arrows is drawn last and is larger (`SKWIN/SkWinCore.cpp` `_32cb_0f82`), and
+  straight ahead any point of that picture counts (`_32cb_0287`).
+- Every edition now uses the board. On DOS it is as large as the glass's own
+  picture, so nothing changes there.
+- `dm2_v1_towns_shop_arrows_real_media` clicks both arrows in the food shop of
+  the original disc; it fails without the fix.
+
 ## Clicks during a step and pushed things against the DOS game, findings 301 to 306 (2027-01)
 
 About 2,100 recordings of the PC DOS game were replayed tick by tick; each item
