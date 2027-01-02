@@ -582,6 +582,28 @@ static const Figure s_figures[] = {
     { 0, 20, 213, 0, 0, 0, 135.0f, {1.45f, 1.15f, 0.85f} }, /* oak */
     { 0, 58, 134, 0, 0, 0, 0.85f, {-0.46f, -0.47f, -0.43f} } }; /* merchant in stone */
 
+/* Color the trunks once the hour is known. */
+static void tint_trees(DM2_ModernScene *scene)
+{
+    for (int b = 0; scene->sixteen && b < scene->body_count; ++b) {
+        DM2_ModernBody *body = &scene->bodies[b];
+        const int thin = body->model == 219;
+        if (!thin && body->model != 213) continue;
+        /* Trunks are red-brown in the Amiga and FM Towns editions. The wood of
+         * the entwined tree is paler than the oak's. */
+        for (int i = 0; i < 3; ++i) {
+            static const float wood[2][3] = { {0.99f, 0.66f, 0.396f}, {0.48f, 0.252f, 0.135f} };
+            /* A dark purple brown at night. */
+            static const float dusk[3] = { 0.42f, 0.30f, 0.62f };
+            /* The mesh shader makes what is far away brighter, so the trunk
+             * close by gets more here. */
+            const float away = fminf(1.0f, fmaxf(0.0f, (body->z + DM2_SCENE_EYE - 1.2f) / 1.6f));
+            const float lit = fminf(1.0f, fmaxf(0.0f, (scene->day - 0.05f) / 0.06f));
+            body->tint[i] = wood[thin][i] * (2.8f - 1.8f * away) * (dusk[i] + (1.0f - dusk[i]) * lit);
+        }
+    }
+}
+
 /* The body for a fixture, when its files are there. */
 static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
 {
@@ -630,23 +652,6 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
             return;
         }
         /* Each tree has a way of its own, which the leaves in add_tree need. */
-        if (scene->mist > 0 && f->type == 4 && !scene->sixteen)
-            /* Dead wood stands black in the mist. */
-            for (int i = 0; i < 3; ++i) body.tint[i] = i == 2 ? 0.22f : 0.25f;
-        else if (scene->mist > 0 && f->type == 4)
-            /* A dark purple in sixteen colors. */
-            for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 0.62f : i == 1 ? 0.20f : 0.24f;
-        /* Trunks are red-brown in the Amiga and FM Towns editions. */
-        else if (scene->sixteen && (f->type == 4 || f->type == 20))
-            /* The wood of the entwined tree (219) is paler than the oak's. */
-            for (int i = 0; i < 3; ++i) {
-                static const float wood[2][3] = { {3.3f, 2.20f, 1.32f}, {1.6f, 0.84f, 0.45f} };
-                /* The mesh shader makes what is far away brighter, so the trunk
-                 * close by gets more here. */
-                const float away = fminf(1.0f, fmaxf(0.0f, (f->z + DM2_SCENE_EYE - 1.2f) / 1.6f));
-                body.tint[i] = wood[f->type == 4][i] * (2.8f - 1.8f * away) *
-                    fminf(1.0f, 0.3f + 1.4f * scene->day);
-            }
         f->out = 0.7f * (float)((7 * mx + 13 * my) & 15) -
             1.5707963f * (float)scene->direction;
         body.turn = f->out;
@@ -1326,8 +1331,10 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         static const float up[6] = { 0.60f, 1.0f, 1.0f, 0.37f, 0.60f, 0.79f };
         const int pose = p->field >> 2;
         if (pose >= 4 && pose <= 9) body.y -= 0.68f * (1.0f - up[pose - 4]);
+        /* It sways with its roots still under the grass. */
+        if (pose >= 32 && pose <= 34) body.y -= pose == 33 ? 0.10f : 0.20f;
     } else if (p->type == 56 && p->field >= 0x23 && p->field <= 0x26)
-        body.y -= 0.68f * (1.0f - fminf(1.0f, ((float)p->source_h + (p->field == 0x23 ? -7.0f : 3.0f)) / 97.0f));
+        body.y -= 0.68f * (1.0f - fminf(1.0f, ((float)p->source_h + (p->field == 0x23 ? -7.0f : p->field == 0x24 ? -14.0f : -6.0f)) / 97.0f));
     body.turn = 1.5707963f * (float)p->heading;
     /* The slime lies with an eye towards the party when it looks aside. */
     if (p->type == 9 && (p->heading & 1)) body.turn += p->heading == 1 ? 0.6f : -0.6f;
@@ -2588,6 +2595,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
         /* Creatures are as bright far away as near. The stone is black. */
         scene->day = 0.20f;
     }
+    tint_trees(scene);
     expect_creatures(scene, map);
     return 1;
 }

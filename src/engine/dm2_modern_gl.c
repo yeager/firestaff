@@ -249,6 +249,8 @@ static const char s_stoneFragment[] =
     /* The clover of those editions has more blue than the hedges, and on the PC
      * the undergrowth has pale dead leaves. */
     " if(vKind==5&&vCorners.w<-0.5)base*=old<0.5?vec3(0.62,0.66,2.2):mist>0.0?vec3(0.45,1.05,1.7):vec3(1.0,2.5,3.2);\n"
+    /* Leaves in those editions are a dark blue-green at night. */
+    " if(vKind==5&&old>0.0&&sky>0.0&&vCorners.w>-0.5)base*=mix(vCorners.z<-0.5?vec3(0.30,0.42,0.75):vec3(0.45,0.85,1.40),vec3(1.0),smoothstep(0.05,0.11,sky));\n"
     " if(vKind!=5)base*=0.45+0.9*y;\n"
     " vec3 to=carried(vec3(0.16,0.02,0.10))-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
     " float lit=seen(carried(vec3(0.16,0.02,0.10)).xz,vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
@@ -294,6 +296,11 @@ static const char s_stoneFragment[] =
     " vec3 n=normalize(side*form.x+up*form.y+level*sqrt(max(0.05,1.0-dot(form.xy,form.xy))));\n"
     " vec3 albedo=pow(skin.rgb,vec3(2.2))*(vPaint.a>0.0?vPaint.rgb*2.0:vKind==4?(old>0.0?vec3(0.95,0.24,0.065):vec3(2.3,1.0,0.26)):tint[vKind==3?0:vKind]*(vKind==3?1.25:hedge>0.0&&vKind==0?0.22:1.0));\n"
     " if(vKind==1&&hedge>0.0&&mist>0.0)albedo*=vec3(0.45,0.45,0.27);\n"
+    /* The night of those editions is blue: brown turns purple and stone blue-gray. */
+    " if(old>0.0&&sky>0.0&&(hedge>0.0||mist>0.0))albedo*=mix(vec3(0.46,0.50,0.95),vec3(1.0),smoothstep(0.05,0.11,sky));\n"
+    /* Boulders redden with the rock of the cave as the light sinks. */
+    " if(old>0.0&&vKind==3&&vCorners.x>-0.5&&vPaint.a>0.0&&vPaint.g<0.5*vPaint.r&&vPaint.b<0.1*vPaint.r){\n"
+    "  float fall=1.0-min(1.0,light/0.55);albedo.g*=1.0+fall*(1.3-2.0*fall);albedo.b*=1.0-0.66*fall*fall;}\n"
     /* Dark where surfaces meet. */
     " float ao=corner(vLocal.x,vCorners.x)*corner(1.0-vLocal.x,vCorners.y)*\n"
     "  corner(vLocal.y,min(vCorners.z,1.0))*corner(1.0-vLocal.y,vCorners.w);\n"
