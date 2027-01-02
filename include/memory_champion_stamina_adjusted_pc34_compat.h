@@ -58,6 +58,10 @@ int F0306_CHAMPION_GetStaminaAdjustedValue_Compat(
     int halfMaxStamina,
     int value);
 
+/* Theron's Quest (offset 0x52CA): the halved value times the stamina, kept in
+ * sixteen bits without a sign. */
+#define DM1_F0306_ORDER_THERON 2
+
 /* Source-selected F0306 implementation.  firstOperandFirst is 1 for the
  * original Megamax/High-C/THINK-C-4 media named above and 0 for the original
  * Aztec/Turbo-C++/THINK-C-5 media.  Runtime callers must use this entry point

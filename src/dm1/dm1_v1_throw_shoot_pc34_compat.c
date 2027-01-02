@@ -1,4 +1,5 @@
 #include "dm1_v1_throw_shoot_pc34_compat.h"
+#include "memory_champion_stamina_adjusted_pc34_compat.h"
 
 #include "dm1_v1_combat_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
@@ -270,7 +271,11 @@ int dm1_v1_throw_projectile_plan_f0328_pc34(
          * can evaluate the shifted value first. F0312 applies wounds after
          * this adjustment. */
         int scaledStrength = in->f0306FirstOperandFirst ? halfStrength : strength;
-        strength = halfStrength +
+        strength = in->theronRules
+            ? F0306_CHAMPION_GetStaminaAdjustedValueForSource_Compat(
+                  in->championCurrentStamina, halfMaximumStamina, strength,
+                  DM1_F0306_ORDER_THERON)
+            : halfStrength +
             (int)(((long)scaledStrength * (long)in->championCurrentStamina) /
                   (long)halfMaximumStamina);
     }

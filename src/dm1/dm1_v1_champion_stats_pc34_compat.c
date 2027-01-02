@@ -1,4 +1,5 @@
 #include "dm1_v1_champion_stats_pc34_compat.h"
+#include "memory_champion_stamina_adjusted_pc34_compat.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -204,6 +205,9 @@ int DM1_V1_ChampionStats_StaminaAdjustedValueForSourcePc34Compat(
     if (halfMaximumStamina > 0 && currentStamina < halfMaximumStamina) {
         int halfValue = value >> 1;
         int scaled = firstOperandFirst ? halfValue : value;
+        if (firstOperandFirst == DM1_F0306_ORDER_THERON)
+            return halfValue + (int)(((unsigned)halfValue * (unsigned)currentStamina) &
+                                     0xFFFFu) / halfMaximumStamina;
         return halfValue + (int)(((long)scaled * (long)currentStamina) /
                                  halfMaximumStamina);
     }

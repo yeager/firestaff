@@ -2827,7 +2827,7 @@ static int orch_creature_edition_rules_compat(const struct GameWorld_Compat* wor
 {
     if (!orch_edition_before_media720_compat(world)) return 0;
     return DM1_CREATURE_RULES_BEFORE_MEDIA720 |
-        (world->pc34F0306FirstOperandFirst ? DM1_CREATURE_RULES_PLAIN_IDLE_FLIP : 0) |
+        (world->pc34F0306FirstOperandFirst == 1 ? DM1_CREATURE_RULES_PLAIN_IDLE_FLIP : 0) |
         (world->pc34PreserveMegamaxF0307Bug ? DM1_CREATURE_RULES_NO_DOUBLE_DRAW : 0);
 }
 
@@ -3783,7 +3783,7 @@ static int orch_f0312_stamina_adjusted_value_compat(
     halfMaximumStamina = (int)champion->stamina.maximum >> 1;
     return F0306_CHAMPION_GetStaminaAdjustedValueForSource_Compat(
         currentStamina, halfMaximumStamina, value,
-        world && world->pc34F0306FirstOperandFirst != 0);
+        world ? world->pc34F0306FirstOperandFirst : 0);
 }
 
 static int orch_dm1_armour_defense_f0143_compat(

@@ -18397,3 +18397,24 @@ native replay remains the authority for movement and save reload.
   lower there, but the weapon on it does not (empty hand compared).
 - Modern shows the drawn picture of the weapon on these buttons, as in Dungeon
   Master. Seen in the real window in both editions.
+
+## 2027-01-02: four heroes held against the original
+
+The original program, in the development-only reference player, can load a save
+that Firestaff wrote. Four heroes were resurrected in both, and their pages, the
+boxes at the top and the spell panel were compared point by point.
+
+- Carrying and striking: half of a tired hero's strength is now counted from
+  half of the full stamina, with the original's sixteen-bit arithmetic (file
+  offset 0x52CA). 12 loads and 10 hand strengths measured in the original are in
+  `test_theron_dm1_rules`.
+- A wounded part of the body has its red frame on the hero's page, and the eye
+  and mouth have theirs when something is wrong there. The boxes at the top
+  have no red frames, as in the original.
+- Blond hair kept the colour of the name line in the portrait's top rows; it
+  now has its own.
+- A bar at the top vanishes when less than one of its 25 steps is left.
+- The chosen runes of a spell stand two columns further left.
+- A thing in the fourth place of the pack no longer leaves a stray line beside
+  it. 120 things, one in each of the 30 places of each hero, now look the same
+  in both programs.

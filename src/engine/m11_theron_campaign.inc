@@ -715,6 +715,7 @@ static int m11_theron_campaign_bind_rules(M11_GameViewState* state)
     if (!c) return 0;
     DM1_BindMeleeEdition_Compat(&state->world, DM1_MELEE_EDITION_THERON);
     state->world.skillAccumulatorPolicy = DM1_SKILL_ACCUMULATOR_THERON;
+    state->world.pc34F0306FirstOperandFirst = DM1_F0306_ORDER_THERON;
     if (!c->screenReady) return 1;
     memcpy(state->world.editionCreatureRanges, c->screen.creatureRanges,
            sizeof(state->world.editionCreatureRanges));
@@ -1144,8 +1145,12 @@ static void m11_theron_name_colours(unsigned char* page, int x, int y, int w, in
     }
 }
 
-static void m11_theron_status_box(unsigned char* to, const unsigned char* from, int slot)
+static void m11_theron_status_box(const M11_GameViewState* state, unsigned char* to,
+                                  const unsigned char* from, int slot)
 {
+    const struct ChampionState_Compat* hero = &state->world.party.champions[slot];
+    const long now[3] = { hero->hp.current, hero->stamina.current, hero->mana.current };
+    const long most[3] = { hero->hp.maximum, hero->stamina.maximum, hero->mana.maximum };
     const int x = 69 * slot, toX = M11_THERON_BOX * slot;
     int i;
     if (from[28 * 320 + x + 66] == 0u) return;
@@ -1158,10 +1163,12 @@ static void m11_theron_status_box(unsigned char* to, const unsigned char* from, 
     }
     for (i = 0; i < 3; ++i) {
         m11_draw_rect(to, 320, 200, toX + 43, 7 + 7 * i, 7, 6, 1u);
-        m11_theron_move(to, from, x + 46 + 7 * i, 0, 3, 29, toX + 52 + 6 * i, 0);
+        /* No bar at all where Dungeon Master keeps one line. */
+        if (now[i] * 25 >= most[i])
+            m11_theron_move(to, from, x + 46 + 7 * i, 0, 3, 29, toX + 52 + 6 * i, 0);
     }
-    m11_theron_name_colours(to, toX, 0, 43, 7);
     if (from[x + 1] == 12u) return;
+    m11_theron_name_colours(to, toX, 0, 43, 7);
     /* The hand boxes are one column wider than Dungeon Master's. */
     for (i = 9; i < 27; ++i) {
         unsigned char* at = &to[320 * i + toX];
@@ -1585,10 +1592,10 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
         /* The grid of the pack has its fourth line one column to the left. */
         for (y = 56; y < 89; ++y) {
             unsigned char* at = &sheet[y * 320 + 132];
-            if (at[0] == 12u && at[1] == 1u) {
-                at[0] = 1u;
-                at[1] = 12u;
-            }
+            if (y == 72 || at[1] != 1u) continue;
+            /* A thing that reaches this column hides the line. */
+            if (at[0] == 12u) at[0] = 1u;
+            at[1] = 12u;
         }
         for (y = 174; y > 167; --y) {
             unsigned char* row = &sheet[y * 320];
@@ -1601,7 +1608,7 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
         }
         if (jp) m11_theron_jp_object_notes(state, c, to);
     }
-    for (i = 0; i < 4; ++i) m11_theron_status_box(to, from, i);
+    for (i = 0; i < 4; ++i) m11_theron_status_box(state, to, from, i);
     m11_theron_figures(state, &c->screen, to);
     for (y = 42; y < 74; ++y) {
         /* The spells stay lit when the other panels are switched off. */
@@ -1610,6 +1617,11 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
             to[(y - 10) * 320 + x] = y == 73 ? 4u : (colour >> 4) == THERON_DM1_DIM_LEVEL
                 ? (unsigned char)(colour & 15u) : colour;
         }
+    }
+    /* The chosen runes, two columns to the left of Dungeon Master's. */
+    for (y = 53; y < 63; ++y) {
+        memmove(&to[y * 320 + 235], &to[y * 320 + 237], 66);
+        memset(&to[y * 320 + 301], 0, 2);
     }
     if (state->candidateMirrorPanelActive && state->world.party.championCount > 1) {
         /* A candidate gets no spell tab before joining. */

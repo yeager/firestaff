@@ -33,3 +33,12 @@ wait 2
 point 243 105
 wait 1
 reads THERON JUST GAINED A FIGHTER LEVEL!
+# Two chosen runes, six columns apart, two columns further left than in Dungeon Master.
+wait 30
+point 242 45
+wait 2
+point 256 45
+wait 2
+point 42 97
+wait 2
+looks 233 53 70 10 0x3a4b9a4d

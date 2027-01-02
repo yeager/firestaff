@@ -106201,6 +106201,14 @@ static void m11_dm1_round_bar_up(struct ChampionStat_Compat *stat, int mana)
     stat->maximum = DM1_BAR_GRAPH_MAX_HEIGHT;
 }
 
+/* Theron's Quest shows a wounded hand in the boxes by its bandage alone. */
+static void m11_theron_top_row(Dm1V1ChampionTopRowSlotPc34 *slot)
+{
+    for (int i = 0; i < DM1_V1_CHAMPION_TOP_ROW_HAND_COUNT_PC34; ++i)
+        if (slot->hands[i].graphicIndex == dm1_v1_graphic_slot_box_wounded_pc34())
+            slot->hands[i].graphicIndex = dm1_v1_graphic_slot_box_normal_pc34();
+}
+
 static int m11_draw_dm1_v1_top_row_receipt(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -106320,6 +106328,8 @@ static int m11_draw_dm1_v1_top_row_receipt(
         if(frame.slots[hero].present&&frame.slots[hero].alive&&invisible)frame.invisibilityCount=1;
         frame.slots[hero].nameColor=m11_dm1_status_name_color(state,
             &displayParty->champions[hero],hero==displayParty->activeChampionIndex);
+        if (s_m11_theron_screen)
+            m11_theron_top_row(&frame.slots[hero]);
     }
     if (!dm1_v1_champion_top_row_presentation_from_frame_pc34(
             &frame, &assets, &presentation) || !presentation.valid) {
@@ -108687,7 +108697,7 @@ static void m11_draw_dm1_inventory_face_frames(const M11_GameViewState *state,
 {
     const int index = (int)(champ - state->world.party.champions);
     int warn[2];
-    if (!m11_is_dm1_source_kind(state->sourceKind) || s_m11_theron_screen ||
+    if (!m11_is_dm1_source_kind(state->sourceKind) ||
         !state->assetsAvailable || index < 0 || index >= CHAMPION_MAX_PARTY) return;
     warn[0] = champ->food < 0 || champ->water < 0 || champ->poisonDose;
     warn[1] = 0;
@@ -108696,7 +108706,10 @@ static void m11_draw_dm1_inventory_face_frames(const M11_GameViewState *state,
         warn[1] |= statistic[1] < statistic[0];
     }
     for (int i = 0; i < 2; ++i) {
-        const M11_AssetSlot *frame = M11_AssetLoader_Load(
+        const M11_AssetSlot *frame;
+        /* Theron's Quest frames them only as a warning. */
+        if (s_m11_theron_screen && !warn[i]) continue;
+        frame = M11_AssetLoader_Load(
             (M11_AssetLoader *)&state->assetLoader, (unsigned)(warn[i]
                 ? dm1_v1_graphic_slot_box_wounded_pc34()
                 : dm1_v1_graphic_slot_box_normal_pc34()));
@@ -109341,8 +109354,7 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                 continue;
             }
             if (!f31_slot) { zx = zone.x; zy = zone.y; }
-            if (m11_is_dm1_source_kind(state->sourceKind) &&
-                !s_m11_theron_screen)
+            if (m11_is_dm1_source_kind(state->sourceKind))
                 slotBoxGraphic = m11_dm1_inventory_slot_frame(
                     state, champ, sourceSlotBox - 8);
             if (state->assetsAvailable) {

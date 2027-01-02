@@ -54,7 +54,10 @@ int F0306_CHAMPION_GetStaminaAdjustedValueForSource_Compat(
         return value;
     }
     halfValue = value >> 1;
-    if (firstOperandFirst) {
+    if (firstOperandFirst == DM1_F0306_ORDER_THERON) {
+        scaledStam = (int)(((unsigned)halfValue * (unsigned)currentStamina) & 0xFFFFu)
+                     / halfMaxStamina;
+    } else if (firstOperandFirst) {
         /* First-operand order: B uses the halved value. */
         scaledStam = (int)(((long)halfValue * (long)currentStamina)
                           / (long)halfMaxStamina);

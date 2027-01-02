@@ -6,6 +6,7 @@
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
 #include "dm1_skill_accumulator_policy.h"
 #include "memory_champion_lifecycle_pc34_compat.h"
+#include "memory_champion_stamina_adjusted_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include <assert.h>
@@ -228,6 +229,32 @@ int main(void)
     assert(DM1_V1_Needs_TimeEffectsPassCountForSource(32, 0, DM1_NEEDS_EDITION_THERON) == 1);
     assert(DM1_V1_Needs_TimeEffectsPassCountForSource(40, 0, DM1_NEEDS_EDITION_THERON) == 0);
     assert(DM1_V1_Needs_TimeEffectsPassCountForSource(40, 1, DM1_NEEDS_EDITION_THERON) == 1);
+
+    /* 0x52CA and 0xD73B: what a tired or wounded hero can carry, and the strength
+     * of a tired one's hand; strength, stamina, most stamina, wounds, kilograms. */
+    {
+        static const int loads[][5] = {
+            {52, 889, 1780, 0, 30}, {52, 700, 1780, 0, 32}, {52, 120, 1780, 0, 30},
+            {77, 575, 1780, 8, 33}, {120, 650, 1780, 16, 42}, {150, 31, 1780, 32, 59},
+            {99, 1, 1780, 1, 40}, {200, 800, 1780, 48, 66}, {52, 400, 1780, 0, 30},
+            {70, 1300, 2750, 63, 27}, {70, 2750, 2750, 0, 66}, {60, 2000, 2000, 3, 51}};
+        static const int hands[][3] = {
+            {29, 1000, 29}, {29, 999, 27}, {29, 700, 23}, {29, 333, 18}, {29, 50, 14},
+            {79, 1000, 79}, {79, 999, 77}, {79, 700, 66}, {79, 333, 51}, {79, 50, 40}};
+        for (size_t i = 0; i < sizeof loads / sizeof *loads; i++) {
+            struct ChampionState_Compat hero;
+            memset(&hero, 0, sizeof hero);
+            hero.attributes[CHAMPION_ATTR_STRENGTH] = (unsigned char)loads[i][0];
+            hero.stamina.current = (unsigned short)loads[i][1];
+            hero.stamina.maximum = (unsigned short)loads[i][2];
+            hero.wounds = (unsigned short)loads[i][3];
+            assert(F0309_CHAMPION_GetMaximumLoadForSource_Compat(
+                       &hero, -1, DM1_F0306_ORDER_THERON) == 10 * loads[i][4]);
+        }
+        for (size_t i = 0; i < sizeof hands / sizeof *hands; i++)
+            assert(F0306_CHAMPION_GetStaminaAdjustedValueForSource_Compat(
+                       hands[i][1], 1000, hands[i][0], DM1_F0306_ORDER_THERON) == hands[i][2]);
+    }
 
     world = calloc(1, sizeof *world);
     assert(world);
