@@ -1245,6 +1245,8 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     if (p->type == 56 && p->field >= 0x23 && p->field <= 0x26)
         body.y -= 0.68f * (1.0f - fminf(1.0f, ((float)p->source_h + 3.0f) / 97.0f));
     body.turn = 1.5707963f * (float)p->heading;
+    /* The slime lies with an eye towards the party when it looks aside. */
+    if (p->type == 9 && (p->heading & 1)) body.turn += p->heading == 1 ? 0.6f : -0.6f;
     /* The tusk plant has one set of pictures for all sides: its mouths follow
      * the party. */
     if (p->type == 56) body.turn = atan2f(-body.x, -body.z);
