@@ -107,6 +107,9 @@ progressive presenter sorts these pixels into materials:
 - Grates and iron doors are rolled steel: cool, smooth and with a broad shine.
   They hide modelled fittings further away.
 - Floor pits become shafts in the carved floor. Ceiling pits are stone.
+- The relief of a wall ends at its foot and its top. Looking past them gave a
+  dashed light line, so those pixels take the shade of the joint. Pit sides lie
+  outside that range and keep their own rock.
 
 Gray wall fittings are cut from the rock around them and take its grain. Black
 is lacquer with little shine, up to two squares away. The pure brown and the pure yellow of the palette

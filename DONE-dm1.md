@@ -15714,3 +15714,13 @@ was missing there. Both parts now use the same rock heights and the same place
 for the grain, and every doorway has its lintel. Looked at on PC 3.4 in ten
 views with doors and twelve random ones at 1920 x 540, software OpenGL only.
 `dm1_modern_side_marks` checks the lintel; `dm1_modern_still_gl` passed as well.
+
+## A clean shadow where walls meet the floor and the ceiling
+
+In DM1 Modern the relief of a wall looked past its foot and its top into stones
+that are not there, which gave a dashed light line along side walls. It now ends
+in the shade of the joint. Looked at on PC 3.4 in twelve random views at
+1920 x 540 and six views with pits, software OpenGL only. The new check in
+`dm1_modern_carved_stone_gl` covers the sides of pits, which a first version of
+the change smeared, but not the line itself. `dm1_modern_still_gl` passed as well.
+CSB Modern was looked at in two views and does not have the line.

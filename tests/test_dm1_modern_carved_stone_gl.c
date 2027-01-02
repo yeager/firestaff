@@ -254,6 +254,14 @@ static int check_fixtures(float *hdr)
     double deep=0,flat=0;
     for(int x=100*S;x<124*S;x++)deep+=hdr[(110*S*W+x)*3];
     if(ids[105*S*W+112*S]==12){fputs("the pit is painted\n",stderr);return 35;}
+    /* The rock of the shaft is no smear of one row from the floor's edge. */
+    double rough=0,sum=0;
+    for(int y=106*S;y<114*S;y++)for(int x=100*S;x<124*S;x++){
+        const int i=(y*W+x)*3;
+        rough+=fabsf(hdr[i]-0.5f*(hdr[i-W*3]+hdr[i+W*3]));sum+=hdr[i];
+    }
+    printf("fixtures: the shaft is %.3f rough\n",rough/sum);
+    if(!(rough>0.085*sum)){fputs("the sides of the pit are smeared\n",stderr);return 148;}
     scene.sourceClass[5][6]=1;
     if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 36;
     for(int x=100*S;x<124*S;x++)flat+=hdr[(110*S*W+x)*3];

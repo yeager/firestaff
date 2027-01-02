@@ -839,9 +839,13 @@ static const char fragment_shader[]=
  "  vec3 toward=-normalize(place.ray);\n"
  "  vec2 into=-vec2(dot(toward,place.t),dot(toward,place.b))*(stoneDepth/stoneTile*stoneFade*smoothstep(0.08,0.34,dot(toward,n)))/max(dot(toward,n),0.16);\n"
  "  stoneUv=stoneTrace(place.uv,into,stoneLayer,stoneLevel(place.gx,place.gy),stoneTop);\n"
+ /* The relief must not look past the foot or the top of a wall, into a course
+  * that is not there. The sides of a pit lie outside that range. */
+ "  float past=0.0;if(place.kind==0&&roomPart<0&&farDoor==0&&place.uv.y>=0.0&&place.uv.y<=0.75/stoneTile){float y=clamp(stoneUv.y,0.002,0.75/stoneTile-0.006);past=abs(stoneUv.y-y);stoneUv.y=y;}\n"
  "  stoneSkin=textureGrad(stoneMaps,vec3(stoneUv,stoneLayer),place.gx,place.gy);\n"
  "  stoneForm=textureGrad(stoneMaps,vec3(stoneUv,stoneLayer+1.0),place.gx,place.gy);\n"
  "  stoneForm.xy=stoneForm.xy*2.0-1.0;stoneOpen=stoneForm.w;\n"
+ "  if(past>0.0){past=smoothstep(0.0,0.008,past);stoneForm.xy*=1.0-past;stoneOpen*=1.0-0.5*past;stoneSkin.rgb*=1.0-0.40*past;}\n"
  "  if(roomPart==3){\n"
  "   vec2 slow=place.uv*vec2(0.5,0.12),fine=place.uv*vec2(3.8,0.2);float bend=textureGrad(stoneMaps,vec3(slow,6.0),place.gx*0.5,place.gy*0.5).a;\n"
  "   vec4 fibre=textureGrad(stoneMaps,vec3(fine,6.0),place.gx*3.8,place.gy*3.8);float ring=0.5+0.5*sin(60.0*place.uv.x+34.0*bend);\n"
