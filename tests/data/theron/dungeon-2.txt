@@ -161,6 +161,8 @@ wait 10
 go 2 8
 need 6 56
 go 4 5 2
+hunt 40
+go 4 5 2
 fwd 1
 wait 5
 go 3 9

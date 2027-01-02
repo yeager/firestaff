@@ -18487,3 +18487,17 @@ boxes at the top and the spell panel were compared point by point.
   the console's sound driver for a tick, but its scripts never load the sound
   data it needs; no sound is played here. `theron_dm1_shell_pointer_*` holds the
   music and four pictures of the opening, `theron_dm1_shell_jp` the typed text.
+- Random walks with clicks went through all seven dungeons in the original and in
+  Firestaff side by side (54 walks, 3,120 steps without monsters, on every
+  level): place, direction, the thing in the hand and every square that changes
+  agree, apart from a few ticks' phase in floors that keep moving. One click
+  differed, and led to three faults in how things are lifted from the floor:
+  - A pile has one click box, which grows over everything in it and is at least
+    fourteen lines high, and a click takes the top thing. Firestaff took the
+    thing whose picture was hit, and could reach things on side squares.
+  - An empty hand in an alcove must click on the thing, not just the alcove.
+  - With a thing in the hand a closed false wall counts as a wall: nothing is
+    thrown or laid through it.
+  The boxes were read from the original's memory in all places where things lie:
+  the 266 that could be read in both agree to within a point. Read in bank
+  0x70, 0x0AE0-0x0B67, and bank 0x6D, 0x10C5-0x1164; test `theron_dm1_piles`.

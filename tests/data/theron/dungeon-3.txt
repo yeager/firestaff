@@ -219,10 +219,9 @@ touch
 stow
 go 8 3 3
 wait 8
-touch
-wait 8
-go 8 5 2
+unlock 60
 chase 200
+unlock 20
 go 8 5 2
 key 1
 wait 3

@@ -70769,6 +70769,77 @@ static int m11_c080_grab_leader_hand(M11_GameViewState* state,
     return 1;
 }
 
+/* Theron's Quest keeps one click box for each of the four near piles and one
+ * for the things in an alcove ahead, as DUNVIEW.C F0115 does on the Atari ST:
+ * the box of the first thing drawn, made at least fourteen lines high, grows
+ * with every later thing, and a click anywhere in it takes the last one drawn,
+ * the top of the pile (original program, bank 0x70, file offsets
+ * 0x0AE0-0x0B67, and the hit test in bank 0x6D, 0x10C5-0x1164). top[] gets
+ * those targets' numbers, or -1. */
+static void m11_theron_pile_boxes(const M11_GameViewState* state,
+                                  CSB_V1_AtariF0115ClickBounds boxes[2][4],
+                                  int top[5])
+{
+    const int direction = state->world.party.direction & 3;
+    const int frontX = state->world.party.mapX + (direction == 1) - (direction == 3);
+    const int frontY = state->world.party.mapY + (direction == 2) - (direction == 0);
+    unsigned char front;
+    const int wall = m11_get_square_byte(&state->world, state->world.party.mapIndex,
+                                         frontX, frontY, &front) &&
+                     (front >> 5) == DUNGEON_ELEMENT_WALL;
+    int i, cell;
+    csb_v1_atari_f0115_click_bounds_clear(boxes[0]);
+    csb_v1_atari_f0115_click_bounds_clear(boxes[1]);
+    for (cell = 0; cell < 5; ++cell) top[cell] = -1;
+    for (i = 0; i < s_m11_dm1_rendered_pile_target_count; ++i) {
+        const M11_Dm1RenderedPileTarget* target =
+            &s_m11_dm1_rendered_pile_targets[i];
+        const int ownSquare = target->mapX == state->world.party.mapX &&
+                              target->mapY == state->world.party.mapY;
+        if (!target->valid || target->mapIndex != state->world.party.mapIndex ||
+            (!ownSquare && (target->mapX != frontX || target->mapY != frontY)))
+            continue;
+        cell = (int)((THING_GET_CELL(target->thing) -
+                      (unsigned int)state->world.party.direction) & 3u);
+        /* The front pair of the party's square, the back pair of the next. */
+        if ((cell < 2) != ownSquare) continue;
+        if (!ownSquare && wall) cell = 4;
+        if (csb_v1_atari_f0115_click_bounds_add_object(
+                boxes[cell >> 2], cell & 3, target->x - M11_VIEWPORT_X,
+                target->y - M11_VIEWPORT_Y, target->w, target->h))
+            top[cell] = i;
+    }
+}
+
+static int m11_theron_pile_top_at(const M11_GameViewState* state,
+                                  int localX, int localY)
+{
+    CSB_V1_AtariF0115ClickBounds boxes[2][4];
+    int top[5], cell;
+    m11_theron_pile_boxes(state, boxes, top);
+    for (cell = 0; cell < 5; ++cell)
+        if (top[cell] >= 0 && csb_v1_atari_f0115_click_bounds_contains(
+                                  boxes[cell >> 2], cell & 3, localX, localY))
+            return top[cell];
+    return -1;
+}
+
+int M11_GameView_TheronPileBox(const M11_GameViewState* state, int cell,
+                               int box[4], unsigned short* thing)
+{
+    CSB_V1_AtariF0115ClickBounds boxes[2][4];
+    int top[5];
+    if (!state || !state->theronCampaign || cell < 0 || cell > 4) return 0;
+    m11_theron_pile_boxes(state, boxes, top);
+    if (top[cell] < 0) return 0;
+    box[0] = boxes[cell >> 2][cell & 3].left;
+    box[1] = boxes[cell >> 2][cell & 3].right;
+    box[2] = boxes[cell >> 2][cell & 3].top;
+    box[3] = boxes[cell >> 2][cell & 3].bottom;
+    *thing = s_m11_dm1_rendered_pile_targets[top[cell]].thing;
+    return 1;
+}
+
 /* ReDMCSB CLIKVIEW.C F0373 tests the G2210 rectangle assembled by F0115,
  * then moves that rectangle's G0292 pile-top object into G4055.  Targets are
  * stored in paint order, so scan backwards to match the visible top object. */
@@ -70776,6 +70847,7 @@ static int m11_c080_grab_rendered_pile_target(M11_GameViewState* state,
                                               int localX,
                                               int localY) {
     int i;
+    int top;
     int screenX;
     int screenY;
 
@@ -70785,11 +70857,15 @@ static int m11_c080_grab_rendered_pile_target(M11_GameViewState* state,
     }
     screenX = localX + M11_VIEWPORT_X;
     screenY = localY + M11_VIEWPORT_Y;
+    top = state->theronCampaign
+        ? m11_theron_pile_top_at(state, localX, localY) : -1;
+    if (state->theronCampaign && top < 0) return 0;
     for (i = s_m11_dm1_rendered_pile_target_count - 1; i >= 0; --i) {
         const M11_Dm1RenderedPileTarget* target =
             &s_m11_dm1_rendered_pile_targets[i];
         char itemName[48];
-        if (!target->valid || target->mapIndex != state->world.party.mapIndex ||
+        if (top >= 0 ? i != top :
+            !target->valid || target->mapIndex != state->world.party.mapIndex ||
             screenX < target->x ||
             screenX >= target->x + target->w || screenY < target->y ||
             screenY >= target->y + target->h) {
@@ -71807,8 +71883,9 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             frontCell.mapX,frontCell.mapY,&square)&&
            (square>>5)==DUNGEON_ELEMENT_FAKEWALL && !(square&4) &&
            /* CLIKVIEW.C F0377:404,452-456: a closed imaginary wall is open
-            * space for a held object, so F0375 and drop cells 2/3 apply. */
-           !((square&1) && DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state)!=THING_NONE))
+            * space for a held object, so F0375 and drop cells 2/3 apply.
+            * Theron's Quest takes it for a wall, as the Atari ST does. */
+           !((square&1) && !state->theronCampaign && DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state)!=THING_NONE))
             facingWall=1;
     } else if (!m11_dm1_pc34_program_identity(state) && m11_dm1_source_inventory(state) &&
                frontCell.valid) {
@@ -72007,8 +72084,10 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             m11_dm1_front_wall_click_point(state, &frontCell, localX, localY)) {
             if (facingAlcove) {
                 /* Grab from alcove (front cell, view cell 2 = back-right
-                 * for front square in DM1's cell numbering) */
-                if (m11_c080_grab_leader_hand(state, 2)) {
+                 * for front square in DM1's cell numbering). Theron's Quest
+                 * wants the click on the things themselves, tried above. */
+                if (!state->theronCampaign &&
+                    m11_c080_grab_leader_hand(state, 2)) {
                     return M11_GAME_INPUT_REDRAW;
                 }
             }
@@ -77363,6 +77442,23 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
                 item->sourceMapX = cell->mapX;
                 item->sourceMapY = cell->mapY;
                 item->sourceCell = (int)THING_GET_CELL(item->sourceThing);
+            }
+            if (state->theronCampaign && item->valid &&
+                cell->relForward == 1 && cell->relSide == 0 &&
+                s_m11_dm1_rendered_pile_target_count <
+                    M11_DM1_RENDERED_PILE_TARGET_MAX) {
+                M11_Dm1RenderedPileTarget* target =
+                    &s_m11_dm1_rendered_pile_targets[
+                        s_m11_dm1_rendered_pile_target_count++];
+                target->valid = 1;
+                target->thing = cell->floorItemThings[ii];
+                target->mapIndex = state->world.party.mapIndex;
+                target->mapX = cell->mapX;
+                target->mapY = cell->mapY;
+                target->x = item->destinationX;
+                target->y = item->destinationY;
+                target->w = item->destinationW;
+                target->h = item->destinationH;
             }
             /* F0121/F0124 presents alcove objects through C2548, separately
              * from the C2500 floor lane (DUNVIEW.C F0115:4932-5078). */

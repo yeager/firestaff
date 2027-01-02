@@ -80,11 +80,26 @@ static void click(int x, int y) {
     tick(1);
 }
 /* What hangs on the wall ahead, where it is drawn. */
+static unsigned hand(void);
+static int ahead_holds_thing(void);
 static void touch(void) {
     int x = 96, y = 35, w = 32, h = 29;
     M11_GameView_GetD1CWallOrnamentZone(&st, &x, &y, &w, &h);
     if (getenv("TOUCHES"))
         printf("   touch %d %d %dx%d\n", x, y, w, h);
+    if (hand() >= 0xfffe) {
+        /* A thing in an alcove wants the click on itself. */
+        int box[4];
+        unsigned short thing;
+        /* Another picture draws from the dice: only when a thing is there. */
+        if (ahead_holds_thing())
+            M11_GameView_Draw(&st, fb, 320, 200);
+        if (ahead_holds_thing() &&
+            M11_GameView_TheronPileBox(&st, 4, box, &thing)) {
+            click((box[0] + box[1]) / 2, 33 + (box[2] + box[3]) / 2);
+            return;
+        }
+    }
     click(x + w / 2, 33 + y + h / 2);
 }
 static unsigned sq(int x, int y) {
@@ -502,6 +517,16 @@ static const int BX[30][2] = {{6, 53},   {62, 53},  {34, 26},  {34, 46},  {34, 6
                               {62, 73},  {66, 33},  {83, 16},  {100, 16}, {117, 16}, {134, 16},
                               {151, 16}, {168, 16}, {185, 16}, {202, 16}, {83, 33},  {100, 33},
                               {117, 33}, {134, 33}, {151, 33}, {168, 33}, {185, 33}, {202, 33}};
+static int ahead_holds_thing(void) {
+    int d = P.direction & 3, x = P.mapX + DX[d], y = P.mapY + DY[d], n = 0;
+    unsigned short t;
+    if (sq(x, y) >> 5)
+        return 0;
+    for (t = first(P.mapIndex, x, y); t < 0xfffe && n++ < 60; t = nx(t))
+        if (t >> 14 == ((d + 2) & 3) && (t >> 10 & 15) >= 5 && (t >> 10 & 15) <= 10)
+            return 1;
+    return 0;
+}
 static unsigned hand(void) {
     return DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&st);
 }
@@ -1448,6 +1473,29 @@ static int script(FILE *file) {
             ok = sscanf(l, "through %d %d %d %d %d %d", &d, &x, &y, &x1, &y1, &n) == 6 &&
                  through(d, x, y, x1, y1, n);
         }
+        else if (sscanf(l, "unlock %d", &x) == 1) {
+            /* dungeon 3: out through the door at (8,4), which a monster may
+             * hold open; its switch is west of (8,3) */
+            while (x-- > 0 && !ended && !(P.mapX == 8 && P.mapY == 5)) {
+                if (P.mapY > 4) {
+                    go(8, 5, 100);
+                    continue;
+                }
+                if ((sq(8, 4) & 7) > 1 && (sq(8, 4) & 7) != 5) {
+                    if (!go(8, 3, 100))
+                        continue;
+                    face(3);
+                    touch();
+                    tick(8);
+                }
+                face(2);
+                if (group(8, 4) >= 0 || group(8, 5) >= 0)
+                    chase(4);
+                else
+                    go(8, 5, 3);
+            }
+            ok = !ended && P.mapX == 8 && P.mapY == 5;
+        }
         else if (sscanf(l, "track %d", &x) == 1)
             track(x);
         else if (!strcmp(l, "maps")) {
@@ -1461,6 +1509,25 @@ static int script(FILE *file) {
             ok = stowone();
         else if (sscanf(l, "take %d %d", &x, &y) == 2)
             ok = take(x, y);
+        else if (sscanf(l, "stand %d %d %d %d", &n, &x, &y, &z) == 4)
+            ok = stand(n, x, y, z);
+        else if (!strncmp(l, "pile ", 5)) {
+            /* the click box of a near pile, and its top thing */
+            int want[5], box[4] = {0};
+            unsigned top;
+            unsigned short thing = 0xffff;
+            ok = sscanf(l, "pile %d %d %d %d %d %x", &want[0], &want[1], &want[2],
+                        &want[3], &want[4], &top) == 6;
+            M11_GameView_Draw(&st, fb, 320, 200);
+            ok = ok && M11_GameView_TheronPileBox(&st, want[0], box, &thing) &&
+                 !memcmp(box, want + 1, sizeof box) && (thing & 0x3fffu) == top;
+            printf("   pile %d..%d %d..%d %04x\n", box[0], box[1], box[2], box[3], thing);
+        } else if (sscanf(l, "lift %d %d %x", &x, &y, (unsigned *)&z) == 3) {
+            /* a click in the view, and what is in the hand after it */
+            click(x, 33 + y);
+            printf("   hand %04x\n", hand());
+            ok = (hand() & 0x3fff) == ((unsigned)z & 0x3fffu);
+        }
         else if (sscanf(l, "put %d %d", &x, &y) == 2) {
             inv(x);
             clickbox(y);

@@ -3201,6 +3201,13 @@ const char* M11_GameView_GetActionName(unsigned char actionIndex);
 int M11_GameView_TriggerActionRow(M11_GameViewState* state,
                                   int actionListIndex);
 
+/* Theron's Quest: the click box of a near pile in the last picture, as left,
+ * right, top and bottom in the view, and its top thing. Cells 0 and 1 are the
+ * front left and right of the party's square, 2 and 3 the back right and left
+ * of the next, 4 an alcove ahead. Returns 0 when nothing lies there. */
+int M11_GameView_TheronPileBox(const M11_GameViewState* state, int cell,
+                               int box[4], unsigned short* thing);
+
 /* Probe-visibility helpers for DM1 projectile / spell action
  * downstream effects.  These let probes observe that action-menu
  * projectile rows (FIREBALL / LIGHTNING / DISPELL / INVOKE /

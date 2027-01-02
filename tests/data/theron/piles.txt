@@ -1,0 +1,19 @@
+# The click boxes of things that lie near, as the original program keeps them
+# (read from its memory in the same places), and what a click lifts.
+skip
+# An alcove: only a click on the thing itself lifts it.
+stand 1 1 4 1
+wait 1
+pile 4 102 125 77 89 2815
+lift 112 50 3fff
+lift 112 83 2815
+# On a knife the same thing makes one pile; its top is what is lifted,
+# wherever the pile is clicked.
+stand 1 5 7 2
+wait 1
+pile 0 56 83 117 128 1413
+pile 1 144 163 115 128 281e
+lift 60 125 3fff
+wait 1
+pile 0 56 83 117 129 2815
+lift 58 118 2815

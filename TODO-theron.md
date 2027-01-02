@@ -45,8 +45,6 @@ and `src/engine/m11_theron_campaign.inc`.
    straight line.
    The original also shows a hole in the ceiling of dungeon 1, level 2 at (5,0)
    and (5,1) because it reads outside the level above; that is not copied.
-   An empty hand takes a thing out of an alcove wherever the alcove is clicked;
-   the original wants the click on the thing itself.
    All fifteen kinds of monsters, and what spells and thrown things do to them,
    and when their sounds start, were measured against the original, tick by tick
    (see DONE-theron.md).
