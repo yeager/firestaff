@@ -584,10 +584,12 @@ static void stand_thorns(const Dm2Frame *frame, const DM2_ModernFixture *f)
 static void stand_chest(const DM2_ModernFixture *f)
 {
     static const Dm2Paint wood = { {1.20f, 0.66f, 0.20f}, 0 };
-    static const Dm2Paint band = { {1.75f, 1.55f, 1.15f}, 3 };
+    static const Dm2Paint band = { {1.90f, 1.50f, 0.62f}, 3 };
     static const Dm2Paint lock = { {1.35f, 1.35f, 1.25f}, 1 };
-    const float foot = f->state ? STAND_FLOOR - 1 - 125 * f->out : 54, lid = foot - 11.5f, high = 5.8f;
-    const float x0 = 98.5f, x1 = 125.5f, deep = 9.5f;
+    /* The one that floats is larger. */
+    const float size = f->state ? 1.0f : 1.3f;
+    const float foot = f->state ? STAND_FLOOR - 1 - 125 * f->out : 54, lid = foot - 11.5f * size, high = 5.8f * size;
+    const float x0 = 112 - 13.5f * size, x1 = 112 + 13.5f * size, deep = 9.5f * size;
     stand_box(f, x0, lid, -deep, x1, foot, deep, 4, &wood);
     /* The round lid. */
     for (int i = 0; i < 8; ++i) {
@@ -617,9 +619,9 @@ static void stand_chest(const DM2_ModernFixture *f)
         const float out = i ? deep : -deep - 1.0f;
         stand_box(f, x0, lid - 1.6f, out, x1, lid + 1.6f, out + 1.0f, 3, &band);
         for (int k = 0; k < 7; ++k)
-            wall_ball(f, x0 + 2.1f + 3.8f * (float)k, lid, i ? out + 1.0f : out, 0.6f, 0.6f, 0.5f, &lock);
+            wall_ball(f, x0 + (2.1f + 3.8f * (float)k) * size, lid, i ? out + 1.0f : out, 0.6f, 0.6f, 0.5f, &lock);
     }
-    stand_box(f, 109.8f, lid - 2.8f, deep, 114.2f, lid + 4.2f, deep + 1.9f, 3, &lock);
+    stand_box(f, 112 - 2.2f * size, lid - 2.8f * size, deep, 112 + 2.2f * size, lid + 4.2f * size, deep + 1.9f, 3, &lock);
     wall_keyhole(f, 112, lid + 1.2f, 0.75f, deep + 1.9f);
 }
 

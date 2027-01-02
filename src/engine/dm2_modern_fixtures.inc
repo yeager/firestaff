@@ -788,7 +788,7 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         {0.265f, 0.29f}, {0.272f, 0.305f}, {0.272f, 0.385f}, {0.245f, 0.41f},
         {0.250f, 0.425f}, {0.285f, 0.568f}, {0.250f, 0.575f}, {0.250f, 0.592f},
         {0.318f, 0.600f}, {0.318f, 0.72f} };
-    static const Dm2Paint dull = { {0.66f, 0.68f, 0.60f}, 0 };
+    static const Dm2Paint dull = { {1.15f, 1.18f, 1.04f}, 0 };
     static const float pipe[][2] = { {0.158f, 0}, {0.158f, 0.035f}, {0.130f, 0.045f},
         {0.130f, 0.235f}, {0.158f, 0.24f}, {0.158f, 0.27f}, {0.130f, 0.275f},
         {0.130f, 0.455f}, {0.158f, 0.46f}, {0.158f, 0.49f}, {0.130f, 0.495f},

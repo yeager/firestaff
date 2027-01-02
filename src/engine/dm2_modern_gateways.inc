@@ -138,6 +138,9 @@ static void gate_boulders(const Dm2Frame *frame, const DM2_ModernFixture *f)
         { {0.70f, 0.74f, 0.60f}, 0 } };
     static const Dm2Paint earth = { {0.20f, 0.13f, 0.07f}, 0 };
     const int wood = f->type == 15;
+    static const Dm2Paint damp[3] = { { {0.62f, 0.66f, 0.68f}, 0 }, { {0.50f, 0.54f, 0.55f}, 0 },
+        { {0.42f, 0.47f, 0.44f}, 0 } };
+    const Dm2Paint *stone = f->type == 15 ? damp : tones;
     const float left = wood ? 42 : 30, right = wood ? 70 : 68, top = wood ? 26 : 14;
     for (int side = 0; side < 2; ++side) {
         float y = 113;
@@ -154,7 +157,7 @@ static void gate_boulders(const Dm2Frame *frame, const DM2_ModernFixture *f)
                 const float x = a + 0.5f * wide, out = 6 * (hash3(row, side, k, 156) - 0.5f);
                 gate_cobble(frame, f, side ? 224 - x : x, y - 0.5f * tall + 2 * (hash3(row, side, k, 159) - 0.5f),
                             out, 0.60f * wide, 0.66f * tall, 15 + 4 * hash3(row, side, k, 157),
-                            &tones[(int)(2.99f * hash3(row, side, k, 160))]);
+                            &stone[(int)(2.99f * hash3(row, side, k, 160))]);
                 a += wide;
             }
             y -= tall;
@@ -176,12 +179,15 @@ static void gate_boulders(const Dm2Frame *frame, const DM2_ModernFixture *f)
             gate_cobble(frame, f, 72 + 8 * (float)i, 109 + 2 * hash3(i, 1, 14, 161), 5 * (hash3(i, 2, 14, 161) - 0.5f),
                         5 + 2 * hash3(i, 3, 14, 161), 3.4f, 8, &tones[i % 3]);
     }
-    for (int i = 0; i < 14; ++i) {
+    const int ivy = s_dm2gl.count;
+    for (int i = 0; i < (wood ? 20 : 14); ++i) {
         /* Ivy. */
         const float s = i & 1 ? 1.0f : -1.0f;
         const float x = 112 + s * (40 + 24 * fabsf(sinf(1.9f * (float)i)));
-        gate_leaves(frame, f, i, x, 20 + 6.2f * (float)i, 17, 6, 26);
+        gate_leaves(frame, f, i, x, 20 + (wood ? 4.3f : 6.2f) * (float)i, 17, 6, 26);
     }
+    /* Seen from indoors it is as green as outside. */
+    if (wood) lighten_leaves(ivy, 1.1f);
 }
 
 /* 26, 27 and 28 are arches of dressed stone, with joints between the blocks. */

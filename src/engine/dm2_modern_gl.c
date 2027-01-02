@@ -2007,7 +2007,7 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
     set_camera(program, scene);
     /* What moves stays visible in the dark. */
-    g->Uniform1f(uniform(program, "light"), 0.09f + 0.91f * scene->light);
+    g->Uniform1f(uniform(program, "light"), (still && scene->sky ? 0.02f : 0.09f) + 0.91f * scene->light);
     g->Uniform1f(uniform(program, "sky"), scene->sky ? scene->day : 0.0f);
     g->Uniform3fv(uniform(program, "fog"), 1, scene->fog);
     /* Light that comes back from the walls and the floor. */

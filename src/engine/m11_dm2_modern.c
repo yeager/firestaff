@@ -2179,12 +2179,15 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             /* The last gate. The function draws its glow wider than the picture. */
             quad.effect = 23;
             quad.relight = 1.0f;
+            /* The side views stand on the square beside the party, where DM2
+             * draws only a speck of it. This is its size from the party. */
+            if (aside && !p->forward) { quad.x = -20; quad.y = -79; quad.w = 264; quad.h = 218; }
             quad.x -= 0.125f * quad.w;
             quad.y -= 0.125f * quad.h;
             quad.w *= 1.25f;
             quad.h *= 1.25f;
         }
-        if (p->kind == DM2_MODERN_FLOOR && !beyond && p->y > DM2_SCENE_HORIZON + 8) {
+        if (p->kind == DM2_MODERN_FLOOR && quad.effect != 23 && !beyond && p->y > DM2_SCENE_HORIZON + 8) {
             quad.aside = (float)aside;
             quad.lies = DM2_QUAD_FLOOR;
             quad.z = 0.985f;
@@ -2404,7 +2407,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     if (scene->sky) {
         /* The ground picture carries the hour. The torch adds to it. */
         scene->day = 0.035f + brightness * 6.0f;
-        scene->light = 0.10f + 0.15f * fminf(1.0f, scene->day);
+        scene->light = 0.04f + 0.21f * fminf(1.0f, scene->day);
         for (int i = 0; i < 3; ++i)
             scene->fog[i] = ceiling.count > 0 ?
                 0.5f * (float)(ceiling.sum[i] / ceiling.count) : 0.0f;

@@ -814,10 +814,12 @@ static void wall_spikes(const DM2_ModernFixture *f)
     }
 }
 
-/* Loading ledges of planks, one at each side. */
+/* Loading ledges of planks, one at each side, that hang from a steel pipe. */
 static void wall_ledges(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint old = { {1.0f, 0.62f, 0.30f}, 0 };
+    static const Dm2Paint old = { {0.68f, 0.40f, 0.18f}, 0 };
+    static const Dm2Paint pipe = { {0.42f, 0.47f, 0.54f}, 1 };
+    wall_bar(f, -4, 8, 19, 228, 8, 19, 2.6f, 2.6f, 3, &pipe);
     for (int side = 0; side < 2; ++side) {
         const float x = side ? 151.0f : 1.0f, post = side ? 187.0f : 35.0f;
         for (int i = 0; i < 4; ++i) {
@@ -828,7 +830,10 @@ static void wall_ledges(const DM2_ModernFixture *f)
             wall_stud(f, x + 69 - in, y + 2.4f, 0.8f, 24 - 0.5f * (float)i, &s_paintSteel);
         }
         wall_board(f, post - 4.5f, -2, post + 4.5f, 26, 15, 1, &old);
-        wall_stud(f, post, 7, 2.4f, 15, &s_paintIron);
+        wall_stud(f, post, 16, 2.0f, 15, &s_paintIron);
+        /* The clamp that carries the post. */
+        wall_bar(f, post - 5, 8, 19, post + 5, 8, 19, 4.4f, 4.4f, 4, &s_paintIron);
+        wall_bar(f, post + 2, -2, 19, post + 2, 8, 19, 3.2f, 3.8f, 4, &s_paintIron);
     }
 }
 
