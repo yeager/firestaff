@@ -1971,13 +1971,6 @@ static int door_button(const DM2_ModernPicture *p)
         (float)(p->w > p->h ? p->w : p->h) * ((float)p->forward + DM2_SCENE_EYE) <= 60.0f);
 }
 
-/* Under the open sky nothing else darkens a door with its distance, as the
- * palette of DM2 does. */
-static float door_shade(const DM2_ModernScene *scene, const DM2_ModernPicture *p)
-{
-    return !scene->sky || p->forward < 2 ? 1.0f : p->forward == 2 ? 0.50f : 0.16f;
-}
-
 /* Builds the door that the recorder marks (GDAT category 14) and its posts.
  * The mark holds the type, the fitting, the way it opens and its state: 0 is
  * open, 4 shut and 5 broken. */
@@ -2020,7 +2013,8 @@ static void add_door(DM2_ModernScene *scene, const DM2_ModernPictures *list, int
         body->x = (float)p->side + (leaves ? (side ? 1.0f : -1.0f) * open * 48.0f / DOOR_UNIT : 0.0f);
         body->y = (DM2_SCENE_HORIZON - 103.0f + (leaves ? 0.0f : 88.0f * open)) / DOOR_UNIT;
         body->z = (float)p->forward;
-        body->tint[0] = door_shade(scene, p);
+        body->tint[0] = 1.0f;
+        body->tint[1] = scene->sky ? 1.0f : 0.0f;
     }
 }
 
@@ -2043,12 +2037,15 @@ static void add_door_button(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     body->y = (DM2_SCENE_HORIZON - ((float)p->y + 0.5f * (float)p->h)) * depth / DM2_SCENE_FOCAL -
         6.5f / DOOR_UNIT;
     body->z = (float)p->forward - 0.10f;
-    body->tint[0] = door_shade(scene, p) * (const float[3]){ 1.0f, 0.55f, 2.2f }[scene->style];
+    body->tint[0] = (const float[3]){ 1.0f, 0.55f, 2.2f }[scene->style];
+    body->tint[1] = scene->sky ? 1.0f : 0.0f;
     if (scene->style && !p->side && !aside) {
         const float from = body->z, before = before_the_hedge(scene, p, out);
         if (before < from) {
             body->z = before;
             body->part = (before + DM2_SCENE_EYE) / depth;
+            /* The light of the party only grazes it so near. */
+            if (p->forward < 2) body->tint[0] *= 1.7f;
             body->x = ((float)p->x + 0.5f * (float)p->w - DM2_SCENE_CENTER_X) * (before + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
             body->y = (DM2_SCENE_HORIZON - ((float)p->y + 0.5f * (float)p->h)) * (before + DM2_SCENE_EYE) / DM2_SCENE_FOCAL -
                 6.5f * body->part / DOOR_UNIT;
@@ -2463,6 +2460,19 @@ static int draw_overlay(const DM2_ModernPictures *list, const uint8_t *indexed,
     return 1;
 }
 
+/* A button that hangs before the hedge covers its true place only for an eye
+ * that stands still. It follows the eye, or it would slide off its post. */
+static const DM2_ModernScene *keep_buttons(DM2_ModernScene *scene)
+{
+    for (int i = 0; i < scene->body_count; ++i) {
+        DM2_ModernBody *body = &scene->bodies[i];
+        if (body->kind != 2 || body->item != 14 || body->subtype < DM2_MODERN_DOOR_BUTTON || body->part >= 1) continue;
+        body->x += (1 - body->part) * scene->camera[0];
+        body->z += (1 - body->part) * scene->camera[1];
+    }
+    return scene;
+}
+
 /* The view to draw now: `now` itself, or one on the way to it. */
 static const DM2_ModernScene *glide(const DM2_ModernScene *now)
 {
@@ -2520,12 +2530,13 @@ static const DM2_ModernScene *glide(const DM2_ModernScene *now)
     way = *now;
     way.hurry = s_from.hurry = s_glideHurry > 0;
     dm2_modern_glide_pose(s_glideSide, s_glideAhead, s_glideTurn, done, &s_from, &way);
-    if (done >= 0.5f || !(s_glideSide || s_glideTurn)) return &way;
+    if (done >= 0.5f || !(s_glideSide || s_glideTurn)) return keep_buttons(&way);
     s_from.seconds = now->seconds;
     s_from.width = now->width;
     s_from.height = now->height;
     s_from.reach = now->reach;
-    return &s_from;
+    way = s_from;
+    return keep_buttons(&way);
 }
 
 int M11_Dm2Modern_DrawPage(const M11_GameViewState *view,
@@ -2582,6 +2593,10 @@ int M11_Dm2Modern_DrawSides(int scale, uint8_t *rgba, uint64_t *revision)
     if (!s_sides || !s_render || !s_shown || !rgba || !revision || scale < 1) return 0;
     scene = *s_shown;
     scene.hurry = 0;
+    /* These views show the walls right beside the eye. It may not swing into
+     * the rock there, or they would be empty for most of a turn. */
+    scene.camera[0] = fminf(0.38f, fmaxf(-0.38f, scene.camera[0]));
+    scene.camera[2] = fminf(0.14f, fmaxf(-0.14f, scene.camera[2]));
     memset(scene.expected, 0, sizeof(scene.expected));
     /* Nothing is drawn again for a creature that only the view shows. */
     for (int i = 0; i < scene.body_count; ++i)

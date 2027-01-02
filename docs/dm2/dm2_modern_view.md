@@ -271,6 +271,10 @@ again for each frame.
 The eye is 1.3 squares behind the party and swings through rock in a turn.
 The shader therefore leaves out walls and objects that are nearer than the
 party's own square. The sky, the castle and the towers only turn.
+What stands out from a wall is inside the square, so the square that counts
+gets smaller for it as the eye swings. The views at 32:9 show exactly the walls
+that this rule removes. They swing only 0.14 radians and show everything. A
+door button that hangs before a hedge follows the eye (`keep_buttons`).
 
 Stairs, teleporters to other maps and half turns do not glide. When a frame
 takes more than 70 ms, the next 20 steps show still pictures. Replay and

@@ -41,7 +41,7 @@ static const char s_voidFragment[] =
     /* Whether the heaps reach up to a height. The small ones are seldom needed. */
     "bool under(vec2 w,float y){float big=0.72*heap(w*2.0,0.35*seconds);return y<=big||(y<=big+0.30&&y<=big+0.28*heap(w*4.3+5.0,0.5*seconds));}\n"
     "float high(vec2 w){return rough(w)+0.10*heap(w*9.0+9.0,0.7*seconds)+0.09*(cloud(w*17.0+0.3*seconds)-0.5)+0.05*(cloud(w*39.0)-0.5);}\n"
-    "void main(){if(hidden(vAt,eye))discard;vec3 from=carried(vec3(0,0,-eye)),ray=normalize(vAt-vec3(from.x,0.0,from.z));\n"
+    "void main(){if(hidden(vAt,eye,0.0))discard;vec3 from=carried(vec3(0,0,-eye)),ray=normalize(vAt-vec3(from.x,0.0,from.z));\n"
     " float far=length(vAt-vec3(from.x,0.0,from.z));\n"
     /* Down through the heaps, which are TALL squares high. */
     " const float TALL=0.15;float run=min(TALL/max(-ray.y,0.03),far*0.6);int steps=int(clamp(ceil(run/0.045),6.0,24.0));vec3 q=vAt-ray*run;float c=0.0;bool met=false;\n"

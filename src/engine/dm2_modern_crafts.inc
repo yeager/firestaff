@@ -1243,8 +1243,11 @@ static int place_crafts(const DM2_ModernScene *scene, int *changed)
              * and like the stone in there only some of it. */
             v->flat[2] = housed ? roundf(body->z) - 0.52f : body->z;
             if (housed) v->corners[1] = 2;
-            if (body->item == 14)
-                for (int k = 0; k < 3; ++k) v->paint[k] = (uint8_t)((float)v->paint[k] * body->tint[0]);
+            if (body->item == 14) {
+                for (int k = 0; k < 3; ++k) v->paint[k] = (uint8_t)fminf(255.0f, (float)v->paint[k] * body->tint[0]);
+                /* The shader darkens it with the distance, as Original does out of doors. */
+                if (body->tint[1] > 0) v->corners[2] = 2;
+            }
         }
     }
     return last_total = total;

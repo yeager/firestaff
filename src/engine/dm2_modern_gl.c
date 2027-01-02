@@ -174,7 +174,7 @@ static const char s_bakeFragment[] =
 /* cam is the place of the party in the scene and the sine and cosine of its
  * turn to the right. It is 0, 0, 0, 1 except on the way between two squares. */
 #define DM2_CAMERA_GLSL \
-    "uniform vec4 cam;uniform float mist;\n" \
+    "uniform vec4 cam;uniform float mist,whole;\n" \
     /* Haze takes the color of the distance. Mist hides all that is five \
      * squares away, and first what is low. */ \
     "vec3 distant(vec3 c,vec3 fog,float far,float high,float thin){\n" \
@@ -185,10 +185,12 @@ static const char s_bakeFragment[] =
     "vec3 carried(vec3 p){return vec3(cam.x+p.x*cam.w+p.z*cam.z,p.y,cam.y+p.z*cam.w-p.x*cam.z);}\n" \
     /* The eye is behind the party. While it swings round it can be in the rock
      * or in the next room, so leave out all that is nearer than the party's
-     * own square. */ \
-    "bool hidden(vec3 at,float back){if(cam.xz==vec2(0))return false;\n" \
+     * own square. What stands out from the walls is inside the square, so the
+     * more the eye has swung, the smaller the square for that. */ \
+    "bool hidden(vec3 at,float back,float out_of){if(whole>0.0||cam.xz==vec2(0))return false;\n" \
+    " float half_=0.5-out_of*smoothstep(0.0,0.45,abs(cam.z));\n" \
     " vec2 e=carried(vec3(0,0,-back)).xz,d=at.xz-e;d+=vec2(equal(d,vec2(0)))*1e-5;\n" \
-    " vec2 a=(cam.xy-0.5-e)/d,b=(cam.xy+0.5-e)/d,lo=min(a,b),hi=max(a,b);\n" \
+    " vec2 a=(cam.xy-half_-e)/d,b=(cam.xy+half_-e)/d,lo=min(a,b),hi=max(a,b);\n" \
     " float in_=max(lo.x,lo.y),out_=min(hi.x,hi.y);\n" \
     " if(in_>out_)in_=dot(cam.xy-e,d)/dot(d,d);return in_>0.998;}\n"
 
@@ -248,7 +250,7 @@ static const char s_stoneFragment[] =
     " c*=mix(1.0,0.28,(1.0-mist)*smoothstep(1.9,5.2,far));\n"
     /* The ground under the mist is a deep green. */
     " if(vKind==6&&mist>0.0)c*=vec3(0.50,0.50,0.30);c=distant(c,fog,far,vAt.y,0.13);color=vec4(tone(c),1);}\n"
-    "void main(){if(vAt.y>-0.49&&hidden(vAt,eye))discard;if(vKind>=5){foliage();return;}\n"
+    "void main(){if(vAt.y>-0.49&&hidden(vAt,eye,vKind==2?0.0:vPaint.a>0.0?0.25:0.14))discard;if(vKind>=5){foliage();return;}\n"
     " float layer=float(vKind*2),far=seen_from(vAt).z+eye;vec3 toward=normalize(carried(vec3(0,0,-eye))-vAt);\n"
     " vec3 level=normalize(vNormal);vec3 side=normalize(vAcross-level*dot(vAcross,level));\n"
     " vec3 up=cross(level,side);if(dot(up,vAlong)<0.0)up=-up;\n"
@@ -286,7 +288,7 @@ static const char s_stoneFragment[] =
     " if(vKind==1&&hedge>0.0&&mist>0.0)albedo*=vec3(0.45,0.45,0.27);\n"
     /* Dark where surfaces meet. */
     " float ao=corner(vLocal.x,vCorners.x)*corner(1.0-vLocal.x,vCorners.y)*\n"
-    "  corner(vLocal.y,vCorners.z)*corner(1.0-vLocal.y,vCorners.w);\n"
+    "  corner(vLocal.y,min(vCorners.z,1.0))*corner(1.0-vLocal.y,vCorners.w);\n"
     " if(vKind==1)for(int i=0;i<blobCount;i++){\n"
     "  float d=length((vAt.xz-blobs[i].xy)*vec2(1.0,1.5))/blobs[i].z;\n"
     "  ao*=1.0-blobs[i].w*exp(-d*d*2.2);}\n"
@@ -314,6 +316,9 @@ static const char s_stoneFragment[] =
     " if(vPaint.a>0.2&&vPaint.a<0.3)result+=vPaint.rgb*0.9*min(0.12+1.7*light,1.0)*mix(1.0,0.16,smoothstep(1.7,4.9,seen_from(vAt).z+eye));\n"
     /* Little light gets into an alcove. */
     " if(vCorners.y>1.2)result*=0.62;\n"
+    /* A door out of doors is half as bright two squares away. */
+    " if(vCorners.z>1.2){float ahead=seen_from(vAt).z;\n"
+    "  result*=ahead<2.0?mix(1.0,0.50,clamp(ahead-1.0,0.0,1.0)):mix(0.50,0.16,clamp(ahead-2.0,0.0,1.0));}\n"
     /* Shafts above and below fade into the dark. */
     " result*=exp(-7.0*max(0.0,max(vLevel.y-0.18,-0.50-vLevel.y)));\n"
     /* The battlements are lost in the dark, though there is a sky. */
@@ -348,7 +353,7 @@ static const char s_meshFragment[] =
     " vec3 t=(px*uy.y-py*ux.y)/det,b=(py*ux.x-px*uy.x)/det;t-=n*dot(n,t);if(dot(t,t)<1e-12)return n;\n"
     " t=normalize(t);vec3 e=cross(n,t);if(dot(e,b)<0.0)e=-e;\n"
     " vec2 s=slopes*2.0-254.0/255.0;return normalize(t*s.x+e*s.y+n*sqrt(max(0.04,1.0-dot(s,s))));}\n"
-    "void main(){if(hidden(vAt,eye))discard;vec3 toward=normalize(carried(vec3(0,0,-eye))-vAt),n=normalize(vNormal);\n"
+    "void main(){if(hidden(vAt,eye,0.0))discard;vec3 toward=normalize(carried(vec3(0,0,-eye))-vAt),n=normalize(vNormal);\n"
     " vec3 albedo=vColor;float rough=clamp(vSurface.x,0.08,1.0),metal=vSurface.y,glow=vSurface.z,ao=1.0;\n"
     /* A creature that appears out of nothing comes in specks. */
     " if(gone>0.0){vec2 speck=floor(vUv*300.0);\n"
@@ -616,7 +621,7 @@ static const char s_spriteFragment[] =
     "  vec2 f=vec2(x-g-0.2-0.6*pick(vec2(g,floor(y)+19.0)),fract(y));float wide=max(0.13,0.75*fwidth(x));\n"
     "  a=max(a,step(pick(vec2(g+31.0*k,floor(y))),puffTone.y)*smoothstep(wide,0.3*wide,abs(f.x))*min(1.0,0.16/wide)\n"
     "   *smoothstep(0.0,0.10,f.y)*smoothstep(0.36,0.26,f.y)*(0.95-0.22*k));}return a;}\n"
-    "void main(){if((effect<13||effect>16)&&vStands.z<50.0&&hidden(vStands,eye))discard;if(effect!=0&&effect!=25){color=special();\n"
+    "void main(){if((effect<13||effect>16)&&vStands.z<50.0&&hidden(vStands,eye,0.0))discard;if(effect!=0&&effect!=25){color=special();\n"
     " color.rgb*=shade;if(color.a<0.004)discard;\n"
     /* The whirlwind and the thrown earth have no light of their own. */
     " if(effect==9||effect>25){float far=seen_from(vStands).z+eye;color.rgb=mix(color.rgb*mix(1.0,0.38,smoothstep(1.2,4.2,far)),fog,0.85*mist*smoothstep(1.6,5.0,far));}return;}\n"
@@ -1665,7 +1670,8 @@ static void add_wall(const DM2_ModernScene *scene, const Dm2Frame *frame, const 
         add_niche(frame, face, niche, shallow);
     }
     else add_face(frame, face);
-    if (scene->style == 2 && mz > (scene->reach > DM2_SCENE_CENTER_X ? -1.3f : -0.8f)) {
+    /* The party sees the walls behind it too while it walks. */
+    if (scene->style == 2 && mz > -1.3f) {
         const int first = s_dm2gl.count;
         add_leaves(frame, face, sqrtf(mx * mx + (mz + DM2_SCENE_EYE) * (mz + DM2_SCENE_EYE)));
         clear_posts(scene, face, first, row, column);
@@ -1897,6 +1903,8 @@ static void set_camera(GLuint program, const DM2_ModernScene *scene)
     s_dm2gl.gl.Uniform4fv(uniform(program, "cam"), 1, (const float[4]){
         scene->camera[0], scene->camera[1], sinf(scene->camera[2]), cosf(scene->camera[2]) });
     s_dm2gl.gl.Uniform1f(uniform(program, "mist"), scene->mist);
+    /* The views beside the main one show what is nearer than the party. */
+    s_dm2gl.gl.Uniform1f(uniform(program, "whole"), scene->gap[1] > scene->gap[0] ? 1.0f : 0.0f);
 }
 
 static GLuint picture_texture(const DM2_ModernQuad *quad)
