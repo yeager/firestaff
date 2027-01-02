@@ -229,6 +229,8 @@ edge, without the joints of the wall behind it.
 Ornaments on walls two and three squares away use the picture of the near view
 in its own colors, so the shader does not lift their tones. Only pictures from
 the original distance palettes need that.
+Moss grows in fewer and larger cushions there, as small ones would melt into
+one flat green.
 
 ## Door buttons
 

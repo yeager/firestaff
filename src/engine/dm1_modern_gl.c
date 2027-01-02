@@ -987,9 +987,10 @@ static const char fragment_shader[]=
  "   if(turned&&bevel==220.0&&distance(parts,vec3(180,170,158)/255.0)<0.02){ornamentSample.rgb=vec3(0.78,0.66,0.48)*(0.55+0.9*skin.a);\n"
  "    stoneForm.xy=mix((form.xy*2.0-1.0)*1.0,stoneForm.xy,plateEdge.z);stoneForm.z=0.62;stoneForm.w=form.w;fixtureStone=1.0;}\n"
  "   if(steel){float gray=1.0-smoothstep(0.12,0.35,(top-low)/max(top,0.001));ornamentSample.rgb*=mix(vec3(1),vec3(0.66,0.75,0.89),gray);fixtureGloss=mix(1.0,3.0,gray);}\n"
- /* Moss: small cushions, thin and dark at the edge. */
- "   if(mossy>0.0){vec2 fine=vec2(4.7);vec4 knob=textureGrad(stoneMaps,vec3(p*fine,7.0),gx*fine,gy*fine);float hill=textureGrad(stoneMaps,vec3(p*fine,6.0),gx*fine,gy*fine).a;\n"
- "    ornamentSample.rgb=mix(vec3(0.13,0.15,0.045),vec3(0.30,0.36,0.10),clamp(0.5+7.0*(hill-0.5),0.0,1.0))*mix(0.6,1.0,mossy)*(1.0+0.8*clamp(z-1.9,0.0,2.0));sourceColor=vec3(1);\n"
+ /* Moss: small cushions, thin and dark at the edge. They are fewer and larger
+  * far away, where small ones would melt into one flat green. */
+ "   if(mossy>0.0){vec2 fine=vec2(mix(4.7,2.1,smoothstep(1.4,2.6,z)));vec4 knob=textureGrad(stoneMaps,vec3(p*fine,7.0),gx*fine,gy*fine);float hill=textureGrad(stoneMaps,vec3(p*fine,6.0),gx*fine,gy*fine).a;\n"
+ "    ornamentSample.rgb=mix(vec3(0.13,0.15,0.045),vec3(0.30,0.36,0.10),clamp(0.5+7.0*(hill-0.5),0.0,1.0))*mix(0.6,1.0,mossy);sourceColor=vec3(1);\n"
  "    stoneForm=vec4((knob.xy*2.0-1.0)*2.4+(form.xy*2.0-1.0)*0.8,0.60,clamp(1.0-4.0*(1.0-knob.w),0.25,1.0)*mix(0.6,1.0,mossy));fixtureGloss=0.8;fixtureStone=1.0;}\n"
  "   else\n"
  /* The amalgam: veins of polished copper out of a black hole. Red marks
