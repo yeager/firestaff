@@ -251,8 +251,10 @@ Nexus was made for a gamepad and has its own controls:
 
 On a touch screen, a tap is a left click and a tap with two fingers a right
 click. Draw a finger up, down or to a side and hold it there to walk and turn.
-Three fingers pause. The inventory and the spell letters still need a key or a
-gamepad.
+Three fingers pause. Hold one finger still to open the inventory, two fingers
+for the spell letters, and tap the letters. Tap a champion's name or bars to make
+that champion the leader, and tap CHANGE in the inventory to turn the page. These
+taps work as mouse clicks too.
 
 ## Building from source
 

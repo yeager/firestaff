@@ -11,6 +11,7 @@
 - A simulated gamepad was played in Firestaff's own window on Linux with the Japanese disc: title, New Game, Continue with a party of four, walking and turning with the D-pad and the stick, side steps, the pointer, the spell ring, the inventory, change of leader, pause, and the gamepad pulled out and put in again. No real gamepad has been tried. New: the right stick makes the quarter turns of Q and E.
 - Found that way and fixed: a click did not get past "Press start button", and a click anywhere in the title's menu chose New Game, also on Continue. A click now chooses the row it hits, in the menu and in the options (`nx_title_pick`; the original has no pointer there).
 - Touch, with simulated fingers: a tap clicks, a finger drawn to a side and held walks or turns, two fingers go back, three pause. Before this a finger could not walk. No real touch screen has been tried.
+- Later the same day: one finger held still for 0.6 seconds opens the inventory, two fingers the spell letters. A tap, or a mouse click, on a champion's name or bars makes that champion the leader, and one on the two CHANGE labels of the inventory presses Y or X. None of this is in the original, which has buttons for it; the host sends those same buttons. Tried with simulated fingers in the window on Linux with the Japanese disc: leader changed to the third champion, inventory pages turned, automatic attack switched off, two letters chosen and the spell sent off, and back to walking.
 
 ## 2027-01-01 — From New Game to the ending without help in fights
 

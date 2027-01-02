@@ -248,6 +248,7 @@ int nx_platform_keep_write(uint32_t store, uint32_t number, uint32_t from, uint3
 static void state(Nexus_V1_PlayState *p)
 {
     u32 mode = nx_event_mode();
+    int i;
     memset(p, 0, sizeof *p);
     p->games = r32(0x06079888u) && (!r32(TITLE) || r32(0x0607987cu) == 1u);
     p->title = r32(TITLE) != 0 && !p->games;
@@ -259,6 +260,9 @@ static void state(Nexus_V1_PlayState *p)
     p->menu = p->title ? nx_title_picks() != 0 : mode == 5u || mode == 6u;
     p->level = r8u(0x06064570u);
     p->champions = r16u(0x06080090u);
+    p->leader = r32s(0x0608009cu);
+    for (i = 0; i < p->champions && i < 4; i++) p->living |= (r32(0x0607fba0u + (u32)i * 0x13cu) != 0) << i;
+    p->ring = mode == 5u;
 }
 
 static void sound_interval(Session *s)

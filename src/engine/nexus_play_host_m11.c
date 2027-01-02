@@ -31,6 +31,7 @@ typedef struct Host {
     SDL_FingerID finger;         /* the first finger down, in parts of the window */
     float from_x, from_y, at_x, at_y;
     int fingers, most, dragged;
+    int still, rested;           /* how long the fingers have lain still, and that it did something */
     long autotest_frames;
     SDL_AudioStream *speaker;
     float gain;
@@ -112,9 +113,29 @@ static uint16_t controller(SDL_Gamepad *g)
     return all;
 }
 
+/* Not in the original, which has buttons for them: a click on a name or the
+ * bars under it makes that champion the leader, and a click on CHANGE in the
+ * inventory turns the page or the automatic attack. Places in 320 by 224. */
+static int label(Host *h, const Nexus_V1_PlayState *now)
+{
+    int who = (h->x - 14) / 64, in = h->x - 14 - who * 64, i, steps = 0;
+    if (now->film || now->title || now->paused || now->games || now->choosing || !now->champions) return 0;
+    if (h->x >= 14 && in < 52 && (h->y < 12 || (h->y < 46 && in < 20))) {
+        if (who >= now->champions || !(now->living >> who & 1)) return 0;
+        for (i = now->leader; i != who && steps < 4; i = (i + 1) % now->champions) steps += now->living >> i & 1;
+        while (steps-- > 0) tap(h, NEXUS_V1_PLAY_R);
+        return 1;
+    }
+    if (!now->panel || !now->ring) return 0;
+    if (h->x >= 130 && h->x < 145 && h->y >= 142 && h->y < 190) { tap(h, NEXUS_V1_PLAY_Y); return 1; }
+    if (h->x >= 146 && h->x < 259 && h->y >= 160 && h->y < 189) { tap(h, NEXUS_V1_PLAY_X); return 1; }
+    return 0;
+}
+
 /* What a click does where the original has no pointer: accept or go back. */
 static void click(Host *h, const Nexus_V1_PlayState *now, int right)
 {
+    if (!right && label(h, now)) return;
     if (now->film) tap(h, NEXUS_V1_PLAY_START);
     else if (now->menu) { if (right) tap(h, NEXUS_V1_PLAY_B); else h->pick = 1; }
     else if (now->pointer) tap(h, now->panel ? (right ? NEXUS_V1_PLAY_B : NEXUS_V1_PLAY_A)
@@ -145,8 +166,10 @@ static void mouse_at(Host *h, float wx, float wy)
 
 /* A finger: a tap is a click, with two fingers a right click and with three
  * Escape. The original has no buttons to touch for walking, so a finger that
- * is drawn up, down or to a side and held there is its direction pad. */
-enum { DRAG = 6 };               /* hundredths of the window height */
+ * is drawn up, down or to a side and held there is its direction pad. A finger
+ * that lies still opens the inventory, two fingers the letters of a spell. */
+enum { DRAG = 6,                 /* hundredths of the window height */
+       STILL = 36 };             /* display intervals */
 
 static int drag_x(const Host *h)
 {
@@ -169,21 +192,32 @@ static void finger(Host *h, const Nexus_V1_PlayState *now, Uint32 type, const SD
 {
     if (type == SDL_EVENT_FINGER_DOWN) {
         if (!h->fingers++) {
-            h->finger = f->fingerID; h->most = 1; h->dragged = 0;
+            h->finger = f->fingerID; h->most = 1; h->dragged = h->rested = 0;
             h->from_x = f->x; h->from_y = f->y;
             finger_at(h, f);
         }
         if (h->fingers > h->most) h->most = h->fingers;
+        h->still = 0;
     } else if (type == SDL_EVENT_FINGER_MOTION) {
         if (!h->fingers || f->fingerID != h->finger) return;
         finger_at(h, f);
-        if (h->dragged || h->most > 1 || (abs(drag_x(h)) < DRAG && abs(drag_y(h)) < DRAG)) return;
+        if (h->dragged || h->rested || h->most > 1 || (abs(drag_x(h)) < DRAG && abs(drag_y(h)) < DRAG)) return;
         h->dragged = 1;
         if (now->pointer && !now->panel) tap(h, NEXUS_V1_PLAY_Z); /* put the pointer away and walk */
-    } else if (h->fingers && !--h->fingers && type == SDL_EVENT_FINGER_UP && !h->dragged) {
+    } else if (h->fingers && !--h->fingers && type == SDL_EVENT_FINGER_UP && !h->dragged && !h->rested) {
         if (h->most > 2) escape(h, now);
         else click(h, now, h->most == 2);
     }
+}
+
+static void fingers_still(Host *h, const Nexus_V1_PlayState *now)
+{
+    if (!h->fingers || h->fingers != h->most || h->most > 2 || h->dragged || h->rested || ++h->still < STILL) return;
+    if (now->film || now->title || now->paused || now->panel || now->choosing || now->magic || now->menu ||
+        !now->champions) return;
+    h->rested = 1;
+    if (now->pointer) tap(h, NEXUS_V1_PLAY_Z);       /* put the pointer away first */
+    tap(h, h->most == 2 ? NEXUS_V1_PLAY_Y : NEXUS_V1_PLAY_B);
 }
 
 static uint16_t finger_pad(const Host *h, const Nexus_V1_PlayState *now)
@@ -293,6 +327,7 @@ static int interval(void *user, const Nexus_V1_PlayVideo *video, const Nexus_V1_
     in->held = SDL_GetKeyboardFocus() ? keyboard() : 0;
     in->held |= controller(h->gamepad) | finger_pad(h, now);
     flick(h);
+    fingers_still(h, now);
     if (h->quick_left) { h->quick_left--; in->held |= h->quick; }
     if (h->tap_count) {
         if (h->taps[0].frames > 0) { h->taps[0].frames--; in->held |= h->taps[0].buttons; }

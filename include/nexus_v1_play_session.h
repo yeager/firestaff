@@ -45,6 +45,9 @@ typedef struct Nexus_V1_PlayState {
     int film;                /* a film; START, A, B or C goes on */
     int level;               /* 1 and up in the dungeon, 0 at the title */
     int champions;
+    int leader;              /* number of the champion who leads, 0 to 3 */
+    int living;              /* a bit for each champion who is alive */
+    int ring;                /* the menu is a ring of buttons, not a list */
 } Nexus_V1_PlayState;
 
 typedef struct Nexus_V1_PlayHost {
