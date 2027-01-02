@@ -290,6 +290,22 @@ static int check_food_labels(void)
             return 0;
         }
     }
+    /* PANEL.C F0343/F0344 on Atari ST and Amiga 2.x: inclusive boxes. */
+    if (game.assetLoader.atariStDm1 ||
+        (game.assetLoader.legacyBigEndian && !game.assetLoader.dm1Amiga36)) {
+        const int shown = game.dm1InventoryChampionOrdinal ? game.dm1InventoryChampionOrdinal - 1 : 0;
+        const struct ChampionState_Compat *champion = &game.world.party.champions[shown];
+        for (line = 0; line < 2; ++line) {
+            const int amount = line ? champion->water : champion->food;
+            const unsigned char *row = frame + (102 + line * 23) * 320;
+            int width = 0;
+            for (x = 113; x < 224 && (row[x] & 15) == (line ? 14 : 5); ++x) ++width;
+            if (amount < 0 || amount >= 2048 || width != (amount + 1024) / 32 + 1) {
+                fprintf(stderr, "FAIL: bar %d of %d is %d wide\n", line, amount, width);
+                return 0;
+            }
+        }
+    }
     toggle_page();
     return 1;
 }
@@ -536,7 +552,14 @@ static int check_front_wall(void)
         return 0;
     }
     before = game.world.timeline.count;
+    i = game.audioEventCount;
     click(x + w / 2, 33 + y - 10);
+    /* CLIKVIEW.C F0664: Amiga 3.6 knocks on the bare wall, 2.0 does not. */
+    if (game.assetLoader.legacyBigEndian &&
+        (game.audioEventCount > i) != !!game.assetLoader.dm1Amiga36) {
+        fputs("FAIL: the knock on a bare wall\n", stderr);
+        return 0;
+    }
     if (game.world.timeline.count != before) {
         fputs("FAIL: the bare wall above the switch works\n", stderr);
         return 0;

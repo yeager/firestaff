@@ -71312,13 +71312,19 @@ static M11_GameInputResult m11_dm1_knock_front_wall(M11_GameViewState *state,
 {
     unsigned char square;
     int closedImaginary;
-    if (!m11_dm1_pc34_program_identity(state) || !M11_GameView_UsesDm1SourceCommandQueue(state) || !front || !front->valid ||
-        state->world.party.championCount<=0 ||
+    /* F0664 is in Amiga 3.6 too (MEDIA720). A closed imaginary wall gives no
+     * sound there either; that the original also hides the pointer while the
+     * button is held is not done here. */
+    const int amiga36 = m11_is_dm1_source_kind(state->sourceKind) &&
+        state->assetLoader.dm1Amiga36;
+    if ((!amiga36 && (!m11_dm1_pc34_program_identity(state) ||
+                      !M11_GameView_UsesDm1SourceCommandQueue(state))) ||
+        !front || !front->valid || state->world.party.championCount<=0 ||
         !m11_get_square_byte(&state->world,state->world.party.mapIndex,
             front->mapX,front->mapY,&square))return M11_GAME_INPUT_IGNORED;
     closedImaginary=(square>>5)==DUNGEON_ELEMENT_FAKEWALL && (square&1) && !(square&4);
     if (closedImaginary) {
-        if(state->dm1PressingClosedWall)return M11_GAME_INPUT_IGNORED;
+        if(amiga36 || state->dm1PressingClosedWall)return M11_GAME_INPUT_IGNORED;
         state->dm1PressingClosedWall=1;
         state->dm1IgnoreMouseMovements=1;
         if(m11_dm1_current_left(state))state->dm1SourcePointerHidden=1;
@@ -71338,6 +71344,7 @@ static M11_GameInputResult m11_dm1_knock_front_wall(M11_GameViewState *state,
     /* Even a released LEFT performs F0664's I34E StopWaiting tail.
      * m11_end_source_input_phase owns the real F0261/pending-damage clock. */
     state->vblankTiming.stopWaitingForInput=1;
+    if (amiga36) return M11_GAME_INPUT_REDRAW;
     memset(&state->lastTickResult,0,sizeof(state->lastTickResult));
     if(m11_native_phase_rejected(state,m11_end_source_input_phase(state),"WAIT"))
         return M11_GAME_INPUT_IGNORED;
@@ -71626,7 +71633,8 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             if(facingAlcove || frontCell.wallOrnamentOrdinal>=0)
                 return M11_GAME_INPUT_IGNORED;
         }
-        if(facingWall&&m11_dm1_pc34_program_identity(state)&&
+        if(facingWall&&(m11_dm1_pc34_program_identity(state)||
+                        state->assetLoader.dm1Amiga36)&&
            dm1_v1_wall_knock_point_pc34(localX,localY))
             return m11_dm1_knock_front_wall(state,&frontCell);
     } else {
@@ -108135,6 +108143,25 @@ static void m11_draw_v1_food_water_bar(unsigned char* framebuffer,
                   (unsigned char)cmd.fillColor);
 }
 
+/* PANEL.C F0343/F0344 on Atari ST and Amiga 2.x: the fill box ends on the
+ * pixel (amount + 1024) / 32 to the right of x 113, that one included, and
+ * the shadow lies two pixels down and to the right. */
+static void m11_draw_dm1_fixed_food_water_bar(unsigned char* framebuffer,
+                                              int framebufferWidth,
+                                              int framebufferHeight, int y,
+                                              int amount, int sourceColor) {
+    const int color = amount < -512 ? 8 : amount < 0 ? 11 : sourceColor;
+    int width = amount + 1024;
+
+    if (width < 0) width = 0;
+    if (width > 3071) width = 3071;
+    width = (width >> 5) + 1;
+    m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  M11_VIEWPORT_X + 115, y + 2, width, 7, 0);
+    m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  M11_VIEWPORT_X + 113, y, width, 7, (unsigned char)color);
+}
+
 static int m11_displayed_food_for_champion(const M11_GameViewState* state,
                                           const struct ChampionState_Compat* champion) {
     /* F0349 mutates Food at PANEL.C:1918 but F0292 redraw follows C08 at
@@ -108302,6 +108329,16 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
          * unavailable, so retain the authentic C020/C030/C031 panel but do
          * not invent alternate food or water bars. */
         if (!foodWaterContract) {
+            return 1;
+        }
+        if (m11_dm1_bars_round_up(state)) {
+            m11_draw_dm1_fixed_food_water_bar(framebuffer, framebufferWidth,
+                framebufferHeight, M11_VIEWPORT_Y + 69,
+                m11_displayed_food_for_champion(state, champ),
+                foodWaterContract->food_base_color);
+            m11_draw_dm1_fixed_food_water_bar(framebuffer, framebufferWidth,
+                framebufferHeight, M11_VIEWPORT_Y + 92, (int)champ->water,
+                foodWaterContract->water_base_color);
             return 1;
         }
         m11_draw_v1_food_water_bar(framebuffer, framebufferWidth, framebufferHeight,

@@ -112,6 +112,17 @@ once with a save and a load before every long wait, and compares every tick.
 The scripted game with help, on this event list, reaches the end with Lord
 Chaos fused on Atari ST, Amiga 2.0 and Amiga 3.6. Nobody has played the whole game by hand.
 
+## Food and water bars on Atari ST and Amiga 2.0, and a knock on Amiga 3.6
+
+- The food and water bars end on the last pixel the original fills on Atari ST
+  and Amiga 2.x (PANEL.C F0343, F0344). Firestaff drew them two pixels short.
+  Found in frames of an Atari ST save loaded in the original and here.
+- A click on a bare wall straight ahead now gives the knock on Amiga 3.6 as on
+  PC 3.4 (CLIKVIEW.C F0664). Atari ST and Amiga 2.0 have none.
+
+`m11_dm1_*_panels_real` checks the width on Atari ST and Amiga 2.0, and the knock
+on Amiga 2.0 and 3.6.
+
 ## Piles of things, shadows in alcoves, empty flasks and green gems
 
 Things that lie on the same spot grew into each other in DM1 Modern: an apple
