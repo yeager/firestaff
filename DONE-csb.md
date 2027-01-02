@@ -26668,3 +26668,14 @@ closed, so the program crashed when the game was won (seen on FM Towns in the
 real window). The view now forgets its walk when it closes. Test:
 `m11_csb_v22_editions_*`, which fails without the fix when run with
 `MALLOC_PERTURB_=90`.
+
+## Cheaper light of spells in Modern
+
+The glow that a spell gives the air took six shadow tests per pixel against
+every wall near it. One test now drops the walls that have the flame and the
+whole stretch of air on one side. Seven views with spells, explosions and
+creatures are the same in every pixel, in software OpenGL. On a small Radeon
+(the one inside a Ryzen 9 9950X3D), walls are drawn 9 to 16 percent faster at
+1920 x 1080 and 13 to 17 percent faster at 3840 x 2160 in three views with
+spells or an explosion. A plain hall costs the same as before, and no color
+differs by more than 1 of 255.
