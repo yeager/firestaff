@@ -562,6 +562,21 @@ static int cover(M11_ModernHudScaler *s, const M11_PagePart *part,
     return 1;
 }
 
+/* The cells beside a picture blend with the page under it. Give its rim the
+ * colors outside, so that nothing of the original shows there. */
+static void clear_rim(uint8_t *page, const M11_PagePart *part)
+{
+    const int right = part->x + part->width - 1, bottom = part->y + part->height - 1;
+    if (part->over || part->inked == M11_PAGE_WORD || part->inked == M11_PAGE_LINE) return;
+    for (int y = part->y; y <= bottom; ++y) {
+        uint8_t *row = page + y * 320;
+        if (part->x > 0) row[part->x] = row[part->x - 1];
+        if (right < 319) row[right] = row[right + 1];
+    }
+    if (part->y > 0) memcpy(page + part->y * 320 + part->x, page + (part->y - 1) * 320 + part->x, (size_t)part->width);
+    if (bottom < 199) memcpy(page + bottom * 320 + part->x, page + (bottom + 1) * 320 + part->x, (size_t)part->width);
+}
+
 int m11_modern_hud_draw_page(M11_ModernHudScaler *scaler,
     const uint8_t *indexed, const uint8_t palette[256][3],
     int viewportX, int viewportY, int skipViewport, int scale, uint8_t *rgba)
@@ -576,6 +591,7 @@ int m11_modern_hud_draw_page(M11_ModernHudScaler *scaler,
     fill_hatched(page, colors, viewportY == 31);
     const int count = m11_modern_page_parts(page, indexed, viewportX, viewportY, skipViewport, parts);
     if (scaler) uncover(scaler, parts, count);
+    for (int i = 0; i < count; ++i) clear_rim(page, &parts[i]);
     for (int i = 0; i < count; ++i)
         if (parts[i].inked == M11_PAGE_WORD)
             m11_modern_page_text_erase(page, (const uint8_t (*)[3])colors, parts[i].x, parts[i].y,
