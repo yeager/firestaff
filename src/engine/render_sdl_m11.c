@@ -89,6 +89,7 @@ typedef struct {
     int engineFilter; /* FSR 1 or Real-ESRGAN. scaleFilter is linear then. */
     int vsync;
     int globalBrightness;
+    int sideDim;  /* Percent of light taken from the next side pictures. */
     int pageFade; /* Percent of black over the next page. */
     int backendPreference;
     int quitRequested;
@@ -2391,6 +2392,18 @@ void M11_Render_FadeNextPage(int percent)
     g_state.pageFade=percent<0?0:percent>100?100:percent;
 }
 
+void M11_Render_DimNextSides(int percent)
+{
+    g_state.sideDim=percent<0?0:percent>100?100:percent;
+}
+
+void M11_Render_DropDm1HDR(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    g_state.dm1HdrCanvas=NULL;
+#endif
+}
+
 void M11_Render_ClearDm1Lateral(void)
 {
     g_state.dm1HdrSidePending=0;
@@ -2742,6 +2755,8 @@ int M11_Render_Dm1GlidePresent(void)
 
 static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH,int hdr)
 {
+    const int dim=g_state.sideDim;
+    g_state.sideDim=0;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     int ww,wh,dw,dh;
     SDL_FRect src,dst;
@@ -2770,6 +2785,8 @@ static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH,
         !dm1_modern_lateral_layout_ratio(dw,dh,centerX,centerY,centerW,centerH,
             g_state.dm1LateralW,g_state.dm1LateralH,left,right,
             g_state.displayAspectMode == M11_DISPLAY_ASPECT_21_9 ? 21 : 32,9,&layout)) return 1;
+    const Uint8 light=(Uint8)(255*(100-dim)/100);
+    (void)SDL_SetTextureColorMod(g_state.dm1LateralTexture,light,light,light);
     for (int i=0;i<2;i++) {
         Dm1LateralRect s=layout.source[i],d=layout.destination[i];
         src=(SDL_FRect){s.x,s.y,s.w,s.h};

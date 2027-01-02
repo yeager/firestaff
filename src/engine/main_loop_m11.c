@@ -5605,7 +5605,9 @@ static int m11_dm1_panel_covers_viewport(const M11_GameViewState *view)
     return view->candidateMirrorPanelActive || view->dialogOverlayActive ||
         view->returnToMenuConfirmActive || view->mapOverlayActive ||
         view->graphicsPopupActive || view->resting ||
-        view->sessionTimerForcedPauseDialogActive;
+        view->sessionTimerForcedPauseDialogActive ||
+        /* COMMAND.C F0380 C147: GAME FROZEN on a black view. */
+        M11_GameView_Dm1OriginalFrozen(view);
 }
 
 /* Inventory without reviewed item models, dialogs, rest and unsupported views
@@ -6061,6 +6063,116 @@ static int m11_present_game_frame_now(const M11_GameViewState* gameView,
 /* This frame is a view of DM1 Modern that a step or turn may glide from. */
 static int s_dm1_glide;
 
+/* Lay the F10 panel, or a question, over the finished dungeon picture. The
+ * canvas holds the box whole, as the sides begin outside the 320 columns. */
+static int m11_lay_dm1_box(uint8_t *rgba, int scale, const int box[4],
+                           const unsigned char *boxed, int dimmed)
+{
+    enum { LIGHT=90 }; /* of 255: the dungeon is there but the box leads */
+    static uint8_t *drawn;
+    static size_t capacity;
+    const size_t width=(size_t)(320*scale), bytes=width*(size_t)(200*scale)*4u;
+    const int left=SDL_max(box[0],0), top=SDL_max(box[1],0);
+    const int right=SDL_min(box[0]+box[2],320), bottom=SDL_min(box[1]+box[3],200);
+    if (left>=right || top>=bottom) return 0;
+    if (capacity<bytes) {
+        uint8_t *grown=(uint8_t *)realloc(drawn,bytes);
+        if (!grown) return 0;
+        drawn=grown; capacity=bytes;
+    }
+    if (!M11_Dm1ModernDrawPage(boxed,drawn,scale,0)) return 0;
+    if (dimmed) {
+        for (size_t i=0; i<bytes; i+=4)
+            for (int c=0; c<3; ++c) rgba[i+c]=(uint8_t)(rgba[i+c]*LIGHT/255);
+        M11_Render_DimNextSides(100-LIGHT*100/255);
+    }
+    for (int y=top*scale; y<bottom*scale; ++y) {
+        const size_t at=((size_t)y*width+(size_t)(left*scale))*4u;
+        memcpy(rgba+at,drawn+at,(size_t)((right-left)*scale)*4u);
+    }
+    /* The linear picture has no box. */
+    M11_Render_DropDm1HDR();
+    return 1;
+}
+
+/* The stone scene at the scale of the window. Boxed is the finished page with
+ * a box on top, and page the same one without it, or boxed is NULL. */
+static int m11_present_dm1_modern_stone(const M11_GameViewState *gameView,
+    const unsigned char *page, int requestedFilter, const unsigned char *boxed)
+{
+    int place[4],dimmed=0;
+    const int *box=NULL;
+    if (boxed) {
+        page=M11_GameView_PageBehindBox(gameView,place,&dimmed);
+        if (!page) return 0;
+        box=place;
+    }
+    if (!gameView) return 0;
+    static Dm1ModernDynamicScale resolution;
+    /* On large drawables, render the source-owned Modern scene at a higher
+     * internal scale. Carved stone needs its owner page at every size. Keep the established presenter as the failure fallback. */
+    if (gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
+        !strcmp(gameView->sourceId, "dm1") &&
+        dm1_modern_gpu_requested(gameView->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU")) &&
+        dm1_modern_backend_can_present()) {
+        int ww,wh,dw,dh,x,y,w,h;
+        if (M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) &&
+            M11_Render_ComputeActivePresentationRect(
+                ww,wh,dw,dh,320,200,&x,&y,&w,&h)==M11_RENDER_OK) {
+            int scale=M11_Dm1ModernProgressiveScaleForSize(w,h);
+            /* A fixed scaling mode can multiply the texture size again.
+             * Never select a larger canvas if it would clip the HUD. */
+            if ((scale>4 || M11_Dm1ModernCarvedStoneRequested()) &&
+                M11_Render_ComputeActivePresentationRect(
+                    ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)==M11_RENDER_OK &&
+                x>=0 && y>=0 && w<=dw && h<=dh) {
+                uint8_t *largeRgba=M11_Render_AcquireRGBA(320*scale,200*scale);
+                size_t needed=(size_t)(320*scale)*(200*scale)*4u;
+                int fsr=requestedFilter==M11_SCALE_FILTER_FSR &&
+                    dm1_modern_backend_can_upscale() && !M11_Render_Dm1HDRAvailable();
+                int adaptive=scale>(fsr?4:6) && !gameView->inventoryPanelActive && !box &&
+                    dm1_modern_backend_can_render_present_only() &&
+                    dm1_modern_source_feature_requested(gameView->presentationMode,
+                        getenv("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE"),NULL);
+                int sceneScale=adaptive?dm1_modern_dynamic_scale_begin_at(&resolution,scale,fsr?4:6):scale;
+                Uint64 start=adaptive?SDL_GetPerformanceCounter():0;
+                if (gameView->inventoryPanelActive || box) M11_Dm1ModernGlide_Stop();
+                else {
+                    M11_Dm1ModernGlide_Begin(gameView);
+                    s_dm1_glide=1;
+                }
+                if (largeRgba &&
+                    M11_Dm1ModernProgressiveComposeForDisplay(gameView,page,
+                        largeRgba,needed,scale,sceneScale) &&
+                    (!box || m11_lay_dm1_box(largeRgba,scale,box,boxed,dimmed))) {
+                    /* Include GPU synchronization and composition. Exclude
+                     * SDL presentation, which may block on vertical sync. */
+                    Uint64 elapsed=adaptive?SDL_GetPerformanceCounter()-start:0;
+                    M11_Render_SetV2PresentationActive(0);
+                    M11_Render_SetModernPresentationActive(1);
+                    if (requestedFilter != M11_SCALE_FILTER_LINEAR)
+                        (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+                    if (s_dm1_glide) M11_Dm1ModernGlide_End(gameView);
+                    const int result=M11_Render_PresentRGBA(largeRgba,320*scale,200*scale);
+                    if (requestedFilter != M11_SCALE_FILTER_LINEAR)
+                        (void)M11_Render_SetScaleFilter(requestedFilter);
+                    if (result==M11_RENDER_OK) {
+                        if(adaptive)dm1_modern_dynamic_scale_record(&resolution,
+                            1000.0*(double)elapsed/(double)SDL_GetPerformanceFrequency());
+                        else if(!gameView->inventoryPanelActive && !box)resolution=(Dm1ModernDynamicScale){0};
+                        return 1;
+                    }
+                    M11_Dm1ModernProgressiveResetTemporal();
+                    M11_Render_ClearDm1Lateral();
+                }
+            }
+        }
+    }
+    resolution=(Dm1ModernDynamicScale){0};
+    return 0;
+}
+
 /* A button of Dungeon Master II looks pressed in the presented picture only;
  * the frame itself is put back afterwards. */
 static int m11_present_game_frame(const M11_GameViewState* gameView,
@@ -6211,6 +6323,12 @@ static int m11_present_game_frame_now(const M11_GameViewState* gameView,
         M11_Render_FadeNextPage((int)gameView->csbLossTicks * 100 /
                                 (gameView->assetLoader.dm1Amiga36 ? 15 : 8));
     if (gameView && specialPalette < 0 && m11_dm1_panel_covers_viewport(gameView) &&
+        m11_present_dm1_modern_stone(gameView, presented_frame, requestedFilter,
+                                     presented_frame)) {
+        if (outPresentedFrame) *outPresentedFrame = presented_frame;
+        return 1;
+    }
+    if (gameView && specialPalette < 0 && m11_dm1_panel_covers_viewport(gameView) &&
         m11_present_dm1_modern_page(gameView, presented_frame)) {
         M11_Dm1ModernProgressiveResetTemporal();
         M11_Dm1ModernInvalidateFullTemporal();
@@ -6229,68 +6347,10 @@ static int m11_present_game_frame_now(const M11_GameViewState* gameView,
         if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;
     }
-    static Dm1ModernDynamicScale resolution;
-    /* On large drawables, render the source-owned Modern scene at a higher
-     * internal scale. Carved stone needs its owner page at every size. Keep the established presenter as the failure fallback. */
-    if (gameView && gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
-        !strcmp(gameView->sourceId, "dm1") &&
-        dm1_modern_gpu_requested(gameView->presentationMode,
-            getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU")) &&
-        dm1_modern_backend_can_present()) {
-        int ww,wh,dw,dh,x,y,w,h;
-        if (M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) &&
-            M11_Render_ComputeActivePresentationRect(
-                ww,wh,dw,dh,320,200,&x,&y,&w,&h)==M11_RENDER_OK) {
-            int scale=M11_Dm1ModernProgressiveScaleForSize(w,h);
-            /* A fixed scaling mode can multiply the texture size again.
-             * Never select a larger canvas if it would clip the HUD. */
-            if ((scale>4 || M11_Dm1ModernCarvedStoneRequested()) &&
-                M11_Render_ComputeActivePresentationRect(
-                    ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)==M11_RENDER_OK &&
-                x>=0 && y>=0 && w<=dw && h<=dh) {
-                uint8_t *largeRgba=M11_Render_AcquireRGBA(320*scale,200*scale);
-                size_t needed=(size_t)(320*scale)*(200*scale)*4u;
-                int fsr=requestedFilter==M11_SCALE_FILTER_FSR &&
-                    dm1_modern_backend_can_upscale() && !M11_Render_Dm1HDRAvailable();
-                int adaptive=scale>(fsr?4:6) && !gameView->inventoryPanelActive &&
-                    dm1_modern_backend_can_render_present_only() &&
-                    dm1_modern_source_feature_requested(gameView->presentationMode,
-                        getenv("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE"),NULL);
-                int sceneScale=adaptive?dm1_modern_dynamic_scale_begin_at(&resolution,scale,fsr?4:6):scale;
-                Uint64 start=adaptive?SDL_GetPerformanceCounter():0;
-                if (gameView->inventoryPanelActive) M11_Dm1ModernGlide_Stop();
-                else {
-                    M11_Dm1ModernGlide_Begin(gameView);
-                    s_dm1_glide=1;
-                }
-                if (largeRgba &&
-                    M11_Dm1ModernProgressiveComposeForDisplay(gameView,presented_frame,
-                        largeRgba,needed,scale,sceneScale)) {
-                    /* Include GPU synchronization and composition. Exclude
-                     * SDL presentation, which may block on vertical sync. */
-                    Uint64 elapsed=adaptive?SDL_GetPerformanceCounter()-start:0;
-                    M11_Render_SetV2PresentationActive(0);
-                    M11_Render_SetModernPresentationActive(1);
-                    if (requestedFilter != M11_SCALE_FILTER_LINEAR)
-                        (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
-                    if (s_dm1_glide) M11_Dm1ModernGlide_End(gameView);
-                    result=M11_Render_PresentRGBA(largeRgba,320*scale,200*scale);
-                    if (requestedFilter != M11_SCALE_FILTER_LINEAR)
-                        (void)M11_Render_SetScaleFilter(requestedFilter);
-                    if (result==M11_RENDER_OK) {
-                        if(adaptive)dm1_modern_dynamic_scale_record(&resolution,
-                            1000.0*(double)elapsed/(double)SDL_GetPerformanceFrequency());
-                        else if(!gameView->inventoryPanelActive)resolution=(Dm1ModernDynamicScale){0};
-                        if (outPresentedFrame) *outPresentedFrame=presented_frame;
-                        return 1;
-                    }
-                    M11_Dm1ModernProgressiveResetTemporal();
-                    M11_Render_ClearDm1Lateral();
-                }
-            }
-        }
+    if (m11_present_dm1_modern_stone(gameView, presented_frame, requestedFilter, NULL)) {
+        if (outPresentedFrame) *outPresentedFrame = presented_frame;
+        return 1;
     }
-    resolution=(Dm1ModernDynamicScale){0};
     s_dm1_carved_stone = M11_Dm1ModernCarvedStoneRequested();
     int fullScene = m11_present_dm1_modern_scene(gameView, presented_frame, 0);
     s_dm1_carved_stone = 0;

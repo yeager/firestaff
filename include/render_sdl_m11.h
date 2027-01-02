@@ -396,6 +396,10 @@ int M11_Render_QueueDm1LateralHDR(struct Dm1ModernHdrPlane *plane,uint64_t revis
 void M11_Render_ClearDm1Lateral(void);
 /* Draw that much black, in percent, over the whole next picture. */
 void M11_Render_FadeNextPage(int percent);
+/* Draw the next side pictures with that much less light, in percent. */
+void M11_Render_DimNextSides(int percent);
+/* Show the next page as it stands in memory, not from its HDR plane. */
+void M11_Render_DropDm1HDR(void);
 /* Glides of DM1 Modern, see m11_dm1_modern_glide.h. Keep sets the page and the
  * side picture on show aside as those of the square that the party leaves.
  * WantSide lets a side picture be queued for it though the display has no

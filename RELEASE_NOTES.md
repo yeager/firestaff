@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- In DM1 Modern, the stone dungeon stays visible behind the F10 panel, and dimmed behind the question about returning to the start menu and the play timer's pause. The view used to fall back to the original's coarse picture.
+- In DM1 Modern, pausing with Escape shows GAME FROZEN again. The dungeon was drawn over it.
+- The close mark of the F10 panel sits inside its frame.
 - In DM1 Modern, the dungeon no longer covers THE END, the champions' page and the credits after a game is lost or won. These pages have smooth edges too, and the last view darkens together with its sides.
 - The ending film of DM1 on PC has smooth lines and even shades in Modern instead of coarse speckles. Pace and sounds are those of the original.
 - On Amiga 3.6, the portraits on the page after a won game of DM1 sit inside their mirrors.

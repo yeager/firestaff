@@ -593,6 +593,17 @@ differ much themselves, which keeps lines of one pixel. A second round uses the
 result of the first as its guide. Only the changed part is drawn: a small change
 takes about 9 ms on four cores, a new scene about 120 ms.
 
+## Boxes over the dungeon
+
+`M11_GameView_PageBehindBox` returns the page as it was just before the F10
+panel, the question about the start menu or the timer's pause was drawn on it.
+The scene is made from that page, and `m11_lay_dm1_box` copies the box from the
+finished page on top. Questions leave about a third of the light in the view and
+its sides. Such a picture has no HDR plane and does not glide. If the scene
+cannot be made, or the text is so large that the panel fills the page, the whole
+page is enlarged as before. Pages that replace the dungeon (sleep, GAME FROZEN,
+the original's own dialogs) never have a scene.
+
 ## Cost
 
 Carved pixels skip the maps and lookups of the plain material. The number of

@@ -1,3 +1,12 @@
+## The dungeon behind menus in DM1 Modern
+
+The F10 panel, the question about the start menu and the play timer's pause made
+the view fall back to the enlarged original page. The stone scene now stays, dimmed
+behind the questions, sides included. GAME FROZEN was hidden by the stone scene
+and shows again. Seen in the real window on PC 3.4 and Atari ST 1.2, at 16:10 and
+32:9. The timer's pause and the Amiga editions use the same path but were not
+looked at. Design: "Boxes over the dungeon" in `docs/dm1/modern_carved_stone.md`.
+
 ## The Modern picture test without OpenGL runs to its end
 
 `m11_dm1_modern_progressive_real` stopped at walks recorded before creatures

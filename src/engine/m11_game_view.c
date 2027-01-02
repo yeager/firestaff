@@ -21617,6 +21617,47 @@ static void m11_dim_rect(unsigned char* framebuffer,
     }
 }
 
+/* The finished DM1 page without the menu or question on top of it, so that
+ * Modern can keep its dungeon behind them. Draw forgets it each time. */
+static struct {
+    const M11_GameViewState *owner;
+    int box[4], dimmed;
+    unsigned char page[320 * 200];
+} g_m11_behind_box;
+
+static void m11_keep_page_behind_box(const M11_GameViewState *state,
+    const unsigned char *framebuffer, int width, int height,
+    int x, int y, int w, int h, int dimmed)
+{
+    if (g_m11_behind_box.owner || width != 320 || height != 200 ||
+        state->presentationMode != M12_PRESENTATION_V22_MODERN ||
+        strcmp(state->sourceId, "dm1")) return;
+    memcpy(g_m11_behind_box.page, framebuffer, sizeof(g_m11_behind_box.page));
+    g_m11_behind_box.box[0] = x; g_m11_behind_box.box[1] = y;
+    g_m11_behind_box.box[2] = w; g_m11_behind_box.box[3] = h;
+    g_m11_behind_box.dimmed = dimmed;
+    g_m11_behind_box.owner = state;
+}
+
+const unsigned char *M11_GameView_PageBehindBox(
+    const M11_GameViewState *state, int box[4], int *dimmed)
+{
+    /* One box at a time. Pages that replace the dungeon have nothing behind. */
+    if (!state || g_m11_behind_box.owner != state ||
+        state->resting || state->mapOverlayActive ||
+        state->candidateMirrorPanelActive || state->candidateMirrorRenameActive ||
+        M11_GameView_Dm1OriginalFrozen(state) ||
+        (!!state->graphicsPopupActive + !!state->dialogOverlayActive +
+         !!state->sessionTimerForcedPauseDialogActive) != 1 ||
+        (state->dialogOverlayActive &&
+         (!state->returnToMenuConfirmActive || state->quitGuardActive)) ||
+        (g_m11_behind_box.box[2] >= 320 && g_m11_behind_box.box[3] >= 200))
+        return NULL;
+    memcpy(box, g_m11_behind_box.box, sizeof(g_m11_behind_box.box));
+    *dimmed = g_m11_behind_box.dimmed;
+    return g_m11_behind_box.page;
+}
+
 static void m11_draw_rect(unsigned char* framebuffer,
                           int framebufferWidth,
                           int framebufferHeight,
@@ -57822,9 +57863,9 @@ static void m11_graphics_popup_layout_for(const M11_GameViewState* state,
         out->y = M11_GRAPHICS_POPUP_Y;
         out->w = M11_GRAPHICS_POPUP_W;
         out->h = M11_GRAPHICS_POPUP_H;
-        out->closeX = out->x + 154;
+        out->closeX = out->x + 148;
         out->closeY = out->y + 6;
-        out->closeW = 28;
+        out->closeW = 36;
         out->closeH = 12;
         out->tabX = out->x + M11_GRAPHICS_POPUP_CONTENT_X;
         out->tabY = out->y + M11_GRAPHICS_POPUP_TAB_Y;
@@ -111579,6 +111620,8 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
     normal.color = M11_COLOR_WHITE;
     selected.color = M11_COLOR_LIGHT_GREEN;
     m11_graphics_popup_layout_for(state, &popup);
+    m11_keep_page_behind_box(state, framebuffer, framebufferWidth, framebufferHeight,
+                             popup.x, popup.y, popup.w, popup.h, 0);
     m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                   popup.x, popup.y, popup.w, popup.h, M11_COLOR_BLACK);
     m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -111608,7 +111651,7 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
                   M11_GRAPHICS_POPUP_X + 6, M11_GRAPHICS_POPUP_Y + 5,
                   "GRAPHICS", &title);
     m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                  M11_GRAPHICS_POPUP_X + 154, M11_GRAPHICS_POPUP_Y + 8,
+                  M11_GRAPHICS_POPUP_X + 148, M11_GRAPHICS_POPUP_Y + 8,
                   "F10  X", &normal);
     }
     for (i = 0; i < M11_GRAPHICS_POPUP_PAGE_COUNT; ++i) {
@@ -114466,11 +114509,15 @@ static void m11_draw_dialog_overlay(const M11_GameViewState *state,
             /* Dim the current game content heavily — the actual game view
              * (dungeon, inventory, whatever was on screen) stays visible
              * but darkened, with the confirm dialog centered on top. */
-            m11_dim_rect(framebuffer, framebufferWidth, framebufferHeight,
-                         0, 0, framebufferWidth, framebufferHeight, 5);
             m11_return_confirm_dialog_layout_for(state, framebufferWidth,
                                                  framebufferHeight,
                                                  &confirmLayout);
+            m11_keep_page_behind_box(state, framebuffer, framebufferWidth,
+                                     framebufferHeight,
+                                     confirmLayout.boxX, confirmLayout.boxY,
+                                     confirmLayout.boxW, confirmLayout.boxH, 1);
+            m11_dim_rect(framebuffer, framebufferWidth, framebufferHeight,
+                         0, 0, framebufferWidth, framebufferHeight, 5);
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                           confirmLayout.boxX, confirmLayout.boxY,
                           confirmLayout.boxW, confirmLayout.boxH,
@@ -116799,6 +116846,10 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             m11_compute_dungeon_palette_index(state),
             state->inventoryPanelActive || state->candidateMirrorPanelActive ||
                 state->candidateMirrorRenameActive);
+        if (g_m11_behind_box.owner == state)
+            (void)m11_dm1_amiga_apply_runtime_palette(
+                state, g_m11_behind_box.page, 320, 200,
+                m11_compute_dungeon_palette_index(state), state->inventoryPanelActive);
     }
 
     if (state && state->active && state->assetsAvailable &&
@@ -116809,6 +116860,10 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             m11_compute_dungeon_palette_index(state),
             state->inventoryPanelActive || state->candidateMirrorPanelActive ||
                 state->candidateMirrorRenameActive);
+        if (g_m11_behind_box.owner == state)
+            (void)m11_amiga_encode_runtime_framebuffer(
+                g_m11_behind_box.page, 320, 200,
+                m11_compute_dungeon_palette_index(state), state->inventoryPanelActive);
     }
 
     /* Capture only the final indexed DM1 page and only after C13, HoC,
@@ -116910,6 +116965,9 @@ static void m11_draw_session_timer_overlay(
         if (m11_host_text_scale(state) > 1) {
             g_m11_font_scale_override = pauseLayout.scale;
         }
+        m11_keep_page_behind_box(state, framebuffer, framebufferWidth, framebufferHeight,
+                                 pauseLayout.boxX, pauseLayout.boxY,
+                                 pauseLayout.boxW, pauseLayout.boxH, 1);
         m11_dim_rect(framebuffer, framebufferWidth, framebufferHeight,
                      0, 0, framebufferWidth, framebufferHeight, 5);
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -117762,6 +117820,7 @@ static void m11_game_view_draw_page(M11_GameViewState* state,
     memset(s_dm1InventoryIcons,0,sizeof(s_dm1InventoryIcons));
     /* A non-dungeon draw must never reuse the preceding ornament page. */
     s_m11_dm1_modern_wall_ornaments.owner = NULL;
+    g_m11_behind_box.owner = NULL;
     if(m11_dm1_loss_owner(state)) {
         m11_draw_dm1_source_loss(state,framebuffer,framebufferWidth,framebufferHeight);
         return;

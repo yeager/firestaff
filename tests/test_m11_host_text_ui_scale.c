@@ -43,7 +43,8 @@ static const char* const kName[S_COUNT] = {
 
 /* FNV-1a of the 100% frame, taken from the revision before UI SCALE reached
  * in-game text (6c5eee14). [0] Original, [1] V2.1, or
- * V2.2 for the two plaque rows. */
+ * V2.2 for the two plaque rows. The F10 panel was taken anew when its "X"
+ * moved inside the frame. */
 static const uint32_t kBaseline[S_COUNT][2] = {
 #include "test_m11_host_text_ui_scale_baseline.inc"
 };

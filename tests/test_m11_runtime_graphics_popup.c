@@ -551,6 +551,35 @@ int main(void) {
     assert(result == M11_GAME_INPUT_REDRAW && !state.graphicsPopupActive);
     state.theronNativeFrontend = NULL;
 
+    /* DM1 Modern keeps its dungeon behind the panel: the page is set aside
+     * before the panel covers it, once for each drawing. */
+    {
+        int box[4] = {0}, dimmed = 1;
+        const unsigned char *behind;
+        state.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+        snprintf(state.sourceId, sizeof(state.sourceId), "dm1");
+        state.presentationMode = M12_PRESENTATION_V22_MODERN;
+        state.graphicsPopupActive = 1;
+        memset(framebuffer, 7, sizeof(framebuffer));
+        M11_GameView_DrawGraphicsPopup(&state, framebuffer, 320, 200);
+        M11_GameView_DrawGraphicsPopup(&state, framebuffer, 320, 200);
+        behind = M11_GameView_PageBehindBox(&state, box, &dimmed);
+        assert(behind && !dimmed && box[0] > 0 && box[2] > 0 && box[3] > 0);
+        for (i = 0; i < sizeof(framebuffer); ++i) {
+            const int x = (int)(i % 320), y = (int)(i / 320);
+            assert(behind[i] == 7);
+            /* Nothing of the panel stands outside its frame, "X" included. */
+            if (x < box[0] || x >= box[0] + box[2] ||
+                y < box[1] || y >= box[1] + box[3]) assert(framebuffer[i] == 7);
+        }
+        state.resting = 1;
+        assert(!M11_GameView_PageBehindBox(&state, box, &dimmed));
+        state.resting = 0;
+        state.graphicsPopupActive = 0;
+        assert(!M11_GameView_PageBehindBox(&state, box, &dimmed));
+        (void)behind;
+    }
+
     puts("m11 runtime graphics popup: ok");
     return 0;
 }

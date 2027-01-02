@@ -6,7 +6,7 @@
     {0x80165d69u, 0x80165d69u}, /* rest */
     {0x1bf2ad29u, 0x1bf2ad29u}, /* death */
     {0xd3880c43u, 0xd3880c43u}, /* achievement */
-    {0xcd45d84eu, 0xb1154ceau}, /* f10-panel */
+    {0x18bef326u, 0x5d7c5962u}, /* f10-panel */
     {0x596acc6cu, 0x596acc6cu}, /* fps */
     {0x6a0d4901u, 0x6a0d4901u}, /* combat-log */
     {0xcc00c7dcu, 0xcc00c7dcu}, /* map */

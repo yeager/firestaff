@@ -2962,6 +2962,11 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
                                     unsigned char* framebuffer,
                                     int framebufferWidth,
                                     int framebufferHeight);
+/* The DM1 Modern page as it was before the F10 panel, the question about the
+ * start menu or the timer's pause was drawn, with the place of that box. NULL
+ * when none of them is up, or when a page that replaces the dungeon is. */
+const unsigned char *M11_GameView_PageBehindBox(
+    const M11_GameViewState *state, int box[4], int *dimmed);
 /* FPS is sampled at actual SDL presentation time, independently of source
  * ticks, so the overlay never alters V1 game cadence. */
 void M11_GameView_RecordPresentedFrame(M11_GameViewState* state,
