@@ -184,6 +184,67 @@ static void list_shape(Listing *list, const uint8_t *drawn, int i)
     if (part.rgba) list->parts[list->count++] = part;
 }
 
+/* Whether noted pixels are still on the page: 1, or 2 when every second one
+ * was painted over with a single color since. */
+static int still_shown(const uint8_t *noted, int stride, const uint8_t *drawn,
+    int x, int y, int width, int height)
+{
+    int parity = -1, color = -1;
+    for (int row = 0; row < height; ++row) {
+        const uint8_t *was = noted + row * stride, *now = drawn + (y + row) * W + x;
+        for (int k = 0; k < width; ++k) {
+            if (was[k] == now[k]) continue;
+            if (parity < 0) {
+                parity = (row ^ k) & 1;
+                color = now[k];
+            }
+            if (((row ^ k) & 1) != parity || now[k] != color) return 0;
+        }
+    }
+    if (parity < 0) return 1;
+    for (int row = 0; row < height; ++row)
+        for (int k = (row ^ parity) & 1; k < width; k += 2)
+            if (drawn[(y + row) * W + x + k] != color) return 0;
+    return 2;
+}
+
+static struct { int x, y, width, height; } dimmings[2];
+static uint8_t before[W * H]; /* The page inside them, before it was dimmed. */
+
+void m11_modern_page_note_dimming(const uint8_t *page, int width, int height,
+    int box, int x, int y, int boxWidth, int boxHeight)
+{
+    if (!page || width != W || height != H || (box & ~1) || x < 0 || y < 0 || boxWidth < 1 ||
+        boxHeight < 1 || x + boxWidth > W || y + boxHeight > H) return;
+    dimmings[box].x = x;
+    dimmings[box].y = y;
+    dimmings[box].width = boxWidth;
+    dimmings[box].height = boxHeight;
+    for (int row = y; row < y + boxHeight; ++row)
+        memcpy(before + row * W + x, page + row * W + x, (size_t)boxWidth);
+}
+
+/* Look for parts in a dimmed box as it was before. */
+static void list_dimmed(Listing *list, const uint8_t *drawn, const uint8_t sieve[SIEVE], int box)
+{
+    const int x = dimmings[box].x, y = dimmings[box].y;
+    const int right = x + dimmings[box].width, bottom = y + dimmings[box].height;
+    const uint8_t *page = list->page;
+    const int first = list->count;
+    int kept = first;
+    if (right == x || still_shown(before + y * W + x, W, drawn, x, y, right - x, bottom - y) != 2) return;
+    list->page = before;
+    scan(before, sieve, list_found, list);
+    list->page = page;
+    for (int i = first; i < list->count; ++i) {
+        M11_PagePart part = list->parts[i];
+        if (part.x < x || part.y < y || part.x + part.width > right || part.y + part.height > bottom) continue;
+        part.greyed = 1;
+        list->parts[kept++] = part;
+    }
+    list->count = kept;
+}
+
 enum { BOARDS = 8, BOARD = 21 };
 static struct { int x, y, object, tone, pressed, greyed; uint8_t pixels[BOARD * BOARD]; } boards[BOARDS];
 static int board_count, board_cursor;
@@ -212,8 +273,9 @@ static void list_board(Listing *list, const uint8_t *drawn, int i)
 {
     M11_PagePart part = {.x = boards[i].x, .y = boards[i].y, .width = BOARD, .height = BOARD,
         .objectTone = boards[i].tone, .greyed = boards[i].greyed};
-    for (int row = 0; row < BOARD; ++row)
-        if (memcmp(boards[i].pixels + row * BOARD, drawn + (part.y + row) * W + part.x, BOARD)) return;
+    const int shown = still_shown(boards[i].pixels, BOARD, drawn, part.x, part.y, BOARD, BOARD);
+    if (!shown) return;
+    part.greyed |= shown == 2;
     if (boards[i].object >= 0 && !(part.object = m11_modern_item_picture(boards[i].object))) return;
     part.rgba = m11_modern_page_picture(boards[i].pressed ? "page-board-blank-pressed" : "page-board-blank",
                                         &part.pictureWidth, &part.pictureHeight);
@@ -278,13 +340,6 @@ void m11_modern_page_note_squad(const uint8_t *page, int stride, const M11_PageS
     memcpy(party.page, page, sizeof(party.page));
 }
 
-static int still_shown(const uint8_t *drawn, int x, int y, int width, int height)
-{
-    for (int row = y; row < y + height; ++row)
-        if (memcmp(party.page + row * W + x, drawn + row * W + x, (size_t)width)) return 0;
-    return 1;
-}
-
 static void list_squad(Listing *list, const uint8_t *drawn)
 {
     static const char *const grounds[6] = {
@@ -300,27 +355,30 @@ static void list_squad(Listing *list, const uint8_t *drawn)
         {"page-squad-card-plain-high", "page-squad-card-plain-low"},
         {"page-squad-card-hand-high", "page-squad-card-hand-low"}};
     const M11_PageSquad *squad = &party.squad;
+    int shown;
     if (!party.noted) return;
     for (int i = 0; i < 4; ++i) {
         const int x = squad->corners[i].x, y = squad->corners[i].y;
         const int low = squad->corners[i].low != 0, mirrored = squad->corners[i].mirrored != 0;
-        if (!squad->corners[i].shown || !still_shown(drawn, x, y, CORNER_W, CORNER_H)) continue;
+        if (!squad->corners[i].shown ||
+            !(shown = still_shown(party.page + y * W + x, W, drawn, x, y, CORNER_W, CORNER_H))) continue;
         list_picture(list, (M11_PagePart){.x = x, .y = y, .width = CORNER_W, .height = CORNER_H,
             .ground = drawn[(y + low * (CORNER_H - 1)) * W + x + mirrored * (CORNER_W - 1)],
-            .mirrored = mirrored, .greyed = squad->corners[i].dimCard},
+            .mirrored = mirrored, .greyed = squad->corners[i].dimCard || shown == 2},
             cards[squad->corners[i].leader != 0][low]);
         list_picture(list, (M11_PagePart){.x = x + mirrored * (CORNER_W - 18), .y = y + (low ? 0 : 6),
             .width = 18, .height = 13, .over = 100, .mirrored = mirrored,
-            .greyed = squad->corners[i].dimBubble}, bubbles[squad->corners[i].chosen != 0][low]);
+            .greyed = squad->corners[i].dimBubble || shown == 2}, bubbles[squad->corners[i].chosen != 0][low]);
     }
-    if (!still_shown(drawn, squad->x, squad->y, SQUAD, SQUAD)) return;
+    shown = still_shown(party.page + squad->y * W + squad->x, W, drawn, squad->x, squad->y, SQUAD, SQUAD);
+    if (!shown) return;
     list_picture(list, (M11_PagePart){.x = squad->x, .y = squad->y, .width = SQUAD, .height = SQUAD,
-        .ground = drawn[squad->y * W + squad->x + SQUAD / 2]}, grounds[squad->ground]);
+        .ground = drawn[squad->y * W + squad->x + SQUAD / 2], .greyed = shown == 2}, grounds[squad->ground]);
     for (int i = 0; i < 4; ++i)
         if (squad->champions[i].shown)
             list_picture(list, (M11_PagePart){.x = squad->champions[i].x - 1, .y = squad->champions[i].y - 1,
                 .width = 19, .height = 19, .ink = squad->champions[i].cloth, .inked = M11_PAGE_CLOTH,
-                .over = squad->champions[i].faint ? 45 : 100}, champions[squad->champions[i].direction]);
+                .over = squad->champions[i].faint ? 45 : 100, .greyed = shown == 2}, champions[squad->champions[i].direction]);
 }
 
 /* The slanting lines between the places on a champion's page: steps of one or
@@ -404,6 +462,7 @@ int m11_modern_page_parts(const uint8_t *page, const uint8_t *drawn, int viewpor
     Listing list = {page, viewportX, viewportY, skipViewport, 0, parts};
     for (int i = 0; i < PART_COUNT; ++i) sieve[PARTS[i].pattern >> 52] = 1;
     scan(page, sieve, list_found, &list);
+    for (int i = 0; i < 2; ++i) list_dimmed(&list, drawn, sieve, i);
     for (int i = 0; i < shape_count; ++i) list_shape(&list, drawn, i);
     for (int i = 0; i < board_count; ++i) list_board(&list, drawn, i);
     list_marchers(&list);

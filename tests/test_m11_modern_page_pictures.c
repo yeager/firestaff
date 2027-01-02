@@ -173,6 +173,19 @@ int main(void)
         m11_modern_hud_scaler_destroy(&fresh);
         CHECK(draw(&fresh, 1, again));
         CHECK(memcmp(again + shoulder, out + shoulder, 3) && !memcmp(again, out, 62 * S * LINE));
+        /* Dark while the party sleeps, and known all the same. */
+        static uint8_t light[sizeof(page)];
+        memcpy(light, page, sizeof(page));
+        memset(page + 120 * 320, 0, 80 * 320);
+        put(260, 130, 12, 5);
+        m11_modern_page_note_dimming(page, 320, 200, 0, 250, 125, 60, 40);
+        for (int row = 62; row < 165; ++row) for (int k = 229; k < 310; ++k)
+            if (!((row ^ k) & 1)) page[row * 320 + k] = 0;
+        CHECK(m11_modern_page_parts(page, page, 0, 40, 1, parts) == 5);
+        CHECK(parts[0].x == 261 && parts[0].greyed && parts[3].greyed && parts[4].greyed);
+        page[140 * 320 + 300] = 3;
+        CHECK(m11_modern_page_parts(page, page, 0, 40, 1, parts) == 4);
+        memcpy(page, light, sizeof(page));
         page[70 * 320 + 260] = 4; /* Something else was drawn on the board. */
         CHECK(m11_modern_page_parts(page, page, 0, 40, 1, parts) == 2);
         page[70 * 320 + 230] = 4;

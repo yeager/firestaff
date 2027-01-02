@@ -331,6 +331,8 @@ static void m11_dm2_darken_panels(const DM2_V1_BootProfile *profile,
             !dm2_v1_boot_query_expanded_rect_receipt(profile, i ? 11u : 9u,
                                                      &panel) || !panel.valid)
             continue;
+        m11_modern_page_note_dimming(fb, width, height, i, panel.rect.x, panel.rect.y,
+                                     panel.rect.w, panel.rect.h);
         for (int y = panel.rect.y; y < panel.rect.y + panel.rect.h; ++y)
             for (int x = panel.rect.x; x < panel.rect.x + panel.rect.w; ++x)
                 if (x >= 0 && x < width && y >= 0 && y < height &&

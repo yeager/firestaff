@@ -61,6 +61,11 @@ typedef struct M11_PageSquad {
 } M11_PageSquad;
 void m11_modern_page_note_squad(const uint8_t *page, int stride, const M11_PageSquad *squad);
 
+/* Remember a box of a page that is about to get every second pixel black, so
+ * that the parts in it are still known and shown darker. Two boxes, 0 and 1. */
+void m11_modern_page_note_dimming(const uint8_t *page, int width, int height,
+    int box, int x, int y, int boxWidth, int boxHeight);
+
 /* List the known parts on a 320x200 page, and the noted shapes that `drawn`
  * still shows, also with every second pixel black. `drawn` is the page as the
  * game drew it, `page` may have such boxes filled in. With skipViewport, the
