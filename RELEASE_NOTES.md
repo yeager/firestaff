@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, open pits are dark holes. From two squares away their back wall looked like a raised block of stone.
 - In DM1 Modern, round shields lie flat on the floor. They hovered above a shadow of their own.
 - In DM1 Modern, steps and turns go on gliding when other programs keep the computer busy. Single late pictures used to turn the glide off for twenty moves.
 - In DM1 Modern, the lamp and the wheel on the Resurrect and Reincarnate buttons have even curves instead of steps.

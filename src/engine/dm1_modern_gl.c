@@ -1507,7 +1507,7 @@ static const char fragment_shader[]=
  "  shaded+=base*fireLight(place.at,n,stoneOpen);\n"
  "  if(carved)shaded+=hearth.part==3?hearth.glow:base*hearth.glow*stoneOpen;\n"
  "  float haze=1.0-exp(-max(place.far-1.8,0.0)*0.16),dark=smoothstep(4.6,9.0,place.far);\n"
- "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-dark);\n"
+ "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*((1.0-dark)*stoneShaft);\n"
  "  if(fixtureKind==5.0)shaded+=base*(1.0-fixtureStone)*0.045*(1.0+1.5*clamp(place.far-1.9,0.0,2.0));\n"
  /* Water mirrors the lit walls, most at a flat angle. */
  "  if(fixtureWet>0.0){float swell=textureLod(stoneMaps,vec3(place.at.xz*0.55,6.0),3.0).a-0.5;\n"

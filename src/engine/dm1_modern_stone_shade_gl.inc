@@ -109,6 +109,7 @@
  /* An open pit in the floor or the ceiling. Follow the ray from the plane to
   * the wall of the shaft. The walls fade with the height. The ceiling bits lie
   * above those of the floor. */
+ "float stoneShaft=1.0;\n"
  "void stonePit(inout StonePlace s){\n"
  " ivec2 c=ivec2(floor(s.at.xz));\n"
  " if(any(lessThan(c,ivec2(0)))||any(greaterThanEqual(c,ivec2(32)))||\n"
@@ -121,6 +122,11 @@
  " s.at+=vec3(d.x*along,-drop,d.y*along);s.far+=along;\n"
  " s.uv=vec2(dot(s.at,s.t),(s.at.y-stoneGround)*0.75/(stoneRoof-stoneGround))/stoneTile;\n"
  " float pixel=s.far/(stoneFocal*stoneView.z*stoneTile);s.gx=vec2(pixel,0);s.gy=vec2(0,pixel);\n"
+ "#ifdef CARVED_STONE\n"
+ /* A hole swallows the light: its wall is darker than the floor at the rim
+  * already, or two squares away it looks like a raised block. */
+ " stoneShaft=drop<0.0?1.0:0.55*exp(-8.0*drop);\n"
+ "#endif\n"
  " s.far+=abs(drop)*5.0+(drop<0.0?2.4:0.0);}\n"
  "#ifdef CARVED_STONE\n"
 #include "dm1_modern_room_gl.inc"

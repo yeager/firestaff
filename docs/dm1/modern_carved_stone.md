@@ -106,7 +106,9 @@ progressive presenter sorts these pixels into materials:
 - Plates and bars on wooden doors become metal, and white beside yellow is gold.
 - Grates and iron doors are rolled steel: cool, smooth and with a broad shine.
   They hide modelled fittings further away.
-- Floor pits become shafts in the carved floor. Ceiling pits are stone.
+- Floor pits become shafts in the carved floor. Their walls are about half as
+  bright as the floor at the rim and darken fast below it (`stoneShaft`), or a
+  pit two squares away looks like a raised block. Ceiling pits are stone.
 - The relief of a wall ends at its foot and its top. Looking past them gave a
   dashed light line, so those pixels take the shade of the joint. Pit sides lie
   outside that range and keep their own rock.

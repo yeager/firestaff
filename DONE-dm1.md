@@ -1,3 +1,9 @@
+## Dark pits in DM1 Modern
+
+The wall of an open pit was as bright as the floor, so at two squares it read as
+a step up. Looked at in nine places on PC 3.4 and in two at 32:9, where the side
+bands follow the same rule.
+
 ## Even curves on the Resurrect and Reincarnate buttons
 
 The lamp and the wheel are still the original's pixels, drawn along their lines
