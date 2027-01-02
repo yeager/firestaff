@@ -43,6 +43,10 @@ int theron_dm1_user_data_alloc(const uint8_t* image, size_t imageSize,
 int theron_dm1_build_dungeon(const TheronDm1Disc* disc, int dungeon,
                              uint8_t** outBytes, size_t* outSize);
 
+/* What a thing to eat gives in this dungeon (0 to 6), junk types 29 to 36.
+ * 0 when that dungeon has no such food. */
+int theron_dm1_food_amount(int dungeon, int junkType);
+
 /* Build the GRAPHICS.DAT image of dungeon 0..6.  The caller frees *outBytes. */
 int theron_dm1_build_graphics(const TheronDm1Disc* disc, int dungeon,
                               uint8_t** outBytes, size_t* outSize);

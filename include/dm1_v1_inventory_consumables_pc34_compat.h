@@ -27,7 +27,8 @@ enum {
 typedef enum {
     DM1_CONSUMABLE_STAT_RULES_PC34_PLUS = 0,
     DM1_CONSUMABLE_STAT_RULES_ATARI_ST_10 = 1,
-    DM1_CONSUMABLE_STAT_RULES_ATARI_ST_11 = 2
+    DM1_CONSUMABLE_STAT_RULES_ATARI_ST_11 = 2,
+    DM1_CONSUMABLE_STAT_RULES_THERON = 3 /* F0348 as in PC 3.4, two potions differ */
 } DM1ConsumableStatisticRulesPc34;
 
 typedef enum {
@@ -51,6 +52,7 @@ typedef struct {
     uint16_t wounds;
     uint16_t poisonDose;
     DM1ConsumableStatisticRulesPc34 statisticRules;
+    int16_t foodAmount; /* of the thing being eaten; 0 takes G0242 */
 } DM1ConsumableChampionPc34;
 
 typedef struct {

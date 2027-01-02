@@ -86135,7 +86135,7 @@ endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_dm1_rules tests/test_theron_dm1_rules.c)
-    target_link_libraries(test_theron_dm1_rules PRIVATE firestaff_m10)
+    target_link_libraries(test_theron_dm1_rules PRIVATE firestaff_theron firestaff_m10)
     if(MSVC)
         target_compile_options(test_theron_dm1_rules PRIVATE /UNDEBUG)
     else()

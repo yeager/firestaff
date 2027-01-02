@@ -3,6 +3,8 @@
  * player; "file offset" is an offset in that dungeon's block. */
 #include "dm1_v1_champion_needs_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include "dm1_v1_inventory_consumables_pc34_compat.h"
+#include "theron_dm1_campaign.h"
 #include "dm1_v1_movement_command_core_pc34_compat.h"
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
 #include "dm1_skill_accumulator_policy.h"
@@ -275,6 +277,49 @@ static void loadedSteps(void)
     assert(DM1_V1_MovementTiming_ComputePartyStepTicksPc34Compat(&party, NULL) == 8);
 }
 
+/* Two potions measured in the original: the gain in health is always even, and
+ * a mana potion that would pass the maximum does nothing. */
+static void potions(void)
+{
+    static const int health[][3] = { /* maximum, power, gain */
+        {900, 100, 226}, {900, 60, 180}, {900, 0, 128}, {904, 0, 130},
+        {996, 60, 200}, {500, 100, 126}, {500, 0, 72}, {40, 100, 10}, {40, 0, 6}
+    };
+    static const int mana[][4] = { /* now, maximum, power, after */
+        {20, 50, 40, 30}, {20, 50, 200, 44}, {30, 50, 200, 30}, {45, 50, 200, 45}
+    };
+    DM1ConsumableChampionPc34 hero;
+    DM1ConsumableResultPc34 result;
+    for (size_t i = 0; i < sizeof health / sizeof *health; i++) {
+        memset(&hero, 0, sizeof hero);
+        hero.statisticRules = DM1_CONSUMABLE_STAT_RULES_THERON;
+        hero.maximumHealth = (int16_t)health[i][0];
+        hero.currentHealth = 3;
+        assert(dm1_inventory_consume_potion_pc34(&hero, 14, health[i][1], NULL, 0, &result));
+        assert(hero.currentHealth == 3 + health[i][2]);
+    }
+    for (size_t i = 0; i < sizeof mana / sizeof *mana; i++) {
+        memset(&hero, 0, sizeof hero);
+        hero.statisticRules = DM1_CONSUMABLE_STAT_RULES_THERON;
+        hero.currentMana = (int16_t)mana[i][0];
+        hero.maximumMana = (int16_t)mana[i][1];
+        assert(dm1_inventory_consume_potion_pc34(&hero, 13, mana[i][2], NULL, 0, &result));
+        assert(hero.currentMana == mana[i][3]);
+    }
+    /* Food: an apple is an apple, a drumstick is not. */
+    assert(theron_dm1_food_amount(0, 29) == 500);
+    assert(theron_dm1_food_amount(0, 35) == 350);
+    assert(theron_dm1_food_amount(2, 35) == 550);
+    assert(theron_dm1_food_amount(6, 30) == 600);
+    assert(theron_dm1_food_amount(6, 35) == 650);
+    assert(theron_dm1_food_amount(3, 29) == 0);
+    memset(&hero, 0, sizeof hero);
+    hero.food = 200;
+    hero.foodAmount = 350;
+    assert(dm1_inventory_consume_food_junk_pc34(&hero, 168 + 6, &result));
+    assert(hero.food == 550);
+}
+
 int main(void)
 {
     struct GameWorld_Compat *world;
@@ -352,6 +397,7 @@ int main(void)
     assert(world);
     attackClock(world);
     loadedSteps();
+    potions();
     memset(&things, 0, sizeof things);
     world->things = &things;
     world->dm1MeleeEdition = DM1_MELEE_EDITION_THERON;

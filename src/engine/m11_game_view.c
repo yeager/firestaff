@@ -250,6 +250,7 @@ static void m11_theron_note_icon(const M11_GameViewState* state, const unsigned 
                                  int width, int height, int icon, int x, int y,
                                  int action);
 static int m11_theron_picture_number(int icon);
+static int m11_theron_campaign_dungeon(const M11_GameViewState* state);
 static M11_GameInputResult m11_theron_campaign_input(M11_GameViewState* state,
                                                      M12_MenuInput input);
 static M11_GameInputResult m11_theron_campaign_click(M11_GameViewState* state,
@@ -41397,8 +41398,9 @@ static int m11_apply_source_potion_effect_pc34(
     sourceChampion.maximumStamina = (int16_t)champ->stamina.maximum;
     sourceChampion.currentMana = (int16_t)champ->mana.current;
     sourceChampion.maximumMana = (int16_t)champ->mana.maximum;
-    sourceChampion.statisticRules =
-        dm1_inventory_statistic_rules_for_graphics_md5_pc34(
+    sourceChampion.statisticRules = state->theronCampaign
+        ? DM1_CONSUMABLE_STAT_RULES_THERON
+        : dm1_inventory_statistic_rules_for_graphics_md5_pc34(
             state->bootAssetMd5);
     sourceChampion.shieldDefense =
         state->world.lifecycle.champions[champ - state->world.party.champions].shieldDefense;
@@ -97066,9 +97068,16 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
     consumableChampion.water = champ->water;
     consumableChampion.wounds = champ->wounds;
     consumableChampion.poisonDose = champ->poisonDose;
-    consumableChampion.statisticRules =
-        dm1_inventory_statistic_rules_for_graphics_md5_pc34(
+    consumableChampion.statisticRules = state->theronCampaign
+        ? DM1_CONSUMABLE_STAT_RULES_THERON
+        : dm1_inventory_statistic_rules_for_graphics_md5_pc34(
             state->bootAssetMd5);
+    if (state->theronCampaign && thingType == THING_TYPE_JUNK && state->world.things &&
+        state->world.things->junks && thingIndex >= 0 &&
+        thingIndex < state->world.things->junkCount)
+        consumableChampion.foodAmount = (int16_t)theron_dm1_food_amount(
+            m11_theron_campaign_dungeon(state),
+            state->world.things->junks[thingIndex].type);
     consumableChampion.shieldDefense = state->world.lifecycle.champions[champ - state->world.party.champions].shieldDefense;
 
     if ((thingType == THING_TYPE_JUNK || thingType == THING_TYPE_POTION) &&

@@ -627,6 +627,12 @@ static void m11_theron_campaign_export(const M11_GameViewState* state,
     }
 }
 
+static int m11_theron_campaign_dungeon(const M11_GameViewState* state)
+{
+    return state->theronCampaign
+        ? ((const M11_TheronCampaign*)state->theronCampaign)->dungeon : -1;
+}
+
 static int m11_theron_campaign_publish(const M11_TheronCampaign* c, int dungeon)
 {
     uint8_t *map = NULL, *art = NULL;

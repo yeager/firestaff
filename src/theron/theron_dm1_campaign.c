@@ -2901,3 +2901,25 @@ int theron_dm1_jp_action(const TheronDm1Disc* disc, int dungeon, int action,
         !block_open(disc, dungeon, &b)) return 0;
     return jp_words(&b, at[dungeon], action - 1 - (action > 35) - (action > 39), text, length);
 }
+
+int theron_dm1_food_amount(int dungeon, int junkType)
+{
+    /* The original (program 0x499A) takes the amount at "picture number minus
+     * the first food picture". Each dungeon numbers only the pictures it has,
+     * without gaps, so a food whose picture moved up gives the amount of the
+     * food before it: a drumstick in the first dungeon fills as little as a
+     * worm round. The numbers below are positions in DM1's list G0242. */
+    static const int16_t amounts[8] = {500, 600, 650, 820, 550, 350, 990, 1400};
+    static const int8_t position[7][8] = {
+        {0, 1, 2, 3, 4, -1, 5, -1},
+        {-1, -1, -1, -1, -1, -1, 1, 2},
+        {0, 1, 2, 3, -1, -1, 4, -1},
+        {-1, -1, -1, -1, -1, -1, 1, -1},
+        {-1, -1, -1, -1, -1, 1, -1, 2},
+        {-1, -1, -1, -1, -1, -1, -1, -1},
+        {-1, 1, -1, -1, -1, -1, 2, -1}
+    };
+    if (dungeon < 0 || dungeon > 6 || junkType < 29 || junkType > 36 ||
+        position[dungeon][junkType - 29] < 0) return 0;
+    return amounts[position[dungeon][junkType - 29]];
+}

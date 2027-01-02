@@ -1,5 +1,29 @@
 ## 2026-12-30 — Native input and scene ownership
 
+## 2027-01-02 — what hurts and what heals a hero
+
+Measured in the original, with the same things done in Firestaff. Three things
+were different and are now as in the original:
+
+- A healing potion gives an even number of points: one more than DM1 when the
+  share of the maximum health is odd (program 0x4941, a carry left over from
+  the division).
+- A mana potion that would take the mana past its maximum gives nothing at all.
+  DM1 gives half of what is too much. The original tries the same, but its
+  halving turns the number negative and it is thrown away (program 0x48C8).
+- Food: the original finds the amount from the picture's number, and every
+  dungeon numbers its own pictures. A drumstick therefore gives 350 in the first
+  dungeon, 600 in the second and fourth, 550 in the third and 650 in the
+  seventh, where DM1 gives 990; a dragon steak 650 instead of 1400; a worm round
+  in the fifth dungeon 600 instead of 350 (program 0x499A). Measured in the first, second, third, fifth and seventh
+  dungeon; the fourth was only read.
+
+The same in both, measured: fireballs, lightning, slime, poison bolts, poison in
+the blood, poison clouds, arrows and daggers, falls, walking into a wall, a door
+closing on the party, stamina, strength, dexterity, wisdom, vitality and shield
+potions, antivenom, water flasks and waterskins. That a healing potion also
+heals wounds by DM1's rule was only read in the program.
+
 ## 2027-01-02 — the last untried rooms
 
 The five rooms that the random walk never entered have been solved by script,

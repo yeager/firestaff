@@ -195,8 +195,9 @@ int dm1_inventory_consume_food_junk_pc34(DM1ConsumableChampionPc34* champion,
                                          int iconIndex,
                                          DM1ConsumableResultPc34* outResult)
 {
-    const int amount = dm1_inventory_food_amount_from_icon_pc34(iconIndex);
+    int amount = dm1_inventory_food_amount_from_icon_pc34(iconIndex);
     clear_result(outResult);
+    if (champion && amount > 0 && champion->foodAmount > 0) amount = champion->foodAmount;
     if (!champion || amount <= 0) {
         return 0;
     }
@@ -271,7 +272,13 @@ int dm1_inventory_consume_potion_pc34(DM1ConsumableChampionPc34* champion,
     case DM1_POTION_EE_PC34:
         mana = clamp_max_pc34(900,
                               (int)champion->currentMana + adjusted + (adjusted - 8));
-        if (mana > champion->maximumMana) {
+        if (mana > champion->maximumMana &&
+            champion->statisticRules == DM1_CONSUMABLE_STAT_RULES_THERON) {
+            /* Theron's Quest (program 0x48E0) halves the excess with a carry
+             * left over, gets a negative sum and throws it away: a potion
+             * that would pass the maximum gives nothing. Measured. */
+            mana = champion->currentMana;
+        } else if (mana > champion->maximumMana) {
             mana -= (mana - max_int_pc34(champion->currentMana, champion->maximumMana)) >> 1;
         }
         champion->currentMana = (int16_t)mana;
@@ -279,6 +286,12 @@ int dm1_inventory_consume_potion_pc34(DM1ConsumableChampionPc34* champion,
     case DM1_POTION_VI_PC34:
         healIterations = max_int_pc34(1, potionPower / 42);
         champion->currentHealth += (int16_t)((int)champion->maximumHealth / counter);
+        if (champion->statisticRules == DM1_CONSUMABLE_STAT_RULES_THERON) {
+            /* Theron's Quest (program 0x4941) adds the quotient with the
+             * division's last bit still in the carry. Measured. */
+            champion->currentHealth +=
+                (int16_t)(((int)champion->maximumHealth / counter) & 1);
+        }
         originalWounds = champion->wounds;
         if (originalWounds) {
             int tries = 10;
