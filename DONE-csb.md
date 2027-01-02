@@ -26692,3 +26692,13 @@ THE END and the Atari ST victory page were seen in test captures. The intro
 ends at most 0.4 seconds later than with plain pixels on four cores. Not seen:
 a real graphics card. The corridor behind the
 entrance doors is still the original's drawing. Tests: `m11_csb_v22_editions_*`.
+
+## FM Towns: the corridor behind the entrance doors
+
+The corridor of `ENTRANCE.C` F0797 was drawn with the wall places of the PC
+version, because it has no runtime that names the edition. FM Towns wall
+pictures then stood in the wrong places. `fmtowns_geometry` now gives it the C696
+places, as `amiga_background_parity` does on Amiga. In the real window the walls
+equal those of the first view of the game; floor and ceiling are mirrored, as
+the parity of square (2,0) asks for. Not compared with the original program.
+Test: `csb_v1_viewport_phase3_rendering`.

@@ -26489,6 +26489,7 @@ static int m11_render_csb_fmtowns_entrance_micro_viewport(
      * opening aperture depend on the eventual dungeon and could leave the
      * C004 red placeholder visible between the door strips. */
     cfg.wall_set_index = 0;
+    cfg.fmtowns_geometry = 1;
     cfg.real_graphics_session = 1;
     cfg.graphic_provider_callback =
         m11_csb_fmtowns_viewport_graphic_provider;

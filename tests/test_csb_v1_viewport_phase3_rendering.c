@@ -1568,6 +1568,48 @@ static void test_native_fmtowns_background_parity(void)
     }
 }
 
+static int test_fmtowns_entrance_graphic(void *user_data, int graphic_index,
+    const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t bitmap[224 * 136];
+    (void)user_data;
+    for (int i = 0; i < 224 * 136; ++i)
+        bitmap[i] = (uint8_t)(1 + ((unsigned int)graphic_index + (unsigned int)i) % 15u);
+    *pixels = bitmap;
+    *width = 224;
+    *height = 136;
+    return 1;
+}
+
+/* ENTRANCE.C F0797 draws a corridor of its own, before any game is loaded.
+ * It needs the wall places of the FM Towns edition all the same. */
+static void test_fmtowns_entrance_geometry(void)
+{
+    static uint8_t screen[3][320 * 200];
+    uint8_t grid[25] = {0};
+    CSB_V1_RuntimeProfile runtime;
+    memset(&runtime, 0, sizeof(runtime));
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    for (int y = 0; y < 5; ++y) grid[y * 5 + 2] = 0x20;
+    grid[2 * 5 + 1] = 0x20;
+    for (int i = 0; i < 3; ++i) {
+        CSB_V1_ViewportConfig cfg;
+        memset(screen[i], 0x55, sizeof(screen[i]));
+        csb_v1_viewport_init(&cfg);
+        cfg.viewport_pixels = screen[i];
+        cfg.viewport_stride = 320;
+        if (i == 0) cfg.runtime_profile = &runtime;
+        cfg.fmtowns_geometry = i == 1;
+        cfg.graphic_provider_callback = test_fmtowns_entrance_graphic;
+        csb_v1_viewport_set_dungeon_grid(&cfg, grid, 5, 5);
+        csb_v1_viewport_render_frame(&cfg, 2, 2, 0);
+    }
+    check_int("entrance.f31.same_as_runtime",
+              memcmp(screen[0], screen[1], sizeof(screen[0])), 0);
+    check_int("entrance.f31.not_pc",
+              memcmp(screen[0], screen[2], sizeof(screen[0])) != 0, 1);
+}
+
 static void test_native_amiga_background_parity(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -12131,6 +12173,7 @@ int main(void)
     test_native_d2_paired_fields_ceiling();
     test_native_d2_paired_fields_two_ceilings();
     test_native_amiga_background_parity();
+    test_fmtowns_entrance_geometry();
     test_native_fmtowns_background_parity();
     test_native_d1_side_ceiling_pits();
     test_fmtowns_ceiling_square_order_without_inline_things();

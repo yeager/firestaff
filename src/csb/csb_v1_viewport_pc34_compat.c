@@ -7733,9 +7733,9 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI)))
         vp.native_floor_ceiling_parity = true;
-    if (cfg->runtime_profile &&
+    if (cfg->fmtowns_geometry || (cfg->runtime_profile &&
         (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA))
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)))
     {
         vp.fmtowns_background_parity = true;
         vp.wall_frame_callback = csb_v1_fmtowns_wall_frame_pc34;

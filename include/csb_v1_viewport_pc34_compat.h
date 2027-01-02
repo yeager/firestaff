@@ -711,6 +711,9 @@ typedef struct CSB_V1_ViewportRuntimeDrawCounts {
     void *alcove_objects_user_data;
     /* F0797's Amiga micro-dungeon has no campaign runtime owner. */
     int amiga_background_parity;
+    /* The same for FM Towns: the wall places of C696 and its floor flip,
+     * for the entrance corridor of F0797 that has no runtime yet. */
+    int fmtowns_geometry;
     /* F0111's chosen flips for the three front center panels. */
     uint8_t ra_flip[3];
     uint8_t ra_state[3];

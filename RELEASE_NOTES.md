@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- On FM Towns, the entrance doors of CSB open on the right corridor, in Original and Modern. Its walls stood in the wrong places and had dark marks.
 - In CSB Modern, apples, flasks, boxes, helmets, crowns and breastplates on the floor are round and upright instead of flattened. Swords, axes and other long things no longer stick into the wall beside them.
 - In CSB Modern, the Serpent Staff on the floor is a green snake, as in the original. It was another staff with a blue stone.
 - In DM1 and CSB Modern, the foot plates on the floor look like a pair of steel boots from every side, and the stone club and the boulder are gray instead of brown.
