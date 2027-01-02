@@ -612,6 +612,8 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
     for (size_t i = 0; i < sizeof(s_figures) / sizeof(s_figures[0]) && !made; ++i)
         if (s_figures[i].type == f->type && !s_figures[i].wall == !f->wall) made = &s_figures[i];
     if (!made || !s_known || scene->body_count >= DM2_SCENE_BODY_MAX) return;
+    /* Without their flower or fruit they are built by hand. */
+    if (f->wall && !f->state && (f->type == 119 || f->type == 120)) return;
     body.model = made->file;
     memcpy(body.tint, made->tint, sizeof(body.tint));
     /* The globe plant is blue-green in the Amiga and FM Towns editions. */
@@ -810,6 +812,10 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     }
     /* The gate machine has one picture for both sides. */
     if (p->type == 70 && !(p->heading & 1)) f->heading = (scene->direction + 2) & 3;
+    /* What moves has a picture at rest (0x10) and three more (0x80, 0x84 and
+     * 0x88), each with one for every side. */
+    if ((p->type == 17 || p->type == 36 || p->type == 41 || p->type == 71) && p->field >= 0x80 && p->field < 0x8c)
+        f->state = 1 + (p->field - 0x80) / 4;
     if (p->type == 24) {
         f->out = (float)p->field;
         return 1;
@@ -828,7 +834,7 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         /* Lightning runs in the ring of the reactor (10/66), around its ball. */
         static const float glare[3] = { 0.25f, 0.55f, 1.0f };
         const DM2_ModernPictures *list = dm2_modern_tap_pictures();
-        int runs = 0;
+        int runs = f->state;
         for (int i = 0; i < list->count && !runs; ++i)
             runs = list->pictures[i].category == 10 && list->pictures[i].type == 66;
         if (runs) {
@@ -1096,6 +1102,23 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
         add_effect(scene, 1, f->x + (f->wall == 1 ? along : f->wall == 2 ? -away : away),
                    f->z + (f->wall == 1 ? -away : f->wall == 2 ? -along : along),
                    0.455f + up, 0.625f + up, 0.11f, 1.0f);
+    }
+    if (f->state && (p->type == 39 || p->type == 75 || p->type == 78)) {
+        /* The burner, the fire trap and the gas flame: low, high and width of
+         * up to two fires for each state. */
+        static const float gas[4][2][3] = { { {0.26f, 0.56f, 0.14f} }, { {0.26f, 0.60f, 0.18f} },
+            { {0.26f, 0.37f, 0.10f}, {0.48f, 0.64f, 0.19f} }, { {0.26f, 0.45f, 0.11f} } };
+        static const float trap[4][2][3] = { { {0.34f, 0.74f, 0.42f} }, { {0.50f, 0.66f, 0.12f} },
+            { {0.50f, 0.57f, 0.06f} }, { {0.50f, 0.57f, 0.06f} } };
+        static const float burner[4][2][3] = { { {0.0f, 0.34f, 0.42f} }, { {0.0f, 0.39f, 0.42f} },
+            { {0.0f, 0.32f, 0.42f} }, { {0.0f, 0.36f, 0.42f} } };
+        const float (*fire)[3] = (p->type == 78 ? gas : p->type == 75 ? trap : burner)[(f->state - 1) & 3];
+        const float away = out + (p->type == 75 ? 0.06f : p->type == 78 ? 0.05f : 0.03f);
+        for (int i = 0; i < 2; ++i)
+            if (fire[i][2] > 0)
+                add_effect(scene, 1, f->x + (f->wall == 2 ? -away : f->wall == 3 ? away : 0),
+                           f->z - (f->wall == 1 ? away : 0), fire[i][0], fire[i][1],
+                           fire[i][2] * (beside && p->type == 39 ? 0.5f : 1.0f), 1.0f);
     }
     /* The screen of a machine at the side is too narrow to read. */
     return known == 1 || p->type == 80 || (beside && wall_screen(p->type));

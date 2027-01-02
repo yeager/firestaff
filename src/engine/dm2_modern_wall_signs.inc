@@ -107,26 +107,40 @@ static void wall_signpost(const DM2_ModernFixture *f)
     else wall_tunic(f);
 }
 
-static void wall_ram(const DM2_ModernFixture *f)
+static void wall_ram(const DM2_ModernFixture *place)
 {
-    static const Dm2Paint mask = { {0.95f, 0.42f, 0.05f}, 3 }, horn = { {0.74f, 0.71f, 0.58f}, 3 };
-    static const Dm2Paint eye = { {0.75f, 0.01f, 0.01f}, 2 };
+    /* How far each of its four states has thrust out, from the side pictures. */
+    static const float thrust[4] = { 0, 11, 43, 55 };
+    const float reach = thrust[place->state & 3];
+    DM2_ModernFixture head = *place;
+    const DM2_ModernFixture *f = &head;
+    static const Dm2Paint bronze = { {0.95f, 0.42f, 0.05f}, 3 }, red = { {0.40f, 0.045f, 0.02f}, 3 };
+    static const Dm2Paint horn = { {0.74f, 0.71f, 0.58f}, 3 };
+    static const Dm2Paint glow = { {0.75f, 0.01f, 0.01f}, 2 }, ice = { {0.05f, 0.45f, 1.1f}, 2 };
+    const Dm2Paint *mask = s_dm2gl.sixteen ? &red : &bronze, *eye = s_dm2gl.sixteen ? &ice : &glow;
     /* A horn from its root, out over the top, round and out to its point. */
     static const float turn[9][4] = { {7, 54, 4, 5.4f}, {15, 49, 6, 5.3f}, {25, 48.5f, 7, 5.0f}, {32, 55, 7, 4.6f},
         {31, 65, 7, 4.1f}, {23.5f, 69.5f, 8, 3.5f}, {17, 64, 10, 2.9f}, {20, 57, 12.5f, 2.2f}, {29, 54, 15, 0.5f} };
     enum { STEPS = 64 };
-    wall_ball(f, 112, 54, 4, 7.5f, 8.5f, 7, &mask);
-    wall_ball(f, 112, 58.5f, 5, 14, 9, 8, &mask);
-    wall_bar(f, 112, 60, 6, 112, 79, 10, 9, 4.4f, 3, &mask);
-    wall_ball(f, 112, 79.5f, 10, 4.6f, 3.6f, 4.4f, &mask);
-    wall_bar(f, 112, 52, 12, 112, 76, 14.2f, 1.6f, 1.2f, 3, &mask);
+    head.out += reach / 160.0f;
+    if (reach > 0) {
+        /* The shaft in its collar. */
+        wall_bar(place, 112, 63, -2, 112, 63, reach + 6, 7.6f, 7.6f, 3, mask);
+        wall_bar(place, 112, 63, -2, 112, 63, 4, 10.5f, 10.5f, 3, &horn);
+        wall_bar(place, 112, 63, 4, 112, 63, 5.5f, 10.5f, 8.4f, 3, &horn);
+    }
+    wall_ball(f, 112, 54, 4, 7.5f, 8.5f, 7, mask);
+    wall_ball(f, 112, 58.5f, 5, 14, 9, 8, mask);
+    wall_bar(f, 112, 60, 6, 112, 79, 10, 9, 4.4f, 3, mask);
+    wall_ball(f, 112, 79.5f, 10, 4.6f, 3.6f, 4.4f, mask);
+    wall_bar(f, 112, 52, 12, 112, 76, 14.2f, 1.6f, 1.2f, 3, mask);
     for (int side = 0; side < 2; ++side) {
         const float s = side ? 1.0f : -1.0f;
         float last[4] = { 0 };
-        wall_bar(f, 112 + 2 * s, 61.5f, 14.5f, 112 + 12 * s, 55.5f, 9, 1.5f, 1.3f, 3, &mask);
+        wall_bar(f, 112 + 2 * s, 61.5f, 14.5f, 112 + 12 * s, 55.5f, 9, 1.5f, 1.3f, 3, mask);
         wall_ball(f, 112 + 6.6f * s, 61, 11.6f, 2.7f, 1.7f, 1.7f, &s_paintDark);
-        wall_ball(f, 112 + 6.4f * s, 61, 12.5f, 1.4f, 1.0f, 1.0f, &eye);
-        wall_bar(f, 112 + 8 * s, 64.5f, 10, 112 + 3.6f * s, 76, 12, 1.5f, 0.8f, 3, &mask);
+        wall_ball(f, 112 + 6.4f * s, 61, 12.5f, 1.4f, 1.0f, 1.0f, eye);
+        wall_bar(f, 112 + 8 * s, 64.5f, 10, 112 + 3.6f * s, 76, 12, 1.5f, 0.8f, 3, mask);
         wall_ball(f, 112 + 1.9f * s, 79, 14.1f, 0.8f, 1.1f, 0.6f, &s_paintDark);
         for (int i = 0; i <= STEPS; ++i) {
             const float t = 8.0f * (float)i / STEPS;
@@ -159,6 +173,13 @@ static void wall_red_plate(const DM2_ModernFixture *f)
     for (int i = 0; i < 6; ++i) wall_plate(f, piece[i], 4, 0, 3, 0.05f, 3, 0, &red);
     wall_strokes(f, outer, 4, 1, 2.8f, 0.75f, &yellow);
     wall_strokes(f, window, 6, 1, 2.8f, 0.55f, &yellow);
+    if (f->state) {
+        /* Pressed, it is lit from behind. */
+        static const Dm2Paint lit = { {1.35f, 1.15f, 0.06f}, 2 };
+        wall_plate(f, window, 6, 1, 2.2f, 0.1f, 3, 0, &lit);
+        wall_strokes(f, (const float[4][2]){ {109, 47.5f}, {109, 41.5f}, {114, 47}, {114, 41} }, 4, 0, 2.5f, 0.7f, &red);
+        return;
+    }
     for (int i = 0; i < 3; ++i)
         wall_bar(f, 109 + 2.2f * (float)i, 42, 1.3f, 109 + 2.2f * (float)i, 46.5f, 1.3f, 0.5f, 0.5f, 3, &s_paintSteel);
 }
@@ -178,7 +199,8 @@ static void wall_blue_plate(const DM2_ModernFixture *f)
     }
     wall_strokes(f, outer, 4, 1, 2.6f, 0.8f, &blue);
     wall_strokes(f, diamond, 4, 1, 2.8f, 0.5f, &blue);
-    wall_ball(f, 114.5f, 50.5f, 1.2f, 1.6f, 1.6f, 0.9f, &s_paintSteel);
+    if (f->state) wall_plate(f, diamond, 4, 1, 2.2f, 0.1f, 3, 0, &(const Dm2Paint){ {0.20f, 0.62f, 1.5f}, 2 });
+    else wall_ball(f, 114.5f, 50.5f, 1.2f, 1.6f, 1.6f, 0.9f, &s_paintSteel);
 }
 
 /* The same chamber in the editions with sixteen colors: a cupboard of rusty

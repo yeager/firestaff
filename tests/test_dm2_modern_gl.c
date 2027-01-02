@@ -198,11 +198,26 @@ int main(int argc, char **argv)
         for (int wall = 1; wall <= 3; ++wall) {
             scene.fixtures[0] = (DM2_ModernFixture){ type, 0,
                 wall == 1 ? 0.0f : wall == 2 ? 0.5f : -0.5f, wall == 1 ? 2.5f : 2.0f, wall, 0 };
+            /* These are gone in their first state, when somebody took them. */
+            scene.fixtures[0].state = type == 69 || type == 70 || type == 126;
             if (!dm2_modern_gl_render(&scene, other, W * 4) ||
                 !memcmp(image, other, sizeof(image))) {
                 fprintf(stderr, "wall fixture %d on wall %d\n", type, wall);
                 check(0, "a wall fixture is visible");
             }
+        }
+    }
+    /* Their states look different. */
+    for (int i = 0; i < 29; ++i) {
+        static const int types[29] = { 5, 9, 11, 25, 26, 29, 30, 31, 41, 43, 45, 46, 48, 54, 65, 69, 70,
+            81, 82, 85, 94, 112, 113, 118, 119, 120, 121, 122, 126 };
+        static uint8_t first[W * H * 4];
+        scene.fixtures[0] = (DM2_ModernFixture){ types[i], 0, 0.0f, 2.5f, 1, 0 };
+        if (!dm2_modern_gl_render(&scene, first, W * 4)) check(0, "a state is drawn");
+        scene.fixtures[0].state = 1;
+        if (!dm2_modern_gl_render(&scene, other, W * 4) || !memcmp(first, other, sizeof(first))) {
+            fprintf(stderr, "wall fixture %d\n", types[i]);
+            check(0, "the states of a wall fixture differ");
         }
     }
     /* What stands free in a square, and the pictures on its floor that do. */

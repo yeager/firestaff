@@ -258,6 +258,24 @@ static void stand_boiler(const Dm2Frame *frame, const DM2_ModernFixture *f)
     wall_ball(f, 112, 13, 0, 3.4f, 3.4f, 3.4f, &s_paintSteel);
 }
 
+/* A crooked arc of lightning between two places, in the units of the wall
+ * things. `bend` is how far it strays. */
+static void stand_arc(const DM2_ModernFixture *f, const float from[3], const float to[3], float bend,
+                      float thick, int seed, const Dm2Paint *paint)
+{
+    enum { PARTS = 14 };
+    float last[3] = { from[0], from[1], from[2] };
+    for (int i = 1; i <= PARTS; ++i) {
+        const float t = (float)i / PARTS, stray = bend * sinf(3.14159f * t);
+        float next[3];
+        for (int c = 0; c < 3; ++c)
+            next[c] = from[c] + (to[c] - from[c]) * t + 2 * stray * (hash3(i, seed, c, 213) - 0.5f);
+        wall_bar(f, last[0], last[1], last[2], next[0], next[1], next[2], thick * (1.1f - 0.6f * t + 0.6f / PARTS),
+                 thick * (1.1f - 0.6f * t), 3, paint);
+        memcpy(last, next, sizeof(last));
+    }
+}
+
 /* The ore on its glowing stand. */
 static void stand_ore(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
@@ -285,11 +303,43 @@ static void stand_ore(const Dm2Frame *frame, const DM2_ModernFixture *f)
                 const float tone = 0.72f + 0.56f * hash3(k, 2 * i + half, 4, 187);
                 Dm2Paint paint = ore;
                 for (int c = 0; c < 3; ++c) paint.color[c] *= tone;
+                if (f->state == 1 || f->state == 2) {
+                    /* It glows yellow from within. */
+                    const float glow = (k < 4 ? 0.35f : 0.15f) + 0.35f * hash3(k, 2 * i + half, 5, 216);
+                    paint.color[0] *= 1 + (s_dm2gl.sixteen ? 2.6f : 0.6f) * glow;
+                    paint.color[1] *= 1 + (s_dm2gl.sixteen ? 0.0f : 1.3f) * glow;
+                }
                 if (k & 1) add_facet(half ? at[k][n] : at[k][i], half ? at[k + 1][n] : at[k][n], half ? at[k][i] : at[k + 1][n], heart, &paint);
                 else add_facet(half ? at[k][n] : at[k][i], half ? at[k + 1][n] : at[k][n], half ? at[k + 1][i] : at[k + 1][i], heart, &paint);
                 if (k & 1 && half) add_facet(at[k][i], at[k + 1][n], at[k + 1][i], heart, &paint);
             }
         }
+    /* Lightning climbs it: all over (1), less (2) and about its foot (3). */
+    for (int i = 0; f->state && i < 16; ++i) {
+        /* Blue, and the color of fire in the Amiga and FM Towns editions. */
+        const Dm2Paint hot = s_dm2gl.sixteen ? (Dm2Paint){ {1.9f, 0.55f, 0.02f}, 2 } : (Dm2Paint){ {0.10f, 0.85f, 1.9f}, 2 };
+        const Dm2Paint core = s_dm2gl.sixteen ? (Dm2Paint){ {2.0f, 1.5f, 0.6f}, 2 } : (Dm2Paint){ {1.2f, 1.9f, 2.1f}, 2 };
+        const int step = f->state, tall = step == 1 ? 5 : step == 2 ? 4 : 1;
+        int at_side = (i + step) % SIDES;
+        for (int k = 0; k < tall; ++k) {
+            const int next = k > 3 ? at_side : (at_side + (hash3(i, k, step, 214) > 0.5f ? 1 : SIDES - 1)) % SIDES;
+            const float *p = at[k][at_side], *q = at[k + 1][next];
+            float last[3] = { p[0], p[1], p[2] };
+            for (int n = 1; n <= 7; ++n) {
+                const float t = (float)n / 7, stray = n < 7 ? 0.05f : 0.0f;
+                float way[3], out = 0;
+                for (int c = 0; c < 3; ++c)
+                    way[c] = p[c] + (q[c] - p[c]) * t + stray * (hash3(i * 5 + k, n + 7 * step, c, 215) - 0.5f);
+                /* It lies on the surface, not inside. */
+                out = 1.0f + 0.012f / fmaxf(0.03f, hypotf(way[0] - heart[0], way[2] - heart[2]));
+                way[0] = heart[0] + (way[0] - heart[0]) * out;
+                way[2] = heart[2] + (way[2] - heart[2]) * out;
+                add_bar(last, way, 0.0046f - 0.0008f * (float)k, 0.0042f - 0.0008f * (float)k, 2, k ? &hot : &core);
+                memcpy(last, way, sizeof(last));
+            }
+            at_side = next;
+        }
+    }
     add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, cone, SDL_arraysize(cone), 8, 3, &green, 0);
     add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, ring, SDL_arraysize(ring), 32, 3, &s_paintBrass, 0);
     for (int i = 0; i < 4; ++i) {
@@ -558,6 +608,23 @@ static void stand_reactor(const Dm2Frame *frame, const DM2_ModernFixture *f)
         wall_bar(f, x, 78, out, x, 60, out, 1.8f, 1.4f, 3, &s_paintSteel);
         wall_ball(f, x, 57, out, 4, 4, 4, &amber);
     }
+    if (f->state) {
+        /* Lightning strikes its point (1), runs down to the dome (2) and over
+         * to the insulators (3). */
+        static const Dm2Paint hot = { {0.10f, 0.75f, 1.9f}, 2 }, core = { {1.2f, 1.9f, 2.1f}, 2 };
+        for (int i = 0; i < 12; ++i) {
+            const float a = 0.5236f * (float)i + 0.3f;
+            if (f->state == 1 && i < 5)
+                stand_arc(f, (float[3]){ 112 + 7 * (float)(i - 2), -4, 5 }, (float[3]){ 112 + 4 * (float)(i - 2), 16 + 4 * (float)i, 7 },
+                          6, i & 1 ? 0.75f : 0.5f, i, i & 1 ? &core : &hot);
+            else if (f->state == 2)
+                stand_arc(f, i & 1 ? (float[3]){ 112, 14, 5 } : (float[3]){ 112 + 8 * cosf(a), 31, 8 * sinf(a) },
+                          (float[3]){ 112 + 37 * cosf(a), 41, 37 * sinf(a) }, 5, i & 1 ? 0.45f : 0.7f, 20 + i, i % 3 ? &hot : &core);
+            else if (f->state == 3 && i < 8)
+                stand_arc(f, (float[3]){ 112 + (i & 1 ? 30.0f : -30.0f), 37, i & 2 ? 14.0f : -14.0f },
+                          (float[3]){ i & 1 ? 158.0f : 66.0f, 55, i & 2 ? 32.0f : -32.0f }, 8, i & 4 ? 0.7f : 0.5f, 40 + i, i & 4 ? &hot : &core);
+        }
+    }
 }
 
 /* A broken case of glass around two switches. */
@@ -718,6 +785,10 @@ static void stand_portal(const DM2_ModernFixture *f)
 /* The pump: a boxer of two flywheels that drives a bellows. */
 static void stand_pump(const DM2_ModernFixture *f)
 {
+    /* Each picture turns the wheels a quarter and the crank follows. */
+    const float round = -1.5708f * (float)f->state;
+    const float pin_x = 87 + 14 * cosf(round), pin_y = 59 + 14 * sinf(round);
+    const float end = pin_x + sqrtf(28.0f * 28.0f - (pin_y - 59) * (pin_y - 59));
     static const Dm2Paint wheel = { {0.44f, 0.40f, 0.27f}, 1 };
     stand_box(f, 58, 88, -34, 156, 103, 34, 4, &s_paintOak);
     stand_box(f, 57, 86, -35, 157, 88.5f, 35, 3, &s_paintPlate);
@@ -726,7 +797,7 @@ static void stand_pump(const DM2_ModernFixture *f)
         wall_boss(f, 87, 59, 20, 20, (const float[6][2]){ {0, out - 3}, {0.95f, out - 3}, {1, out - 2}, {1, out + 2},
                   {0.95f, out + 3}, {0, out + 3} }, 6, 40, 0, &wheel);
         for (int k = 0; k < 6; ++k) {
-            const float a = 1.0472f * (float)k;
+            const float a = round + 1.0472f * (float)k;
             wall_ring(f, 87 + 14 * cosf(a), 59 + 14 * sinf(a), out + 3, 2.6f, 2.6f, 0.9f, &s_paintGold);
             wall_ball(f, 87 + 14 * cosf(a), 59 + 14 * sinf(a), out + 3, 2.2f, 2.2f, 0.5f, &s_paintDark);
         }
@@ -735,8 +806,9 @@ static void stand_pump(const DM2_ModernFixture *f)
     }
     wall_bar(f, 87, 59, -20, 87, 59, 24, 3.4f, 3.4f, 3, &s_paintSteel);
     stand_box(f, 72, 78, 0, 102, 87, 14, 4, &s_paintOak);
-    wall_bar(f, 101, 59, 28, 121, 59, 28, 1.8f, 1.8f, 3, &s_paintSteel);
-    wall_ball(f, 101, 59, 28, 4.4f, 4.4f, 2.4f, &s_paintRust);
+    wall_bar(f, pin_x, pin_y, 29, end, 59, 29, 1.8f, 1.8f, 3, &s_paintSteel);
+    wall_bar(f, end - 3, 59, 29, 122, 59, 27, 3.4f, 3.4f, 3, &s_paintSteel);
+    wall_ball(f, pin_x, pin_y, 29, 4.4f, 4.4f, 2.4f, &s_paintRust);
     wall_bar(f, 120, 59, 26, 137, 59, 26, 7, 7, 3, &s_paintSteel);
     for (int i = 0; i < 2; ++i) {
         const float x = i ? 139.0f : 127.0f;

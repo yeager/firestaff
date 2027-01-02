@@ -154,6 +154,17 @@ static void wall_keyhole(const DM2_ModernFixture *f, float x, float y, float siz
     const float at[2][2] = { {1, out + 0.35f}, {0, out + 0.35f} };
     wall_boss(f, x, y, size, size, at, 2, 14, 0, &s_paintDark);
     wall_plate(f, slot, 4, out, out + 0.36f, 0.05f, 3, 0, &s_paintDark);
+    if (f->state) {
+        /* The key is left in it, turned. */
+        const float mid = y + 0.9f * size;
+        wall_bar(f, x, mid, out, x, mid, out + 3.0f * size, 0.42f * size, 0.42f * size, 3, &s_paintGold);
+        for (int i = 0; i < 10; ++i) {
+            const float a = 0.62832f * (float)i, b = a + 0.62832f, r = 1.5f * size;
+            wall_bar(f, x + 0.5f * r * cosf(a), mid + r * sinf(a), out + 4.2f * size + 0.9f * r * cosf(a),
+                     x + 0.5f * r * cosf(b), mid + r * sinf(b), out + 4.2f * size + 0.9f * r * cosf(b),
+                     0.36f * size, 0.36f * size, 3, &s_paintGold);
+        }
+    }
 }
 
 static void wall_studs(const DM2_ModernFixture *f, const float (*at)[2], int count, float r,
@@ -954,19 +965,21 @@ static void wall_drum(const DM2_ModernFixture *f)
                                      {159, 64}, {159, 121} };
     static const float out_[8][2] = { {57, 121}, {57, 61}, {66, 44}, {92, 26}, {132, 26}, {158, 44},
                                       {167, 61}, {167, 121} };
-    const float o = -26;
+    /* It presses the bellows together and lets go. */
+    static const float pressed[4] = { 69, 76, 86, 76 };
+    const float o = -26, top = pressed[f->state & 3];
     static const Dm2Paint red = { {0.50f, 0.045f, 0.03f}, 3 };
     const Dm2Paint *disc = s_dm2gl.sixteen ? &red : &s_paintOak;
     for (int i = 0; i < 7; ++i)
         wall_plate(f, (const float[4][2]){ {out_[i][0], out_[i][1]}, {out_[i + 1][0], out_[i + 1][1]},
                    {in_[i + 1][0], in_[i + 1][1]}, {in_[i][0], in_[i][1]} }, 4, -9, 5, 1.2f, 3, 0,
                    &s_paintStone);
-    wall_bar(f, 111, 28, o, 111, 68, o, 3.2f, 3.2f, 3, &s_paintSteel);
+    wall_bar(f, 111, 28, o, 111, top, o, 3.2f, 3.2f, 3, &s_paintSteel);
     wall_ball(f, 111, 42, o, 9, 7, 9, &s_paintSteel);
-    wall_ball(f, 111, 69, o, 31, 2.4f, 25, disc);
-    wall_bar(f, 111, 68.5f, o, 111, 72, o, 31, 30, 4, disc);
+    wall_ball(f, 111, top, o, 31, 2.4f, 25, disc);
+    wall_bar(f, 111, top - 0.5f, o, 111, top + 3, o, 31, 30, 4, disc);
     for (int i = 0; i < 9; ++i) {
-        const float y = 74.0f + 4.4f * (float)i;
+        const float y = top + 5 + (109.2f - top - 5) / 8 * (float)i;
         wall_ball(f, 111, y, o, 26, 3.2f, 23, &s_paintBlack);
     }
     wall_bar(f, 111, 113, o, 111, 117, o, 30, 31, 4, disc);
@@ -1001,6 +1014,7 @@ static void wall_miner(const DM2_ModernFixture *f)
                      &s_paintBone);
         }
     wall_ball(f, 120, 70, 6, 6, 4, 3.5f, &s_paintBone);
+    if (!f->state) return; /* somebody has taken its axe */
     wall_bar(f, 86, 46, 12, 102, 77, 12, 1.0f, 1.0f, 4, &s_paintOak);
     wall_plate(f, (const float[6][2]){ {76, 39}, {82, 41}, {90, 41}, {93, 50}, {84, 49}, {77, 45} }, 6,
                10.5f, 13, 0.8f, 3, 0, &s_paintSteel);
@@ -1020,7 +1034,7 @@ static void wall_mill(const DM2_ModernFixture *f)
 {
     static const Dm2Paint wet = { {0.42f, 0.30f, 0.18f}, 0 };
     static const Dm2Paint foam = { {0.75f, 0.95f, 1.25f}, 3 };
-    const float x = 105, y = 75, o = 17;
+    const float x = 105, y = 75, o = 17, turn = 0.5235988f / 5 * (float)(f->state % 5);
     float in[3];
     wall_at(f, 122, 60, -100, in);
     add_patch(falls_point, f, 40, 20, 3, in, (float[2]){ 0.3f, 0.2f }, &s_paintWater, 0);
@@ -1029,14 +1043,14 @@ static void wall_mill(const DM2_ModernFixture *f)
                   9 + 6 * sinf(2.3f * (float)i), 3.2f, 2.2f, 3, &foam);
     for (int side = 0; side < 2; ++side)
         for (int i = 0; i < 24; ++i) {
-            const float a = 0.2617994f * (float)i, b = a + 0.2617994f, out = o + (side ? 5.0f : -5.0f);
+            const float a = 0.2617994f * (float)i + turn, b = a + 0.2617994f, out = o + (side ? 5.0f : -5.0f);
             wall_bar(f, x + 28 * cosf(a), y + 26 * sinf(a), out, x + 28 * cosf(b), y + 26 * sinf(b), out,
                      1.8f, 1.8f, 4, &wet);
             if (i & 1) continue;
             wall_bar(f, x, y, out, x + 38 * cosf(a), y + 35 * sinf(a), out, 1.5f, 1.3f, 4, &wet);
         }
     for (int i = 0; i < 12; ++i) {
-        const float a = 0.5235988f * (float)i, cx = cosf(a), cy = 0.93f * sinf(a);
+        const float a = 0.5235988f * (float)i + turn, cx = cosf(a), cy = 0.93f * sinf(a);
         const float at[4][3] = { {x + 32 * cx, y + 32 * cy, o - 9}, {x + 41 * cx, y + 41 * cy, o - 9},
                                  {x + 41 * cx, y + 41 * cy, o + 9}, {x + 32 * cx, y + 32 * cy, o + 9} };
         wall_sheet(f, at, (float[3]){ x - cy, y + cx, o }, 4, &wet);
@@ -1052,7 +1066,7 @@ static void wall_spikes(const DM2_ModernFixture *f)
     static const Dm2Paint tar = { {0.22f, 0.17f, 0.14f}, 0 };
     const float x = 112, y = 75, o = 10;
     for (int i = 0; i < 8; ++i) {
-        const float a = 0.7854f * (float)i + 0.12f, cx = cosf(a), cy = sinf(a);
+        const float a = 0.7854f * (float)i + 0.31f - 0.7854f / 4 * (float)(f->state & 3), cx = cosf(a), cy = sinf(a);
         wall_bar(f, x + 10 * cx, y + 9 * cy, o, x + 40 * cx, y + 36 * cy, o, 4.6f, 3.6f, 4, &wood);
         wall_bar(f, x + 40 * cx, y + 36 * cy, o, x + 53 * cx, y + 46 * cy, o, 3.6f, 0.1f, 4, &tar);
     }
@@ -1071,8 +1085,14 @@ static void wall_ledges(const DM2_ModernFixture *f)
     static const Dm2Paint old = { {0.68f, 0.40f, 0.18f}, 0 };
     static const Dm2Paint pipe = { {0.42f, 0.47f, 0.54f}, 1 };
     wall_bar(f, -4, 8, 19, 228, 8, 19, 2.6f, 2.6f, 3, &pipe);
-    for (int side = 0; side < 2; ++side) {
-        const float x = side ? 151.0f : 1.0f, post = side ? 187.0f : 35.0f;
+    /* They hang from a belt that runs to the right, a square in six steps. */
+    for (int side = 0; side < (f->state % 6 ? 1 : 2); ++side) {
+        const float x = -4.5f + 160.0f * (float)side + 26.667f * (float)(f->state % 6), post = x + 35;
+        if (f->type == 65 && f->state) {
+            /* A hatch below empties it. */
+            static const float open[6] = { 0, 4, 15, 15, 12, 4 };
+            wall_box(f, x + 13, 46, x + 60, 46 + open[f->state % 6], 16, &old);
+        }
         for (int i = 0; i < 4; ++i) {
             const float y = 26.0f + 5.1f * (float)i, in = 2.3f * (float)i;
             wall_plate(f, (const float[4][2]){ {x + in, y}, {x + 73 - in, y}, {x + 70.8f - in, y + 4.8f},
@@ -1122,13 +1142,14 @@ static void wall_roots(const DM2_ModernFixture *f)
             {112 + (reach + 9) * cosf(a - bend), 41 + (reach + 9) * sinf(a - bend), -1, 0.8f} };
         wall_limb(f, root, 4, &dead);
     }
-    /* The key in it. */
+    /* The key in it, which points the other way when it is turned. */
+    const float x = f->state ? 132.0f : 93.0f;
     for (int i = 0; i < 12; ++i) {
         const float a = 0.5236f * (float)i, b = a + 0.5236f;
-        wall_bar(f, 93 + 4.6f * cosf(a), 43.5f + 6.6f * sinf(a), 9, 93 + 4.6f * cosf(b),
+        wall_bar(f, x + 4.6f * cosf(a), 43.5f + 6.6f * sinf(a), 9, x + 4.6f * cosf(b),
                  43.5f + 6.6f * sinf(b), 9, 1.3f, 1.3f, 3, &s_paintSteel);
     }
-    wall_bar(f, 97, 43, 9, 112, 43, 2, 1.7f, 1.5f, 3, &s_paintSteel);
+    wall_bar(f, f->state ? 128 : 97, 43, 9, 112, 43, 2, 1.7f, 1.5f, 3, &s_paintSteel);
 }
 
 /* A petal or leaf from its root to its tip, `wide` across. */
@@ -1170,6 +1191,8 @@ static void wall_plant(const DM2_ModernFixture *place)
     static const Dm2Paint cap = { {0.62f, 0.34f, 0.22f}, 3 };
     static const Dm2Paint pad[3] = { { {0.07f, 0.75f, 0.36f}, 3 }, { {0.08f, 0.52f, 0.12f}, 3 }, { {0.05f, 0.62f, 0.50f}, 3 } };
     static const Dm2Paint twig = { {1.35f, 0.55f, 0.12f}, 3 };
+    /* State 0 is what is left when somebody has picked it. */
+    if (!f->state && f->type != 119 && f->type != 120) return;
     sunk.out -= 0.07f;
     if (f->figure) {
         for (int i = 0; f->type == 119 && i < 26; ++i) {
@@ -1208,12 +1231,12 @@ static void wall_plant(const DM2_ModernFixture *place)
                 {0.45f * 129 + 0.55f * r[0], 107, 0.5f * (13 + r[2]), 2.9f}, {r[0], r[1], r[2], 1.8f} };
             wall_limb(f, root, 3, &coral);
         }
-        for (int i = 0; i < 6; ++i) {
+        for (int i = 0; f->state && i < 6; ++i) {
             const float *t = tips[i];
             wall_petal(f, (const float[3][3]){ {118, 73, 18}, {0.5f * (118 + t[0]), 0.5f * (73 + t[1]) - 3, 25},
                        {t[0], t[1], 17} }, i == 0 || i == 3 ? 4.6f : 3.8f, &s_paintWhite);
         }
-        wall_ball(f, 118, 73, 19, 3, 2.6f, 2.4f, &sky);
+        if (f->state) wall_ball(f, 118, 73, 19, 3, 2.6f, 2.4f, &sky);
         for (int i = 0; i < 26; ++i) {
             const float x = 74.0f + 3.4f * (float)i, o = 12 + 8 * sinf(2.6f * (float)i);
             wall_petal(f, (const float[3][3]){ {x, 121, o}, {x + 1, 116, o + 3},
@@ -1240,7 +1263,7 @@ static void wall_plant(const DM2_ModernFixture *place)
             wall_petal(f, (const float[3][3]){ {115, 60, 12}, {115 + 11 * cosf(a), 58, 12 + 10 * sinf(a)},
                        {115 + 11 * cosf(a), 48, 12 + 11 * sinf(a)} }, 3.6f, &twig);
         }
-        wall_ball(f, 115, 43, 12, 15, 13.5f, 13, &coral);
+        if (f->state) wall_ball(f, 115, 43, 12, 15, 13.5f, 13, &coral);
     } else {
         static const float stem[][4] = { {111, 116, 9, 2.2f}, {113, 100, 10, 2.0f}, {112, 88, 11, 1.8f},
                                          {114, 76, 13, 1.2f} };
@@ -1473,6 +1496,7 @@ static void wall_small_thing(const DM2_ModernFixture *f)
     case 46:
         wall_lip(f, 103, 49, 9, 11);
         wall_ball(f, 103, 49, -14, 11, 13, 7, &s_paintDark);
+        if (!f->state) break; /* somebody has taken the stone */
         /* A cut blue stone that stands out of its hole, lit from within. */
         wall_box(f, 97, 47, 108, 58, 5, &(const Dm2Paint){ {0.02f, 0.11f, 0.38f}, 2 });
         wall_box(f, 99, 49, 106, 56, 6.5f, &(const Dm2Paint){ {0.03f, 0.26f, 0.56f}, 2 });
@@ -1526,7 +1550,7 @@ static void wall_small_thing(const DM2_ModernFixture *f)
         wall_keyhole(f, 110, 33.5f, 1.9f, 4.8f);
         break;
     case 31:
-        wall_drop(f, 113, 61, 9.6f, 0, 4, &s_paintRedPlate);
+        wall_drop(f, 113, 61, 9.6f, 0, 4, s_dm2gl.sixteen ? &(const Dm2Paint){ {3.2f, 0.20f, 0.12f}, 1 } : &s_paintRedPlate);
         wall_keyhole(f, 113, 63, 1.6f, 4);
         for (int i = 0; i < 9; ++i) {
             const float turn = 0.698f * (float)i + 0.35f;
@@ -1560,6 +1584,16 @@ static void wall_small_thing(const DM2_ModernFixture *f)
     case 41:
         wall_board(f, 105, 41, 122, 59, 4, 0, &s_paintOak);
         wall_window(f, 106.5f, 42.5f, 120.5f, 57.5f, 2, 5, 3, &s_paintBronze);
+        if (f->state) {
+            /* It has been pressed and shines. */
+            static const Dm2Paint lit = { {1.15f, 0.80f, 0.08f}, 2 }, mark = { {0.62f, 0.36f, 0.03f}, 2 };
+            wall_box(f, 108, 44, 119, 56, 4.4f, &lit);
+            for (int i = 0; i < 4; ++i)
+                wall_box(f, 110.5f + 3.6f * (float)(i & 1), 47 + 3.6f * (float)(i / 2),
+                         113 + 3.6f * (float)(i & 1), 49.5f + 3.6f * (float)(i / 2), 4.8f, &mark);
+            break;
+        }
+        wall_box(f, 108, 44, 119, 56, 2.2f, &s_paintBlack);
         wall_box(f, 109.5f, 46, 117.5f, 54, 5.5f, &s_paintBronze);
         for (int i = 0; i < 4; ++i)
             wall_box(f, 110.5f + 3.6f * (float)(i & 1), 47 + 3.6f * (float)(i / 2),
@@ -1584,15 +1618,16 @@ static void wall_small_thing(const DM2_ModernFixture *f)
                    (float[3]){ 112.5f, 45, 0 }, 3, &s_paintSteel);
         wall_sheet(f, (const float[4][3]){ {119, 31, 3}, {116, 48, 10}, {116, 48, 3}, {119, 47, 3} },
                    (float[3]){ 112.5f, 45, 0 }, 3, &s_paintSteel);
-        for (int k = 0; k < 11; ++k)
+        /* Pulled, it hangs lower. */
+        for (int k = 0; k < (f->state ? 17 : 11); ++k)
             for (int i = 0; i < 2; ++i) {
                 const float a = 0.8f * (float)k + 3.1416f * (float)i, b = a + 0.8f;
                 const float y = 46.0f + 3.0f * (float)k;
                 wall_bar(f, 112 + 1.1f * cosf(a), y, 7 + 1.1f * sinf(a), 112 + 1.1f * cosf(b),
                          y + 3.2f, 7 + 1.1f * sinf(b), 1.2f, 1.2f, 4, &s_paintRope);
             }
-        wall_ring(f, 112, 67, 7, 2.4f, 2.0f, 2.0f, &s_paintRope);
-        wall_ball(f, 112, 67, 7.4f, 4.4f, 3.6f, 3.6f, &s_paintRope);
+        wall_ring(f, 112, f->state ? 87 : 67, 7, 2.4f, 2.0f, 2.0f, &s_paintRope);
+        wall_ball(f, 112, f->state ? 87 : 67, 7.4f, 4.4f, 3.6f, 3.6f, &s_paintRope);
         break;
     case 63: {
         static const Dm2Paint rust = { {0.78f, 0.20f, 0.05f}, 1 };
@@ -1602,9 +1637,26 @@ static void wall_small_thing(const DM2_ModernFixture *f)
         wall_studs(f, (const float[4][2]){ {90, 46}, {133, 46}, {90, 78}, {133, 78} }, 4, 1.3f, 4,
                    &s_paintSteel);
         wall_ring(f, 111.5f, 61.5f, 4.5f, 15, 15, 1.2f, &s_paintBrass);
-        /* A globe of glass bulges out, with a dark seam around its middle. */
-        wall_ball(f, 111.5f, 61.5f, 3, 13.4f, 13.4f, 15, &globe);
-        wall_ball(f, 111.5f, 62, 3, 13.55f, 0.55f, 15.15f, &s_paintBlack);
+        if (f->state < 2) {
+            /* An eyeball under its lids, with a dark seam where they meet. */
+            wall_ball(f, 111.5f, 61.5f, 3, 13.4f, 13.4f, 15, &globe);
+            wall_ball(f, 111.5f, 62, 3, 13.55f, 0.55f, 15.15f, &s_paintBlack);
+        } else {
+            /* It opens (2, 3), looks ahead (4), to its sides (5, 6), or is
+             * an empty socket (7). */
+            static const Dm2Paint white = { {1.55f, 1.55f, 1.60f}, 1 }, iris = { {0.95f, 0.03f, 0.02f}, 1 };
+            static const float look[8] = { 0, 0, 0, 0, 0, -6.0f, 6.0f, 0 };
+            const int step = f->state & 7;
+            const float x = 111.5f + look[step], apart = step == 2 ? 7.6f : step == 3 ? 9.0f : 9.8f;
+            const float front = 3 + 13 * sqrtf(1 - look[step] * look[step] / 158);
+            wall_ball(f, 111.5f, 61.5f, 3, 12.6f, 12.6f, step == 7 ? 4 : 13, step == 7 ? &s_paintBlack : &white);
+            if (step != 7) {
+                wall_ball(f, x, 61.5f, front - 1.4f, 4.7f, 4.9f, 2.6f, &iris);
+                wall_ball(f, x, 61.5f, front + 0.4f, 2.1f, 2.5f, 1.3f, &s_paintBlack);
+            }
+            wall_ball(f, 111.5f, 61.5f - apart, 3, 13.2f, 5.4f, 13.8f, &globe);
+            wall_ball(f, 111.5f, 61.5f + apart + 0.6f, 3, 13.0f, 5.0f, 13.6f, &globe);
+        }
         for (int i = 0; i < 2; ++i) {
             const float x = i ? 128.5f : 94.5f;
             wall_bar(f, x, 48, 8, x, 75, 8, 1.8f, 1.8f, 3, &s_paintSteel);
@@ -1672,6 +1724,27 @@ static void wall_small_thing(const DM2_ModernFixture *f)
                   36, 0, pane);
         for (int i = 1; i < 4; ++i)
             wall_ring(f, 111, 63.5f, 2.6f, 5.2f * (float)i, 5.2f * (float)i, 0.8f, pane);
+        for (int k = 0; k < (f->state > 4 ? 4 : f->state); ++k) {
+            /* One quarter after another becomes a piece of a starry sky. */
+            static const float turn[4] = { 3.14159f, 4.71239f, 0, 1.5708f };
+            static const Dm2Paint night = { {0.01f, 0.05f, 0.30f}, 2 }, cloud = { {0.04f, 0.26f, 0.95f}, 2 };
+            static const Dm2Paint star = { {0.65f, 1.25f, 1.6f}, 2 };
+            float arc[9][2] = { {111, 63.5f} };
+            for (int i = 0; i < 8; ++i) {
+                arc[i + 1][0] = 111 + 21.5f * cosf(turn[k] + 0.2244f * (float)i);
+                arc[i + 1][1] = 63.5f + 21.5f * sinf(turn[k] + 0.2244f * (float)i);
+            }
+            wall_plate(f, arc, 9, 3, 3.5f, 0.1f, 3, 0, &night);
+            for (int i = 0; i < 14; ++i) {
+                const float a = turn[k] + 0.14f + 0.095f * (float)i, r = 6 + 0.95f * (float)i;
+                wall_bar(f, 111 + r * cosf(a), 63.5f + r * sinf(a), 3.4f, 111 + (r + 1.3f) * cosf(a + 0.1f),
+                         63.5f + (r + 1.3f) * sinf(a + 0.1f), 3.4f, 1.3f - 0.05f * (float)i, 1.2f - 0.05f * (float)i, 3, &cloud);
+            }
+            for (int i = 0; i < 9; ++i) {
+                const float a = turn[k] + 0.12f + 1.33f * hash3(i, k, 7, 211), r = 4 + 16 * hash3(i, k, 7, 212);
+                wall_ball(f, 111 + r * cosf(a), 63.5f + r * sinf(a), 3.7f, i % 3 ? 0.55f : 1.0f, i % 3 ? 0.55f : 1.0f, 0.5f, &star);
+            }
+        }
         wall_box(f, 110.2f, 43, 111.8f, 84, 3.8f, &s_paintDark);
         wall_box(f, 91, 62.7f, 131, 64.3f, 3.8f, &s_paintDark);
         wall_ring(f, 111, 63.5f, 4, 24, 24, 3.4f, &s_paintGold);

@@ -268,6 +268,17 @@ its square is, and depth only decides what hides what.
 - Messages and the pointer are the pixels that differ between the finished
   frame and the recorded view.
 
+### States
+
+A wall picture (category 9) has four fields for each state, so
+`DM2_ModernFixture.state` is the field divided by four. The building functions
+read it: a key in a lock, a longer rope, an open eye, a flame. A new wall thing
+needs its states checked too; most types have two and some have eight.
+
+Machines that are creatures (17 the ore, 36 the capstan, 41 the reactor and 71
+the pump) rest in field 0x10 and move through 0x80, 0x84 and 0x88, which become
+the states 1 to 3. All editions number these in the same way.
+
 ## Steps and turns
 
 A step or a quarter turn glides for 180 ms. The game has moved at once, so the

@@ -92,6 +92,13 @@
 - In DM2 Modern, trees in the Amiga and FM Towns editions have bright green crowns and brown trunks at every distance, and the living trees in the mist are a clear dark purple. The crowns turned black further away.
 - In DM2 Modern, pits in the caves are black holes instead of lit hollows, the altar with the sign of water is gray stone with old blood on it, and undergrowth has pale dead leaves (PC) or blue-green clover (Amiga and FM Towns). The entwined tree has a thinner crown and ivy about its foot.
 - In DM2 Modern, nights outdoors in the Amiga and FM Towns editions are blue, as in the original: trees, roots and hedges no longer glow orange and bright green. Boulders in dark caves are red like the rock there, and the tusk plant rises out of the ground as slowly as in the original.
+- In DM2 Modern, things on the walls follow their state as in Original: keys
+  sit in their locks, pulled ropes hang lower, pressed buttons shine, the
+  burner and the gas pipe burn, the star window fills, the eye opens and looks
+  about, ladders break, and picked flowers and fruit are gone.
+- In DM2 Modern, the battering rams thrust, the capstan, the mill and the
+  spiked wheel turn, the pump works its crank, and lightning climbs the ore
+  and the reactor.
 - In DM2 Modern, the spell that harms spirits bursts into blue and white splinters, and the poison spell is a dark green cloud, as in the original. Both looked like colored fireballs.
 - In DM2 Modern, the floating steel balls are lit when they come right up to the party. They were black there.
 - In DM2 Modern, the slime breaks up into puddles when it dies, the two mages sink into a wide heap of robes, and the tusk plant collapses instead of fading away.

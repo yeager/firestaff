@@ -593,7 +593,22 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         /* They go on through their hatch, see find_hatch. */
         wall_ladder(f, 4, &s_paintOak, f->type == 60 ? -50.0f : 6.0f, f->type == 60 ? 121 : 175);
         break;
+    case 121:
+        /* The way up without its ladder is state 1. */
+        if (!f->state) wall_ladder(f, 4, s_dm2gl.sixteen ? &(const Dm2Paint){ {0.11f, 0.12f, 0.085f}, 0 } : &s_paintGray, -50.0f, 121);
+        break;
     case 122:
+        if (!f->state) {
+            /* A broken one. */
+            const Dm2Paint wood = s_dm2gl.sixteen ? (Dm2Paint){ {0.11f, 0.12f, 0.085f}, 0 } : s_paintGray;
+            wall_ladder(f, 4, &wood, 66, 175);
+            for (int i = 0; i < 2; ++i) {
+                const float x = i ? 124.0f : 99.0f;
+                wall_bar(f, x, 84, 6, x, i ? 12.0f : 16.0f, 6, 2.6f, 1.6f, 4, &wood);
+            }
+            wall_bar(f, 94, 32, 9, 129, 33, 9, 3.2f, 3.0f, 4, &wood);
+            break;
+        }
         wall_ladder(f, 4, s_dm2gl.sixteen ? &(const Dm2Paint){ {0.11f, 0.12f, 0.085f}, 0 } : &s_paintGray, 6.0f, 175);
         break;
     case 62:
@@ -686,6 +701,11 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         break;
     }
     case 9:
+        if (f->state) {
+            /* The stone beside it has slid away from a tall niche. */
+            wall_window(f, 145, 18, 177, 124, 4, 7, 2, &s_paintCarved);
+            wall_box(f, 149, 22, 173, 120, 2.6f, &(const Dm2Paint){ {0.50f, 0.53f, 0.46f}, 0 });
+        }
         if (!f->figure) wall_knight(f);
         else wall_ball(f, 112, 56, 11.0f, 2.0f, 2.0f, 1.4f, &(const Dm2Paint){ {0.05f, 0.10f, 1.3f}, 1 });
         break;
@@ -730,6 +750,9 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         break;
     case 113:
         if (!f->figure) wall_skull(f);
+        for (int i = 0; f->state && i < 2; ++i)
+            /* Something looks out of it. */
+            wall_ball(f, i ? 115.2f : 107.0f, 54, f->figure ? 11.5f : 13.4f, 1.9f, 1.6f, 1.6f, &(const Dm2Paint){ {1.9f, 1.35f, 0.08f}, 2 });
         break;
     case 129:
         wall_gargoyle(f);

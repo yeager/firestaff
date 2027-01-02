@@ -830,10 +830,11 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         {0.130f, 0.235f}, {0.158f, 0.24f}, {0.158f, 0.27f}, {0.130f, 0.275f},
         {0.130f, 0.455f}, {0.158f, 0.46f}, {0.158f, 0.49f}, {0.130f, 0.495f},
         {0.130f, 0.66f}, {0.158f, 0.67f}, {0.158f, 0.72f} };
-    static const float bollard[][2] = { {0.30f, 0}, {0.315f, 0.04f}, {0.295f, 0.095f},
-        {0.20f, 0.13f}, {0.165f, 0.20f}, {0.185f, 0.27f}, {0.225f, 0.33f}, {0.235f, 0.36f},
-        {0.225f, 0.42f}, {0.235f, 0.425f}, {0.235f, 0.50f}, {0.16f, 0.56f}, {0.13f, 0.58f},
-        {0.155f, 0.60f}, {0.12f, 0.63f}, {0.0f, 0.64f} };
+    static const float bollard[][2] = { {0.25f, 0}, {0.29f, 0.02f}, {0.295f, 0.05f}, {0.28f, 0.085f},
+        {0.235f, 0.115f}, {0.155f, 0.145f}, {0.118f, 0.19f}, {0.107f, 0.24f}, {0.118f, 0.275f},
+        {0.165f, 0.335f}, {0.216f, 0.380f}, {0.226f, 0.385f}, {0.228f, 0.49f}, {0.210f, 0.493f},
+        {0.212f, 0.50f}, {0.218f, 0.505f}, {0.216f, 0.585f}, {0.17f, 0.605f}, {0.105f, 0.62f},
+        {0.095f, 0.642f}, {0.0f, 0.648f} };
     static const float root[][2] = { {0.46f, -0.02f}, {0.40f, 0.05f}, {0.30f, 0.13f},
         {0.265f, 0.22f}, {0.26f, 0.32f}, {0.275f, 0.42f}, {0.32f, 0.54f}, {0.40f, 0.64f},
         {0.50f, 0.74f} };
@@ -859,11 +860,12 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         add_turned(frame, x, z, base, bollard, SDL_arraysize(bollard), 40, 3,
                    s_dm2gl.sixteen ? &ocher : &s_paintStone, 0);
         for (int i = 0; i < 6; ++i) {
-            const float turn = 1.0472f * (float)i;
+            /* Four pictures take it from one handle to the next. */
+            const float turn = 1.0472f * ((float)i + 0.25f * (float)f->state);
             float from[3], mid[3], to[3];
-            beside(frame, x, z, 0.20f * cosf(turn), 0.20f * sinf(turn), base + 0.46f, from);
-            beside(frame, x, z, 0.40f * cosf(turn), 0.40f * sinf(turn), base + 0.46f, mid);
-            beside(frame, x, z, 0.47f * cosf(turn), 0.47f * sinf(turn), base + 0.46f, to);
+            beside(frame, x, z, 0.20f * cosf(turn), 0.20f * sinf(turn), base + 0.445f, from);
+            beside(frame, x, z, 0.40f * cosf(turn), 0.40f * sinf(turn), base + 0.445f, mid);
+            beside(frame, x, z, 0.50f * cosf(turn), 0.50f * sinf(turn), base + 0.445f, to);
             add_bar(from, mid, 0.036f, 0.034f, 4, &s_paintOak);
             add_bar(mid, to, 0.034f, 0.004f, 4, &s_paintOak);
         }
