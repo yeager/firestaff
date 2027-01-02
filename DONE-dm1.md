@@ -11,6 +11,16 @@ graphic with black glass and a jagged frame. It counted as the mirror straight
 ahead, because both are drawn at full size. It now gets the front graphic turned
 onto the wall, as on the other editions. No test covers this.
 
+## Holes in the walls of DM1 Modern
+
+The graphic with two holes (ornament 41) paints an edge of light stone around
+them. On side walls it became a white pixelated ring, which also shone in the
+dark of a long corridor, as at level 11, 7 13 west. Only the dark inside is used
+now. At 32:9 a hole also hung on a wall that has none (level 11, 5 14 west): the
+bands close the opening behind a wall beside the party, and the mark belonged to
+the hidden front behind it. A wall with more than sixteen marks in sight keeps
+the nearest. Looked at on PC 3.4 with software OpenGL. No test covers this.
+
 ## Distant walls in DM1 Modern
 
 The source draws nothing more than three squares ahead (ReDMCSB DUNVIEW.C F0128),

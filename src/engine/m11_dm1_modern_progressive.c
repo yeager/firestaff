@@ -1851,6 +1851,7 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
     int lastX=-1,lastZ=-1,lastFace=-1;
     unsigned most=1;
     float seen[2*LATERAL_W]={0}; /* How far each half column of a band sees. */
+    float away[DM1_MODERN_TEXTS]={0};
     scene->textCount=0;
     memset(scene->text,0,sizeof(scene->text));
     scene->textPages=pages;
@@ -1880,9 +1881,11 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
         while(at<scene->textCount && (scene->text[at].x!=hit.x || scene->text[at].z!=hit.z ||
               scene->text[at].face!=face))at++;
         if(at<scene->textCount)continue;
+        /* A long wall can hold more marks than there are pages. Keep the nearest. */
         if(at==DM1_MODERN_TEXTS){
-            if(bands)continue;
-            break;
+            at=0;
+            for(int i=1;i<DM1_MODERN_TEXTS;i++)if(away[i]>away[at])at=i;
+            if(depth>=away[at])continue;
         }
         const unsigned key=M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,NULL);
         const int fitting=key && key<DM1_MODERN_FACE_TEXT &&
@@ -1892,10 +1895,18 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
            !M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,page))continue;
         uint8_t *out=pages+(size_t)at*PAGE;
         memset(out,0,PAGE);
+        away[at]=depth;
+        scene->text[at].code=0;
         if(fitting){
             static uint8_t art[SOURCE_W*SOURCE_H*4],cover[SOURCE_W*SOURCE_H],closed[SOURCE_W*SOURCE_H];
             const int global=(int)(key&0xfffu)-1;
             memset(art,0,sizeof(art));
+            /* The two holes have a painted edge of light stone. The carved
+             * stone has its own, so keep the dark inside. */
+            if(global==41)for(int i=0;i<SOURCE_W*SOURCE_H;i++){
+                const unsigned tone=page[i]&15u;
+                if(tone!=0u && tone!=12u && tone!=1u)page[i]=255u;
+            }
             for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(page[i]!=255u){
                 for(int c=0;c<3;c++)
                     art[i*4+c]=(uint8_t)((palette[16u|(page[i]&15u)][c]*255u+31u)/63u);
@@ -1919,7 +1930,7 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
         scene->text[at].face=(uint8_t)face;
         const uint64_t hash=lateral_hash(UINT64_C(1469598103934665603),out,PAGE);
         scene->text[at].hash=(uint32_t)(hash^hash>>32);
-        scene->textCount++;
+        if(at==scene->textCount)scene->textCount++;
     }
     if(!bands || !scene->carvedStone)return;
     /* Marks in the floor of the bands, the nearest first. Their graphic is that
@@ -2110,7 +2121,9 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
             SideFace hit;
             columns[x].page=leaves[x].page=-1;
             if(x<first || x>=width-first || (x>=last && x<width-last))continue;
-            const int wall=lateral_stone_ray(view,scene,camera,fill,1,(x+0.5f)/scale,
+            /* The bands close the opening behind a wall beside the party. */
+            const int wall=lateral_stone_ray(view,
+                painted && scene->carvedStone?painted:scene,camera,fill,1,(x+0.5f)/scale,
                 &columns[x].depth,&columns[x].along,&hit);
             if(hit.door>0.0f){
                 const int door=lateral_door_index(faces,&hit);
