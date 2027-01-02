@@ -1029,11 +1029,13 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
         }
     }
     if (p->type == 129) {
-        /* The torch of the gargoyle. */
-        const float along = f->heading ? 0.15f : -0.15f, away = out + 0.12f;
+        /* The torch of the gargoyle. The sculpted one holds it higher. */
+        const int made = scene->fixtures[scene->fixture_count - 1].figure != 0;
+        const float along = f->heading ? 0.15f : -0.15f, away = out + (made ? 0.175f : 0.12f);
+        const float up = made ? 0.075f : 0.0f;
         add_effect(scene, 1, f->x + (f->wall == 1 ? along : f->wall == 2 ? -away : away),
                    f->z + (f->wall == 1 ? -away : f->wall == 2 ? -along : along),
-                   0.455f, 0.625f, 0.11f, 1.0f);
+                   0.455f + up, 0.625f + up, 0.11f, 1.0f);
     }
     /* The screen of a machine at the side is too narrow to read. */
     return known == 1 || p->type == 80 || (beside && wall_screen(p->type));
@@ -1368,7 +1370,6 @@ static const ItemTwin s_items[] = {
     { 21, 31, 31, 10, 31, 1, 524, PLAIN, 0 },
     { 21, 32, 32, 10, 32, 1, 525, PLAIN, 25 },
     { 21, 35, 35, 10, 35, -1, 504, PLAIN, 0 },
-    { 21, 36, 36, 10, 36, 1, 565, {2.0f, 1.7f, 1.6f}, 0 }, /* steak */
     { 21, 42, 42, 5, 5, -1, 511, PLAIN, 0 },
     { 21, 43, 43, 10, 43, 1, 562, PLAIN, 0 }, /* green box */
     { 21, 45, 45, 10, 45, 1, 571, PLAIN, 0 }  /* rope */
@@ -1397,6 +1398,24 @@ static void aim_flyer(const DM2_ModernPicture *p, DM2_ModernBody *body)
     }
     body->turn += atan2f(-head * z, head * x);
     body->lean = copysignf(0.9f, cosf(body->turn));
+}
+
+/* Keeps what lies close to a wall out of its stones and leaves, at the same
+ * place in the view. Hedges and rock stand out from the edge of the square. */
+static void clear_of_walls(const DM2_ModernScene *scene, DM2_ModernBody *body, float half)
+{
+    const float bulge = scene->style == 2 ? 0.13f : scene->style ? 0.10f : 0.02f;
+    const float room = 0.5f - bulge - fminf(half, 0.14f);
+    const int side = (int)lroundf(body->x), ahead = (int)lroundf(body->z);
+    const int row = ahead + DM2_SCENE_BEHIND, column = side + DM2_SCENE_ASIDE;
+    if (row < 1 || row + 1 >= DM2_SCENE_ROWS || column < 1 || column + 1 >= DM2_SCENE_COLUMNS) return;
+    if (scene->cells[row + 1][column] == DM2_SCENE_SOLID && body->z > (float)ahead + room) {
+        const float back = (float)ahead + room;
+        body->x *= (back + DM2_SCENE_EYE) / (body->z + DM2_SCENE_EYE);
+        body->z = back;
+    }
+    if (scene->cells[row][column + 1] == DM2_SCENE_SOLID) body->x = fminf(body->x, (float)side + room);
+    if (scene->cells[row][column - 1] == DM2_SCENE_SOLID) body->x = fmaxf(body->x, (float)side - room);
 }
 
 /* A loose item on the floor, in the alcove ahead, on a piece of furniture or
@@ -1457,10 +1476,10 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
         body.y = -(foot - (turned ? 0.5f * (float)p->h : 0)) * depth / DM2_SCENE_FOCAL;
         laid = 1;
     } else if (shown) {
-        /* Before the glass of a shop, leaning back to show its top. */
+        /* Before the bulging glass of a shop, leaning back to show its top. */
         if (body.kind == 1 && p->category != 19) body.lean = 0.5f;
-        body.z = (float)p->forward - 0.5f - (body.kind == 2 ? 0.13f : 0.075f);
-        body.y = -foot * ((float)p->forward - 0.5f + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+        body.z = (float)p->forward - 0.5f - (body.kind == 2 ? 0.16f : 0.125f);
+        body.y = -foot * (body.z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
         laid = 1;
     } else if (square_solidity(scene, p)) {
         for (int i = 0; i < scene->niche_count && !laid; ++i) {
@@ -1511,6 +1530,7 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
         body.z = fmaxf(body.z, -0.9f);
     }
     if (!s_known(&body)) return 0;
+    if (!laid) clear_of_walls(scene, &body, 0.42f * part * (float)wide / 125.4f);
     /* DM2 draws the top of a pile last. */
     if (!laid) {
         int under = 0;

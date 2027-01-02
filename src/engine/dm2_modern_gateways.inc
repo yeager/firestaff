@@ -268,41 +268,90 @@ static void gate_square(const DM2_ModernFixture *f)
             wall_stud(f, side ? 169.5f : 54.5f, 22 + 10 * (float)i, 1.2f, 8, &s_paintSteel);
 }
 
-/* 23: two winged beasts of stone crouch on boulders below a vine. */
+/* A scanned body that is part of a gate. */
+static int gate_body(const DM2_ModernFixture *f, int model, float x, float foot, float out, float turn,
+                     float size, const float tint[3])
+{
+    DM2_ModernBody *body = &s_dm2gl.masks[s_dm2gl.mask_count];
+    float at[3];
+    if (s_dm2gl.mask_count >= DM2_MASKS) return 0;
+    wall_at(f, x, foot, out, at);
+    *body = (DM2_ModernBody){ .model = model, .x = at[0], .y = at[1], .z = at[2],
+        .turn = turn, .size = size, .tint = { tint[0], tint[1], tint[2] } };
+    if (!dm2_modern_body_known(body)) return 0;
+    ++s_dm2gl.mask_count;
+    return 1;
+}
+
+/* The skin of a wing between its shoulder and a bent rim with three claws. */
+typedef struct GateWing { const DM2_ModernFixture *f; float s, out, skin; } GateWing;
+
+static void wing_rim(float t, float to[2])
+{
+    static const float rim[][2] = { {63, 12}, {61, 0}, {56, -10}, {48, -15}, {40, -12}, {34, -4}, {30, 8}, {29, 22}, {31, 36}, {36, 50} };
+    enum { LAST = (int)SDL_arraysize(rim) - 1 };
+    const float at = t * (float)LAST;
+    int i = (int)at;
+    if (i >= LAST) i = LAST - 1;
+    for (int k = 0; k < 2; ++k) to[k] = rim[i][k] + (rim[i + 1][k] - rim[i][k]) * (at - (float)i);
+}
+
+static void wing_point(const void *shape, float a, float b, float to[3])
+{
+    const GateWing *w = shape;
+    const float rib = fabsf(sinf(4.0f * 3.1415927f * a));
+    float rim[2], x, y;
+    wing_rim(a, rim);
+    x = 50 + (rim[0] - 50) * b;
+    y = 42 + (rim[1] - 42) * b;
+    /* The skin hangs back between the fingers. */
+    wall_at(w->f, 112 + (89 - x) * w->s, y, w->out - 7.0f * b * (1.3f - b) + w->skin - 3.2f * rib * b, to);
+}
+
+/* 23: two winged beasts of stone crouch on twisted pillars below a vine. */
 static void gate_beasts(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint stone = { {0.74f, 0.76f, 0.74f}, 0 };
+    static const Dm2Paint stone = { {0.92f, 0.94f, 0.90f}, 0 }, dark = { {0.62f, 0.64f, 0.62f}, 0 }, skin = { {1.25f, 1.28f, 1.22f}, 3 };
     static const Dm2Paint vine = { {0.95f, 0.62f, 0.25f}, 0 };
+    static const float tint[3] = { 1.9f, 2.35f, 2.25f };
     float stem[8][4];
     for (int side = 0; side < 2; ++side) {
         const float s = side ? 1.0f : -1.0f;
+        float rim[11][4];
     /* The hedges cover what is further out. */
-#define AT(x) (112 + (92 - (x)) * s)
-        const float arm[4][4] = { {AT(48), 26, 6, 6}, {AT(60), 40, 12, 5}, {AT(63), 54, 16, 4}, {AT(61), 66, 19, 3.5f} };
-        const float leg[4][4] = { {AT(44), 60, 4, 10}, {AT(58), 56, 14, 8}, {AT(54), 72, 15, 5.5f}, {AT(60), 80, 20, 4.5f} };
-        const float tail[4][4] = { {AT(38), 66, -4, 5}, {AT(29), 80, 2, 3.5f}, {AT(32), 94, 14, 2.5f}, {AT(38), 100, 22, 1} };
-        stand_block(frame, f, AT(48), 96, 2, 20, 17, 22, 0, 0.18f, &stone);
-        stand_block(frame, f, AT(46), 86, -4, 17, 10, 18, 0, 0.14f, &stone);
-        wall_ball(f, AT(46), 58, 0, 13, 14, 13, &stone);
-        wall_ball(f, AT(48), 38, 2, 12, 17, 11, &stone);
-        wall_ball(f, AT(54), 25, 5, 10, 9, 9, &stone);
-        wall_ball(f, AT(61), 11, 9, 8, 8.5f, 9, &stone);
-        wall_ball(f, AT(65), 15, 15, 5, 4.5f, 6, &stone);
-        wall_limb(f, arm, 4, &stone);
-        wall_limb(f, leg, 4, &stone);
-        wall_limb(f, tail, 4, &stone);
-        for (int i = 0; i < 2; ++i) {
-            const float z = i ? 13.0f : 5.0f;
-            wall_bar(f, AT(60), 5, z, AT(54), -4, z + (i ? 4 : -4), 2.4f, 1.5f, 3, &stone);
-            wall_bar(f, AT(54), -4, z + (i ? 4 : -4), AT(62), -11, z + (i ? 6 : -6), 1.5f, 0.2f, 3, &stone);
-            wall_ball(f, AT(66.5f), 9, i ? 14.0f : 7.0f, 1.7f, 1.3f, 1.7f, &s_paintDark);
+#define AT(x) (112 + (89 - (x)) * s)
+        wall_box(f, side ? AT(62) : AT(34), 104, side ? AT(34) : AT(62), 114, 14, &stone);
+        stand_block(frame, f, AT(48), 104, 0, 15, 5, 15, 0, 0.05f, &stone);
+        for (int i = 0; i < 4; ++i)
+            stand_block(frame, f, AT(48 + 1.5f * (i & 1 ? 1.0f : -1.0f)), 95 - 9.0f * (float)i, 0, 11.5f + 0.9f * (float)(i % 3), 6, 12, 0, 0.16f, i & 1 ? &dark : &stone);
+        for (int i = 0; i < 9; ++i) {
+            /* A tail winds about the pillar. */
+            const float a = 1.05f * (float)i, c = a + 1.05f;
+            wall_bar(f, AT(48 + 13 * cosf(a)), 64 + 4.2f * (float)i, 13 * sinf(a), AT(48 + 13 * cosf(c)),
+                     68.2f + 4.2f * (float)i, 13 * sinf(c), 3.4f - 0.26f * (float)i, 3.1f - 0.26f * (float)i, 3, &stone);
         }
-        for (int i = 0; i < 5; ++i) {
-            /* The wing. */
-            const float tip = (float)i;
-            wall_petal(f, (const float[3][3]){ {AT(46), 22, -6}, {AT(34 - 2 * tip), 2 + 7 * tip, -9 - tip},
-                       {AT(26 - tip), 14 + 17 * tip, -10 - tip} }, 9, &stone);
-            wall_bar(f, AT(46), 22, -5, AT(34 - 2 * tip), 2 + 7 * tip, -8 - tip, 1.5f, 1.1f, 3, &stone);
+        stand_block(frame, f, AT(48), 65, 0, 16, 5, 16, 0, 0.10f, &stone);
+        (void)gate_body(f, 211, AT(50), 61, 3, atan2f(s_standOut[0], s_standOut[1]) + 0.8f * s, 42, tint);
+        for (int layer = 0; layer < 2; ++layer) {
+            const GateWing wing = { f, s, -6, layer ? -1.2f : 0.0f };
+            float in[3];
+            wall_at(f, AT(40), 25, layer ? 60.0f : -80.0f, in);
+            add_patch(wing_point, &wing, 48, 12, 3, in, (float[2]){ 0.5f, 0.4f }, &skin, 0);
+        }
+        for (int i = 0; i < 11; ++i) {
+            float at[2];
+            wing_rim(0.1f * (float)i, at);
+            rim[i][0] = AT(at[0]);
+            rim[i][1] = at[1];
+            rim[i][2] = -8;
+            rim[i][3] = 2.3f - 0.13f * (float)i;
+        }
+        wall_limb(f, (const float (*)[4])rim, 11, &stone);
+        for (int i = 1; i < 4; ++i) {
+            float at[2];
+            wing_rim(0.25f * (float)i, at);
+            wall_bar(f, AT(50), 42, -5, AT(at[0]), at[1], -8, 1.7f, 1.1f, 3, &stone);
+            wall_bar(f, AT(at[0]), at[1], -8, AT(at[0] - 3.5f), at[1] + (i < 2 ? -4.5f : 1.0f), -8, 1.2f, 0.2f, 3, &stone);
         }
 #undef AT
     }
@@ -322,22 +371,10 @@ static void gate_beasts(const Dm2Frame *frame, const DM2_ModernFixture *f)
 }
 
 /* 29, 32 and 50: two old trees lean together over the way. */
-static int gate_oak(const DM2_ModernFixture *f, float x, float turn)
-{
-    DM2_ModernBody *body = &s_dm2gl.masks[s_dm2gl.mask_count];
-    float at[3];
-    if (s_dm2gl.mask_count >= DM2_MASKS) return 0;
-    wall_at(f, x, STAND_FLOOR + 1.0f, -4, at);
-    *body = (DM2_ModernBody){ .model = 213, .x = at[0], .y = at[1], .z = at[2],
-        .turn = turn, .size = 118, .tint = { 0.84f, 0.80f, 0.60f } };
-    if (!dm2_modern_body_known(body)) return 0;
-    ++s_dm2gl.mask_count;
-    return 1;
-}
-
 static void gate_trees(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     static const Dm2Paint bark = { {0.50f, 0.31f, 0.17f}, 0 };
+    static const float tint[3] = { 0.84f, 0.80f, 0.60f };
     static const float crown[][3] = { {24, 34, 20}, {38, 16, 22}, {58, 2, 22}, {82, -8, 22}, {112, -13, 22},
         {142, -8, 22}, {166, 2, 22}, {186, 16, 22}, {200, 34, 20}, {36, 50, 15}, {188, 50, 15},
         {60, 24, 13}, {164, 24, 13}, {96, 6, 13}, {128, 6, 13} };
@@ -348,7 +385,7 @@ static void gate_trees(const Dm2Frame *frame, const DM2_ModernFixture *f)
             {112 + 8 * s, 14, 1, 2.6f} };
         const float bough[4][4] = { {112 + 57 * s, 58, 2, 10}, {112 + 63 * s, 36, -4, 8}, {112 + 58 * s, 12, -3, 4},
             {112 + 40 * s, -8, 0, 2.5f} };
-        const int oak = gate_oak(f, 112 + 66 * s, side ? 2.6f : 0.45f);
+        const int oak = gate_body(f, 213, 112 + 66 * s, STAND_FLOOR + 1.0f, -4, side ? 2.6f : 0.45f, 118, tint);
         for (int i = oak ? 4 : 0; i + 1 < 7; ++i)
             wall_bar(f, trunk[i][0], trunk[i][1], trunk[i][2], trunk[i + 1][0], trunk[i + 1][1], trunk[i + 1][2],
                      trunk[i][3], trunk[i + 1][3], 0, &bark);

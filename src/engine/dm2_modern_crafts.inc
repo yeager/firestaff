@@ -864,6 +864,21 @@ static void craft_jewel(const DM2_ModernFixture *f, int type)
     }
 }
 
+/* The lean and the fat of a slice, around a bone. */
+static void dye_steak(float x, float y, float edge, int face, float c[3])
+{
+    const float dx = (x - 13.5f) / 13.0f, dy = (y - 5.0f) / 4.7f, r = hypotf(dx, dy);
+    const float vein = fabsf(craft_noise(x, 2.6f * y, 0.55f, 206) - 0.5f) + 0.25f * fabsf(craft_noise(x, 2.6f * y, 1.4f, 207) - 0.5f);
+    const float shade = 0.8f + 0.4f * craft_noise(x, 2.6f * y, 1.1f, 208);
+    (void)edge; (void)face;
+    if (r > 0.995f) SET(c, 0.80f * shade, 0.40f * shade, 0.16f * shade);
+    else if (r > 0.86f) SET(c, 1.75f * shade, 1.55f * shade, 1.12f * shade);
+    else if (r < 0.08f) SET(c, 0.85f, 0.40f, 0.22f);
+    else if (r < 0.24f) SET(c, 1.7f, 1.55f, 1.15f);
+    else if (vein < 0.07f) SET(c, 1.55f, 0.75f, 0.58f);
+    else SET(c, 1.05f * shade, 0.055f * shade, 0.045f * shade);
+}
+
 static void craft_misc(const DM2_ModernFixture *f, int type)
 {
     static const Dm2Paint copper = { {1.8f, 0.72f, 0.18f}, 1 };
@@ -894,6 +909,18 @@ static void craft_misc(const DM2_ModernFixture *f, int type)
         craft_dye(f, first, dye_speckle);
         wall_petal(f, (const float[3][3]){ {10, 9.6f, 5}, {14.4f, 5, 7}, {16, 0.6f, 5} }, 1.8f, &leaf);
         wall_petal(f, (const float[3][3]){ {10, 9.6f, 5}, {15, 9.4f, 6.4f}, {18, 13.4f, 3} }, 1.8f, &leaf);
+        break;
+    case 36:
+        {
+            float ring[22][2];
+            for (int i = 0; i < 22; ++i) {
+                const float r = (float)i / 18.0f;
+                ring[21 - i][0] = i < 18 ? r : i == 18 ? 0.975f : i < 21 ? 1.0f : 0.96f;
+                ring[21 - i][1] = i < 18 ? 4.3f : i == 18 ? 4.1f : i == 19 ? 3.5f : i == 20 ? 0.7f : 0.0f;
+            }
+            wall_boss(f, 13.5f, 5, 13, 4.7f, (const float (*)[2])ring, 22, 110, 0, &shell);
+            craft_dye(f, first, dye_steak);
+        }
         break;
     case 33:
         PLATE(&s_paintArmor, 3, 0, 3, 1, {1, 4.2f}, {11, 4.2f}, {16, 1.4f}, {20.5f, 0.4f}, {25, 1.4f}, {30, 4.2f}, {40, 4.2f}, {40, 8.6f}, {1, 8.6f});

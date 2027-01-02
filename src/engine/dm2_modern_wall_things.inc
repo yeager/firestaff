@@ -506,13 +506,16 @@ static void wall_gargoyle(const DM2_ModernFixture *f)
     static const float resting[][4] = { {131, 74, 13, 5}, {137, 87, 16, 4}, {132, 97, 22, 3} };
     static const Dm2Paint gray = { {0.23f, 0.27f, 0.22f}, 3 };
     const Dm2Paint *stone = &gray;
-    wall_bar(f, 88, 78, 19, 88, 44, 19, 1.8f, 2.4f, 4, &s_paintOak);
-    wall_bar(f, 88, 45, 19, 88, 41, 19, 2.8f, 2.4f, 4, &s_paintDark);
     if (f->figure) {
+        /* The fist of the sculpted one is higher and further out. */
+        wall_bar(f, 87.4f, 66, 28, 87.4f, 33, 28, 1.7f, 2.4f, 4, &s_paintOak);
+        wall_bar(f, 87.4f, 34, 28, 87.4f, 30, 28, 2.8f, 2.4f, 4, &s_paintDark);
         wall_ball(f, 119.2f, 50.2f, 22.6f, 1.3f, 0.8f, 1.0f, &s_glowRed);
         wall_ball(f, 125.2f, 50.2f, 22.6f, 1.3f, 0.8f, 1.0f, &s_glowRed);
         return;
     }
+    wall_bar(f, 88, 78, 19, 88, 44, 19, 1.8f, 2.4f, 4, &s_paintOak);
+    wall_bar(f, 88, 45, 19, 88, 41, 19, 2.8f, 2.4f, 4, &s_paintDark);
     wall_box(f, 99, 99, 141, 107, 28, stone);
     wall_ball(f, 120, 87, 12, 14, 13, 13, stone);
     wall_ball(f, 120, 74, 11, 12, 9, 9, stone);
@@ -1111,15 +1114,16 @@ static void wall_shop(const DM2_ModernFixture *f)
     static const Dm2Paint gold = { {1.70f, 0.92f, 0.10f}, 1 }, plate = { {0.060f, 0.062f, 0.068f}, 1 };
     static const float planks[7] = { 58, 74.5f, 88.5f, 105, 121, 139, 165 };
     const float dim = fminf(1.0f, fmaxf(0.06f, 1.55f - 0.45f * hypotf(f->x, f->z)));
-    const Dm2Paint glass = { {0.004f, 0.008f, 0.62f}, 3 }, glint = { {0.35f * dim, 0.50f * dim, 0.70f * dim}, 2 };
+    const Dm2Paint glass = { {0.006f, 0.012f, 0.95f}, 3 }, glint = { {0.35f * dim, 0.50f * dim, 0.70f * dim}, 2 };
     wall_box(f, 58.5f, 9.5f, 164.5f, 121.5f, 1.5f, &s_paintSoot);
     for (int i = 0; i < 6; ++i)
         wall_board(f, planks[i] + 0.25f, 9 + 0.6f * (float)(i * 5 % 3), planks[i + 1] - 0.25f, 122, 3, 1, &wood[i * 2 % 3 == 1]);
     /* The window. */
-    wall_boss(f, 112, 58.7f, 45.5f, 23.6f, (const float[3][2]){ {1, 2.5f}, {1, 3.4f}, {0, 3.4f} }, 3, 56, 0, &glass);
+    wall_boss(f, 112, 58.7f, 45.5f, 23.6f, (const float[9][2]){ {1, 2.5f}, {1, 3.4f}, {0.98f, 5.8f}, {0.92f, 8.6f}, {0.80f, 11.2f},
+              {0.64f, 13.3f}, {0.44f, 14.8f}, {0.2f, 15.6f}, {0, 15.8f} }, 9, 56, 0, &glass);
     wall_boss(f, 112, 58.7f, 48.4f, 26.4f, (const float[7][2]){ {1, 2.5f}, {1, 4.6f}, {0.985f, 5.8f}, {0.965f, 6.3f},
               {0.945f, 5.8f}, {0.93f, 4.6f}, {0.93f, 3.0f} }, 7, 56, 0, &gold);
-    wall_boss(f, 112, 46.3f, 5.6f, 1.5f, (const float[2][2]){ {1, 3.5f}, {0, 3.9f} }, 2, 16, 0, &glint);
+    wall_boss(f, 112, 46.3f, 5.6f, 1.5f, (const float[2][2]){ {1, 12.9f}, {0, 14.6f} }, 2, 16, 0, &glint);
     /* Two claws hold it at each corner. */
     for (int i = 0; i < 4; ++i) {
         const float sx = i & 1 ? 1 : -1, sy = i & 2 ? 1 : -1, x = 112 + 36.0f * sx, y = 58.7f + 16.8f * sy;
@@ -1171,6 +1175,7 @@ static void wall_text_board(const DM2_ModernFixture *f)
 
 static void wall_small_thing(const DM2_ModernFixture *f)
 {
+    static const Dm2Paint globe = { {1.25f, 1.28f, 1.22f}, 3 };
     static const Dm2Paint disc = { {0.48f, 0.55f, 0.66f}, 3 };
     static const Dm2Paint blue = { {0.03f, 0.05f, 0.95f}, 3 };
     switch (f->type) {
@@ -1323,8 +1328,9 @@ static void wall_small_thing(const DM2_ModernFixture *f)
         wall_studs(f, (const float[4][2]){ {90, 46}, {133, 46}, {90, 78}, {133, 78} }, 4, 1.3f, 4,
                    &s_paintSteel);
         wall_ring(f, 111.5f, 61.5f, 4.5f, 15, 15, 1.2f, &s_paintBrass);
-        wall_ball(f, 111.5f, 61.5f, 3, 13.4f, 13.4f, 6.5f, &s_paintPlate);
-        wall_box(f, 99, 60.8f, 124, 62.2f, 9.2f, &s_paintBlack);
+        /* A globe of glass bulges out, with a dark seam around its middle. */
+        wall_ball(f, 111.5f, 61.5f, 3, 13.4f, 13.4f, 15, &globe);
+        wall_ball(f, 111.5f, 62, 3, 13.55f, 0.55f, 15.15f, &s_paintBlack);
         for (int i = 0; i < 2; ++i) {
             const float x = i ? 128.5f : 94.5f;
             wall_bar(f, x, 48, 8, x, 75, 8, 1.8f, 1.8f, 3, &s_paintSteel);
@@ -1424,10 +1430,10 @@ static void wall_parapet(const DM2_ModernFixture *f)
         /* The sculpted mask, file 215. */
         DM2_ModernBody *body = &s_dm2gl.masks[s_dm2gl.mask_count];
         float at[3];
-        wall_at(f, 112, 87, 0, at);
+        wall_at(f, 112, 91, 0, at);
         *body = (DM2_ModernBody){ .model = 215, .x = at[0], .y = at[1], .z = at[2],
             .turn = f->wall == 1 ? 3.1415927f : f->wall == 2 ? -1.5707963f : 1.5707963f,
-            .size = 32.0f * 125.4f / 160.0f, .tint = { 1, 1, 1 } };
+            .size = 34.0f * 125.4f / 160.0f, .tint = { 2.1f, 2.1f, 2.0f } };
         if (dm2_modern_body_known(body)) { ++s_dm2gl.mask_count; return; }
     }
     wall_plate(f, shield, 7, -1, 3, 1.4f, 3, 0, &dark);

@@ -129,7 +129,13 @@ its square is, and depth only decides what hides what.
   each WALL_GFX or tree picture to its model and gives its size in pixels.
   `add_crown` puts leaves on the oak and the entwined tree. A mirrored body has
   a negative width. `gate_stone` places the leg and the capstone of the stone
-  gates, files 220 and 221.
+  gates, files 220 and 221. Seen from the side the middle stone 15/61 is two
+  legs with a slit between them, each under the end of its own beam.
+- The gate of beasts (10/23) uses the gargoyle, file 211, on pillars of stacked
+  stone. `wing_point` adds the wings. The oak's model has hollows on one side
+  only, so `in_hollow` in `tools/edit_dm1_creature.py` makes some on the others.
+- `clear_of_walls` moves what lies on the floor out of hedges and rock, along
+  the line of sight, so that it stays at the same place in the view.
 - Rain is not a picture of a square, so `dm2_modern_tap_rain` records its
   strength and wind. `draw_rain` lets drops fall through the squares ahead.
 - The whirlwind (type 2) and the living fire (55) have no body. `add_spirit`
@@ -159,7 +165,7 @@ its square is, and depth only decides what hides what.
   is the function `outlook()` in `dm2_modern_sky_gl.inc`.
 - `wall_shop` builds the gold frame, the glass and the counter of a shop window
   (9/114). `in_shop` finds the goods that DM2 draws after it, and `add_item`
-  stands them before the glass. Only the coins and the price stay pictures.
+  stands them before the glass, which bulges out 16 units. Only the coins and the price stay pictures.
 - The boards that carry a wall text (category 8, fields 0xfc to 0xfe) become a
   fixture `DM2_MODERN_BOARD`: planks, or smooth rock in a cave. The letters are
   the picture that follows in the list. DOS has no such board in a cave or a hedge at

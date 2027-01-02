@@ -846,8 +846,27 @@ def twisted_tree(model):
     spread_crown(model, 0.55, 1.60, 1.75)
 
 
+OAK_HOLLOWS = ((96, 0.62, 0.065, 0.12), (184, 0.68, 0.075, 0.13), (206, 0.46, 0.060, 0.10), (280, 0.60, 0.070, 0.12))
+
+
+def in_hollow(p, lip=1.15, soft=0.18):
+    """1 inside the hollows, down to 0 at their lips. Each has a turn, a height, a half width and a half height."""
+    turn, r = np.arctan2(p[:, 0], p[:, 2]), np.hypot(p[:, 0], p[:, 2])
+    deep = np.zeros(len(p))
+    for angle, y, wide, tall in OAK_HOLLOWS:
+        across = (turn - np.radians(angle) + np.pi) % (2 * np.pi) - np.pi
+        away = np.hypot(across * r / wide + 0.25 * np.sin(23 * p[:, 1]), (p[:, 1] - y) / tall)
+        deep = np.maximum(deep, np.where((r < 0.60) & (np.abs(across) < 0.6), ramp((lip - away) / soft), 0))
+    return deep
+
+
 def hollow_oak(model):
+    """DM2: the trunk has hollows, which the model shows from the front only."""
     spread_crown(model, 0.95, 1.55, 1.45)
+    p, _, at = model.texels()
+    lips = in_hollow(p, 1.55, 0.3)
+    model.maps["colour"][at] *= ((1 + 0.45 * lips) * (1 - 0.96 * in_hollow(p)))[:, None]
+    model.p *= 1 - in_hollow(model.p)[:, None] * (0.25, 0, 0.25)
 
 
 def gate_leg(model):

@@ -359,7 +359,7 @@ int main(int argc, char **argv)
                     else fprintf(stderr, "nothing for item %d/%d\n", item, type);
                     scene.body_count = 0;
                 }
-            check(crafts == 77 && drawn == crafts, "the crafted items are drawn");
+            check(crafts == 78 && drawn == crafts, "the crafted items are drawn");
             check(dm2_modern_gl_render(&scene, other, W * 4) &&
                   !memcmp(image, other, sizeof(image)), "and are gone again");
         }

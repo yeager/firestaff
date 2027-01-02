@@ -130,9 +130,14 @@ static int gate_stone(const DM2_ModernFixture *f, int file, float foot, float ou
 
 static void stand_gate(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    /* The sculpted stones, files 220 and 221. */
-    if (gate_stone(f, 221, 38.0f, f->type == 62 ? 28.0f : 0.0f, 118, f->type == 62 ? 0.58f : 1.0f) &&
-        (f->type == 63 || gate_stone(f, 220, STAND_FLOOR + 1.0f, f->type == 62 ? 14.0f : 0.0f, 118, 1)))
+    /* The sculpted stones, files 220 and 221. Seen from the side 61 is two
+     * legs with a slit between them, each at the end of its own beam. */
+    if (f->type == 61) {
+        if (gate_stone(f, 221, 38.0f, -55, 118, 0.42f) && gate_stone(f, 221, 38.0f, 55, 118, 0.42f) &&
+            gate_stone(f, 220, STAND_FLOOR + 1.0f, -32, 118, 1) && gate_stone(f, 220, STAND_FLOOR + 1.0f, 32, 118, 1))
+            return;
+    } else if (gate_stone(f, 221, 38.0f, f->type == 62 ? 28.0f : 0.0f, 118, f->type == 62 ? 0.58f : 1.0f) &&
+        (f->type == 63 || gate_stone(f, 220, STAND_FLOOR + 1.0f, 14, 118, 1)))
         return;
     static const Dm2Paint gray = { {1.00f, 1.02f, 1.08f}, 0 };
     if (f->type != 63) {
