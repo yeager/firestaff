@@ -500,7 +500,7 @@ static int check_corner(float *hdr)
 }
 
 /* The source page is black five squares ahead. The wall there shows faintly,
- * unless a closed door stands before it. */
+ * and so do the boards of a closed door that stands before it. */
 static int check_distance(float *hdr)
 {
     static uint8_t page[224*136];
@@ -508,7 +508,7 @@ static int check_distance(float *hdr)
     static uint16_t ids[N];
     Dm1ModernCamera camera={0};
     Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,ids};
-    double level[3]={0};
+    double level[3]={0},blue[3]={0};
     for(int y=0;y<136;y++)for(int x=0;x<224;x++)
         page[y*224+x]=(x<60||x>163)?1:y<47?3:2;
     for(int mode=0;mode<3;mode++){
@@ -516,15 +516,19 @@ static int check_distance(float *hdr)
         scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
         for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
             if(!dm1_modern_scene_set_cell(&scene,x,z,!(z==5&&x>=5&&x<=(mode==2?20:9)),0))return 110;
-        if(mode==1){scene.solid[5][9]=1;scene.sourceClass[5][9]=4;}
+        if(mode==1){scene.sourceClass[5][9]=4;scene.floorSet[5][9]=2;}
         scene.sourceSurfaceOwner=page;scene.sourceSurfaceOwnerStride=224;
         camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=5.5f;
         camera.fieldOfViewRadians=1.1f;
         if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 111;
-        for(int y=42*S;y<54*S;y++)for(int x=105*S;x<119*S;x++)level[mode]+=hdr[(y*W+x)*3]/(12*S*14*S);
+        for(int y=42*S;y<54*S;y++)for(int x=105*S;x<119*S;x++){
+            level[mode]+=hdr[(y*W+x)*3]/(12*S*14*S);blue[mode]+=hdr[(y*W+x)*3+2]/(12*S*14*S);
+        }
     }
-    printf("wall five squares ahead %.5f, behind a closed door %.5f, open corridor %.5f\n",level[0],level[1],level[2]);
-    if(!(level[0]>0.002) || level[1]>0.1*level[0] || level[2]>0.1*level[0])return 112;
+    printf("wall five squares ahead %.5f, a closed door %.5f, open corridor %.5f\n",level[0],level[1],level[2]);
+    printf("red to blue: wall %.2f, door %.2f\n",level[0]/blue[0],level[1]/blue[1]);
+    if(!(level[0]>0.002) || !(level[1]>0.001) || level[2]>0.1*level[0] ||
+       level[1]/blue[1]<1.3*level[0]/blue[0])return 112;
     return 0;
 }
 

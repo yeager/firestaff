@@ -1793,6 +1793,8 @@ static void modern_collect_fittings(const M11_GameViewState *view,Dm1ModernScene
         float depth,along;
         SideFace hit;
         if(!lateral_stone_ray(view,scene,camera,&none,2,0.5f*px+0.25f,&depth,&along,&hit))continue;
+        /* The shader closes a distant door, even a grate. */
+        if(hit.door>4.0f+STONE_BACK-0.5f && (scene->sourceDoor[hit.doorZ][hit.doorX].rawSquare&7)==4)continue;
         const int face=(direction+hit.face+2)&3;
         if(hit.x==lastX && hit.z==lastZ && face==lastFace)continue;
         lastX=hit.x;lastZ=hit.z;lastFace=face;
@@ -1966,6 +1968,23 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
     }
 }
 
+/* The door set of the map (DUNGEON.C F0172) for the door on this square. */
+static int modern_door_set(const M11_GameViewState *view,int x,int z)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    const struct DungeonMapDesc_Compat *map=&view->world.dungeon->maps[view->world.party.mapIndex];
+    unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(view->world.dungeon,things,
+        view->world.party.mapIndex,x,z);
+    for(int guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+        const unsigned index=THING_GET_INDEX(thing);
+        if(THING_GET_TYPE(thing)==THING_TYPE_DOOR && things->doors &&
+           index<(unsigned)things->doorCount)
+            return (things->doors[index].type?map->doorSet1:map->doorSet0)&3;
+        thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+    }
+    return map->doorSet0&3;
+}
+
 /* List the pressure plates, grates and fire pits. F0108 draws floor ornaments
  * one to three squares away. The shader models these in place of their graphic,
  * on every square in sight but that of the party. Footprints over one need its
@@ -1983,6 +2002,9 @@ static void modern_floor_sets(const M11_GameViewState *view,Dm1ModernScene *scen
         if(x<0 || z<0 || x>=DM1_MODERN_GRID_SIZE || z>=DM1_MODERN_GRID_SIZE)continue;
         const unsigned key=M11_GameView_DrawDm1ModernFloorMark(view,forward,side,NULL);
         if(key<0x100u)scene->floorSet[z][x]=(uint8_t)dm1_modern_floor_set((int)key-1);
+        /* A closed door notes its set instead, for the walls in the distance. */
+        if(forward>3 && scene->sourceClass[z][x]==4 && (scene->sourceDoor[z][x].rawSquare&7)==4)
+            scene->floorSet[z][x]=(uint8_t)(1+modern_door_set(view,x,z));
     }
 }
 

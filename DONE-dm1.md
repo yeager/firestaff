@@ -1,3 +1,13 @@
+## Closed doors in the distance in DM1 Modern
+
+The stone shader looked through closed doors more than three squares ahead, so
+they showed the wall or the dark behind them. They are now solid for the shader
+and get a plain panel of their door set: grate, boards, iron plates or Ra
+(`stoneFarDoor`). Fittings behind them are left out. Looked at in 13 views of
+distant doors and 26 random ones on PC 3.4, in 16:10 and 32:9, with software
+OpenGL. Tests: `dm1_modern_carved_stone_gl`, `dm1_modern_still_gl`,
+`dm2_modern_gl`.
+
 ## Mirrors in the Hall of Champions in DM1 Modern
 
 A mirror two or three squares away had brown patches of stone in its glass: the

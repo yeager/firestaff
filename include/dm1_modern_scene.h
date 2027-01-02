@@ -231,6 +231,7 @@ typedef struct Dm1ModernScene {
     /* Squares below an open pit (DUNGEON.C F0154), one bit per x. */
     uint32_t ceilingPit[DM1_MODERN_GRID_SIZE];
     /* What is set into the floor of a square (Dm1ModernFloorSet). */
+    /* A closed door square more than three squares ahead has 1 + its door set. */
     uint8_t floorSet[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     struct { uint8_t x,z,face,kind; } room[DM1_MODERN_ROOMS];
     /* Texts cut into wall faces, with faces as above. Each has a page of 224

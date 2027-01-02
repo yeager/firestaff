@@ -447,8 +447,10 @@ and ceiling pixels farther than that, the shader follows its own ray and shows
 the wall it meets, until the stone is black nine squares away. Where the page
 paints a wall but the grid has none that near, the grid decides. Beside a nearer
 front wall, whose painted edge differs by a few pixels, the ray looks past it.
-Closed doors travel in bits 16 to 23 of `stonePits` and stop the ray, so nothing
-behind them shows.
+Closed doors from the fourth square on are solid in `stoneCells`. Bits 16 to 23
+of `stonePits` mark them and `stoneFloors` holds 1 plus their door set.
+`stoneFarDoor` moves the hit to the middle of the square and
+`stoneFarDoorSkin` colors the panel, since the original has no graphic there.
 
 ## Cost
 

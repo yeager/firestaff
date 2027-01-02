@@ -809,13 +809,15 @@ static const char fragment_shader[]=
  "   if(stoneRoom(inner,frag,lampAt,stoneLamp.z)||recess||roomFace>=4){place=inner;sourceMaterial=place.kind==1?1.0:place.kind==2?7.0:0.0;\n"
  "    sourceColor=place.kind==1?sourceFloorColor:place.kind==2?sourceCeilingColor:sourceWallColor;}}\n"
  /* The original leaves everything more than three squares ahead black. Show
-  * the walls there as well, until they fade. A closed door hides them. */
+  * the walls there as well, until they fade, and the closed doors. */
  "  if(kind>=1&&plane>3.9&&roomPart<0){StonePlace beyond=stonePlace(frag,-1);\n"
  /* The source leaves some pixels beside a nearer front black. Look past it.
   * The side of a wall ends where the grid says. */
  "   bool front=abs(dot(beyond.n.xz,cameraForward))>0.5;\n"
  "   for(int i=2;i<=16&&front&&beyond.kind==0&&beyond.far<4.7;i++){stoneAside=float(i/2)*(i%2==0?1.2:-1.2);beyond=stonePlace(frag,-1);}stoneAside=0.0;\n"
- "   if(beyond.kind==0&&(beyond.far>4.7||!front)&&beyond.far<min(plane,9.0)&&!stoneShut(beyond.ray.xz,beyond.far)){place=beyond;sourceMaterial=0.0;sourceColor=sourceWallColor;}}\n"
+ "   if(beyond.kind==0&&(beyond.far>4.7||!front)&&beyond.far<min(plane,9.0)){\n"
+ "    bool door=stoneShutAt(ivec2(floor(beyond.at.xz-beyond.n.xz*0.05)));\n"
+ "    if(!door||stoneFarDoor(beyond,frag)){place=beyond;sourceMaterial=0.0;sourceColor=sourceWallColor;}}}\n"
  "  if(kind<0){\n"
  "   stoneRoom(place,frag,lampAt,stoneLamp.z);\n"
  /* Door frames stand in front of the walls that the grid gives. */
@@ -842,6 +844,7 @@ static const char fragment_shader[]=
  "   vec4 fibre=textureGrad(stoneMaps,vec3(fine,6.0),place.gx*3.8,place.gy*3.8);float ring=0.5+0.5*sin(60.0*place.uv.x+34.0*bend);\n"
  "   stoneSkin.rgb=mix(vec3(0.34,0.22,0.135),vec3(0.60,0.42,0.27),clamp(0.25+0.55*(1.0-ring*ring)+0.9*(fibre.a-0.5),0.0,1.0));\n"
  "   stoneForm=vec4(0.0,0.0,0.62,1.0);}\n"
+ "  if(farDoor>0)stoneFarDoorSkin(place,stoneSkin,stoneForm,stoneOpen);\n"
  "  if(roomPart==7){stoneSkin.rgb=vec3(0.40,0.45,0.27);stoneForm=vec4(0.0,0.0,0.36,1.0);}\n"
  /* Close surfaces add the plain rock at a finer scale. One level is enough
   * for this grain and avoids two anisotropic lookups on most of the view. */
@@ -2497,6 +2500,12 @@ static void fitting_shadow_uniforms(const GlState *s,const Dm1ModernScene *scene
  s->gl.Uniform4fv(s->gl.GetUniformLocation(s->program,"stoneFittingBox"),MOST,&box[0][0]);
 }
 
+/* A closed door too far away for a graphic of its own. The side bands draw
+ * theirs afterwards. */
+static int far_door(const GlState *s,const Dm1ModernScene *scene,int x,int z){
+ return scene->sourceClass[z][x]==4&&scene->floorSet[z][x]&&!stone_side_view(s,scene);
+}
+
 static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm1ModernCamera *camera){
  const GlApi *g=&s->gl;
  float cells[DM1_MODERN_GRID_SIZE][4]={{0}},pits[DM1_MODERN_GRID_SIZE][4]={{0}},
@@ -2504,9 +2513,9 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
  /* Ahead, right, height above the eye and strength of the party's light. */
  float lamp[4]={0.10f,0.26f,0.06f,0.65f};
  /* A door square shows its own panel and frame. The stone continues to
-  * the walls behind it. */
+  * the walls behind it. Beyond three squares the shader makes the door. */
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
-  if((scene->solid[z][x]&&scene->sourceClass[z][x]!=4)||(scene->roomCount&&scene->sourceClass[z][x]==3))
+  if((scene->solid[z][x]&&scene->sourceClass[z][x]!=4)||far_door(s,scene,x,z)||(scene->roomCount&&scene->sourceClass[z][x]==3))
    cells[z][x/8]+=(float)(1<<(x%8));
  if(scene->roomCount>0){
   float rooms[DM1_MODERN_ROOMS][4]={{0}};
@@ -2542,9 +2551,9 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
   if(!scene->solid[z][x]&&scene->ceilingPit[z]>>x&1u)pits[z][x/8]+=(float)(256<<(x%8));
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
-  if(scene->solid[z][x]&&scene->sourceClass[z][x]==4)pits[z][x/8]+=(float)(65536<<(x%8));
+  if(far_door(s,scene,x,z))pits[z][x/8]+=(float)(65536<<(x%8));
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
-  if(!scene->solid[z][x])floors[z][x/8]+=(float)((scene->floorSet[z][x]&7)<<(3*(x%8)));
+  if(far_door(s,scene,x,z)||(!scene->solid[z][x]&&scene->sourceClass[z][x]!=4))floors[z][x/8]+=(float)((scene->floorSet[z][x]&7)<<(3*(x%8)));
  stone_warp_uniform(s,scene,s->program);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stonePits"),DM1_MODERN_GRID_SIZE,&pits[0][0]);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneFloors"),DM1_MODERN_GRID_SIZE,&floors[0][0]);

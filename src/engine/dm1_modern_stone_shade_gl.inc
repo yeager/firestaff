@@ -103,11 +103,9 @@
  " dx=(dx-s.ray*(dot(s.n,dx)/facing))*z;dy=(dy-s.ray*(dot(s.n,dy)/facing))*z;\n"
  " s.gx=vec2(dot(dx,s.t),dot(dx,s.b)*rise)/stoneTile;s.gy=vec2(dot(dy,s.t),dot(dy,s.b)*rise)/stoneTile;\n"
  " return s;}\n"
- /* Does a closed door stand in this direction, nearer than the wall? */
- "bool stoneShut(vec2 dir,float far){vec2 eye=cameraXZ-cameraForward*stoneBack;\n"
- " for(float z=4.4;z<far;z+=0.3){ivec2 c=ivec2(floor(eye+dir*z));\n"
- "  if(all(greaterThanEqual(c,ivec2(0)))&&all(lessThan(c,ivec2(32)))&&(int(stonePits[c.y][c.x/8]+0.5)&(65536<<(c.x%8)))!=0)return true;}\n"
- " return false;}\n"
+ /* Is this the square of a closed door more than three squares ahead? */
+ "bool stoneShutAt(ivec2 c){return all(greaterThanEqual(c,ivec2(0)))&&all(lessThan(c,ivec2(32)))&&\n"
+ " (int(stonePits[c.y][c.x/8]+0.5)&(65536<<(c.x%8)))!=0;}\n"
  /* An open pit in the floor or the ceiling. Follow the ray from the plane to
   * the wall of the shaft. The walls fade with the height. The ceiling bits lie
   * above those of the floor. */
@@ -130,7 +128,34 @@
  /* What is set into the floor, three bits for each square. */
  "uniform vec4 stoneFloors[32];FirePit hearth;\n"
  "int stoneHearthAt(vec2 at){ivec2 c=ivec2(floor(at));\n"
- " return all(greaterThanEqual(c,ivec2(0)))&&all(lessThan(c,ivec2(32)))?(int(stoneFloors[c.y][c.x/8]+0.5)>>(3*(c.x%8)))&7:0;}\n"
+ " return all(greaterThanEqual(c,ivec2(0)))&&all(lessThan(c,ivec2(32)))&&!stoneShutAt(c)?(int(stoneFloors[c.y][c.x/8]+0.5)>>(3*(c.x%8)))&7:0;}\n"
+ /* A closed door more than three squares ahead. The original leaves it black,
+  * so there is no graphic: a plain panel of its door set, in the middle of its
+  * square, between jambs as wide as those in the side bands. */
+ "int farDoor=0;vec2 farDoorAt=vec2(0);\n"
+ "bool stoneFarDoor(inout StonePlace s,vec2 frag){\n"
+ " ivec2 c=ivec2(floor(s.at.xz-s.n.xz*0.05));\n"
+ " vec2 d=s.ray.xz;float across=abs(dot(s.n.xz,d)),along=0.5/max(across,0.001);\n"
+ " float from=dot(s.at.xz-vec2(c),s.t.xz),speed=dot(d,s.t.xz),to=from+speed*along;\n"
+ " if(to<0.0||to>1.0){along=(to<0.0?-from:1.0-from)/speed;to=-1.0;}\n"
+ " float z=s.far+along,row=(frag.y-stoneView.y)/stoneView.z;\n"
+ " float height=(stoneFloorAt(z)-row)/(stoneFloorAt(z)-stoneCeilingAt(z));if(height<0.0||height>1.0)return false;\n"
+ " s.at.xz+=d*along;s.at.y=mix(stoneGround,stoneRoof,height);s.far=z;\n"
+ " if(to<0.0){s.n=s.t*-sign(speed);s.t=abs(s.n.x)>0.5?vec3(0,0,1):vec3(1,0,0);}\n"
+ " else if(to>0.12&&to<0.88&&height<0.96){farDoorAt=vec2((to-0.12)/0.76,height/0.96);\n"
+ "  farDoor=(int(stoneFloors[c.y][c.x/8]+0.5)>>(3*(c.x%8)))&7;}\n"
+ " s.uv=vec2(dot(s.at,s.t),(s.at.y-stoneGround)*0.75/(stoneRoof-stoneGround))/stoneTile;\n"
+ " float pixel=z/(stoneFocal*stoneView.z*stoneTile);s.gx=vec2(pixel,0);s.gy=vec2(0,pixel);return true;}\n"
+ /* 1 is a grate, 2 boards, 3 iron plates and 4 the door of Ra. */
+ "void stoneFarDoorSkin(StonePlace s,inout vec4 stoneSkin,inout vec4 stoneForm,inout float stoneOpen){vec2 p=farDoorAt;float soft=s.far/(stoneFocal*stoneView.z*0.76);\n"
+ " float grain=stoneSkin.r;stoneForm=vec4(0,0,0.55,1);stoneOpen=1.0;\n"
+ " if(farDoor==2){float board=abs(fract(p.x*6.0)-0.5)*2.0;\n"
+ "  stoneSkin.rgb=vec3(0.62,0.38,0.24)*mix(0.75,1.0,grain)*mix(0.45,1.0,1.0-smoothstep(0.86-soft*6.0,0.94,board));}\n"
+ " else if(farDoor==3){vec2 q=abs(fract(p*2.0)-0.5)*2.0;float rim=smoothstep(0.66-soft*2.0,0.72,max(q.x,q.y));\n"
+ "  stoneSkin.rgb=mix(vec3(0.36,0.40,0.45),vec3(0.60,0.67,0.76),rim);}\n"
+ " else if(farDoor==4){float w=abs(fract(p.x*3.0+p.y*1.4+0.4*abs(fract(p.y*3.0)*2.0-1.0))-0.5)*2.0;stoneSkin.rgb=vec3(1.0,1.0,0.40)*(1.0-smoothstep(0.06,0.24,w));}\n"
+ " else{vec2 q=abs(fract(p*vec2(4.0,4.0))-0.5)*2.0;float bar=smoothstep(0.62-soft*4.0,0.70,max(q.x,q.y));\n"
+ "  stoneSkin.rgb=vec3(0.72,0.82,0.95)*bar;}}\n"
  "int stoneHearth(StonePlace s){return s.kind==1?stoneHearthAt(s.at.xz):0;}\n"
  /* The graphics of F0108 lie a little before or behind the model. */
  "bool stoneHearthPaint(StonePlace s){return s.kind==1&&stoneHearthAt(s.at.xz)+stoneHearthAt(s.at.xz-0.4*cameraForward)+stoneHearthAt(s.at.xz+0.3*cameraForward)>0;}\n"
