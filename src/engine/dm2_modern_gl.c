@@ -1385,6 +1385,9 @@ static void add_branch(const float (*knots)[4], int count, int fine, int sides, 
  * wind up over each other and curl at the end. a runs along the wall, b up.
  * The distance changes only how finely they are drawn, never their way. */
 enum { VINE_KNOTS = 15 };
+/* The Amiga and FM Towns editions have red-brown vines in every hedge. */
+static const Dm2Paint s_redBark = { {1.30f, 0.60f, 0.25f}, 3 };
+
 static void vine_knot(const Dm2Face *face, int turned, float a, float b, float out, float thick, float knot[4])
 {
     for (int k = 0; k < 3; ++k)
@@ -1409,7 +1412,7 @@ static void add_vine(const Dm2Face *face, int mx, int my, int id, int turned, in
         b += step * sinf(way) * (b > 0.98f ? 0.55f : 1.0f);
         out += (0.055f + 0.05f * hash3(mx, my, 64 * id + n, 183) - out) * 0.35f;
     }
-    add_branch(knots, VINE_KNOTS, fine, sides, &bark[id & 1]);
+    add_branch(knots, VINE_KNOTS, fine, sides, s_dm2gl.sixteen ? &s_redBark : &bark[id & 1]);
 }
 
 static void add_vines(const Dm2Face *face, int mx, int my, int turned, float distance)
@@ -1433,7 +1436,7 @@ static void add_vines(const Dm2Face *face, int mx, int my, int turned, float dis
                 vine_knot(face, turned, a + sinf(fan) * reach * 1.5f * t, low[n], 0.10f + cosf(fan) * reach * t,
                           thick * (1.0f - 0.25f * (float)n), knots[n]);
             }
-            add_branch(knots, 4, fine, sides, &bark);
+            add_branch(knots, 4, fine, sides, s_dm2gl.sixteen ? &s_redBark : &bark);
         }
     }
     /* Thin ones that stand up above the leaves. */
@@ -1479,7 +1482,7 @@ static void add_leaves(const Dm2Frame *frame, const Dm2Face *face, float distanc
     const int count = distance < 2.2f ? 1900 : distance < 3.6f ? 1150 : 650;
     const float grow = distance < 2.2f ? 1.0f : distance < 3.6f ? 1.25f : 1.6f;
     if (s_dm2gl.count > s_dm2gl.limit) return;
-    if (frame->vines) add_vines(face, mx, my, turned, distance);
+    if (frame->vines || s_dm2gl.sixteen) add_vines(face, mx, my, turned, distance);
     else add_stems(face, mx, my, distance);
     for (int i = 0; i < count; ++i) {
         float a = hash3(mx, my, i, 71) * 1.12f - 0.06f, b = hash3(mx, my, i, 72);
@@ -1529,6 +1532,33 @@ static void find_laid(const DM2_ModernScene *scene, float laid[DM2_LAID][3])
     }
 }
 
+/* The Amiga and FM Towns editions have crooked roots all over the grass. */
+static void add_roots(const Dm2Frame *frame, const float laid[DM2_LAID][3], int mx, int my,
+                      float x, float z, float distance)
+{
+    for (int i = 0; i < 9; ++i) {
+        float wx = 0.8f * (hash3(mx, my, i, 201) - 0.5f), wy = 0.8f * (hash3(mx, my, i, 202) - 0.5f);
+        float way = 6.2832f * hash3(mx, my, i, 203), knots[6][4];
+        const float thick = 0.010f + 0.008f * hash3(mx, my, i, 204), step = 0.035f + 0.025f * hash3(mx, my, i, 205);
+        const float wind = hash3(mx, my, i, 206) < 0.5f ? -0.55f : 0.55f;
+        int hides = 0;
+        for (int n = 0; n < 6; ++n) {
+            const float t = (float)n / 5.0f;
+            knots[n][0] = x + wx * frame->right[0] + wy * frame->right[1];
+            knots[n][1] = -DM2_SCENE_GROUND - 0.012f + 0.050f * sinf(3.1416f * t);
+            knots[n][2] = z + wx * frame->ahead[0] + wy * frame->ahead[1];
+            knots[n][3] = thick * (1.0f - 0.7f * t);
+            way += wind + 0.8f * (hash3(mx, my, 16 * i + n, 207) - 0.5f);
+            wx += step * cosf(way);
+            wy += step * sinf(way);
+            /* None lies over an item. */
+            for (int k = 0; k < DM2_LAID && laid[k][2] > 0; ++k)
+                hides |= hypotf(knots[n][0] - laid[k][0], knots[n][2] - laid[k][1]) < laid[k][2] + thick;
+        }
+        if (!hides) add_branch(knots, 6, distance < 2.5f ? 2 : 1, distance < 2.5f ? 6 : 4, &s_redBark);
+    }
+}
+
 static void add_grass(const Dm2Frame *frame, const float laid[DM2_LAID][3], float x, float z)
 {
     const float distance = z + DM2_SCENE_EYE;
@@ -1536,6 +1566,7 @@ static void add_grass(const Dm2Frame *frame, const float laid[DM2_LAID][3], floa
     const int my = (int)lroundf(frame->y + x * frame->right[1] + z * frame->ahead[1]);
     const int count = distance < 2.0f ? 3200 : distance < 3.0f ? 2200 : distance < 4.2f ? 1000 : 0;
     if (s_dm2gl.count > s_dm2gl.limit) return;
+    if (s_dm2gl.sixteen && count) add_roots(frame, laid, mx, my, x, z, distance);
     for (int i = 0; i < count; ++i) {
         const float wx = hash3(mx, my, i, 81) - 0.5f, wy = hash3(mx, my, i, 82) - 0.5f;
         float tall = (0.022f + 0.040f * hash3(mx, my, i, 83)) *

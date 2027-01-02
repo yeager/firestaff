@@ -351,6 +351,7 @@ static void dye_gold(float x, float y, float edge, int face, float c[3])
     const float shade = 0.55f + 0.60f * scale + 0.25f * (craft_noise(x, y, 0.15f, 353) - 0.5f);
     (void)edge; (void)face;
     SET(c, 1.65f * shade, 0.95f * shade * shade + 0.06f * shade, 0.03f * shade);
+    if (s_dm2gl.sixteen) SET(c, 2.0f * shade, 1.55f * shade, 0.04f * shade);
 }
 
 static void marble_point(const void *shape, float a, float b, float to[3])

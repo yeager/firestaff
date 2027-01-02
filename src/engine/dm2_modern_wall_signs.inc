@@ -181,6 +181,70 @@ static void wall_blue_plate(const DM2_ModernFixture *f)
     wall_ball(f, 114.5f, 50.5f, 1.2f, 1.6f, 1.6f, 0.9f, &s_paintSteel);
 }
 
+/* The same chamber in the editions with sixteen colors: a cupboard of rusty
+ * iron with four pale plates and a dim window in each post. */
+static void wall_old_chamber(const DM2_ModernFixture *f)
+{
+    static const Dm2Paint rust = { {0.27f, 0.100f, 0.022f}, 3 }, deep = { {0.125f, 0.048f, 0.014f}, 3 };
+    static const Dm2Paint orange = { {0.52f, 0.20f, 0.045f}, 0 }, pale = { {0.44f, 0.31f, 0.155f}, 3 };
+    static const Dm2Paint pane = { {0.42f, 0.36f, 0.15f}, 3 }, knob = { {1.0f, 0.85f, 0.55f}, 3 };
+    static const Dm2Paint hose = { {0.55f, 0.47f, 0.28f}, 3 };
+    const float mid = 111.5f;
+    const float back[4][2] = { {75, 13}, {148, 13}, {148, 124}, {75, 124} };
+    wall_plate(f, back, 4, -13, -11, 0.5f, 3, 0, &s_paintBlack);
+    for (int side = 0; side < 2; ++side) {
+        const float s = side ? 1.0f : -1.0f, post = mid + 40.0f * s, wall = mid + 34.5f * s;
+        const float lining[4][3] = { {wall, 13, -12}, {wall, 124, -12}, {wall, 124, 6}, {wall, 13, 6} };
+        const float leaf[4][2] = { {mid + 0.4f * s, 16}, {mid + 33 * s, 16}, {mid + 33 * s, 112}, {mid + 0.4f * s, 112} };
+        wall_sheet(f, lining, (const float[3]){ wall + 30 * s, 60, -4 }, 3, &deep);
+        wall_plate(f, leaf, 4, -11, -6, 0.8f, 3, 0, &rust);
+        for (int i = 0; i < 2; ++i) {
+            const float top = i ? 61.0f : 18.5f, foot = i ? 109.0f : 56.0f;
+            float edge[20][2], plate[20][2];
+            /* The rust has eaten the edge of each plate. */
+            for (int k = 0; k < 20; ++k) {
+                static const float way[4][2] = { {0, 0}, {1, 0}, {1, 1}, {0, 1} };
+                const float t = (float)(k % 5) / 5.0f, *a = way[k / 5], *b = way[(k / 5 + 1) & 3];
+                const float u = a[0] + t * (b[0] - a[0]), v = a[1] + t * (b[1] - a[1]);
+                const float bite = 0.6f + 1.9f * hash3(k, i, side, 221);
+                const float cx = mid + 13.0f * s, cy = 0.5f * (top + foot), half = 0.5f * (foot - top);
+                edge[k][0] = cx + (2 * u - 1) * 11.6f;
+                edge[k][1] = cy + (2 * v - 1) * (half + 1.0f);
+                plate[k][0] = cx + (2 * u - 1) * (11.4f - bite);
+                plate[k][1] = cy + (2 * v - 1) * (half + 0.8f - bite);
+            }
+            wall_plate(f, edge, 20, -6, -5.4f, 0.2f, 3, 0, &orange);
+            wall_plate(f, plate, 20, -5.4f, -4.6f, 0.3f, 3, 0, &pale);
+        }
+        wall_box(f, fminf(mid + 27 * s, mid + 33 * s), 16, fmaxf(mid + 27 * s, mid + 33 * s), 112, -4, &deep);
+        for (int i = 0; i < 9; ++i) {
+            const float y = 21.0f + 11.0f * (float)i;
+            wall_stud(f, mid + 2.6f * s, y, 1.1f, -6, &deep);
+            wall_stud(f, mid + 25.6f * s, y, 1.1f, -5.6f, &deep);
+        }
+        wall_bar(f, mid + 0.9f * s, 16, -5.5f, mid + 0.9f * s, 112, -5.5f, 0.8f, 0.8f, 3, &rust);
+        wall_ball(f, mid + 29.5f * s, 46, -3, 3.2f, 2.2f, 2.2f, &knob);
+        /* The post, its window and the hose that shows behind it. */
+        wall_box(f, post - 5.8f, 13, post + 5.8f, 126, 8, &rust);
+        wall_box(f, post - 6.6f, 9, post + 6.6f, 20, 10, &deep);
+        wall_window(f, post - 4.4f, 19.5f, post + 4.4f, 55, 1.6f, 9.6f, 8.2f, &rust);
+        wall_box(f, post - 2.9f, 21, post + 2.9f, 53.5f, 8.5f, &pane);
+        for (int i = 0; i < 3; ++i) {
+            const float x = post + (-3.2f + 3.2f * (float)i);
+            wall_bar(f, x, 58, 8.2f, x, 125, 8.2f, 0.9f, 0.9f, 3, i == 1 ? &orange : &deep);
+        }
+        for (int i = 0; i < 10; ++i)
+            wall_ball(f, post + 6.6f * s, 72 + 3.9f * (float)i, 2, 2.3f, 2.9f, 4.0f, i & 1 ? &hose : &rust);
+        /* From the side: a bulging lamp over a pale plate. */
+        wall_ball(f, post + 5.6f * s, 37, 2, 2.0f, 16, 6, &knob);
+        wall_box(f, post + 5.8f * s - 0.5f, 62, post + 5.8f * s + 0.5f, 116, 6.5f, &pale);
+    }
+    wall_box(f, 72, 10, 151, 15.5f, 6, &deep);
+    wall_bar(f, 74, 15.5f, 5.2f, 149, 15.5f, 5.2f, 0.7f, 0.7f, 3, &orange);
+    wall_ball(f, mid, 120, -6, 33, 7.5f, 11, &deep);
+    wall_ball(f, mid, 117.5f, -5.5f, 29, 5.5f, 9.5f, &rust);
+}
+
 /* 92: the chamber that a champion of the first cave sleeps in. Two doors stand
  * back in the rock between tubes of light. */
 static void wall_chamber(const DM2_ModernFixture *f)
@@ -194,6 +258,10 @@ static void wall_chamber(const DM2_ModernFixture *f)
     static const float streak[7][4] = { {95.5f, 25, 35, 1.3f}, {102.5f, 25, 38, 1.5f}, {120.5f, 24, 52, 1.2f},
         {127.5f, 25, 39, 1.6f}, {129.5f, 82, 94, 1.3f}, {126.5f, 90, 100, 1.0f}, {110.2f, 103, 108, 1.0f} };
     const float back[4][2] = { {75, 11}, {147, 11}, {147, 122}, {75, 122} };
+    if (s_dm2gl.sixteen) {
+        wall_old_chamber(f);
+        return;
+    }
     wall_plate(f, back, 4, -31, -28, 0.5f, 3, 0, &s_paintBlack);
     for (int side = 0; side < 2; ++side) {
         const float s = side ? 1.0f : -1.0f, mid = 111.3f;

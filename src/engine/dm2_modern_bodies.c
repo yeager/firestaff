@@ -47,7 +47,8 @@ static Body *read_body(int file);
 static int body_source(int file)
 {
     return file == 300 ? 100 : file == 309 ? 109 : file == 328 ? 128 : file == 331 ? 131 :
-        file == 366 ? 166 : file;
+        file == 366 ? 166 : file == 314 ? 114 : file == 344 ? 144 :
+        file == 334 || file == 367 || file == 368 ? 134 : file;
 }
 
 static float between(float x, float low, float high)
@@ -56,19 +57,56 @@ static float between(float x, float low, float high)
     return t * t * (3 - 2 * t);
 }
 
+static void toward(float c[3], float part, float light, float r, float g, float b)
+{
+    c[0] += part * (r * light - c[0]);
+    c[1] += part * (g * light - c[1]);
+    c[2] += part * (b * light - c[2]);
+}
+
 static void old_color(int file, float c[3])
 {
     const float light = 0.30f * c[0] + 0.59f * c[1] + 0.11f * c[2];
     const float top = fmaxf(c[0], fmaxf(c[1], c[2])), low = fminf(c[0], fminf(c[1], c[2]));
     const float strong = top > 0.02f ? (top - low) / top : 0;
     const float warm = c[0] / fmaxf(c[1], 0.01f);
+    const float blue = between(c[2] / fmaxf(c[0], 0.01f), 1.15f, 1.4f) * between(strong, 0.2f, 0.4f);
+    const float purple = between(fminf(c[0], c[2]) / fmaxf(c[1], 0.01f), 1.35f, 1.8f);
+    const float green = between(c[1] / fmaxf(fmaxf(c[0], c[2]), 0.01f), 1.05f, 1.2f);
     float to[3] = { c[0], c[1], c[2] }, part = 1;
     switch (file) {
+    case 314: { /* barbarian: gray, with brown hair and a red cloth */
+        const float hair = between(warm, 2.0f, 3.0f);
+        toward(to, (1 - green) * (1 - hair), light, 1.0f, 1.0f, 1.02f);
+        toward(to, hair, light, 1.35f, 0.85f, 0.42f);
+        toward(to, green, light, 1.5f, 0.16f, 0.12f);
+        break;
+    }
+    case 334: /* merchants: gray, in red with gold, and one red in blue */
+    case 367:
+    case 368: {
+        const float skin = (1 - green) * (1 - blue) * (1 - purple);
+        if (file == 368) {
+            toward(to, skin, light, 1.05f, 0.34f, 0.27f);
+            toward(to, green, light, 1.1f, 1.1f, 1.1f);
+            toward(to, blue, light, 0.35f, 0.45f, 2.4f);
+        } else {
+            toward(to, skin, light, 1.0f, 0.98f, 0.90f);
+            toward(to, green, light, file == 334 ? 0.95f : 1.2f, 0.22f, 0.16f);
+            toward(to, blue, light, 1.55f, 0.15f, 0.13f);
+        }
+        toward(to, purple, light, 2.1f, 1.65f, 0.22f);
+        break;
+    }
+    case 344: /* fighter: gray-green with red hems */
+        toward(to, blue, light, 1.3f, 1.5f, 1.4f);
+        toward(to, purple, light, 2.6f, 0.28f, 0.2f);
+        break;
     case 300: { /* brown with green patches */
-        const float green = between(c[1] / fmaxf(c[0], 0.01f), 0.80f, 0.95f) * between(strong, 0.25f, 0.45f);
-        to[0] = c[0] * (1.18f - 0.88f * green);
-        to[1] = c[1] * (0.96f + 0.02f * green);
-        to[2] = c[2] * (0.72f - 0.30f * green);
+        const float patch = between(c[1] / fmaxf(c[0], 0.01f), 0.80f, 0.95f) * between(strong, 0.25f, 0.45f);
+        to[0] = c[0] * (1.18f - 0.88f * patch);
+        to[1] = c[1] * (0.96f + 0.02f * patch);
+        to[2] = c[2] * (0.72f - 0.30f * patch);
         break;
     }
     case 309: { /* black with red veins and yellow eyes */

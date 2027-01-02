@@ -621,9 +621,12 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
             return;
         }
         /* Each tree has a way of its own, which the leaves in add_tree need. */
-        if (scene->mist > 0 && f->type == 4)
+        if (scene->mist > 0 && f->type == 4 && !scene->sixteen)
             /* Dead wood stands black in the mist. */
             for (int i = 0; i < 3; ++i) body.tint[i] = i == 2 ? 0.22f : 0.25f;
+        /* Trunks are red-brown in the Amiga and FM Towns editions. */
+        else if (scene->sixteen && (f->type == 4 || f->type == 20))
+            for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 2.5f : i == 1 ? 1.35f : 0.80f;
         f->out = 0.7f * (float)((7 * mx + 13 * my) & 15) -
             1.5707963f * (float)scene->direction;
         body.turn = f->out;
@@ -1075,6 +1078,12 @@ static const CreatureTwin *creature_twin(int type, int sixteen)
     static const CreatureTwin old[] = {
         { 0, 300, 0, 1.0f, 0.0f, {1.35f, 1.15f, 0.80f} },
         { 9, 309, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
+        { 14, 314, 0, 1.0f, 0.0f, {1.6f, 1.55f, 1.5f} },
+        { 15, 115, 0, 1.0f, 0.0f, {1.15f, 1.0f, 0.62f} },
+        { 34, 334, 0, 1.0f, 0.0f, {2.0f, 2.0f, 2.0f} },
+        { 67, 367, 0, 1.0f, 0.0f, {2.0f, 2.0f, 2.0f} },
+        { 68, 368, 0, 1.0f, 0.0f, {2.0f, 2.0f, 2.0f} },
+        { 44, 344, 0, 1.0f, 0.0f, {1.8f, 1.8f, 1.8f} },
         { 28, 328, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
         { 35, 328, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
         { 31, 331, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.35f} },
