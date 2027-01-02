@@ -1569,6 +1569,7 @@ typedef struct SideFace {
     int x,z,face,forward,side; unsigned key;
     float field,fieldAlong; /* Where the ray enters a teleporter, or 0. */
     float door,doorAlong;   /* Where it meets the first door leaf, or 0. */
+    float way,wayAlong;     /* The same for the first open doorway. */
     int doorX,doorZ;
 } SideFace;
 enum { SIDE_FLOORS=48, SIDE_DOORS=32 };
@@ -1576,6 +1577,7 @@ typedef struct SideFaces {
     int count; SideFace face[SIDE_FACES];
     int floors; SideFace floor[SIDE_FLOORS]; /* Squares with a floor ornament. */
     int doors; SideFace door[SIDE_DOORS]; Dm1ModernSideDoor leaf[SIDE_DOORS];
+    int ways; /* Whether an open doorway shows. */
 } SideFaces;
 
 /* Follow the ray of one column of the stone camera to the first wall or
@@ -1601,7 +1603,7 @@ static int lateral_stone_ray(const M11_GameViewState *view,const Dm1ModernScene 
     const float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
     float edgeX=(sx>0?x+1.0f-ox:ox-x)*deltaX,edgeZ=(sz>0?z+1.0f-oz:oz-z)*deltaZ,far=0.0f;
     *depth=1.0e6f;
-    hit->field=hit->door=0.0f;
+    hit->field=hit->door=hit->way=0.0f;
     for(int step=0;step<2*DM1_MODERN_GRID_SIZE+2;step++){
         const int outside=x<0 || z<0 || x>=width || z>=height;
         const int door=!outside &&
@@ -1638,6 +1640,10 @@ static int lateral_stone_ray(const M11_GameViewState *view,const Dm1ModernScene 
                                direction==2?z+0.5f-oz:oz-z-0.5f);
             if(ahead>=far && ahead<=next){
                 const float across=direction&1?oz+dz*ahead-z:ox+dx*ahead-x;
+                if(!state && hit->way<=0.0f && hit->door<=0.0f){
+                    hit->way=at+ahead;
+                    hit->wayAlong=direction>=2?1.0f-across:across;
+                }
                 /* An open door counts where its button can be. */
                 if((state || across<0.13f || across>0.87f) && hit->door<=0.0f){
                     hit->door=at+ahead;
@@ -1679,6 +1685,7 @@ static void lateral_collect_door(const M11_GameViewState *view,
 {
     static const int stepX[4]={0,1,0,-1},stepZ[4]={-1,0,1,0};
     const int direction=view->world.party.direction&3,map=view->world.party.mapIndex;
+    faces->ways|=hit->way>0.0f;
     if(hit->door<=0.0f || faces->doors>=SIDE_DOORS || lateral_door_index(faces,hit)>=0)return;
     const int x=hit->doorX,z=hit->doorZ;
     const int px=x-(int)floorf(camera->x),pz=z-(int)floorf(camera->z);
@@ -1703,7 +1710,7 @@ static void lateral_collect_door(const M11_GameViewState *view,
 static void lateral_collect_faces(const M11_GameViewState *view,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const LateralFill *fill,SideFaces *faces)
 {
-    faces->count=faces->doors=0;
+    faces->count=faces->doors=faces->ways=0;
     for(int px=0;px<2*LATERAL_W;px++){
         float depth,along;
         SideFace hit;
@@ -2112,6 +2119,7 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
         }
     static uint8_t doorPages[SIDE_DOORS][SOURCE_W*SOURCE_H];
     static Dm1ModernSideColumn leaves[LATERAL_W*DM1_LATERAL_GPU_MAX_SCALE];
+    static Dm1ModernSideColumn ways[LATERAL_W*DM1_LATERAL_GPU_MAX_SCALE];
     int anyDoor=0;
     for(int i=0;i<faces->doors;i++)if(faces->door[i].key){
         const SideFace *door=&faces->door[i];
@@ -2121,7 +2129,7 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
         anyDoor=1;
     }
     const int first=outer*scale,last=(LATERAL_CENTER_X+LATERAL_MARGIN)*scale;
-    if((any || anyFloor || anyDoor) && scale<=DM1_LATERAL_GPU_MAX_SCALE &&
+    if((any || anyFloor || anyDoor || faces->ways) && scale<=DM1_LATERAL_GPU_MAX_SCALE &&
        dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,
            &view->world.dungeon->maps[view->world.party.mapIndex],palette)){
         for(int i=0;i<32;i++)for(int c=0;c<3;c++)palette[i][c]=(uint8_t)(palette[i][c]*255/63);
@@ -2145,7 +2153,7 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
         }
         for(int x=0;x<width;x++){
             SideFace hit;
-            columns[x].page=leaves[x].page=-1;
+            columns[x].page=leaves[x].page=ways[x].page=-1;
             if(x<first || x>=width-first || (x>=last && x<width-last))continue;
             /* The bands close the opening behind a wall beside the party. */
             const int wall=lateral_stone_ray(view,
@@ -2156,6 +2164,8 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
                 leaves[x].depth=hit.door;leaves[x].along=hit.doorAlong;
                 if(door>=0 && faces->door[door].key)leaves[x].page=door;
             }
+            ways[x].page=hit.way>0.0f?DM1_SIDE_DOORWAY:-1;
+            ways[x].depth=hit.way;ways[x].along=hit.wayAlong;
             if(!wall)continue;
             const int face=lateral_face_index(faces,&hit);
             if(face>=0 && faces->face[face].key && !drawn[face] &&
@@ -2176,6 +2186,11 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
         for(int end=0;anyDoor && end<2;end++)
             dm1_modern_side_doors_draw(rgba,scale,end?width-last:first,end?width-first:last,
                 leaves,faces->leaf,(const uint8_t (*)[SOURCE_W*SOURCE_H])doorPages,
+                (const uint8_t (*)[3])palette,half,gain,things);
+        /* The stone above open doorways, in front of what lies beyond them. */
+        for(int end=0;faces->ways && end<2;end++)
+            dm1_modern_side_doors_draw(rgba,scale,end?width-last:first,end?width-first:last,
+                ways,faces->leaf,(const uint8_t (*)[SOURCE_W*SOURCE_H])doorPages,
                 (const uint8_t (*)[3])palette,half,gain,things);
     }
     for(int y=0;y<LATERAL_H*scale;y++){

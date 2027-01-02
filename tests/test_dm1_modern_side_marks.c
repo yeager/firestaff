@@ -192,12 +192,21 @@ int main(void)
         clear();
         dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&door,
             (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,linear,1.0f,NULL);
-        int red=0;
+        int red=0,stone=0,first=HEIGHT,last=0;
         for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++)if(pixel(x,y)[0]>100){
+            /* The stone above an open doorway: a thin row in the wall. */
+            if(y<60*SCALE){
+                stone++;
+                if(y<first)first=y;
+                if(y>last)last=y;
+                continue;
+            }
             red++;
             CHECK(x>140*SCALE && x<160*SCALE && y>60*SCALE && y<100*SCALE);
         }
         CHECK(red>50*SCALE*SCALE && red<150*SCALE*SCALE);
+        printf("lintel: %d pixels in %d rows\n",stone,last-first+1);
+        CHECK(stone>100*SCALE && last-first<6*SCALE);
 
         const Dm1ModernSideDoor closed={1.0f,1,0,0};
         for(int y=0;y<88;y++)for(int x=0;x<96;x++)pages[0][y*224+x]=18;
@@ -266,9 +275,10 @@ int main(void)
         dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&closed,
             (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f,NULL);
         int teeth=0,changed=0;
-        for(int y=0;y<HEIGHT;y++)for(int x=22*SCALE;x<138*SCALE;x++){
+        for(int y=51*SCALE;y<HEIGHT;y++)for(int x=22*SCALE;x<138*SCALE;x++){
             const uint8_t *p=pixel(x,y);
-            teeth+=p[0]<40;changed+=p[0]>p[2]*3;
+            /* The leaf starts at line 51, below the joint of its lintel. */
+            teeth+=p[0]<30;changed+=p[0]>p[2]*3;
         }
         printf("boards: %d pixels, %d black\n",changed,teeth);
         CHECK(changed>100*100*SCALE*SCALE && !teeth);

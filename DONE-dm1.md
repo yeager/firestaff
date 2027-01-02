@@ -15704,5 +15704,13 @@ own tone, grain along the beam, rounded edges and a soft shadow, on closed,
 half-open and broken doors up to three squares ahead and in the side bands at
 32:9. Looked at on PC 3.4, Atari ST 1.2 and Amiga 2.0, software OpenGL only.
 `dm1_modern_side_marks` checks the side bands; `dm1_modern_carved_stone_gl` and
-`dm1_modern_still_gl` passed as well. The grain of the boards still differs a
-little between the side band and the middle view.
+`dm1_modern_still_gl` passed as well.
+
+## One wood and one lintel across the edge of the middle view
+
+At 32:9 in DM1 Modern the boards of a door beside the view had another grain and
+tone in the side band than in the middle view, and the stone above the doorway
+was missing there. Both parts now use the same rock heights and the same place
+for the grain, and every doorway has its lintel. Looked at on PC 3.4 in ten
+views with doors and twelve random ones at 1920 x 540, software OpenGL only.
+`dm1_modern_side_marks` checks the lintel; `dm1_modern_still_gl` passed as well.

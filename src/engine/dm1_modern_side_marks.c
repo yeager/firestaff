@@ -14,6 +14,11 @@ enum { WIDTH=712, HEIGHT=200, VIEW_Y=33, PAGE_W=224, PAGE_H=136,
 enum { WALL=0, FLOOR=1, LEAF=2, CEILING=7 };
 #define WALL_DEPTH DM1_SIDE_WALL_DEPTH
 #define HORIZON 37.1f
+/* The middle column of the view and the focal length of the stone camera. */
+#define CENTER 308.0f
+#define FOCAL 290.0f
+/* Brings the mean of the grain to one. */
+#define WOOD 1.27f
 
 static float ramp(float low,float high,float x)
 {
@@ -79,7 +84,7 @@ static int light_of_stone(const uint8_t *rgba,int scale,int first,int last,
     const int cell=CELL*scale,step=scale>2?scale/2:1;
     left=GRID_W;right=-1;
     memset(used,0,sizeof(used));
-    for(int x=first;x<last;x++)if(tag==FLOOR || columns[x].page>=0)used[x/cell]=1;
+    for(int x=first;x<last;x++)if(tag==FLOOR || columns[x].page!=-1)used[x/cell]=1;
     for(int gx=0;gx<GRID_W;gx++){
         int near=0;
         for(int i=-2;i<=2;i++)near|=gx+i>=0 && gx+i<GRID_W && used[gx+i];
@@ -351,27 +356,106 @@ static unsigned scatter(int x,int y,int z)
     return h^(h>>16);
 }
 
-/* Smooth noise from 0 to 1. */
-static float noise(float x,float y,int layer)
+/* The height of the plain rock in the stone maps (kind 3 in the bake shader of
+ * dm1_modern_stone_gl.inc), on a coarse tile. The shader of the middle view
+ * bends the rings of wood with it, so the same numbers give the same boards on
+ * both sides of its edge. */
+enum { ROCK=256, ROCK_SALT=250 };
+static float rock[ROCK][ROCK];
+
+static float rock_hash(int x,int y,int salt)
 {
-    const int ix=(int)floorf(x),iy=(int)floorf(y);
-    float fx=x-ix,fy=y-iy;
-    fx*=fx*(3.0f-2.0f*fx);
-    fy*=fy*(3.0f-2.0f*fy);
-    const float a=(scatter(ix,iy,layer)&1023u)/1023.0f,b=(scatter(ix+1,iy,layer)&1023u)/1023.0f;
-    const float c=(scatter(ix,iy+1,layer)&1023u)/1023.0f,d=(scatter(ix+1,iy+1,layer)&1023u)/1023.0f;
-    return (a+(b-a)*fx)*(1.0f-fy)+(c+(d-c)*fx)*fy;
+    uint32_t h=(uint32_t)x*0x8da6b343u^(uint32_t)y*0xd8163841u^(uint32_t)salt*0xcb1ab31fu;
+    h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;
+    return (float)((h^(h>>16))>>8)/16777215.0f;
 }
 
-/* The grain of a board: bent growth rings and fine fibres, as in the shader
- * of the middle view. */
+static float rock_noise(float u,float v,int period,int salt)
+{
+    const float x=u*period,y=v*period;
+    const int ix=(int)floorf(x),iy=(int)floorf(y);
+    float fx=x-ix,fy=y-iy;
+    fx=fx*fx*fx*(fx*(fx*6.0f-15.0f)+10.0f);
+    fy=fy*fy*fy*(fy*(fy*6.0f-15.0f)+10.0f);
+    const int x0=(ix%period+period)%period,y0=(iy%period+period)%period;
+    const int x1=(x0+1)%period,y1=(y0+1)%period;
+    const float a=rock_hash(x0,y0,salt),b=rock_hash(x1,y0,salt);
+    const float c=rock_hash(x0,y1,salt),d=rock_hash(x1,y1,salt);
+    return ((a+(b-a)*fx)*(1.0f-fy)+(c+(d-c)*fx)*fy)*2.0f-1.0f;
+}
+
+static float rock_sum(float u,float v,int period,int octaves,int salt,int ridge)
+{
+    float sum=0.0f,gain=0.5f;
+    for(int i=0;i<octaves;i++,period*=2,gain*=0.5f){
+        const float n=rock_noise(u,v,period,salt+i*17),top=1.0f-fabsf(n);
+        sum+=gain*(ridge?top*top:n);
+    }
+    return sum;
+}
+
+static float rock_pits(float u,float v,int period,float amount,int salt)
+{
+    const float x=u*period,y=v*period;
+    const int ix=(int)floorf(x),iy=(int)floorf(y);
+    float depth=0.0f;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+        const int qx=ix+i,qy=iy+j;
+        const int wx=(qx%period+period)%period,wy=(qy%period+period)%period;
+        if(rock_hash(wx,wy,salt+2)>amount)continue;
+        const float r=0.16f+0.42f*rock_hash(wx,wy,salt+3);
+        const float stretch=0.7f+0.6f*rock_hash(wx,wy,salt+4);
+        const float dx=(x-qx-rock_hash(wx,wy,salt))*stretch;
+        const float dy=(y-qy-rock_hash(wx,wy,salt+1))/stretch;
+        const float d=sqrtf(dx*dx+dy*dy)/r;
+        const float deep=(1.0f-ramp(0.35f,1.0f,d))*(0.45f+0.55f*rock_hash(wx,wy,salt+5));
+        if(deep>depth)depth=deep;
+    }
+    return depth;
+}
+
+static void make_rock(void)
+{
+    static int made;
+    if(made)return;
+    made=1;
+    const float moveX=floorf(rock_hash(0,0,ROCK_SALT+13)*64.0f)/64.0f;
+    const float moveY=floorf(rock_hash(0,0,ROCK_SALT+14)*64.0f)/64.0f;
+    const float offset=rock_hash(0,0,ROCK_SALT+10)-0.5f;
+    for(int y=0;y<ROCK;y++)for(int x=0;x<ROCK;x++){
+        const float u=(x+0.5f)/ROCK,v=(y+0.5f)/ROCK,a=u+moveX,b=v+moveY;
+        const float warpX=rock_sum(u,v,10,3,11,0),warpY=rock_sum(u,v,10,3,23,0);
+        const float broad=rock_sum(a,b,8,4,51,0);
+        const float worn=rock_sum(a+0.02f*warpX,b+0.02f*warpY,12,4,61,1);
+        const float cluster=ramp(-0.25f,0.35f,rock_sum(a,b,9,3,103,0));
+        const float big=rock_pits(a,b,30,0.34f,81)*cluster;
+        const float mid=0.62f*rock_pits(a,b,72,0.40f,91)*(0.35f+0.65f*cluster);
+        const float height=0.036f+0.008f*offset+0.016f*broad+0.011f*(worn-0.55f)-
+            0.015f*(big>mid?big:mid);
+        const float value=height/0.0625f;
+        rock[y][x]=value<0.0f?0.0f:value>1.0f?1.0f:value;
+    }
+}
+
+static float rock_at(float u,float v)
+{
+    const float x=(u-floorf(u))*ROCK-0.5f,y=(v-floorf(v))*ROCK-0.5f;
+    const int ix=(int)floorf(x),iy=(int)floorf(y);
+    const float fx=x-ix,fy=y-iy;
+    const int x0=ix&(ROCK-1),x1=(ix+1)&(ROCK-1),y0=iy&(ROCK-1),y1=(iy+1)&(ROCK-1);
+    return (rock[y0][x0]*(1.0f-fx)+rock[y0][x1]*fx)*(1.0f-fy)+
+        (rock[y1][x0]*(1.0f-fx)+rock[y1][x1]*fx)*fy;
+}
+
+/* The tone of a board from 0 to 1: bent growth rings and fine fibres, as in the
+ * shader of the middle view. The place is in squares, the grain along y. */
 static float grain_of_wood(float x,float y)
 {
-    const float bend=noise(x*0.07f,y*0.018f,5);
-    const float ring=0.5f+0.5f*sinf(0.75f*x+11.0f*bend);
-    const float fibre=0.6f*noise(x*1.1f,y*0.07f,6)+0.4f*noise(x*2.6f,y*0.16f,7);
+    const float bend=rock_at(x*0.8f,y*0.16f);
+    const float fibre=rock_at(x*6.0f+0.3f,y*0.32f+0.1f);
+    const float ring=0.5f+0.5f*sinf(95.0f*x+34.0f*bend);
     const float tone=0.25f+0.55f*(1.0f-ring*ring)+0.9f*(fibre-0.5f);
-    return 0.64f+0.46f*(tone<0.0f?0.0f:tone>1.0f?1.0f:tone);
+    return tone<0.0f?0.0f:tone>1.0f?1.0f:tone;
 }
 
 /* How much of a point lies on a crossed beam, with soft edges, and which one. */
@@ -435,6 +519,34 @@ static int wooden_panel(const uint8_t *page,const uint8_t (*palette)[3],uint8_t 
     return 1;
 }
 
+/* The dressed stone above a door, four rows one square ahead (F0111's frame
+ * top), with the dark joint to the leaf. */
+static void lintel_column(uint8_t *rgba,int scale,int x,float depth,float high,
+    float rows,float seen,uint16_t *linear,float gain,const uint8_t *things)
+{
+    static const float stone[3]={150.0f,109.0f,69.0f};
+    const float px=((x+0.5f)/scale-CENTER)*depth/FOCAL;
+    make_rock();
+    for(int y=(int)((high-rows)*scale);y<(int)ceilf((high+(depth<2.8f?0.3f:0.6f)*rows)*scale);y++){
+        if(y<0 || y>=HEIGHT*scale)continue;
+        const size_t at=(size_t)y*WIDTH*scale+x;
+        uint8_t *out=rgba+at*4u;
+        if((out[3]!=CEILING && out[3]!=WALL && out[3]!=LEAF) ||
+           (things && things[at] && things[at]<=distance_code(depth)))continue;
+        /* Below its edge only what the leaf leaves open. */
+        if((y+0.5f)/scale>=high && out[3]!=WALL)continue;
+        const float v=((y+0.5f)/scale-high+rows)/rows;
+        const float joint=1.0f-(depth<2.8f?0.82f:0.4f)*ramp(0.45f,0.90f,v),edge=1.0f-0.5f*(1.0f-ramp(0.0f,0.15f,v));
+        const float pale=2.4f*rock_at(px*2.6f,(VIEW_Y-(y+0.5f)/scale)*depth/FOCAL*2.6f)-0.46f;
+        const float light=(depth<2.8f?0.76f:0.50f)*seen*light_at(x,y,scale)*joint*edge*pale;
+        for(int c=0;c<3;c++){
+            const float lit=light*stone[c];
+            out[c]=(uint8_t)(lit>255.0f?255.0f:lit);
+        }
+        if(linear)dm1_modern_side_linear(linear+at*4u,out,gain);
+    }
+}
+
 void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const Dm1ModernSideDoor *doors,
     const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],
@@ -469,15 +581,19 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     int ready=-1,energy=0,timber=0;
     for(int x=first;x<last;x++){
         const Dm1ModernSideColumn *column=&columns[x];
-        if(column->page<0 || !(column->depth>0.1f))continue;
-        const Dm1ModernSideDoor *door=&doors[column->page];
-        const uint8_t *page=pages[column->page];
-        if(ready!=column->page){
+        if((column->page<0 && column->page!=DM1_SIDE_DOORWAY) || !(column->depth>0.1f))continue;
+        /* An open door shows only the lintel it hangs in. */
+        static const Dm1ModernSideDoor open={0.0f,1,0,0,0};
+        const int shown=column->page>=0;
+        const Dm1ModernSideDoor *door=shown?&doors[column->page]:&open;
+        const uint8_t *page=shown?pages[column->page]:NULL;
+        if(shown && ready!=column->page){
             ready=column->page;
             energy=door->seeThrough && energy_panel(page,palette);
             timber=!energy && wooden_panel(page,palette,boards);
+            if(timber)make_rock();
         }
-        if(timber)page=boards;
+        if(shown && timber)page=boards;
         /* A wooden door with a barred window is see-through as well. */
         const float (*tone)[3]=(const float (*)[3])(door->seeThrough && !timber?grate:panel);
         const float gone=1.0f-door->closed;
@@ -491,7 +607,9 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
         if(u>1.0f && door->button && seen>0.5f)button_column(rgba,scale,x,
             (column->along-jamb-width)/(1.0f-jamb-width),high,lines,page,
             (const float (*)[3])color,bright,linear,gain);
-        if(u<0.0f || u>1.0f || door->closed<=0.0f)continue;
+        if(u<0.0f || u>1.0f)continue;
+        lintel_column(rgba,scale,x,column->depth,high,(column->depth<2.8f?0.045f:0.032f)*unit,seen,linear,gain,things);
+        if(door->closed<=0.0f)continue;
         if(door->vertical)bottom=door->closed;
         else if(u<0.5f){u+=0.5f*gone;if(u>0.5f)continue;}
         else{u-=0.5f*gone;if(u<0.5f)continue;}
@@ -518,22 +636,28 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
             const float above=sample(page,tone,bright,px-0.8f,py-0.9f).cover;
             const float relief=1.0f+0.28f*(1.0f-ramp(0.2f,0.9f,above));
             float light=0.85f*seen*light_at(x,y,scale);
+            /* The torch leaves the boards sooner than the stone. */
+            if(timber && column->depth>2.8f)light*=0.72f;
             if(timber){
                 /* Only the brown of the boards has grain, no metal. */
                 const float brown=ramp(2.7f,3.4f,s.color[0]/(s.color[2]+1.0f));
+                /* The same place in the wood as in the shader. */
+                const float z=1.1125f+floorf(column->depth-0.8125f),wx=
+                    ((x+0.5f)/scale-CENTER)*z/FOCAL,wy=(VIEW_Y-(y+0.5f)/scale)*z/FOCAL;
+                const float plain=0.30f+0.70f*grain_of_wood(wx,wy);
                 if(door->beams){
                     /* As in the shader: darker, with grain along the beam and
                      * a soft shadow on the boards below. */
                     static const float aged[3]={0.80f,0.74f,0.68f};
                     unsigned kind=1u;
                     const float beam=on_beam(px,py,&kind);
-                    const float ax=kind==1u?1.0f:0.83f,ay=kind==1u?0.0f:kind==2u?-0.558f:0.558f;
+                    const float ax=kind==1u?1.0f:0.83f,ay=kind==1u?0.0f:kind==2u?0.558f:-0.558f;
                     const float shade=beam<1.0f?(1.0f-beam)*on_beam(px+1.0f,py-2.4f,NULL):0.0f;
-                    const float plain=grain_of_wood(px,py),along=grain_of_wood(
-                        px*ay-py*ax+37.0f,px*ax+py*ay+21.0f);
-                    light*=(1.0f+brown*(plain+(along-plain)*beam-1.0f))*(1.0f-0.6f*shade);
+                    const float along=0.30f+0.70f*grain_of_wood(
+                        wx*ay-wy*ax+0.37f*(1.0f+ay),wx*ax+wy*ay+0.21f*(1.0f+ay));
+                    light*=(1.0f+brown*(WOOD*(plain+(along-plain)*beam)-1.0f))*(1.0f-0.6f*shade);
                     for(int c=0;c<3;c++)s.color[c]*=1.0f+brown*beam*(aged[c]-1.0f);
-                }else light*=1.0f+brown*(grain_of_wood(px,py)-1.0f);
+                }else light*=1.0f+brown*(WOOD*plain-1.0f);
             }
             for(int c=0;c<3;c++){
                 const float lit=out[c]+(light*relief*s.color[c]/s.cover-out[c])*cover;

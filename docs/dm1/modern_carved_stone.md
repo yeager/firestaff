@@ -141,6 +141,12 @@ square ahead, so that it meets the part in the middle view. It ends three rows
 below the line where the floor meets a wall at that depth. The black rim of a
 wooden panel takes the boards beside it.
 
+The grain of a wooden side door is the same as in the middle view. `make_rock`
+builds the height of the plain rock (kind 3 of `dm1_modern_stone_gl.inc`) once on
+the CPU, and `grain_of_wood` reads it at the place that the shader uses. Change
+both together. `lintel_column` draws the stone above every doorway beside the
+view, also an open one (`DM1_SIDE_DOORWAY`), at the height of F0111's frame top.
+
 ## Things that lie together
 
 F0115 draws the things of a square over each other. Their models have bodies, so

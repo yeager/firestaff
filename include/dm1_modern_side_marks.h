@@ -60,7 +60,9 @@ enum { DM1_MODERN_BUTTON_X=124, DM1_MODERN_BUTTON_W=8, DM1_MODERN_BUTTON_H=9 };
  * and each page holds a panel as 88 rows of 96 pixels. Solid panels cover the
  * leaf that is already drawn. A grate or a hole lets the view behind through.
  * A button goes on the right jamb, whether the door is open or not. Things
- * may hold the noted distances. The bars then cover what stands behind them. */
+ * may hold the noted distances. The bars then cover what stands behind them.
+ * A doorway without a panel gets only the stone above it. */
+enum { DM1_SIDE_DOORWAY=-2 };
 void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const Dm1ModernSideDoor *doors,
     const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],

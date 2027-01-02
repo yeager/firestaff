@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern on wide screens, wooden doors beside the view have the same grain and the same stone above them on both sides of the edge of the middle view.
 - In DM1 Modern, the crossed beams on wooden doors stand out from the boards, with grain along the beam and a soft shadow below. They melted into the boards.
 - In DM1 Modern, locks, barred windows and hinges on wooden doors have clean edges, and a monster behind a closed door no longer casts its shadow on the front of the door.
 - In DM1 Modern on wide screens, teleporters and monsters four squares away or more are no longer cut in half at the edge of the middle view.
