@@ -15,6 +15,8 @@
 #include "menu_startup_m12.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "render_sdl_m11.h"
+static int modern_test_setting(const char *name,const char *value);
+
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
 #include <SDL3/SDL.h>
 #endif
@@ -1145,7 +1147,7 @@ static int mixed_4k(M11_GameViewState *view,const uint8_t *indexed,
        M11_Dm1ModernProgressiveComposeForDisplay(view,indexed,native,bytes-1,12,6))goto done;
     /* Fixed-scale diagnostics are unjittered. Compare like sample positions
      * here; the display temporal sequence is tested separately. */
-    setenv("FIRESTAFF_DM1_MODERN_TAA","0",1);
+    (void)modern_test_setting("FIRESTAFF_DM1_MODERN_TAA","0");
     for(int low=10;low>=6;low-=2){
         int before=presentSuccess;
         unionPass=0;
@@ -1173,8 +1175,8 @@ static int mixed_4k(M11_GameViewState *view,const uint8_t *indexed,
     }
     ok=creatureChanges && itemChanges && protectedPixels;
 done:
-    if(savedTaa){setenv("FIRESTAFF_DM1_MODERN_TAA",savedTaa,1);free(savedTaa);}
-    else unsetenv("FIRESTAFF_DM1_MODERN_TAA");
+    (void)modern_test_setting("FIRESTAFF_DM1_MODERN_TAA",savedTaa);
+    free(savedTaa);
     dm1_modern_backend_register_present_only(NULL,NULL);
     free(mixedMaterials);mixedMaterials=NULL;
     free(native);free(reference);

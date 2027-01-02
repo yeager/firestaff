@@ -140,8 +140,11 @@ static int fine_load(Fine *fine, unsigned graphic, unsigned corners)
             const uint8_t *a = pages + ((size_t)y * SIDE * STEP + (size_t)x) * 4u;
             const uint8_t *b = a + DM1_MODERN_ITEM_SKIN_BYTES;
             float *out = fine->maps + ((size_t)(y / STEP) * SIDE + (size_t)(x / STEP)) * 6u;
+            /* The torch is yellower here than in DM1 Modern, for which the
+             * maps are painted. It turned steel and linen brown. */
+            static const float torch[3] = {1.0f, 1.2f, 1.6f};
             for (int k = 0; k < 3; ++k)
-                out[k] += 4.0f / 65025.0f * a[k] * a[k] / (STEP * STEP);
+                out[k] += torch[k] * 4.0f / 65025.0f * a[k] * a[k] / (STEP * STEP);
             out[3] += ((float)a[3] - 127.0f) / 255.0f / (STEP * STEP);
             for (int k = 0; k < 2; ++k) out[4 + k] += (float)b[k] / (STEP * STEP);
         }
