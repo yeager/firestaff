@@ -19,6 +19,8 @@
 - In DM1 Modern, locks, barred windows and hinges on wooden doors have clean edges, and a monster behind a closed door no longer casts its shadow on the front of the door.
 - In DM1 Modern on wide screens, teleporters and monsters four squares away or more are no longer cut in half at the edge of the middle view.
 - In DM1 Modern, wooden doors have real boards with grain, and grates and iron doors look like steel. They had gray strokes and black specks, or looked like stone. Things on the wall behind a grate no longer show in front of its bars.
+- In CSB Modern, the locks in the walls have clean edges and keyholes. Stone locks are a smooth slab, and the blue lock is a plate of polished turquoise.
+- In CSB Modern, the champions in the prison mirrors are painted pictures again instead of reliefs of stone and metal, and empty mirrors have real glass.
 - In CSB Modern, steps and turns glide instead of jumping from picture to picture, as in DM2 Modern. The game reacts as quickly as before. Set `FIRESTAFF_CSB_MODERN_GLIDE=0` to turn it off.
 - In CSB Modern on 32:9 screens, a closed door right beside the party is set in a wall. Its leaf ended in the air with darkness behind.
 - In CSB Modern, worn iron doors show their scratches, dents and rust where the original has them. They had loose brown specks. Door buttons are bronze in a stone rim instead of having a white painted edge.

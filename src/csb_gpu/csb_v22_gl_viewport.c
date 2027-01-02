@@ -5956,7 +5956,7 @@ static int wide_wall_portrait(
                 if (palette[index][c] > 63) return 0;
                 pixel[c] = (uint8_t)((palette[index][c] * 255u + 31u) / 63u);
             }
-            pixel[3] = 255;
+            pixel[3] = 254; /* Tells the shader of the carved stone that this is paint. */
         }
     }
     return 1;
@@ -6501,8 +6501,25 @@ static int prepare_wide_wall_decals(
                     }
                     close_wall_joint(state->wall_rgba[count], receipt.width, receipt.height);
                     /* G260+2n is the front graphic. */
-                    if (!(graphic & 1)) dm1_modern_mend_plate(state->wall_rgba[count],
-                        receipt.width, receipt.height, global);
+                    if (!(graphic & 1)) {
+                        uint8_t *art = state->wall_rgba[count];
+                        const int w = receipt.width, h = receipt.height;
+                        dm1_modern_mend_plate(art, w, h, global);
+                        if (global == 22 || global == 28) dm1_modern_stone_lock(art, w, h);
+                        /* Ornament 43 is a mirror: gray glass with its shine in
+                         * place of cyan with streaks of white and gray. */
+                        for (int p = 0; global == 43 && p < w * h; ++p) {
+                            static const uint8_t glass[3] = {62, 76, 112}, shine[3] = {122, 142, 172};
+                            uint8_t *c = art + p * 4;
+                            if (!c[3] || c[2] < 64u || (c[0] > c[2] + 8u && c[0] > c[1] + 8u)) continue;
+                            memcpy(c, c[2] > 2u * c[0] ? glass : shine, 3u);
+                        }
+                        /* The mirrors have a frame of their own. An iron hook and an
+                         * iron ring hang on plates 4 and 6. */
+                        if (global != 43 && global != 4 && global != 6 &&
+                            !dm1_modern_plain_metal(art, w, h))
+                            dm1_modern_turquoise_plate(art, w, h);
+                    }
                 }
                 if (portrait >= 0 && !wide_wall_portrait(profile, palette,
                         graphics, graphics_size, portrait,

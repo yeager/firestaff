@@ -59,6 +59,16 @@ DM1 Modern. See "Hidden switches in DM1 and CSB Modern" in DONE-dm1.md.
   pixels too low in Modern, and as loose brown specks. They sit in their place
   now and mark the steel below. Source: DUNVIEW.C G0196 (1018-1030).
   Test: `csb_v22_wide_door_decor_original_*`.
+- Locks and plates on the walls are cleaned as in DM1 Modern (ornaments 5 to 30,
+  `dm1_modern_marks.h`): no painted white and red lines, a whole slab of stone
+  for 22 and 28, and turquoise with veins for 27. The hook and the ring of plates
+  4 and 6 stay iron. All 47 wall ornaments in use in FM Towns looked at, eight of
+  them in Atari ST 2.1 and Amiga 3.1, software OpenGL.
+- The champions in the mirrors of the prison are flat painted pictures. They had
+  the relief of carved stone, skin of metal and gems for eyes. An empty mirror
+  is dark glass with its shine. All 24 champions looked at in FM Towns and four
+  of them in Atari ST 2.1 and Amiga 3.1, software OpenGL. Test:
+  `csb_v22_soft_texture`.
 - Door buttons are bronze in a rim of stone. The painted highlights of the
   original picture looked like a white frame. Seen in FM Towns, Atari ST 2.1 and
   Amiga 3.1.

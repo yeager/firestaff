@@ -635,7 +635,14 @@ static const char scene_fragment_source[] =
      * of the rock, and the one brown of the source palette becomes old wood
      * and bronze in place of brick red. */
     "#ifdef CSB_STONE\n"
-    "if(decal_mode==1){float top=max(albedo.r,max(albedo.g,albedo.b)),low=min(albedo.r,min(albedo.g,albedo.b));"
+    "bool painted=decal_mode==1&&abs(texelFetch(albedo_atlas,clamp(ivec2(floor(uv*vec2(textureSize(albedo_atlas,0)))),ivec2(0),textureSize(albedo_atlas,0)-1),0).a*255.0-254.0)<0.5;"
+    /* A champion in a mirror is a flat painted picture. The one red and the
+     * one yellow of the palette turn into calmer paints for a face. */
+    "if(painted){vec3 c=sqrt(source.rgb);float top=max(c.r,max(c.g,c.b)),share=c.g/max(c.r,0.001);"
+    "float dull=1.0-smoothstep(0.35,0.6,c.b/max(top,0.001)),red=(1.0-smoothstep(0.15,0.35,share))*dull*smoothstep(0.3,0.6,top);"
+    "c=mix(mix(c,top*vec3(0.52,0.115,0.075),red),top*vec3(0.88,0.62,0.36),dull*smoothstep(0.55,0.68,share)*(1.0-smoothstep(0.90,1.05,share)));"
+    "c=mix(vec3(dot(c,vec3(0.30,0.59,0.11))),c,0.72);albedo=c*c*mix(0.62,0.42,smoothstep(1.2,1.7,c.g/max(max(c.r,c.b),0.001)));}\n"
+    "if(decal_mode==1&&!painted){float top=max(albedo.r,max(albedo.g,albedo.b)),low=min(albedo.r,min(albedo.g,albedo.b));"
     "albedo*=mix(0.55,1.0,smoothstep(0.10,0.45,(top-low)/max(top,0.001)));"
     "float brown=albedo.g/max(albedo.r,0.001);"
     "brown=smoothstep(0.02,0.09,brown)*(1.0-smoothstep(0.45,0.75,brown));"
@@ -647,7 +654,8 @@ static const char scene_fragment_source[] =
     "metal=(metallic_bands & (1<<band))!=0?(metallic_bands>15?0.4:0.9):0.0;}"
     /* Fittings on a door: 6 gold, 7 iron, 8 timber, 9 black panels. The cutout and the
      * shades of the source picture give their edges and rivets relief. */
-    "\n#ifdef CSB_STONE\nif(decal_mode>=6||(decal_mode==1&&abs(world_normal.y)<0.5)){"
+    "\n#ifdef CSB_STONE\nif(painted){detail=vec4(0.5,0.5,1.0,0.55);normal_length=1.0;metal=0.0;ao=1.0;}\n"
+    "if(decal_mode>=6||(decal_mode==1&&!painted&&abs(world_normal.y)<0.5)){"
     "vec2 e=vec2(3.0)/vec2(textureSize(albedo_atlas,0));"
     "vec4 l4=texture(albedo_atlas,uv-vec2(e.x,0.0)),r4=texture(albedo_atlas,uv+vec2(e.x,0.0));"
     "vec4 u4=texture(albedo_atlas,uv-vec2(0.0,e.y)),d4=texture(albedo_atlas,uv+vec2(0.0,e.y));"
@@ -680,7 +688,12 @@ static const char scene_fragment_source[] =
     "metal=mix(metal,0.45,yellow);detail.a=mix(detail.a,0.36,yellow);"
     "if(gem&&albedo.b>1.5*albedo.r&&around.b>1.3*around.r){"
     "albedo=mix(albedo,around.rgb,0.65);float glow=dot(albedo,w);"
-    "albedo=(vec3(0.02,0.05,0.05)+mix(vec3(glow),albedo,0.62))*vec3(0.46,0.62,0.60);metal=0.0;detail.a=0.22;}"
+    "albedo=(vec3(0.02,0.05,0.05)+mix(vec3(glow),albedo,0.62))*vec3(0.46,0.62,0.60);metal=0.0;detail.a=0.22;"
+    /* Thin brown veins and clouds on a whole plate, as in the turquoise
+     * of DM1 Modern. The glass of a mirror has a brown frame and no veins. */
+    "vec3 web=vec3(at*0.24,6.0);float vein=abs(texture(stoneMaps,web).a-0.5),cloud=texture(stoneMaps,vec3(at*0.13+0.3,6.0)).a-0.5;"
+    "float whole=step(3.0*plate.r,plate.b);"
+    "albedo*=1.0+0.9*whole*cloud;albedo=mix(albedo,vec3(0.060,0.045,0.030),0.65*whole*(1.0-smoothstep(0.0,0.035,vein)));}"
     /* Keyholes of copper plates are shaded in the same red. The greens of
      * gems become emerald. */
     "float copper=(1.0-yellow)*float(gem&&albedo.r>2.0*albedo.b)*smoothstep(0.35,0.6,1.0-plate.b/max(plate.r,0.001))"

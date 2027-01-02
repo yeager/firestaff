@@ -30,7 +30,10 @@ static inline uint8_t *csb_v22_soft_texture(const uint8_t *rgba, int width, int 
         /* Smaller mip levels mix in the color of empty texels. */
         for (int y = 0; y < height * S; ++y) for (int x = 0; x < width * S; ++x) {
             uint8_t *to = out + ((size_t)y * width * S + x) * 4u;
-            if (!to[3]) memcpy(to, rgba + ((size_t)(y / S) * width + x / S) * 4u, 3);
+            const uint8_t *from = rgba + ((size_t)(y / S) * width + x / S) * 4u;
+            if (!to[3]) memcpy(to, from, 3);
+            /* 254 marks the paint of a portrait for the shader. */
+            else if (to[3] == 255u && from[3] == 254u) to[3] = 254u;
         }
         return out;
     }
