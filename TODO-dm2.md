@@ -27,8 +27,12 @@ establish identical assets.
   BIOS manual or the program in an emulator.
 - The Mac edition of the map 24 item test has the same new expectation as the
   Amiga one, but has not been run: it needs the retail Mac archive.
-- A creature that arrives on the party's second place behind a gate does not
-  push the party away there (`c_moverec.cpp:777`).
+- A creature that arrives on the party's second place behind a gate should hit
+  the party (an eighth of its weight and up to 9 more), make its noise and move
+  the party to the pushed square of the far level (`c_moverec.cpp:777-830`).
+  Firestaff leaves the party alone: `dm2_runtime_make_room` and
+  `dm2_runtime_process_moverec_timer` handle only the party's own level. Measure
+  it in the DOS program first.
 - Seen in the DOS game with findings 277 to 289, but not built: on a fall through two
   storeys it shows the level in between for a moment.
 
@@ -41,11 +45,10 @@ The DOS viewport has been compared with the original program in an emulator
 (`DONE-dm2.md`, "Viewport compared with the original program"); the known
 differences are item 11. Most important first:
 
-1. Play the castle in one sitting without endless health. New Game to the castle
-   gate has been played so (`DONE-dm2.md`, "From New Game to the castle gate
-   with fresh champions"), and an ordinary party has walked the castle in 57
-   separate stretches ("The castle with an ordinary party"), with its puzzles
-   already solved by a party with endless health.
+1. Play PC DOS by hand, in one sitting. Four fresh champions have gone from New
+   Game to the closing film with ordinary clicks and ordinary health, but a
+   script played them, from save to save and with the best of several tries
+   (`DONE-dm2.md`, "The castle with the same four champions, to the ending").
 2. Play Macintosh, Amiga and FM Towns past the village. All three share the
    PC rules, interface and mouse table now (`DONE-dm2.md`, "The Macintosh,
    Amiga and FM Towns editions"), but only the first maps have been played

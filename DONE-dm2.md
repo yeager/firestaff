@@ -202,19 +202,23 @@ name the source lines (`skproject/SKULLWIN`).
 - Menus: the sound menu and the save list cover the view, and the death menu has
   its picture, "THE END" and its two buttons the right way round.
 
-Left out: the first page of the save menu (finding 248), since savegame work is
-deferred. Nobody has listened to the knock.
+Nobody has listened to the knock.
 
-## The castle with the same four champions, to the open Zo gate (2027-01)
+## The castle with the same four champions, to the ending (2027-01)
 
 PC DOS English, a chain of saves from the game below, no health, food or
-position changed by a tool, real clicks, and all four alive. Many parts were
-played again from a save, with other timing, until they went well. Solved on the
-way: the two levels of gears, the four Dark Vexirk, the beast with the blood
-key, the furnace and its golems, the valves, the mirror room with the skull key,
-the two mirrors of the shooters, and the gate itself on map 3. Food is scarce in
-the castle; the party ate dead bats on map 43 and brewed stamina potions. Lord
-Dragoth has not been met by this party.
+position changed by a tool, ordinary clicks and steps sent by a script. Many
+parts were played again from a save, with other timing, until they went well.
+Solved on the way: the two levels of gears, the four Dark Vexirk, the beast with
+the blood key, the furnace and its golems, the valves, the mirror room with the
+skull key, the two mirrors of the shooters, the gate on map 3 and the blinking
+floor of the void. Food is scarce in the castle; the party went back to the
+village for food and weapons before the gate.
+
+Lord Dragoth (2200 health) fell with all four alive, in 26 rounds of trials: four
+tries from each save, the best one kept. `source_game_ended` was set two ticks
+later, and the save from the end of the fight started the closing film in the
+real window. Nobody has played this by hand or in one sitting.
 
 ## The thing in the hand and pictures of carried things (2027-01)
 
