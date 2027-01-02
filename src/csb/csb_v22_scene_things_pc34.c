@@ -378,6 +378,95 @@ int csb_v22_wide_things_collect_pc34(
     return 1;
 }
 
+/* Returns the new item on its cell, or NULL when the view does not hold it. */
+static CSB_V22_SceneThing *add_live(const CSB_V1_RuntimeProfile *runtime,
+    const CSB_V22_WideCells *cells, CSB_V22_WideThings *things,
+    int type, int slot, int level, int x, int y, int cell)
+{
+    CSB_V22_SceneThing *item;
+    int at = -1;
+    if (level != runtime->current_level || things->count >= CSB_V22_WIDE_MAX_THINGS)
+        return NULL;
+    for (int i = 0; i < cells->count && at < 0; ++i)
+        if (cells->cells[i].map_x == x && cells->cells[i].map_y == y) at = i;
+    /* F0172 gives a closed false wall no list. */
+    if (at < 0 || (cells->cells[at].raw_square >> 5) == 0 ||
+        ((cells->cells[at].raw_square >> 5) == 6 && !(cells->cells[at].raw_square & 4)))
+        return NULL;
+    item = &things->items[things->count];
+    memset(item, 0, sizeof(*item));
+    item->handle = (uint16_t)((cell & 3) << 14 | type << 10 | slot);
+    item->type = (uint8_t)type;
+    item->cell = (uint8_t)(cell & 3);
+    item->object_subtype = item->explosion_type = item->creature_type = 0xffu;
+    item->projectile_slot = item->projectile_event_index = 0xffffu;
+    item->map_x = x;
+    item->map_y = y;
+    item->depth = cells->cells[at].depth;
+    item->lateral = cells->cells[at].lateral;
+    item->view_square = CSB_V22_NO_SOURCE_VIEW_SQUARE;
+    for (int square = 0; square < CSB_V22_SCENE_SNAPSHOT_CELLS; ++square) {
+        CSB_V22_SceneCell local;
+        if (csb_v22_scene_cell_from_pc34_view_square(square, &local) &&
+            local.depth == item->depth && local.lateral == item->lateral) {
+            item->view_square = (uint8_t)square;
+            break;
+        }
+    }
+    things->cell_indices[things->count] = at;
+    return item;
+}
+
+void csb_v22_wide_things_add_live(
+    const CSB_V1_RuntimeProfile *runtime, const CSB_V22_WideCells *cells,
+    CSB_V22_WideThings *things)
+{
+    const int listed = things->count;
+    for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
+        const struct ProjectileInstance_Compat *p = &runtime->projectiles.entries[i];
+        CSB_V22_SceneThing *item;
+        uint16_t slot;
+        int known = 0;
+        if (p->slotIndex < 0 || !p->reserved3) continue;
+        slot = p->projectileCategory == PROJECTILE_CATEGORY_MAGICAL
+            ? (uint16_t)(0xff00u | (unsigned)p->projectileSubtype)
+            : (uint16_t)p->reserved1;
+        /* F0142 knows only these looks. Anything else has no picture. */
+        if (slot >= 0xff80u ? slot > 0xff87u || slot == 0xff85u
+                : ((slot >> 10) & 15u) < 5u || ((slot >> 10) & 15u) > 10u) continue;
+        /* A C14 of a loaded game keeps its place in the list. */
+        for (int j = 0; j < listed && !known; ++j)
+            known = things->items[j].type == 14 && things->items[j].map_x == p->mapX &&
+                things->items[j].map_y == p->mapY &&
+                ((things->items[j].handle & 0x3ff) == i ||
+                 (things->items[j].projectile_slot == slot &&
+                  things->items[j].cell == (p->cell & 3)));
+        if (known || !(item = add_live(runtime, cells, things, 14, i,
+                p->mapIndex, p->mapX, p->mapY, p->cell))) continue;
+        item->projectile_slot = slot;
+        item->projectile_kinetic_energy = (uint8_t)p->kineticEnergy;
+        item->projectile_attack = (uint8_t)p->attack;
+        item->live_direction = (uint8_t)(1 + (p->direction & 3));
+        ++things->count;
+    }
+    for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+        const struct ExplosionInstance_Compat *e = &runtime->explosions.entries[i];
+        CSB_V22_SceneThing *item;
+        int known = 0;
+        if (e->slotIndex < 0 || !e->reserved0) continue;
+        for (int j = 0; j < listed && !known; ++j)
+            known = things->items[j].type == 15 && things->items[j].map_x == e->mapX &&
+                things->items[j].map_y == e->mapY &&
+                things->items[j].explosion_type == (e->explosionType & 0x7f);
+        if (known || !(item = add_live(runtime, cells, things, 15, i,
+                e->mapIndex, e->mapX, e->mapY, e->centered ? 0 : e->cell))) continue;
+        item->explosion_type = (uint8_t)(e->explosionType & 0x7f);
+        item->explosion_centered = !!e->centered;
+        item->explosion_attack = (uint8_t)e->attack;
+        ++things->count;
+    }
+}
+
 int csb_v22_scene_things_resolve_active_groups_pc34(
     const CSB_V1_RuntimeProfile *runtime,
     const CSB_V22_SceneThings *input,
@@ -530,6 +619,11 @@ int csb_v22_scene_projectile_direction_pc34(
     unsigned index, queued;
     unsigned event_slot, event_x, event_y, event_direction;
     int found = 0;
+    if (projectile && projectile->type == 14 && out_direction &&
+        projectile->live_direction) {
+        *out_direction = (projectile->live_direction - 1) & 3;
+        return 1;
+    }
     if (!projectile || projectile->type != 14 || !runtime ||
         !out_direction || projectile->projectile_event_index == 0xffffu ||
         projectile->map_x < 0 || projectile->map_x > 31 ||

@@ -22,6 +22,18 @@
   alcove at 7(13,15) two rows below it, and the thrown staff draws the same
   random numbers.
 
+## Spells and thrown things in CSB Modern's 3D view
+
+The 3D view took projectiles and explosions only from the squares' lists. What
+is cast, shot or thrown while playing, and what then explodes, lives in the
+lists of the runtime and has no C14 or C15, so the view showed nothing. The
+earlier pictures had been made with things put into the dungeon.
+`csb_v22_wide_things_add_live` adds them, once each when a loaded game has both.
+Looked at on FM Towns, Atari ST 2.1 and Amiga 3.1: a fireball and a lightning
+bolt, an explosion, a poison cloud on the party's square and a thrown weapon,
+and on FM Towns all spells from launch to impact with live game ticks. Software
+OpenGL. Nobody has played it by hand. Test: `csb_v22_wide_effects`.
+
 ## Keys wait behind a step, like clicks
 
 - F1 to F4, save, rest and freeze went past a step that the party may not take

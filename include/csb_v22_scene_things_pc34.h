@@ -21,6 +21,7 @@ typedef struct CSB_V22_SceneThing {
     uint16_t projectile_event_index;
     uint8_t projectile_kinetic_energy;
     uint8_t projectile_attack;
+    uint8_t live_direction; /* 1 + direction of a projectile without a C14, or 0 */
     uint8_t explosion_type; /* C15 F31 Type; 0xff otherwise */
     uint8_t explosion_centered;
     uint8_t explosion_attack;
@@ -65,6 +66,13 @@ typedef struct CSB_V22_WideThings {
 int csb_v22_wide_things_collect_pc34(
     const CSB_V1_DungeonData *dungeon, const CSB_V22_WideCells *cells,
     const CSB_V22_SceneSnapshot *snapshot, CSB_V22_WideThings *output);
+
+/* What is thrown, shot or cast while playing, and what then explodes, lives
+ * in the lists of the runtime and has no C14 or C15 on its square. F0115 finds
+ * both in the square's list. Append those that the list does not hold. */
+void csb_v22_wide_things_add_live(
+    const CSB_V1_RuntimeProfile *runtime, const CSB_V22_WideCells *cells,
+    CSB_V22_WideThings *things);
 
 /* F0115 never draws C04 groups during its wall alcove object pass. Filter
  * those candidates before checking the remaining frame's admission. */

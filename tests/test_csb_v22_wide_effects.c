@@ -134,8 +134,74 @@ done:
     return ok ? 0 : 1;
 }
 
+/* A spell or a throw of this game is only in the lists of the runtime. */
+static int live(void)
+{
+    static CSB_V1_RuntimeProfile runtime;
+    static CSB_V22_WideThings things;
+    static CSB_V22_WideCells cells;
+    struct ProjectileInstance_Compat *p = runtime.projectiles.entries;
+    struct ExplosionInstance_Compat *e = runtime.explosions.entries;
+    int direction = -1;
+    runtime.current_level = 2;
+    for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) p[i].slotIndex = -1;
+    for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) e[i].slotIndex = -1;
+    /* The party is at 5,5 and looks north: an open square ahead, a wall, and
+     * one far to the side that the original does not show. */
+    cells.count = 3;
+    cells.cells[0] = (CSB_V22_WideCell){.depth = 1, .map_x = 5, .map_y = 4, .raw_square = 0x20};
+    cells.cells[1] = (CSB_V22_WideCell){.depth = 2, .map_x = 5, .map_y = 3, .raw_square = 0};
+    cells.cells[2] = (CSB_V22_WideCell){.depth = 1, .lateral = 3, .map_x = 8, .map_y = 4,
+                                        .raw_square = 0x20};
+    for (int i = 0; i < 6; ++i) {
+        p[i].slotIndex = i;
+        p[i].reserved3 = 1;
+        p[i].projectileCategory = PROJECTILE_CATEGORY_MAGICAL;
+        p[i].projectileSubtype = PROJECTILE_SUBTYPE_FIREBALL;
+        p[i].mapIndex = 2;
+        p[i].mapX = 5;
+        p[i].mapY = 4;
+        p[i].cell = 2;
+        p[i].direction = 3;
+        p[i].kineticEnergy = 77;
+    }
+    p[1].projectileCategory = PROJECTILE_CATEGORY_KINETIC; /* A thrown weapon. */
+    p[1].reserved1 = 5 << 10 | 9;
+    p[1].mapX = 8;
+    p[2].mapIndex = 3;      /* On another level. */
+    p[3].mapY = 3;          /* In a wall. */
+    p[4].reserved3 = 0;     /* Gone. */
+    p[5].projectileSubtype = PROJECTILE_SUBTYPE_SMOKE; /* F0142 has no picture. */
+    e[7].slotIndex = 7;
+    e[7].reserved0 = 1;
+    e[7].mapIndex = 2;
+    e[7].mapX = 5;
+    e[7].mapY = 4;
+    e[7].centered = 1;
+    e[7].explosionType = 7;
+    e[7].attack = 40;
+    csb_v22_wide_things_add_live(&runtime, &cells, &things);
+    if (things.count != 3 ||
+        things.items[0].type != 14 || things.items[0].projectile_slot != 0xff80 ||
+        things.items[0].cell != 2 || things.items[0].projectile_kinetic_energy != 77 ||
+        things.items[0].depth != 1 || things.items[0].view_square != 3 ||
+        things.cell_indices[0] != 0 ||
+        !csb_v22_scene_projectile_direction_pc34(&things.items[0], &runtime, &direction) ||
+        direction != 3 ||
+        things.items[1].projectile_slot != (5 << 10 | 9) ||
+        things.items[1].view_square != CSB_V22_NO_SOURCE_VIEW_SQUARE ||
+        things.cell_indices[1] != 2 ||
+        things.items[2].type != 15 || things.items[2].explosion_type != 7 ||
+        !things.items[2].explosion_centered || things.items[2].explosion_attack != 40)
+        return 0;
+    /* Those of a loaded game are on their square as well. Show them once. */
+    csb_v22_wide_things_add_live(&runtime, &cells, &things);
+    return things.count == 3;
+}
+
 int main(int argc, char **argv)
 {
+    if (!live()) { fputs("Live missiles failed\n", stderr); return 1; }
     if (!local()) { fputs("Wide effect placement failed\n", stderr); return 1; }
     if (argc == 2 && !strcmp(argv[1], "--local")) return 0;
     return original(getenv("FIRESTAFF_CSB_DUNGEON_DAT"));

@@ -464,6 +464,7 @@ static int prepare(
         !csb_v22_wide_things_collect_pc34(runtime->dungeon_handle,
             &workspace->cells, &workspace->snapshot, &workspace->things))
         return 0;
+    csb_v22_wide_things_add_live(runtime, &workspace->cells, &workspace->things);
 
     /* Use the same live-group owner as the source-framed path. A group
      * outside the active simulation set cannot safely be inferred from its
