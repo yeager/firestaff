@@ -3,6 +3,7 @@
 #include "firestaff_amg_decode.h"
 #include "m11_csb_modern_hud.h"
 #include "m11_modern_page_pictures.h"
+#include "m11_modern_page_text.h"
 #include "m11_modern_item_pictures.h"
 #include "m11_csb_modern_cursor.h"
 #include "m11_csb_atari_st_title.h"
@@ -113999,6 +114000,17 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     char champion[24];
     if (!framebuffer || framebufferWidth <= 0 || framebufferHeight <= 0) {
         return;
+    }
+    if (state && state->presentationMode == M12_PRESENTATION_V22_MODERN) {
+        /* Modern finds the lettering on the finished page by its font. */
+        const uint8_t *rows = NULL;
+        uint32_t hash = 0u;
+        if (state->sourceKind != M11_GAME_SOURCE_DM2_BOOT)
+            rows = state->originalFontAvailable ? state->originalFont.bitmap : NULL;
+        else if (!state->dm2BootProfile || !dm2_v1_boot_interface_font_table(
+                     (DM2_V1_BootProfile *)state->dm2BootProfile, &rows, &hash))
+            rows = NULL;
+        m11_modern_page_text_font(rows);
     }
     m11_dm1_sync_slot_box_icon_indexes(state);
     retainDm2DosMveFrame = state &&

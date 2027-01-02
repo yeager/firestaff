@@ -21,7 +21,7 @@ typedef struct M11_ModernHudScaler {
     M11_HudRect partition;
     M11_HudRect strips[3]; /* All zero when unused. */
     uint8_t palette[256][3];
-    uint8_t *source; /* Last page, then one state byte per source pixel. */
+    uint8_t *source; /* Last page, then the state, ink and tint of each source pixel. */
     uint8_t *rgba;
     float *weights;
     unsigned rendered; /* Source pixels redrawn by the last call. */

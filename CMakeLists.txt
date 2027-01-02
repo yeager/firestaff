@@ -9757,6 +9757,7 @@ set(M11_SOURCES
     src/engine/m11_modern_icon.c
     src/engine/m11_modern_item_pictures.c
     src/engine/m11_modern_page_pictures.c
+    src/engine/m11_modern_page_text.c
     src/engine/m11_neural_net.c
     src/engine/m11_neural_view.c
     src/engine/dm1_modern_soft_pixels.c
@@ -16543,7 +16544,8 @@ if(BUILD_TESTING)
 
     add_executable(test_m11_modern_hud_scaler
         tests/test_m11_modern_hud_scaler.c src/engine/m11_modern_hud_scaler.c
-        src/engine/m11_modern_page_pictures.c src/engine/m11_modern_item_pictures.c)
+        src/engine/m11_modern_page_pictures.c src/engine/m11_modern_item_pictures.c
+        src/engine/m11_modern_page_text.c)
     target_include_directories(test_m11_modern_hud_scaler PRIVATE include)
     target_compile_definitions(test_m11_modern_hud_scaler PRIVATE FIRESTAFF_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_link_libraries(test_m11_modern_hud_scaler PRIVATE SDL3::SDL3)
@@ -16553,7 +16555,8 @@ if(BUILD_TESTING)
     add_test(NAME m11_modern_hud_scaler COMMAND test_m11_modern_hud_scaler)
     add_executable(test_m11_modern_page_pictures
         tests/test_m11_modern_page_pictures.c src/engine/m11_modern_hud_scaler.c
-        src/engine/m11_modern_page_pictures.c src/engine/m11_modern_item_pictures.c)
+        src/engine/m11_modern_page_pictures.c src/engine/m11_modern_item_pictures.c
+        src/engine/m11_modern_page_text.c)
     target_include_directories(test_m11_modern_page_pictures PRIVATE include tests src/engine)
     target_compile_definitions(test_m11_modern_page_pictures PRIVATE
         FIRESTAFF_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
@@ -16563,10 +16566,22 @@ if(BUILD_TESTING)
         target_link_libraries(test_m11_modern_page_pictures PRIVATE m)
     endif()
     add_test(NAME m11_modern_page_pictures COMMAND test_m11_modern_page_pictures)
+    add_executable(test_m11_modern_page_text
+        tests/test_m11_modern_page_text.c src/engine/m11_modern_hud_scaler.c
+        src/engine/m11_modern_page_pictures.c src/engine/m11_modern_item_pictures.c
+        src/engine/m11_modern_page_text.c)
+    target_include_directories(test_m11_modern_page_text PRIVATE include)
+    target_compile_definitions(test_m11_modern_page_text PRIVATE FIRESTAFF_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_link_libraries(test_m11_modern_page_text PRIVATE SDL3::SDL3)
+    if(UNIX)
+        target_link_libraries(test_m11_modern_page_text PRIVATE m)
+    endif()
+    add_test(NAME m11_modern_page_text COMMAND test_m11_modern_page_text)
     add_executable(test_m11_modern_icon tests/test_m11_modern_icon.c
         src/engine/m11_modern_icon.c src/engine/m11_modern_hud_scaler.c
         src/engine/m11_csb_modern_hud.c src/engine/m11_csb_modern_cursor.c
         src/engine/m11_modern_item_pictures.c src/engine/m11_modern_page_pictures.c
+        src/engine/m11_modern_page_text.c
         src/engine/dm1_modern_soft_pixels.c)
     target_include_directories(test_m11_modern_icon PRIVATE include)
     target_compile_definitions(test_m11_modern_icon PRIVATE FIRESTAFF_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
@@ -85740,7 +85755,8 @@ if(BUILD_TESTING AND TARGET firestaff_csb_v22_gpu AND NOT WIN32)
         tests/test_m11_csb_v22_present_retry.c src/engine/m11_csb_v22_present.c
         src/engine/m11_csb_modern_cursor.c src/engine/dm1_modern_soft_pixels.c
         src/engine/m11_modern_hud_scaler.c src/engine/m11_modern_icon.c
-        src/engine/m11_modern_item_pictures.c src/engine/m11_modern_page_pictures.c)
+        src/engine/m11_modern_item_pictures.c src/engine/m11_modern_page_pictures.c
+        src/engine/m11_modern_page_text.c)
     if(NOT MSVC)
         target_link_libraries(test_m11_csb_v22_present_retry PRIVATE m)
     endif()

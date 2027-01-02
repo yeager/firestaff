@@ -1,5 +1,6 @@
 #include "m11_modern_hud_scaler.h"
 #include "m11_modern_page_pictures.h"
+#include "m11_modern_page_text.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -143,7 +144,80 @@ static float sample_cell(const Cell *cell, const CellRow *row, int u, float sum[
     return 1.0f - rival / top;
 }
 
-static void draw_cell(const M11_ModernHudScaler *s, int x, int y)
+/* Squared distance from a point to the strokes of a letter: lines between the
+ * centers of its neighbouring pixels. Without a corner to walk around, two
+ * pixels that touch at their tips are joined too. */
+static float stroke_distance(const uint8_t close[SIDE][SIDE], float x, float y)
+{
+    static const int8_t to[4][2] = {{1, 0}, {0, 1}, {1, 1}, {-1, 1}};
+    float best = 1e9f;
+    for (int j = 0; j < SIDE; ++j) for (int i = 0; i < SIDE; ++i) {
+        if (!close[j][i]) continue;
+        const float dx = x - (float)i, dy = y - (float)j;
+        float d = dx * dx + dy * dy;
+        if (d < best) best = d;
+        for (int k = 0; k < 4; ++k) {
+            const int a = to[k][0], b = to[k][1];
+            if (i + a < 0 || i + a >= SIDE || j + b >= SIDE || !close[j + b][i + a]) continue;
+            if (a && b && close[j][i + a] != close[j + b][i]) continue;
+            if (a && b && close[j][i + a] && close[j + b][i] && a < 0) continue;
+            float t = (dx * (float)a + dy * (float)b) / (float)(a * a + b * b);
+            t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+            const float ex = dx - t * (float)a, ey = dy - t * (float)b;
+            d = ex * ex + ey * ey;
+            if (d < best) best = d;
+        }
+    }
+    return best;
+}
+
+/* Lay a letter, or first the shadow under it, over a finished cell. */
+static void draw_ink(const M11_ModernHudScaler *s, int x, int y)
+{
+    const size_t cells = (size_t)s->width * (size_t)s->height;
+    const uint8_t *ink = s->source + 2u * cells, *tint = ink + cells;
+    const int scale = s->scale;
+    const size_t stride = (size_t)s->width * (size_t)scale * 4u;
+    uint8_t *out = s->rgba + (size_t)y * (size_t)scale * stride + (size_t)x * (size_t)scale * 4u;
+    /* The shadow is the letter's own form one step down, then also one step
+     * right. The letter comes last. */
+    for (int pass = 2; pass >= 0; --pass) {
+        const int right = pass == 2, down = pass > 0;
+        uint8_t close[SIDE][SIDE];
+        int color = -1, shadow = -1;
+        for (int j = 0; j < SIDE; ++j) for (int i = 0; i < SIDE; ++i) {
+            const int sx = x + i - RADIUS - right, sy = y + j - RADIUS - down;
+            close[j][i] = 0;
+            if (sx < 0 || sy < 0 || sx + right >= s->width || sy + down >= s->height) continue;
+            const size_t at = (size_t)sy * (size_t)s->width + (size_t)sx;
+            if (ink[at] != M11_INK_LETTER) continue;
+            if (down) {
+                const size_t below = at + (size_t)s->width + (size_t)right;
+                if (!ink[below]) continue;
+                if (ink[below] == M11_INK_SHADOW) shadow = tint[below];
+            }
+            close[j][i] = 1;
+            if (color < 0 || (i == RADIUS && j == RADIUS)) color = tint[at];
+        }
+        if (down) color = shadow;
+        if (color < 0) continue;
+        const uint8_t *rgb = s->palette[color];
+        const float half = 0.44f;
+        for (int py = 0; py < scale; ++py) for (int px = 0; px < scale; ++px) {
+            uint8_t *p = out + (size_t)py * stride + (size_t)px * 4u;
+            const float u = ((float)px + 0.5f) / (float)scale - 0.5f + (float)RADIUS;
+            const float v = ((float)py + 0.5f) / (float)scale - 0.5f + (float)RADIUS;
+            float a = (half - sqrtf(stroke_distance((const uint8_t (*)[SIDE])close, u, v))) *
+                (float)scale + 0.5f;
+            if (a <= 0.0f) continue;
+            if (a > 1.0f) a = 1.0f;
+            for (int k = 0; k < 3; ++k)
+                p[k] = (uint8_t)((float)p[k] + ((float)rgb[k] - (float)p[k]) * a + 0.5f);
+        }
+    }
+}
+
+static void draw_ground(const M11_ModernHudScaler *s, int x, int y)
 {
     const int scale = s->scale;
     const size_t stride = (size_t)s->width * (size_t)scale * 4u;
@@ -204,6 +278,12 @@ static void draw_cell(const M11_ModernHudScaler *s, int x, int y)
     }
 }
 
+static void draw_cell(const M11_ModernHudScaler *s, int x, int y)
+{
+    draw_ground(s, x, y);
+    draw_ink(s, x, y);
+}
+
 void m11_modern_hud_scaler_destroy(M11_ModernHudScaler *scaler)
 {
     if (!scaler) return;
@@ -224,7 +304,7 @@ static int prepare(M11_ModernHudScaler *s, int width, int height, int scale,
         memcpy(strips, s->strips, sizeof(strips));
         m11_modern_hud_scaler_destroy(s);
         memcpy(s->strips, strips, sizeof(strips));
-        s->source = calloc(cells, 2u);
+        s->source = calloc(cells, 4u);
         s->rgba = malloc(cells * (size_t)scale * (size_t)scale * 4u);
         s->weights = malloc(weight_count(scale) * sizeof(*s->weights));
         if (!s->source || !s->rgba || !s->weights) {
@@ -329,8 +409,8 @@ static void copy_page(const M11_ModernHudScaler *s, const M11_HudRect *skip,
     }
 }
 
-int m11_modern_hud_scaler_draw(M11_ModernHudScaler *s,
-    const uint8_t *indexed, int width, int height,
+static int draw_lettered(M11_ModernHudScaler *s,
+    const uint8_t *indexed, const uint8_t *ink, const uint8_t *tint, int width, int height,
     const uint8_t palette[256][3], const M11_HudRect *partition,
     int skipPartition, int scale, uint8_t *rgba, size_t stride)
 {
@@ -353,8 +433,14 @@ int m11_modern_hud_scaler_draw(M11_ModernHudScaler *s,
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         size_t at = (size_t)y * (size_t)width + (size_t)x;
         if (skip && inside(partition, x, y)) { ready[at] = CELL_STALE; continue; }
-        if (s->source[at] == indexed[at] && !recolored[indexed[at]]) continue;
+        uint8_t *oldInk = ready + (size_t)width * (size_t)height + at;
+        uint8_t *oldTint = oldInk + (size_t)width * (size_t)height;
+        const uint8_t newInk = ink ? ink[at] : 0u, newTint = newInk ? tint[at] : 0u;
+        if (s->source[at] == indexed[at] && !recolored[indexed[at]] &&
+            *oldInk == newInk && *oldTint == newTint && !(newInk && recolored[newTint])) continue;
         s->source[at] = indexed[at];
+        *oldInk = newInk;
+        *oldTint = newTint;
         for (int j = y - RADIUS; j <= y + RADIUS; ++j) for (int i = x - RADIUS; i <= x + RADIUS; ++i)
             if (i >= 0 && j >= 0 && i < width && j < height)
                 ready[(size_t)j * (size_t)width + (size_t)i] = CELL_STALE;
@@ -369,6 +455,15 @@ int m11_modern_hud_scaler_draw(M11_ModernHudScaler *s,
     draw_pending(s);
     if (rgba) copy_page(s, skip ? partition : NULL, rgba, stride);
     return 1;
+}
+
+int m11_modern_hud_scaler_draw(M11_ModernHudScaler *s,
+    const uint8_t *indexed, int width, int height,
+    const uint8_t palette[256][3], const M11_HudRect *partition,
+    int skipPartition, int scale, uint8_t *rgba, size_t stride)
+{
+    return draw_lettered(s, indexed, NULL, NULL, width, height, palette, partition,
+                         skipPartition, scale, rgba, stride);
 }
 
 /* BLITFILL.C F0136 greys out a disabled control box by forcing every second
@@ -466,7 +561,7 @@ int m11_modern_hud_draw_page(M11_ModernHudScaler *scaler,
     const uint8_t *indexed, const uint8_t palette[256][3],
     int viewportX, int viewportY, int skipViewport, int scale, uint8_t *rgba)
 {
-    static uint8_t page[320 * 200];
+    static uint8_t page[320 * 200], ink[320 * 200], tint[320 * 200];
     uint8_t colors[256][3];
     M11_PagePart parts[M11_PAGE_PARTS];
     const M11_HudRect viewport = {viewportX, viewportY, 224, 136};
@@ -476,7 +571,9 @@ int m11_modern_hud_draw_page(M11_ModernHudScaler *scaler,
     fill_hatched(page, colors, viewportY == 31);
     const int count = m11_modern_page_parts(page, indexed, viewportX, viewportY, skipViewport, parts);
     if (scaler) uncover(scaler, parts, count);
-    if (!m11_modern_hud_scaler_draw(scaler, page, 320, 200, (const uint8_t (*)[3])colors,
+    (void)m11_modern_page_text(page, (const uint8_t (*)[3])colors, viewportX, viewportY,
+                               skipViewport ? viewport.width : 0, viewport.height, ink, tint);
+    if (!draw_lettered(scaler, page, ink, tint, 320, 200, (const uint8_t (*)[3])colors,
             &viewport, skipViewport, scale, NULL, 0)) return 0;
     for (int i = 0; i < count; ++i) cover(scaler, &parts[i], (const uint8_t (*)[3])colors);
     if (rgba) copy_page(scaler, skipViewport ? &viewport : NULL, rgba,
