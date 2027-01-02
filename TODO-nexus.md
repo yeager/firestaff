@@ -44,7 +44,7 @@ Work order:
 7. Assisted playthrough done, and an automatic party of four has played all levels
    to the ending in one unbroken run, with the normal rules and no help in
    fights, though with help elsewhere (champions joining, food and water, magic
-   doors, two puzzles and things to throw), see
+   and wooden doors, a few puzzles, weights for floor plates and things to throw), see
    [DONE-nexus.md](DONE-nexus.md). Open: play by a person with normal health and
    normal creatures, to judge the balance of the game.
 
