@@ -1363,7 +1363,7 @@ static void m11_theron_held_name(const M11_GameViewState* state, unsigned char* 
     } else if (!state->v1ObjectDescriptionPanelActive && state->originalFontAvailable) {
         char name[64];
         if (DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(state, name, sizeof(name)))
-            (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, to, 320, 200, 0, 33,
+            (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, to, 320, 200, 0, 37,
                                                    name, M11_COLOR_CYAN, 0u);
     }
 }
@@ -2037,6 +2037,9 @@ void M11_GameView_TheronPointer(const M11_GameViewState* state, int* x, int* y)
         const int slot = px / M11_THERON_BOX, at = px % M11_THERON_BOX;
         *x = 69 * slot + (at < 43 ? (at < 2 ? at : at + 1)
                           : at < 52 ? 45 : at < 70 ? 46 + (at - 52) * 20 / 18 : 68);
+        /* On the portrait of the open page only the line of the name answers. */
+        if (py >= 7 && at < 52 && state->inventoryPanelActive &&
+            slot == m11_inventory_champion_index(state)) *y = 31;
     } else if (state->inventoryPanelActive && py >= 35 + down && py < 46 + down && px >= 153 && px < 222) {
         /* PAUSE, sleep and close, as they are drawn; Dungeon Master
          * has the music and the disk where PAUSE is. */

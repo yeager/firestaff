@@ -18451,3 +18451,8 @@ boxes at the top and the spell panel were compared point by point.
 - The four lines of messages under the view stand six points apart, as in the
   original. They stood seven apart, and the view cut the top line. What a hero
   says when a spell fails, its colour and how long it stays are the same.
+- The same 3,000 random clicks on the panels, pages and floor went into the
+  original and into Firestaff. Three differences were real and are gone: the
+  name of the thing in the hand stood four points too high, a click on the
+  portrait of an open page changed the leader (only the line of the name does),
+  and falling asleep with the list of attacks open left a scrap of it.

@@ -38,7 +38,7 @@ point 60 15
 # Modern shows the drawn picture of the jerkin.
 pictured 72 34 86
 point 42 97
-looks 0 33 224 7 0x757eccc5
+looks 0 33 224 7 0x2ef99dd1
 press at 20 62
 looks 104 92 116 72 0x5daae340
 let go
@@ -79,6 +79,16 @@ wait 1
 press at 20 62
 looks 104 92 116 72 0x657039fb
 let go
+# Asleep with the attacks open: four dark buttons, no list.
+point 243 100
+wait 1
+point 201 50
+wait 2
+looks 233 33 87 95 0x29c277b
+point 95 122
+wait 2
+point 60 15
+wait 1
 # A scroll in the hand: rolled up, an arrow, plain letters, no attack.
 hold scroll 4
 point 72 108

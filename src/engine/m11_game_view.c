@@ -87860,11 +87860,12 @@ static int m11_csb_is_atari_st_action_owner(const M11_GameViewState *state)
                        profile->variant_id == CSB_V1_VARIANT_ST21_EN);
 }
 
-/* Keeps the open menu for the painter before C145 clears its owner. */
+/* Keeps the open menu for the painter before C145 clears its owner.
+ * Theron's Quest shows the switched-off buttons instead. */
 static void m11_dm1_hold_menu_for_rest(M11_GameViewState *state)
 {
     state->dm1RestingMenuOrdinal = 0;
-    if (m11_is_dm1_source_kind(state->sourceKind) &&
+    if (!state->theronCampaign && m11_is_dm1_source_kind(state->sourceKind) &&
         state->actingChampionOrdinal != 0 &&
         M11_GameView_GetActingActionIndices(state, state->dm1RestingMenuActions)) {
         state->dm1RestingMenuOrdinal = state->actingChampionOrdinal;
