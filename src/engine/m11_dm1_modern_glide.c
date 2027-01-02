@@ -250,14 +250,14 @@ typedef struct Work {
     const Grid *here; /* The grid of the nearer still view. */
     int side[2];
     const M11_Dm1GlideThings *things[2];
+    float soft[2];    /* How wide the border of each still picture fades. */
     float blend;      /* How much of the new picture shows where both do. */
     M11_Dm1GlideMesh *mesh;
 } Work;
 
 /* 0 at the border of a still picture to 1 well inside it. */
-static float inside(const Eye *eye, const Hit *hit, int side)
+static float inside(const Eye *eye, const Hit *hit, int side, float soft)
 {
-    const float soft = 36.0f;
     float u, v, edge;
     if (!project(eye, hit, &u, &v)) return 0.0f;
     if (side) edge = fminf(fminf(u - M11_DM1_GLIDE_LEFT, M11_DM1_GLIDE_RIGHT - u),
@@ -283,8 +283,8 @@ static int put(const Work *w, const Hit *surface, float x, float y, float size, 
         const Hit hit = on_plane(&w->now, surface, x + ((c & 1) ? size : 0.0f),
                                  y + ((c & 2) ? size : 0.0f));
         share[c] = !from[0] ? 1.0f : !from[1] ? 0.0f :
-            fmaxf(w->blend * inside(&w->eye[1], &hit, w->side[1]),
-                  1.0f - inside(&w->eye[0], &hit, w->side[0]));
+            fmaxf(w->blend * inside(&w->eye[1], &hit, w->side[1], w->soft[1]),
+                  1.0f - inside(&w->eye[0], &hit, w->side[0], w->soft[0]));
         least = fminf(least, share[c]);
         most = fmaxf(most, share[c]);
     }
@@ -601,6 +601,9 @@ int M11_Dm1ModernGlide_Build(const M11_Dm1GlideWay *way, M11_Dm1GlideMesh *mesh)
         w.here = &w.grid[turn || !ahead ? done >= 0.5f : ahead < 0];
     }
     w.blend = fminf(fmaxf((done - 0.38f) / 0.24f, 0.0f), 1.0f);
+    /* Where the party stands still, its picture fills the screen sharply. */
+    w.soft[0] = 36.0f * fminf(fmaxf(done * 20.0f, 0.01f), 1.0f);
+    w.soft[1] = 36.0f * fminf(fmaxf((1.0f - done) * 20.0f, 0.01f), 1.0f);
     w.blend = w.blend * w.blend * (3.0f - 2.0f * w.blend);
     if (!region(&w, 0, 0, VIEW_W, VIEW_H)) return 0;
     if (way->bands > 0) {
@@ -622,6 +625,7 @@ void M11_Dm1ModernGlide_FreeMesh(M11_Dm1GlideMesh *mesh)
 static struct {
     uint64_t clock, set;     /* The host time, and SDL's when it was given. */
     CSB_V22_Glide state;
+    int landing;             /* The party is shown where the glide ends. */
     int fresh;               /* The glide has not been shown yet. */
     uint8_t square[M11_DM1_GLIDE_GRID][M11_DM1_GLIDE_GRID];
     M11_Dm1GlideMesh mesh;
@@ -643,12 +647,13 @@ void M11_Dm1ModernGlide_SetClock(uint64_t milliseconds)
     s_glide.set = SDL_GetTicks();
 }
 
-int M11_Dm1ModernGlide_Gliding(void) { return s_glide.state.start != 0; }
+int M11_Dm1ModernGlide_Gliding(void) { return s_glide.state.start != 0 || s_glide.landing; }
 
 void M11_Dm1ModernGlide_Stop(void)
 {
     s_glide.state.start = 0;
     s_glide.state.known = 0;
+    s_glide.landing = 0;
     s_glide.fresh = 0;
     s_glide.ready = s_glide.has_things[0] = s_glide.has_things[1] = 0;
     M11_Render_Dm1GlideForget();
@@ -727,13 +732,13 @@ int M11_Dm1ModernGlide_WantsSide(void)
 }
 
 /* Put the picture of this moment on the screen's mesh. */
-static int place_camera(void)
+static int place_camera(int land)
 {
     const CSB_V22_Glide *g = &s_glide.state;
     const CSB_V22_GlidePose to = g->last;
     const CSB_V22_GlideView view = csb_v22_glide_frame(&s_glide.state, &to, now_ms(), 1);
     M11_Dm1GlideWay way;
-    if (!view.gliding) { M11_Render_Dm1GlideShow(NULL); return 0; }
+    if (!view.gliding && !land) { M11_Render_Dm1GlideShow(NULL); return 0; }
     const int whole = g->turn ? g->turn : g->ahead ? g->ahead : g->side;
     const float at = g->turn ? view.turn / 1.57079633f : g->ahead ? view.ahead : view.side;
     memset(&way, 0, sizeof(way));
@@ -741,6 +746,7 @@ static int place_camera(void)
     way.from = (M11_Dm1GlidePlace){g->from.x, g->from.y, g->from.direction};
     way.to = (M11_Dm1GlidePlace){to.x, to.y, to.direction};
     way.done = at / (float)whole + (csb_v22_glide_same_pose(&view.pose, &to) ? 1.0f : 0.0f);
+    if (!view.gliding) way.done = 1.0f;
     way.old_side = M11_Render_Dm1GlideSides(&way.new_side, &way.bands);
     way.old_things = s_glide.has_things[0] ? &s_glide.things[0] : NULL;
     way.new_things = s_glide.has_things[1] ? &s_glide.things[1] : NULL;
@@ -752,6 +758,7 @@ static int place_camera(void)
 void M11_Dm1ModernGlide_End(const M11_GameViewState *view)
 {
     (void)view;
+    s_glide.landing = 0;
     if (!s_glide.state.start) { M11_Render_Dm1GlideShow(NULL); return; }
     if (s_glide.fresh) {
         /* The new picture took its own time. Count from now. */
@@ -761,13 +768,13 @@ void M11_Dm1ModernGlide_End(const M11_GameViewState *view)
         s_glide.state.frames = 0;
         s_glide.fresh = 0;
     }
-    (void)place_camera();
+    (void)place_camera(0);
 }
 
 int M11_Dm1ModernGlide_KeepsFrame(const M11_GameViewState *view)
 {
     const CSB_V22_GlidePose now = pose_of(view);
-    return s_glide.state.start && !view->inventoryPanelActive && !view->dialogOverlayActive &&
+    return M11_Dm1ModernGlide_Gliding() && !view->inventoryPanelActive && !view->dialogOverlayActive &&
         csb_v22_glide_same_pose(&s_glide.state.last, &now);
 }
 
@@ -780,7 +787,15 @@ int M11_Dm1ModernGlide_Again(void)
         const uint64_t now = now_ms();
         if (now > g->drawn + FIRST_MS) g->start += now - g->drawn - FIRST_MS;
     }
-    return s_glide.state.start && place_camera() && M11_Render_Dm1GlidePresent();
+    if (s_glide.landing) {
+        /* The whole frame comes now, however long it takes. */
+        s_glide.landing = 0;
+        M11_Render_Dm1GlideShow(NULL);
+        return 0;
+    }
+    if (!g->start || !place_camera(1)) return 0;
+    s_glide.landing = !g->start;
+    return M11_Render_Dm1GlidePresent();
 }
 
 int M11_Dm1ModernGlide_TestAt(int milliseconds)

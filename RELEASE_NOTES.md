@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, a glide ends exactly in place, and the sides of wide screens are sharp when it does. The view could stop slightly askew while the next full picture was drawn.
 - In CSB Modern, the FTL logo, title, menu, story, credits, entrance, THE END and the victory pages have smooth edges on FM Towns, Atari ST and Amiga. Clicks and pace are those of the original. Set `FIRESTAFF_MODERN_HUD_SMOOTH=0` for the original pixels.
 - CSB Modern no longer closes with an error when the game is won.
 - In DM1 Modern, steps and turns glide also where a full picture takes long, as at high resolutions. The glide used to be cut short or given up.

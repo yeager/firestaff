@@ -552,7 +552,8 @@ finished pictures of both squares and lays them on the map.
   picture wait until the party has arrived (`M11_Dm1ModernGlide_KeepsFrame`), at
   most 180 ms. A new step, a click, a page or a dialog does not wait. The time
   that the first picture takes to reach the graphics card is not cut from the
-  way either.
+  way either. The last step shows the party exactly in place before the full
+  picture is begun, or the view would stop a little askew while it is drawn.
 
 The capture tool takes `glideF90` in front of a place for 90 ms into a step
 ahead to that place, `B`, `W`, `E` for a step back, left and right, and `L`,

@@ -87,6 +87,15 @@ static int still(int late)
             ++seen;
         }
     CHECK(seen > 4000);
+    /* Nothing of the new picture is mixed with the other one on arrival. */
+    if (late) for (int l = M11_DM1_GLIDE_NEW_VIEW; l <= M11_DM1_GLIDE_NEW_SIDE; ++l)
+        for (int q = 0; q < mesh.list[l].quads * 4; ++q) {
+            const M11_Dm1GlideVertex *v = &mesh.list[l].vertex[q];
+            if (v->u > M11_DM1_GLIDE_LEFT + 1 && v->u < M11_DM1_GLIDE_RIGHT - 1 &&
+                v->v > M11_DM1_GLIDE_TOP + 1 && v->v < M11_DM1_GLIDE_BOTTOM - 1 &&
+                (l == M11_DM1_GLIDE_NEW_SIDE || (v->u > 1 && v->u < 223 && v->v > 1 && v->v < 135)))
+                CHECK(v->alpha > 0.99f);
+        }
     return 0;
 }
 
