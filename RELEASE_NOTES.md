@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In Modern, the lettering and the runes around the dungeon view are smooth strokes in the original letter forms instead of enlarged pixels, in DM1, CSB and DM2. Checked with DM1 for PC, CSB for FM Towns in English and DM2 for PC.
 - In DM2 Modern, the movement buttons are boards with steel arrows, and the hand buttons, the eye, the mouth, the small buttons and the empty places on a champion's page are new, detailed pictures in the same places as before. They were enlarged original pixels. Checked with DM2 for PC.
 - In DM1 and CSB Modern, the eye, the mouth, the empty places on a champion's page, the movement arrows, the small buttons and the weapons on the attack buttons are new, detailed pictures in the same places as before. They were enlarged original pixels. Checked with DM1 for PC and CSB for FM Towns.
 - In DM2, the thing you hold is now shown at the pointer, as in the original. Before, you could not see what you had picked up.

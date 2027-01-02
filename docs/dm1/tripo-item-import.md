@@ -910,3 +910,13 @@ paints them from formulas; no model and no original pixel is used.
 - An empty `FIRESTAFF_ITEM_PICTURES` turns these off too.
 - `m11_modern_page_pictures` checks recognition with an invented pattern, and
   that every known pattern has its picture.
+
+The lettering is not a picture. `src/engine/m11_modern_page_text.c` finds
+letters on the finished page by the game's own font, five pixels by six at
+every sixth pixel, in any color. The scaler then draws lines between their
+pixels instead of enlarging them, with the shadow that Dungeon Master II puts
+below them, and fills the ground behind from what lies around. A line counts
+from three letters, two large ones, or one on a single color, such as a rune.
+Everything else, among it Japanese text and the words FOOD and WATER, is
+enlarged as before. Checked with DM1 for PC, CSB for FM Towns in English and
+DM2 for PC. `FIRESTAFF_MODERN_TEXT=0` turns it off.
