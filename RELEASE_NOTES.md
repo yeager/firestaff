@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, stone locks in the walls are a smooth slab of stone with a keyhole instead of a pale painted frame that was open at the bottom.
 - In DM1 Modern, the blue lock in the walls is a plate of polished turquoise with veins and a clean edge.
 - In DM1 Modern, the red and blue stones on door locks have their color back, and door buttons are bronze in a dark hole, as far as three squares away. This includes the areas beside the view on wide screens.
 - In DM1 Modern, the red and blue stones on door locks have their color back, and door buttons are bronze in a dark hole, as far as three squares away.

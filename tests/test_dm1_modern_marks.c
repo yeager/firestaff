@@ -142,6 +142,20 @@ int main(void)
     }
     for(int i=0;i<224*136;i++)if(art[i*4+3])art[i*4]=art[i*4+1]=art[i*4+2]=146;
     if(dm1_modern_turquoise_plate(art,224,136)){fprintf(stderr,"stone taken for turquoise\n");bad=1;}
+    /* A stone lock with an open lower edge becomes one slab with a keyhole. */
+    memset(art,0,sizeof(art));
+    for(int y=0;y<18;y++)for(int x=0;x<30;x++){
+        uint8_t *p=art+((40+y)*224+60+x)*4;
+        const int frame=x<3 || x>26 || y<3,hole=x==13 && y>5 && y<12;
+        if(!frame && !hole)continue;
+        p[0]=p[1]=p[2]=hole?0:x==1 || x==28 || y==1?109:255;p[3]=255;
+    }
+    dm1_modern_stone_lock(art,224,136);
+    for(int y=0;y<18;y++)for(int x=0;x<30;x++){
+        const uint8_t *p=art+((40+y)*224+60+x)*4;
+        const int hole=x==13 && y>5 && y<12,out=x<1 || x>28;
+        if(out?p[3]!=0:!p[3] || p[0]!=(hole?0:180)){fprintf(stderr,"stone lock at %d %d\n",x,y);bad=1;}
+    }
     if(!bad)puts("modern marks: ok");
     return bad;
 }

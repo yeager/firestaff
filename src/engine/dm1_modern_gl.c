@@ -770,7 +770,7 @@ static const char fragment_shader[]=
  /* A plate of metal on a wall stands out a little: its edge is round and it
   * darkens the stone right beside and below it. */
  "  if(turned&&turnedCode==220.0&&votes[2]>0.0&&open>0.0){vec3 paint=tone[2].rgb/tone[2].a;\n"
- "   if((paint.r>0.10&&paint.r>1.8*paint.b)||(paint.g>0.10&&min(paint.g,paint.b)>2.5*paint.r)){plateEdge=vec3(mid.xy/rise.w,smoothstep(0.0,0.5,min(open,rise.w)/(open+rise.w)));\n"
+ "   if((paint.r>0.10&&paint.r>1.8*paint.b)||(paint.g>0.10&&min(paint.g,paint.b)>2.5*paint.r)||distance(paint,vec3(180,170,158)/255.0)<0.02){plateEdge=vec3(mid.xy/rise.w,smoothstep(0.0,0.5,min(open,rise.w)/(open+rise.w)));\n"
  "    if(votes[2]<open){plateShade=plateEdge.z*(0.45+0.50*(1.0-smoothstep(-0.9,0.5,plateEdge.y)));plateEdge=vec3(0);}}}\n"
  "  if(votes[k]>0.0&&votes[k]>=open){fixture=true;ornamentSample=vec4(tone[k].rgb/tone[k].a,1.0);bevel=code[k];sourceMaterial=12.0;sourceColor=vec3(1);\n"
  "   fixtureSlope=(slope[k]-lean[k]*ornamentSample.r)/spread[k];\n"
@@ -983,6 +983,9 @@ static const char fragment_shader[]=
  "     stoneForm.xy=mix(stoneForm.xy,0.35*lift,0.8*cool*(1.0-plateEdge.z));plateGloss=max(plateGloss,0.8*cool);}\n"
  "    ornamentSample.rgb=mix(ornamentSample.rgb,stone,0.97*cool);stoneForm.z=mix(stoneForm.z,0.24,cool);}\n"
  "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0&&bevel!=222.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
+ /* The slab of a stone lock is plain rock (dm1_modern_stone_lock). */
+ "   if(turned&&bevel==220.0&&distance(parts,vec3(180,170,158)/255.0)<0.02){ornamentSample.rgb=vec3(0.78,0.66,0.48)*(0.55+0.9*skin.a);\n"
+ "    stoneForm.xy=mix((form.xy*2.0-1.0)*1.0,stoneForm.xy,plateEdge.z);stoneForm.z=0.62;stoneForm.w=form.w;fixtureStone=1.0;}\n"
  "   if(steel){float gray=1.0-smoothstep(0.12,0.35,(top-low)/max(top,0.001));ornamentSample.rgb*=mix(vec3(1),vec3(0.66,0.75,0.89),gray);fixtureGloss=mix(1.0,3.0,gray);}\n"
  /* Moss: small cushions, thin and dark at the edge. */
  "   if(mossy>0.0){vec2 fine=vec2(4.7);vec4 knob=textureGrad(stoneMaps,vec3(p*fine,7.0),gx*fine,gy*fine);float hill=textureGrad(stoneMaps,vec3(p*fine,6.0),gx*fine,gy*fine).a;\n"

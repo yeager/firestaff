@@ -1,3 +1,11 @@
+## Stone locks in DM1 Modern
+
+The frame of the stone locks was three pale lines without a lower edge, and the
+joints of the carved wall ran through the lock. The lock is a smooth slab of
+stone with its keyhole now, from the front and on side walls. Looked at on PC
+3.4 and Amiga 2.0, with software OpenGL only. Tests: `dm1_modern_marks`,
+`dm1_modern_carved_stone_gl`, `dm1_modern_still_gl`.
+
 ## Turquoise lock in DM1 Modern
 
 The cyan lock with blue patches (map 6 at 16,5 north) looked like camouflage

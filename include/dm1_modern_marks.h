@@ -224,6 +224,33 @@ static inline int dm1_modern_plain_metal(uint8_t *art,int width,int height)
     return 1;
 }
 
+/* The locks of stone (wall ornaments 22 and 28) are a slab within a painted
+ * frame of white and gray. The joint of the painted wall is its lower edge, and
+ * it is missing on the carved wall. Mark the whole slab with one tone that the
+ * shader turns into plain rock with a round edge, and keep the keyhole and what
+ * is set in the stone. Call it after dm1_modern_mend_plate, which drops the
+ * cracks above. The art is RGBA. */
+static inline void dm1_modern_stone_lock(uint8_t *art,int width,int height)
+{
+    int left=width,right=-1,top=height,bottom=-1;
+    for(int i=0;i<width*height;i++)if(art[i*4+3]){
+        if(i%width<left)left=i%width;
+        if(i%width>right)right=i%width;
+        if(i/width<top)top=i/width;
+        if(i/width>bottom)bottom=i/width;
+    }
+    if(right-left<12 || bottom-top<8)return;
+    left++;right--;
+    for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+        uint8_t *c=art+(y*width+x)*4;
+        if(x<left || x>right || y<top || y>bottom){memset(c,0,4u);continue;}
+        const int inside=x>left+2 && x<right-2 && y>top+2 && y<bottom-1;
+        const int gray=c[0]==c[1] && c[1]==c[2];
+        if(!inside || !c[3] || (gray && c[0]>=120u)){c[0]=180u;c[1]=170u;c[2]=158u;c[3]=255u;}
+        else if(gray)c[0]=c[1]=c[2]=c[0]<48u?0u:40u;
+    }
+}
+
 /* One lock is a plate of turquoise: cyan with patches of pure blue, in a frame
  * of white and gray lines. Keep the plate as a clean rectangle with the
  * keyhole, and the patches as a darker tone. The shader gives it an edge and

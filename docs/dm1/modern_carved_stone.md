@@ -221,6 +221,11 @@ One wall lock is cyan with blue patches in a painted frame.
 The shader makes it, and every cyan or blue inlay in a wall, polished turquoise
 with thin brown veins. Green stones stay emerald.
 
+The locks of stone (wall ornaments 22 and 28) have a painted frame that uses a
+joint of the painted wall as its lower edge. `dm1_modern_stone_lock` marks the
+whole slab with one tone, and the shader draws it as plain rock with a round
+edge, without the joints of the wall behind it.
+
 ## Door buttons
 
 A door button is bronze in a dark hole. Its colored pixels become bronze,
