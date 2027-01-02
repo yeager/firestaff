@@ -86,6 +86,14 @@ static void stand_stone(const DM2_ModernFixture *f, const Dm2Block *block, const
     lay_around(f, first, middle, 0.137f * block->x + 0.071f * block->y);
 }
 
+/* A boulder that plugs the hole in a cave wall, leaning like its picture. */
+static void wall_plug(const Dm2Frame *frame, const DM2_ModernFixture *f)
+{
+    const Dm2Block rock = { f, frame, 109, 58, -4, 14.5f, 11.3f, 9, 0, 0.10f, 2.3f, -3.5f };
+    wall_ball(f, 109, 58, -10, 19, 15, 5, &s_paintDark);
+    stand_stone(f, &rock, NULL);
+}
+
 static void stand_block(const Dm2Frame *frame, const DM2_ModernFixture *f, float x, float y,
                         float out, float wide, float tall, float deep, float taper, float rough,
                         const Dm2Paint *paint)

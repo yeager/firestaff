@@ -108,6 +108,8 @@ static void gate_cave(const Dm2Frame *frame, const DM2_ModernFixture *f)
         const Dm2Block slab = { f, frame, 114, 0, 10, 92, 15, 29, 0.05f, 0.45f, 3.0f, 9 };
         stand_stone(f, &slab, paint);
     }
+    /* No sky shows between the rim and the dark of the cave. */
+    if (f->type == 6) stand_block(frame, f, 112, 14, -12, 66, 15, 12, 0, 0.25f, paint);
     for (int i = 0; i < 9; ++i) {
         /* Stones hang from the roof and lie at the foot. */
         const float x = 62.0f + 12.5f * (float)i, tall = 5 + 6 * fabsf(sinf(2.7f * (float)i));
@@ -501,7 +503,7 @@ static void ember_point(const void *shape, float a, float b, float out[3])
 static void gate_small_thing(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     static const Dm2Paint white = { {1.75f, 1.75f, 1.70f}, 0 };
-    static const Dm2Paint petal = { {1.9f, 1.5f, 0.15f}, 3 };
+    static const Dm2Paint petal = { {1.99f, 1.5f, 0.15f}, 3 }, leaf = { {0.16f, 0.62f, 0.20f}, 3 };
     static const float stone[][2] = { {0.150f, -0.02f}, {0.163f, 0.03f}, {0.150f, 0.08f}, {0.115f, 0.12f},
                                       {0.060f, 0.142f}, {0, 0.148f} };
     static const float cone[][2] = { {0.33f, -0.01f}, {0.235f, 0.030f}, {0.175f, 0.080f}, {0.147f, 0.118f},
@@ -534,10 +536,10 @@ static void gate_small_thing(const Dm2Frame *frame, const DM2_ModernFixture *f)
             const float a = 0.698f * (float)i, r = 9 + 3 * sinf(2.0f * (float)i), tall = 15 + 8 * fabsf(sinf(1.3f * (float)i));
             const float x = 112 + r * cosf(a), out = r * sinf(a) - 8;
             wall_petal(f, (const float[3][3]){ {112, 110, -8}, {112 + 0.7f * r * cosf(a), 104, 0.7f * r * sinf(a) - 8},
-                       {112 + 1.6f * r * cosf(a), 107, 1.6f * r * sinf(a) - 8} }, 2.4f, &s_paintLeaf);
-            if (i % 3) continue;
-            wall_bar(f, 112, 110, -8, x, 110 - tall, out, 0.6f, 0.4f, 3, &s_paintLeaf);
-            wall_ball(f, x, 109 - tall, out, 2.0f, 1.8f, 2.0f, &petal);
+                       {112 + 1.6f * r * cosf(a), 107, 1.6f * r * sinf(a) - 8} }, 2.4f, &leaf);
+            if (i % 3 == 1) continue;
+            wall_bar(f, 112, 110, -8, x, 110 - tall, out, 0.6f, 0.4f, 3, &leaf);
+            wall_ball(f, x, 109 - tall, out, 2.3f, 1.7f, 2.3f, &petal);
         }
     }
 }

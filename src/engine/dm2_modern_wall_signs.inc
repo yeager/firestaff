@@ -50,11 +50,12 @@ static void wall_shield(const DM2_ModernFixture *f)
 
 static void wall_mug(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint foam = { {1.7f, 1.45f, 1.15f}, 0 }, staves = { {0.95f, 0.55f, 0.30f}, 0 };
-    wall_bar(f, 105, 62, 5, 105, 44, 5, 7.4f, 6.4f, 4, &staves);
+    static const Dm2Paint foam = { {1.95f, 1.60f, 1.30f}, 3 }, beer = { {1.50f, 0.78f, 0.48f}, 3 };
+    static const Dm2Paint glass = { {0.95f, 0.98f, 0.92f}, 3 };
+    wall_bar(f, 105, 62, 5, 105, 44, 5, 7.4f, 6.4f, 4, &beer);
     for (int i = 0; i < 2; ++i)
-        wall_bar(f, 105, i ? 60.5f : 48.5f, 5, 105, i ? 58.3f : 46.3f, 5, i ? 7.8f : 7.1f, i ? 7.7f : 7.0f, 3, &s_paintSteel);
-    wall_ring(f, 112.8f, 52.5f, 6, 3.6f, 5, 1.1f, &s_paintSteel);
+        wall_bar(f, 105, i ? 60.5f : 48.5f, 5, 105, i ? 58.3f : 46.3f, 5, i ? 7.8f : 7.1f, i ? 7.7f : 7.0f, 3, &glass);
+    wall_ring(f, 112.8f, 52.5f, 6, 3.6f, 5, 1.1f, &glass);
     for (int i = 0; i < 7; ++i)
         wall_ball(f, 98.8f + 2.1f * (float)i, 43.4f - (i & 1 ? 1.1f : 0) + (i == 1 ? 1.5f : 0), 7 + (i & 1 ? 1.5f : 0),
                   2.5f, i == 1 ? 3.6f : 2.3f, 2.6f, &foam);

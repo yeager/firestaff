@@ -1562,6 +1562,25 @@ static void add_part(const Dm2Frame *frame, const Dm2Face *wall, float a, float 
     }
 }
 
+/* Cave rock is bent in every direction. Around an opening it stays level with
+ * what belongs to the hole, which stands out 0.14 (add_view). */
+static void hold_opening(const Dm2Face *wall, const DM2_ModernNiche *niche, float middle, int start, int box)
+{
+    for (int i = start; i < s_dm2gl.count; ++i) {
+        Dm2Vertex *v = &s_dm2gl.vertices[i];
+        float along = -middle, away;
+        for (int k = 0; k < 3; k += 2) along += (v->flat[k] - wall->corner[k]) * wall->u[k];
+        away = hypotf(fmaxf(0, fabsf(along) - niche->half),
+                      fmaxf(0, fmaxf(v->flat[1] - niche->high, niche->low - v->flat[1]))) / 0.22f;
+        if (away >= 1) continue;
+        away = 1 - away * away * (3 - 2 * away);
+        for (int k = 0; k < 3; ++k) {
+            v->at[k] += away * (v->flat[k] + 0.12f * wall->normal[k] - v->at[k]);
+            if (i < box) v->normal[k] += 0.7f * away * (wall->normal[k] - v->normal[k]);
+        }
+    }
+}
+
 /* A wall with an alcove: eight pieces around the opening and a box in it. */
 static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
                       const DM2_ModernNiche *niche, int shallow)
@@ -1576,6 +1595,7 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
                           (niche->high - wall->corner[1]) / height, 1 };
     /* The back is a little smaller, as in the pictures. */
     const float draw = niche->kind ? 0.05f : 0.015f;
+    const int start = s_dm2gl.count;
     float at[2][2][2][3], in[3];
     int first;
     for (int j = 0; j < 3; ++j)
@@ -1616,6 +1636,7 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
         if (side > 2) face.corners[0] = 0;
         add_face(frame, &face);
     }
+    if (frame->cave) hold_opening(wall, niche, middle, start, first);
     /* Light arrives through the opening, so ask for it at the wall. */
     for (int i = first; i < s_dm2gl.count; ++i) {
         float *flat = s_dm2gl.vertices[i].flat, depth = 0;

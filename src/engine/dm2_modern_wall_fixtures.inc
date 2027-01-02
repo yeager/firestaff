@@ -476,6 +476,8 @@ static void wall_diamond(const DM2_ModernFixture *f, float x, float y)
 #include "dm2_modern_wall_things.inc"
 #include "dm2_modern_wall_signs.inc"
 
+static void wall_plug(const Dm2Frame *frame, const DM2_ModernFixture *f);
+
 static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     static const float elbow[][2] = { {114, 64}, {126, 64.5f}, {135, 68}, {142, 75},
@@ -519,12 +521,13 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         wall_climbing_pole(frame, f, 42, 51);
         break;
     case 35: {
+        static const Dm2Paint gray = { {1.15f, 1.17f, 1.10f}, 1 };
         static const float hook[][2] = { {87, 121}, {87, 82}, {90, 70}, {98, 60}, {110, 54},
                                          {131, 51} };
-        wall_bar(f, 111, 121, 5, 111, 0, 5, 5, 5, 3, &s_paintPlate);
-        wall_curve(f, hook, SDL_arraysize(hook), 14, 4.2f, &s_paintPlate);
-        wall_bar(f, 126, 121, 6, 126, 77, 6, 4.6f, 4.6f, 3, &s_paintPlate);
-        wall_bar(f, 126, 78, 6, 126, 75, 6, 5.6f, 5.6f, 3, &s_paintPlate);
+        wall_bar(f, 111, 121, 5, 111, 0, 5, 5, 5, 3, &gray);
+        wall_curve(f, hook, SDL_arraysize(hook), 14, 4.2f, &gray);
+        wall_bar(f, 126, 121, 6, 126, 77, 6, 4.6f, 4.6f, 3, &gray);
+        wall_bar(f, 126, 78, 6, 126, 75, 6, 5.6f, 5.6f, 3, &gray);
         break;
     }
     case 44:
@@ -694,6 +697,10 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         break;
     case 129:
         wall_gargoyle(f);
+        break;
+    case 28:
+        wall_small_thing(f);
+        wall_plug(frame, f);
         break;
     default:
         wall_small_thing(f);

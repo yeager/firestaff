@@ -301,6 +301,9 @@ static int on_side_wall(const DM2_ModernScene *scene, const DM2_ModernPicture *p
     return fabsf(middle - front) > fabsf(middle - beside);
 }
 
+static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, int beside,
+                            float out);
+
 static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p, int aside)
 {
     /* WALL_GFX 1 is Skullkeep's cut alcove and 38 the hole in a cave wall.
@@ -312,9 +315,9 @@ static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p, int asi
     /* Ornaments that show a hole. The parts in it and the stones around it
      * are in dm2_modern_wall_things.inc. */
     static const struct { uint8_t type; DM2_ModernNiche niche; } holes[] = {
-        { 28, { 0, 0, 0, 1, 0.115f, -0.210f, -0.025f, -0.025f } },
+        { 28, { 0, 0, 0, 1, 0.106f, -0.202f, -0.033f, -0.025f } },
         { 39, { 0, 0, 0, 1, 0.310f, -0.500f, 0.100f, 0.010f } },
-        { 46, { 0, 0, 0, 1, 0.060f, -0.140f, 0.005f, -0.056f } },
+        { 46, { 0, 0, 0, 1, 0.056f, -0.136f, 0.001f, -0.056f } },
         { 48, { 0, 0, 0, 1, 0.075f, -0.065f, 0.030f, 0.000f } },
         { 54, { 0, 0, 0, 0, 0.310f, -0.515f, 0.060f, -0.003f } },
         { 92, { 0, 0, 0, 1, 0.220f, -0.518f, 0.170f, -0.004f } },
@@ -352,6 +355,8 @@ static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p, int asi
     if (scene->niche_count >= DM2_SCENE_NICHE_MAX) return 0;
     s_nicheOwner[scene->niche_count] = (int8_t)aside;
     scene->niches[scene->niche_count++] = niche;
+    /* The hole in a cave wall gets a worn rim. */
+    if (p->category == 9 && p->type == 38) add_wall_fixture(scene, p, niche.side != 0, 0.14f);
     return 1;
 }
 
@@ -559,7 +564,7 @@ static const Figure s_figures[] = {
     { 1, 94, 210, 109.0f, 92.0f, 3.0f, 62.0f, {1.0f, 1.0f, 1.0f} },   /* skeleton of a miner */
     { 1, 129, 211, 113.5f, 107.0f, 14.0f, 58.0f, {2.1f, 2.6f, 2.5f} }, /* gargoyle */
     { 1, 9, 212, 112.0f, 124.0f, 4.0f, 38.0f, {1.0f, 1.0f, 1.0f} },   /* knight on a slab */
-    { 1, 113, 214, 112.0f, 72.5f, 4.0f, 17.0f, {1.0f, 1.0f, 1.0f} },  /* skull */
+    { 1, 113, 214, 112.0f, 70.5f, 4.0f, 20.5f, {1.05f, 1.35f, 1.65f} },  /* skull */
     { 1, 120, 216, 115.0f, 122.0f, 1.0f, 44.0f, {1.15f, 1.75f, 1.2f} }, /* globe plant */
     { 1, 119, 217, 124.0f, 123.0f, 4.0f, -56.0f, {2.2f, 1.9f, 0.90f} }, /* star flower */
     { 1, 69, 218, 115.0f, 124.0f, 1.0f, 31.0f, {1.0f, 1.0f, 1.0f} },  /* toadstools */
@@ -939,7 +944,7 @@ static int cut_whole(const DM2_ModernPicture *p, int side, float out, float fron
 /* Whether a wall picture is built (1), or gets built parts around it (2). */
 int dm2_modern_wall_fixture_known(int type)
 {
-    static const uint8_t built[] = { 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 23, 25, 26, 28, 29, 30, 31, 33, 35, 36, 37,
+    static const uint8_t built[] = { 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 23, 25, 26, 28, 29, 30, 31, 33, 35, 36, 37, 38,
         39, 41, 42, 43, 44, 45, 46, 48, 51, 54, 56, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69, 70, 71, 73, 74, 75, 78, 81, 82, 84, 85, 86, 87, 89, 90, 92, 94, 95, 96, 97,
         99, 100, 104, 105,
         111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125,
@@ -2121,7 +2126,7 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             (add_creature(scene, p) || add_fixture(scene, p))) continue;
         if ((chamber || p->kind == DM2_MODERN_ORNAMENT) && add_niche(scene, p, aside) &&
             p->category == 9 && (p->type == 1 || p->type == 38)) continue;
-        if ((chamber || p->kind == DM2_MODERN_ORNAMENT) &&
+        if ((chamber || p->kind == DM2_MODERN_ORNAMENT) && p->type != 38 &&
             add_wall_fixture(scene, p, beside, scene->style ? out : 0.0f)) continue;
         if (p->kind == DM2_MODERN_MISSILE && p->category == 13 && p->field >= 0x42 &&
             p->field <= 0x44) {
