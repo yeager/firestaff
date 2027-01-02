@@ -246,7 +246,8 @@ static int m11_theron_campaign_sound_reach(const M11_GameViewState* state, int s
 static int m11_theron_campaign_game_won(M11_GameViewState* state);
 static int m11_theron_campaign_party_dead(M11_GameViewState* state);
 static void m11_theron_note_icon(const M11_GameViewState* state, const unsigned char* page,
-                                 int width, int height, int icon, int x, int y);
+                                 int width, int height, int icon, int x, int y,
+                                 int action);
 static int m11_theron_picture_number(int icon);
 static M11_GameInputResult m11_theron_campaign_input(M11_GameViewState* state,
                                                      M12_MenuInput input);
@@ -86363,12 +86364,12 @@ static int m11_draw_dm_object_icon_index(const M11_GameViewState* state,
             framebuffer[fbY * framebufferWidth + fbX] = px;
         }
     }
-    if (applyActionPalette)
+    if (state->theronCampaign)
+        m11_theron_note_icon(state, framebuffer, framebufferWidth, framebufferHeight,
+                             iconIndex, dstX, dstY, applyActionPalette);
+    else if (applyActionPalette)
         m11_note_action_shape(state, framebuffer, framebufferWidth, framebufferHeight,
                               iconIndex, dstX, dstY);
-    else if (state->theronCampaign)
-        m11_theron_note_icon(state, framebuffer, framebufferWidth, framebufferHeight,
-                             iconIndex, dstX, dstY);
     else
         m11_csb_note_object_icon(state, framebuffer, framebufferWidth, framebufferHeight,
                                  iconIndex, dstX, dstY);

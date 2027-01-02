@@ -18386,3 +18386,14 @@ native replay remains the authority for movement and save reload.
 - The Japanese edition holds the same pictures and places in all seven dungeons.
 - The original was run in a development-only reference player; it is not part of
   Firestaff. Monsters were left out of these views.
+
+## 2027-01-02: the weapon on the attack buttons
+
+- The weapon or empty hand on a blue attack button showed without its lowest
+  row, in every display mode. Held against the original program it now has all
+  sixteen rows at the same height (five kinds of weapons looked at
+  there, and the empty hand compared row by row).
+- In the Japanese edition it stood one row too low. The button starts a row
+  lower there, but the weapon on it does not (empty hand compared).
+- Modern shows the drawn picture of the weapon on these buttons, as in Dungeon
+  Master. Seen in the real window in both editions.

@@ -1303,7 +1303,7 @@ static void m11_theron_actions(const M11_GameViewState* state, const M11_TheronC
         const unsigned char colour = from[86 * 320 + x];
         if (!colour) continue;
         m11_fill_rect(to, 320, 200, x, 72 + jp, 20, 56, colour);
-        m11_theron_move(to, from, x + 2, 95, 16, 16, x + 3, 93 + jp);
+        m11_theron_move(to, from, x + 2, 96, 16, 16, x + 3, 94);
     }
 }
 
@@ -1481,7 +1481,7 @@ static void m11_theron_asleep(const M11_GameViewState* state, const M11_TheronCa
  * Their numbers are Dungeon Master's. The icons are remembered where
  * the engine drew them, and found again once the layout has moved them. */
 static struct {
-    int icon, x, y;
+    int icon, x, y, action;
     unsigned char pixels[16 * 16];
 } s_m11_theron_icons[64];
 static int s_m11_theron_icon_count;
@@ -1498,7 +1498,8 @@ static int m11_theron_picture_number(int icon)
 }
 
 static void m11_theron_note_icon(const M11_GameViewState* state, const unsigned char* page,
-                                 int width, int height, int icon, int x, int y)
+                                 int width, int height, int icon, int x, int y,
+                                 int action)
 {
     int row;
     /* Numbers from 200 on are empty hands and slots. */
@@ -1509,6 +1510,7 @@ static void m11_theron_note_icon(const M11_GameViewState* state, const unsigned 
     s_m11_theron_icons[s_m11_theron_icon_count].icon = m11_theron_picture_number(icon);
     s_m11_theron_icons[s_m11_theron_icon_count].x = x;
     s_m11_theron_icons[s_m11_theron_icon_count].y = y;
+    s_m11_theron_icons[s_m11_theron_icon_count].action = action;
     for (row = 0; row < 16; ++row)
         memcpy(&s_m11_theron_icons[s_m11_theron_icon_count].pixels[16 * row],
                page + (y + row) * width + x, 16u);
@@ -1525,12 +1527,20 @@ static void m11_theron_show_icons(const M11_GameViewState* state, const unsigned
         unsigned char ground[16 * 16];
         if (y < 29) x = M11_THERON_BOX * (x / 69) + x % 69 - 1;
         else if (x < 224) y += down;
+        else if (y == 96) { ++x; y -= 2; }
         else continue;
         if (x < 0 || x > 304 || y > 184) continue;
         bank = to[y * 320 + x] & 0xf0;
         for (k = 0; k < 256; ++k)
             if (to[(y + k / 16) * 320 + x + k % 16] != ((pixels[k] & 15u) | (unsigned)bank)) break;
         if (k < 256) continue;
+        if (s_m11_theron_icons[i].action) {
+            static unsigned char page[320 * 200];
+            for (k = 0; k < 16; ++k)
+                memcpy(page + (y + k) * 320 + x, pixels + 16 * k, 16u);
+            m11_modern_page_note_shape(page, 320, 200, s_m11_theron_icons[i].icon, x, y);
+            continue;
+        }
         memset(ground, 12 | bank, sizeof(ground));
         M11_ModernNoteIconOn(to + y * 320 + x, 320, s_m11_theron_icons[i].icon, x, y, ground);
     }

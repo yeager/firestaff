@@ -3,6 +3,8 @@
 # against the original pixel by pixel.
 skip
 wait 5
+# The attack button with the empty hand.
+looks 233 72 87 57 0x74531a2b
 blow 7
 looks 233 75 87 45 0x53e31a44
 blow 20

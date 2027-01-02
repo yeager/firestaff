@@ -160,13 +160,14 @@ static void list_shape(Listing *list, const uint8_t *drawn, int i)
     const uint8_t *noted = shapes[i].pixels, *at = drawn + shapes[i].y * W + shapes[i].x;
     uint8_t ground = 0;
     int kept = 0, bank = -1, clear = -1;
-    /* Atari ST 2.1 moves its HUD to the colors from 16. */
+    /* Atari ST 2.1 moves its HUD to the colors from 16, and the light of
+     * Theron's Quest to any sixteen. */
     for (int k = 0; k < 256; ++k) {
         const int now = at[k / 16 * W + k % 16];
         if (noted[k]) ground = noted[k];
         if (now % 16) {
             if (bank < 0) bank = now - noted[k];
-            if ((bank != 0 && bank != 16) || now != noted[k] + bank) return;
+            if (bank < 0 || bank % 16 || now != noted[k] + bank) return;
             ++kept;
         }
     }

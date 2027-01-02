@@ -1,6 +1,8 @@
 # The panels beside and over the view, Japanese edition; see panels.txt.
 skip
 wait 5
+# The attack button with the empty hand.
+looks 233 72 87 57 0x1e31144b
 blow 7
 looks 233 75 87 45 0x7d263483
 blow 60
