@@ -2307,31 +2307,6 @@ static void expect_creatures(DM2_ModernScene *scene, int map)
             }
 }
 
-/* The Amiga and FM Towns pictures use the colors 0 to 15 alone. Those of DOS
- * and the Macintosh go up to 253, but a dark view may hold none of them: after
- * one that does, it takes many without to change the answer. */
-static int sixteen_colors(const DM2_ModernPictures *list)
-{
-    static int answer = -1, without;
-    static uint32_t seen;
-    int top = 0;
-    if (answer >= 0 && seen == list->generation) return answer;
-    seen = list->generation;
-    for (size_t i = 0; i < sizeof(list->view) && top < 16; ++i)
-        if (list->view[i] > top) top = list->view[i];
-    for (int i = 0; i < list->count && top < 16; ++i) {
-        const DM2_ModernPicture *p = &list->pictures[i];
-        const size_t size = p->pixels ? (size_t)p->source_w * (size_t)p->source_h : 0;
-        for (size_t k = 0; k < size && top < 16; ++k)
-            if (p->pixels[k] != p->key && p->map[p->pixels[k]] > top) top = p->map[p->pixels[k]];
-    }
-    if (top > 15) {
-        answer = 0;
-        without = 0;
-    } else if (answer != 0 || ++without > 60) answer = 1;
-    return answer;
-}
-
 int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     const uint8_t palette[256][3], int scale, DM2_ModernScene *scene)
 {
@@ -2370,7 +2345,8 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     /* GRAPHICSSET 2 is the caves, 1 and 5 have hedges and grass, and 4 is
      * the battlements, whose parapet ends just below the eye. */
     scene->sky = dm2_v1_dungeon_is_outdoor(dungeon, map);
-    scene->sixteen = sixteen_colors(list);
+    scene->sixteen = profile->platform == DM2_PLATFORM_AMIGA_EN ||
+        profile->platform == DM2_PLATFORM_FMTOWNS_JA;
     scene->style = list->graphicsset == 2 ? 1 : list->graphicsset == 1 ||
         list->graphicsset == 5 ? 2 : 0;
     scene->top = list->graphicsset == 4 ? -0.012f : DM2_SCENE_ROOF;

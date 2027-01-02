@@ -596,7 +596,7 @@ static void add_doorway(const Dm2Frame *frame, const DM2_ModernFixture *place)
     /* As the masonry of the walls. */
     static const Dm2Paint dressed = { {0.80f, 0.77f, 0.60f}, 0 };
     const Dm2Paint *paint = place->type == 1 && !s_dm2gl.sixteen ? &mossy : place->type == 1 ? &sandy : place->type == 2 ? &old : &dressed;
-    const Dm2Paint mortar = { {0.28f * paint->color[0], 0.27f * paint->color[1], 0.25f * paint->color[2]}, 0 };
+    const Dm2Paint mortar = { {0.50f * paint->color[0], 0.48f * paint->color[1], 0.44f * paint->color[2]}, 0 };
     const int mx = (int)lroundf(frame->x + f->x * frame->right[0] + f->z * frame->ahead[0]);
     const int my = (int)lroundf(frame->y + f->x * frame->right[1] + f->z * frame->ahead[1]);
     fixture.wall = 4;
@@ -615,8 +615,8 @@ static void add_doorway(const Dm2Frame *frame, const DM2_ModernFixture *place)
                 const float wide = i ? 18.5f - split : split, x = mid - 9.25f + (i ? split : 0) + 0.5f * wide;
                 const float shade = 0.72f + 0.5f * hash3(mx * 8 + side, my + 5 * i, row, 375);
                 const Dm2Paint own = { { paint->color[0] * shade, paint->color[1] * shade, paint->color[2] * shade }, paint->metal };
-                door_stone(frame, f, x, y - 0.5f * tall, 0, 0.5f * wide + 0.6f, 0.5f * tall + 0.7f,
-                           9.6f + 2.4f * hash3(mx * 8 + side, my + i, row, 374), 0, 0.20f, &own);
+                door_stone(frame, f, x, y - 0.5f * tall, 0, 0.5f * wide + (pair ? 1.3f : 0.6f), 0.5f * tall + (pair ? 1.1f : 0.7f),
+                           9.6f + 2.4f * hash3(mx * 8 + side, my + i, row, 374), 0, pair ? 0.14f : 0.20f, &own);
             }
             y -= tall;
         }
