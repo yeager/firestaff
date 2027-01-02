@@ -2744,6 +2744,25 @@ static void shrink_near_item(CSB_V22_GLViewportState *state, int slot,
     packet->extended_shape_id ^= 0x20000000u;
 }
 
+/* The original draws a thing on the floor over the wall beside it. A solid one
+ * would stick into that wall, so keep long things within their square. */
+static void keep_in_square(CSB_V22_GLViewportState *state, int slot, float x)
+{
+    CSB_V22_ActorPacket *packet = &state->actor_packets[slot];
+    float *world = packet->extended_vertices ? state->scan_world[slot] : packet->vertices;
+    const float middle = roundf(x), edge = 0.48f;
+    float left = 9.0f, right = -9.0f, move = 0.0f;
+    for (int v = 0; v < packet->vertex_count; ++v) {
+        left = fminf(left, world[v * 8] - middle);
+        right = fmaxf(right, world[v * 8] - middle);
+    }
+    if (right - left > 2.0f * edge) move = -0.5f * (left + right);
+    else if (right > edge) move = edge - right;
+    else if (left < -edge) move = -edge - left;
+    if (move != 0.0f)
+        for (int v = 0; v < packet->vertex_count; ++v) world[v * 8] += move;
+}
+
 /* Where a triangle meets the cells of a pile, seen along one axis: 1 from
  * above, 2 from the party. reach is its extent along that axis. */
 static int pile_cells(const float *face, const PileSpot *pile, int along,
@@ -3296,6 +3315,7 @@ static int prepare_scene_actors(
                         : group->depth == 0 ? NEAR_ITEM : 1.0f;
                     if (scale < 1.0f && !lit)
                         shrink_near_item(state, count, actor_x, actor_z, scale);
+                    if (!lit && !flies) keep_in_square(state, count, actor_x);
                     if (!lit && !flies)
                         place_in_pile(state, count,
                             (wide ? wide->cell_indices[item] : group->view_square) * 4 +

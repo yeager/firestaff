@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- In CSB Modern, apples, flasks, boxes, helmets, crowns and breastplates on the floor are round and upright instead of flattened. Swords, axes and other long things no longer stick into the wall beside them.
+- In CSB Modern, the Serpent Staff on the floor is a green snake, as in the original. It was another staff with a blue stone.
+- In DM1 and CSB Modern, the foot plates on the floor look like a pair of steel boots from every side, and the stone club and the boulder are gray instead of brown.
 - In DM1 Modern, a glide ends exactly in place, and the sides of wide screens are sharp when it does. The view could stop slightly askew while the next full picture was drawn.
 - In CSB Modern, the FTL logo, title, menu, story, credits, entrance, THE END and the victory pages have smooth edges on FM Towns, Atari ST and Amiga. Clicks and pace are those of the original. Set `FIRESTAFF_MODERN_HUD_SMOOTH=0` for the original pixels.
 - CSB Modern no longer closes with an error when the game is won.

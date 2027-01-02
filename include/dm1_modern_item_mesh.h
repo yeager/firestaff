@@ -200,6 +200,8 @@ const DM1ModernItemImport *dm1_modern_floor_graphic_import(unsigned type,
  * chest, cheese, ore and boulder this gives the factors for rise and depth that
  * restore the solid shape, for cameras closer to the floor. */
 int dm1_modern_scan_solid(unsigned graphic,float shape[2]);
+/* The green snake that CSB draws for G550, which is DM1's Conduit. */
+const DM1ModernItemImport *dm1_modern_serpent_staff_import(float *yScale);
 /* The other reviewed models of floor graphics, with DM1's wear. Multiply x
  * and z by scale[0] and y by scale[1] for pixels of the graphic. */
 const DM1ModernItemImport *dm1_modern_floor_authored_import(unsigned type,

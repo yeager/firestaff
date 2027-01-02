@@ -818,6 +818,12 @@ still apply. The relief map holds the slopes and the change in roughness.
 
 - DM1 Modern puts four items in one slot of the creatures' texture array, so
   it needs no further texture unit. `ITEM_SKIN_U` marks such corners.
+- CSB Modern's camera is close to the floor. `round_thing` in
+  `src/csb_gpu/csb_v22_gl_scan.c` gives round and upright things back the solid
+  shape that the fit to their picture took from them. `keep_in_square` in
+  `csb_v22_gl_viewport.c` moves long things out of the wall beside them.
+- CSB draws a green snake for G550. `tools/make_csb_serpent_staff.py` makes it
+  without a Tripo model. Its scales are vertex colours.
 - CSB Modern paints its page of 512 texels from the maps. An item of both
   metal and other parts gets two pages side by side, since the shader finds metal by
   the quarter of the page.

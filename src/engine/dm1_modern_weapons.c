@@ -102,6 +102,7 @@ typedef struct {
 #include "dm1_modern_junk_g570.inc"
 #include "dm1_modern_junk_g569.inc"
 #include "dm1_modern_junk_g565.inc"
+#include "csb_serpent_staff.inc"
 
 typedef struct {
     unsigned graphic,width,height;
@@ -401,6 +402,22 @@ const DM1ModernItemImport *dm1_modern_floor_graphic_import(unsigned type,
     if(!model)return NULL;
     if(yScale)*yScale=model->rise/1.8f;
     return &model->asset;
+}
+
+const DM1ModernItemImport *dm1_modern_serpent_staff_import(float *yScale)
+{
+    static WeaponModel model;
+    static const WeaponScan scan={550,64,14,serpent_vertices,serpent_indices,
+        sizeof(serpent_vertices)/sizeof(serpent_vertices[0]),
+        sizeof(serpent_indices)/sizeof(serpent_indices[0]),
+        sizeof(serpent_vertices)/sizeof(serpent_vertices[0])};
+    if(!model.tried){
+        model.tried=1;
+        (void)unpack_scan(&scan,1.0f,NULL,&model);
+    }
+    if(!model.mesh)return NULL;
+    if(yScale)*yScale=model.rise/1.8f;
+    return &model.asset;
 }
 
 int dm1_modern_scan_solid(unsigned graphic,float shape[2])

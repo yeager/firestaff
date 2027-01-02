@@ -248,6 +248,25 @@ static int glass_last(CSB_V22_Scan *scan, float stopper)
     return 1;
 }
 
+/* Round and upright things get their solid shape back, from the scales with
+ * which tools/import_dm1_weapon_glb.py fits them to their picture. Flat on
+ * the floor an apple is a pancake. */
+static int round_thing(int graphic, float *rise, float *depth)
+{
+    static const struct { int graphic; float rise, depth; } rows[] = {
+        {501, 0.90f, 1.14f}, {566, 0.85f, 1.21f}, {567, 0.85f, 1.21f}, {579, 0.90f, 1.12f},
+        {526, 1.09f, 1.17f}, {569, 1.16f, 1.24f}, {570, 1.18f, 1.33f}, {562, 1.12f, 1.23f},
+        {578, 1.14f, 1.25f}, {504, 1.16f, 1.27f}, {508, 1.17f, 1.65f},
+        {551, 1.25f, 1.34f}, {552, 1.20f, 1.44f}};
+    for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); ++i)
+        if (rows[i].graphic == graphic) {
+            *rise = rows[i].rise;
+            *depth = rows[i].depth;
+            return 1;
+        }
+    return 0;
+}
+
 int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_graphic)
 {
     /* The authored models are solid, so they keep their proportions. */
@@ -259,8 +278,12 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
                                     native_graphic == 568);
     Face *order;
     if (!scan || type < 0 || subtype < 0 || native_graphic < 0) return 0;
-    model = dm1_modern_floor_graphic_import((unsigned)type, (unsigned)subtype,
-                                            (unsigned)native_graphic, &rise);
+    /* G550 is the Conduit in DM1, but a green snake here. */
+    const int serpent = type == 5 && native_graphic == 550;
+    model = serpent ? dm1_modern_serpent_staff_import(&rise)
+                    : dm1_modern_floor_graphic_import((unsigned)type, (unsigned)subtype,
+                                                      (unsigned)native_graphic, &rise);
+    if (serpent) squash = deepen = 1.0f;
     if (!model) {
         model = dm1_modern_floor_authored_import((unsigned)type, (unsigned)subtype,
                                                  (unsigned)native_graphic, scale);
@@ -275,6 +298,7 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
         squash = shape[0];
         deepen = shape[1];
     }
+    if (gain == 1.0f) (void)round_thing(native_graphic, &squash, &deepen);
     if (scan->source) return scan->source == model && scan->vertices;
     scan->source = model;
     if (model->rest->indexCount / 3u > (unsigned)CAPACITY) return 0;
