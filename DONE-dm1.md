@@ -1,3 +1,17 @@
+## Fire pits in DM1 and CSB Modern
+
+The fire pits of the Black Flames (floor ornament 5, level 13 in DM1 and level 3
+in CSB) were the enlarged original bitmap: square black and orange blocks in a
+jagged ring. The floor now opens into a shallow round hole with a ring of
+dressed stones, a wall lit from below and a bed of coal with glowing seams
+(`dm1_modern_fire_pit_gl.inc`, shared by both games). Their light falls on the
+stones around them. They also show at 32:9 beside the party, and farther away
+than the three squares of F0108. As in the original, the pit under the party is
+not drawn. Footprints on a fire pit are not drawn in DM1 Modern.
+`dm1_modern_carved_stone_gl` checks the embers and that nothing of the painted
+pit shows through. Looked at on PC 3.4, Atari ST 1.2, Amiga 2.0 and 3.6, and on
+CSB for FM Towns, with software OpenGL only.
+
 ## Heads and edges of distant monsters in DM1 Modern
 
 Beholders, mummies and other monsters three squares away lost everything above

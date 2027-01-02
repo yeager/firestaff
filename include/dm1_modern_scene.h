@@ -229,6 +229,8 @@ typedef struct Dm1ModernScene {
     int narrowWallX,narrowWallZ;
     /* Squares below an open pit (DUNGEON.C F0154), one bit per x. */
     uint32_t ceilingPit[DM1_MODERN_GRID_SIZE];
+    /* The same for squares with a fire pit (floor ornament 5). */
+    uint32_t firePit[DM1_MODERN_GRID_SIZE];
     struct { uint8_t x,z,face,kind; } room[DM1_MODERN_ROOMS];
     /* Texts cut into wall faces, with faces as above. Each has a page of 224
      * x DM1_MODERN_TEXT_H RGBA pixels, one after the other: red is the depth

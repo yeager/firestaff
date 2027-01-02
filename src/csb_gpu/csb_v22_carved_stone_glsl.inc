@@ -36,10 +36,11 @@
 "vec3 stone_turn(vec3 p){float d=horizontal_map_pose.z;"
 "p.xz=d<0.5?p.xz:d<1.5?vec2(-p.z,p.x):d<2.5?-p.xz:vec2(p.z,-p.x);return p;}\n"
 #include "../engine/dm1_modern_room_gl.inc"
+#include "../engine/dm1_modern_fire_pit_gl.inc"
 /* Alcoves: the square of the wall in party space, the side that faces the
  * room (0 -Z, 1 +X, 2 +Z, 3 -X) and the kind. Follow the view ray into the
  * one behind this wall. The decal of the source is not drawn then. */
-"uniform int stone_room_count;uniform vec4 stone_rooms[24];\n"
+"uniform int stone_room_count;uniform vec4 stone_rooms[40];\n"
 "bool stone_room(out Room room,out int type,out vec3 lamp,inout vec3 p,inout vec3 face,inout vec3 px,inout vec3 py){"
 "type=0;lamp=vec3(0.0);if(abs(face.y)>0.5)return false;"
 "vec2 inside=abs(face.x)>abs(face.z)?vec2(-sign(face.x),0.0):vec2(0.0,-sign(face.z));"
@@ -56,6 +57,9 @@
 /* Carry the size of the pixel over to the surface inside. */
 "float slope=dot(face,ray);slope=slope<0.0?min(slope,-0.05):max(slope,0.05);float longer=(near+room.t)/near;"
 "px=(px-ray*(dot(face,px)/slope))*longer;py=(py-ray*(dot(face,py)/slope))*longer;return true;}\n"
+/* Side 4 in the same list is a fire pit in the floor of the square. */
+"bool stone_hearth(vec2 p){vec2 cell=floor(p+0.5);"
+"for(int i=0;i<stone_room_count;i++)if(stone_rooms[i].xyz==vec3(cell,4.0))return true;return false;}\n"
 /* The shadow of the modelled fittings on their wall: the square and side of
  * the wall as above and the kind, then the middle, size and depth. */
 "uniform int stone_fitting_count;uniform vec4 stone_fittings[8],stone_fitting_box[8];\n"
@@ -85,6 +89,11 @@
 "if(dot(face,scene_eye-stone_pos)<0.0)face=-face;"
 "if(kind==0&&stone_room_count>0&&stone_room(room,room_type,room_lamp,stone_pos,face,px,py)){"
 "part=room.part;kind=part==0&&(room_type>=4||abs(room.n.z)>0.5)||part==2||part==4&&room_type>=4?0:part==1&&room_type>=4?1:3;}"
+"FirePit hearth;hearth.part=0;hearth.glow=vec3(0.0);float tall=0.0,pixel=0.0;"
+"if(kind==1&&!hidden_pit&&part<0&&abs(stone_pos.y)<0.001&&stone_hearth(stone_pos.xz)){"
+"vec3 ray=normalize((stone_pos-scene_eye)*squash);pixel=min(length(px),length(py));tall=max(length(px),length(py));"
+"hearth=firePit(fract(stone_pos.xz+0.5)-0.5,ray,tall);"
+"if(hearth.part>0){stone_pos+=ray/squash*hearth.t;kind=3;face=normalize(hearth.n/squash);}}"
 /* Work on the nearest axis, so every joint follows the map grid. */
 "vec3 n0=stone_turn(face),side=abs(n0);"
 "vec3 at=stone_turn(stone_pos)+vec3(horizontal_map_pose.x+0.5,0.0,horizontal_map_pose.y+0.5);"
@@ -104,6 +113,7 @@
 "vec3 scale=vec3(1.0,0.75,1.0)/stoneTile;if(kind==3)scale=vec3(1.0,0.75,1.0)*1.6;"
 "vec2 uv=vec2(dot(at*scale,t),dot(at*scale,b));"
 "vec2 gx=vec2(dot(dx*scale,t),dot(dx*scale,b)),gy=vec2(dot(dy*scale,t),dot(dy*scale,b));"
+"if(hearth.part>0){uv=hearth.uv*1.6;gx=vec2(pixel*1.6,0.0);gy=vec2(0.0,(hearth.part==2?pixel:tall)*1.6);}"
 "float layer=float(kind*2),top=1.0,open=1.0;"
 "vec3 view=stone_turn((scene_eye-stone_pos)*squash);float far=length(view);view/=far;"
 "float fade=kind==3?0.0:1.0-smoothstep(4.0,8.0,far),slant=dot(view,n0);"
@@ -130,7 +140,9 @@
 "skin.rgb=mix(vec3(0.34,0.22,0.135),vec3(0.60,0.42,0.27),clamp(0.25+0.55*(1.0-ring*ring)+0.9*(fibre-0.5),0.0,1.0));"
 "form=vec4(0.0,0.0,0.62,1.0);open=1.0;n=n0;}"
 "if(part==7){skin.rgb=vec3(0.40,0.45,0.27);form=vec4(0.0,0.0,0.36,1.0);open=1.0;n=n0;}"
-"vec3 base=pow(skin.rgb,vec3(2.2))*(kind==3&&part<0?0.80:1.0);"
+"if(hearth.part==3){skin.rgb=vec3(1.0);form=vec4(0.0,0.0,0.7,1.0);open=1.0;n=n0;}"
+"vec3 base=pow(skin.rgb,vec3(2.2))*(kind==3&&part<0&&hearth.part==0?0.80:1.0);"
+"if(hearth.part>0){base*=hearth.base;open*=hearth.open;}"
 "if(part>=0){base*=room.base;open*=room.open;}"
 /* A step is dark where it meets the next one and worn bright at its nose. */
 "if(stair){float foot=side.y<0.5?step_at:1.0-step_at;"
@@ -174,6 +186,7 @@
 "vec3 ray=stone_turn(delta)*inversesqrt(d2);"
 "lit+=base*torch_colors[i]*(torch_lights[i].w*visible*(1.0-smoothstep(0.81,2.25,d2))/max(d2,0.04)*"
 "(max(dot(n,ray),0.0)*mix(0.55,1.0,open)+0.10*open)/pi);}}"
+"lit+=hearth.part==3?1.5*hearth.glow:base*hearth.glow*open;"
 "if(part>=0)lit+=base*room.fire;"
 "if(part==6)lit=mix(vec3(0.42,0.07,0.008),vec3(0.80,0.47,0.12),smoothstep(0.30,0.95,0.25*room.row-room.n.z*0.85));"
 "lit=mix(stone_dark,lit,stone_far(far))*(1.0-smoothstep(3.6,5.2,far));"

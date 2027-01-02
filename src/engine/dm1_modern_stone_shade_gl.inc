@@ -110,6 +110,20 @@
  " s.far+=abs(drop)*5.0+(drop<0.0?2.4:0.0);}\n"
  "#ifdef CARVED_STONE\n"
 #include "dm1_modern_room_gl.inc"
+#include "dm1_modern_fire_pit_gl.inc"
+ /* Fire pits have the third group of bits in stonePits. */
+ "FirePit hearth;\n"
+ "bool stoneHearthAt(vec2 at){ivec2 c=ivec2(floor(at));\n"
+ " return all(greaterThanEqual(c,ivec2(0)))&&all(lessThan(c,ivec2(32)))&&(int(stonePits[c.y][c.x/8]+0.5)&(65536<<(c.x%8)))!=0;}\n"
+ "bool stoneHearth(StonePlace s){return s.kind==1&&stoneHearthAt(s.at.xz);}\n"
+ /* The graphics of F0108 lie a little before or behind the model. */
+ "bool stoneHearthPaint(StonePlace s){return s.kind==1&&(stoneHearthAt(s.at.xz)||stoneHearthAt(s.at.xz-0.4*cameraForward)||stoneHearthAt(s.at.xz+0.3*cameraForward));}\n"
+ "void stoneFirePit(inout StonePlace s){hearth.part=0;hearth.glow=vec3(0);if(!stoneHearth(s))return;\n"
+ " float pixel=s.far/(stoneFocal*stoneView.z),tall=pixel/max(-s.ray.y,0.01);\n"
+ " hearth=firePit(s.at.xz-floor(s.at.xz)-0.5,s.ray,tall);if(hearth.part==0)return;\n"
+ " s.at+=s.ray*hearth.t;s.far+=hearth.t;s.n=hearth.n;s.kind=3;\n"
+ " s.t=normalize(abs(s.n.y)>0.5?vec3(s.n.y,-s.n.x,0):vec3(-s.n.z,0,s.n.x));s.b=cross(s.t,s.n);\n"
+ " s.uv=hearth.uv*1.6;s.gx=vec2(pixel*1.6,0);s.gy=vec2(0,(hearth.part==2?pixel:tall)*1.6);}\n"
  /* The faces with a niche or a flight of stairs: cell, side that faces the
   * room (0 north, 1 east, 2 south, 3 west) and kind. */
  "uniform int stoneRoomCount;uniform vec4 stoneRooms[48];\n"

@@ -1,3 +1,9 @@
+## Fire pits in CSB Modern
+
+The fire pits of the Black Flames are round holes with a stone ring and glowing
+embers instead of an enlarged bitmap. DM1 Modern has the same ones, see
+`DONE-dm1.md`. Looked at on FM Towns with software OpenGL.
+
 ## A gamepad on the pages before the game
 
 The language page of the Amiga editions could be used only with the pointer, so

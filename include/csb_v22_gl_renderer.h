@@ -219,7 +219,7 @@ int csb_v22_gl_renderer_set_stone_fittings(CSB_V22_GLRenderer *renderer,
 /* Alcoves with real depth, for the carved stone: the wall square in party
  * space (x, z), the side that faces the room (0 -Z, 1 +X, 2 +Z, 3 -X) and the
  * kind of G0192 (1 square, 2 Vi altar, 3 arched). */
-enum { CSB_V22_GL_MAX_STONE_ROOMS = 24 };
+enum { CSB_V22_GL_MAX_STONE_ROOMS = 40 };
 int csb_v22_gl_renderer_set_stone_rooms(CSB_V22_GLRenderer *renderer,
                                         const float (*rooms)[4], int count);
 /* Openings through door panels, each a box in party space: the low corner and

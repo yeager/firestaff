@@ -54,6 +54,9 @@ The light row of ReDMCSB PANEL.C F0337 still sets the brightness.
 The ceiling has gentler relief than walls and floors, because the carried light
 almost grazes it. See "Ceiling" in `docs/dm1/modern_carved_stone.md`.
 
+Fire pits (floor ornament 5) are modelled in the floor by the function that DM1
+Modern uses, `dm1_modern_fire_pit_gl.inc`. `list_fire_pits` finds their squares.
+
 ## Original bitmaps
 
 Wall and floor ornaments use the smooth shapes of DM1 Modern

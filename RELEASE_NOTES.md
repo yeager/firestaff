@@ -37,6 +37,7 @@
 - In CSB Modern, things in a pile no longer pass through each other: a helmet lies on the clothes, and a flask stands in front of another. Empty flasks are clear glass, loaves and clubs no longer have a big round shadow, and the green gems in the walls have a proper shine.
 - In DM1 Modern, things in alcoves rest on the shelf. Their shadow fell on the wall below, as if they floated.
 - In DM1 Modern, empty flasks are clear glass, and the green gems in the walls have a proper shine.
+- In DM1 and CSB Modern, the fire pits in the floor are round holes with a stone ring and glowing embers that light the floor around them. They were square blocks.
 - Alcoves and altars in DM1 and CSB Modern have proper stone joints around their frames.
 - In DM1 Modern, pale patches above and below the red gems in the walls are gone.
 - On wide screens in DM1 Modern, doors in the side views are sharper, and their yellow fittings are gold as in the middle view.

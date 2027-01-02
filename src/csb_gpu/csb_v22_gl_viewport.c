@@ -5732,6 +5732,44 @@ static void whole_floor_picture(int depth, int *graphic, int *zone, int *slot,
     *mirror = 0;
 }
 
+/* The carved stone models the fire pits, global floor ornament 5, in place of
+ * their graphic. F0108 draws them one to three squares away. Modern keeps them
+ * on every square in sight but that of the party. Side 4 is the floor. */
+static void list_fire_pits(CSB_V22_GLViewportState *state,
+    const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
+    const CSB_V22_WideScene *scene)
+{
+    const CSB_V1_DungeonData *dungeon = runtime->dungeon_handle;
+    const int level = runtime->current_level;
+    if (!state->carved_stone || runtime != &profile->runtime || !dungeon ||
+        level < 0 || level >= dungeon->level_count) return;
+    for (int i = 0; i < scene->cells.count &&
+         state->stone_room_count < CSB_V22_GL_MAX_STONE_ROOMS; ++i) {
+        const CSB_V22_WideCell *cell = &scene->cells.cells[i];
+        if (!cell->depth && !cell->lateral) continue;
+        const int ordinal = csb_v1_boot_floor_ornament_ordinal_pc34(
+            profile, cell->depth, cell->lateral);
+        if (ordinal < 1 || ordinal > 15 ||
+            ordinal > dungeon->map_floor_ornament_count[level] ||
+            dungeon->map_floor_ornament_indices[level][ordinal - 1] != 5) continue;
+        float *room = state->stone_rooms[state->stone_room_count++];
+        room[0] = (float)cell->lateral;
+        room[1] = (float)-cell->depth;
+        room[2] = 4.0f;
+        room[3] = 0.0f;
+    }
+}
+
+static int fire_pit_listed(const CSB_V22_GLViewportState *state,
+                           const CSB_V22_WideCell *cell)
+{
+    for (int i = 0; i < state->stone_room_count; ++i)
+        if (state->stone_rooms[i][2] == 4.0f &&
+            state->stone_rooms[i][0] == (float)cell->lateral &&
+            state->stone_rooms[i][1] == (float)-cell->depth) return 1;
+    return 0;
+}
+
 static int prepare_wide_floor_decals(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
@@ -5781,6 +5819,7 @@ static int prepare_wide_floor_decals(
                 profile, &scene->cells, i, &ornament)) ||
             !csb_v22_wide_floor_footprints_build(profile, &scene->cells, i,
                                                  &footprints)) return -1;
+        if (fire_pit_listed(state, cell)) ornament.present = 0;
         CSB_V22_WideCell lane = *cell;
         if (state->carved_stone && cell->lateral) {
             lane.lateral = 0;
@@ -7148,6 +7187,8 @@ static int draw_wide_once(
         /* The standalone visibility proof assumes the original eye. Keep
          * full geometry until it is calibrated for the supplied projection. */
         if (scene->unresolved_groups) return 0;
+        state->stone_room_count = 0;
+        list_fire_pits(state, profile, runtime, scene);
         decal_count = prepare_wide_floor_decals(state, profile, runtime,
             active_palette_rgb6, graphics, graphics_size, scene, decals);
         if (decal_count < 0) return 0;
@@ -7178,7 +7219,6 @@ static int draw_wide_once(
         state->wall_fitting_count = 0;
         state->fitting_shadow_count = 0;
         state->rebirth_count = 0;
-        state->stone_room_count = 0;
         /* F0172 opens a flight of stairs along the axis of its square. */
         for (int i = 0; state->carved_stone && i < scene->cells.count &&
              state->stone_room_count < CSB_V22_GL_MAX_STONE_ROOMS; ++i) {

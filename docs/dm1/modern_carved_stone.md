@@ -254,6 +254,16 @@ The side bands take the light of the creatures in the middle view, without the
 extra light of a blow. A creature that stands only in a side band does not
 light the middle view.
 
+## Fire pits
+
+Floor ornament 5 (F0108) is a fire pit. `modern_fire_pits` lists its squares,
+and they travel as the third group of bits in `stonePits`. `firePit` in
+`dm1_modern_fire_pit_gl.inc` follows the view ray into a hole of 0.235 squares
+radius: it meets the ring of stones, the wall or the bed of embers. CSB Modern
+uses the same function, with the squares in `stone_rooms` under side 4. The
+painted graphic gives way, also where it reaches into the next square. The glow
+is steady, because a flicker would throw away the kept still picture.
+
 ## Things on the floor
 
 Things on the stone floor darken it around the place where they touch it. The

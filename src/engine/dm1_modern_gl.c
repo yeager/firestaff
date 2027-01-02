@@ -777,6 +777,9 @@ static const char fragment_shader[]=
  "  else if(ornamentSample.a>0.5&&beside!=0){ornamentSample=vec4(0);bevel=255.0;sourceMaterial=beside==1?0.0:beside==2?1.0:7.0;\n"
  "   sourceColor=beside==1?sourceWallColor:beside==2?sourceFloorColor:sourceCeilingColor;}\n"
  "  else fixture=ornamentSample.a>0.5&&bevel>=200.0;}\n"
+ /* A fire pit is modelled, so its graphic gives way to the floor. */
+ " if(ornamentSample.a>0.5&&bevel==221.0&&stoneHearthPaint(stonePlace(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),1))){\n"
+ "  fixture=false;ornamentSample=vec4(0);bevel=255.0;sourceMaterial=1.0;sourceColor=sourceFloorColor;n=vec3(0,1,0);}\n"
  "#endif\n"
  " float fixtureKind=fixture?floor((bevel-200.0)/4.0):-1.0;\n"
  " bool recess=fixtureKind==6.0;if(recess){ornamentSample=vec4(0);sourceMaterial=0.0;sourceColor=sourceWallColor;bevel=255.0;fixture=false;}\n"
@@ -817,7 +820,8 @@ static const char fragment_shader[]=
  "   sourceMaterial=place.kind==1?1.0:place.kind==2?7.0:0.0;\n"
  "   sourceColor=place.kind==1?sourceFloorColor:place.kind==2?sourceCeilingColor:sourceWallColor;}\n"
  "  if(stoneRails(place,frag,lampAt,stoneLamp.z)){sourceMaterial=0.0;sourceColor=sourceWallColor;}\n"
- "  n=place.n;stoneLayer=float(place.kind*2);stoneFade=(roomPart>=3?0.0:1.0)*(1.0-smoothstep(4.0,8.0,place.far));\n"
+ "  hearth.part=0;hearth.glow=vec3(0);if(place.kind==1&&roomPart<0)stoneFirePit(place);\n"
+ "  n=place.n;stoneLayer=float(place.kind*2);stoneFade=(roomPart>=3||hearth.part>0?0.0:1.0)*(1.0-smoothstep(4.0,8.0,place.far));\n"
  "  vec3 toward=-normalize(place.ray);\n"
  "  vec2 into=-vec2(dot(toward,place.t),dot(toward,place.b))*(stoneDepth/stoneTile*stoneFade*smoothstep(0.08,0.34,dot(toward,n)))/max(dot(toward,n),0.16);\n"
  "  stoneUv=stoneTrace(place.uv,into,stoneLayer,stoneLevel(place.gx,place.gy),stoneTop);\n"
@@ -839,7 +843,9 @@ static const char fragment_shader[]=
  "   vec4 form=textureLod(stoneMaps,vec3(at,7.0),fine);\n"
  "   stoneForm.xy+=(form.yx*2.0-1.0)*0.5*close;stoneOpen*=mix(1.0,form.w,0.5*close);\n"
  "   stoneSkin.rgb*=mix(vec3(1),clamp(skin.rgb/0.80,0.5,1.3),0.6*close);}\n"
- "  if(roomPart>=0){stoneOpen*=roomHit.open;stoneSkin.rgb*=pow(max(roomHit.base,0.0),0.4545);}\n"
+ "  if(hearth.part>0){stoneSkin.rgb*=pow(hearth.base,vec3(0.4545));stoneOpen*=hearth.open;\n"
+ "   if(hearth.part==3){stoneSkin.rgb=pow(hearth.base,vec3(0.4545));stoneForm=vec4(0,0,0.7,1);}}\n"
+ "  else if(roomPart>=0){stoneOpen*=roomHit.open;stoneSkin.rgb*=pow(max(roomHit.base,0.0),0.4545);}\n"
  "  else{vec2 cut=stoneText(place,vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y));\n"
  "   if(cut.x+cut.y>0.0){float deep=smoothstep(0.22,0.58,cut.x),lit=0.55*smoothstep(0.2,0.7,cut.y)*(1.0-deep);\n"
  "    stoneSkin.rgb*=pow((1.0-0.86*deep)*(1.0+0.9*lit),0.4545);stoneOpen*=1.0-0.6*deep;}}}\n"
@@ -1407,6 +1413,7 @@ static const char fragment_shader[]=
  "  shaded=base*warm*seen*(facing*mix(0.55,1.0,stoneOpen)+0.10*stoneOpen)+warm*seen*facing*gloss;\n"
  "  shaded+=base*(cool+warm*0.05)*stoneOpen*(0.75+0.25*n.y);\n"
  "  shaded+=base*fireLight(place.at,n,stoneOpen);\n"
+ "  if(carved)shaded+=hearth.part==3?hearth.glow:base*hearth.glow*stoneOpen;\n"
  "  float haze=1.0-exp(-max(place.far-1.8,0.0)*0.16);\n"
  "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-smoothstep(4.6,9.0,place.far));\n"
  "  if(fixtureKind==5.0)shaded+=base*(1.0-fixtureStone)*0.045*(1.0+1.5*clamp(place.far-1.9,0.0,2.0));\n"
@@ -2511,6 +2518,8 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
  }
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
   if(!scene->solid[z][x]&&scene->ceilingPit[z]>>x&1u)pits[z][x/8]+=(float)(256<<(x%8));
+ for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+  if(!scene->solid[z][x]&&scene->firePit[z]>>x&1u)pits[z][x/8]+=(float)(65536<<(x%8));
  stone_warp_uniform(s,scene,s->program);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stonePits"),DM1_MODERN_GRID_SIZE,&pits[0][0]);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneCells"),DM1_MODERN_GRID_SIZE,&cells[0][0]);

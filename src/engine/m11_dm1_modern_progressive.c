@@ -1955,6 +1955,25 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
     }
 }
 
+/* List the fire pits. F0108 draws floor ornaments one to three squares away.
+ * The shader models the pits in place of their graphic, on every square in
+ * sight but that of the party. */
+static void modern_fire_pits(const M11_GameViewState *view,Dm1ModernScene *scene)
+{
+    enum { FIRE_PIT=5 }; /* Global floor ornament, the graphics from 277 on. */
+    static const int stepX[4]={0,1,0,-1},stepZ[4]={-1,0,1,0};
+    const int direction=view->world.party.direction&3;
+    for(int forward=0;forward<DM1_SIDE_FLOOR_AHEAD;forward++)
+    for(int side=-DM1_SIDE_FLOOR_LANES;side<=DM1_SIDE_FLOOR_LANES;side++){
+        if(!forward && !side)continue;
+        const int x=view->world.party.mapX+forward*stepX[direction]-side*stepZ[direction];
+        const int z=view->world.party.mapY+forward*stepZ[direction]+side*stepX[direction];
+        if(x<0 || z<0 || x>=DM1_MODERN_GRID_SIZE || z>=DM1_MODERN_GRID_SIZE)continue;
+        if((M11_GameView_DrawDm1ModernFloorMark(view,forward,side,NULL)&0xffu)==1u+FIRE_PIT)
+            scene->firePit[z]|=UINT32_C(1)<<x;
+    }
+}
+
 /* Note how far away the creatures and items of a finished band are. Returns
  * the distances, or NULL when there are none. */
 static const uint8_t *lateral_note_things(const Dm1ModernCamera *camera,
@@ -2245,7 +2264,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
     HASH_FIELD(sourceSmoothSurfaces);HASH_FIELD(sourceRoomWhite);
-    HASH_FIELD(carvedStone);HASH_FIELD(roomCount);HASH_FIELD(room);HASH_FIELD(fittingCount);HASH_FIELD(fitting);HASH_FIELD(stairRail);HASH_FIELD(ceilingPit);
+    HASH_FIELD(carvedStone);HASH_FIELD(roomCount);HASH_FIELD(room);HASH_FIELD(fittingCount);HASH_FIELD(fitting);HASH_FIELD(stairRail);HASH_FIELD(ceilingPit);HASH_FIELD(firePit);
     HASH_FIELD(creatureMeshDetailStrength);
     HASH_FIELD(materials);HASH_FIELD(lightDirection);HASH_FIELD(lightColor);
     HASH_FIELD(lightIntensity);HASH_FIELD(sourceCeilingBounce);
@@ -6811,6 +6830,7 @@ static int progressive_compose(const M11_GameViewState *view,
         if(away<=12 && !scene.solid[z][x] && M11_GameView_Dm1CeilingPitAt(view,x,z)>0)
             scene.ceilingPit[z]|=UINT32_C(1)<<x;
     }
+    if(scene.carvedStone)modern_fire_pits(view,&scene);
     uint64_t ownership=UINT64_C(1469598103934665603);
     int taa=0,temporalCut=1;
     if(live){
@@ -6820,6 +6840,7 @@ static int progressive_compose(const M11_GameViewState *view,
                 getenv("FIRESTAFF_DM1_MODERN_3D"));
         ownership=lateral_hash(ownership,scene.sourceSurfaceOwner,SOURCE_W*SOURCE_H);
         ownership=lateral_hash(ownership,scene.ceilingPit,sizeof(scene.ceilingPit));
+        ownership=lateral_hash(ownership,scene.firePit,sizeof(scene.firePit));
         if(fixtures)ownership=lateral_hash(ownership,frameBevel,sizeof(frameBevel));
         /* Dynamic writer pages and admission masks can change while the
          * static owner page stays identical. Reject history across those

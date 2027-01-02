@@ -493,6 +493,51 @@ static int check_roof_and_plate(float *hdr)
     return 0;
 }
 
+/* A fire pit takes the place of its painted graphic: embers in a ring of
+ * stone, and no square steps of the page. */
+static int check_fire_pit(float *hdr)
+{
+    enum { PLATE=221 };
+    static uint8_t page[224*136],paint[224*136*4],code[224*136],relief[224*136*3];
+    static float bare[N*3];
+    double ember[2]={0},rim[2]={0};
+    float most=0.0f;
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!(x>=5&&x<=8&&z==5),0))return 94;
+    memset(code,255,sizeof(code));memset(relief,128,sizeof(relief));
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        const int i=y*224+x;
+        page[i]=y<40?3:y<70?1:2;relief[i*3+2]=0;
+    }
+    scene.sourceSurfaceOwner=page;scene.sourceSurfaceOwnerStride=224;
+    scene.sourceFramePaint=1;scene.sourceWallOrnamentsRgba=paint;scene.sourceWallBevel=code;
+    scene.sourceFloorRelief=relief;
+    /* The party stands at 5,5 and looks along x. */
+    scene.firePit[5]=1u<<6;
+    if(!draw(bare))return 95;
+    for(int y=96;y<116;y++)for(int x=84;x<141;x++){
+        const int i=y*224+x;
+        code[i]=PLATE;memset(paint+i*4,(x/4+y/4)&1?0:200,3);paint[i*4+3]=255;
+    }
+    if(!draw(hdr))return 96;
+    for(int y=92*S;y<118*S;y++)for(int x=78*S;x<146*S;x++)
+        most=fmaxf(most,fabsf(hdr[(y*W+x)*3]-bare[(y*W+x)*3]));
+    for(int y=104*S;y<108*S;y++)for(int x=100*S;x<124*S;x++)
+        for(int c=0;c<2;c++)ember[c]+=hdr[(y*W+x)*3+2*c];
+    for(int y=112*S;y<113*S;y++)for(int x=106*S;x<118*S;x++)
+        for(int c=0;c<2;c++)rim[c]+=hdr[(y*W+x)*3+2*c];
+    printf("fire pit: red over blue %.1f in the embers, %.1f on the ring, paint shows by %.4f\n",
+           ember[0]/ember[1],rim[0]/rim[1],most);
+    memset(scene.firePit,0,sizeof(scene.firePit));
+    scene.sourceFloorRelief=NULL;
+    if(!(ember[0]>12.0*ember[1]&&ember[0]/ember[1]>2.0*rim[0]/rim[1])){
+        fputs("no embers in the fire pit\n",stderr);return 97;}
+    if(most>0.002f){fputs("the painted pit shows through\n",stderr);return 98;}
+    return 0;
+}
+
 /* A flask on the floor. The shadow touches it, fades out a little further
  * away, and vanishes when the flask hangs in the air. */
 static uint16_t lyingIds[N];
@@ -726,6 +771,8 @@ int main(void)
     if(beside)return beside;
     int roof=check_roof_and_plate(again);
     if(roof)return roof;
+    int pit=check_fire_pit(again);
+    if(pit)return pit;
     int corner=check_corner(again);
     if(corner){fprintf(stderr,"wall corner failed: %d\n",corner);return corner;}
     int lying=check_lying(again);
