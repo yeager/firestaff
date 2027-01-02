@@ -1502,6 +1502,9 @@ static const char fragment_shader[]=
  "   if(far>0.001&&far<16.0)seen=mix(0.25,1.0,meshVisibility(d/far,far));}\n"
  "  if(facing>0.0&&stoneFade>0.0)seen*=mix(1.0,(place.kind==2?0.55:0.12)+(place.kind==2?0.45:0.88)*stoneShadow(stoneUv,stoneTop,\n"
  "   vec3(dot(toLamp,place.t),dot(toLamp,place.b),dot(toLamp,place.n)),stoneLayer,stoneLevel(place.gx,place.gy)),stoneFade*smoothstep(0.05,0.30,dot(toLamp,place.n)));\n"
+ /* Along a side wall the view meets the end of the next stone deep in the
+  * joint. The lamp would light it like a face. */
+ "  if(carved&&place.kind==0&&roomPart<0){float deep=stoneFade*(1.0-smoothstep(0.18,0.50,stoneTop));deep*=mix(1.0,0.35,abs(dot(eye,place.n)));seen*=1.0-0.8*deep;stoneOpen*=1.0-0.5*deep;}\n"
  "  if(roomPart>=0)seen*=roomLit(roomKind,roomHit.at,roomLamp);\n"
  "  else if(carved){float shade=fittingShadow(place,toLamp);seen*=shade;stoneOpen*=0.4+0.6*shade;}\n"
  "  float level=stoneLamp.w/(reach*reach+0.22);\n"

@@ -1,3 +1,8 @@
+## Dark joints on the side walls of DM1 Modern
+
+Seen along a wall, the lamp lit the end of the next stone inside each joint.
+Compared before and after in seven views on PC 3.4, one of them in weak light.
+
 ## Whole shadows on the walls of DM1 Modern
 
 The carved stone is drawn a little away from the mesh it is painted on, and the
