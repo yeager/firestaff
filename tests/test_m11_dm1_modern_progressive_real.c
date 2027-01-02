@@ -7238,7 +7238,8 @@ static int vexirk_light(M11_GameViewState *s,uint8_t *frame)
     int left=M11_DM1_MOUSE_MASK_LEFT;
     uint8_t palette6[256][3];
     int mana=s->world.party.champions[0].mana.current;
-    if(!pointer_click(s,frame,319,74,left) || !s->spellPanelOpen ||
+    /* REVIVE.C F0280 opens the panel for the first champion already. */
+    if((!s->spellPanelOpen && !pointer_click(s,frame,319,74,left)) || !s->spellPanelOpen ||
        (s->dm1SpellCasting.magicCasterIndex!=0 && !pointer_click(s,frame,235,43,left)) ||
        s->dm1SpellCasting.magicCasterIndex!=0 || !pointer_click(s,frame,250,52,left) ||
        !pointer_click(s,frame,278,52,left) || !pointer_click(s,frame,250,68,left) ||
