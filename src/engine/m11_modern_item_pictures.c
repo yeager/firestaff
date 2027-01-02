@@ -168,7 +168,7 @@ const uint8_t *m11_modern_item_picture(int icon)
 
 const uint8_t *m11_modern_page_picture(const char *name, int *width, int *height)
 {
-    static struct { const char *name; uint8_t *rgba; int width, height; } pictures[64];
+    static struct { const char *name; uint8_t *rgba; int width, height; } pictures[128];
     static int count;
     int i = 0;
     while (i < count && strcmp(pictures[i].name, name)) ++i;

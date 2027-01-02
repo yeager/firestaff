@@ -911,9 +911,9 @@ paints them from formulas; no model and no original pixel is used.
 - `m11_modern_page_pictures` checks recognition with an invented pattern, and
   that every known pattern has its picture.
 
-- `page-champion` is a marching champion seen from above, who faces the same
-  way as the party. Cloth and shield are pure grey and take the champion's
-  color. The three other directions are enlarged as before.
+- `page-champion-N` are the marching champions seen from above, facing up,
+  right, down and left. Cloth and shield are pure grey and take the champion's
+  color. They are looked for at their four places only (`list_marchers`).
 - Dungeon Master II's party board is not recognised but noted by the renderer
   as it draws (`DM2_V1_SquadBoard`): `page-squad-ground-N` for the six kinds of
   ground, `page-squad-champion-N` for the four directions in the champion's own

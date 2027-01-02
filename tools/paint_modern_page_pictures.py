@@ -1224,7 +1224,7 @@ def paint_words(o):
         c.save(np.repeat(grey[..., None], 3, 2), np.maximum(letter, 0.8 * shadow), 'word-' + name, o)
 
 
-def paint_figure(o, name='champion', w=20, h=14, put=lambda x, y: (x - 1, y)):
+def paint_figure(o, name, w, h, put):
     """A champion seen from above, sword and shield ready. Cloth and shield are
     pure grey, which the display turns into the champion's own color. `put`
     takes a place of the picture to its place on the figure that faces up."""
@@ -1285,7 +1285,7 @@ def paint_figure(o, name='champion', w=20, h=14, put=lambda x, y: (x - 1, y)):
         shade = 0.42 + 0.85 * sun + 0.12 * bump * (height > 0)
         glint = sun ** 24 * (0.9 if color is steel else 0.10)
         shadow = soft((height > 0) * 1.0, 0.35)
-        shadow = np.roll(shadow, (int(0.5 * q), int(0.4 * q)), (0, 1))
+        shadow = np.pad(shadow, ((q // 2, 0), (2 * q // 5, 0)))[:h * q, :w * q]
         rgb *= (1 - 0.55 * shadow)[..., None]
         piece = np.clip(np.array(color) * shade[..., None] + glint[..., None], 0, 1)
         if color[0] == color[1] == color[2]:
@@ -1297,6 +1297,15 @@ def paint_figure(o, name='champion', w=20, h=14, put=lambda x, y: (x - 1, y)):
     out = np.dstack([rgb, alpha])
     Image.fromarray(np.uint8(np.clip(out, 0, 1) * 255 + 0.5), 'RGBA').save(o / f'page-{name}.png', optimize=True)
 
+
+
+def paint_marchers(o):
+    """The champions of DM1 and CSB, facing up, right, down and left."""
+    for i, put in enumerate((
+        lambda x, y: (x - 0.1, y), lambda x, y: (9.4 + (y - 7.0) / 0.77, 10.5 - (x - 2.9) / 0.77),
+        lambda x, y: (18.95 - x, 14.1 - y), lambda x, y: (9.4 - (y - 7.0) / 0.77, 10.5 + (x - 16.1) / 0.77),
+    )):
+        paint_figure(o, f'champion-{i}', 19, 14, put)
 
 
 def paint_squad(o):
@@ -1486,5 +1495,5 @@ if __name__ == '__main__':
     paint_controls(target)
     paint_dm2(target)
     paint_words(target)
-    paint_figure(target)
+    paint_marchers(target)
     paint_squad(target)

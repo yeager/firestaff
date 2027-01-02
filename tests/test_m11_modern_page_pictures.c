@@ -34,12 +34,13 @@ static int draw(M11_ModernHudScaler *s, int skip, uint8_t *to)
     return m11_modern_hud_draw_page(s, page, (const uint8_t (*)[3])palette, 0, 33, skip, S, to);
 }
 
-/* Both drawings have the same pixels outside a part's rectangle. */
+/* Both drawings have the same pixels outside a part's rectangle, but for two
+ * source pixels beside it, which blend with what is under the picture. */
 static int same_outside(const M11_PagePart *part)
 {
     for (int y = 0; y < 200 * S; ++y) for (int x = 0; x < 320 * S; ++x) {
-        if (part && x >= part->x * S && x < (part->x + part->width) * S &&
-            y >= part->y * S && y < (part->y + part->height) * S) continue;
+        if (part && x >= (part->x - 2) * S && x < (part->x + part->width + 2) * S &&
+            y >= (part->y - 2) * S && y < (part->y + part->height + 2) * S) continue;
         if (memcmp(out + y * LINE + x * 4, again + y * LINE + x * 4, 4)) return 0;
     }
     return 1;
@@ -64,6 +65,18 @@ int main(void)
         /* The same pattern twice is told apart by a color, tried first. */
         for (size_t j = 0; j < i; ++j)
             CHECK(GAME[i].pattern != GAME[j].pattern || (GAME[j].only && !GAME[i].only));
+    }
+
+    static const char *const OTHERS[] = {"page-champion-0", "page-champion-1", "page-champion-2",
+        "page-champion-3", "page-squad-champion-0", "page-squad-champion-1", "page-squad-champion-2",
+        "page-squad-champion-3", "page-squad-ground-0", "page-squad-ground-1", "page-squad-ground-2",
+        "page-squad-ground-3", "page-squad-ground-4", "page-squad-ground-5",
+        "page-squad-bubble-ready-high", "page-squad-bubble-ready-low", "page-squad-bubble-chosen-high",
+        "page-squad-bubble-chosen-low", "page-squad-card-hand-high", "page-squad-card-hand-low",
+        "page-squad-card-plain-high", "page-squad-card-plain-low"};
+    for (size_t i = 0; i < sizeof(OTHERS) / sizeof(OTHERS[0]); ++i) {
+        int width = 0, height = 0;
+        CHECK(m11_modern_page_picture(OTHERS[i], &width, &height) && width >= 200 && height >= 150);
     }
 
     /* Found wherever it is, in any colors, also exchanged ones. */

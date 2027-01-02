@@ -220,13 +220,49 @@ static void list_board(Listing *list, const uint8_t *drawn, int i)
     if (part.rgba && list->count < M11_PAGE_PARTS) list->parts[list->count++] = part;
 }
 
-enum { SQUAD = 43, CORNER_W = 24, CORNER_H = 19 };
-static struct { M11_PageSquad squad; int noted; uint8_t page[W * H]; } party;
-
 static int on_page(int x, int y, int width, int height)
 {
     return x >= 0 && y >= 0 && x + width <= W && y + height <= H;
 }
+
+static void list_picture(Listing *list, M11_PagePart part, const char *name)
+{
+    part.rgba = m11_modern_page_picture(name, &part.pictureWidth, &part.pictureHeight);
+    if (part.rgba && list->count < M11_PAGE_PARTS && on_page(part.x, part.y, part.width, part.height))
+        list->parts[list->count++] = part;
+}
+
+/* The champions in the corner of DM1 and CSB, 19x14 pixels at four places.
+ * One may stand right below another, so a window of the scan does not do. */
+static void list_marchers(Listing *list)
+{
+    enum { MARCHER_W = 19, MARCHER_H = 14 };
+    static const struct { uint64_t pattern; const char *name; int ink_x, ink_y; } ways[4] = {
+        {0x3E681D370E76282Bu, "page-champion-0", 3, 11},
+        {0x568BED8D70B54609u, "page-champion-1", 2, 2},
+        {0xC059DBF47643820Eu, "page-champion-2", 4, 3},
+        {0xD67CD9BE3A327E84u, "page-champion-3", 16, 1},
+    };
+    static const int places[4][2] = {{281, 0}, {301, 0}, {301, 15}, {281, 15}};
+    for (int i = 0; i < 4; ++i) {
+        const int x = places[i][0], y = places[i][1];
+        uint64_t pattern = 0;
+        for (int j = y; j < y + MARCHER_H - 1; ++j) {
+            uint64_t row = 0;
+            for (int k = x; k < x + MARCHER_W - 1; ++k) row = row * ACROSS + code(list->page + j * W + k, W);
+            pattern = pattern * DOWN + row;
+        }
+        for (int k = 0; k < 4; ++k)
+            if (pattern == ways[k].pattern)
+                list_picture(list, (M11_PagePart){.x = x, .y = y, .width = MARCHER_W, .height = MARCHER_H,
+                    .ground = list->page[14 * W + x],
+                    .ink = list->page[(y + ways[k].ink_y) * W + x + ways[k].ink_x],
+                    .inked = M11_PAGE_CLOTH}, ways[k].name);
+    }
+}
+
+enum { SQUAD = 43, CORNER_W = 24, CORNER_H = 19 };
+static struct { M11_PageSquad squad; int noted; uint8_t page[W * H]; } party;
 
 void m11_modern_page_note_squad(const uint8_t *page, int stride, const M11_PageSquad *squad)
 {
@@ -247,13 +283,6 @@ static int still_shown(const uint8_t *drawn, int x, int y, int width, int height
     for (int row = y; row < y + height; ++row)
         if (memcmp(party.page + row * W + x, drawn + row * W + x, (size_t)width)) return 0;
     return 1;
-}
-
-static void list_picture(Listing *list, M11_PagePart part, const char *name)
-{
-    part.rgba = m11_modern_page_picture(name, &part.pictureWidth, &part.pictureHeight);
-    if (part.rgba && list->count < M11_PAGE_PARTS && on_page(part.x, part.y, part.width, part.height))
-        list->parts[list->count++] = part;
 }
 
 static void list_squad(Listing *list, const uint8_t *drawn)
@@ -377,6 +406,7 @@ int m11_modern_page_parts(const uint8_t *page, const uint8_t *drawn, int viewpor
     scan(page, sieve, list_found, &list);
     for (int i = 0; i < shape_count; ++i) list_shape(&list, drawn, i);
     for (int i = 0; i < board_count; ++i) list_board(&list, drawn, i);
+    list_marchers(&list);
     list_squad(&list, drawn);
     /* They belong to a champion's page, which shows an eye or an empty place. */
     for (int i = 0; i < list.count; ++i) {
