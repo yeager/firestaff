@@ -291,6 +291,9 @@ static int on_side_wall(const DM2_ModernScene *scene, const DM2_ModernPicture *p
     const float front = DM2_SCENE_FOCAL * s / (f - 0.5f + DM2_SCENE_EYE);
     const float beside = DM2_SCENE_FOCAL * (s - (s > 0 ? 0.5f : -0.5f)) / (f + DM2_SCENE_EYE);
     if (!p->side) return 0;
+    /* Each state of an ornament has four pictures: 0 and 2 from the sides and
+     * 1 from the front. */
+    if (p->category == 9 && p->kind == DM2_MODERN_ORNAMENT && p->field < 0xc8) return (p->field & 3) != 1;
     if (row > 0 && row < DM2_SCENE_ROWS && column >= 0 && column < DM2_SCENE_COLUMNS &&
         way >= 0 && way < DM2_SCENE_COLUMNS) {
         /* Often only one of the two walls faces an open square. */

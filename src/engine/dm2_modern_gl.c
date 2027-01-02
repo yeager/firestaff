@@ -1572,21 +1572,27 @@ static void add_part(const Dm2Frame *frame, const Dm2Face *wall, float a, float 
 }
 
 /* Cave rock is bent in every direction. Around an opening it stays level with
- * what belongs to the hole, which stands out 0.14 (add_view). `flat` is
- * already 0.02 off the wall. */
-static void hold_opening(const Dm2Face *wall, const DM2_ModernNiche *niche, float middle, int start, int box)
+ * what belongs to the hole, which stands out 0.14 (add_view). `off` is the
+ * normal by which put_vertex has moved `flat`. */
+static void hold_opening(const Dm2Face *wall, const DM2_ModernNiche *niche, float middle, int start,
+                         const float off[3])
 {
+    const int front = off == wall->normal;
+    /* At its edges the wall still meets the rock around it. */
+    const float aside = fmaxf(0.02f, fminf(0.22f, 0.5f - fabsf(middle - 0.5f) - niche->half));
+    const float over = fmaxf(0.02f, fminf(0.22f, wall->corner[1] + wall->v[1] - niche->high));
+    const float under = fmaxf(0.02f, fminf(0.22f, niche->low - wall->corner[1]));
     for (int i = start; i < s_dm2gl.count; ++i) {
         Dm2Vertex *v = &s_dm2gl.vertices[i];
         float along = -middle, away;
         for (int k = 0; k < 3; k += 2) along += (v->flat[k] - wall->corner[k]) * wall->u[k];
-        away = hypotf(fmaxf(0, fabsf(along) - niche->half),
-                      fmaxf(0, fmaxf(v->flat[1] - niche->high, niche->low - v->flat[1]))) / 0.22f;
+        away = hypotf(fmaxf(0, fabsf(along) - niche->half) / aside,
+                      fmaxf(0, fmaxf((v->flat[1] - niche->high) / over, (niche->low - v->flat[1]) / under)));
         if (away >= 1) continue;
         away = 1 - away * away * (3 - 2 * away);
         for (int k = 0; k < 3; ++k) {
-            v->at[k] += away * (v->flat[k] + 0.115f * wall->normal[k] - v->at[k]);
-            if (i < box) v->normal[k] += 0.7f * away * (wall->normal[k] - v->normal[k]);
+            v->at[k] += away * (v->flat[k] - 0.02f * off[k] + 0.135f * wall->normal[k] - v->at[k]);
+            if (front) v->normal[k] += 0.7f * away * (wall->normal[k] - v->normal[k]);
         }
     }
 }
@@ -1612,6 +1618,7 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
         for (int i = 0; i < 3; ++i)
             if (i != 1 || j != 1)
                 add_part(frame, wall, across[i], up[j], across[i + 1], up[j + 1]);
+    if (frame->cave) hold_opening(wall, niche, middle, start, wall->normal);
     for (int i = 0; i < 3; ++i) in[i] = -wall->normal[i];
     for (int back = 0; back < 2; ++back)
         for (int j = 0; j < 2; ++j)
@@ -1644,9 +1651,12 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
         /* Only the edges at the back are corners. */
         if (side == 1 || side == 2) face.corners[2] = 0;
         if (side > 2) face.corners[0] = 0;
-        add_face(frame, &face);
+        {
+            const int begun = s_dm2gl.count;
+            add_face(frame, &face);
+            if (frame->cave) hold_opening(wall, niche, middle, begun, face.normal);
+        }
     }
-    if (frame->cave) hold_opening(wall, niche, middle, start, first);
     /* Light arrives through the opening, so ask for it at the wall. */
     for (int i = first; i < s_dm2gl.count; ++i) {
         float *flat = s_dm2gl.vertices[i].flat, depth = 0;
@@ -1742,7 +1752,7 @@ static void add_wall(const DM2_ModernScene *scene, const Dm2Frame *frame, const 
         const int first = s_dm2gl.count;
         add_face(frame, face);
         if (frame->cave && has_fixture(scene, row, column, side))
-            hold_opening(face, &behind, 0.5f, first, s_dm2gl.count);
+            hold_opening(face, &behind, 0.5f, first, face->normal);
     }
     /* The party sees the walls behind it too while it walks. */
     if (scene->style == 2 && mz > -1.3f) {

@@ -734,7 +734,9 @@ static void wall_hollow(const DM2_ModernFixture *f)
 /* The oil pump in its hollow. */
 static void wall_pump(const DM2_ModernFixture *f)
 {
-    const float o = -22;
+    static const float ring[4][2] = { {1.30f, -5}, {1.13f, 0.6f}, {0.99f, -1.5f}, {0.87f, -4.5f} };
+    /* The Original shows its pipes from the side too. */
+    const float o = 2;
     const float left[5][4] = { {76, 34, o, 3.6f}, {78, 41, o, 3.6f}, {85, 47, o, 3.6f},
                                {93, 49, o, 3.4f}, {101, 49, o, 3.4f} };
     float right[5][4];
@@ -742,11 +744,12 @@ static void wall_pump(const DM2_ModernFixture *f)
         memcpy(right[i], left[i], sizeof(right[i]));
         right[i][0] = 227 - left[i][0];
     }
+    wall_rim(f, 113.6f, 70.5f, 48, 47, ring, 6);
     wall_limb(f, left, 5, &s_paintPlate);
     wall_limb(f, right, 5, &s_paintPlate);
     for (int i = 0; i < 2; ++i) {
         const float x = i ? 151.0f : 76.0f, neck = i ? 131.0f : 96.0f;
-        wall_bar(f, x, 0, o, x, 30, o, 4.6f, 4.6f, 3, &s_paintPlate);
+        wall_bar(f, x, 9, o, x, 30, o, 4.6f, 4.6f, 3, &s_paintPlate);
         wall_bar(f, x, 28, o, x, 36, o, 6, 6, 3, &s_paintPlate);
         wall_bar(f, neck - 1.5f, 49, o, neck + 1.5f, 49, o, 5, 5, 3, &s_paintPlate);
     }
@@ -755,9 +758,9 @@ static void wall_pump(const DM2_ModernFixture *f)
     wall_bar(f, 114, 54, o, 114, 57, o, 16, 16, 3, &s_paintPlate);
     wall_ball(f, 114, 57, o, 15, 7, 14, &s_paintPlate);
     wall_bar(f, 114, 62, o, 114, 68, o, 4, 3.4f, 3, &s_paintPlate);
-    wall_bar(f, 114, 66, o, 114, 112, o, 2.2f, 2.0f, 3, &s_paintPlate);
+    wall_bar(f, 114, 66, o, 114, 110, -4, 2.2f, 2.0f, 3, &s_paintPlate);
     for (int i = 0; i < 11; ++i)
-        wall_ball(f, 92.0f + 4.3f * (float)i, 118.0f - 4 * sinf(0.3f * (float)i), o + 5 * sinf(2.1f * (float)i),
+        wall_ball(f, 92.0f + 4.3f * (float)i, 111.0f - 4 * sinf(0.3f * (float)i), -9 + 4 * sinf(2.1f * (float)i),
                   5.5f, 4, 5, &s_paintBlack);
 }
 

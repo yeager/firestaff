@@ -399,6 +399,7 @@ Its output holds original graphics. Keep it out of Git.
 - The hollow in the hedge (WALL_GFX 105) is a niche with roots (`wall_hollow`). From the side the roots hide most of its opening.
 - Openings in cave walls: `hold_opening` keeps the bent rock level with the wall fixture (0.14 out) around a niche, and `wall_rim` draws the worn rim. The alcove WALL_GFX 38 gets its rim as a fixture from `add_niche`. Behind every other fixture on a cave wall the rock is held the same way (`has_fixture`).
 - The pole WALL_GFX 33 has a round hole at its foot: `find_hatch` places it and `add_cave_shaft` cuts it.
+- Which wall an ornament hangs on follows from its picture: `field & 3` is 1 from the front and 0 or 2 from the sides (`on_side_wall`).
   start. They have only been looked at in made-up scenes, not in a game.
 - The roots in WALL_GFX 105 keep their picture.
 
