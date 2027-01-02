@@ -1,6 +1,7 @@
 #ifndef DM1_MODERN_SCENE_H
 #define DM1_MODERN_SCENE_H
 
+#include "dm1_modern_floor_set.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -229,8 +230,8 @@ typedef struct Dm1ModernScene {
     int narrowWallX,narrowWallZ;
     /* Squares below an open pit (DUNGEON.C F0154), one bit per x. */
     uint32_t ceilingPit[DM1_MODERN_GRID_SIZE];
-    /* The same for squares with a fire pit (floor ornament 5). */
-    uint32_t firePit[DM1_MODERN_GRID_SIZE];
+    /* What is set into the floor of a square (Dm1ModernFloorSet). */
+    uint8_t floorSet[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     struct { uint8_t x,z,face,kind; } room[DM1_MODERN_ROOMS];
     /* Texts cut into wall faces, with faces as above. Each has a page of 224
      * x DM1_MODERN_TEXT_H RGBA pixels, one after the other: red is the depth

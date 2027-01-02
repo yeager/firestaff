@@ -1,3 +1,16 @@
+## Pressure plates and grates in DM1 and CSB Modern
+
+Plates in the floor were pale or dark see-through patches of the original
+bitmap, with holes where a monster stood, and grates were orange blocks. They
+are now modelled by the stone shader of both games
+(`dm1_modern_floor_set_gl.inc`): plates are slabs of stone in a dark joint, the
+tiny one as hard to see as before, and grates are rusty bars over a black shaft,
+with moss around the square one. They also show at 32:9 beside the party.
+`dm1_modern_carved_stone_gl` checks their light, their size and that no paint
+shows through. Looked at on PC 3.4, Atari ST 1.2, Amiga 2.0 and 3.6, and on CSB
+for FM Towns, with software OpenGL only. In DM1 a plate with footprints on it
+keeps its bitmap.
+
 ## Worms beside a wall in DM1 Modern
 
 A worm that faces along the view lies with its tail to the side. Beside a wall

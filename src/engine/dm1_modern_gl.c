@@ -777,7 +777,8 @@ static const char fragment_shader[]=
  "  else if(ornamentSample.a>0.5&&beside!=0){ornamentSample=vec4(0);bevel=255.0;sourceMaterial=beside==1?0.0:beside==2?1.0:7.0;\n"
  "   sourceColor=beside==1?sourceWallColor:beside==2?sourceFloorColor:sourceCeilingColor;}\n"
  "  else fixture=ornamentSample.a>0.5&&bevel>=200.0;}\n"
- /* A fire pit is modelled, so its graphic gives way to the floor. */
+ /* A plate, grate or fire pit is modelled, so its graphic gives way to the
+  * floor. */
  " if(ornamentSample.a>0.5&&bevel==221.0&&stoneHearthPaint(stonePlace(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),1))){\n"
  "  fixture=false;ornamentSample=vec4(0);bevel=255.0;sourceMaterial=1.0;sourceColor=sourceFloorColor;n=vec3(0,1,0);}\n"
  "#endif\n"
@@ -820,7 +821,7 @@ static const char fragment_shader[]=
  "   sourceMaterial=place.kind==1?1.0:place.kind==2?7.0:0.0;\n"
  "   sourceColor=place.kind==1?sourceFloorColor:place.kind==2?sourceCeilingColor:sourceWallColor;}\n"
  "  if(stoneRails(place,frag,lampAt,stoneLamp.z)){sourceMaterial=0.0;sourceColor=sourceWallColor;}\n"
- "  hearth.part=0;hearth.glow=vec3(0);if(place.kind==1&&roomPart<0)stoneFirePit(place);\n"
+ "  hearth.part=0;hearth.iron=0.0;hearth.glow=vec3(0);if(place.kind==1&&roomPart<0)stoneFloorSet(place);\n"
  "  n=place.n;stoneLayer=float(place.kind*2);stoneFade=(roomPart>=3||hearth.part>0?0.0:1.0)*(1.0-smoothstep(4.0,8.0,place.far));\n"
  "  vec3 toward=-normalize(place.ray);\n"
  "  vec2 into=-vec2(dot(toward,place.t),dot(toward,place.b))*(stoneDepth/stoneTile*stoneFade*smoothstep(0.08,0.34,dot(toward,n)))/max(dot(toward,n),0.16);\n"
@@ -844,7 +845,8 @@ static const char fragment_shader[]=
  "   stoneForm.xy+=(form.yx*2.0-1.0)*0.5*close;stoneOpen*=mix(1.0,form.w,0.5*close);\n"
  "   stoneSkin.rgb*=mix(vec3(1),clamp(skin.rgb/0.80,0.5,1.3),0.6*close);}\n"
  "  if(hearth.part>0){stoneSkin.rgb*=pow(hearth.base,vec3(0.4545));stoneOpen*=hearth.open;\n"
- "   if(hearth.part==3){stoneSkin.rgb=pow(hearth.base,vec3(0.4545));stoneForm=vec4(0,0,0.7,1);}}\n"
+ "   if(hearth.part==3){stoneSkin.rgb=pow(hearth.base,vec3(0.4545));stoneForm=vec4(0,0,0.7,1);}\n"
+ "   if(hearth.iron>0.0){stoneForm.z=mix(stoneForm.z,0.46,hearth.iron);}}\n"
  "  else if(roomPart>=0){stoneOpen*=roomHit.open;stoneSkin.rgb*=pow(max(roomHit.base,0.0),0.4545);}\n"
  "  else{vec2 cut=stoneText(place,vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y));\n"
  "   if(cut.x+cut.y>0.0){float deep=smoothstep(0.22,0.58,cut.x),lit=0.55*smoothstep(0.2,0.7,cut.y)*(1.0-deep);\n"
@@ -853,6 +855,9 @@ static const char fragment_shader[]=
  /* Lintel and jambs of the door ahead. Dressed stone keeps the joints of
   * the ReDMCSB DUNVIEW.C F0124 graphics G091 and G087. Color marks metal. */
  " float fixtureStone=0.0,fixtureGloss=1.0,fixtureGlow=0.0,fixtureWet=0.0;\n"
+ "#ifdef CARVED_STONE\n"
+ " if(carved)fixtureGloss+=1.5*hearth.iron;\n"
+ "#endif\n"
  " bool framed=stoneMapsReady!=0&&sourceFramePaint==1&&vSpriteLayer<0.0&&ornamentSample.a>0.5;\n"
  /* The torch replaces every other light on these pixels. */
  " bool torchOnly=stoneMapsReady!=0&&(carved||framed);\n"
@@ -2477,7 +2482,8 @@ static void fitting_shadow_uniforms(const GlState *s,const Dm1ModernScene *scene
 
 static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm1ModernCamera *camera){
  const GlApi *g=&s->gl;
- float cells[DM1_MODERN_GRID_SIZE][4]={{0}},pits[DM1_MODERN_GRID_SIZE][4]={{0}};
+ float cells[DM1_MODERN_GRID_SIZE][4]={{0}},pits[DM1_MODERN_GRID_SIZE][4]={{0}},
+       floors[DM1_MODERN_GRID_SIZE][4]={{0}};
  /* Ahead, right, height above the eye and strength of the party's light. */
  float lamp[4]={0.10f,0.26f,0.06f,0.65f};
  /* A door square shows its own panel and frame. The stone continues to
@@ -2519,9 +2525,10 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
   if(!scene->solid[z][x]&&scene->ceilingPit[z]>>x&1u)pits[z][x/8]+=(float)(256<<(x%8));
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
-  if(!scene->solid[z][x]&&scene->firePit[z]>>x&1u)pits[z][x/8]+=(float)(65536<<(x%8));
+  if(!scene->solid[z][x])floors[z][x/8]+=(float)((scene->floorSet[z][x]&7)<<(3*(x%8)));
  stone_warp_uniform(s,scene,s->program);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stonePits"),DM1_MODERN_GRID_SIZE,&pits[0][0]);
+ g->Uniform4fv(g->GetUniformLocation(s->program,"stoneFloors"),DM1_MODERN_GRID_SIZE,&floors[0][0]);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneCells"),DM1_MODERN_GRID_SIZE,&cells[0][0]);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneLamp"),1,lamp);
  const FireLights fires=fire_lights(scene,camera,stone_side_view(s,scene));

@@ -4,7 +4,7 @@
   * The embers glow steadily, so that a still picture can be kept. */
  "const float pitHole=0.235,pitRim=0.300,pitDeep=0.048;\n"
  /* Parts: 0 outside, 1 the ring, 2 the wall of the hole, 3 the embers. */
- "struct FirePit{int part;float t,open;vec3 n,base,glow;vec2 uv;};\n"
+ "struct FirePit{int part;float t,open,iron;vec3 n,base,glow;vec2 uv;};\n"
  "vec2 pitRandom(ivec2 p){uvec2 q=uvec2(p+4096)*uvec2(1597334677u,3812015801u);uint h=(q.x^q.y)*1597334677u;h^=h>>15;\n"
  " return vec2(h&65535u,h>>16)/65536.0;}\n"
  /* Lumps of coal: height, light between them and the slope of the nearest. */
@@ -14,7 +14,7 @@
  " float gap=sqrt(b)-sqrt(a);return vec4(way,gap,hot);}\n"
  /* The ray enters the floor at p from the middle of the pit, along d. Pixel is
   * the height of one output pixel on the floor there. */
- "FirePit firePit(vec2 p,vec3 d,float pixel){FirePit r;r.part=0;r.t=0.0;r.open=1.0;r.n=vec3(0,1,0);r.base=vec3(1);r.glow=vec3(0);r.uv=vec2(0);\n"
+ "FirePit firePit(vec2 p,vec3 d,float pixel){FirePit r;r.part=0;r.iron=0.0;r.t=0.0;r.open=1.0;r.n=vec3(0,1,0);r.base=vec3(1);r.glow=vec3(0);r.uv=vec2(0);\n"
  " float far=length(p);if(far>=pitRim){\n"
  /* The stones around it catch a little of the glow. */
  "  r.glow=vec3(0.42,0.085,0.012)*pow(1.0-smoothstep(pitRim-0.02,0.5,far),2.0);return r;}\n"

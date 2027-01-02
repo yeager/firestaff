@@ -36,7 +36,7 @@
 "vec3 stone_turn(vec3 p){float d=horizontal_map_pose.z;"
 "p.xz=d<0.5?p.xz:d<1.5?vec2(-p.z,p.x):d<2.5?-p.xz:vec2(p.z,-p.x);return p;}\n"
 #include "../engine/dm1_modern_room_gl.inc"
-#include "../engine/dm1_modern_fire_pit_gl.inc"
+#include "../engine/dm1_modern_floor_set_gl.inc"
 /* Alcoves: the square of the wall in party space, the side that faces the
  * room (0 -Z, 1 +X, 2 +Z, 3 -X) and the kind. Follow the view ray into the
  * one behind this wall. The decal of the source is not drawn then. */
@@ -57,9 +57,9 @@
 /* Carry the size of the pixel over to the surface inside. */
 "float slope=dot(face,ray);slope=slope<0.0?min(slope,-0.05):max(slope,0.05);float longer=(near+room.t)/near;"
 "px=(px-ray*(dot(face,px)/slope))*longer;py=(py-ray*(dot(face,py)/slope))*longer;return true;}\n"
-/* Side 4 in the same list is a fire pit in the floor of the square. */
-"bool stone_hearth(vec2 p){vec2 cell=floor(p+0.5);"
-"for(int i=0;i<stone_room_count;i++)if(stone_rooms[i].xyz==vec3(cell,4.0))return true;return false;}\n"
+/* Side 4 in the same list is the floor of the square, with what is set into it. */
+"int stone_hearth(vec2 p){vec2 cell=floor(p+0.5);"
+"for(int i=0;i<stone_room_count;i++)if(stone_rooms[i].xyz==vec3(cell,4.0))return int(stone_rooms[i].w);return 0;}\n"
 /* The shadow of the modelled fittings on their wall: the square and side of
  * the wall as above and the kind, then the middle, size and depth. */
 "uniform int stone_fitting_count;uniform vec4 stone_fittings[8],stone_fitting_box[8];\n"
@@ -89,10 +89,11 @@
 "if(dot(face,scene_eye-stone_pos)<0.0)face=-face;"
 "if(kind==0&&stone_room_count>0&&stone_room(room,room_type,room_lamp,stone_pos,face,px,py)){"
 "part=room.part;kind=part==0&&(room_type>=4||abs(room.n.z)>0.5)||part==2||part==4&&room_type>=4?0:part==1&&room_type>=4?1:3;}"
-"FirePit hearth;hearth.part=0;hearth.glow=vec3(0.0);float tall=0.0,pixel=0.0;"
-"if(kind==1&&!hidden_pit&&part<0&&abs(stone_pos.y)<0.001&&stone_hearth(stone_pos.xz)){"
+"FirePit hearth;hearth.part=0;hearth.iron=0.0;hearth.glow=vec3(0.0);float tall=0.0,pixel=0.0;"
+"int set_kind=kind==1&&!hidden_pit&&part<0&&abs(stone_pos.y)<0.001?stone_hearth(stone_pos.xz):0;"
+"if(set_kind>0){"
 "vec3 ray=normalize((stone_pos-scene_eye)*squash);pixel=min(length(px),length(py));tall=max(length(px),length(py));"
-"hearth=firePit(fract(stone_pos.xz+0.5)-0.5,ray,tall);"
+"hearth=floorSet(set_kind,fract(stone_pos.xz+0.5)-0.5,ray,tall);"
 "if(hearth.part>0){stone_pos+=ray/squash*hearth.t;kind=3;face=normalize(hearth.n/squash);}}"
 /* Work on the nearest axis, so every joint follows the map grid. */
 "vec3 n0=stone_turn(face),side=abs(n0);"
@@ -159,7 +160,7 @@
 "if(shaft)open*=pit_indirect_visibility(-stone_pos.y);"
 "if(above)open*=pit_indirect_visibility(stone_pos.y-1.0);"
 "vec3 to_lamp=stone_turn((stone_lamp-stone_pos)*squash);float reach=length(to_lamp);to_lamp/=reach;"
-"float facing=max(dot(n,to_lamp),0.0),seen=1.0,rough=form.z;"
+"float facing=max(dot(n,to_lamp),0.0),seen=1.0,rough=mix(form.z,0.46,hearth.iron);"
 "if(shaft)seen*=pit_light_visibility(stone_pos,stone_lamp);"
 "if(above)seen*=ceiling_light_visibility(stone_pos,stone_lamp);"
 /* Creatures block the carried light on the floor and the ceiling. Their
@@ -172,7 +173,7 @@
 "if(part>=0)seen*=roomLit(room_type,room.at,room_lamp);"
 "else if(kind==0&&stone_fitting_count>0&&side.y<0.5&&!shaft&&!above){float shade=stone_fitting_shadow(stone_pos,face);seen*=shade;open*=0.4+0.6*shade;}"
 "float level=stone_power*source_fog_light/(reach*reach+0.22),r4=rough*rough*rough*rough;"
-"float gloss=pow(max(dot(n,normalize(view+to_lamp)),0.0),2.0/r4)*(0.5/r4+0.25)*0.04;"
+"float gloss=pow(max(dot(n,normalize(view+to_lamp)),0.0),2.0/r4)*(0.5/r4+0.25)*0.04*(1.0+1.5*hearth.iron);"
 "vec3 warm=stone_warm*level,cool=vec3(0.060,0.068,0.085)*mix(0.25,1.0,source_fog_light);"
 "vec3 lit=base*warm*seen*(facing*mix(0.55,1.0,open)+0.10*open)+warm*seen*facing*gloss;"
 "lit+=base*(cool+warm*0.05)*open*(0.75+0.25*n.y);"

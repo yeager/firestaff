@@ -515,7 +515,7 @@ static int check_fire_pit(float *hdr)
     scene.sourceFramePaint=1;scene.sourceWallOrnamentsRgba=paint;scene.sourceWallBevel=code;
     scene.sourceFloorRelief=relief;
     /* The party stands at 5,5 and looks along x. */
-    scene.firePit[5]=1u<<6;
+    scene.floorSet[5][6]=DM1_MODERN_FIRE_PIT;
     if(!draw(bare))return 95;
     for(int y=96;y<116;y++)for(int x=84;x<141;x++){
         const int i=y*224+x;
@@ -530,8 +530,40 @@ static int check_fire_pit(float *hdr)
         for(int c=0;c<2;c++)rim[c]+=hdr[(y*W+x)*3+2*c];
     printf("fire pit: red over blue %.1f in the embers, %.1f on the ring, paint shows by %.4f\n",
            ember[0]/ember[1],rim[0]/rim[1],most);
-    memset(scene.firePit,0,sizeof(scene.firePit));
+    /* Plates and grates replace the same paint. Plates stay as light as the
+     * floor inside a dark joint; grates are dark between their bars. */
+    float level[7]={0};
+    int covered[7]={0};
+    static float plain[N*3];
+    for(int kind=0;kind<=DM1_MODERN_ROUND_GRATE;kind++){
+        if(kind==DM1_MODERN_FIRE_PIT)continue;
+        scene.floorSet[5][6]=(uint8_t)kind;
+        if(kind){
+            if(!draw(hdr))return 99;
+            memcpy(bare,hdr,sizeof(bare));
+        }
+        for(int y=96;y<116;y++)for(int x=84;x<141;x++)paint[(y*224+x)*4+3]=0;
+        if(!draw(hdr))return 99;
+        for(int y=96;y<116;y++)for(int x=84;x<141;x++)paint[(y*224+x)*4+3]=255;
+        if(!kind)memcpy(plain,hdr,sizeof(plain));
+        for(int y=92*S;y<118*S;y++)for(int x=78*S;x<146*S;x++){
+            const int i=(y*W+x)*3;
+            if(kind)most=fmaxf(most,fabsf(hdr[i]-bare[i]));
+            covered[kind]+=fabsf(hdr[i]-plain[i])>0.05f*plain[i];
+        }
+        for(int y=104*S;y<108*S;y++)for(int x=103*S;x<121*S;x++)level[kind]+=hdr[(y*W+x)*3+1];
+    }
+    printf("floor sets: light %.2f %.2f %.2f %.2f %.2f, pixels %d %d %d %d %d, paint shows by %.4f\n",
+           level[1]/level[0],level[2]/level[0],level[3]/level[0],level[5]/level[0],level[6]/level[0],
+           covered[1],covered[2],covered[3],covered[5],covered[6],most);
+    memset(scene.floorSet,0,sizeof(scene.floorSet));
     scene.sourceFloorRelief=NULL;
+    for(int kind=1;kind<=2;kind++)if(!(level[kind]>0.7f*level[0]&&level[kind]<1.6f*level[0])){
+        fputs("a plate is not stone\n",stderr);return 100;}
+    for(int kind=5;kind<=6;kind++)if(!(level[kind]<0.6f*level[0])){
+        fputs("a grate has no holes\n",stderr);return 101;}
+    if(!(covered[1]>covered[2]&&covered[2]>covered[3]&&covered[3]>0)){
+        fputs("the plates have the wrong size\n",stderr);return 102;}
     if(!(ember[0]>12.0*ember[1]&&ember[0]/ember[1]>2.0*rim[0]/rim[1])){
         fputs("no embers in the fire pit\n",stderr);return 97;}
     if(most>0.002f){fputs("the painted pit shows through\n",stderr);return 98;}

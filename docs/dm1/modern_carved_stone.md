@@ -254,10 +254,18 @@ The side bands take the light of the creatures in the middle view, without the
 extra light of a blow. A creature that stands only in a side band does not
 light the middle view.
 
-## Fire pits
+## Plates, grates and fire pits
 
-Floor ornament 5 (F0108) is a fire pit. `modern_fire_pits` lists its squares,
-and they travel as the third group of bits in `stonePits`. `firePit` in
+`dm1_modern_floor_set` names the floor ornaments (F0108) that are modelled: the
+square, round and tiny pressure plates (1, 4, 7), the square and round grates
+(0, 3) and the fire pit (5). `modern_floor_sets` lists their squares, and they
+travel as three bits for each square in `stoneFloors`. `floorSet` in
+`dm1_modern_floor_set_gl.inc` finds the surface. A plate is a slab of plain
+stone with a worn edge in a dark joint. A grate has iron bars over a black
+shaft, with moss around the square one. A plate under footprints keeps its
+graphic. Moss, cracks and puddles (2, 6, 8) are still graphics.
+
+`firePit` in
 `dm1_modern_fire_pit_gl.inc` follows the view ray into a hole of 0.235 squares
 radius: it meets the ring of stones, the wall or the bed of embers. CSB Modern
 uses the same function, with the squares in `stone_rooms` under side 4. The
