@@ -722,7 +722,7 @@ static const char fragment_shader[]=
   * the carved floor, and its shaft follows the view ray. */
  " bool fixture=false;float fixtureSlope=0.0;\n"
  "#ifdef CARVED_STONE\n"
- " bool portrait=false;float fixtureHeight=0.0,fixtureHalo=0.0,mossy=0.0;vec2 fixtureRise=vec2(0);\n"
+ " bool portrait=false;float fixtureHeight=0.0,fixtureHalo=0.0,mossy=0.0;vec2 fixtureRise=vec2(0);vec3 nail=vec3(0);\n"
  " vec2 voteAt=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
  /* A wall fitting can have its front graphic in a page of its own, which
   * lies on the wall in perspective. Neighbours are further apart where one
@@ -769,6 +769,8 @@ static const char fragment_shader[]=
  "     mossy=votes[2]/max(open,0.001)*exp(9.0*tuft);open=votes[2]/max(mossy,0.001);mossy=clamp(0.5*log(max(mossy,1.0)),0.001,1.0);}}\n"
  "  if(votes[k]>0.0&&votes[k]>=open){fixture=true;ornamentSample=vec4(tone[k].rgb/tone[k].a,1.0);bevel=code[k];sourceMaterial=12.0;sourceColor=vec3(1);\n"
  "   fixtureSlope=(slope[k]-lean[k]*ornamentSample.r)/spread[k];\n"
+ /* Where iron meets wood: the way to the middle of the iron and how near the edge is. */
+ "   if(votes[1]>0.0&&votes[2]>0.0&&!turned)nail=vec3(mid.xy/rise.w,clamp(2.0*min(votes[1],rise.w)/(votes[1]+rise.w),0.0,1.0));\n"
  /* The same vote between the colors of a fitting. Their edges become smooth
   * curves too, instead of the squares of the source page. */
   /* DUNVIEW.C F0107 puts the champion in a box of 32 by 29 pixels on the
@@ -916,6 +918,7 @@ static const char fragment_shader[]=
  /* Not beside a nail, which is no wood and has no beam. */
  "   if(fwidth(fixtureKind)==0.0)stoneForm.xy-=0.75*clamp(vec2(dFdx(beam),dFdy(beam))*stoneView.z,-1.0,1.0);\n"
  "   ornamentSample.rgb*=mix(vec3(1.0),vec3(0.80,0.74,0.68),beam);\n"
+ "   {float under=0.6*nail.z*(1.0-smoothstep(-0.9,0.5,nail.y));stoneOpen*=1.0-under;ornamentSample.rgb*=1.0-0.6*under;}\n"
  "   if(beam<0.9){float shade=0.0;vec2 from=at+vec2(112.0,0.0)+vec2(1.0,-2.4)-0.5;ivec2 base=ivec2(floor(from));vec2 f=from-vec2(base);\n"
  "    for(int j=0;j<2;j++)for(int i=0;i<2;i++){vec4 by=texelFetch(sourceOrnamentMap,clamp(base+ivec2(i,j),ivec2(0),limit),0);\n"
  "     if(by.a>0.5&&by.r>0.05&&by.g<0.5*by.r)shade+=(i==0?1.0-f.x:f.x)*(j==0?1.0-f.y:f.y);}\n"
@@ -935,6 +938,8 @@ static const char fragment_shader[]=
  "   bool steel=fixtureKind==2.0&&!turned;\n"
  "   if(steel){vec2 roll=vec2(0.35,5.0);float streak=textureGrad(stoneMaps,vec3(p*roll,6.0),gx*roll,gy*roll).a-0.5;\n"
  "    stoneForm.xy=lift*1.25+(form.xy*2.0-1.0)*0.07;stoneForm.z=0.34+0.10*form.w;skin.r=0.80*(0.96+0.5*streak)*mix(1.0,skin.r/0.80,0.25);}\n"
+ /* A nail is only two source pixels wide. Make it a round head. */
+ "   if(nail.z>0.0)stoneForm.xy=mix(stoneForm.xy,clamp(1.1*vec2(-nail.x,nail.y),-0.8,0.8),nail.z);\n"
  "   vec3 parts=ornamentSample.rgb;float mirror=0.0;\n"
  "   if(bevel==222.0&&!portrait&&paint>0.15&&top-low<0.6*top){float glass=0.0,all=0.0;\n"
  "    for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){ivec2 p=ivec2(floor(voteAt))+ivec2(i,j);if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,limit)))continue;\n"

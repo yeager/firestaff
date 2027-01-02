@@ -1,3 +1,11 @@
+## Nails, plates and window frames on wooden doors in DM1 Modern
+
+Nails were flat gray discs. The vote that smooths their outline also tells each
+pixel where the middle of the iron lies, which now gives the nails a round head
+and the lock plates and window frames a rounded edge. The wood below them is in
+shadow. Looked at on PC 3.4 at ten doors with software OpenGL. Tests:
+`dm1_modern_carved_stone_gl`, `dm1_modern_still_gl`.
+
 ## Thin black strips at distant wall corners in DM1 Modern
 
 Where the original ends a wall three squares ahead short of its place in the

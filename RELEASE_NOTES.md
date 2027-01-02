@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, nails on wooden doors have round heads, and lock plates and window frames have rounded edges with a thin shadow on the wood.
 - In DM1 Modern, a thin black strip no longer shows between a wall three squares ahead and the wall behind it.
 - In DM1 Modern on wide screens, the glow of burning creatures continues across the edge of the middle view instead of stopping in a straight line.
 - In DM1 Modern, the line where a wall meets the floor or the ceiling is a clean shadow. It was a dashed light line.
