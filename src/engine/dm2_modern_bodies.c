@@ -42,12 +42,15 @@ static struct {
 
 static Body *read_body(int file);
 
-/* Files from 300 on are bodies in the colors of the editions with sixteen of
- * them, Amiga and FM Towns. They share the files of another body. */
+/* Files from 300 on share the files of another body and have colors of their
+ * own. Most are those of the editions with sixteen colors, Amiga and FM Towns. */
 static int body_source(int file)
 {
-    return file == 300 ? 100 : file == 309 ? 109 : file == 328 ? 128 : file == 331 ? 131 :
-        file == 366 ? 166 : file;
+    static const uint16_t shared[][2] = { {300, 100}, {309, 109}, {313, 113}, {316, 8}, {328, 128},
+        {329, 129}, {330, 131}, {331, 131}, {332, 14}, {366, 166} };
+    for (size_t i = 0; i < sizeof(shared) / sizeof(shared[0]); ++i)
+        if (shared[i][0] == file) return shared[i][1];
+    return file;
 }
 
 static float between(float x, float low, float high)
@@ -89,16 +92,45 @@ static void old_color(int file, float c[3])
         to[2] = light * (0.22f + 0.49f * skin);
         break;
     }
-    case 331: /* a black robe, still with its red and yellow */
-        part = 1 - between(strong, 0.35f, 0.6f);
-        to[0] = 0.24f * light;
-        to[1] = 0.19f * light;
-        to[2] = 0.18f * light;
+    case 313: { /* the beaked plant of every edition is green, with a red sprout */
+        const float red = between(warm, 1.45f, 1.9f);
+        to[0] = light * (0.22f + 1.50f * red);
+        to[1] = light * (1.30f - 1.05f * red);
+        to[2] = light * (0.20f - 0.05f * red);
         break;
-    case 366: { /* gray all over, with a black beard and black trousers */
-        const float hair = between(warm, 2.2f, 3.0f), cloth = between(warm, 1.38f, 1.50f);
-        const float shade = light * (1 - 0.62f * fmaxf(hair, cloth));
-        to[0] = to[1] = to[2] = shade;
+    }
+    case 316: /* a gray wraith */
+        to[0] = to[1] = to[2] = light;
+        break;
+    case 329: { /* PC: a green archer with a yellow belly and yellow horns */
+        const float belly = between(c[1] - c[2], 0.13f, 0.22f) * between(light, 0.30f, 0.42f);
+        to[0] = light * (0.22f + 0.88f * belly);
+        to[1] = light * (0.90f + 0.02f * belly);
+        to[2] = light * (0.20f - 0.08f * belly);
+        part = 1 - between(warm, 1.5f, 1.8f);
+        break;
+    }
+    case 330: /* PC: a gray robe, still with its red and yellow */
+        part = 1 - between(strong, 0.45f, 0.65f);
+        to[0] = to[1] = 0.60f * light;
+        to[2] = 0.56f * light;
+        break;
+    case 331: /* a dark gray robe, still with its red and yellow */
+        part = 1 - between(strong, 0.45f, 0.65f);
+        to[0] = 0.24f * light;
+        to[1] = 0.28f * light;
+        to[2] = 0.25f * light;
+        break;
+    case 332: /* the mage of every edition has a gray habit */
+        to[0] = to[1] = 1.15f * light;
+        to[2] = 1.08f * light;
+        break;
+    case 366: { /* a gray shirt, a black beard and red-brown trousers */
+        const float hair = between(warm, 1.75f, 2.1f), cloth = between(warm, 1.38f, 1.50f) * (1 - hair);
+        const float shade = light * (1 - 0.62f * hair);
+        to[0] = shade * (1 + 0.10f * cloth);
+        to[1] = shade * (1 - 0.52f * cloth);
+        to[2] = shade * (1 - 0.72f * cloth);
         break;
     }
     default:

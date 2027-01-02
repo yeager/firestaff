@@ -377,6 +377,69 @@ RIGS[12] = dict(
 )
 
 
+# DM2's skeleton (type 65) is the same one with a sword in each hand, see edit_dm1_creature.py.
+SWORDSMAN = {k: v for k, v in SKELETON.items() if k[-2:] not in (".L", ".R")} | dict(
+    wrist=(0.495, 1.0, -0.075), palm=(0.80, 0.55, 0.25), tips=(0.82, 0.52, 0.27)
+)
+
+
+def swordsman_walk(t):
+    """Jerky steps, both blades held out and low."""
+    left, right = gait(t, 0.15, 0.08)
+    s, c = np.sin(2 * np.pi * t), np.cos(2 * np.pi * t)
+    d = np.cos(4 * np.pi * t)
+    late = np.sin(2 * np.pi * t - 0.9)
+    return biped_pose(
+        SWORDSMAN,
+        stance(
+            drop=0.06 + 0.014 * d,
+            shift=(-0.015 * c, 0),
+            hips=(4, 8 * s, -3 * c),
+            chest=(7 + 2 * d, -9 * s, 3 * c),
+            head=(-3 + 3 * d, 6 * late, 6 * late),
+            left_arm=((0.42, -0.88, 0.05 - 0.14 * s), (0.28, -0.85, 0.35 - 0.08 * s), (0.48, -0.66 + 0.06 * c, 0.55)),
+            right_arm=((-0.42, -0.88, 0.05 + 0.14 * s), (-0.28, -0.85, 0.35 + 0.08 * s), (-0.48, -0.66 - 0.06 * c, 0.55)),
+            curl=(0, 0),
+            left_foot=(-0.05, left[0][1], left[0][2]),
+            right_foot=(-0.05, right[0][1], right[0][2]),
+            toes=(left[1], right[1]),
+            splay=(-6, -6),
+        ),
+    )
+
+
+SWORDSMAN_READY = {**SKELETON_READY, "left_arm": ((0.75, -0.62, 0.10), (0.70, -0.45, 0.50), (0.90, 0.05, 0.40))}
+SWORDSMAN_BLOW = {**SKELETON_BLOW, "left_arm": ((0.70, -0.60, -0.30), (0.75, -0.55, 0.10), (0.95, -0.20, -0.10))}
+
+
+def swordsman_limits():
+    sword = lambda p: (np.abs(p[:, 0]) > 0.41) & (p[:, 1] > 0.20)
+    body = lambda p: ~sword(p) & (np.abs(p[:, 0]) < 0.33)
+    trunk = lambda p: body(p) & (p[:, 1] > 0.72) & (np.abs(p[:, 0]) < 0.24)
+    keep = dict(Pelvis=trunk, Spine=trunk, Chest=trunk, Head=lambda p: body(p) & (p[:, 1] > 1.5))
+    for side, s in ((".L", 1), (".R", -1)):
+        keep["Shoulder" + side] = lambda p, s=s: ~sword(p) & (s * p[:, 0] > 0.18) & (p[:, 1] > 1.1)
+        keep["Fingers" + side] = nowhere
+        keep.update({n + side: lambda p: ~sword(p) & (p[:, 1] < 1.02) for n in ("Hip", "Knee", "Ankle")})
+        keep.update({n + side: lambda p, s=s: (s * p[:, 0] > 0.30) & (p[:, 1] > 0.20) for n in ("Elbow", "Wrist")})
+    return keep
+
+
+RIGS[165] = {
+    **RIGS[12],
+    "name": "Skeleton with two swords",
+    "joints": biped(
+        SWORDSMAN,
+        dict(pelvis=0.13, spine=0.05, chest=0.16, head=0.10, upper=0.06, fore=0.06, hand=0.06, thigh=0.07, shin=0.07, foot=0.07),
+    ),
+    "limits": swordsman_limits(),
+    # Old bone, paler and yellower than DM1's.
+    "grade": lambda c: np.clip(0.45 * c + 0.55 * c.mean(-1, keepdims=True) * (1.12, 1.04, 0.80), 0, 1) ** 0.72,
+    "walk": swordsman_walk,
+    "strike": lambda u: biped_pose(SWORDSMAN, blend([(0, SWORDSMAN_READY), (0.45, SWORDSMAN_READY), (1, SWORDSMAN_BLOW)], u)),
+}
+
+
 # Giant Scorpion: Tripo text-to-model, the second one. Its fourth pair of legs is a copy, see
 # edit_dm1_creature.py.
 SCORPION_TAIL = [

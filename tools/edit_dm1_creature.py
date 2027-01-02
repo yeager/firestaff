@@ -1083,7 +1083,23 @@ def quilled_beast(model):
         model.add(q, turned, uv.reshape(-1, 2)[turned])
 
 
+def two_swords(model):
+    """DM2: the skeleton fights with a sword in each hand. The left forearm and the shield give way to a copy of the right one."""
+    palm, tip = np.array((-0.52, 0.95, -0.03)), np.array((-0.81, 0.51, 0.26))
+    along = rows((tip - palm)[None])[0]
+    out = (model.p[:, 0] < -0.40) & (model.p[:, 1] > 0.30)
+    far = (model.p - palm) @ along
+    # Longer blades, as in DM2.
+    model.p += np.where(out, np.maximum(far - 0.12, 0) * 0.45, 0)[:, None] * along
+    low = model.p[:, 1] > 0.30
+    left = ((model.p[:, 0] > 0.345) & (model.p[:, 1] > 0.50) & (model.p[:, 1] < 1.30))[model.f].all(1)
+    right = ((model.p[:, 0] < -0.345) & low & (model.p[:, 1] < 1.30))[model.f].all(1)
+    model.copy(np.flatnonzero(right), lambda q: q * (-1, 1, 1), mirrored=True)
+    model.drop(np.concatenate([left, np.zeros(len(model.f) - len(left), bool)]))
+
+
 EDITS = {
+    165: two_swords,
     482: quilled_beast,
     0: scorpion, 1: swamp_slime, 2: giggler, 16: trolin, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 14: vexirk,
     17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 54: csb_vexirk, 62: viper_demon, 56: ant_man, 57: muncher,

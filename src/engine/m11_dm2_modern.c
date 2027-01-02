@@ -1092,7 +1092,7 @@ static const CreatureTwin *creature_twin(int type, int sixteen)
 {
     /* The Amiga and FM Towns editions paint these otherwise. */
     static const CreatureTwin old[] = {
-        { 0, 300, 0, 1.0f, 0.0f, {1.35f, 1.15f, 0.80f} },
+        { 0, 300, 0, 1.22f, 0.0f, {0.80f, 0.40f, 0.26f} },
         { 9, 309, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
         { 14, 414, 0, 1.0f, 0.0f, {1.7f, 1.7f, 1.75f} },
         { 15, 415, 0, 0.88f, 0.0f, {1.2f, 1.2f, 1.1f} },
@@ -1105,11 +1105,14 @@ static const CreatureTwin *creature_twin(int type, int sixteen)
         { 82, 482, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.4f} },
         { 28, 328, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
         { 35, 328, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
+        { 65, 165, 0, 1.0f, 0.0f, {2.0f, 2.1f, 2.15f} },
+        { 16, 316, 0, 1.05f, 0.0f, {1.9f, 1.9f, 1.9f} },
+        { 74, 44, 0, 1.0f, 0.0f, {3.0f, 2.7f, 2.4f} },
         { 31, 331, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.35f} },
         { 66, 366, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} },
         { 72, 366, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} } };
     static const CreatureTwin twins[] = {
-        { 0, 100, 0, 1.0f, 0.0f, {1.35f, 1.05f, 0.80f} },   /* Thorn Demon */
+        { 0, 100, 0, 1.3f, 0.0f, {0.50f, 0.44f, 0.25f} },   /* Thorn Demon */
         { 9, 109, 0, 1.0f, 0.0f, {1.9f, 1.4f, 2.0f} },   /* slime */
         { 14, 114, 0, 1.0f, 0.0f, {1.6f, 1.45f, 1.4f} },  /* barbarian */
         { 15, 115, 0, 1.0f, 0.0f, {0.84f, 1.20f, 0.42f} },  /* cave crawler */
@@ -1118,23 +1121,23 @@ static const CreatureTwin *creature_twin(int type, int sixteen)
         { 67, 167, 0, 1.0f, 0.0f, {2.0f, 2.0f, 2.0f} },
         { 68, 168, 0, 1.0f, 0.0f, {2.4f, 2.2f, 2.5f} },
         { 44, 144, 0, 1.0f, 0.0f, {1.8f, 1.7f, 1.8f} },  /* horse-headed fighter */
-        { 13, 113, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* beaked plant */
+        { 13, 313, 0, 1.0f, 0.0f, {1.4f, 1.4f, 1.4f} },  /* beaked plant */
         { 23, 123, 0, 1.15f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horned warrior */
         { 28, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} }, /* bats */
         { 35, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
-        { 29, 129, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* archer larva */
-        { 31, 131, 0, 1.0f, 0.0f, {1.7f, 1.45f, 1.35f} },  /* mage with tridents */
+        { 29, 329, 0, 1.25f, 0.0f, {1.2f, 1.2f, 1.2f} },  /* archer larva */
+        { 31, 330, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.5f} },  /* mage with tridents */
         { 66, 166, 0, 1.0f, 0.0f, {1.4f, 1.4f, 1.35f} },  /* axe warriors */
         { 72, 166, 0, 1.0f, 0.0f, {1.4f, 1.4f, 1.35f} },
         { 82, 182, 0, 1.0f, 0.0f, {0.85f, 1.15f, 0.80f} },  /* lion man */
         { 73, 173, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* hovering skeleton */
         { 56, 156, 0, 1.0f, 0.0f, {2.1f, 2.03f, 2.1f} },  /* tusk plant */
-        { 12, 9, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} },    /* stone giant, Golem */
-        { 16, 8, 0, 0.92f, 0.0f, {0.45f, 1.0f, 0.50f} }, /* green spectre, Ghost */
-        { 32, 14, 2, 1.12f, 0.04f, {1.0f, 1.15f, 1.35f} }, /* hooded mage, Vexirk */
-        { 38, 10, 1, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },   /* Mummy with burning feet */
-        { 65, 12, 0, 1.0f, 0.0f, {1.8f, 1.8f, 1.8f} },   /* Skeleton */
-        { 74, 44, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.7f} } }; /* wolf, Hellhound */
+        { 12, 9, 0, 1.0f, 0.0f, {2.8f, 2.9f, 3.0f} },    /* stone giant, Golem */
+        { 16, 8, 0, 1.05f, 0.0f, {0.28f, 0.70f, 0.42f} }, /* green spectre, Ghost */
+        { 32, 332, 2, 1.05f, 0.04f, {1.8f, 1.8f, 1.8f} }, /* hooded mage, Vexirk */
+        { 38, 10, 1, 1.0f, 0.0f, {0.80f, 0.80f, 0.82f} },   /* Mummy */
+        { 65, 165, 0, 1.0f, 0.0f, {1.8f, 1.75f, 1.6f} },   /* Skeleton */
+        { 74, 44, 0, 1.0f, 0.0f, {3.2f, 3.2f, 3.3f} } }; /* wolf, Hellhound */
     for (size_t i = 0; sixteen && i < sizeof(old) / sizeof(old[0]); ++i)
         if (old[i].type == type) return &old[i];
     for (size_t i = 0; i < sizeof(twins) / sizeof(twins[0]); ++i)
@@ -1329,6 +1332,10 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         body.size *= 1.22f;
         body.tall = 0.84f;
     }
+    /* The Thorn Demon is as wide as its corridor, and the PC edition's archer
+     * crouches. */
+    if (p->type == 0) body.tall = old ? 0.85f : 0.74f;
+    if (p->type == 29 && !old) body.tall = 0.66f;
     memcpy(body.tint, twin->tint, sizeof(body.tint));
     /* The walk repeats after 4.8 seconds. */
     body.phase = (float)(6.283185307 * fmod(seconds / 4.833 + 0.23 * (double)(p->object & 63u), 1.0));
@@ -1355,9 +1362,10 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     if (!s_known(&body)) return 0;
     scene->bodies[scene->body_count++] = body;
     add_shade(scene, body.x, body.z, 0.22f, 0.75f);
-    /* The Mummy's feet burn in front and the mage rides on a flame. */
-    if (twin->flames && act.tall > 0.5f)
-        /* A Mummy that dies burns up. */
+    /* The mage rides on a flame, and a Mummy that dies burns up from its feet
+     * (pictures 0x13 to 0x17 in the PC edition). */
+    if (twin->flames && act.tall > 0.5f &&
+        (twin->flames == 2 || act.gone > 0.01f || (!old && p->field >= 0x13 && p->field <= 0x17)))
         add_effect(scene, 1, body.x, body.z + (twin->flames == 1 ? -0.09f : 0.05f), -0.01f,
                    twin->flames == 1 ? 0.17f + 0.60f * act.gone : 0.22f, 0.36f, 1.0f);
     if (act.sparks) add_sparks(scene, p->type, &body);

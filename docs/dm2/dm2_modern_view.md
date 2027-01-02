@@ -95,7 +95,7 @@ its square is, and depth only decides what hides what.
   the wall, and the ladders go on through them.
 - Creatures that DM1 or CSB has as well use those models, with a tint where
   DM2 paints them in another color: types 12 (Golem), 16 (Ghost), 32
-  (Vexirk), 38 (Mummy), 65 (Skeleton) and 74 (Hellhound). The table is
+  (Vexirk), 38 (Mummy), 65 (Skeleton, file 165 with two swords) and 74 (Hellhound). The table is
   `creature_twin`. They stand on their 5x5 cell and turn with the map heading.
 - DM2 draws every step of a blow, a spell and a death as a picture of its own.
   `dm2_modern_acts.inc` has one letter for each picture: how far the blow has
