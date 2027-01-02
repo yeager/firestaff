@@ -571,12 +571,13 @@ static int dead_champion_menu(const char *archive, const char *md5)
     (void)M11_GameView_HandlePointerButton(&game, 243, 100, M11_DM1_MOUSE_MASK_LEFT);
     for (i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(&game);
     CHECK(M11_GameView_GetActingChampionOrdinal(&game) == 1, "the other champion can act");
-    /* PANEL.C F0355 opens no page for the dead. */
+    /* PANEL.C F0355 opens no page for the dead. The right button opens the
+     * page in every edition. Atari ST 1.x has no left click on the bars. */
     M11_GameView_ClearActingChampion(&game);
-    (void)M11_GameView_HandlePointerButton(&game, 116, 20, M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_HandlePointerButton(&game, 116, 20, M11_DM1_MOUSE_MASK_RIGHT);
     for (i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(&game);
     CHECK(!M11_GameView_IsInventoryPanelActive(&game), "the page of a dead champion");
-    (void)M11_GameView_HandlePointerButton(&game, 47, 20, M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_HandlePointerButton(&game, 47, 20, M11_DM1_MOUSE_MASK_RIGHT);
     for (i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(&game);
     CHECK(M11_GameView_IsInventoryPanelActive(&game), "the page of a living champion");
     return 1;

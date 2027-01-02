@@ -3653,6 +3653,10 @@ int main(void)
             return 1;
         }
     }
+    /* The shields can turn every blow, so wait for the blow itself. */
+    for (tick = 0; tick < 1500 && !state.partyDead &&
+         state.world.lifecycle.lastCreatureAttackTime == attackBeforeDoor; ++tick)
+        audited_idle_tick(&state, &eventAudit);
     if (state.world.party.mapIndex != 1 || state.world.party.mapX != 6 ||
         state.world.party.mapY < 0 || state.world.party.mapY >=
             (int)state.world.dungeon->maps[1].height ||
