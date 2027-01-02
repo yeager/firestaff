@@ -9628,7 +9628,7 @@ int main(void)
 {
     /* These checks compare HUD bytes with the EPX expansion.
      * test_m11_dm1_modern_hud_real covers the smoothed HUD. */
-    if (setenv("FIRESTAFF_MODERN_HUD_SMOOTH", "0", 1) != 0) return 1;
+    if (!modern_test_setting("FIRESTAFF_MODERN_HUD_SMOOTH", "0")) return 1;
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
     /* These poses compare the reviewed side-ray walk with the source.
      * test_m11_dm1_modern_side_fill_real covers the filled bands. */
@@ -10266,8 +10266,8 @@ int main(void)
     if(gpuTest){
         /* The display path advances jitter only after a successful GPU
          * presentation. Discrete movement, resizing and failures cut history. */
-        setenv("FIRESTAFF_DM1_MODERN_TAA","1",1);
-        unsetenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
+        (void)modern_test_setting("FIRESTAFF_DM1_MODERN_TAA","1");
+        (void)modern_test_setting("FIRESTAFF_DM1_MODERN_MOTION_BLUR",NULL);
         view.world.party.mapIndex=view.world.newPartyMapIndex=7;
         view.world.party.mapX=30;view.world.party.mapY=20;
         view.world.party.direction=2;
@@ -10279,8 +10279,8 @@ int main(void)
             {"0.35junk",0.20f},{"0",0.0f},{"1",1.0f},{"0.35",0.35f}
         };
         for(unsigned i=0;i<sizeof(blurCases)/sizeof(blurCases[0]);i++){
-            if(blurCases[i].value)setenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR",blurCases[i].value,1);
-            else unsetenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
+            if(blurCases[i].value)(void)modern_test_setting("FIRESTAFF_DM1_MODERN_MOTION_BLUR",blurCases[i].value);
+            else (void)modern_test_setting("FIRESTAFF_DM1_MODERN_MOTION_BLUR",NULL);
             int successes=presentSuccess;
             if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
                presentSuccess!=successes+1 || observedBlur!=blurCases[i].expected)goto done;
@@ -10346,8 +10346,8 @@ int main(void)
            presentSuccess!=before+1 || !observedCut)goto done;
         dm1_modern_backend_register(NULL,NULL);
         dm1_modern_backend_register_materials(render_gpu,&adapter);
-        unsetenv("FIRESTAFF_DM1_MODERN_TAA");
-        unsetenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
+        (void)modern_test_setting("FIRESTAFF_DM1_MODERN_TAA",NULL);
+        (void)modern_test_setting("FIRESTAFF_DM1_MODERN_MOTION_BLUR",NULL);
         M11_Dm1ModernProgressiveResetTemporal();
         puts("PC34 progressive GPU temporal history, jitter, blur and cuts verified");
     }
