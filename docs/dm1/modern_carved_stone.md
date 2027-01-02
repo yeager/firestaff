@@ -575,7 +575,23 @@ picture of it is stored in the repository.
 The FTL logo, title and credits go through `dm1_modern_title_draw`, which
 smooths along lines too but adds no relief. It draws only what has changed since
 the last frame. `FIRESTAFF_MODERN_HUD_SMOOTH=0` shows all these pages in
-original pixels. CSB, DM2 and the endings are not covered.
+original pixels. CSB and DM2 are not covered.
+
+## The endings
+
+THE END, its buttons, the champions' page and the credits of F0444 fill the
+screen, so no dungeon scene may be drawn for them (`m11_csb_loss_full_page`, and
+on PC the presentation gate of F0444). They go through the same title painter.
+While the last dungeon page fades, the scene stays and the renderer lays black
+over the whole picture, sides included.
+
+The PC film (ANIM END) shades with speckles of a few palette colors. Enlarged
+along the lines they become worms, so `dm1_modern_film_draw` evens them out
+first. Each pixel becomes the mean of pixels near it that look alike in a
+slightly blurred copy of the page, where the speckles are gone, and that do not
+differ much themselves, which keeps lines of one pixel. A second round uses the
+result of the first as its guide. Only the changed part is drawn: a small change
+takes about 9 ms on four cores, a new scene about 120 ms.
 
 ## Cost
 

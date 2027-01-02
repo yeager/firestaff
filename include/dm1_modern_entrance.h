@@ -37,6 +37,10 @@ int dm1_modern_entrance_draw(Dm1ModernEntrance *entrance,const uint8_t *closed,
 enum { DM1_TITLE_SCALE=4 };
 void dm1_modern_title_draw(const uint8_t *indexed,const uint8_t palette[256][3],uint8_t *rgba);
 
+/* The same for a film whose shades are speckles, as the ending of the PC game
+ * (ANIM END). The speckles become even shades, and the edges stay. */
+void dm1_modern_film_draw(const uint8_t *indexed,const uint8_t palette[256][3],uint8_t *rgba);
+
 void dm1_modern_entrance_free(Dm1ModernEntrance *entrance);
 
 #endif

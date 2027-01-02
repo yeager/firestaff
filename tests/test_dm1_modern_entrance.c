@@ -106,6 +106,29 @@ int main(void)
         palette[200][0] = 1;
         dm1_modern_title_draw(title, (const uint8_t (*)[3])palette, b);
         CHECK(!memcmp(a, b, bytes));
+        /* A film: two shades of gray in speckles become one, the edge to red
+         * stays sharp, and a changed part again looks as a new page. */
+        palette[201][0] = palette[201][1] = palette[201][2] = 90;
+        palette[202][0] = palette[202][1] = palette[202][2] = 120;
+        for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x)
+            other[y * W + x] = x < 100 ? 5 : (uint8_t)(201 + ((x * 7 + y * 13 + x * y) % 5 < 2));
+        dm1_modern_film_draw(other, (const uint8_t (*)[3])palette, a);
+        int least = 255, most = 0;
+        for (int y = 60 * T; y < 140 * T; ++y) for (int x = 110 * T; x < 300 * T; ++x) {
+            const int v = a[((size_t)y * W * T + x) * 4u];
+            least = v < least ? v : least;
+            most = v > most ? v : most;
+        }
+        CHECK(least > 90 && most < 120 && most - least < 15);
+        {
+            const uint8_t *row = a + (size_t)100 * T * W * T * 4u;
+            CHECK(row[(98 * T) * 4 + 1] < 12 && row[(102 * T) * 4 + 1] > 90);
+        }
+        for (int y = 80; y < 100; ++y) memset(other + y * W + 200, 2, 30);
+        dm1_modern_film_draw(other, (const uint8_t (*)[3])palette, a);
+        palette[200][0] = 2;
+        dm1_modern_film_draw(other, (const uint8_t (*)[3])palette, b);
+        CHECK(!memcmp(a, b, bytes));
         free(a);
         free(b);
     }

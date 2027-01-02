@@ -5708,6 +5708,7 @@ static int m11_present_dm1_neural_page(const M11_GameViewState *view,
  * F8360), so its steps, clicks and palettes are those of the original.
  * Other modes, and pages this cannot draw, keep the indexed presenter. */
 static int g_m11_dm1_modern_startup;
+static int g_m11_dm1_modern_film; /* The pages are those of ANIM END. */
 
 /* The entrance page that comes next. The doors have moved that many original
  * pixels to each side. Target is the palette at the end of a fade, or NULL. */
@@ -5797,7 +5798,9 @@ static int m11_draw_modern_startup_page(const unsigned char *indexed, int specia
     if (!entrance) scale=DM1_TITLE_SCALE;
     uint8_t *rgba=M11_Render_AcquireRGBA(320*scale,200*scale);
     if (!rgba) return 0;
-    if (!entrance) dm1_modern_title_draw(indexed,(const uint8_t (*)[3])palette,rgba);
+    if (!entrance && g_m11_dm1_modern_film)
+        dm1_modern_film_draw(indexed,(const uint8_t (*)[3])palette,rgba);
+    else if (!entrance) dm1_modern_title_draw(indexed,(const uint8_t (*)[3])palette,rgba);
     else if (!m11_draw_modern_entrance((const uint8_t (*)[3])palette,scale,rgba)) return 0;
     return m11_present_modern_startup(rgba,scale);
 }
@@ -5825,6 +5828,33 @@ static int m11_present_startup_rgba(const unsigned char *rgba, int width, int he
         return M11_Render_PresentRGBA(rgba,width,height);
     dm1_modern_title_draw(indexed,(const uint8_t (*)[3])palette,out);
     return m11_present_modern_startup(out,DM1_TITLE_SCALE) ? M11_RENDER_OK : M11_RENDER_ERR_RENDERER;
+}
+
+/* ENDGAME.C F0444 and F0446: THE END, its buttons, the champions of a won game
+ * and the credits fill the whole screen. No dungeon belongs over them. */
+static int m11_dm1_end_page_shown(const M11_GameViewState *view)
+{
+    if (!view || !view->active || view->sourceKind==M11_GAME_SOURCE_CSB_BOOT ||
+        strcmp(view->sourceId,"dm1")) return 0;
+    const int phase=view->csbLossPhase;
+    if (phase) return m11_csb_loss_full_page(phase);
+    return (view->gameWon || view->partyDead) && M11_GameView_GetEndgameFinalPresentationReady(view);
+}
+
+static int m11_present_dm1_modern_end_page(const M11_GameViewState *view,
+                                           const unsigned char *indexed, int specialPalette)
+{
+    const int startup=g_m11_dm1_modern_startup;
+    if (!m11_dm1_end_page_shown(view) ||
+        view->presentationMode!=M12_PRESENTATION_V22_MODERN) return 0;
+    M11_Dm1ModernProgressiveResetTemporal();
+    M11_Render_ClearDm1Lateral();
+    g_m11_dm1_modern_startup=1;
+    g_m11_modern_entrance.known=0;
+    const int drawn=m11_draw_modern_startup_page(indexed,specialPalette);
+    g_m11_dm1_modern_startup=startup;
+    return drawn || (specialPalette<0 &&
+        M11_Render_PresentIndexed(indexed,M11_FB_WIDTH,M11_FB_HEIGHT)==M11_RENDER_OK);
 }
 
 static int m11_present_startup_page(const unsigned char *indexed, int width, int height)
@@ -6166,6 +6196,17 @@ static int m11_present_game_frame_now(const M11_GameViewState* gameView,
         return 1;
     }
 #endif
+    if (m11_present_dm1_modern_end_page(gameView, presented_frame, specialPalette)) {
+        if (outPresentedFrame) *outPresentedFrame = presented_frame;
+        return 1;
+    }
+    /* The last dungeon page darkens in 8 VBlanks, or 15 on Amiga 3.6. */
+    if (gameView && gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
+        gameView->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+        (gameView->csbLossPhase == M11_CSB_LOSS_FADE_OUT ||
+         gameView->csbLossPhase == M11_DM1_WIN_FADE_OUT))
+        M11_Render_FadeNextPage((int)gameView->csbLossTicks * 100 /
+                                (gameView->assetLoader.dm1Amiga36 ? 15 : 8));
     if (gameView && specialPalette < 0 && m11_dm1_panel_covers_viewport(gameView) &&
         m11_present_dm1_modern_page(gameView, presented_frame)) {
         M11_Dm1ModernProgressiveResetTemporal();
@@ -12924,7 +12965,7 @@ static int m11_pc34_end_present(void* user, const uint8_t* pixels,
     unsigned char* target = M11_Render_GetFramebuffer();
     if (!target || (palette && M11_Render_SetIndexedPaletteRgb6(palette) != M11_RENDER_OK)) return 0;
     memcpy(target, pixels, M11_FB_BYTES);
-    if (M11_Render_PresentIndexed(target, M11_FB_WIDTH, M11_FB_HEIGHT) != M11_RENDER_OK) return 0;
+    if (m11_present_startup_page(target, M11_FB_WIDTH, M11_FB_HEIGHT) != M11_RENDER_OK) return 0;
     if (operation == DM1_V1_I34E_END_CURTAIN && frame && host->presentedFrame != frame) {
         host->presentedFrame = frame;
         if (frame == 1 || frame == 450 || frame == 900)
@@ -12959,6 +13000,7 @@ int M11_PlayDm1Pc34NativeEnd(M11_GameViewState* view,
     M11_AudioState* oldAudio = g_m11_intro_local_audio;
     M11_GameViewState* oldView = g_m11_intro_game_view;
     const M12_StartupMenuState* oldMenu = g_m11_intro_menu;
+    const int oldModern = g_m11_dm1_modern_startup;
     int result = 0;
     if (!view || view->dm1Pc34F0446Phase != 3 ||
         !dm1_v1_f0446_source_program_admitted_pc34(view->bootAssetMd5)) return 0;
@@ -12976,11 +13018,15 @@ int M11_PlayDm1Pc34NativeEnd(M11_GameViewState* view,
     g_m11_intro_local_audio = &view->audioState;
     g_m11_intro_game_view = view;
     g_m11_intro_menu = menuState;
+    g_m11_dm1_modern_startup = g_m11_dm1_modern_film =
+        view->presentationMode == M12_PRESENTATION_V22_MODERN;
     SDL_HideCursor();
     result = dm1_v1_i34e_end_playback_pc34_run(script, scriptSize, graphics, graphicsSize,
         M11_Render_GetFramebuffer(), 1, 1, 0, &callbacks, &receipt);
     M11_Audio_StopDm1Pc34EndPcm(&view->audioState);
     SDL_ShowCursor();
+    g_m11_dm1_modern_startup = oldModern;
+    g_m11_dm1_modern_film = 0;
     g_m11_intro_local_audio = oldAudio;
     g_m11_intro_game_view = oldView;
     g_m11_intro_menu = oldMenu;

@@ -117561,7 +117561,11 @@ static void m11_dm1_draw_win_page(M11_GameViewState *state,
         int x, y = i * 48 + 14;
         if (!champion->present) continue;
         if (mirror && mirror->loaded && mirror->pixels)
-            M11_AssetLoader_Blit(mirror, framebuffer, 320, 200, 11, 7 + i * 48, 10);
+            /* C346 is 48 wide and belongs at x 19 (C412_ZONE). C208 has
+             * eight empty columns on its left. */
+            M11_AssetLoader_Blit(mirror, framebuffer, 320, 200,
+                                 state->assetLoader.dm1Amiga36 ? 19 : 11,
+                                 7 + i * 48, 10);
         (void)dm1_v1_endgame_champion_portrait_rect_pc34(i, &box);
         m11_dm1_win_portrait(state, champion, framebuffer, box.x, box.y);
         m11_format_champion_name(champion->name, name, sizeof(name));

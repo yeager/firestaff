@@ -506,6 +506,70 @@ void dm1_modern_entrance_free(Dm1ModernEntrance *e)
     memset(e,0,sizeof(*e));
 }
 
+/* A page whose shades are speckles of two or more colors (ANIM END). Each pixel
+ * becomes the mean of those around it that look alike, both by themselves and
+ * in a softened copy of the page, where speckles are gone but edges are not. */
+enum { NEAR_=4, PW=W+2*NEAR_, PH=H+2*NEAR_ };
+static struct Speckles { float page[3][PH][PW],guide[3][PH][PW],space,alike,same; int reach; } speckles;
+
+static void speckle_pages(Painter *p,float (*guide)[H][W])
+{
+    for(int c=0;c<3;c++)for(int y=0;y<PH;y++)for(int x=0;x<PW;x++){
+        const int sx=at_edge(x-NEAR_,W),sy=at_edge(y-NEAR_,H);
+        speckles.page[c][y][x]=p->source[sy][sx][c];
+        speckles.guide[c][y][x]=guide?guide[c][sy][sx]:p->source[sy][sx][c];
+    }
+}
+
+static void even_rows(Painter *p,int first,int last)
+{
+    const struct Speckles *s=&speckles;
+    const int r=s->reach,x0=p->x0,x1=p->x1;
+    for(int y=first>p->y0?first:p->y0;y<last && y<p->y1;y++){
+        float sum[3][W]={{0}},all[W]={0};
+        for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++){
+            const float away=(float)(i*i+j*j)*s->space;
+            const float *a[3],*b[3],*g[3],*h[3];
+            for(int c=0;c<3;c++){
+                a[c]=&s->page[c][y+NEAR_][NEAR_];b[c]=&s->page[c][y+NEAR_+j][NEAR_+i];
+                g[c]=&s->guide[c][y+NEAR_][NEAR_];h[c]=&s->guide[c][y+NEAR_+j][NEAR_+i];
+            }
+            for(int x=x0;x<x1;x++){
+                const float d0=h[0][x]-g[0][x],d1=h[1][x]-g[1][x],d2=h[2][x]-g[2][x];
+                const float e0=b[0][x]-a[0][x],e1=b[1][x]-a[1][x],e2=b[2][x]-a[2][x];
+                /* (1-t/16)^16 stands in for exp(-t). */
+                float w=1.0f-0.0625f*(away+(d0*d0+d1*d1+d2*d2)*s->alike+(e0*e0+e1*e1+e2*e2)*s->same);
+                w=w>0.0f?w:0.0f;w*=w;w*=w;w*=w;w*=w;
+                sum[0][x]+=w*b[0][x];sum[1][x]+=w*b[1][x];sum[2][x]+=w*b[2][x];all[x]+=w;
+            }
+        }
+        for(int x=x0;x<x1;x++)for(int c=0;c<3;c++)p->source[y][x][c]=sum[c][x]/all[x];
+    }
+}
+
+/* Only the part to paint has changed since the last call. */
+static void even_out(Painter *p)
+{
+    static float soft[3][H][W],kept[H][W][3];
+    const int x0=p->x0,y0=p->y0,x1=p->x1,y1=p->y1;
+    for(int c=0;c<3;c++)blur(soft[c][0],&p->source[0][0][c],SMOOTH,0.9f);
+    speckle_pages(p,soft);
+    speckles.reach=4;speckles.space=0.5f/(2.2f*2.2f);
+    speckles.alike=0.5f/(0.07f*0.07f);speckles.same=0.5f/(0.22f*0.22f);
+    /* The second round reads three pixels beyond its own. */
+    p->x0=x0>3?x0-3:0;p->y0=y0>3?y0-3:0;p->x1=x1<W-3?x1+3:W;p->y1=y1<H-3?y1+3:H;
+    run(p,even_rows,H);
+    speckle_pages(p,NULL);
+    speckles.reach=3;speckles.space=0.5f/(1.8f*1.8f);
+    speckles.alike=0.5f/(0.05f*0.05f);speckles.same=0.0f;
+    p->x0=x0;p->y0=y0;p->x1=x1;p->y1=y1;
+    run(p,even_rows,H);
+    for(int y=0;y<H;y++)for(int x=0;x<W;x++)for(int c=0;c<3;c++){
+        if(y>=y0 && y<y1 && x>=x0 && x<x1)kept[y][x][c]=p->source[y][x][c];
+        else p->source[y][x][c]=kept[y][x][c];
+    }
+}
+
 static void title_rows(Painter *p,int first,int last)
 {
     enum { REACH=4, WIDE=W*DM1_TITLE_SCALE };
@@ -536,17 +600,19 @@ static void title_rows(Painter *p,int first,int last)
     }
 }
 
-void dm1_modern_title_draw(const uint8_t *indexed,const uint8_t palette[256][3],uint8_t *rgba)
+static void draw_title(const uint8_t *indexed,const uint8_t palette[256][3],int speckled,uint8_t *rgba)
 {
     static Painter p;
     static float tone[H][W];
     /* Most frames of an animation change a small part. */
     static uint8_t last[H][W],colors[256][3],*kept;
+    static int lastSpeckled;
     const size_t bytes=(size_t)W*H*DM1_TITLE_SCALE*DM1_TITLE_SCALE*4u;
     if(!indexed || !palette || !rgba)return;
     p.x0=0;p.y0=0;p.x1=W;p.y1=H;
-    if(kept && !memcmp(colors,palette,sizeof(colors))){
-        enum { REACH=10 };
+    if(kept && speckled==lastSpeckled && !memcmp(colors,palette,sizeof(colors))){
+        /* So far does one pixel show: 10, and 10 more when speckles go. */
+        const int REACH=speckled?20:10;
         p.x0=W;p.y0=H;p.x1=0;p.y1=0;
         for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(last[y][x]!=indexed[y*W+x]){
             if(x<p.x0)p.x0=x;
@@ -563,13 +629,16 @@ void dm1_modern_title_draw(const uint8_t *indexed,const uint8_t palette[256][3],
     }
     const int keep=kept || (kept=malloc(bytes))!=NULL;
     memcpy(last,indexed,sizeof(last));memcpy(colors,palette,sizeof(colors));
+    lastSpeckled=speckled;
     for(int y=0;y<H;y++)for(int x=0;x<W;x++){
         for(int c=0;c<3;c++)p.source[y][x][c]=palette[indexed[y*W+x]][c]/255.0f;
-        tone[y][x]=p.source[y][x][0]*0.30f+p.source[y][x][1]*0.59f+p.source[y][x][2]*0.11f;
     }
+    if(speckled)even_out(&p);
+    for(int y=0;y<H;y++)for(int x=0;x<W;x++)
+        tone[y][x]=p.source[y][x][0]*0.30f+p.source[y][x][1]*0.59f+p.source[y][x][2]*0.11f;
     /* Flat areas need no work. Blur of trim marks the rest here. */
     for(int y=0;y<H;y++)for(int x=0;x<W;x++){
-        int flat=1;
+        int flat=!speckled;
         for(int j=-4;j<=4 && flat;j++)for(int i=-4;i<=4 && flat;i++)
             flat=indexed[at_edge(y+j,H)*W+at_edge(x+i,W)]==indexed[y*W+x];
         p.blurTrim[y][x]=(float)!flat;
@@ -579,6 +648,16 @@ void dm1_modern_title_draw(const uint8_t *indexed,const uint8_t palette[256][3],
     p.rgba=keep?kept:rgba;
     run(&p,title_rows,H*DM1_TITLE_SCALE);
     if(keep)memcpy(rgba,kept,bytes);
+}
+
+void dm1_modern_title_draw(const uint8_t *indexed,const uint8_t palette[256][3],uint8_t *rgba)
+{
+    draw_title(indexed,palette,0,rgba);
+}
+
+void dm1_modern_film_draw(const uint8_t *indexed,const uint8_t palette[256][3],uint8_t *rgba)
+{
+    draw_title(indexed,palette,1,rgba);
 }
 
 int dm1_modern_entrance_draw(Dm1ModernEntrance *e,const uint8_t *closed,

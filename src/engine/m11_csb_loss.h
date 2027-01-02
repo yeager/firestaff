@@ -34,6 +34,14 @@ typedef enum M11_CsbLossPhase {
     M11_DM1_WIN_PAGE_OUT
 } M11_CsbLossPhase;
 
+/* THE END, its buttons, the champions of a won DM1 game and the credits fill
+ * the screen. The dungeon is still there until its page has faded. */
+static inline int m11_csb_loss_full_page(int phase)
+{
+    return phase > M11_CSB_LOSS_FADE_OUT &&
+        (phase < M11_DM1_WIN_STEPS || phase > M11_DM1_WIN_FADE_OUT);
+}
+
 /* BUG0_71: F0445 on Atari ST and Amiga does not wait at all, a frame lasts as
  * long as the machine draws. Five VBlanks is an estimate for the originals. */
 enum { M11_DM1_WIN_FRAME_VBLANKS = 5, M11_DM1_WIN_TEXT_VBLANKS = 780,

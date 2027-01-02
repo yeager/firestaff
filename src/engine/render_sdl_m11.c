@@ -89,6 +89,7 @@ typedef struct {
     int engineFilter; /* FSR 1 or Real-ESRGAN. scaleFilter is linear then. */
     int vsync;
     int globalBrightness;
+    int pageFade; /* Percent of black over the next page. */
     int backendPreference;
     int quitRequested;
     int contentW;
@@ -1407,6 +1408,20 @@ static void m11_framebuffer_to_rgba_special_resampled(const unsigned char* src,
  * before it acquires a swapchain texture for a menu or fallback frame. */
 static int m11_renderer_present(void)
 {
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (g_state.pageFade) {
+        SDL_BlendMode mode;
+        Uint8 r,g,b,a;
+        (void)SDL_GetRenderDrawBlendMode(g_state.renderer,&mode);
+        (void)SDL_GetRenderDrawColor(g_state.renderer,&r,&g,&b,&a);
+        (void)SDL_SetRenderDrawBlendMode(g_state.renderer,SDL_BLENDMODE_BLEND);
+        (void)SDL_SetRenderDrawColor(g_state.renderer,0,0,0,(Uint8)(g_state.pageFade*255/100));
+        (void)SDL_RenderFillRect(g_state.renderer,NULL);
+        (void)SDL_SetRenderDrawColor(g_state.renderer,r,g,b,a);
+        (void)SDL_SetRenderDrawBlendMode(g_state.renderer,mode);
+        g_state.pageFade=0;
+    }
+#endif
 #if SDL_VERSION_ATLEAST(3, 4, 0)
     if (!m11_pq_switch(&g_state.pq,g_state.window,g_state.vsync,0)) return 0;
 #endif
@@ -2369,6 +2384,11 @@ failed:
     (void)plane;(void)revision;(void)cpuRgb;(void)exposure;
 #endif
     return 0;
+}
+
+void M11_Render_FadeNextPage(int percent)
+{
+    g_state.pageFade=percent<0?0:percent>100?100:percent;
 }
 
 void M11_Render_ClearDm1Lateral(void)

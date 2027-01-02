@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- In DM1 Modern, the dungeon no longer covers THE END, the champions' page and the credits after a game is lost or won. These pages have smooth edges too, and the last view darkens together with its sides.
+- The ending film of DM1 on PC has smooth lines and even shades in Modern instead of coarse speckles. Pace and sounds are those of the original.
+- On Amiga 3.6, the portraits on the page after a won game of DM1 sit inside their mirrors.
 - In CSB Modern, the monsters shared with Dungeon Master have the original's colors in the torchlight: white Mummies, gray Stone Golems, steel armor and an ochre Oitu. They looked tan and red. In both games the Oitu has green claws.
 - The entrance of DM1 Modern has real depth: sandstone, iron doors with bronze edges, leaves, and a torchlit corridor behind the doors. The FTL logo, the title and the credits have smooth edges. All buttons and timings are those of the original. Set `FIRESTAFF_MODERN_HUD_SMOOTH=0` for the original pixels.
 - A click on Credits in the PC entrance of DM1 keeps the credits on screen until the next click or key. They vanished at once while the button was still held.

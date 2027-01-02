@@ -219,9 +219,18 @@ static int check_win(int amiga36)
     if (lords != 7) fprintf(stderr, "lords %d\n", lords);
     CHECK(lords == 7, "Lord Chaos, Lord Order and the Grey Lord");
     draw("page");
+    CHECK(m11_csb_loss_full_page(M11_DM1_WIN_PAGE) && m11_csb_loss_full_page(M11_CSB_LOSS_END) &&
+          m11_csb_loss_full_page(M11_CSB_LOSS_CREDITS) &&
+          !m11_csb_loss_full_page(M11_CSB_LOSS_FADE_OUT) &&
+          !m11_csb_loss_full_page(M11_DM1_WIN_FADE_OUT) &&
+          !m11_csb_loss_full_page(M11_DM1_WIN_TEXT),
+          "only these pages hide the dungeon in Modern");
     for (i = 0; i < game.world.party.championCount; ++i) {
         CHECK(drawn(24, 8 + 48 * i, 40, 36) > 600, "a portrait");
         CHECK(drawn(84, 6 + 48 * i, 150, 30) > 80, "a name and its titles");
+        /* Color 12 is the page itself. */
+        for (x = 10; x < 60 && frame[(20 + 48 * i) * 320 + x] == 12; ++x) {}
+        CHECK(x > 18 && x < 24, "the portrait sits in the mirror");
     }
     if (!amiga36) {
         CHECK(M11_GameView_HandlePointerButton(&game, 10, 10,

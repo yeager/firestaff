@@ -1,3 +1,24 @@
+## The endings in DM1 Modern
+
+After the last champion died, the stone of the dungeon was drawn over THE END
+and the credits, as these pages still counted as views of the game. They, and
+the champions' page of a won game, now go through the smooth title painter. The
+last dungeon view darkens with its sides at 32:9 (F0444, 8 or 15 VBlanks).
+
+The film of the PC ending (ANIM END) is drawn in speckles of a few colors.
+`dm1_modern_film_draw` evens them out and keeps the edges. Design: "The endings"
+in `docs/dm1/modern_carved_stone.md`.
+
+On Amiga 3.6 the mirrors on the champions' page stood 8 pixels too far left of
+the portraits (C412_ZONE is at x 19).
+
+- Seen in the real window: a lost game on PC 3.4 and on Atari ST 1.2, there also
+  at 32:9, a won game on Atari ST 1.2 and Amiga 3.6, and the PC film, which ran
+  to its end with 900 frames and 43 sounds. The end of the game was forced by a
+  test build. Software OpenGL only.
+- Not seen: Amiga 2.0, FM Towns and Apple IIGS.
+- Tests: `dm1_modern_entrance` and the `win_screens_real` tests check this.
+
 ## The entrance, title and credits in DM1 Modern
 
 The opening pages were still shown in original pixels. `dm1_modern_entrance.c`
