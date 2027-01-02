@@ -1,6 +1,7 @@
 #include "m11_modern_page_pictures.h"
 #include "m11_modern_item_pictures.h"
 
+#include <math.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -219,6 +220,80 @@ static void list_board(Listing *list, const uint8_t *drawn, int i)
     if (part.rgba && list->count < M11_PAGE_PARTS) list->parts[list->count++] = part;
 }
 
+/* The slanting lines between the places on a champion's page: steps of one or
+ * two pixels across a single color, read as one straight line. */
+static void list_line(Listing *list, int x, int y)
+{
+    const uint8_t *page = list->page, color = page[y * W + x];
+    int px = x, py = y, dy = 0, n = 1, top = y, bottom = y;
+    float sx = (float)x, sy = (float)y, sxx = (float)(x * x), sxy = (float)(x * y);
+    while (px + 1 < W) { /* To the right, straight on or always up or down. */
+        int step = 2;
+        for (int j = -1; j <= 1; ++j) {
+            if (py + j < 0 || py + j >= H || page[(py + j) * W + px + 1] != color) continue;
+            if (step != 2 || (j && dy && j != dy)) return;
+            step = j;
+        }
+        if (step == 2) break;
+        if (step) dy = step;
+        ++px;
+        py += step;
+        ++n;
+        sx += (float)px; sy += (float)py; sxx += (float)(px * px); sxy += (float)(px * py);
+    }
+    if (py < top) top = py;
+    if (py > bottom) bottom = py;
+    if (n < 6 || bottom - top < 3 || list->count == M11_PAGE_PARTS) return;
+    if (list->skip && px >= list->viewport_x && x < list->viewport_x + 224 &&
+        bottom >= list->viewport_y && top < list->viewport_y + 136) return;
+    const uint8_t ground = page[(dy > 0 ? bottom : top) * W + x];
+    int inked = 0;
+    for (int j = top; j <= bottom; ++j) for (int i = x; i <= px; ++i) {
+        const uint8_t at = page[j * W + i];
+        if (at != color && at != ground) return;
+        inked += at == color;
+    }
+    if (inked != n || ground == color) return;
+    const float slope = ((float)n * sxy - sx * sy) / ((float)n * sxx - sx * sx);
+    const float start = (sy - slope * sx) / (float)n;
+    const float left = (float)x - 0.3f, right = (float)px + 0.3f;
+    M11_PagePart part = {.x = x, .y = top, .width = px - x + 1, .height = bottom - top + 1,
+        .ground = ground, .ink = color, .inked = M11_PAGE_LINE,
+        .line = {left, start + slope * left, right, start + slope * right}};
+    list->parts[list->count++] = part;
+}
+
+static void list_lines(Listing *list)
+{
+    for (int y = 1; y + 1 < H; ++y) for (int x = 1; x + 1 < W; ++x) {
+        const uint8_t *at = list->page + y * W + x;
+        /* A line starts where nothing of its color lies left, above or below. */
+        if (at[0] == at[-1] || at[0] == at[-W - 1] || at[0] == at[W - 1] ||
+            at[0] == at[-W] || at[0] == at[W]) continue;
+        list_line(list, x, y);
+    }
+}
+
+static void draw_line(const M11_PagePart *part, const uint8_t palette[256][3], int scale, uint8_t *rgba)
+{
+    const uint8_t *ground = palette[part->ground], *ink = palette[part->ink];
+    const float ax = part->line[0], ay = part->line[1];
+    const float bx = part->line[2] - ax, by = part->line[3] - ay, length = bx * bx + by * by;
+    for (int y = part->y * scale; y < (part->y + part->height) * scale; ++y)
+        for (int x = part->x * scale; x < (part->x + part->width) * scale; ++x) {
+            uint8_t *to = rgba + ((size_t)y * (size_t)(W * scale) + (size_t)x) * 4u;
+            const float px = ((float)x + 0.5f) / (float)scale - 0.5f - ax;
+            const float py = ((float)y + 0.5f) / (float)scale - 0.5f - ay;
+            float t = (px * bx + py * by) / length, a;
+            t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+            a = (0.42f - hypotf(px - t * bx, py - t * by)) * (float)scale + 0.5f;
+            a = a < 0.0f ? 0.0f : a > 1.0f ? 1.0f : a;
+            for (int c = 0; c < 3; ++c)
+                to[c] = (uint8_t)((float)ground[c] + ((float)ink[c] - (float)ground[c]) * a + 0.5f);
+            to[3] = 255;
+        }
+}
+
 int m11_modern_page_parts(const uint8_t *page, const uint8_t *drawn, int viewportX, int viewportY,
     int skipViewport, M11_PagePart parts[M11_PAGE_PARTS])
 {
@@ -228,6 +303,12 @@ int m11_modern_page_parts(const uint8_t *page, const uint8_t *drawn, int viewpor
     scan(page, sieve, list_found, &list);
     for (int i = 0; i < shape_count; ++i) list_shape(&list, drawn, i);
     for (int i = 0; i < board_count; ++i) list_board(&list, drawn, i);
+    /* They belong to a champion's page, which shows an eye or an empty place. */
+    for (int i = 0; i < list.count; ++i) {
+        if (parts[i].width != 16 || parts[i].inked) continue;
+        list_lines(&list);
+        break;
+    }
     return list.count;
 }
 
@@ -260,6 +341,10 @@ static void draw_object(const M11_PagePart *part, int u, int v, int color[3])
 void m11_modern_page_draw(const M11_PagePart *part, const uint8_t palette[256][3],
     int scale, uint8_t *rgba)
 {
+    if (part->inked == M11_PAGE_LINE) {
+        draw_line(part, palette, scale, rgba);
+        return;
+    }
     const int width = part->width * scale, height = part->height * scale;
     const int n = scale < 6 ? 12 / (scale < 2 ? 2 : scale) : 2;
     const uint8_t *ground = palette[part->ground], *ink = palette[part->ink];

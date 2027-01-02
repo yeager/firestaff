@@ -915,6 +915,8 @@ paints them from formulas; no model and no original pixel is used.
   way as the party. Cloth and shield are pure grey and take the champion's
   color. The three other directions, and Dungeon Master II's figures, are
   enlarged as before.
+- The slanting blue lines between the places are drawn as straight lines
+  (`list_line`), when the page shows a champion.
 
 The lettering is not a picture. `src/engine/m11_modern_page_text.c` finds
 letters on the finished page by the game's own font, five pixels by six at

@@ -14,7 +14,7 @@
 
 enum { M11_PAGE_WINDOW = 16, M11_PAGE_PARTS = 64 };
 
-enum { M11_PAGE_PLAIN, M11_PAGE_INKED, M11_PAGE_DARK, M11_PAGE_WORD, M11_PAGE_CLOTH };
+enum { M11_PAGE_PLAIN, M11_PAGE_INKED, M11_PAGE_DARK, M11_PAGE_WORD, M11_PAGE_CLOTH, M11_PAGE_LINE };
 
 /* A picture at a place on the page, in source pixels. */
 typedef struct M11_PagePart {
@@ -22,13 +22,15 @@ typedef struct M11_PagePart {
     uint8_t ground, ink; /* Page colors under the picture and of its lines. */
     int inked; /* M11_PAGE_INKED: grey, takes the ink's color. M11_PAGE_DARK: darkened.
                 * M11_PAGE_WORD: inked, over the page itself instead of a ground.
-                * M11_PAGE_CLOTH: inked where the picture is pure grey. */
+                * M11_PAGE_CLOTH: inked where the picture is pure grey.
+                * M11_PAGE_LINE: no picture, only a line of the ink's color. */
     const uint8_t *rgba; /* Straight alpha. */
     int pictureWidth, pictureHeight;
     /* An object in the middle 16x16 pixels, if any, and its shadow. */
     const uint8_t *object;
     int objectTone; /* Percent of the object's brightness, without its colors. 0 keeps both. */
     int greyed;     /* The whole part is dimmed. */
+    float line[4];  /* From x,y to x,y, where whole numbers are pixel centers. */
 } M11_PagePart;
 
 /* The pattern of a window. Zero is never returned. */
