@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- The entrance of DM1 Modern has real depth: sandstone, iron doors with bronze edges, leaves, and a torchlit corridor behind the doors. The FTL logo, the title and the credits have smooth edges. All buttons and timings are those of the original. Set `FIRESTAFF_MODERN_HUD_SMOOTH=0` for the original pixels.
+- A click on Credits in the PC entrance of DM1 keeps the credits on screen until the next click or key. They vanished at once while the button was still held.
 - In DM1 Modern, the three lords of the final scene look more like the original. Lord Chaos has burning red eyes, Lord Order a red tunic, a steel helmet and blue shoulder pieces, and the Grey Lord golden braid on a gray robe. Lord Order and the Grey Lord always face you.
 - In DM1 Modern on wide screens, the painted wall at the start of the Hall of Champions has the same light and detail beside the view as in front of it.
 - In DM1 Modern, steps and turns glide instead of jumping from picture to picture, as in CSB and DM2 Modern. The game reacts as quickly as before. Set `FIRESTAFF_DM1_MODERN_GLIDE=0` to turn it off.

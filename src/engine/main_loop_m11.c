@@ -30,6 +30,7 @@
 #include "m11_dm1_modern_glide.h"
 #include "dm1_modern_marks.h"
 #include "m11_modern_hud_scaler.h"
+#include "dm1_modern_entrance.h"
 #include "m11_neural_view.h"
 #include "m11_dm1_single_pose.h"
 #include "dm1_modern_dynamic_scale.h"
@@ -5702,6 +5703,137 @@ static int m11_present_dm1_neural_page(const M11_GameViewState *view,
     return result==M11_RENDER_OK;
 }
 
+/* Title, entrance and credits of DM1 in Modern, drawn from the original page
+ * without its steps (ReDMCSB TITLE.C F0437, ENTRANCE.C F0441/F0442, SELECTOR.C
+ * F8360), so its steps, clicks and palettes are those of the original.
+ * Other modes, and pages this cannot draw, keep the indexed presenter. */
+static int g_m11_dm1_modern_startup;
+
+/* The entrance page that comes next. The doors have moved that many original
+ * pixels to each side. Target is the palette at the end of a fade, or NULL. */
+static struct {
+    uint8_t page[320*200],closed[320*200],screen[320*200],target[256][3];
+    int known,moved,fading;
+} g_m11_modern_entrance;
+
+static void m11_modern_entrance_page(const unsigned char *page, const unsigned char *screen,
+                                     int moved, const uint16_t *targetRgb4)
+{
+    if (!g_m11_dm1_modern_startup || !page || !screen || moved<0) return;
+    memcpy(g_m11_modern_entrance.page,page,sizeof(g_m11_modern_entrance.page));
+    memcpy(g_m11_modern_entrance.screen,screen,sizeof(g_m11_modern_entrance.screen));
+    if (!moved) memcpy(g_m11_modern_entrance.closed,page,sizeof(g_m11_modern_entrance.closed));
+    else if (!g_m11_modern_entrance.known) return;
+    g_m11_modern_entrance.moved=moved;
+    g_m11_modern_entrance.fading=targetRgb4!=NULL;
+    for (int i=0; targetRgb4 && i<256; ++i) for (int c=0; c<3; ++c)
+        g_m11_modern_entrance.target[i][c]=(uint8_t)(((targetRgb4[i&15]>>(8-4*c))&15)*17);
+    g_m11_modern_entrance.known=1;
+}
+
+static int m11_modern_entrance_next(const unsigned char *indexed)
+{
+    return g_m11_modern_entrance.known &&
+        !memcmp(indexed,g_m11_modern_entrance.page,sizeof(g_m11_modern_entrance.page));
+}
+
+static int m11_draw_modern_entrance(const uint8_t palette[256][3],
+                                    int scale, uint8_t *rgba)
+{
+    /* ENTRANCE.C F0438 and DATA.C: 161 rows from row 33. The left door has 105
+     * columns. The right one ends at column 233. */
+    const Dm1ModernEntranceDoors doors={33,161,105,233,g_m11_modern_entrance.moved};
+    static Dm1ModernEntrance painted;
+    int brightness=256;
+    if (g_m11_modern_entrance.fading) {
+        long now=0,end=0;
+        for (int i=0; i<16; ++i) for (int c=0; c<3; ++c) {
+            now+=palette[i][c]; end+=g_m11_modern_entrance.target[i][c];
+        }
+        if (end>0 && now<end) brightness=(int)(now*256/end);
+        palette=(const uint8_t (*)[3])g_m11_modern_entrance.target;
+    }
+    return dm1_modern_entrance_draw(&painted,g_m11_modern_entrance.closed,
+        g_m11_modern_entrance.screen,palette,&doors,brightness,scale,rgba);
+}
+
+static int m11_present_modern_startup(const uint8_t *rgba, int scale)
+{
+    const int filter=M11_Render_GetScaleFilter();
+    M11_Render_SetV2PresentationActive(0);
+    M11_Render_SetModernPresentationActive(1);
+    if (filter!=M11_SCALE_FILTER_LINEAR)
+        (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+    const int result=M11_Render_PresentRGBA(rgba,320*scale,200*scale);
+    if (filter!=M11_SCALE_FILTER_LINEAR)
+        (void)M11_Render_SetScaleFilter(filter);
+    return result==M11_RENDER_OK;
+}
+
+static int m11_draw_modern_startup_page(const unsigned char *indexed, int specialPalette)
+{
+    uint8_t entries[256],colors[256*4],palette[256][3];
+    int ww,wh,dw,dh,x,y,w,h,scale=4;
+    if (!g_m11_dm1_modern_startup || !indexed || !m11_modern_hud_smooth_enabled() ||
+        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
+    for (int i=0; i<256; ++i) entries[i]=(uint8_t)i;
+    if (!M11_Render_ExpandIndexedRGBA(entries,256,1,colors,sizeof(colors))) return 0;
+    for (int i=0; i<256; ++i) {
+        const unsigned char *rgb=specialPalette<0 ? NULL :
+            F9011_VGA_GetSpecialColorRgb_Compat((unsigned char)(i & M11_FB_INDEX_MASK),
+                                                (unsigned int)specialPalette);
+        memcpy(palette[i],rgb ? rgb : colors+i*4,3u);
+    }
+    if (M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320,200,&x,&y,&w,&h)==M11_RENDER_OK)
+        scale=M11_Dm1ModernProgressiveScaleForSize(w,h);
+    /* A fixed scaling mode may enlarge the canvas again. Never crop it. */
+    if (scale>4 && (M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)!=M11_RENDER_OK ||
+            x<0 || y<0 || w>dw || h>dh)) scale=4;
+    /* The pages move at the pace of the original, up to 70 pictures a second. */
+    if (scale>8) scale=8;
+    const int entrance=m11_modern_entrance_next(indexed);
+    if (!entrance) scale=DM1_TITLE_SCALE;
+    uint8_t *rgba=M11_Render_AcquireRGBA(320*scale,200*scale);
+    if (!rgba) return 0;
+    if (!entrance) dm1_modern_title_draw(indexed,(const uint8_t (*)[3])palette,rgba);
+    else if (!m11_draw_modern_entrance((const uint8_t (*)[3])palette,scale,rgba)) return 0;
+    return m11_present_modern_startup(rgba,scale);
+}
+
+/* The FTL logo is ready in RGBA. It has no more than 256 colors. */
+static int m11_present_startup_rgba(const unsigned char *rgba, int width, int height)
+{
+    static uint8_t indexed[320*200];
+    uint8_t palette[256][3]={{0}},*out;
+    int colors=0,last=0;
+    if (!g_m11_dm1_modern_startup || !rgba || width!=320 || height!=200 ||
+        !m11_modern_hud_smooth_enabled()) return M11_Render_PresentRGBA(rgba,width,height);
+    for (int i=0; i<320*200; ++i,rgba+=4) {
+        if (!colors || memcmp(palette[last],rgba,3u)) {
+            for (last=0; last<colors && memcmp(palette[last],rgba,3u); ++last) {}
+            if (last==colors) {
+                if (colors==256) return M11_Render_PresentRGBA(rgba-(size_t)i*4u,width,height);
+                memcpy(palette[colors++],rgba,3u);
+            }
+        }
+        indexed[i]=(uint8_t)last;
+    }
+    rgba-=320u*200u*4u;
+    if (!(out=M11_Render_AcquireRGBA(320*DM1_TITLE_SCALE,200*DM1_TITLE_SCALE)))
+        return M11_Render_PresentRGBA(rgba,width,height);
+    dm1_modern_title_draw(indexed,(const uint8_t (*)[3])palette,out);
+    return m11_present_modern_startup(out,DM1_TITLE_SCALE) ? M11_RENDER_OK : M11_RENDER_ERR_RENDERER;
+}
+
+static int m11_present_startup_page(const unsigned char *indexed, int width, int height)
+{
+    if (width==M11_FB_WIDTH && height==M11_FB_HEIGHT &&
+        m11_draw_modern_startup_page(indexed,-1)) return M11_RENDER_OK;
+    return M11_Render_PresentIndexed(indexed,width,height);
+}
+
 /* CSB inventory, dialogs and views without a 3D scene, and every game page
  * of V2.1 with the REAL-ESRGAN scaling filter. */
 static int m11_present_csb_modern_page(const M11_GameViewState *view,
@@ -9059,6 +9191,7 @@ static int m11_present_dm1_startup_special_palette(
     int result;
 
     if (!gameView || !framebuffer || specialPalette < 0) return 0;
+    if (m11_draw_modern_startup_page(framebuffer, specialPalette)) return 1;
     M11_Render_SetV2PresentationActive(
         m11_dm1_v20_presentation_active(gameView));
     M11_Render_SetModernPresentationActive(
@@ -9086,6 +9219,7 @@ static int m11_present_dm1_startup_base_palette(
     int targetH = M11_FB_HEIGHT;
     int result;
     if (!gameView || !framebuffer) return 0;
+    if (m11_draw_modern_startup_page(framebuffer, -1)) return 1;
     M11_Render_SetV2PresentationActive(
         m11_dm1_v20_presentation_active(gameView));
     M11_Render_SetModernPresentationActive(
@@ -9414,8 +9548,10 @@ static int m11_play_dm1_amiga36_entrance(
     }
     for (;;) {
         if (!dm1_v1_amiga36_entrance_compose(&gameView->assetLoader,
-                receipt, micro, 0, -1, page, M11_FB_BYTES) ||
-            !m11_dm1_amiga_present_entrance_palette(gameView, blank_palette, page) ||
+                receipt, micro, 0, -1, page, M11_FB_BYTES)) { free(micro); return 0; }
+        m11_modern_entrance_page(page, M11_AssetLoader_Load(&gameView->assetLoader, 4U)->pixels,
+                                 0, receipt->entrance_palette_rgb4);
+        if (!m11_dm1_amiga_present_entrance_palette(gameView, blank_palette, page) ||
             !m11_dm1_amiga36_fade(gameView, receipt, blank_palette,
                 receipt->entrance_palette_rgb4, page)) {
             free(micro); return 0;
@@ -9456,8 +9592,10 @@ static int m11_play_dm1_amiga36_entrance(
         command == M11_ENTRANCE_COMMAND_NONE) { free(micro); return command; }
     if (!dm1_v1_amiga36_entrance_compose(&gameView->assetLoader,
             receipt, micro, 0, command == M11_ENTRANCE_COMMAND_RESUME,
-            page, M11_FB_BYTES) ||
-        !m11_dm1_amiga_present_entrance_palette(gameView,
+            page, M11_FB_BYTES)) { free(micro); return 0; }
+    m11_modern_entrance_page(page, M11_AssetLoader_Load(&gameView->assetLoader, 4U)->pixels,
+                             0, receipt->entrance_palette_rgb4);
+    if (!m11_dm1_amiga_present_entrance_palette(gameView,
             receipt->entrance_palette_rgb4, page)) { free(micro); return 0; }
     (void)M11_Audio_EmitSourceSoundIndex(&gameView->audioState, 1);
     if (m11_delay_ms_with_intro_event_pump(receipt->switch_delay_ticks * 20u)) {
@@ -9469,8 +9607,11 @@ static int m11_play_dm1_amiga36_entrance(
         Uint64 elapsed;
         unsigned int remaining;
         if (!dm1_v1_amiga36_entrance_compose(&gameView->assetLoader,
-                receipt, micro, frame, 0, page, M11_FB_BYTES) ||
-            !m11_dm1_amiga_present_entrance_palette(gameView,
+                receipt, micro, frame, 0, page, M11_FB_BYTES)) { free(micro); return 0; }
+        m11_modern_entrance_page(page, M11_AssetLoader_Load(&gameView->assetLoader, 4U)->pixels,
+                                 (int)(frame * receipt->a36_step_pixels),
+                                 receipt->entrance_palette_rgb4);
+        if (!m11_dm1_amiga_present_entrance_palette(gameView,
                 receipt->entrance_palette_rgb4, page)) { free(micro); return 0; }
         if (frame == 1 || frame == (receipt->opening_steps / 2) ||
             frame == receipt->opening_steps) {
@@ -9715,6 +9856,8 @@ static int m11_play_redmcsb_entrance_transition_impl(
                 free(dungeonFrame);
                 return 0;
             }
+            m11_modern_entrance_page(framebuffer,
+                M11_AssetLoader_Load(&gameView->assetLoader, 4U)->pixels, 0, NULL);
         } else if (command.render_kind ==
                    DM1_V1_STARTUP_ENTRANCE_RENDER_OPENING_DOOR_PC34) {
             EntranceCompatDoorStep door;
@@ -9765,9 +9908,22 @@ static int m11_play_redmcsb_entrance_transition_impl(
                     free(dungeonFrame);
                     return 0;
                 }
+                m11_modern_entrance_page(framebuffer,
+                    M11_AssetLoader_Load(&gameView->assetLoader, 4U)->pixels,
+                    (int)door.animationStep * 4, NULL);
             }
         } else {
             memcpy(framebuffer, dungeonFrame, (size_t)M11_FB_BYTES);
+            if (g_m11_dm1_modern_startup) {
+                /* The view in its original pixels would flash by. Before the
+                 * doors the screen stays black, and after them the painted
+                 * corridor leads over to the first picture of the game. */
+                if (step.kind == ENTRANCE_COMPAT_SOURCE_EVENT_FINAL_DUNGEON_VIEW)
+                    m11_modern_entrance_page(framebuffer,
+                        M11_AssetLoader_Load(&gameView->assetLoader, 4U)->pixels,
+                        (int)ENTRANCE_Compat_GetDoorAnimationStepCount() * 4, NULL);
+                else memset(framebuffer, 0, (size_t)M11_FB_BYTES);
+            }
         }
 
         if (command.present_entrance_palette) {
@@ -10978,7 +11134,7 @@ static int m11_dm1_amiga_present_title_palette(
     uint8_t palette[256][3];
     m11_dm1_amiga_rgb4_to_rgb6(colors, palette);
     return M11_Render_SetIndexedPaletteRgb6(palette) == M11_RENDER_OK &&
-           M11_Render_PresentIndexed(framebuffer, M11_FB_WIDTH,
+           m11_present_startup_page(framebuffer, M11_FB_WIDTH,
                                      M11_FB_HEIGHT) == M11_RENDER_OK;
 }
 
@@ -11006,6 +11162,7 @@ static int m11_dm1_amiga_present_entrance_palette(
         m11_dm1_amiga_rgb4_to_rgb6(colors, palette);
         if (M11_Render_SetIndexedPaletteRgb6(palette) != M11_RENDER_OK) return 0;
     }
+    if (m11_draw_modern_startup_page(framebuffer, -1)) return 1;
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(0);
     if (gameView->presentationMode == M12_PRESENTATION_V21_UPSCALED) {
@@ -11188,7 +11345,7 @@ static int m11_play_dm1_amiga_title_f0437_if_available(
     if (!m11_dm1_amiga_wait_bovp(&nextSourceVblankMs,
                                  outQuitRequested)) goto cleanup;
     memset(framebuffer, 0, (size_t)M11_FB_BYTES);
-    if (M11_Render_PresentIndexed(framebuffer, M11_FB_WIDTH,
+    if (m11_present_startup_page(framebuffer, M11_FB_WIDTH,
                                   M11_FB_HEIGHT) != M11_RENDER_OK) {
         goto cleanup;
     }
@@ -11216,7 +11373,7 @@ static int m11_play_dm1_amiga_title_f0437_if_available(
     if (!m11_dm1_amiga_wait_bovp(&nextSourceVblankMs,
                                  outQuitRequested)) goto cleanup;
     memset(framebuffer, 0, (size_t)M11_FB_BYTES);
-    if (M11_Render_PresentIndexed(framebuffer, M11_FB_WIDTH,
+    if (m11_present_startup_page(framebuffer, M11_FB_WIDTH,
                                   M11_FB_HEIGHT) != M11_RENDER_OK) {
         goto cleanup;
     }
@@ -11265,7 +11422,7 @@ static int m11_play_dm1_amiga_title_f0437_if_available(
                             sourceX];
             }
         }
-        if (M11_Render_PresentIndexed(framebuffer, M11_FB_WIDTH,
+        if (m11_present_startup_page(framebuffer, M11_FB_WIDTH,
                                       M11_FB_HEIGHT) != M11_RENDER_OK) {
             goto cleanup;
         }
@@ -11339,7 +11496,7 @@ static int m11_play_dm1_amiga_title_f0437_if_available(
     ++paletteFadeCount;
     finalFadeElapsedMs = m11_intro_active_ticks() - finalFadeStartedMs;
     memcpy(activePalette, receipt.final_palette, sizeof(activePalette));
-    if (M11_Render_PresentIndexed(framebuffer, M11_FB_WIDTH,
+    if (m11_present_startup_page(framebuffer, M11_FB_WIDTH,
                                   M11_FB_HEIGHT) != M11_RENDER_OK) {
         goto cleanup;
     }
@@ -11377,6 +11534,14 @@ cleanup:
  * sample. Accept only the selected authenticated Amiga executable profile,
  * read directly from its selected file/container, and leave the transaction on
  * its existing title/entrance path after this prelude. */
+static void m11_choose_modern_startup(const M12_StartupMenuState *menuState, const char *gameId)
+{
+    g_m11_dm1_modern_startup=menuState && gameId && !strcmp(gameId,"dm1") &&
+        menuState->gameOptions[m11_game_option_slot("dm1")]
+            .presentationModeIndex==M12_PRESENTATION_V22_MODERN;
+    g_m11_modern_entrance.known=0;
+}
+
 static int m11_play_dm1_amiga_swsh_if_available(
     const M12_StartupMenuState* menuState,
     const M12_MenuEntry* entry,
@@ -11469,7 +11634,7 @@ static int m11_play_dm1_amiga_swsh_if_available(
     memset(palette, 0, sizeof(palette));
     m11_swsh_indexed_to_rgba(indexed, rgba, palette);
     sourcePresentationStartedMs = m11_intro_active_ticks();
-    if (M11_Render_PresentRGBA(rgba, DM1_V1_AMIGA_SWSH_WIDTH,
+    if (m11_present_startup_rgba(rgba, DM1_V1_AMIGA_SWSH_WIDTH,
                                DM1_V1_AMIGA_SWSH_HEIGHT) != M11_RENDER_OK) {
         goto cleanup;
     }
@@ -11519,7 +11684,7 @@ static int m11_play_dm1_amiga_swsh_if_available(
         } else {
             m11_swsh_indexed_to_rgba(indexed, rgba, palette);
             sourcePresentationStartedMs = m11_intro_active_ticks();
-            if (M11_Render_PresentRGBA(rgba, DM1_V1_AMIGA_SWSH_WIDTH,
+            if (m11_present_startup_rgba(rgba, DM1_V1_AMIGA_SWSH_WIDTH,
                                        DM1_V1_AMIGA_SWSH_HEIGHT) !=
                     M11_RENDER_OK ||
                 m11_delay_ms_with_intro_event_pump(
@@ -11847,7 +12012,7 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                     palAudioClockHz;
                 g_m11_intro_local_audio = &amigaAudio;
                 m11_swsh_indexed_to_rgba(indexed, rgba, palette);
-                if (M11_Render_PresentRGBA(rgba,
+                if (m11_present_startup_rgba(rgba,
                         CSB_V1_AMIGA_SWSH_WIDTH,
                         CSB_V1_AMIGA_SWSH_HEIGHT) == M11_RENDER_OK &&
                     m11_prepare_swsh_source_clock_after_launcher_handoff(
@@ -11900,7 +12065,7 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                         } else {
                             m11_swsh_indexed_to_rgba(indexed, rgba, palette);
                             nextVblankMs += (Uint64)event->parameter * 20u;
-                            if (M11_Render_PresentRGBA(rgba,
+                            if (m11_present_startup_rgba(rgba,
                                     CSB_V1_AMIGA_SWSH_WIDTH,
                                     CSB_V1_AMIGA_SWSH_HEIGHT) !=
                                     M11_RENDER_OK ||
@@ -12032,7 +12197,7 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                   ? dm1Media.swsh_vblank_hz
                   : DM1_V1_PAL_VBLANK_HZ;
           m11_swsh_indexed_to_rgba(screenFbIndexed, screenRgba, swshPalette);
-          if (M11_Render_PresentRGBA(screenRgba, M11_FB_WIDTH,
+          if (m11_present_startup_rgba(screenRgba, M11_FB_WIDTH,
                                      M11_FB_HEIGHT) != M11_RENDER_OK) {
               goto cleanup;
           }
@@ -12143,7 +12308,7 @@ static int m11_play_ftl_swoosh_for_game_if_available(
               SWSH_Compat_ConvertPcSwooshRgbWordToRgb8(step.colorValue,
                                                        swshPalette[step.colorIndex & 0x0FU]);
               m11_swsh_indexed_to_rgba(screenFbIndexed, screenRgba, swshPalette);
-              if (M11_Render_PresentRGBA(screenRgba, M11_FB_WIDTH,
+              if (m11_present_startup_rgba(screenRgba, M11_FB_WIDTH,
                                          M11_FB_HEIGHT) != M11_RENDER_OK) {
                   goto cleanup;
               }
@@ -12892,7 +13057,7 @@ static int m11_play_dm1_i34e_title_anim_if_available(
             eraseResult = dm1_v1_i34e_title_erase_pc34_step(
                 &erase, framebuffer, (size_t)M11_FB_BYTES, 1024u);
             if (eraseResult < 0 ||
-                M11_Render_PresentIndexed(framebuffer, M11_FB_WIDTH,
+                m11_present_startup_page(framebuffer, M11_FB_WIDTH,
                                           M11_FB_HEIGHT) != M11_RENDER_OK) {
                 free(data); return 0;
             }
@@ -12953,7 +13118,7 @@ static int m11_play_dm1_i34e_title_anim_if_available(
     memset(palette, 0, sizeof(palette));
     memset(framebuffer, 0, (size_t)M11_FB_BYTES);
     if (M11_Render_SetIndexedPaletteRgb6(palette) != M11_RENDER_OK ||
-        M11_Render_PresentIndexed(framebuffer, M11_FB_WIDTH,
+        m11_present_startup_page(framebuffer, M11_FB_WIDTH,
                                   M11_FB_HEIGHT) != M11_RENDER_OK) {
         free(data); return 0;
     }
@@ -12976,7 +13141,7 @@ static int m11_play_dm1_i34e_title_anim_if_available(
         }
         memcpy(framebuffer, frame.pixels, (size_t)M11_FB_BYTES);
         if (M11_Render_SetIndexedPaletteRgb6(palette) != M11_RENDER_OK ||
-            M11_Render_PresentIndexed(framebuffer, M11_FB_WIDTH,
+            m11_present_startup_page(framebuffer, M11_FB_WIDTH,
                                       M11_FB_HEIGHT) != M11_RENDER_OK) {
             step = -1; break;
         }
@@ -13197,6 +13362,7 @@ static int m11_show_dm1_i34e_selector_credits(
     const unsigned char entrancePalette[256][3]) {
     const M11_AssetSlot *credits;
     unsigned char creditsPalette[256][3];
+    int openingClickOver = 0;
     if (!loader || !closedFrame || !entrancePalette ||
         !(credits = M11_AssetLoader_Load(loader, 5u)) ||
         !credits->pixels || credits->width != 320u ||
@@ -13209,7 +13375,7 @@ static int m11_show_dm1_i34e_selector_credits(
                [VGA_PALETTE_PC34_SPECIAL_CREDITS],
            16u * 3u);
     if (M11_Render_SetIndexedPaletteRgb8(creditsPalette) != M11_RENDER_OK ||
-        M11_Render_PresentIndexed(credits->pixels, credits->width,
+        m11_present_startup_page(credits->pixels, credits->width,
                                   credits->height) != M11_RENDER_OK) {
         return 0;
     }
@@ -13232,9 +13398,11 @@ static int m11_show_dm1_i34e_selector_credits(
             }
         }
         /* SELECTOR.C:185-199 F8327 checks the current mouse button state
-         * as well as buffered keyboard input. The button that opened
-         * Credits can still be held when the first check runs. */
-        if (SDL_GetMouseState(NULL, NULL) != 0) goto dismiss;
+         * as well as buffered keyboard input. The original has to load the
+         * page first, so the click that opened it is over by then. Here the
+         * page is ready at once: wait until that button is up. */
+        if (SDL_GetMouseState(NULL, NULL) == 0) openingClickOver = 1;
+        else if (openingClickOver) goto dismiss;
         if (m11_phase_duration_expired() || m11_intro_wait_for_focus()) {
             return M11_ENTRANCE_COMMAND_QUIT;
         }
@@ -13242,7 +13410,7 @@ static int m11_show_dm1_i34e_selector_credits(
     }
 dismiss:
     if (M11_Render_SetIndexedPaletteRgb8(entrancePalette) != M11_RENDER_OK ||
-        M11_Render_PresentIndexed(closedFrame, M11_FB_WIDTH, M11_FB_HEIGHT) !=
+        m11_present_startup_page(closedFrame, M11_FB_WIDTH, M11_FB_HEIGHT) !=
             M11_RENDER_OK) return 0;
     m11_capture_dm1_authenticated_startup_frame("i34e-selector-credits-return");
     return 1;
@@ -13402,8 +13570,9 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
             left->pixels, left->width, left->height,
             right->pixels, right->width, right->height,
             view, 224u, 136u, 0u, frame, sizeof(frame)) ||
-        M11_Render_SetIndexedPaletteRgb8(palette) != M11_RENDER_OK ||
-        M11_Render_PresentIndexed(frame, M11_FB_WIDTH, M11_FB_HEIGHT) !=
+        M11_Render_SetIndexedPaletteRgb8(palette) != M11_RENDER_OK) goto done;
+    m11_modern_entrance_page(frame, entrance->pixels, 0, NULL);
+    if (m11_present_startup_page(frame, M11_FB_WIDTH, M11_FB_HEIGHT) !=
             M11_RENDER_OK) goto done;
     m11_capture_dm1_authenticated_startup_frame("i34e-selector-closed");
     /* The original I34E SELECTOR waits for a user command after drawing the
@@ -13547,10 +13716,16 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
 #endif
                     event.button.button == SDL_BUTTON_LEFT) {
                     int sourceX = -1, sourceY = -1;
+                    int shownW, shownH;
                     if (M11_Render_MapWindowToFramebuffer(
                             (int)event.button.x, (int)event.button.y,
                             &sourceX, &sourceY) &&
-                        sourceX >= 243 && sourceX < 257 &&
+                        M11_Render_GetContentSize(&shownW, &shownH)) {
+                        /* DM1 Modern shows this page several times as large. */
+                        sourceX = sourceX * M11_FB_WIDTH / shownW;
+                        sourceY = sourceY * M11_FB_HEIGHT / shownH;
+                    }
+                    if (sourceX >= 243 && sourceX < 257 &&
                         sourceY >= 46 && sourceY < 59) {
                         enterClick = 1;
                     } else if (sourceX >= 243 && sourceX < 257 &&
@@ -13677,8 +13852,9 @@ static int m11_play_dm1_i34e_selector_enter_if_available(
                 left->pixels, left->width, left->height,
                 right->pixels, right->width, right->height,
                 view, 224u, 136u, step, frame, sizeof(frame))) goto done;
+        m11_modern_entrance_page(frame, entrance->pixels, (int)step * 4, NULL);
         presentStartedMs = m11_intro_active_ticks();
-        if (M11_Render_PresentIndexed(frame, M11_FB_WIDTH, M11_FB_HEIGHT) !=
+        if (m11_present_startup_page(frame, M11_FB_WIDTH, M11_FB_HEIGHT) !=
             M11_RENDER_OK) goto done;
         presentedAtMs = m11_intro_active_ticks();
         if (g_m11_debug_startup_detail) {
@@ -14313,7 +14489,7 @@ static int m11_dm1_iigs_fade_palette(
             rgb4[i][2]=rgb4[i&15u][2];
         }
         if (M11_Render_SetIndexedPaletteRgb4(rgb4)!=M11_RENDER_OK ||
-            M11_Render_PresentIndexed(framebuffer,320,200)!=M11_RENDER_OK)
+            m11_present_startup_page(framebuffer,320,200)!=M11_RENDER_OK)
             return 0;
         ++*vblank_ordinal;
     }
@@ -14418,7 +14594,7 @@ static int m11_play_dm1_iigs_title_f0437(
         if (!dm1_v1_iigs_title_f0437_compose_zoom_over(
                 title,frame,framebuffer))
             goto cleanup;
-        if (M11_Render_PresentIndexed(framebuffer,320,200)!=M11_RENDER_OK)
+        if (m11_present_startup_page(framebuffer,320,200)!=M11_RENDER_OK)
             goto cleanup;
         if (g_m11_debug_startup_detail)
             fprintf(stderr,"firestaff: startup-source-frame game=dm1 platform=apple-iigs phase=title-f0437 frame=%u/18 input=ignored\n",frame+1u);
@@ -14542,8 +14718,9 @@ static int m11_play_dm1_iigs_entrance_f0441(
     }
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(0);
+    m11_modern_entrance_page(page, entrance->pixels, 0, NULL);
     if (M11_Render_SetIndexedPaletteRgb4(paletteRgb4) != M11_RENDER_OK ||
-        M11_Render_PresentIndexed(page, 320, 200) != M11_RENDER_OK) {
+        m11_present_startup_page(page, 320, 200) != M11_RENDER_OK) {
         free(dungeonFrame);
         return 0;
     }
@@ -14593,7 +14770,8 @@ static int m11_play_dm1_iigs_entrance_f0441(
         }
         if (door.soundRattle)
             (void)M11_Audio_EmitSourceSoundIndex(&gameView->audioState, 2);
-        if (M11_Render_PresentIndexed(page, 320, 200) != M11_RENDER_OK ||
+        m11_modern_entrance_page(page, entrance->pixels, (int)door.animationStep * 4, NULL);
+        if (m11_present_startup_page(page, 320, 200) != M11_RENDER_OK ||
             m11_wait_for_intro_active_tick(
                 started + ((Uint64)frame * 1000u + 30u) / 60u,
                 &quitRequested)) {
@@ -14752,7 +14930,7 @@ static int m11_play_dm1_fmtowns_title_if_available(
                 plan, frame, titlePaletteRgb6)) return 0;
         if (M11_Render_SetIndexedPaletteRgb6(titlePaletteRgb6) != M11_RENDER_OK)
             return 0;
-        if (M11_Render_PresentIndexed(framebuffer, M11_FB_WIDTH,
+        if (m11_present_startup_page(framebuffer, M11_FB_WIDTH,
                                       M11_FB_HEIGHT) != M11_RENDER_OK) return 0;
         if (outPlayedAnyFrame) *outPlayedAnyFrame = 1;
         /* Exercise the native title's close path after a real source frame,
@@ -14817,7 +14995,7 @@ static int m11_play_dm1_fmtowns_title_if_available(
     if (!dm1_v1_fmtowns_title_palette_for_frame(
             plan, DM1_FMTOWNS_TITLE_FINAL_FRAME, titlePaletteRgb6)) return 0;
     if (M11_Render_SetIndexedPaletteRgb6(titlePaletteRgb6) != M11_RENDER_OK ||
-        M11_Render_PresentIndexed(framebuffer, M11_FB_WIDTH,
+        m11_present_startup_page(framebuffer, M11_FB_WIDTH,
                                   M11_FB_HEIGHT) != M11_RENDER_OK) {
         return 0;
     }
@@ -14969,6 +15147,7 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
     (void)M11_Render_SetDisplayAspectMode(m11_game_display_aspect(
         menuState->gameOptions[m11_game_option_slot(
             launchEntry ? launchEntry->gameId : NULL)].aspectRatio));
+    m11_choose_modern_startup(menuState, launchEntry ? launchEntry->gameId : NULL);
     /* The title and entrance frames of Modern keep their proportions on
      * 21:9 and 32:9 too, before the first game frame takes over. */
     M11_Render_SetDm1ModernCanvasFit(launchEntry && launchEntry->gameId &&
@@ -22141,6 +22320,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             /* IBMIO.C:2411-2418 owns the preceding SWOOSH process and ignores
              * its media/playback result, then continues to ANIM TITLE. Preserve
              * that order; only a user/window quit aborts the title/menu route. */
+            m11_choose_modern_startup(&menuState, "dm1");
             (void)m11_play_ftl_swoosh_for_game_if_available(
                 &menuState, o->dataDir, "dm1", 0, NULL);
             g_m11_dm1_i34e_intro_preplayed = 1;

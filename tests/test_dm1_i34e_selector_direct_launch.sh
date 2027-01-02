@@ -108,5 +108,22 @@ for quit_input in key:q click:quit; do
     fi
 done
 
+# Modern shows the same page several times as large. Its buttons must still be
+# where the original has them.
+for modern_input in click:enter click:quit; do
+    FIRESTAFF_CONFIG_PATH="$config_file" \
+        SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+        FIRESTAFF_AUTOTEST_SELECTOR_INPUT="$modern_input" \
+        "$firestaff_bin" --game dm1 --platform pc --debug \
+            --presentation-mode v22 --width 1280 --height 800 --windowed \
+            --data-dir "$data_root" --duration 12000 >"$wait_log" 2>&1 || true
+    if ! grep -Fq "phase=selector command=${modern_input#click:}" "$wait_log"; then
+        cat "$wait_log" >&2
+        echo "FAIL: Modern I34E selector missed its button ($modern_input)" >&2
+        exit 1
+    fi
+done
+
 echo "PASS: authenticated I34E SWOOSH -> TITLE -> SELECTOR/F8360 -> FIRES direct launch"
 echo "PASS: direct I34E selector remains closed until user input"
+echo "PASS: Modern I34E selector takes clicks on Enter and Quit"

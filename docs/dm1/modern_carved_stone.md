@@ -550,6 +550,33 @@ The capture tool takes `glideF90` in front of a place for 90 ms into a step
 ahead to that place, `B`, `W`, `E` for a step back, left and right, and `L`,
 `R` for a turn to the left and right.
 
+## The entrance
+
+`dm1_modern_entrance.c` paints the entrance (ENTRANCE.C F0439/F0441 and, on PC
+3.4, SELECTOR.C F8360) from the original page of the player's own files. No
+picture of it is stored in the repository.
+
+- Every pixel is sorted by its color and place: black iron, gray steel, brown
+  bronze, the dotted plates, red rubies, green leaves, and stone for the rest.
+  Each computer has its own shades, so the sorting goes by kinds of color.
+- The shapes are smoothed along the direction of their lines. Steps of pixels
+  become straight edges and corners stay. The result has a height, and light
+  from the upper left makes the relief.
+- The words on the buttons are strengthened, as smoothing takes contrast from
+  thin lines.
+- The corridor behind the doors is that of F0797, drawn with the camera, stone
+  and torchlight of the dungeon. The first picture of the game follows with the
+  same perspective.
+- The page is painted once with closed and once with open doors, in about half
+  a second. A door step only copies rows, so the doors keep the original pace.
+  The entrance is drawn at no more than eight times the original size.
+- A fade scales the brightness of the finished picture.
+
+The FTL logo, title and credits go through `dm1_modern_title_draw`, which
+smooths along lines too but adds no relief. It draws only what has changed since
+the last frame. `FIRESTAFF_MODERN_HUD_SMOOTH=0` shows all these pages in
+original pixels. CSB, DM2 and the endings are not covered.
+
 ## Cost
 
 Carved pixels skip the maps and lookups of the plain material. The number of

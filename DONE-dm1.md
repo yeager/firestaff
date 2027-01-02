@@ -1,3 +1,15 @@
+## The entrance, title and credits in DM1 Modern
+
+The opening pages were still shown in original pixels. `dm1_modern_entrance.c`
+now paints the entrance as stone, metal and leaves with relief, read from the
+page of the player's own files, and draws the FTL logo, title and credits with
+smooth edges. Design: "The entrance" in `docs/dm1/modern_carved_stone.md`.
+
+- Seen in the real window on PC 3.4, Atari ST 1.2 and Amiga 3.6, at 16:10, and
+  on PC also at 32:9. Software OpenGL only.
+- Not seen: FM Towns, Apple IIGS, and Amiga 2.0, which share the code.
+- Tests: `dm1_modern_entrance` (new).
+
 ## The three lords of the final scene in DM1 Modern
 
 - When Lord Chaos is fused, F0446 turns him into Lord Order and then into the Grey
