@@ -221,7 +221,7 @@ static const char s_stoneFragment[] =
     "flat in vec4 vCorners,vPaint;flat in int vKind;\n"
     "out vec4 color;\n"
     "uniform sampler2DArray stoneMaps;uniform vec2 cameraXZ;\n"
-    "uniform float eye,light,sky,hedge,roof,old;uniform vec3 tint[3];uniform vec3 fog;\n"
+    "uniform float eye,light,sky,hedge,roof,old,loose;uniform vec3 tint[3];uniform vec3 fog;\n"
     "uniform int grid[8];uniform vec4 blobs[48];uniform int blobCount;\n"
 #include "dm1_modern_stone_shade_gl.inc"
     DM2_LIGHT_GLSL
@@ -251,7 +251,8 @@ static const char s_stoneFragment[] =
     " float lit=seen(carried(vec3(0.16,0.02,0.10)).xz,vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
     " vec3 c=base*vec3(1.0,0.72,0.47)*1.2*light*lit*vCorners.y+base*0.05*light;\n"
     " c+=base*zenith*sky*(0.55+0.60*max(n.y,0.0)+0.35*max(-n.z,0.0))*vCorners.y*2.2;\n"
-    " c*=vCorners.z<-0.5&&old>0.0?mix(1.0,1.6,smoothstep(1.4,3.6,far)):mix(1.0,0.28,(1.0-mist)*smoothstep(1.9,5.2,far));\n"
+    " if(old>0.0&&vKind==5&&vPaint.a>0.5)c*=mist>0.0?vec3(1.0):vec3(1.3,1.85,0.95);\n"
+    " else c*=vCorners.z<-0.5&&old>0.0?mix(1.0,1.6,smoothstep(1.4,3.6,far)):mix(1.0,0.28,(1.0-mist)*smoothstep(1.9,5.2,far));\n"
     /* The ground under the mist is a deep green. */
     " if(vKind==6&&mist>0.0)c*=vec3(0.50,0.50,0.30);c=distant(c,fog,far,vAt.y,0.13);color=vec4(tone(c),1);}\n"
     "void main(){if(vAt.y>-0.49&&hidden(vAt,eye,vKind==2?0.0:vPaint.a>0.0?0.25:0.14))discard;if(vKind>=5){foliage();return;}\n"
@@ -301,6 +302,10 @@ static const char s_stoneFragment[] =
     " vec3 lamp=carried(vec3(0.16,0.02,0.10)),to=lamp-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
     " float lit=0.0;for(int i=0;i<4;i++){float a=float(i)*1.5708+0.6;\n"
     "  lit+=0.25*seen(lamp.xz+vec2(cos(a),sin(a))*0.05,vLevel.xz);}\n"
+    /* A ball that floats in the party's own square is between the eye and the
+     * torch, so its light comes from a little behind. */
+    " if(loose>0.0&&vAt.y>-0.25&&seen_from(vAt).z<0.25){\n"
+    "  to=carried(vec3(0.16,0.10,-0.45))-vAt;d2=dot(to,to);l=to/sqrt(d2);}\n"
     " vec3 local=vec3(dot(l,side),dot(l,up),dot(l,level));\n"
     " if(!even&&local.z>0.0&&fade>0.0)lit*=mix(1.0,0.15+0.85*stoneShadow(uv,top,local,layer,stoneLevel(gx,gy)),fade);\n"
     " float falloff=1.0/(0.45+0.80*d2);\n"
@@ -331,7 +336,7 @@ static const char s_stoneFragment[] =
     " if(old>0.0&&hedge>0.0&&vKind==3&&vPaint.a>0.0)result*=mix(1.0,0.42,smoothstep(1.6,4.5,far));\n"
     /* In sixteen colors only the walls grow dark with distance, not what
      * stands before them, and the mist does not cover it either. */
-    " if(vCorners.x<-0.5)result*=mix(1.0,2.6,smoothstep(1.4,3.6,far));\n"
+    " if(vCorners.x<-0.5)result*=mix(1.0,sky>0.0?2.6:mix(0.5,2.6,smoothstep(0.12,0.40,light)),smoothstep(1.4,3.6,far));\n"
     " result=mix(result,distant(result,fog,far,vAt.y,0.16),vCorners.x<-0.5?0.45:1.0);\n"
     " color=vec4(tone(result),1.0);}\n";
 
@@ -398,7 +403,7 @@ static const char s_meshFragment[] =
     " result*=mix(0.6,1.0,ao);\n"
     /* The weak glow of a drink is light that it gathers, so it needs some. */
     " result+=albedo*glow*(skinned!=1&&glow<0.11?min(1.2*light,1.0):1.0);\n"
-    " float far=seen_from(vAt).z+eye;result*=mix(1.0,roof,smoothstep(1.0,4.2,far))*(old>0.0?mix(1.0,2.6,smoothstep(1.4,3.6,far)):1.0);result=distant(result,fog,far,vAt.y,0.16);\n"
+    " float far=seen_from(vAt).z+eye;result*=mix(1.0,roof,smoothstep(1.0,4.2,far))*(old>0.0?mix(1.0,2.6,smoothstep(1.4,3.6,far)):1.0);result=distant(result,fog,far*(old>0.0?0.45:1.0),vAt.y,0.16);\n"
     " color=vec4(tone(result),1.0);}\n";
 
 /* Rain falls through the squares ahead. Every fifth drop is a splash instead. */
@@ -635,11 +640,21 @@ static const char s_spriteFragment[] =
     " float bits=0.0;vec2 g=p*(1.0-0.13*k)*13.0,m=floor(g);bits=step(0.50+0.09*k,pick(m+3.0))*smoothstep(0.42,0.12,length(fract(g)-0.5-0.5*vec2(pick(m+11.0)-0.5,pick(m+17.0)-0.5)));\n"
     " float core=exp(-9.0*abs(p.x*p.y)*4.0-3.2*r),light_=max((ray*1.4+core*1.3)*max(1.0-0.36*k,0.0)*smoothstep(0.10*k-0.02,0.10*k+0.10,r+0.02),bits*smoothstep(0.95,0.25,r)*(k>0.0?0.9:0.35)*smoothstep(0.10*k-0.05,0.10*k+0.10,r));\n"
     " return vec4(mix(vec3(1.0,0.72,0.10),vec3(1.0,1.0,0.85),smoothstep(0.35,0.9,light_)),clamp(light_*1.6,0.0,1.0)*smoothstep(1.0,0.85,r));}\n"
-    "vec4 special(){if(effect>31)return flash(effect-32);if(effect>28)return ember(effect>29,effect==31);if(effect>25)return earth();if(effect>16)return effect==17?heavens():effect==18?horizon():effect==19?battlement():effect==20?castle():effect==21?bolt():effect==22?ring():effect==23?outland():outlook();\n"
+    /* The burst of spell 3: splinters, blue at their tips, that fly out
+     * of a pale middle. */
+    "vec4 frost(){vec2 p=2.0*uv-1.0;float r=length(p),a=atan(p.y,p.x)/6.28318+0.5;vec4 sum=vec4(0.10,0.35,1.0,0.34*exp(-3.6*r*r)*smoothstep(1.0,0.7,r));\n"
+    " for(int i=0;i<6;i++){float k=float(i),n=23.0+9.0*k,g=a*n+2.7*k,m=mod(floor(g),n),f=fract(g)-0.5;\n"
+    "  float h=pick(vec2(m+1.0,k+5.0)),go=fract(h*7.0+0.55*seconds),low=0.05+(0.50+0.24*pick(vec2(m,k+41.0)))*go,tall=0.08+0.20*pick(vec2(m,k+23.0));\n"
+    "  float t=(r-low)/tall,thick=0.012*(1.0-0.75*clamp(t,0.0,1.0));\n"
+    "  float on=step(0.0,t)*step(t,1.0)*smoothstep(thick,0.35*thick,abs(f+0.5-0.3-0.4*h)*6.28318*r/n)*smoothstep(1.0,0.75,go+0.25*t);\n"
+    "  vec3 c=mix(vec3(0.95,1.0,0.86),vec3(0.35,0.90,0.95),smoothstep(0.10,0.45,r));c=mix(c,vec3(0.08,0.24,0.95),smoothstep(0.45,0.80,r+0.25*(h-0.5)));\n"
+    "  c=mix(c,vec3(0.95,0.90,0.25),step(0.80,pick(vec2(m+9.0,k))));sum=vec4(mix(sum.rgb,c,on),max(sum.a,on));}\n"
+    " float core=smoothstep(0.24,0.02,r+0.16*(smoke(5.0*p+seconds)-0.5));return vec4(mix(sum.rgb,vec3(0.95,1.0,0.90),core),max(sum.a,0.9*core));}\n"
+    "vec4 special(){if(effect==36)return frost();if(effect>31)return flash(effect-32);if(effect>28)return ember(effect>29,effect==31);if(effect>25)return earth();if(effect>16)return effect==17?heavens():effect==18?horizon():effect==19?battlement():effect==20?castle():effect==21?bolt():effect==22?ring():effect==23?outland():outlook();\n"
     " if(effect==1)return flames();if(effect==12)return puff();if(effect==16)return sparks();if(effect>12)return veil();\n"
     " if(effect==4)return ball(vec3(0.62,0.07,0.01),vec3(1.0,0.42,0.05),vec3(1.0,0.95,0.70));\n"
     " if(effect==5)return ball(vec3(0.03,0.12,0.55),vec3(0.10,0.55,1.0),vec3(0.88,1.0,1.0));\n"
-    " if(effect==6)return ball(vec3(0.02,0.22,0.03),vec3(0.18,0.72,0.12),vec3(0.80,1.0,0.45));\n"
+    " if(effect==6)return ball(vec3(0.01,0.12,0.03),vec3(0.06,0.42,0.10),vec3(0.32,0.80,0.28));\n"
     " if(effect==8){vec2 p=2.0*uv-1.0;float r=length(p),a=atan(p.y,p.x);\n"
     "  float n=smoke(vec2(3.0*cos(a)+9.0,3.0*sin(a)+9.0)+vec2(2.6*r-0.9*seconds,0.5*seconds));\n"
     "  float arm=smoke(vec2(5.0*cos(a+2.4*r)+4.0,5.0*sin(a+2.4*r)+20.0)-vec2(0.0,0.6*seconds));\n"
@@ -2392,6 +2407,7 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     /* As with the bodies, loose items stay visible in the dark. */
     g->Uniform1f(uniform(program, "light"), buffer == s_dm2gl.craftVbo
                  ? 1.35f * (0.09f + 0.91f * scene->light) : scene->light);
+    g->Uniform1f(uniform(program, "loose"), buffer == s_dm2gl.craftVbo ? 1.0f : 0.0f);
     g->Uniform1f(uniform(program, "hedge"), scene->style == 2 ? 1.0f : 0.0f);
     g->Uniform1f(uniform(program, "old"), scene->sixteen ? 1.0f : 0.0f);
     g->Uniform1f(uniform(program, "roof"), scene->top < DM2_SCENE_ROOF ? 0.10f : 1.0f);

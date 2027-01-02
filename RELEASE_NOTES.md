@@ -65,6 +65,10 @@
 - In DM2, a champion you pick up in the formation panel follows the pointer, as in the original.
 - In Modern, the small figures that show the marching order in DM1 and CSB are painted figures in the champion's color while they face the way the party does. Checked with DM1 for PC and CSB for FM Towns.
 - In Modern, the lettering and the runes around the dungeon view are smooth strokes in the original letter forms instead of enlarged pixels, in DM1, CSB and DM2. So are the Japanese letters in CSB for FM Towns, and the words FOOD and WATER. Checked with DM1 for PC, CSB for FM Towns and DM2 for PC.
+- In DM2 Modern, trees in the Amiga and FM Towns editions have bright green crowns and brown trunks at every distance, and the living trees in the mist are a clear dark purple. The crowns turned black further away.
+- In DM2 Modern, the spell that harms spirits bursts into blue and white splinters, and the poison spell is a dark green cloud, as in the original. Both looked like colored fireballs.
+- In DM2 Modern, the floating steel balls are lit when they come right up to the party. They were black there.
+- In DM2 Modern for the Amiga and FM Towns, the Thorn Demon falls apart where it lies instead of standing up again, the tusk plant sinks together, and creatures that die in a flash leave only a few specks.
 - In DM2 Modern, the movement buttons are boards with steel arrows, and the hand buttons, the eye, the mouth, the small buttons and the empty places on a champion's page are new, detailed pictures in the same places as before. They were enlarged original pixels. Checked with DM2 for PC.
 - In DM1 and CSB Modern, the eye, the mouth, the empty places on a champion's page, the movement arrows, the small buttons and the weapons on the attack buttons are new, detailed pictures in the same places as before. They were enlarged original pixels. Checked with DM1 for PC and CSB for FM Towns.
 - In DM2, a boulder, table or creature that you push over an open pit falls to the level below, and so does what a creature drops when it dies over one. They hung in the air before.

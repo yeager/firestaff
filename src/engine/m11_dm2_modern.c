@@ -632,8 +632,11 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
             for (int i = 0; i < 3; ++i) body.tint[i] = i == 0 ? 0.62f : i == 1 ? 0.20f : 0.24f;
         /* Trunks are red-brown in the Amiga and FM Towns editions. */
         else if (scene->sixteen && (f->type == 4 || f->type == 20))
-            for (int i = 0; i < 3; ++i)
-                body.tint[i] = (i == 0 ? 2.6f : i == 1 ? 1.75f : 1.05f) * fminf(1.0f, 0.3f + 1.4f * scene->day);
+            /* The wood of the entwined tree (219) is paler than the oak's. */
+            for (int i = 0; i < 3; ++i) {
+                static const float wood[2][3] = { {3.3f, 2.20f, 1.32f}, {1.6f, 0.84f, 0.45f} };
+                body.tint[i] = wood[f->type == 4][i] * fminf(1.0f, 0.3f + 1.4f * scene->day);
+            }
         f->out = 0.7f * (float)((7 * mx + 13 * my) & 15) -
             1.5707963f * (float)scene->direction;
         body.turn = f->out;
@@ -760,6 +763,10 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
              * specks and from 11 on it goes the same way. */
             static const float gone[8] = { 0.87f, 0.60f, 0.30f, 0, 0.30f, 0.60f, 0.87f, 0.95f };
             const int pose = p->field >> 2;
+            /* The last two bits say which side is seen: 0 is the back and 2 the
+             * front with the lamp, whatever way the ball has turned. In pose
+             * 16 it looks away. */
+            if (!(p->field & 1)) body.turn = (p->field & 2) && pose != 16 ? 3.1415927f : 0;
             if (pose == 5) body.subtype += 1000;
             if (pose >= 7 && pose <= 14) body.gone = gone[pose - 7];
         } else if (p->field < 5) {
@@ -1102,6 +1109,7 @@ static const CreatureTwin *creature_twin(int type, int sixteen)
         { 67, 467, 0, 1.04f, 0.0f, {1.45f, 1.25f, 1.2f} },
         { 68, 468, 0, 1.04f, 0.0f, {1.4f, 1.4f, 1.5f} },
         { 44, 444, 0, 1.05f, 0.0f, {1.7f, 1.75f, 1.8f} },
+        { 18, 118, 0, 1.0f, 0.0f, {0.20f, 0.06f, 0.085f} }, /* Tree Gorgon */
         { 23, 423, 0, 0.98f, 0.0f, {1.0f, 1.05f, 1.15f} },
         { 56, 456, 0, 1.0f, 0.0f, {1.2f, 1.2f, 1.2f} },
         { 82, 482, 0, 1.0f, 0.0f, {1.15f, 1.32f, 1.36f} },
@@ -1956,7 +1964,7 @@ static void add_veil(DM2_ModernScene *scene, const DM2_ModernPicture *p,
 static void add_spell(DM2_ModernScene *scene, const DM2_ModernPicture *p, DM2_ModernQuad *quad)
 {
     static const float tones[4][3] = { { 1.0f, 0.45f, 0.12f }, { 0.30f, 0.65f, 1.0f },
-        { 0.35f, 1.0f, 0.22f }, { 0.55f, 0.85f, 1.0f } };
+        { 0.16f, 0.50f, 0.13f }, { 0.55f, 0.85f, 1.0f } };
     const int effect = p->type == 0 ? 4 : p->type == 3 ? 5 : p->type == 6 ? 6
                      : p->type == 2 || p->type == 4 ? 7 : 0;
     const float depth = quad->z + DM2_SCENE_EYE;
@@ -1982,7 +1990,8 @@ static void add_spell(DM2_ModernScene *scene, const DM2_ModernPicture *p, DM2_Mo
     }
     quad->x = x - 1.7f * half; quad->w = 3.4f * half;
     quad->y = y - 1.7f * half; quad->h = 3.4f * half;
-    quad->effect = effect;
+    /* In flight spell 3, which harms spirits, is a ball. Where it strikes it bursts. */
+    quad->effect = effect == 5 && p->field >= 0x40 ? 36 : effect;
     quad->relight = 1.0f;
 }
 
@@ -2354,8 +2363,9 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             continue;
         if (p->kind == DM2_MODERN_MISSILE) fly_picture(scene, p, &quad);
         if (p->kind == DM2_MODERN_MISSILE && p->category == 13) add_spell(scene, p, &quad);
-        if (p->kind == DM2_MODERN_MISSILE && p->category == 13 && (p->type == 7 || p->type == 40)) {
-            const float half = 0.72f * fmaxf(quad.w, quad.h);
+        if (p->kind == DM2_MODERN_MISSILE && p->category == 13 && (p->type == 7 || p->type == 40 ||
+                (p->type == 6 && p->field >= 0x40))) {
+            const float half = (p->type == 6 ? 0.72f / 1.7f : 0.72f) * fmaxf(quad.w, quad.h);
             cloud_tone(p, palette, quad.tone);
             /* Threads of a few pixels look brighter than an even cloud. */
             for (int k = 0; k < 3; ++k) quad.tone[k] = fminf(1.0f, 1.3f * quad.tone[k]);

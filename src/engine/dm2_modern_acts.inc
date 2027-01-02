@@ -14,7 +14,9 @@
  *   Z       the same as A, with lightning between the hands
  *   a to e  falls on its back, e lies
  *   p to t  sinks together, t is a heap
- *   w to z  comes apart, z is the last of it */
+ *   u, v    the heap of s and t comes apart
+ *   w to z  comes apart, z is the last of it
+ *   X, Y    only a few specks are left */
 typedef struct CreatureActs {
     uint8_t type, first;
     const char *acts;
@@ -56,22 +58,22 @@ static const CreatureActs s_acts[] = {
  * is the field divided by four. Pose 0 to 3 walk, 4 stands, 5 and 6 strike and
  * 11 to 14 die. An edition shows a whole blow with one or two pictures. */
 static const CreatureActs s_old_acts[] = {
-    { 0, 5, "5A" }, { 0, 11, ".stz" },
+    { 0, 5, "5A" }, { 0, 11, ".suv" },
     { 9, 5, "3A" }, { 9, 11, "qrst" },
     { 12, 17, "qq..44AAq4A" }, { 12, 50, "A" }, { 12, 55, "45" },
-    { 13, 11, "xyzz" }, { 13, 41, "A" },
+    { 13, 11, "zXYY" }, { 13, 41, "A" },
     { 14, 5, "A" }, { 14, 11, "44be" }, { 14, 17, "qq.3" }, { 14, 41, "4" },
-    { 15, 5, "A" }, { 15, 11, "xyzz" }, { 15, 16, "5" },
+    { 15, 5, "A" }, { 15, 11, "zXYY" }, { 15, 16, "5" },
     { 16, 5, "ZZ" }, { 16, 11, "wxyz" },
-    { 18, 5, "5A" }, { 18, 11, "wxyz" },
+    { 18, 5, "5A" }, { 18, 11, "xzXY" },
     { 23, 5, "5A" }, { 23, 11, "wxyz" }, { 23, 42, "A" },
     { 29, 5, "3A" }, { 29, 19, "55..AA" }, { 29, 49, "5" },
-    { 31, 5, "7Z" }, { 31, 11, "xyzz" }, { 31, 41, "Z" },
-    { 32, 5, "7Z" }, { 32, 11, "xyzz" }, { 32, 41, "Z" },
+    { 31, 5, "7Z" }, { 31, 11, "zXYY" }, { 31, 41, "Z" },
+    { 32, 5, "7Z" }, { 32, 11, "zXYY" }, { 32, 41, "Z" },
     { 34, 17, "pp" }, { 34, 26, "A" }, { 34, 46, "A" }, { 34, 50, "5" },
     { 38, 5, "A" }, { 38, 11, "wxyz" },
     { 44, 5, "A" }, { 44, 50, "5" },
-    { 56, 5, "A" }, { 56, 11, "wxyz" },
+    { 56, 5, "A" }, { 56, 11, "pqrr" },
     { 65, 5, "A" }, { 65, 7, "sq" },
     { 66, 5, "5Aqq" }, { 66, 17, "qq..444" },
     { 67, 17, "pp" }, { 67, 26, "A" }, { 67, 46, "A" }, { 67, 50, "5" },
@@ -121,6 +123,10 @@ static int creature_act(const DM2_ModernScene *scene, const DM2_ModernPicture *p
         else if (c == 'L') act->strike = 0.4f;
         else if (c >= 'a' && c <= 'e') act->fall = back[c - 'a'];
         else if (c >= 'p' && c <= 't') act->tall = heap[c - 'p'];
+        else if (c == 'u' || c == 'v') {
+            act->tall = heap[c - 'u' + 3];
+            act->gone = c == 'u' ? 0.5f : 0.8f;
+        } else if (c == 'X' || c == 'Y') act->gone = c == 'X' ? 0.90f : 0.96f;
         else if (c >= 'w' && c <= 'z') act->gone = 0.2f + 0.2f * (float)(c - 'w');
         act->sparks = c == 'L' || c == 'Z';
     }

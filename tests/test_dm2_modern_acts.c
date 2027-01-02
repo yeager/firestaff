@@ -37,7 +37,7 @@ static void check_table(const CreatureActs *acts, size_t count, int step)
         const int type = acts[i].type;
         int field = acts[i].first * step;
         for (const char *c = acts[i].acts; *c; ++c, field += step) {
-            check(strchr(".123456789ALZabcdepqrstwxyz", *c) != NULL, "an unknown letter", type, field);
+            check(strchr(".123456789ALZabcdepqrstuvwxyzXY", *c) != NULL, "an unknown letter", type, field);
             check(field < 256, "past the last picture", type, field);
             check(!used[type][field & 255], "two entries", type, field);
             used[type][field & 255] = 1;
@@ -85,6 +85,9 @@ int main(void)
     check(act.strike == 1, "strikes", 14, 0x16);
     act = act_of(14, 0x3a, 1);
     check(act.fall > 1.4f, "lies", 14, 0x3a);
+    /* The Thorn Demon comes apart where it lies, and does not stand up again. */
+    act = act_of(0, 0x3a, 1);
+    check(act.gone > 0.75f && act.tall < 0.2f, "comes apart lying", 0, 0x3a);
     act = act_of(66, 0x1a, 1);
     check(act.strike == 1, "strikes", 66, 0x1a);
     /* The Amiga has the axe warriors as the PC has them, the barbarian not. */

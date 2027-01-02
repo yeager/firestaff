@@ -193,6 +193,10 @@ its square is, and depth only decides what hides what.
   eight such lamps. Original has no light of this kind.
 - The SPELL_MISSILES pictures 0, 3 and 6 are drawn as glowing balls and 2 and 4
   as lightning with a shine around it. `add_spell` holds the list.
+  Where 3 strikes (fields from 0x40 on) it is a burst of splinters, effect 36,
+  and 6 is a dark green cloud like 7.
+- A ball that floats in the party's own square is between the eye and the torch,
+  so the stone shader lights it from a little behind (`loose`).
 - The champion in a mirror is an ornament of its own (category 22), recorded
   before the machine around it. `cut_portrait` puts it on the machine's glass.
 - Graphics set 5 is the marsh. Its ground pictures fade into the gray of the

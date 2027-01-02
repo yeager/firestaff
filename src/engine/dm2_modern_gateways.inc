@@ -430,9 +430,11 @@ static void gate_trees(const Dm2Frame *frame, const DM2_ModernFixture *f)
                      reach * sinf(a), 5.2f, 1, 0, &bark);
         }
     }
+    const int leaves = s_dm2gl.count;
     for (int i = 0; i < (int)SDL_arraysize(crown); ++i)
         gate_leaves(frame, f, i, crown[i][0], crown[i][1], 5 * sinf(2.2f * (float)i), crown[i][2],
                     f->z < 1.3f ? 330 : f->z < 2.4f ? 190 : 100);
+    if (s_dm2gl.sixteen) lighten_leaves(leaves, 1.7f, 0);
 }
 
 /* 62: the altar with the sign of water. It fills its square. */
