@@ -14,14 +14,15 @@
 
 enum { M11_PAGE_WINDOW = 16, M11_PAGE_PARTS = 64 };
 
-enum { M11_PAGE_PLAIN, M11_PAGE_INKED, M11_PAGE_DARK, M11_PAGE_WORD };
+enum { M11_PAGE_PLAIN, M11_PAGE_INKED, M11_PAGE_DARK, M11_PAGE_WORD, M11_PAGE_CLOTH };
 
 /* A picture at a place on the page, in source pixels. */
 typedef struct M11_PagePart {
     int x, y, width, height;
     uint8_t ground, ink; /* Page colors under the picture and of its lines. */
     int inked; /* M11_PAGE_INKED: grey, takes the ink's color. M11_PAGE_DARK: darkened.
-                * M11_PAGE_WORD: inked, over the page itself instead of a ground. */
+                * M11_PAGE_WORD: inked, over the page itself instead of a ground.
+                * M11_PAGE_CLOTH: inked where the picture is pure grey. */
     const uint8_t *rgba; /* Straight alpha. */
     int pictureWidth, pictureHeight;
     /* An object in the middle 16x16 pixels, if any, and its shadow. */

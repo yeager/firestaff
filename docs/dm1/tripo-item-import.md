@@ -911,6 +911,11 @@ paints them from formulas; no model and no original pixel is used.
 - `m11_modern_page_pictures` checks recognition with an invented pattern, and
   that every known pattern has its picture.
 
+- `page-champion` is a marching champion seen from above, who faces the same
+  way as the party. Cloth and shield are pure grey and take the champion's
+  color. The three other directions, and Dungeon Master II's figures, are
+  enlarged as before.
+
 The lettering is not a picture. `src/engine/m11_modern_page_text.c` finds
 letters on the finished page by the game's own font, five pixels by six at
 every sixth pixel, in any color. The scaler then draws lines between their

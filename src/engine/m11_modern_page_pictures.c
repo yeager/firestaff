@@ -279,7 +279,8 @@ void m11_modern_page_draw(const M11_PagePart *part, const uint8_t palette[256][3
                 for (int c = 0; c < 3; ++c) {
                     int value = part->greyed ? seen[c] * 3 / 5 : seen[c];
                     if (part->inked == M11_PAGE_DARK) value /= 4;
-                    else if (part->inked) value = value < 128 ? ink[c] * value / 128 :
+                    else if (part->inked && (part->inked != M11_PAGE_CLOTH ||
+                             (seen[0] == seen[1] && seen[1] == seen[2]))) value = value < 128 ? ink[c] * value / 128 :
                         ink[c] + (255 - ink[c]) * (value - 128) / 127;
                     sum[c] += value * from[3];
                 }

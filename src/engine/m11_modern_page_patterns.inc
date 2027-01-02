@@ -73,3 +73,4 @@
 {0xC2160234A4191541u, "page-word-water", 3, 7, 46, 9, 0, 0, 0, 0, 3, 0},
 {0x576BED34C7782CE3u, "page-word-food", 3, 7, 35, 9, 0, 0, 0, 0, 3, 0},
 {0xF34F36B99BD36CB8u, "page-word-water", 3, 7, 46, 9, 0, 0, 0, 0, 3, 0},
+{0x738046B7C3EE50FBu, "page-champion", -2, 0, 20, 14, 0, 13, 4, 11, 4, 0},

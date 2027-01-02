@@ -1224,6 +1224,80 @@ def paint_words(o):
         c.save(np.repeat(grey[..., None], 3, 2), np.maximum(letter, 0.8 * shadow), 'word-' + name, o)
 
 
+def paint_figure(o):
+    """A champion seen from above, sword and shield ready. Cloth and shield are
+    pure grey, which the display turns into the champion's own color."""
+    from PIL import ImageFilter
+    w, h = 20, 14  # One pixel more on the left than the original.
+    q = Q // 2
+    yy, xx = (np.mgrid[0:h * q, 0:w * q] + 0.5) / q
+    xx = xx - 1
+
+    def soft(a, s):
+        im = Image.fromarray(np.uint8(np.clip(a, 0, 1) * 255)).filter(ImageFilter.GaussianBlur(s * q))
+        return np.asarray(im) / 255.0
+
+    def line(points, r0, r1):
+        """Rounded tube along points, from radius r0 to r1: height, or -1."""
+        best = np.full(xx.shape, -1.0)
+        n = len(points) - 1
+        for k, ((x0, y0), (x1, y1)) in enumerate(zip(points, points[1:])):
+            dx, dy = x1 - x0, y1 - y0
+            t = np.clip(((xx - x0) * dx + (yy - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+            r = r0 + (r1 - r0) * (k + t) / n
+            d = np.hypot(xx - x0 - t * dx, yy - y0 - t * dy)
+            best = np.maximum(best, np.where(d < r, np.sqrt(np.clip(r * r - d * d, 0, None)), -1))
+        return best
+
+    def dome(x, y, rx, ry, top):
+        d = ((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2
+        return np.where(d < 1, top * np.sqrt(np.clip(1 - d, 0, None)), -1)
+    grain = np.random.default_rng(5).random(xx.shape)
+    fine, rough = soft(grain, 0.05), soft(grain, 0.16)
+    fine, rough = (fine - 0.5) * 3, (rough - 0.5) * 9
+    turn = np.arctan2(yy - 10.1, xx - 9.0) + 0.45 * np.hypot(xx - 9.0, yy - 10.1)
+    strand = np.sin(turn * 17 + rough * 5) + 0.6 * np.sin(turn * 41 + rough * 9)
+    grey = lambda v: (v, v, v)
+    skin, steel, leather, hair = (0.80, 0.55, 0.42), (0.70, 0.74, 0.80), (0.34, 0.19, 0.09), (0.30, 0.15, 0.06)
+    arch = [(8.0 + k, 6.5 - 1.5 * math.sin(math.pi * k / 10)) for k in range(11)]
+    parts = [  # height, base height, color, roughness of the surface
+        (line([(5.2, 3.4), (11.8, 0.3)], 0.62, 0.3), 1.0, steel, 0.2 * fine),
+        (line([(3.9, 2.4), (6.0, 5.0)], 0.36, 0.36), 1.3, (0.72, 0.52, 0.16), fine * 0.3),
+        (line([(3.0, 9.0), (1.6, 7.6), (3.2, 4.9)], 1.35, 0.95), 0.5, skin, rough * 0.3),
+        (line([(3.1, 5.5), (4.0, 4.2)], 1.15, 1.05), 0.8, leather, rough),
+        (dome(4.6, 3.9, 1.0, 0.9, 0.9), 1.3, skin, rough * 0.3),
+        (line([(15.9, 9.4), (17.0, 8.0), (15.2, 6.6), (13.2, 6.7)], 1.3, 0.85), 0.5, skin, rough * 0.3),
+        (line(arch, 0.85, 0.85), 1.2, grey(0.42), fine * 0.5 + np.sin(xx * 6) * 0.12),
+        (dome(9.3, 10.4, 7.9, 3.5, 2.0), 1.0, grey(0.40), rough * 1.5 + np.sin(xx * 2.6 + rough * 2) * 0.5),
+        (dome(3.2, 9.6, 2.3, 1.9, 1.3), 1.9, grey(0.43), rough * 1.4),
+        (dome(15.5, 9.8, 2.2, 1.8, 1.3), 1.9, grey(0.43), rough * 1.4),
+        (dome(9.2, 10.5, 2.75, 2.85, 2.4), 3.0, hair, strand * 0.45 + rough * 1.2),
+    ]
+    rgb = np.zeros(xx.shape + (3,))
+    alpha = np.zeros(xx.shape)
+    for height, base, color, bump in parts:
+        mask = soft((height > 0) * 1.0, 0.03)
+        z = np.where(height > 0, height, 0) + base + 0.06 * bump
+        gy, gx = np.gradient(z, 1.0 / q)
+        n = np.dstack([-gx, -gy, np.full(z.shape, 1.1)])
+        n /= np.linalg.norm(n, axis=2, keepdims=True)
+        sun = np.clip(n @ (np.array([-0.5, -0.62, 0.60]) / np.linalg.norm([-0.5, -0.62, 0.60])), 0, 1)
+        shade = 0.42 + 0.85 * sun + 0.12 * bump * (height > 0)
+        glint = sun ** 24 * (0.9 if color is steel else 0.10)
+        shadow = soft((height > 0) * 1.0, 0.35)
+        shadow = np.roll(shadow, (int(0.5 * q), int(0.4 * q)), (0, 1))
+        rgb *= (1 - 0.55 * shadow)[..., None]
+        piece = np.clip(np.array(color) * shade[..., None] + glint[..., None], 0, 1)
+        if color[0] == color[1] == color[2]:
+            piece = np.repeat(piece[..., :1], 3, 2)
+        else:
+            piece[..., 0] = np.minimum(piece[..., 0], 0.96)  # Never pure grey.
+        rgb = np.where((mask > 0.5)[..., None], piece, rgb)
+        alpha = np.maximum(alpha, mask)
+    out = np.dstack([rgb, alpha])
+    Image.fromarray(np.uint8(np.clip(out, 0, 1) * 255 + 0.5), 'RGBA').save(o / 'page-champion.png', optimize=True)
+
+
 if __name__ == '__main__':
     target = Path(sys.argv[1])
     paint_face(target)
@@ -1231,3 +1305,4 @@ if __name__ == '__main__':
     paint_controls(target)
     paint_dm2(target)
     paint_words(target)
+    paint_figure(target)
