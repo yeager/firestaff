@@ -46,6 +46,7 @@
 - In DM1 Modern, empty flasks are clear glass, and the green gems in the walls have a proper shine.
 - In DM1 Modern, corridors fade into the dark. They ended in a black box three squares ahead, where a distant altar floated like a glowing chest.
 - In DM1 Modern, holes in side walls no longer have a white pixelated ring.
+- In CSB Modern, teleporters side by side form one field. Dark bars stood between them.
 - In DM1 Modern, distant mirrors in the Hall of Champions shine like glass. They had brown patches.
 - In DM1 Modern at 32:9, distant doors beside the view fade into the dark like the walls around them.
 - In DM1 Modern, distant wall corners no longer have dark strips or missing pieces.

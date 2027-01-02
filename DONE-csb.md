@@ -1,3 +1,10 @@
+## Teleporters side by side in CSB Modern
+
+Every field faded toward its own edges, so a row of teleporters had dark bars
+between the squares, as at level 8, 1 21 east. Neighbouring fields at the same
+distance now run on into each other, and their waves too. Looked at on FM Towns
+with software OpenGL. No test covers the joint.
+
 ## A right click while the party sleeps, Atari ST
 
 ReDMCSB lets a right click anywhere on the screen wake the party on Atari ST

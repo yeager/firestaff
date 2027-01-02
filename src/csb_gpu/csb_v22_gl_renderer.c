@@ -253,7 +253,7 @@ static const char scene_fragment_source[] =
     "#ifdef CSB_STRUCTURE\nconst int decal_mode=0;\n#else\nuniform int decal_mode;\n#endif\n"
     "layout(location=0) out vec4 result;"
     "layout(location=1) out vec4 motion;\n"
-    "#ifdef CSB_STRUCTURE\nconst int field_mode=0;\n#else\nuniform int field_mode;\n#endif\nuniform vec2 field_offset;"
+    "#ifdef CSB_STRUCTURE\nconst int field_mode=0;\n#else\nuniform int field_mode;\n#endif\nuniform vec2 field_offset;uniform vec3 field_joined;"
     "uniform sampler2D albedo_atlas; uniform sampler2D shadow_atlas;\n"
     "uniform sampler2D detail_atlas;\n"
     "uniform sampler2D environment_map;\n"
@@ -476,10 +476,11 @@ static const char scene_fragment_source[] =
     "float field_core=field.a*field.a;"
     /* Slow waves dim the sparks here and there, so that the four by four
      * tiles do not show. The haze thins out toward the edge. */
-    "float field_turn=field_offset.y*6.2832;vec2 fw=vertex_uv;"
+    "float field_turn=field_offset.y*6.2832;vec2 fw=vertex_uv+vec2(field_joined.z,0.0);"
     "float field_wave=0.72+0.42*sin(fw.x*19.0+field_turn+2.0*sin(fw.y*9.0-field_turn))"
     "*sin(fw.y*15.0+1.7*sin(fw.x*8.0+field_turn));"
-    "vec2 field_side=smoothstep(vec2(0.0),vec2(0.05),min(fw,1.0-fw));"
+    /* Fields in neighbouring squares run on into each other. */
+    "fw=vertex_uv;vec2 field_side=smoothstep(vec2(0.0),vec2(0.05),min(fw+vec2(field_joined.x,0.0),1.0-fw+vec2(field_joined.y,0.0)));"
     "float field_edge=field_side.x*field_side.y;"
     "field_cover=0.10*field_edge+0.30*field_core*field_wave;"
     "vec3 field_light=(field.rgb*field_core*(1.4+1.6*field_core)+halo.rgb*halo.a*1.1*field_edge"
@@ -5398,6 +5399,17 @@ static int draw_internal(
                     glUniform2f(glGetUniformLocation(state->scene_program,"field_offset"),
                         (field_tick&1u) ? 0.5f : 0.0f,(float)(field_tick&31u)/32.0f);
                 }
+                float joined[2]={0.0f,0.0f};
+                const CSB_V22_TeleporterField *own=&fields->fields[d];
+                for (int o=0;o<fields->count;++o) {
+                    const CSB_V22_TeleporterField *other=&fields->fields[o];
+                    if (other->fluxcage!=own->fluxcage ||
+                        other->position[0][2]!=own->position[0][2]) continue;
+                    if (fabsf(other->position[1][0]-own->position[0][0])<0.01f) joined[0]=1.0f;
+                    if (fabsf(other->position[0][0]-own->position[1][0])<0.01f) joined[1]=1.0f;
+                }
+                glUniform3f(glGetUniformLocation(state->scene_program,"field_joined"),
+                    joined[0],joined[1],own->position[0][0]+0.5f);
                 float vertices[6*CSB_V22_DRAW_VERTEX_FLOATS];
                 for (int v=0;v<6;++v) {
                     int k=corners[v];
