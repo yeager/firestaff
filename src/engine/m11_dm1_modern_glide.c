@@ -630,6 +630,8 @@ static struct {
     uint64_t revision;
 } s_glide;
 
+enum { FIRST_MS = 33 }; /* the longest step from the first picture of a glide */
+
 static uint64_t now_ms(void)
 {
     return s_glide.clock ? s_glide.clock + (SDL_GetTicks() - s_glide.set) : 0;
@@ -762,8 +764,22 @@ void M11_Dm1ModernGlide_End(const M11_GameViewState *view)
     (void)place_camera();
 }
 
+int M11_Dm1ModernGlide_KeepsFrame(const M11_GameViewState *view)
+{
+    const CSB_V22_GlidePose now = pose_of(view);
+    return s_glide.state.start && !view->inventoryPanelActive && !view->dialogOverlayActive &&
+        csb_v22_glide_same_pose(&s_glide.state.last, &now);
+}
+
 int M11_Dm1ModernGlide_Again(void)
 {
+    CSB_V22_Glide *g = &s_glide.state;
+    if (g->start && g->frames == 1) {
+        /* The first picture of the glide also sends the new view to the
+         * graphics card. That time must not be cut from the way. */
+        const uint64_t now = now_ms();
+        if (now > g->drawn + FIRST_MS) g->start += now - g->drawn - FIRST_MS;
+    }
     return s_glide.state.start && place_camera() && M11_Render_Dm1GlidePresent();
 }
 
@@ -771,6 +787,7 @@ int M11_Dm1ModernGlide_TestAt(int milliseconds)
 {
     if (!s_glide.state.start) return 0;
     M11_Dm1ModernGlide_SetClock(s_glide.state.start + (uint64_t)milliseconds);
-    s_glide.state.frames = 1;
+    s_glide.state.frames = 2;
+    s_glide.state.drawn = now_ms();
     return M11_Dm1ModernGlide_Again();
 }

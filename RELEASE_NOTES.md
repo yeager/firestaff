@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- In DM1 Modern, steps and turns glide also where a full picture takes long, as at high resolutions. The glide used to be cut short or given up.
 - In DM1 Modern, the save dialogs are made of worn iron and dark wood in torchlight instead of flat gray and orange. The small blots at the corners of their buttons are gone. Texts and buttons are in the same places.
 - In DM1 Modern, moss on distant walls gets darker with the stone around it. It was bright yellow-green and flat.
 - DM1 Modern draws views of a closed door as fast as other views. At 3840x2160 they took about four times as long.

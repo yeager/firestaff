@@ -183,6 +183,8 @@ static int state(void)
     view.world.party.mapX = 8;
     M11_Dm1ModernGlide_Begin(&view);
     CHECK(!M11_Dm1ModernGlide_Gliding());
+    /* A game tick's frame only waits for a glide that is under way. */
+    CHECK(!M11_Dm1ModernGlide_KeepsFrame(&view));
     M11_Dm1ModernGlide_Stop();
     CHECK(!M11_Dm1ModernGlide_WantsSide());
     return 0;

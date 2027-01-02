@@ -78,6 +78,9 @@ void M11_Dm1ModernGlide_Begin(const M11_GameViewState *view);
 void M11_Dm1ModernGlide_End(const M11_GameViewState *view);
 void M11_Dm1ModernGlide_Stop(void);
 int M11_Dm1ModernGlide_Gliding(void);
+/* Whether a frame that only a game tick asks for can wait until the glide has
+ * ended: the party stands where the glide leads, with no page or dialog up. */
+int M11_Dm1ModernGlide_KeepsFrame(const M11_GameViewState *view);
 /* Show the next step of the glide from the same pictures. Returns 0 when the
  * whole frame must be drawn again, as at the end. */
 int M11_Dm1ModernGlide_Again(void);

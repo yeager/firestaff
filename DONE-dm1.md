@@ -1,3 +1,12 @@
+## The glide on slower graphics in DM1 Modern
+
+On a busy Ryzen 9 9950X3D's own graphics the glide gave up after a few moves at
+1920x1080 and above, because game ticks asked for full pictures in the middle of
+it. Such a picture now waits until the party has arrived. In the real window at
+1280x800 with software drawing, eight moves showed no picture on the way before;
+after the change each move showed 9 to 11, except while shaders were compiled.
+Not yet measured again on the graphics chip.
+
 ## Save dialogs in DM1 Modern
 
 The original's dialogs (F0427) were enlarged as flat gray and orange with blots at

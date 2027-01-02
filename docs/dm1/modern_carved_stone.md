@@ -547,6 +547,12 @@ finished pictures of both squares and lays them on the map.
   or into a false wall, or for a while after frames slower than 70 ms. Another
   page, such as the inventory, ends the glide. The still views before and
   after it are the same pixels as without the glide.
+- Game ticks come five to six times a second, and each asks for a new full
+  picture, which can take longer than half the glide. The main loop lets such a
+  picture wait until the party has arrived (`M11_Dm1ModernGlide_KeepsFrame`), at
+  most 180 ms. A new step, a click, a page or a dialog does not wait. The time
+  that the first picture takes to reach the graphics card is not cut from the
+  way either.
 
 The capture tool takes `glideF90` in front of a place for 90 ms into a step
 ahead to that place, `B`, `W`, `E` for a step back, left and right, and `L`,

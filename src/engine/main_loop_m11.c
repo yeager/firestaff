@@ -23022,6 +23022,8 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         m11_present_launcher(launcherFramebuffer, modernRgba, useModern);
     }
     int gameFrameNeedsPresent = 0;
+    int gameFrameFromTick = 0; /* Nothing but a game tick asks for the frame. */
+    int gameFrameWaits = 0;    /* Such a frame waits for the end of a glide. */
     uint32_t nexusViewClock = 0;
     uint32_t foodClockLastMs = (uint32_t)SDL_GetTicks();
     unsigned int observedLaunchSerial = 0;
@@ -23878,6 +23880,7 @@ native_end_return_to_menu:
         {
             int dm2TimedMediaRedraw = 0;
             int csbStartupSourceRedraw = 0;
+            gameFrameFromTick = !gameFrameNeedsPresent;
             /* GAMELOOP.C:219: source freeze keeps servicing input/PIT/VBlank
              * but cannot retain host movement debt for the restored lists. */
             if (dm1OriginalFrozenBeforeInput != M11_GameView_Dm1OriginalFrozen(&gameView)) {
@@ -24093,9 +24096,19 @@ native_end_return_to_menu:
 #endif
             /* DM1 Modern moves the pictures it has. The last step of the
              * glide draws the frame again. */
-            if (!gameFrameNeedsPresent && M11_Dm1ModernGlide_Gliding()) {
-                if (!M11_Dm1ModernGlide_Again())
-                    (void)m11_present_game_frame(&gameView, NULL);
+            if (M11_Dm1ModernGlide_Gliding() && (!gameFrameNeedsPresent ||
+                (gameFrameFromTick && !gameView.v1FoodAwaitingPresentation &&
+                 M11_Dm1ModernGlide_KeepsFrame(&gameView)))) {
+                /* A new view can take longer than half the glide. What a tick
+                 * changed is drawn when the party has arrived. */
+                gameFrameWaits |= gameFrameNeedsPresent;
+                gameFrameNeedsPresent = 0;
+                if (!M11_Dm1ModernGlide_Again()) {
+                    if (gameFrameWaits) gameFrameNeedsPresent = 1;
+                    else (void)m11_present_game_frame(&gameView, NULL);
+                }
+            } else if (gameFrameWaits) {
+                gameFrameNeedsPresent = 1;
             } else if (!gameFrameNeedsPresent && (gliding ||
                 (motionVisible && motionNow >= motionNext))) {
                 (void)m11_present_game_frame(&gameView, NULL);
@@ -24137,6 +24150,7 @@ native_end_return_to_menu:
                 }
             }
             if (gameFrameNeedsPresent) {
+                gameFrameWaits = 0;
                 const Uint64 perfRenderStart = o->debug
                     ? SDL_GetPerformanceCounter() : 0;
                 DM1_V1_AutoMap_RecordVisitPc34Compat(&gameView);
