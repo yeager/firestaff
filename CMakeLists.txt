@@ -82737,6 +82737,16 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "SAVE=${CMAKE_CURRENT_BINARY_DIR}/theron_panels.bram")
     set_property(TEST theron_dm1_panels_jp PROPERTY ENVIRONMENT
         "SAVE=${CMAKE_CURRENT_BINARY_DIR}/theron_panels_jp.bram")
+    add_test(NAME theron_dm1_mirror COMMAND test_theron_dm1_playthrough --new
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/mirror.txt")
+    add_test(NAME theron_dm1_mirror_jp COMMAND test_theron_dm1_playthrough --jp --new
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/mirror-jp.txt")
+    set_tests_properties(theron_dm1_mirror theron_dm1_mirror_jp PROPERTIES
+        LABELS "theron;input;runtime;real_data" SKIP_RETURN_CODE 77 TIMEOUT 120)
+    set_property(TEST theron_dm1_mirror PROPERTY ENVIRONMENT
+        "SAVE=${CMAKE_CURRENT_BINARY_DIR}/theron_mirror.bram")
+    set_property(TEST theron_dm1_mirror_jp PROPERTY ENVIRONMENT
+        "SAVE=${CMAKE_CURRENT_BINARY_DIR}/theron_mirror_jp.bram")
     add_test(NAME theron_dm1_formation COMMAND test_theron_dm1_playthrough --new
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/formation.txt")
     set_tests_properties(theron_dm1_formation PROPERTIES

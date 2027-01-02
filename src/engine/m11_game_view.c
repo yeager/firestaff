@@ -62888,7 +62888,9 @@ static M11_GameInputResult m11_dispatch_source_panel_candidate(M11_GameViewState
                     break;
                 }
             }
-        } else if (m11_point_in_rect(x, y, 104, 86, 55, 57)) {
+        } else if (m11_point_in_rect(x, y, 104, 86,
+                                     state->theronCampaign ? 114 : 55, 57)) {
+            /* Theron's Quest has no reincarnation: one wide RESURRECT. */
             candidate_command = 160;
         } else if (m11_point_in_rect(x, y, 163, 86, 55, 57)) {
             candidate_command = 161;
@@ -66329,8 +66331,12 @@ static M11_GameInputResult m11_dispatch_source_parent(M11_GameViewState *state,
                 state->world.party.activeChampionIndex<0 ||
                 state->world.party.activeChampionIndex>=state->world.party.championCount)
                 return M11_GAME_INPUT_IGNORED;
-        } else if(m11_dm1_hoc_menu_route_blocks_normal_input(state))
+        } else if(m11_dm1_hoc_menu_route_blocks_normal_input(state)) {
+            if(state->theronCampaign &&
+               DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state)!=THING_NONE)
+                return M11_GAME_INPUT_IGNORED;
             return m11_dispatch_source_panel_candidate(state,x,y);
+        }
         int slot=0;
         if(!m11_process_v1_inventory_pointer_target(state,x,y,&slot))return M11_GAME_INPUT_IGNORED;
         state->v1InventoryDragActive=1;state->v1InventoryDragSourceSlotBox=slot;*dragCommitted=1;
@@ -95150,7 +95156,9 @@ int M11_GameView_Dm2LiftedChampion(const M11_GameViewState* state,
 int DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(M11_GameViewState* state,
                                         unsigned short thing) {
     if (!state || thing == THING_NONE || thing == THING_ENDOFLIST) return 0;
-    if (state->candidateMirrorPanelActive) {
+    /* CHAMPION.C F0302 refuses only the status box hands (slot boxes 0 to 7) of
+     * a candidate: in Theron's Quest the things on the page can be lifted. */
+    if (state->candidateMirrorPanelActive && !state->theronCampaign) {
         /* ReDMCSB: COMMAND.C F0380 lines 2159-2180 and 2303-2367 route
          * ordinary status, inventory, spell, action, rest, and save
          * commands around G0299_ui_CandidateChampionOrdinal while C040 owns
@@ -95183,7 +95191,7 @@ int DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(M11_GameViewState* state,
 
 void DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(M11_GameViewState* state) {
     if (!state) return;
-    if (state->candidateMirrorPanelActive) {
+    if (state->candidateMirrorPanelActive && !state->theronCampaign) {
         /* ReDMCSB: COMMAND.C F0380 keeps C040/G0299 as the active command
          * surface. Direct helper calls must not clear G4055-style
          * leader-hand state while a candidate panel owns input. */

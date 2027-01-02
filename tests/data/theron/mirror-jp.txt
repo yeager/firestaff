@@ -1,0 +1,34 @@
+# The Japanese page of a hero in a mirror.  Its things can be lifted and put back; with
+# one in the hand neither choice answers.  The whole width says RESURRECT.
+skip
+go 3 2 1
+touch
+wait 4
+looks 0 30 224 139 0x4c8c059a
+point 45 84
+wait 4
+looks 0 30 224 139 0x46dcfd58
+point 200 118
+wait 1
+point 150 165
+wait 1
+looks 0 30 224 139 0x46dcfd58
+point 45 84
+wait 4
+looks 0 30 224 139 0x4c8c059a
+# CANCEL, and then the right half of RESURRECT.
+point 150 165
+wait 1
+looks 0 30 224 139 0x1e650ceb
+touch
+wait 4
+point 200 118
+wait 1
+looks 0 30 224 139 0x76601e9f
+go 3 5 2
+touch
+point 200 118
+go 2 1 0
+touch
+point 200 118
+party

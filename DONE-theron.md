@@ -18456,3 +18456,8 @@ boxes at the top and the spell panel were compared point by point.
   name of the thing in the hand stood four points too high, a click on the
   portrait of an open page changed the leader (only the line of the name does),
   and falling asleep with the list of attacks open left a scrap of it.
+- The page of a hero in a mirror: RESURRECT answers over its whole width (the
+  right half opened Dungeon Master's page for a new name), the things can be
+  lifted and put back, and with one in the hand neither RESURRECT nor CANCEL
+  answers. About 500 random clicks at a mirror agree with the original; one trace is
+  left: pressing the eye with a lifted thing leaves a small arrow there.
