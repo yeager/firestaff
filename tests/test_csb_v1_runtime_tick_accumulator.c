@@ -20894,6 +20894,11 @@ static void test_csb_native_save_keeps_things_in_flight(void)
         event.c_cell = EXPLOSION_CELL_CENTERED;
         event.c_effect = C007_EXPLOSION_POISON_CLOUD;
         (void)csb_v1_runtime_add_timeline_event(profile, &event);
+        event.type = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
+        event.priority = 250;
+        event.b_mapX = 2; event.b_mapY = 2;
+        event.c_cell = 0; event.c_effect = 9;
+        (void)csb_v1_runtime_add_timeline_event(profile, &event);
         before = profile->projectiles;
         *queue = profile->timeline_queue;
 
@@ -20906,13 +20911,17 @@ static void test_csb_native_save_keeps_things_in_flight(void)
                                     &dungeon, 0, 1, 1)) == 14),
               "the object is in its C14, or on the floor when none is free");
         if (full) {
-            CHECK(queue->eventCount == 1,
+            CHECK(queue->eventCount == 2,
                   "an event without a C14 is not saved");
             free(profile); free(queue);
             continue;
         }
         for (i = 0; i < queue->eventCount; ++i) {
-            const struct DM1_Event_V1 *e = &queue->events[queue->timeline[i]];
+            struct DM1_Event_V1 *e = &queue->events[queue->timeline[i]];
+            if (e->type == DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) {
+                CHECK(e->c_cell == 9, "C.Ticks is the first byte of C");
+                e->c_effect = 0x6a; /* the original leaves anything there */
+            }
             if (e->type == DM1_EVENT_MOVE_PROJECTILE)
                 CHECK((towns ? (e->c_effect << 8) | e->c_cell
                              : (e->c_cell << 8) | e->c_effect) ==
@@ -20929,8 +20938,15 @@ static void test_csb_native_save_keeps_things_in_flight(void)
         profile->timeline_queue = *queue;
         csb_v1_runtime_native_effects_import_pc34(profile, format);
         CHECK(profile->projectiles.count == 2 && profile->explosions.count == 1 &&
-              profile->timeline_queue.eventCount == 3,
+              profile->timeline_queue.eventCount == 4,
               "the loaded save has both projectiles and the cloud");
+        for (i = 0; i < profile->timeline_queue.eventCount; ++i) {
+            const struct DM1_Event_V1 *e = &profile->timeline_queue.events[
+                profile->timeline_queue.timeline[i]];
+            CHECK(e->type != DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 ||
+                  (e->c_cell == 0 && e->c_effect == 9),
+                  "a creature keeps the time between its aspect and behavior");
+        }
         for (i = 0; i < 2; ++i) {
             const struct ProjectileInstance_Compat *a = &before.entries[i];
             const struct ProjectileInstance_Compat *b = NULL;
@@ -22630,6 +22646,7 @@ static void test_offparty_group_teleporter_hands_off_to_party_map(void)
         setup_offparty_group_fixture(
             &deferred_profile, &deferred_dungeon,
             deferred_raw, sizeof(deferred_raw));
+        deferred_profile.variant_id = CSB_V1_VARIANT_ST21_EN;
         deferred_profile.party_x = 2;
         deferred_profile.party_y = 2;
         deferred_dungeon.square_first_thing_count = 3;
@@ -22687,6 +22704,13 @@ static void test_offparty_group_teleporter_hands_off_to_party_map(void)
         CHECK(find_queued_event_type(
                   &deferred_profile, DM1_EVENT_MOVE_GROUP_SILENT) == 0,
               "F0181 frees the reaction's slot before C60 is added");
+        {
+            /* F0265 stores the group's Thing in C.Slot, a 68000 word. */
+            const struct DM1_Event_V1 *waiting =
+                &deferred_profile.timeline_queue.events[0];
+            CHECK(waiting->c_cell == 0x10u && waiting->c_effect == 0u,
+                  "C60 holds its group in the Atari ST's byte order");
+        }
         CHECK(count_queued_event_type(
                   &deferred_profile,
                   DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,

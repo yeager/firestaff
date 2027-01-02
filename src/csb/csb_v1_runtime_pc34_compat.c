@@ -507,6 +507,16 @@ static void csb_v1_runtime_native_effects_reorder(
     }
 }
 
+/* GROUP.C F0208: the events of creatures (C29 to C41) hold C.Ticks, the time
+ * between a creature's aspect and its behavior, in the first byte of their
+ * last word. Here it lives in c_effect. The original never sets the second
+ * byte, so a save of the original has anything there. */
+static int csb_v1_runtime_event_has_creature_ticks(uint8_t type)
+{
+    return type >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+           type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3;
+}
+
 /* Write the live projectiles and explosions into a private dungeon clone and
  * a private event queue. */
 int csb_v1_runtime_native_effects_export_pc34(
@@ -583,6 +593,9 @@ int csb_v1_runtime_native_effects_export_pc34(
             event->priority = 0;
             csb_v1_runtime_native_event_word(
                 format, thing, &event->c_cell, &event->c_effect);
+        } else if (csb_v1_runtime_event_has_creature_ticks(event->type)) {
+            event->c_cell = event->c_effect;
+            event->c_effect = 0;
         }
     }
     for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
@@ -721,6 +734,9 @@ void csb_v1_runtime_native_effects_import_pc34(
             event->priority = (uint8_t)slot;
             event->c_cell = (uint8_t)input.cell;
             event->c_effect = (uint8_t)input.explosionType;
+        } else if (csb_v1_runtime_event_has_creature_ticks(event->type)) {
+            event->c_effect = event->c_cell;
+            event->c_cell = 0;
         }
     }
     if (changed) csb_v1_runtime_native_effects_reorder(queue);
@@ -1330,6 +1346,24 @@ static int csb_v1_runtime_native_words_are_big_endian(CSB_V1_VariantId variant)
            variant == CSB_V1_VARIANT_AMIGA31_MULTI ||
            variant == CSB_V1_VARIANT_AMIGA35_EN ||
            variant == CSB_V1_VARIANT_AMIGA35_MULTI;
+}
+
+/* TIMELINE.C F0252: C.Slot of a C60/C61 event is one word in the edition's
+ * own byte order, as saved games hold it. Older Firestaff saves of the
+ * Atari ST and Amiga editions hold its two bytes the other way round; no
+ * group has such a word, so those are still understood. */
+static uint16_t csb_v1_runtime_group_event_thing(
+    const CSB_V1_RuntimeProfile *profile,
+    const struct DM1_DispatchRecord_V1 *record)
+{
+    uint16_t low_first = (uint16_t)(((record->effect & 0xff) << 8) |
+                                    (record->cell & 0xff));
+    uint16_t high_first = (uint16_t)(((record->cell & 0xff) << 8) |
+                                     (record->effect & 0xff));
+
+    return csb_v1_runtime_native_words_are_big_endian(profile->variant_id) &&
+                   THING_GET_TYPE(high_first) == THING_TYPE_GROUP
+        ? high_first : low_first;
 }
 
 /* G0407's SCENT bitfield. In the running Atari ST 2.1 program MapX is in the
@@ -8980,8 +9014,13 @@ static void csb_v1_runtime_schedule_move_group_event(
         : DM1_EVENT_MOVE_GROUP_SILENT);
     event.b_mapX = (uint8_t)target_x;
     event.b_mapY = (uint8_t)target_y;
-    event.c_cell = (uint8_t)(group_thing & 0xFFu);
-    event.c_effect = (uint8_t)((group_thing >> 8) & 0xFFu);
+    if (csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
+        event.c_cell = (uint8_t)(group_thing >> 8);
+        event.c_effect = (uint8_t)group_thing;
+    } else {
+        event.c_cell = (uint8_t)group_thing;
+        event.c_effect = (uint8_t)(group_thing >> 8);
+    }
     (void)dm1v1_event_add(&profile->timeline_queue, &event);
 }
 
@@ -12291,8 +12330,7 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
 
     if (!profile || !record || !profile->dungeon_handle) return -1;
     dungeon = profile->dungeon_handle;
-    group_thing = (uint16_t)(((uint16_t)(record->effect & 0xFF) << 8) |
-                             (uint16_t)(record->cell & 0xFF));
+    group_thing = csb_v1_runtime_group_event_thing(profile, record);
     target_level = record->mapIndex;
     target_x = record->mapX;
     target_y = record->mapY;
@@ -12450,8 +12488,7 @@ int csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(
         return 0;
     }
     dungeon = profile->dungeon_handle;
-    group_thing = (uint16_t)(((uint16_t)(record->effect & 0xff) << 8) |
-                             (uint16_t)(record->cell & 0xff));
+    group_thing = csb_v1_runtime_group_event_thing(profile, record);
     memset(&receipt, 0, sizeof(receipt));
     if (!csb_v1_runtime_f0252_group_move_receipt_pc34(
             profile, record, &receipt.move)) {
@@ -25312,8 +25349,7 @@ int csb_v1_runtime_f0252_group_move_receipt_pc34(
          record->eventType != DM1_EVENT_MOVE_GROUP_AUDIBLE)) {
         return 0;
     }
-    group_thing = (uint16_t)(((uint16_t)(record->effect & 0xff) << 8) |
-                             (uint16_t)(record->cell & 0xff));
+    group_thing = csb_v1_runtime_group_event_thing(profile, record);
     if (THING_GET_TYPE(group_thing) != THING_TYPE_GROUP ||
         record->mapIndex < 0 || record->mapIndex >=
             profile->dungeon_handle->level_count ||

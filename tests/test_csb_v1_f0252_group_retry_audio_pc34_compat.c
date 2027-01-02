@@ -53,7 +53,9 @@ static void make_dungeon(CSB_V1_DungeonData *dungeon, unsigned char *raw,
     put_le16(raw, 86, 7u);
 }
 
-static void run_retry(int audible)
+/* word_order: 0 low byte first, 1 Atari ST, 2 Atari ST saved by an older Firestaff
+ * with the two bytes of C.Slot the other way round. */
+static void run_retry(int audible, int word_order)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -65,6 +67,7 @@ static void run_retry(int audible)
     make_dungeon(&dungeon, raw, sizeof(raw));
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
+    if (word_order) profile.variant_id = CSB_V1_VARIANT_ST21_EN;
     profile.dungeon_handle = &dungeon;
     profile.party_x = 0;
     profile.party_y = 0;
@@ -74,8 +77,8 @@ static void run_retry(int audible)
     event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
     event.b_mapX = 1;
     event.b_mapY = 0;
-    event.c_cell = (unsigned char)(group & 0xffu);
-    event.c_effect = (unsigned char)(group >> 8);
+    event.c_cell = (unsigned char)(word_order == 1 ? group >> 8 : group);
+    event.c_effect = (unsigned char)(word_order == 1 ? group : group >> 8);
     requests_before = profile.audio_runtime.totalRequests;
 
     CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
@@ -85,6 +88,7 @@ static void run_retry(int audible)
     CHECK(get_le16(raw, 64) == THING_ENDOFLIST &&
               get_le16(raw, 66) == group,
           "F0252 commits the linked raw C04 relocation before audio");
+    if (word_order) return; /* the Atari ST has its own sound numbers */
     if (audible) {
         CHECK(profile.audio_runtime.totalRequests == requests_before + 2u &&
                   profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
@@ -208,8 +212,8 @@ int main(void)
     const unsigned short group = (unsigned short)(THING_TYPE_GROUP << 10);
 
     run_blocked_retry_releases_active_group();
-    run_retry(0);
-    run_retry(1);
+    for (int order = 0; order < 3; ++order) run_retry(0, order);
+    for (int order = 0; order < 3; ++order) run_retry(1, order);
     run_offparty_retry(0);
     run_offparty_retry(1);
 

@@ -95,8 +95,15 @@ static int runtime_keeps_saved_events(const CSB_V1_RuntimeProfile *runtime,
 {
     int i, j, level = runtime->current_level;
     for (i = 0; i < saved->maxEvents; ++i) {
-        const struct DM1_Event_V1 *event = &saved->events[i];
+        struct DM1_Event_V1 kept = saved->events[i];
+        const struct DM1_Event_V1 *event = &kept;
         if (!event->type || is_party_map_group_event(event, level)) continue;
+        if (event->type >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+            event->type <= 41u) {
+            /* C.Ticks is the first byte of C and lives in c_effect here. */
+            kept.c_effect = kept.c_cell;
+            kept.c_cell = 0u;
+        }
         for (j = 0; j < runtime->timeline_queue.maxEvents; ++j)
             if (memcmp(&runtime->timeline_queue.events[j], event,
                        sizeof(*event)) == 0) break;

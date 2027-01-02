@@ -93,6 +93,26 @@ whatever the door (`csb_v1_atari_f0128_square_has_door_passes`). Amiga
 and FM Towns were right. Found by a random round against the original, in
 which the blast draws two random numbers.
 
+## Creatures in Atari ST, Amiga and FM Towns saves
+
+Two fields of the events in a saved game did not stand as the original has
+them (GROUP.C F0208, TIMELINE.C F0252, MOVESENS.C F0265):
+
+- A creature that waits for a free square is kept in a C60 or C61 event with
+  its Thing in C.Slot. Atari ST and Amiga saves of Firestaff held that word
+  with its bytes swapped, so the original put something else on the square, and
+  a creature in a save of the original never arrived in Firestaff. Saves
+  written before this change still load.
+- The time between a creature's aspect and its behavior (C.Ticks, events C29 to
+  C41) is the first byte of the event's last word. Firestaff wrote and read the
+  second one. Nobody will have seen this: after a load F0195 gives the creatures
+  on the party's level new events, and the others do not use the value.
+
+Found by playing the scripted walk in the original Atari ST program beside
+Firestaff: with the fix its third and fourth section are alike in every tick.
+Tests: `test_csb_v1_f0252_group_retry_audio_pc34_compat`,
+`test_csb_v1_runtime_tick_accumulator`.
+
 ## Creatures made when the dungeon has no free group record
 
 When every group record is in use, a creature generator takes an old group

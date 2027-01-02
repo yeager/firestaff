@@ -240,6 +240,15 @@ compared after every tick of about 1,300 random rounds with ST 2.1, see
 `docs/parity/ORIGINAL_EMULATOR_COMPARISON.md` and `DONE-csb.md`. Left: a real
 keyboard, mouse and loudspeaker.
 
+Known and left as it is, champion icons on the Atari ST: a champion who turns
+or dies while an icon is held can leave an old icon on the original's screen.
+The pointer there puts back what it covered (48 pixels wide, over the left icon
+as well), and an icon that is let go is drawn in the direction it was picked up
+in, until the next turn or click redraws it. Firestaff shows the real party.
+A champion who dies while the party sleeps makes the original draw the row of
+names over the spells again without its hatching (F0393); Firestaff keeps the
+hatching until the party wakes.
+
 Known and left as it is: the original keeps one shrunken picture for the left
 and the right side wall (F0491, G0190). A mirror two squares away is 10 pixels
 wide on the left and 11 on the right (G0205, set 5), so the side seen second
