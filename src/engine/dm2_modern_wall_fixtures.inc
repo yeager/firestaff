@@ -5,6 +5,7 @@
 
 static const Dm2Paint s_paintSteel = { {0.72f, 0.74f, 0.77f}, 1 };
 static const Dm2Paint s_paintPlate = { {0.52f, 0.53f, 0.50f}, 1 };
+static const Dm2Paint s_paintPipe = { {0.60f, 0.63f, 0.56f}, 3 };
 static const Dm2Paint s_paintGray = { {1.20f, 1.18f, 1.05f}, 0 };
 static const Dm2Paint s_paintRust = { {0.95f, 0.38f, 0.08f}, 0 };
 static const Dm2Paint s_paintBrass = { {1.55f, 0.90f, 0.22f}, 1 };
@@ -171,7 +172,7 @@ static void wall_stud(const DM2_ModernFixture *f, float x, float y, float r, flo
 /* A riveted plate that holds a pipe. */
 static void wall_bracket(const DM2_ModernFixture *f, float x0, float y0, float x1, float y1)
 {
-    wall_box(f, x0, y0, x1, y1, 7.0f, &s_paintPlate);
+    wall_box(f, x0, y0, x1, y1, 7.0f, &s_paintPipe);
     for (int i = 0; i < 4; ++i)
         wall_stud(f, i & 1 ? x1 - 3.5f : x0 + 3.5f, i & 2 ? y1 - 3.5f : y0 + 3.5f, 1.3f, 7.0f,
                   &s_paintSteel);
@@ -180,22 +181,27 @@ static void wall_bracket(const DM2_ModernFixture *f, float x0, float y0, float x
 static void wall_frame(const DM2_ModernFixture *f, float x0, float y0, float x1, float y1)
 {
     const float w = 4.5f;
-    wall_box(f, x0, y0, x1, y0 + w, 7.0f, &s_paintPlate);
-    wall_box(f, x0, y1 - w, x1, y1, 7.0f, &s_paintPlate);
-    wall_box(f, x0, y0 + w, x0 + w, y1 - w, 6.5f, &s_paintPlate);
-    wall_box(f, x1 - w, y0 + w, x1, y1 - w, 6.5f, &s_paintPlate);
+    wall_box(f, x0, y0, x1, y0 + w, 7.0f, &s_paintPipe);
+    wall_box(f, x0, y1 - w, x1, y1, 7.0f, &s_paintPipe);
+    wall_box(f, x0, y0 + w, x0 + w, y1 - w, 6.5f, &s_paintPipe);
+    wall_box(f, x1 - w, y0 + w, x1, y1 - w, 6.5f, &s_paintPipe);
 }
+
+static void wall_ball(const DM2_ModernFixture *f, float x, float y, float out, float wide,
+                      float tall, float deep, const Dm2Paint *paint);
 
 static void wall_curve(const DM2_ModernFixture *f, const float (*at)[2], int count, float out,
                        float r, const Dm2Paint *paint)
 {
     for (int i = 0; i + 1 < count; ++i)
         wall_bar(f, at[i][0], at[i][1], out, at[i + 1][0], at[i + 1][1], out, r, r, 3, paint);
+    /* No gap shows on the outside of a bend. */
+    for (int i = 1; i + 1 < count; ++i) wall_ball(f, at[i][0], at[i][1], out, r, r, r, paint);
 }
 
 static void wall_pipe(const DM2_ModernFixture *f, float from, float to)
 {
-    wall_bar(f, from, 64, 3.6f, to, 64, 3.6f, 3.4f, 3.4f, 3, &s_paintPlate);
+    wall_bar(f, from, 64, 3.6f, to, 64, 3.6f, 3.4f, 3.4f, 3, &s_paintPipe);
     if (from < 33) wall_bracket(f, 27, 53, 54, 75);
     if (to > 191) wall_bracket(f, 170, 53, 197, 75);
 }
@@ -500,7 +506,7 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         if (f->type == 86) bend.heading = !bend.heading;
         wall_pipe(&bend, 32, 114);
         wall_bracket(&bend, 88, 53, 115, 75);
-        wall_curve(&bend, elbow, SDL_arraysize(elbow), 3.6f, 3.4f, &s_paintPlate);
+        wall_curve(&bend, elbow, SDL_arraysize(elbow), 3.6f, 3.4f, &s_paintPipe);
         wall_bracket(&bend, 133, 102, 160, 121);
         break;
     }
@@ -521,7 +527,7 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         wall_climbing_pole(frame, f, 42, 51);
         break;
     case 35: {
-        static const Dm2Paint gray = { {1.15f, 1.17f, 1.10f}, 1 };
+        static const Dm2Paint gray = { {0.72f, 0.77f, 0.66f}, 3 };
         static const float hook[][2] = { {87, 121}, {87, 82}, {90, 70}, {98, 60}, {110, 54},
                                          {131, 51} };
         wall_bar(f, 111, 121, 5, 111, 0, 5, 5, 5, 3, &gray);

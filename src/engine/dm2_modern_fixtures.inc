@@ -803,6 +803,7 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         {0.265f, 0.22f}, {0.26f, 0.32f}, {0.275f, 0.42f}, {0.32f, 0.54f}, {0.40f, 0.64f},
         {0.50f, 0.74f} };
     static const Dm2Paint clay = { {1.10f, 0.53f, 0.11f}, 0 };
+    static const Dm2Paint drab = { {0.66f, 0.72f, 0.58f}, 3 };
     float boulder[21][2];
     const float base = -DM2_SCENE_GROUND, x = f->x, z = f->z;
     if (f->wall == 5) { add_gateway(frame, f); return; }
@@ -815,7 +816,7 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         if (f->type == 8) stand_mark(frame, f);
         break;
     case 39:
-        add_turned(frame, x, z, base, pipe, SDL_arraysize(pipe), 32, 3, &s_paintStone, 0);
+        add_turned(frame, x, z, base, pipe, SDL_arraysize(pipe), 40, 3, &drab, 0);
         break;
     case 36:
         add_turned(frame, x, z, base, bollard, SDL_arraysize(bollard), 40, 3, &s_paintStone, 0);
