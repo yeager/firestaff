@@ -57605,6 +57605,13 @@ static int m11_v1_movement_arrow_visual_mask_for_input(M12_MenuInput input);
 static int m11_csb_hold_key(M11_GameViewState *state, M12_MenuInput input)
 {
     if (!m11_csb_click_must_wait(state)) return 0;
+    /* FM Towns puts save, rest and freeze in its own queue behind the step
+     * (F0361). They wait here only behind something that waits here already. */
+    if (!state->csbWaitingClickCount &&
+        !(input >= M12_MENU_INPUT_CHAMPION_1_INVENTORY &&
+          input <= M12_MENU_INPUT_CHAMPION_4_INVENTORY) &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile))
+        return 0;
     if (m11_v1_movement_arrow_visual_mask_for_input(input)) {
         if (!state->csbWaitingClickCount) return 0;
     } else if (!(input >= M12_MENU_INPUT_CHAMPION_1_INVENTORY &&
