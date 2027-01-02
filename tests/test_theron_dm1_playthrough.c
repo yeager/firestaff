@@ -1245,6 +1245,11 @@ static int script(FILE *file) {
             tick(1);
             continue;
         }
+        if (sscanf(l, "hurt %d", &x) == 1) { /* shows a wound; the health stays */
+            st.championDamageTimer[0] = x ? 4 : 0;
+            st.championDamageAmount[0] = x;
+            continue;
+        }
         if (sscanf(l, "blow %d", &x) == 1) { /* shows a result; the blow itself is not made */
             st.dm1ActionResultG0513 = x;
             st.dm1ActionIconsTick = (uint32_t)st.world.gameTick + 1u;

@@ -15,6 +15,14 @@ blow -1
 looks 233 75 87 45 0x5fd7603b
 blow -2
 looks 233 75 87 45 0x4bddcbdc
+# The red strip of a wound, and the red burst over the portrait.
+hurt 32
+looks 0 0 70 29 0x142b4006
+point 60 15
+hurt 7
+looks 0 0 70 29 0x5825ac9e
+hurt 0
+point 60 15
 wait 3
 point 60 15
 # Modern shows the drawn picture of the jerkin.

@@ -1530,7 +1530,8 @@ static void build_interface(const Block* b, Graphic* set, const PictureTable* ic
         graphic_fill(g, 57, 0, 1, 45, 4u);
     }
     if (graphic_new(set, 14, 88, 45, 10u)) draw_site(b, &set[14], 0xd0b, 0xd05, 4, 0);
-    if (graphic_new(set, 15, 45, 7, 8u)) draw_site(b, &set[15], 0x217b, 0x217b, 0, 0);
+    /* The strip over a hero's name starts one point to the right. */
+    if (graphic_new(set, 15, 45, 7, 8u)) draw_site(b, &set[15], 0x217b, 0x217b, 1, 0);
     if (graphic_new(set, 16, 32, 29, 10u)) draw_site(b, &set[16], 0x2170, 0x2170, 0, 0);
     if (graphic_new(set, 17, 224, 136, 12u)) {
         Graphic* g = &set[17];

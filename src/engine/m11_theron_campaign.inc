@@ -1181,7 +1181,8 @@ static void m11_theron_status_box(const M11_GameViewState* state, unsigned char*
         if (now[i] * 25 >= most[i])
             m11_theron_move(to, from, x + 46 + 7 * i, 0, 3, 29, toX + 52 + 6 * i, 0);
     }
-    if (from[x + 1] == 12u) return;
+    /* A portrait, or the red strip of a blow, which has its own colours. */
+    if (from[x + 1] == 12u || from[x + 1] == 8u) return;
     m11_theron_name_colours(to, toX, 0, 43, 7);
     /* The hand boxes are one column wider than Dungeon Master's. */
     for (i = 9; i < 27; ++i) {

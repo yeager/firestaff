@@ -18440,3 +18440,6 @@ boxes at the top and the spell panel were compared point by point.
   dungeons (American) and 62 in the first (Japanese). The choices are the same.
   The Japanese list had an empty row under fewer than three attacks; its frame
   now ends below the last one.
+- The red strip over a wounded hero's name had grey specks and sat one column
+  to the left.  Strip, portrait burst and numbers now equal the original point
+  by point; both show for the same time (five ticks).
