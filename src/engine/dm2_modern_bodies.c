@@ -42,6 +42,83 @@ static struct {
 
 static Body *read_body(int file);
 
+/* Files from 300 on are bodies in the colors of the editions with sixteen of
+ * them, Amiga and FM Towns. They share the files of another body. */
+static int body_source(int file)
+{
+    return file == 300 ? 100 : file == 309 ? 109 : file == 328 ? 128 : file == 331 ? 131 :
+        file == 366 ? 166 : file;
+}
+
+static float between(float x, float low, float high)
+{
+    const float t = fminf(1.0f, fmaxf(0.0f, (x - low) / (high - low)));
+    return t * t * (3 - 2 * t);
+}
+
+static void old_color(int file, float c[3])
+{
+    const float light = 0.30f * c[0] + 0.59f * c[1] + 0.11f * c[2];
+    const float top = fmaxf(c[0], fmaxf(c[1], c[2])), low = fminf(c[0], fminf(c[1], c[2]));
+    const float strong = top > 0.02f ? (top - low) / top : 0;
+    const float warm = c[0] / fmaxf(c[1], 0.01f);
+    float to[3] = { c[0], c[1], c[2] }, part = 1;
+    switch (file) {
+    case 300: { /* brown with green patches */
+        const float green = between(c[1] / fmaxf(c[0], 0.01f), 0.80f, 0.95f) * between(strong, 0.25f, 0.45f);
+        to[0] = c[0] * (1.18f - 0.88f * green);
+        to[1] = c[1] * (0.96f + 0.02f * green);
+        to[2] = c[2] * (0.72f - 0.30f * green);
+        break;
+    }
+    case 309: { /* black with red veins and yellow eyes */
+        const float vein = between(c[2] - c[1], 0.08f, 0.22f), eye = between(c[0] - c[2], 0.25f, 0.45f);
+        const float dark = 0.38f * light;
+        to[0] = dark + vein * (1.55f * light + 0.10f - dark);
+        to[1] = dark + vein * (0.18f * light - dark);
+        to[2] = dark + vein * (0.15f * light - dark);
+        to[0] += eye * (1.05f * c[0] - to[0]);
+        to[1] += eye * (1.00f * c[0] - to[1]);
+        to[2] += eye * (0.35f * c[0] - to[2]);
+        break;
+    }
+    case 328: { /* red-brown with gray wings */
+        const float skin = between(warm, 1.22f, 1.50f);
+        to[0] = light * (1.10f - 0.32f * skin);
+        to[1] = light * (0.46f + 0.29f * skin);
+        to[2] = light * (0.22f + 0.49f * skin);
+        break;
+    }
+    case 331: /* a black robe, still with its red and yellow */
+        part = 1 - between(strong, 0.35f, 0.6f);
+        to[0] = 0.24f * light;
+        to[1] = 0.19f * light;
+        to[2] = 0.18f * light;
+        break;
+    case 366: { /* gray all over, with a black beard and black trousers */
+        const float hair = between(warm, 2.2f, 3.0f), cloth = between(warm, 1.38f, 1.50f);
+        const float shade = light * (1 - 0.62f * fmaxf(hair, cloth));
+        to[0] = to[1] = to[2] = shade;
+        break;
+    }
+    default:
+        return;
+    }
+    for (int k = 0; k < 3; ++k) c[k] = fminf(1.0f, fmaxf(0.0f, c[k] + part * (to[k] - c[k])));
+}
+
+static uint8_t *load_skin(int file)
+{
+    uint8_t *skin = dm1_modern_creature_skin_load(body_source(file));
+    if (skin && body_source(file) != file)
+        for (size_t i = 0; i < (size_t)DM1_MODERN_SKIN_BYTES; i += 4) {
+            float c[3] = { skin[i] / 255.0f, skin[i + 1] / 255.0f, skin[i + 2] / 255.0f };
+            old_color(file, c);
+            for (int k = 0; k < 3; ++k) skin[i + k] = (uint8_t)(255.0f * c[k] + 0.5f);
+        }
+    return skin;
+}
+
 static int SDLCALL reader(void *unused)
 {
     Body *body;
@@ -53,7 +130,7 @@ static int SDLCALL reader(void *unused)
         return 0;
     }
     body = read_body(s_reader.file);
-    if (body && !body->skin) body->skin = dm1_modern_creature_skin_load(s_reader.file);
+    if (body && !body->skin) body->skin = load_skin(s_reader.file);
     SDL_SetAtomicInt(&s_reader.finished, 1);
     return 0;
 }
@@ -95,10 +172,10 @@ static Body *read_body(int file)
         float top = 0;
         body->tried = 1;
         /* The three merchants (34, 67 and 68) differ only in their colors. */
-        if (!dm1_modern_creature_sculpt_load(file == 167 || file == 168 ? 134 : file,
+        if (!dm1_modern_creature_sculpt_load(file == 167 || file == 168 ? 134 : body_source(file),
                                              &body->sculpt)) return NULL;
         body->pose = malloc((size_t)body->sculpt.vertexCount * sizeof(*body->pose));
-        body->skin = body->pose ? dm1_modern_creature_skin_load(file) : NULL;
+        body->skin = body->pose ? load_skin(file) : NULL;
         if (!body->skin || !dm1_modern_creature_sculpt_pose(&body->sculpt, 0, 0, body->pose)) {
             free(body->skin);
             free(body->pose);
@@ -112,7 +189,7 @@ static Body *read_body(int file)
         for (unsigned i = 0; i < body->sculpt.vertexCount; ++i)
             top = fmaxf(top, body->pose[i][1]);
         /* Nobody stands through the ceiling. The Tree Gorgon grows outdoors. */
-        if (file != 118 && file < 207 && body->scale * top > 0.68f) body->scale = 0.68f / top;
+        if (file != 118 && body_source(file) < 207 && body->scale * top > 0.68f) body->scale = 0.68f / top;
     }
     return body->pose ? body : NULL;
 }
@@ -335,7 +412,7 @@ const uint8_t *dm2_modern_body_skin(int file)
 {
     Body *body = load_body(file);
     /* Dropped after an upload, and wanted again. */
-    if (body && !body->skin) body->skin = dm1_modern_creature_skin_load(file);
+    if (body && !body->skin) body->skin = load_skin(file);
     return body ? body->skin : NULL;
 }
 

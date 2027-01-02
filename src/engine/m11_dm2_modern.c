@@ -1063,12 +1063,23 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
 /* DM2 creatures that DM1 or CSB draws too. The file is the number in
  * assets-v2/creatures/skins and the tint leads to DM2's colors. */
 typedef struct CreatureTwin {
-    uint8_t type, file, flames;
+    uint8_t type;
+    uint16_t file;
+    uint8_t flames;
     float size, lift, tint[3];
 } CreatureTwin;
 
-static const CreatureTwin *creature_twin(int type)
+static const CreatureTwin *creature_twin(int type, int sixteen)
 {
+    /* The Amiga and FM Towns editions paint these otherwise. */
+    static const CreatureTwin old[] = {
+        { 0, 300, 0, 1.0f, 0.0f, {1.35f, 1.15f, 0.80f} },
+        { 9, 309, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
+        { 28, 328, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
+        { 35, 328, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
+        { 31, 331, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.35f} },
+        { 66, 366, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} },
+        { 72, 366, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} } };
     static const CreatureTwin twins[] = {
         { 0, 100, 0, 1.0f, 0.0f, {1.35f, 1.05f, 0.80f} },   /* Thorn Demon */
         { 9, 109, 0, 1.0f, 0.0f, {1.9f, 1.4f, 2.0f} },   /* slime */
@@ -1096,6 +1107,8 @@ static const CreatureTwin *creature_twin(int type)
         { 38, 10, 1, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },   /* Mummy with burning feet */
         { 65, 12, 0, 1.0f, 0.0f, {1.8f, 1.8f, 1.8f} },   /* Skeleton */
         { 74, 44, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.7f} } }; /* wolf, Hellhound */
+    for (size_t i = 0; sixteen && i < sizeof(old) / sizeof(old[0]); ++i)
+        if (old[i].type == type) return &old[i];
     for (size_t i = 0; i < sizeof(twins) / sizeof(twins[0]); ++i)
         if (twins[i].type == type) return &twins[i];
     return NULL;
@@ -1220,7 +1233,7 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
 {
     DM2_ModernBody body = {0};
     CreatureAct act;
-    const CreatureTwin *twin = p->category == 15 ? creature_twin(p->type) : NULL;
+    const CreatureTwin *twin = p->category == 15 ? creature_twin(p->type, scene->sixteen) : NULL;
     const double seconds = s_milliseconds ? (double)(s_milliseconds % 4833000u) * 0.001
                                           : (double)scene->generation * 0.166;
     /* SKWIN CCM 08h and 26h are blows, 0Eh and 0Fh throw, 27h and 28h cast. */
@@ -1793,6 +1806,13 @@ static int add_distance(DM2_ModernScene *scene, const DM2_ModernPicture *p,
         quad->effect = 21;
         quad->tone[3] = (float)(p->field - 0x64);
     } else return 0;
+    if (quad->effect == 20 && scene->sixteen)
+        /* A black shape against the sky in the editions with sixteen colors. */
+        for (int k = 0; k < 3; ++k) {
+            quad->dark[k] = 0.0f;
+            quad->tone[k] = 0.010f;
+            quad->bright[k] = 0.045f;
+        }
     if (quad->effect == 17 || quad->effect == 18) {
         /* All the way round. */
         quad->x = DM2_SCENE_CENTER_X - 1600.0f; quad->w = 3200.0f;
@@ -2279,7 +2299,7 @@ static void expect_creatures(DM2_ModernScene *scene, int map)
                 if (!dm2_v1_runtime_query_creature_at(map, scene->party_x + dx,
                         scene->party_y + dy, &record) || record == DM2_V1_RECORD_HANDLE_NULL ||
                     !dm2_v1_runtime_creature_record_receipt(record, &creature) ||
-                    !(twin = creature_twin(creature.creature_type))) continue;
+                    !(twin = creature_twin(creature.creature_type, scene->sixteen))) continue;
                 for (int i = 0; i < count; ++i) known |= scene->expected[i] == twin->file;
                 if (known) continue;
                 scene->expected[count++] = twin->file;

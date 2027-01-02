@@ -2144,7 +2144,7 @@ static void set_lamps(GLuint program, const DM2_ModernScene *scene)
 /* Still figures on walls and trees, see s_figures in m11_dm2_modern.c. */
 static int still_body(const DM2_ModernBody *body)
 {
-    return !body->kind && body->model >= 210;
+    return !body->kind && body->model >= 210 && body->model < 300;
 }
 
 static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
