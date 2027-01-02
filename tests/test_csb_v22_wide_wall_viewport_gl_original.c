@@ -307,7 +307,10 @@ int main(int argc, char **argv)
                 projection,eye,sizeof(eye),W*4,&eye_quads) || eye_quads!=quads ||
             memcmp(before,dungeon.raw_data,(size_t)dungeon.raw_size)) { free(before); FAIL(); }
         free(before);
-        for (int i=0;i<W*H;++i) if (memcmp(eye+4*i,plain+4*i,3)) {
+        /* The edges of the box are smoothed, so a pixel just outside may round
+         * the other way. One step of 255 is no trace of the hole. */
+        for (int i=0;i<W*H;++i) if (abs(eye[4*i]-plain[4*i])>1 ||
+                abs(eye[4*i+1]-plain[4*i+1])>1 || abs(eye[4*i+2]-plain[4*i+2])>1) {
             const int px=i%W, py=i/W;
             if (px<left || px>right || py<(int)(18*unit) || py>(int)(115*unit)) ++outside;
             else ++inside;
