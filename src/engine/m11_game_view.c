@@ -3633,6 +3633,10 @@ static M11_GameInputResult m11_dm2_startup_save_select_handle_input(
     return M11_GAME_INPUT_IGNORED;
 }
 
+/* m11_dm2_name_edit.inc */
+static int m11_dm2_name_edit_open(M11_GameViewState *state, int x, int y);
+static M11_GameInputResult m11_dm2_name_edit_pointer(M11_GameViewState *state,
+                                                     int x, int y);
 /* m11_dm2_save_menu.inc */
 #define M11_DM2_SAVE_PANEL_ACCEPT_BUTTON 1
 static int m11_dm2_save_menu_open(M11_GameViewState *state);
@@ -4171,6 +4175,8 @@ static int m11_dm2_dos_panel_route(const M11_GameViewState *state,
                                    DM2_V1_DungeonInputReceipt *hit)
 {
     DM2_V1_BootExpandedRectReceipt panel;
+    uint16_t container, items[8];
+    uint8_t container_cls2;
     unsigned first, last;
     if (!dm2_v1_boot_uses_pc_interface(profile) ||
         !dm2_v1_boot_query_expanded_rect_receipt(profile, 11u, &panel) ||
@@ -4187,6 +4193,13 @@ static int m11_dm2_dos_panel_route(const M11_GameViewState *state,
         last = 158u;
     } else if (dm2_v1_runtime_active_hand_panel_map() == 1) {
         first = last = 159u; /* node 49 */
+    } else if (dm2_v1_runtime_get_active_moneybox(&container,
+                                                  &container_cls2)) {
+        first = 180u; /* v1d67bc 4: the cross and the six coin boxes */
+        last = 186u;
+    } else if (dm2_v1_runtime_get_active_hand_chest(&container, items)) {
+        first = 171u; /* v1d67bc 5: the cross and the eight things */
+        last = 179u;
     } else {
         first = 123u; /* node 43 */
         last = 128u;
@@ -52505,7 +52518,7 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
     /* R_AB26 owns a blocking source dialogue while the game loop waits. */
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         (state->dm2DosSoundDialogActive || state->dm2SaveMenuActive ||
-         state->dm2GameFrozen))
+         state->dm2GameFrozen || state->dm2NameEditActive))
         return M11_GAME_INPUT_IGNORED;
     if (m11_dm2_dos_fatal_handoff(state)) {
         if (!state->dm2DosFatalMenuActive) {
@@ -60578,6 +60591,15 @@ static M11_GameInputResult m11_handle_input(M11_GameViewState* state, M12_MenuIn
 {
     if (m11_theron_campaign_in_shell(state))
         return m11_theron_campaign_input(state, input);
+    if (M11_GameView_Dm2NameEditActive(state)) {
+        if (input == M12_MENU_INPUT_ACCEPT)
+            return M11_GameView_Dm2NameEditKey(state, M11_DM2_NAME_KEY_ENTER);
+        if (input == M12_MENU_INPUT_BACK) {
+            state->dm2NameEditActive = 0;
+            return M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
+    }
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosSoundDialogActive) {
         /* SKWINDOS/dm2byh.cpp:4601-4604 posts dialog event
@@ -61634,6 +61656,22 @@ static int m11_start_v1_mouth_animation(M11_GameViewState* state,
     return 1;
 }
 
+/* PLAYER_CONSUME_OBJECT (SKULLWIN/c_hero.cpp:3060-3085) shows the mouth
+ * pictures 0x26 and 0x25 in turn, four times, eight screen refreshes each:
+ * about two ticks. Only food is chewed. The original holds the game for that
+ * half second; here it goes on. */
+static void m11_dm2_start_chewing(M11_GameViewState *state)
+{
+    state->v1MouthAnimationFrameCount = 4;
+    state->v1MouthAnimationFrameIndex = 0;
+    for (int i = 0; i < 4; ++i) {
+        state->v1MouthAnimationIcons[i] = i % 2 ? 0x25 : 0x26;
+        state->v1MouthAnimationDelays[i] = 2;
+    }
+    state->v1MouthVisualIconIndex = state->v1MouthAnimationIcons[0];
+    state->v1MouthAnimationDelayRemaining = state->v1MouthAnimationDelays[0];
+}
+
 static int m11_tick_v1_mouth_animation(M11_GameViewState* state) {
     if (!state || state->v1MouthAnimationFrameCount <= 0) {
         return 0;
@@ -62443,6 +62481,11 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
     /* SKW_CLICK_INVENTORY_EYE releases its held control directly. Do this
      * before the generic squad recompute, which otherwise consumes every
      * DM2 mouse-up and leaves the eye image stuck down. */
+    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2State.inventoryMouthHeld) {
+        state->dm2State.inventoryMouthHeld = 0;
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2State.inventoryEyeHeld) {
         state->dm2State.inventoryEyeHeld = 0;
@@ -64494,6 +64537,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             m11_dm2_note_button(state);
             return M11_GAME_INPUT_REDRAW;
         }
+        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+            m11_dm2_name_edit_open(state, x, y)) return M11_GAME_INPUT_REDRAW;
         /* SKW_DRAW_PLAYER_STAT_DISP and SKW_CLICK_INVENTORY_EYE use
          * rectangle 0x222 (SKWINDOS/dm2bye.cpp:1106). Resolve the same
          * RAW4 blit placement used to draw this edition's eye image.
@@ -64516,6 +64561,24 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
              * champion unchanged. */
             state->dm2State.inventoryEyeHeld = 1;
             dm2_v1_runtime_set_inventory_eye_held(1);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        /* PLAYER_CONSUME_OBJECT, SKULLWIN c_hero.cpp:3026-3043: the mouth held
+         * down with an empty hand shows food and water (vcapture2). */
+        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) && eye_loader &&
+            profile && dm2_v1_boot_uses_pc_interface(profile) &&
+            (dm2_v1_runtime_get_leader_hand_object() == 0u ||
+             dm2_v1_runtime_get_leader_hand_object() == 0xffffu) &&
+            dm2_v1_query_gdat_summary_image_receipt(eye_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x25, &eye_image) &&
+            eye_image.accepted &&
+            dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                eye_loader, 0x221, eye_image.metadata.width,
+                eye_image.metadata.height, &eye_placement) &&
+            m11_point_in_rect(x - viewport.x, y - viewport.y,
+                eye_placement.destination.x, eye_placement.destination.y,
+                eye_placement.destination.w, eye_placement.destination.h)) {
+            state->dm2State.inventoryMouthHeld = 1;
             return M11_GAME_INPUT_REDRAW;
         }
         if (dm2_v1_runtime_pending_champion() >= 0) {
@@ -64682,8 +64745,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     (int16_t)x, (int16_t)y, buttonMask,
                     NULL, NULL, &route) && route.accepted &&
                 route.event_index == 70u) {
-                if (!dm2_v1_runtime_consume_food_from_leader_hand() &&
-                    !dm2_v1_runtime_drink_water_from_leader_hand() &&
+                if (dm2_v1_runtime_consume_food_from_leader_hand())
+                    m11_dm2_start_chewing(state);
+                else if (!dm2_v1_runtime_drink_water_from_leader_hand() &&
                     !dm2_v1_runtime_consume_potion_from_leader_hand())
                     return M11_GAME_INPUT_IGNORED;
                 m11_sync_dm2_state_from_runtime(state);
@@ -64911,8 +64975,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     (int16_t)x, (int16_t)y, buttonMask,
                     NULL, NULL, &route) && route.accepted &&
                 route.event_index == 70u) {
-                if (!dm2_v1_runtime_consume_food_from_leader_hand() &&
-                    !dm2_v1_runtime_drink_water_from_leader_hand() &&
+                if (dm2_v1_runtime_consume_food_from_leader_hand())
+                    m11_dm2_start_chewing(state);
+                else if (!dm2_v1_runtime_drink_water_from_leader_hand() &&
                     !dm2_v1_runtime_consume_potion_from_leader_hand())
                     return M11_GAME_INPUT_IGNORED;
                 m11_sync_dm2_state_from_runtime(state);
@@ -65884,6 +65949,8 @@ static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, i
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosSoundDialogActive)
         return m11_dm2_dos_sound_pointer(state, x, y, buttonMask);
+    if (M11_GameView_Dm2NameEditActive(state))
+        return m11_dm2_name_edit_pointer(state, x, y);
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2SaveMenuActive)
         return m11_dm2_save_menu_pointer(state, x, y, buttonMask);
@@ -111808,7 +111875,10 @@ static void m11_draw_dm2_inventory_eye(
 {
     if (!state) return;
     m11_draw_dm2_inventory_glyph(framebuffer, framebuffer_width,
-                                 framebuffer_height, loader, 0x25, 0x221);
+                                 framebuffer_height, loader,
+                                 state->v1MouthAnimationFrameCount > 0
+                                     ? state->v1MouthVisualIconIndex : 0x25,
+                                 0x221);
     m11_draw_dm2_inventory_glyph(framebuffer, framebuffer_width,
                                  framebuffer_height, loader,
                                  state->dm2State.inventoryEyeHeld ? 0x21 : 0x20,
@@ -111841,6 +111911,7 @@ static int m11_dm2_kana_string(uint8_t *fb, int width, int height, int x,
 }
 
 #include "m11_dm2_sheet_hud.inc"
+#include "m11_dm2_name_edit.inc"
 
 /* SKW_24a5_1532 (SKWINDOS/dm2bya.cpp:1995) uses the source
  * RAW4 anchors and DRAW_VP_STR's transparent, five-pixel font. */
@@ -111855,7 +111926,8 @@ static void m11_draw_dm2_panel_string(
     for (size_t i = 0; i < 32u && text[i]; ++i) {
         unsigned ch = (unsigned char)text[i];
         if (ch >= 128u) continue;
-        for (int row = 0; row < 5; ++row) {
+        /* The sixth row is the tail of the scroll letter F. */
+        for (int row = 0; row < 6; ++row) {
             uint8_t bits = font[row * 128 + ch];
             for (int col = 0; col < 5; ++col) {
                 int px = x + (int)i * 6 + col;
@@ -112394,6 +112466,7 @@ static void m11_dm2_scroll_draw_line(
 {
     M11_Dm2ItemStatBarContext *ctx = context;
     const char *line = text;
+    char letters[0xc8];
     size_t length;
     int width;
     if (!ctx || !line || !ctx->framebuffer || !ctx->font || !ctx->palette)
@@ -112401,6 +112474,17 @@ static void m11_dm2_scroll_draw_line(
     length = strlen(line);
     dm2_v1_text_size(line, &width, NULL);
     if (width == 0) return; /* an empty Japanese row */
+    /* SKULLWIN c_gfx_str.cpp:717-771 writes a scroll with the font's other set
+     * of letters: A to Z sit at 1 to 26, the signs from 0x7b at 27 on. */
+    if (!dm2_v1_text_is_kana(line) && length < sizeof(letters)) {
+        for (size_t i = 0; i <= length; ++i) {
+            unsigned char ch = (unsigned char)line[i];
+            if (ch >= 'A' && ch <= 'Z') ch -= 0x40u;
+            else if (ch >= 0x7bu) ch -= 0x60u;
+            letters[i] = (char)ch;
+        }
+        line = letters;
+    }
     m11_draw_dm2_panel_string(
         ctx->framebuffer, ctx->width, ctx->height, ctx->font, ctx->palette,
         x - width / 2, y, line, 0);
@@ -112472,8 +112556,34 @@ static int m11_draw_dm2_dos_scroll_survey(
     callbacks.get_strdat_gfxstrw1 = m11_dm2_scroll_gfxstrw1;
     callbacks.get_strdat_gfxstrw3 = m11_dm2_scroll_gfxstrw3;
     dm2_v1_draw_scroll_text(scroll->source_record, &callbacks, &context);
-    return context.scroll_drawn_lines > 0 &&
-           context.scroll_drawn_pictures == 2;
+    return context.scroll_drawn_pictures == 2;
+}
+
+/* DRAW_CHAMPION_SHEET, SKULLWIN c_gui_draw.cpp:4687-4712: with neither the eye
+ * nor the mouth held down the panel first tries DRAW_ITEM_SURVEY for the thing
+ * in the right hand. Without the eye only a scroll is shown that way. */
+static int m11_draw_dm2_dos_hand_scroll(
+    const M11_GameViewState *state, uint8_t *framebuffer, int width,
+    int height, const DM2_V1_AssetLoader *loader)
+{
+    const DM2_V1_BootProfile *profile =
+        (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    DM2_V1_RuntimeScrollSurveySource scroll;
+    DM2_V1_InterfacePalette palette;
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0u;
+
+    if (state->dm2State.inventoryMouthHeld || !profile ||
+        !dm2_v1_boot_uses_pc_interface(profile) ||
+        !dm2_v1_runtime_get_hero_hand_scroll_survey_source(
+            dm2_v1_runtime_get_inventory_eye_champion_index(), &scroll) ||
+        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                          &font, &font_hash) ||
+        !font || !font_hash ||
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile,
+                                       &palette)) return 0;
+    return m11_draw_dm2_dos_scroll_survey(profile, loader, framebuffer, width,
+        height, font, palette.palette16, &scroll);
 }
 
 static int m11_draw_dm2_dos_item_weight(
@@ -112540,6 +112650,45 @@ static int m11_draw_dm2_dos_item_weight(
         ++line;
     }
     return 1;
+}
+
+static void m11_draw_dm2_dos_survey_number(
+    uint8_t *framebuffer, int width, int height, const uint8_t *font,
+    const uint8_t *palette, const DM2_V1_AssetLoader *loader,
+    uint16_t rect_id, long value)
+{
+    DM2_V1_GdatRaw4BlitPlacement anchor;
+    char text[16];
+    int text_width, text_height;
+    snprintf(text, sizeof(text), "%ld", value);
+    dm2_v1_text_size(text, &text_width, &text_height);
+    memset(&anchor, 0, sizeof(anchor));
+    if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+            loader, rect_id, text_width, text_height, &anchor)) return;
+    m11_draw_dm2_panel_string(framebuffer, width, height, font, palette,
+        anchor.destination.x,
+        anchor.destination.y + anchor.destination.h - 1, text, 13);
+}
+
+/* DM2_MONEY_BOX_SURVEY, SKULLWIN c_gui_draw.cpp:458-510: how many there are
+ * of each kind (rectangles 0x26a on) and what they are worth together. */
+static void m11_draw_dm2_dos_moneybox_survey(
+    uint8_t *framebuffer, int width, int height, const uint8_t *font,
+    const uint8_t *palette, const DM2_V1_AssetLoader *loader)
+{
+    int16_t order[10], counts[10];
+    uint16_t values[10], ids[10], rect_id = 0x26au;
+    long total = 0;
+    if (!dm2_v1_runtime_get_leader_hand_moneybox_coins(order, counts, values,
+                                                       ids)) return;
+    for (int i = 0; i < 10; ++i) {
+        if (order[i] < 0 || order[i] >= 10) continue;
+        total += (long)counts[order[i]] * (int16_t)values[order[i]];
+        m11_draw_dm2_dos_survey_number(framebuffer, width, height, font,
+            palette, loader, rect_id++, counts[order[i]]);
+    }
+    m11_draw_dm2_dos_survey_number(framebuffer, width, height, font, palette,
+                                   loader, 0x239u, total);
 }
 
 /* SKW_DRAW_ITEM_SURVEY, SKWINDOS/dm2byf.cpp:716-815. This live binding
@@ -112620,6 +112769,8 @@ static int m11_draw_dm2_dos_item_survey(
         (void)m11_draw_dm2_dos_item_weight(
             framebuffer, framebuffer_width, framebuffer_height, font,
             palette.palette16, loader, source.weight_tenths);
+    m11_draw_dm2_dos_moneybox_survey(framebuffer, framebuffer_width,
+        framebuffer_height, font, palette.palette16, loader);
     if (source.stat_bar_count != 0u) {
         M11_Dm2ItemStatBarContext bar_context;
         DM2_V1_GuiDrawCallbacks bar_callbacks;
@@ -113045,12 +113196,14 @@ static int m11_draw_dm2_source_inventory_panel(
                         state, framebuffer, framebuffer_width,
                         framebuffer_height, loader);
             }
-        } else if (dm2_v1_runtime_pending_champion() >= 0) {
+        } else if (dm2_v1_runtime_pending_champion() >= 0 &&
+                   !state->dm2State.inventoryMouthHeld) {
             /* skguidrw.cpp:2111,3222 DRAW_CRYOCELL_LEVER(0) replaces the
              * food panel while the champion is on trial. */
             m11_draw_dm2_static_picture(framebuffer, framebuffer_width,
                 framebuffer_height, loader, 9, 0x5b, 0xfa, 0x1ee);
-        } else {
+        } else if (!m11_draw_dm2_dos_hand_scroll(state, framebuffer,
+                       framebuffer_width, framebuffer_height, loader)) {
             (void)m11_draw_dm2_source_inventory_status(
                 state, framebuffer, framebuffer_width, framebuffer_height,
                 loader, &survey);
@@ -113062,8 +113215,10 @@ static int m11_draw_dm2_source_inventory_panel(
                                        framebuffer_height, loader);
         m11_draw_dm2_inventory_options(state, profile, loader, framebuffer,
                                       framebuffer_width, framebuffer_height);
-        m11_draw_dm2_inventory_name(profile, framebuffer, framebuffer_width,
-                                   framebuffer_height);
+        if (!m11_dm2_name_edit_draw(state, loader, framebuffer,
+                                    framebuffer_width, framebuffer_height))
+            m11_draw_dm2_inventory_name(profile, framebuffer, framebuffer_width,
+                                       framebuffer_height);
         return 1;
     }
     for (row = 0; row < placement.destination.h; ++row) {
@@ -113080,8 +113235,10 @@ static int m11_draw_dm2_source_inventory_panel(
                                         framebuffer_height, loader);
     m11_draw_dm2_inventory_options(state, profile, loader, framebuffer,
                                   framebuffer_width, framebuffer_height);
-    m11_draw_dm2_inventory_name(profile, framebuffer, framebuffer_width,
-                               framebuffer_height);
+    if (!m11_dm2_name_edit_draw(state, loader, framebuffer,
+                                framebuffer_width, framebuffer_height))
+        m11_draw_dm2_inventory_name(profile, framebuffer, framebuffer_width,
+                                   framebuffer_height);
     return 1;
 }
 

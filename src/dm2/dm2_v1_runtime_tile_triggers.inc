@@ -544,16 +544,6 @@ static void dm2_runtime_party_tile_event(DM2_V1_RuntimeState *rt, int map,
     dm2_runtime_tile_trigger_dispatch(rt, &t);
 }
 
-/* Items ask if the party stands on the tile (c_moverec.cpp MOVE_RECORD_TO). */
-static int dm2_runtime_tile_is_party(const DM2_V1_RuntimeState *rt, int map,
-                                     int x, int y)
-{
-    const DM2_V1_GameState *gs = rt->boot
-        ? (const DM2_V1_GameState *)rt->boot->dm2_state : NULL;
-    return gs && gs->current_level == map && gs->party_x == x &&
-        gs->party_y == y;
-}
-
 static DM2_RuntimeTileTrigger g_dm2_move_trigger;
 static int g_dm2_move_trigger_off; /* plain CUT_RECORD_FROM/APPEND_RECORD_TO */
 
@@ -578,7 +568,7 @@ static void dm2_runtime_move_record_trigger(void *context,
     if (stage != DM2_V1_MOVE_TRIGGER_ADDED)
         dm2_runtime_tile_trigger_scan(rt, &g_dm2_move_trigger, dungeon, queue,
             tick, map, x, y, record, stage == DM2_V1_MOVE_TRIGGER_ADDING,
-            db == 4 ? 0 : dm2_runtime_tile_is_party(rt, map, x, y));
+            db == 4 ? 0 : dm2_runtime_party_stands(rt, map, x, y));
     if (stage != DM2_V1_MOVE_TRIGGER_ADDING)
         dm2_runtime_tile_trigger_dispatch(rt, &g_dm2_move_trigger);
 }

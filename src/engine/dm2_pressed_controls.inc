@@ -36,7 +36,8 @@ static int m11_dm2_press_possible(const M11_GameViewState *state)
         dm2_v1_boot_uses_pc_interface(state->dm2BootProfile) &&
         !state->dm2State.startup_menu_active &&
         !state->dm2StartupSaveSelectActive && !state->dm2SaveMenuActive &&
-        !state->dm2DosSoundDialogActive && !state->dm2DosFatalMenuActive &&
+        !state->dm2DosSoundDialogActive && !state->dm2NameEditActive &&
+        !state->dm2DosFatalMenuActive &&
         !dm2_v1_runtime_game_ended() && !dm2_v1_runtime_all_heroes_defeated() &&
         !dm2_v1_runtime_is_sleeping() && !state->dm2GameFrozen;
 }

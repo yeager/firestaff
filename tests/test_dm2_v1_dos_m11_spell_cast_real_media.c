@@ -100,6 +100,50 @@ static int verify_runes_after_sheet(M11_GameViewState *view, int hero)
     return 1;
 }
 
+/* SKULLWIN/c_hero.cpp:464-652: a click on the name bar of the sheet lets the
+ * player type both names; a click elsewhere gives the old ones back. */
+static int verify_rename(M11_GameViewState *view)
+{
+    const int left = 1; /* the primary button */
+    DM2_V1_RuntimeSourceHeroStateReceipt old, now;
+    int champion, tick;
+    if (!view->inventoryPanelActive)
+        M11_GameView_HandlePointer(view, 20, 5, left); /* the portrait */
+    champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    if (champion < 0 || !view->inventoryPanelActive ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)champion, &old))
+        return 0;
+    for (int keep = 0; keep < 2; ++keep) {
+        M11_GameView_HandlePointer(view, 40, 50, left);
+        if (!M11_GameView_Dm2NameEditActive(view)) return 0;
+        tick = dm2_v1_runtime_get_tick_count();
+        for (int i = 0; i < 8; ++i)
+            M11_GameView_Dm2NameEditKey(view, M11_DM2_NAME_KEY_BACKSPACE);
+        M11_GameView_Dm2NameEditText(view, "Swen12 wests");
+        M11_GameView_Dm2NameEditKey(view, M11_DM2_NAME_KEY_TAB);
+        for (int i = 0; i < 16; ++i)
+            M11_GameView_Dm2NameEditKey(view, M11_DM2_NAME_KEY_BACKSPACE);
+        M11_GameView_Dm2NameEditText(view, "of the south wind");
+        M11_GameView_AdvanceIdleTick(view);
+        if (dm2_v1_runtime_get_tick_count() != tick) return 0;
+        if (keep)
+            M11_GameView_Dm2NameEditKey(view, M11_DM2_NAME_KEY_ENTER);
+        else
+            M11_GameView_HandlePointer(view, 100, 130, left);
+        if (M11_GameView_Dm2NameEditActive(view) ||
+            !dm2_v1_runtime_get_source_hero_state((uint8_t)champion, &now))
+            return 0;
+        /* Seven and fifteen letters, no digits. */
+        if (strncmp(now.name1, keep ? "SWEN WE" : old.name1, 7) != 0 ||
+            strncmp(now.name2, keep ? "OF THE SOUTH WI" : old.name2, 15) != 0) {
+            fprintf(stderr, "names %.7s/%.15s\n", now.name1, now.name2);
+            return 0;
+        }
+    }
+    M11_GameView_AdvanceIdleTick(view);
+    return dm2_v1_runtime_get_tick_count() != tick;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -214,6 +258,12 @@ int main(void)
     }
     if (!verify_runes_after_sheet(&view, hero)) {
         fputs("FAIL: DOS runes stopped answering while their panel was shown\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!verify_rename(&view)) {
+        fputs("FAIL: DOS champion could not be renamed on the sheet\n",
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;

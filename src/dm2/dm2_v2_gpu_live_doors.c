@@ -56,7 +56,9 @@ int dm2_v2_live_door_batch_capture(const DM2_V1_ViewportM11FrameReceipt *frame,
             copy->command.door_state >= 1u && copy->command.door_state <= 4u;
         rank = door_painter_rank(copy->command.kind);
         square = copy->command.view_square;
-        if (rank < 0 || square < 0 || square >= DM2_SQ_COUNT ||
+        if (rank < 0 || square < 0 ||
+            (square >= DM2_SQ_COUNT && square != DM2_SQ_D3L2 &&
+             square != DM2_SQ_D3R2) ||
             copy->command.rect_x < 0 || copy->command.rect_y < 0 ||
             !copy->command.rect_width || !copy->command.rect_height ||
             (unsigned)copy->command.rect_x + copy->command.rect_width > 224u ||

@@ -302,6 +302,8 @@ int dm2_v1_gdat_door_overlay_panel_rect_number(int view_square,
     case DM2_SQ_D3C: *out_rect_number = 0x0e92u; return 1;
     case DM2_SQ_D3L: *out_rect_number = 0x0e88u; return 1;
     case DM2_SQ_D3R: *out_rect_number = 0x0e9cu; return 1;
+    case DM2_SQ_D3L2: *out_rect_number = 0x0e74u; return 1;
+    case DM2_SQ_D3R2: *out_rect_number = 0x0e7eu; return 1;
     default: return 0;
     }
 }
@@ -609,6 +611,7 @@ static int resolve_draw_door_distance(int view_square,
     case DM2_SQ_D2C: case DM2_SQ_D2L: case DM2_SQ_D2R:
         distance = 2u; break;
     case DM2_SQ_D3C: case DM2_SQ_D3L: case DM2_SQ_D3R:
+    case DM2_SQ_D3L2: case DM2_SQ_D3R2:
         distance = 3u; break;
     default: return 0;
     }

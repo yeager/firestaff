@@ -2024,6 +2024,10 @@ int dm2_v1_runtime_close_open_chest(void);
 int dm2_v1_runtime_get_active_moneybox_coins(
     int16_t coin_order[10], int16_t coin_counts[10],
     uint16_t coin_values[10], uint16_t money_item_ids[10]);
+/* The same for the moneybox held by the pointer. */
+int dm2_v1_runtime_get_leader_hand_moneybox_coins(
+    int16_t coin_order[10], int16_t coin_counts[10],
+    uint16_t coin_values[10], uint16_t money_item_ids[10]);
 /* DOS PC-English UI events 228..233 deposit the active hand item into the
  * selected moneybox or withdraw the clicked denomination. Record pools,
  * DungeonData mirrors, party/session hand state, and carried weight commit
@@ -2066,6 +2070,9 @@ int dm2_v1_runtime_get_inventory_eye_champion_index(void);
 int dm2_v1_runtime_get_source_leader_champion_index(void);
 /* Read the event-queue hero and pending-recruit number used by the source
  * inventory name. The event index is independent of dirty hero flags. */
+/* New names typed on the character sheet; at most 7 and 15 letters. */
+int dm2_v1_runtime_rename_hero(int champion, const char *first,
+                               const char *last);
 int dm2_v1_runtime_get_inventory_name_source_state(
     int *out_event_hero, int *out_next_champion);
 /* Opcode 13 ORs the source CHARSHEET mask for the selected hero and
@@ -2162,6 +2169,9 @@ int dm2_v1_runtime_get_leader_hand_item_survey_source(
  * Unsupported FORMAT_SKSTR control tokens fail closed. */
 int dm2_v1_runtime_get_leader_hand_scroll_survey_source(
     DM2_V1_RuntimeScrollSurveySource *out_source);
+/* The same for a scroll in the right hand (place 1) of a champion. */
+int dm2_v1_runtime_get_hero_hand_scroll_survey_source(
+    int hero, DM2_V1_RuntimeScrollSurveySource *out_source);
 /* Dispatch SKProject c_events.cpp::DM2_CLICK_ITEM_SLOT for source table
  * entries 0..37. Entries 0..7 address the other champions' hands; entries
  * 8..37 address the selected hero's 30 CHARSHEET slots. */

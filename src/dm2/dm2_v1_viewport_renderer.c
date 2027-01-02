@@ -3998,6 +3998,8 @@ int dm2_v1_viewport_door_panel_field_for_square(int view_square)
     case DM2_SQ_D3C:
     case DM2_SQ_D3L:
     case DM2_SQ_D3R:
+    case DM2_SQ_D3L2:
+    case DM2_SQ_D3R2:
         return 2;
     default:
         return -1;
@@ -4790,8 +4792,13 @@ int dm2_v1_viewport_build_door_render_plan(
                     break;
                 }
             }
+            /* SKULLWIN c_gui_vp.cpp DM2_DRAW_DOOR_TILE draws cells 14 and 15
+             * too, without frames or button (flags 0). */
+            if (cell == 14) square = DM2_SQ_D3L2;
+            else if (cell == 15) square = DM2_SQ_D3R2;
             if (square < 0) continue;
-            vs = &s->squares[square];
+            vs = square < DM2_SQ_COUNT ? &s->squares[square]
+                : &s->outer_wall_ornament_squares[square - DM2_SQ_COUNT];
         } else {
             vs = &s->squares[square];
         }
@@ -4809,7 +4816,9 @@ int dm2_v1_viewport_build_door_render_plan(
         }
         row = &out_plan->doors[out_plan->door_count++];
         row->view_square = square;
-        row->skproject_cell = dm2_v1_viewport_skproject_cell_for_square(square);
+        row->skproject_cell = square == DM2_SQ_D3L2 ? 14
+            : square == DM2_SQ_D3R2 ? 15
+            : dm2_v1_viewport_skproject_cell_for_square(square);
         row->source_pass = source_pass;
         row->door_record_type = vs->door_record_type;
         row->door_gfx_index = vs->door_gfx_index;
@@ -9684,7 +9693,8 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                     darkness = has_custom_light ? scene_darkness :
                         64u - (((64u - (unsigned)dm2_v1_distance_light(s, (int)distance)) *
                                 (64u - scene_darkness)) >> 6);
-                    if (format == DM2_IMG_FMT_IMG9) {
+                    if (format == DM2_IMG_FMT_IMG9 ||
+                        format == DM2_IMG_FMT_U8) {
                         for (unsigned color = 0; color < 256u; ++color)
                             ornament_palette256[color] = (uint8_t)color;
                         ornament_palette256_ready = 1;
@@ -12021,7 +12031,7 @@ done:
 
 /* c_gui_vp.cpp:4427-4800 DM2_DRAW_EXTERNAL_TILE. Returns 1 when drawn. The
  * frame of a gate in the middle column waits until the things in the far half
- * of its square are drawn. */
+ * of its square are drawn; the one around the party comes last of all. */
 static int dm2_v1_render_floor_picture(DM2_V1_ViewportState *s, int cell,
                                        int late_frame)
 {
@@ -12054,6 +12064,14 @@ static int dm2_v1_render_floor_picture(DM2_V1_ViewportState *s, int cell,
     s->active_asset_palette_ready = saved_ready;
     s->floor_picture_draw_count += drawn;
     return drawn;
+}
+
+/* DM2_DRAW_PLAYER_TILE (SKULLWIN c_gui_vp.cpp:5404-5455): the gate the party
+ * stands in is drawn after everything in its square and after the rain. */
+static void dm2_v1_render_own_gate(DM2_V1_ViewportState *s)
+{
+    if (s && s->framebuffer && s->floor_pictures[0].gate)
+        (void)dm2_v1_render_floor_picture(s, 0, 1);
 }
 
 static void dm2_v1_render_gate_frame_before(
@@ -15242,6 +15260,7 @@ static int dm2_v1_render_dos_squad_spell_leader_icons(
         DM2_V1_BootExpandedRectReceipt well;
         DM2_V1_ViewportRect well_rect, icon_rect;
         int relative, mirror, spell_field, leader_field;
+        if (slot + 1 == s->hud_party.dos_trial_champion) continue;
         if (!hero->occupied || !hero->dos_party_position_source_bound ||
             !hero->current_hp_source_bound ||
             !hero->dos_spell_cooldown_source_bound ||
@@ -15324,6 +15343,7 @@ static int dm2_v1_render_dos_squad_figures(
         size_t raw_size = 0u;
         const int field = dm2_v1_asset_squad_figure_field(
             s->asset_loader, slot);
+        if (slot + 1 == s->hud_party.dos_trial_champion) continue;
         if (!hero->occupied || !hero->current_hp_source_bound) return 0;
         if (hero->current_hp == 0) continue;
         if (!hero->dos_party_position_source_bound ||
@@ -16943,6 +16963,9 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
             int height = dm2_v1_viewport_draw_height(s);
             for (int i = 0; i < DM2_SQ_COUNT; ++i)
                 has_door |= (s->squares[i].flags & DM2_SQF_HAS_DOOR) != 0;
+            has_door |= ((s->outer_wall_ornament_squares[DM2_SQ_D3L2 - DM2_SQ_COUNT].flags |
+                          s->outer_wall_ornament_squares[DM2_SQ_D3R2 - DM2_SQ_COUNT].flags) &
+                         DM2_SQF_HAS_DOOR) != 0;
             if (has_door && height > 0 &&
                 (size_t)s->fb_stride <= SIZE_MAX / (size_t)height / 2u) {
                 size_t bytes = (size_t)s->fb_stride * (size_t)height;
@@ -17023,6 +17046,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
         /* Weather is a dungeon pass on both indoor and outdoor maps. */
         dm2_v1_render_weather_overlay(s);
         dm2_v1_render_source_rain(s);
+        dm2_v1_render_own_gate(s);
         dm2_modern_tap_end(s);
         s->dirty = 0;
         return;
@@ -17034,6 +17058,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
     /* 10. Weather overlay (applies to both indoor and outdoor) */
     dm2_v1_render_weather_overlay(s);
     dm2_v1_render_source_rain(s);
+    dm2_v1_render_own_gate(s);
 
     /* 11. UI chrome (always on top) */
     dm2_v1_render_ui_chrome(s);

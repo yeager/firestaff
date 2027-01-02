@@ -5082,6 +5082,10 @@ static int dos_scroll_text_pixels_check(
         for (size_t i = 0u; i < length; ++i) {
             unsigned ch = (unsigned char)line[i];
             if (ch >= 128u) return 0;
+            /* A scroll uses the font's other letters, 1 to 26
+             * (SKULLWIN c_gfx_str.cpp:717-771). */
+            if (ch >= 'A' && ch <= 'Z') ch -= 0x40u;
+            else if (ch >= 0x7bu) ch -= 0x60u;
             for (int row = 0; row < 5; ++row) {
                 uint8_t bits = font[row * 128 + ch];
                 for (int col = 0; col < 5; ++col) {

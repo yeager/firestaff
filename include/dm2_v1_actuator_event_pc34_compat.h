@@ -332,6 +332,7 @@ typedef struct {
     int relay1_invoked;
     int relay2_invoked;
     int shooter_invoked;
+    int shooter_fireball;     /* one of the shots was a fireball (0xff80) */
     int tick_generator_invoked;
     int ornate_animator_invoked;
     /* SKProject skevent.cpp::ACTIVATE_CONTINUOUS_ORNATE_ANIMATOR requests

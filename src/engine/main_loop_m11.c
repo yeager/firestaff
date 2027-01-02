@@ -19320,6 +19320,11 @@ static int m11_csb_fmtowns_utility_consume_text_input(
     M11_GameInputResult *outResult)
 {
     M11_GameInputResult result;
+    if (M11_GameView_Dm2NameEditActive(gameView)) {
+        result = M11_GameView_Dm2NameEditText(gameView, text);
+        if (outResult) *outResult = result;
+        return 1;
+    }
     if (M11_GameView_Dm2SaveMenuActive(gameView)) {
         result = M11_GameView_Dm2SaveMenuText(gameView, text);
         if (outResult) *outResult = result;
@@ -19337,6 +19342,18 @@ static int m11_csb_fmtowns_utility_handle_keydown(
     M11_CsbFmtownsUtilityTextKey mapped;
     M11_GameInputResult result;
     int functionNumber = m11_csb_fmtowns_utility_function_number(key, modifiers);
+    if (M11_GameView_Dm2NameEditActive(gameView)) {
+        /* Escape does nothing here in the DOS game either. */
+        result = key == SDLK_BACKSPACE
+            ? M11_GameView_Dm2NameEditKey(gameView, M11_DM2_NAME_KEY_BACKSPACE)
+            : key == SDLK_TAB
+            ? M11_GameView_Dm2NameEditKey(gameView, M11_DM2_NAME_KEY_TAB)
+            : key == SDLK_RETURN || key == SDLK_KP_ENTER
+            ? M11_GameView_Dm2NameEditKey(gameView, M11_DM2_NAME_KEY_ENTER)
+            : M11_GAME_INPUT_IGNORED;
+        if (outResult) *outResult = result;
+        return 1;
+    }
     if (M11_GameView_Dm2SaveMenuActive(gameView)) {
         /* Letters arrive as text input, so no other key may act here. */
         switch (key) {
@@ -23142,6 +23159,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         m11_sync_host_text_input(&menuState, useModern && !gameView.active,
                                  M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView) ||
                                      M11_GameView_Dm2SaveMenuActive(&gameView) ||
+                                     M11_GameView_Dm2NameEditActive(&gameView) ||
                                      (gameView.active && gameView.candidateMirrorRenameActive),
                                  &startupTextInputActive);
         if (quitRequested) {
@@ -23307,6 +23325,7 @@ native_end_return_to_menu:
             /* Nor is a letter of a name being written a step: S and W moved
              * the row in the save list and threw the name away. */
             !M11_GameView_Dm2SaveMenuActive(&gameView) &&
+            !M11_GameView_Dm2NameEditActive(&gameView) &&
             !M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView) &&
             !gameView.candidateMirrorRenameActive &&
             !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
@@ -23496,6 +23515,7 @@ native_end_return_to_menu:
                     m11_sync_host_text_input(&menuState, useModern && !gameView.active,
                         M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView) ||
                                      M11_GameView_Dm2SaveMenuActive(&gameView) ||
+                                     M11_GameView_Dm2NameEditActive(&gameView) ||
                             (gameView.active && gameView.candidateMirrorRenameActive),
                         &startupTextInputActive);
                     if (menuState.shouldExit) {

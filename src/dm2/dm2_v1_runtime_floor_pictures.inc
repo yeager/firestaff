@@ -76,8 +76,10 @@ static void dm2_runtime_floor_gate_items(
                     (int8_t)(offset >> 8),
                 image.metadata.query_offset_y + plan.slot_y_offset +
                     (int8_t)offset,
-                plan.flip_mirror, distance, &picture))
+                plan.flip_mirror, distance, &picture)) {
+            picture.colorkey = 10u; /* every item, c_gui_vp.cpp:2324 */
             out->beyond[out->beyond_count++] = picture;
+        }
     }
 }
 
@@ -129,11 +131,12 @@ static void dm2_runtime_floor_gate_things(DM2_V1_RuntimeState *rt,
  * the party: SKULLWIN c_gui_vp.cpp:7015-7043 (tile kind 0x10, cell 3) and
  * :5316-5338 (the party's own tile). */
 static void dm2_runtime_doorway_side_picture(
-    const DM2_V1_ViewportState *viewport, const DM2_V1_AssetLoader *loader,
+    const DM2_V1_RuntimeState *rt, const DM2_V1_AssetLoader *loader,
     const DM2_V1_DungeonData *dungeon, const DM2_V1_RecordPoolSet *pools,
     int map, int x, int y, int cell, int parity, DM2_V1_SourceImageRender *out)
 {
-    const uint8_t set = (uint8_t)viewport->gdat_scene_material_index;
+    /* The viewport learns the map's graphics set and scene colour later. */
+    const uint8_t set = (uint8_t)rt->map_graphics_style;
     const int first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
     const uint8_t *door = first < 0 ? NULL :
         dm2_v1_record_pool_address(pools, (int16_t)first);
@@ -155,7 +158,7 @@ static void dm2_runtime_doorway_side_picture(
             (uint16_t)(0x8000 | (5000 + cell * 25 + 2)), -1,
             cell == 0 ? 0x40 : 0x2b, image.metadata.query_offset_x,
             image.metadata.query_offset_y, parity, cell == 0 ? 0 : 2, out))
-        out->colorkey = (uint16_t)viewport->gdat_scene_colorkey;
+        out->colorkey = (uint16_t)rt->gdat_scene_colorkey;
 }
 
 static void dm2_runtime_populate_floor_pictures(DM2_V1_RuntimeState *rt,
@@ -219,7 +222,7 @@ static void dm2_runtime_populate_floor_pictures(DM2_V1_RuntimeState *rt,
 
         if (tile_class == 4u && (cell == 0 || cell == 3) &&
             (((unsigned)raw >> 3) & 1u) == ((unsigned)dir & 1u)) {
-            dm2_runtime_doorway_side_picture(viewport, loader, dungeon,
+            dm2_runtime_doorway_side_picture(rt, loader, dungeon,
                 &rt->record_pools, map, x, y, cell, parity, &out->frame);
             continue;
         }
@@ -279,7 +282,7 @@ static void dm2_runtime_populate_floor_pictures(DM2_V1_RuntimeState *rt,
         if ((cell == 1 || cell == 2) && dm2_runtime_floor_picture_word(
                 loader, index, DM2_FLOOR_WORD_LARGE_BESIDE)) stretch = 0x60;
 
-        out->gate = (uint8_t)(is_gate && distance != 0);
+        out->gate = (uint8_t)is_gate;
         if (distance != 0 && (is_gate || dm2_runtime_floor_picture_word(
                 loader, index, DM2_FLOOR_WORD_WEATHER_HOLE))) {
             /* The picture has a hole. The view behind it comes first and the

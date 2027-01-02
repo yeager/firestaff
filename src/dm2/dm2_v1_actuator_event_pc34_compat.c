@@ -1868,6 +1868,11 @@ static int wall_mecha_visitor(void *context,
         }
         if (!shooter_ok) sh_receipt.fail_closed = 1;
         r->shooter_invoked++;
+        if ((sh_receipt.actuator_type == DM2_ACTU_MISSILE_SHOOTER ||
+             sh_receipt.actuator_type == DM2_ACTU_MISSILE_SHOOTER_2) &&
+            sh_receipt.actuator_data == 0 &&
+            !sh_receipt.fail_closed)
+            r->shooter_fireball = 1;
         if (sh_receipt.fail_closed) r->fail_closed++;
         break;
     }

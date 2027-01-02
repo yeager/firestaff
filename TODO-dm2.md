@@ -18,7 +18,7 @@ model or texture across editions. Matching catalogue labels alone do not
 establish identical assets.
 
 
-## Left from the comparison of whole screens (findings 215 to 249, 2027-01)
+## Left from the comparison of whole screens (findings 215 to 276, 2027-01)
 
 - The first page of the save menu, SAVE, QUIT, RESTART or RESUME (menu 0x1b),
   and its warning (menu 0x0c, `c_savegame.cpp:2106-2153`). Savegame work is
@@ -30,6 +30,11 @@ establish identical assets.
   BIOS manual or the program in an emulator.
 - The Mac edition of the map 24 item test has the same new expectation as the
   Amiga one, but has not been run: it needs the retail Mac archive.
+- From findings 250 to 276, seen in the DOS game but not built: the eye has a red
+  frame while it is held; things in flight and clouds seen through a gate; on the level behind
+  a gate a shove does not push the party over (`c_moverec.cpp:777`, `c_move.cpp:742`).
+- Renaming a champion on the sheet is built for PC only. The source programs of Mac,
+  Amiga and FM Towns have not been checked for it.
 
 ## Remaining work after the 2026-12 audit
 

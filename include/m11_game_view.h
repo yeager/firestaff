@@ -2280,6 +2280,9 @@ typedef struct M11_GameViewState {
     int dm2SaveMenuActive;
     int dm2SaveMenuEditing;
     char dm2SaveMenuName[32];
+    /* A click on the sheet's name lets the player type a new one. */
+    int dm2NameEditActive; /* 1 the first name, 2 the last name */
+    char dm2NameEdit[2][20];
     /* Macintosh File/Open Game is a source-save chooser, rather than a
      * quickload alias.  It retains only navigation state; each confirmation
      * rescans and imports the exact original candidate in memory. */
@@ -2307,6 +2310,7 @@ typedef struct M11_GameViewState {
          * authenticated Towns eye event has selected a champion. */
         int inventoryEyeChampionIndex;
         int inventoryEyeHeld;
+        int inventoryMouthHeld;
         uint32_t leader_hand_object;
         uint32_t champion_inventory_objects[4][30];
     } dm2State;
@@ -2880,6 +2884,17 @@ int M11_GameView_MapTheronPresentedControlPointToSource(
     int* outY);
 int M11_GameView_CsbFmtownsUtilityFunctionKey(
     M11_GameViewState* state, int number, M11_GameInputResult* result);
+/* Typing a champion's name on the DM2 character sheet. */
+typedef enum {
+    M11_DM2_NAME_KEY_BACKSPACE,
+    M11_DM2_NAME_KEY_TAB,
+    M11_DM2_NAME_KEY_ENTER
+} M11_Dm2NameKey;
+int M11_GameView_Dm2NameEditActive(const M11_GameViewState *state);
+M11_GameInputResult M11_GameView_Dm2NameEditText(M11_GameViewState *state,
+                                                 const char *text);
+M11_GameInputResult M11_GameView_Dm2NameEditKey(M11_GameViewState *state,
+                                                M11_Dm2NameKey key);
 /* The DM2 save panel and its name field. */
 int M11_GameView_Dm2SaveMenuActive(const M11_GameViewState *state);
 M11_GameInputResult M11_GameView_Dm2SaveMenuText(M11_GameViewState *state,

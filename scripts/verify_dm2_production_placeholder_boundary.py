@@ -325,7 +325,7 @@ def verify(repo: Path) -> list[str]:
             "((unsigned int)raw >> 5) != 6u",
             "if (action == 2)",
             "if (action == 1)",
-            "game->current_level == map && game->party_x == x",
+            "dm2_runtime_party_stands(rt, map, x, y)",
             "(ai_flags & 0x20u) == 0u",
             "next.ticks_and_map = timer->ticks_and_map + 1u;",
             "dm2_v1_source_timer_enqueue(",

@@ -73,6 +73,35 @@ pause was not compared with a picture from the original programs.
   `test_dm2_v1_amiga_boot_real_media`. No emulator picture of a four-champion
   party on FM Towns or Amiga was compared.
 
+## The DOS rules and whole screens, findings 250 to 276 (2027-01)
+
+Compared with the PC DOS game in an emulator: about 900 recordings of play agree in
+every tick except for known faults in the recordings, among them 40 rounds of random
+clicks on the open sheet and 15 choices of champions. The comments in the code name the
+source lines (`skproject/SKULLWIN`).
+
+- The sheet: a champion can be renamed by a click on the name
+  (`c_hero.cpp:464-652`, `src/engine/m11_dm2_name_edit.inc`); a scroll in the right
+  hand is shown by itself and uses the font's other letters; the mouth held down shows
+  food and water, and it chews when food is eaten; the eye on a money box counts the coins. While a champion is on trial
+  the right panel is dark and shows the party without the new one.
+- Panels: the commands close when a thing is put in the hand they were opened for;
+  turn buttons that are not drawn beside an open chest no longer answer.
+- Magic map: rings below open pits, minions on every map, closed trick walls.
+- The view: doors three squares ahead and two aside, the jambs and the gate of a
+  doorway the party stands in, light on raw wall ornaments, shop displays that were
+  crossed out although the goods were there, which way a shop panel turns, the last
+  half step of a shove, the eye inside a wall after a shove, clear colors.
+- Light: only a launched fireball lights the room, and the light waits while the party
+  sleeps or a sheet covers the view.
+- Rules: creatures share the mask of their goals; one that rams the party stays where it
+  is for that tick; taking or dropping the thing on the pointer works the plate under
+  the party; beside or on a gate the party also stands on the level behind it.
+
+`test_dm2_v1_dos_m11_spell_cast_real_media` holds the renaming. The other points are held
+by the recordings, which are not in the repository. PC only: renaming and the sheet on
+Mac, Amiga and FM Towns were not compared.
+
 ## The DOS rules and whole screens, findings 215 to 249 (2027-01)
 
 Compared with the PC DOS game in an emulator, tick by tick: 597 recordings of

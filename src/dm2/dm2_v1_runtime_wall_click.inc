@@ -468,11 +468,8 @@ static int dm2_runtime_click_wall(DM2_V1_RuntimeState *rt,
         }
     }
     if (give) (void)dm2_runtime_set_cursor_hand_object(rt, 0xffffu);
-    if (taken != 0xffffu) {
+    if (taken != 0xffffu)
         (void)dm2_runtime_set_cursor_hand_object(rt, taken & 0x3fffu);
-        dm2_runtime_party_tile_event(rt, map, game->party_x, game->party_y, 1,
-                                     1);
-    }
     if (reacted) {
         rt->source_click_target_count = 0u;
         rt->source_floor_click_target_count = 0u;

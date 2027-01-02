@@ -79,6 +79,10 @@ int main(void)
             dm2_v1_runtime_tick();
         REQUIRE(dm2_v1_runtime_get_party_x() == (side ? 8 : 10),
                 "the step is taken");
+        /* The tick that takes the step still shows the half step
+         * (SKULLWIN startend.cpp:812-838). */
+        REQUIRE(draw(page) && is_stretched(page), "the last stretched view");
+        dm2_v1_runtime_tick();
         REQUIRE(draw(page) && !is_stretched(page), "whole view again");
     }
     REQUIRE(memcmp(ahead, back, sizeof(ahead)) != 0,

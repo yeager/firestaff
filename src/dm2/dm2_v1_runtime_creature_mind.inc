@@ -119,7 +119,6 @@ typedef struct {
     int result;
     int mode;              /* v1e07ed */
     int stop_flags;        /* v1e07ec */
-    uint16_t word_mask;    /* v1e0580 */
     /* DM2_19f0_045a tile cache */
     int cache_x, cache_y, cache_map, cache_tile;
     int blocked_jump;      /* v1e08b6 */
@@ -139,28 +138,32 @@ typedef struct {
     int depth;
     int gone; /* deleted while it moved */
     DM2_RuntimePartyPlace behind; /* the party as seen through a gate */
+    /* The party as it stood when the thought began (v1e08d4 to v1e08da,
+     * c_1c9a.cpp:5162): one that the creature has just rammed away still
+     * bars the way to its old square. */
+    DM2_RuntimePartyPlace party;
 } DM2_Mind;
 
 /* DM2_1c9a_0648 (SKULLWIN/c_1c9a.cpp:5160-5195): on the level behind a gate
  * beside the party, creatures find the party where the gate puts it. */
 static int mind_party_map(const DM2_Mind *m)
 {
-    return m->map == m->behind.map ? m->behind.map : m->game->current_level;
+    return m->map == m->behind.map ? m->behind.map : m->party.map;
 }
 
 static int mind_party_x(const DM2_Mind *m)
 {
-    return m->map == m->behind.map ? m->behind.x : m->game->party_x;
+    return m->map == m->behind.map ? m->behind.x : m->party.x;
 }
 
 static int mind_party_y(const DM2_Mind *m)
 {
-    return m->map == m->behind.map ? m->behind.y : m->game->party_y;
+    return m->map == m->behind.map ? m->behind.y : m->party.y;
 }
 
 static int mind_party_dir(const DM2_Mind *m)
 {
-    return m->map == m->behind.map ? m->behind.dir : m->game->party_dir;
+    return m->map == m->behind.map ? m->behind.dir : m->party.dir;
 }
 
 static DM2_MindMemory g_dm2_mind_memory[256]; /* v1e07d8 */
@@ -168,6 +171,7 @@ static DM2_MindMemory g_dm2_mind_memory[256]; /* v1e07d8 */
 static DM2_MindMemory g_dm2_mind_stored[256];
 static uint16_t g_dm2_mind_shift = 1u; /* v1d62ec */
 static int g_dm2_mind_start_command; /* v1e056e */
+static uint16_t g_dm2_mind_word_mask = 0xffffu;   /* v1e0580 */
 
 static int dm2_runtime_make_room(DM2_V1_RuntimeState *rt,
                                  DM2_V1_DungeonData *dungeon, int map,
@@ -2774,7 +2778,7 @@ static void mind_add_goal(DM2_Mind *m, int kind, const DM2_MindGoal *row,
     goal->rival = copy->rival;
     goal->kind = (uint8_t)kind;
     goal->w8 = (uint16_t)copy->w4;
-    goal->w10 = copy->w6 & m->word_mask;
+    goal->w10 = copy->w6 & g_dm2_mind_word_mask;
     goal->position = position;
     goal->machine = (uint8_t)machine;
     goal->stop = (uint8_t)stop;
@@ -2915,7 +2919,7 @@ static void mind_build(DM2_Mind *m, int how, int arg, int machine,
     const DM2_MindStock *stock;
     const int post = m->memory->valid && m->memory->kind == 0x0du;
     int list;
-    m->word_mask = 0xffffu;
+    g_dm2_mind_word_mask = 0xffffu;
     switch (how & 0x1f) {
     case 0:
         mind_add_goal(m, 0, rows ? rows : &stay, &stay, 0, 0,
@@ -2928,7 +2932,7 @@ static void mind_build(DM2_Mind *m, int how, int arg, int machine,
         list = (how & 1) == 0 ? 2 : 4;
         stock = mind_stock(m, rows, list - 1);
         if (stock->have <= 0 && ((how & 0x1f) < 4 || (m->attacks & 8u) != 0u))
-            m->word_mask &= 0xfff7u;
+            g_dm2_mind_word_mask &= 0xfff7u;
         if (m->attacks == 0u) break;
         mind_add_list(m, arg != 0 ? -list : list, machine, rows, 0,
                       DM2_MIND_NOWHERE);
@@ -3716,7 +3720,8 @@ static int mind_do_step(DM2_Mind *m, int code)
         uint16_t path[DM2_MIND_MAX_PATH];
         const DM2_MindGoal *row = m->memory->goals;
         m->goal_count = 0;
-        m->word_mask = 0xffffu;
+        /* The mask stays as the last state machine of any creature left it
+         * (v1e0580 is a global: DM2_PROCEED_XACT_77, c_ai.cpp:1569-1599). */
         for (; row; ++row) {
             if (row->list == 0x11 && row->w4 != -1)
                 mind_add_goal(m, 0x14, row, row, 0x11, 0, DM2_MIND_NOWHERE,
@@ -3974,13 +3979,16 @@ static int mind_open(DM2_Mind *m, DM2_RuntimeCcmGoalContext *goal,
     m->doors = m->ai->w16;
     m->items = m->ai->w12;
     m->walls = m->ai->w18;
-    m->word_mask = 0xffffu;
     if (!dm2_v1_query_gdat_entry_data_index(
             m->loader, DM2_GDAT_CATEGORY_CREATURES, m->type,
             DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 7, &m->avoid))
         m->avoid = 0u;
     m->item_scan = 0xff;
     m->behind = dm2_runtime_party_behind_gate(rt);
+    m->party.map = m->game->current_level;
+    m->party.x = m->game->party_x;
+    m->party.y = m->game->party_y;
+    m->party.dir = m->game->party_dir;
     m->cache_x = m->cache_y = -1;
     memory = &g_dm2_mind_memory[m->record[5]];
     if (memory->owner != m->handle || !memory->valid) {

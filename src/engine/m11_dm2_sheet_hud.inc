@@ -320,7 +320,8 @@ static void m11_draw_dm2_panel_string(
 
 /* DM2_events_38c8_0002 (SKULLWIN/c_events.cpp:328-352) darkens the movement
  * arrows (RECT 9) and the panel above them (RECT 11) with a chequer pattern
- * while neither can be used: asleep, paused and in the save menu. */
+ * while neither can be used: asleep, paused, in the save menu and while a
+ * champion is on trial. */
 static void m11_dm2_darken_panels(const DM2_V1_BootProfile *profile,
                                   uint8_t *fb, int width, int height,
                                   uint8_t black, int arrows, int panel_above)
@@ -352,7 +353,9 @@ static void m11_dm2_darken_arrows(const M11_GameViewState *state,
     if ((state->inventoryPanelActive || state->dm2SaveMenuActive) &&
         m11_dm2_ui_colors(profile, colors))
         m11_dm2_darken_panels(profile, fb, width, height, colors[0], 1,
-                              state->dm2SaveMenuActive);
+                              state->dm2SaveMenuActive ||
+                                  state->dm2NameEditActive ||
+                                  dm2_v1_runtime_pending_champion() >= 0);
 }
 
 /* Asleep the view is black with one line of text (DM2_DRAW_WAKE_UP_TEXT,

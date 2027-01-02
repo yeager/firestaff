@@ -98,7 +98,11 @@ enum {
     DM2_SQ_D2C,     DM2_SQ_D2L, DM2_SQ_D2R,    /* mid row */
     DM2_SQ_D1C,     DM2_SQ_D1L, DM2_SQ_D1R,    /* near row */
     DM2_SQ_D0C,     DM2_SQ_D0L, DM2_SQ_D0R,    /* forward */
-    DM2_SQ_COUNT
+    DM2_SQ_COUNT,
+    /* Three squares ahead and two to the side (source cells 14 and 15): their
+     * place in outer_wall_ornament_squares, counted from DM2_SQ_COUNT. */
+    DM2_SQ_D3L2 = DM2_SQ_COUNT + 2,
+    DM2_SQ_D3R2 = DM2_SQ_COUNT + 4
 };
 
 /* View square flags */
@@ -509,7 +513,7 @@ typedef struct {
     uint16_t ambient_darkness;
 } DM2_V1_ViewportFloorGfxRenderPlanReceipt;
 
-#define DM2_V1_DOOR_RENDER_MAX DM2_SQ_COUNT
+#define DM2_V1_DOOR_RENDER_MAX (DM2_SQ_COUNT + 2)
 
 typedef struct {
     int view_square;
@@ -1260,6 +1264,9 @@ typedef struct DM2_V1_HudPartyState {
     /* Legacy DOS name. Native squad passes share the source's one-based
      * dragged relative position, or zero when no position is carried. */
     int dos_drag_position_source_bound;
+    /* The champion on trial counted from 1, or 0. SKULLWIN c_hero.cpp:1118-1160
+     * draws the panel before the party grows and keeps it until the choice. */
+    uint8_t dos_trial_champion;
     uint8_t dos_drag_position;
     int dos_spell_selection_source_bound;
     int dos_spell_selected_hero_index;
