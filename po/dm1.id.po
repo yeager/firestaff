@@ -2448,12 +2448,12 @@ msgid "WAKE UP"
 msgstr "BANGUN"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:115859
+#: src/engine/m11_game_view.c:116093
 msgid "RESTART THIS GAME"
 msgstr "MULAI ULANG PERMAINAN INI"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:115860
+#: src/engine/m11_game_view.c:116094
 msgid "QUIT GAME"
 msgstr "KELUAR DARI PERMAINAN"
 
