@@ -1454,6 +1454,27 @@ static int progressive_bind_beside(const M11_GameViewState *view,
     return replaced;
 }
 
+static int progressive_visible_field(const struct DungeonMapDesc_Compat *map,
+    const struct DungeonMapTiles_Compat *tiles,int x,int y);
+
+/* The nearest open, visible teleporters (ReDMCSB DUNGEON.C F0172). */
+static void progressive_field_lights(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    Dm1ModernScene *scene,int own)
+{
+    const struct DungeonDatState_Compat *d=view->world.dungeon;
+    const int mapIndex=view->world.party.mapIndex,cx=(int)camera->x,cz=(int)camera->z;
+    for(int away=0;away<=4;away++)for(int z=cz-away;z<=cz+away;z++)for(int x=cx-away;x<=cx+away;x++){
+        if(abs(x-cx)!=away && abs(z-cz)!=away)continue;
+        if(scene->fireCount+own>=DM1_MODERN_FIRES)return;
+        if(!progressive_visible_field(&d->maps[mapIndex],&d->tiles[mapIndex],x,z))continue;
+        /* Behind the party it lights nothing in the view. */
+        if((x+0.5f-camera->x)*cosf(camera->yawRadians)+
+           (z+0.5f-camera->z)*sinf(camera->yawRadians)<-0.6f)continue;
+        field_glow(x+0.5f,z+0.5f,scene->fireAt[scene->fireCount],scene->fireColor[scene->fireCount]);
+        scene->fireCount++;
+    }
+}
+
 /* Burning creatures beside the view light the stone inside it too. The view
  * and the bands share this list, or the glow ends at the edge between them.
  * The view's own flames come from its primitives in fire_lights. */
@@ -1480,8 +1501,11 @@ static void progressive_side_fires(const M11_GameViewState *view,const Dm1Modern
             thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
         }
     }
-    if(!burning || !lateral_fill_collect(view,scene,camera,&fill))return;
     for(int i=0;i<scene->primitiveCount;i++)own+=creature_volume(&scene->primitives[i])>=0;
+    if(!burning || !lateral_fill_collect(view,scene,camera,&fill)){
+        progressive_field_lights(view,camera,scene,own);
+        return;
+    }
     for(int i=fill.central;i<fill.count && scene->fireCount+own<DM1_MODERN_FIRES;i++){
         const int kind=creature_volume(&fill.mesh[i]);
         if(kind<0)continue;
@@ -1489,6 +1513,7 @@ static void progressive_side_fires(const M11_GameViewState *view,const Dm1Modern
                   scene->fireAt[scene->fireCount],scene->fireColor[scene->fireCount]);
         scene->fireCount++;
     }
+    progressive_field_lights(view,camera,scene,own);
 }
 
 static uint64_t lateral_fill_hash(uint64_t hash,const Dm1ModernScene *scene,const LateralFill *fill)

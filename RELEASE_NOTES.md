@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In DM1 Modern, the sparks of a teleporter hang in a blue mist and light the walls, floor and ceiling around them. They were even dots in a plain rectangle.
+- In DM1 Modern, the light of a burning creature no longer shines through a wall.
 - In DM1 Modern, the joints between the stones of side walls are dark. They showed as bright strips.
 - In DM1 Modern, the shadow of a creature on the wall behind it keeps the creature's shape. It broke off at a straight line, and shadows on the floor lay a little away from the feet.
 - In DM1 Modern, open pits are dark holes. From two squares away their back wall looked like a raised block of stone.

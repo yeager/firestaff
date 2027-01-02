@@ -66,6 +66,18 @@ int main(void)
     if(low<70 || at(83*S,83*S,2)<200 || at(45*S,60*S,0)!=40 || at(40*S,43*S,2)>90){
         fprintf(stderr,"lightning: thread %d, block %d\n",low,at(83*S,83*S,2));bad=1;}
     memset(kinds,0,sizeof(kinds));
+    /* The sparks of a field hang in a mist that reaches past their rectangle,
+     * goes on to the edge of the view and never turns into plain light. */
+    memset(colors,0,sizeof(colors));
+    for(int y=40;y<90;y++)for(int x=0;x<60;x++)if((x*7+y*3)%11==0){
+        kinds[y*224+x]=DM1_SOFT_SPARK;colors[y*224+x][2]=255;
+    }
+    draw();
+    const int inside=at(30*S+1,65*S+1,2),past=at(64*S,65*S,2);
+    if(past<45 || past>=inside || inside>240 || at(2,65*S+1,2)<60 || at(90*S,65*S,2)!=40 ||
+       at(64*S,65*S,0)!=40 || at(64*S,65*S,3)!=40){
+        fprintf(stderr,"mist: %d inside, %d past the edge\n",inside,past);bad=1;}
+    memset(kinds,0,sizeof(kinds));
     /* CSB Modern enlarges single bitmaps with the same shapes. */
     static uint8_t icon[16*16*4],large[16*S*16*S*4];
     for(int i=0;i<256;i++){icon[i*4]=200;icon[i*4+3]=i%16<=i/16?255:0;}

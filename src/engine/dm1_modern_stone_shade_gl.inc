@@ -215,9 +215,13 @@
   * Returns the depth of the cut and the light on its lower edge. */
  /* The light of burning creatures at a place in the room of the stone. */
  "uniform int fireCount;uniform vec4 fireAt[6];uniform vec4 fireColor[6];\n"
+ /* No wall stands between. The light reaches one square and a half. */
+ "bool fireReaches(vec2 from,vec2 to){ivec2 c=ivec2(floor(from)),way=ivec2(floor(to))-c;\n"
+ " if(way.x!=0&&way.y!=0)return !stoneSolid(c+ivec2(sign(way.x),0))||!stoneSolid(c+ivec2(0,sign(way.y)));\n"
+ " return abs(way.x+way.y)<2||!stoneSolid(c+way/2);}\n"
  "vec3 fireLight(vec3 at,vec3 n,float open){vec3 sum=vec3(0);\n"
  " for(int i=0;i<fireCount;i++){vec3 d=fireAt[i].xyz-at;float d2=dot(d,d);\n"
- "  if(d2<2.25&&d2>1e-6)sum+=fireColor[i].rgb*(fireAt[i].w*(1.0-smoothstep(0.81,2.25,d2))/max(d2,0.04)*\n"
+ "  if(d2<2.25&&d2>1e-6&&fireReaches(at.xz+n.xz*0.05,fireAt[i].xz))sum+=fireColor[i].rgb*(fireAt[i].w*(1.0-smoothstep(0.81,2.25,d2))/max(d2,0.04)*\n"
  "   (max(dot(n,d)*inversesqrt(d2),0.0)*mix(0.55,1.0,open)+0.10*open)*0.3183);}\n"
  " return sum;}\n"
  "uniform int stoneTextCount;uniform vec4 stoneTexts[16];\n"

@@ -263,7 +263,11 @@ on side view floors that looked toward the south-east of the map.
 material replaces, after the scene and on the processor. Items and missiles
 get a smooth outline and their speckles melt together. The result is kept
 until the pixels change. Sparks of a teleporter (ReDMCSB `DUNVIEW.C` F0113)
-become points of light in their original places and colors. The strokes of an
+become points of light in their original places and colors, of many strengths.
+They hang in a blue mist (`draw_field_haze`) that hides the straight edges of
+the original rectangle. Each open, visible teleporter also lights the stone
+within a square and a half (`progressive_field_lights`), as the burning
+creatures do, but not through a wall (`fireReaches`). The strokes of an
 energy door (G0693 set 3) become lightning in the color of the active palette,
 and the space between them stays open. The original draws bolts that end in
 rows of single dots. Gaussian filters in twelve directions, long along a line

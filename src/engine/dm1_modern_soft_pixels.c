@@ -152,6 +152,77 @@ static int update_layer(int scale,const uint8_t *kinds,const uint8_t (*colors)[3
     return count;
 }
 
+/* The sparks of a teleporter field hang in a faint mist of their own light,
+ * which also hides the straight edges of the original rectangle. */
+static void draw_field_haze(uint8_t *canvas,int stride,int scale,
+    const uint8_t *kinds,const uint8_t (*colors)[3])
+{
+    enum { REACH=12 };
+    const float gain=1.8f;
+    static float sum[HEIGHT][WIDTH][3],row[HEIGHT][WIDTH][3];
+    float weight[REACH+1],total=0.0f;
+    int any=0;
+    for(int i=0;i<CELLS && !any;i++)any=kinds[i]==DM1_SOFT_SPARK;
+    if(!any)return;
+    for(int k=0;k<=REACH;k++){weight[k]=expf(-k*k/50.0f);total+=weight[k]*(k?2.0f:1.0f);}
+    for(int k=0;k<=REACH;k++)weight[k]/=total;
+    memset(row,0,sizeof(row));memset(sum,0,sizeof(sum));
+    for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++)if(kinds[y*WIDTH+x]==DM1_SOFT_SPARK)
+        for(int k=-REACH;k<=REACH;k++)if(x+k>=0 && x+k<WIDTH)
+            for(int c=0;c<3;c++)row[y][x+k][c]+=weight[abs(k)]*colors[y*WIDTH+x][c];
+    /* The view can cut a field. The mist goes on past the edge. */
+    for(int x=0;x<WIDTH;x++){
+        float kept=0.0f;
+        for(int k=-REACH;k<=REACH;k++)if(x+k>=0 && x+k<WIDTH)kept+=weight[abs(k)];
+        if(kept<0.999f)for(int y=0;y<HEIGHT;y++)for(int c=0;c<3;c++)row[y][x][c]/=kept;
+    }
+    for(int y=0;y<HEIGHT;y++)for(int k=-REACH;k<=REACH;k++)if(y+k>=0 && y+k<HEIGHT)
+        for(int x=0;x<WIDTH;x++)for(int c=0;c<3;c++)
+            sum[y][x][c]+=weight[abs(k)]*row[y+k][x][c];
+    /* Fields behind each other do not add up without an end. */
+    for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++){
+        float *at=sum[y][x],most=fmaxf(at[0],fmaxf(at[1],at[2]));
+        if(most>0.0f)for(int c=0;c<3;c++)at[c]*=50.0f*(1.0f-expf(-gain*most/50.0f))/most;
+    }
+    /* The mist changes slowly, so four rows share its light, in parts of 128. */
+    static int16_t line[WIDTH*MAX_SCALE*4];
+    static uint8_t noise[16*4];
+    for(int i=0;i<16;i++)for(int c=0;c<3;c++)noise[i*4+c]=(uint8_t)((i*7&15)*8);
+    for(int top=0;top<HEIGHT*scale;top+=4){
+        const float v=(top+2.0f)/scale-0.5f;
+        const int y0=v<0.0f?0:(int)v,y1=y0+1<HEIGHT?y0+1:y0;
+        const float fy=v<0.0f?0.0f:v-y0;
+        int lit=0;
+        for(int x=-1;x<WIDTH;x++){
+            const int x0=x<0?0:x,x1=x+1<WIDTH?x+1:x;
+            /* Cell centres lie half a cell in. */
+            const int left=x*scale+scale/2;
+            for(int c=0;c<3;c++){
+                const float a=sum[y0][x0][c]+(sum[y1][x0][c]-sum[y0][x0][c])*fy;
+                const float b=sum[y0][x1][c]+(sum[y1][x1][c]-sum[y0][x1][c])*fy;
+                lit|=a>0.5f;
+                for(int i=0;i<scale;i++)if(left+i>=0 && left+i<WIDTH*scale)
+                    line[(left+i)*4+c]=(int16_t)(128.0f*(a+(b-a)*i/scale));
+            }
+        }
+        if(!lit)continue;
+        for(int y=top;y<top+4 && y<HEIGHT*scale;y++){
+            uint8_t *out=canvas+(size_t)y*stride;
+            /* Ordered noise keeps the faint slope free of steps. */
+            const int shift=y*5;
+            for(int x=0;x<WIDTH*scale;x+=16){
+                uint8_t grain[16*4];
+                const int count=(WIDTH*scale-x<16?WIDTH*scale-x:16)*4;
+                for(int i=0;i<16*4;i++)grain[i]=noise[(i+shift*4)&63];
+                for(int i=0;i<count;i++){
+                    const int value=out[x*4+i]+((line[x*4+i]+grain[i])>>7);
+                    out[x*4+i]=(uint8_t)(value>255?255:value);
+                }
+            }
+        }
+    }
+}
+
 static void draw_sparks(uint8_t *canvas,int stride,int scale,
     const uint8_t *kinds,const uint8_t (*colors)[3])
 {
@@ -173,12 +244,17 @@ static void draw_sparks(uint8_t *canvas,int stride,int scale,
         }
     }
     builtScale=scale;
+    draw_field_haze(canvas,stride,scale,kinds,colors);
     for(int sy=0;sy<HEIGHT;sy++)for(int sx=0;sx<WIDTH;sx++)if(kinds[sy*WIDTH+sx]==DM1_SOFT_SPARK || kinds[sy*WIDTH+sx]==DM1_SOFT_GLOW){
         const int glow=kinds[sy*WIDTH+sx]==DM1_SOFT_GLOW;
         const uint8_t *color=colors[sy*WIDTH+sx];
         unsigned strongest=color[0]>color[1]?color[0]:color[1];
         if(color[2]>strongest)strongest=color[2];
         if(strongest<24)continue;
+        /* The sparks of a field are of many strengths, or they look like dots
+         * on a grid. */
+        const unsigned mixed=(unsigned)(sy*WIDTH+sx)*2654435761u,own=mixed>>24;
+        const unsigned share=glow?256u:90u+(own*own*own>>16)*310u/253u;
         for(int y=0;y<side;y++){
             int row=(sy-REACH)*scale+y,left=(sx-REACH)*scale,from=first[y],to=last[y];
             if(row<0 || row>=HEIGHT*scale)continue;
@@ -186,7 +262,7 @@ static void draw_sparks(uint8_t *canvas,int stride,int scale,
             if(left+to>WIDTH*scale)to=WIDTH*scale-left;
             uint8_t *out=canvas+(size_t)row*stride+(ptrdiff_t)(left+from)*4;
             for(int x=from;x<to;x++,out+=4){
-                unsigned gain=light[glow][y][x],more=glow?0u:white[y][x]*strongest;
+                unsigned gain=light[glow][y][x]*share>>8,more=glow?0u:(white[y][x]*share>>8)*strongest;
                 for(int c=0;c<3;c++){
                     unsigned v=out[c]+((color[c]*gain+more)>>8);
                     out[c]=(uint8_t)(v>255u?255u:v);

@@ -882,10 +882,13 @@ void dm1_modern_side_field_draw(uint8_t *rgba,int scale,int first,int last,
             const float v=(((y+0.5f)/scale-VIEW_Y-HORIZON)*ratio+HORIZON-9.0f)/CELL_SIZE+1.0f;
             const int iv=(int)v;
             const float moved=u+(scatter(iv,1,layer)&255u)/256.0f,down=v+shift;
-            /* A thin blue haze lies between them. */
-            float add[3]={0.0f,2.0f,8.0f};
-            spark((int)moved,iv,moved-(int)moved,v-iv,layer,seconds,add);
-            spark(iu,(int)down,u-iu,down-(int)down,layer+1,seconds,add);
+            /* A blue mist lies between them, as in draw_field_haze. */
+            float add[3]={0.0f,8.0f,26.0f};
+            /* A cell that the edge of the square cuts has no spark. */
+            const float from=(int)moved-(moved-u);
+            if(from>=1.0f && from<=160.0f/CELL_SIZE)
+                spark((int)moved,iv,moved-(int)moved,v-iv,layer,seconds,add);
+            if(iu<=(int)(160.0f/CELL_SIZE))spark(iu,(int)down,u-iu,down-(int)down,layer+1,seconds,add);
             for(int c=0;c<3;c++){
                 const float value=out[c]*(1.0f-0.08f*share)+add[c]*share;
                 out[c]=(uint8_t)(value>255.0f?255.0f:value);

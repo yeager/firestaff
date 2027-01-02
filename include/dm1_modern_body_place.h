@@ -71,6 +71,12 @@ static inline void fire_glow(int kind,float x,float z,float strike,float at[4],f
  at[3]=glow[kind][3]+glow[kind][4]*roundf(8.0f*fminf(1.0f,fmaxf(0.0f,strike)))/8.0f;
  memcpy(color,glow[kind],3*sizeof(float));
 }
+/* A teleporter field shines blue on the stone around it. It is steady for the
+ * same reason. */
+static inline void field_glow(float x,float z,float at[4],float color[4]){
+ at[0]=x;at[1]=-0.16f;at[2]=z;at[3]=0.30f;
+ color[0]=0.10f;color[1]=0.34f;color[2]=1.0f;color[3]=0.0f;
+}
 /* The scene's own list holds the flames beside the view. A band gets the whole
  * list of the view that way, and its primitives only repeat those flames. */
 static inline FireLights fire_lights(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,int band){
@@ -104,7 +110,7 @@ static inline int dm1_modern_resting_fires(const Dm1ModernScene *scene,const Dm1
  const FireLights f=fire_lights(scene,camera,0);
  memcpy(at,f.at,sizeof(f.at));memcpy(color,f.color,sizeof(f.color));
  /* At rest, or a blow would draw the side bands again. */
- for(int i=0;i<f.count;i++)at[i][3]=color[i][1]<0.3f?0.60f:0.16f;
+ for(int i=0;i<f.count;i++)if(color[i][2]<0.5f)at[i][3]=color[i][1]<0.3f?0.60f:0.16f;
  return f.count;
 }
 

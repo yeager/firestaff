@@ -1,3 +1,11 @@
+## Teleporters that shine in DM1 Modern
+
+Mist between the sparks and blue light on the stone, in the middle view and the
+side bands. Looked at in five places on PC 3.4, two of them at 32:9. A field that
+fills the view at 3840x2160 takes 29 ms to paint on one slow processor core, 13 ms
+before. Seen only in stills, not in motion. At 32:9 a few sparks are cut where two
+teleporters meet.
+
 ## Dark joints on the side walls of DM1 Modern
 
 Seen along a wall, the lamp lit the end of the next stone inside each joint.
