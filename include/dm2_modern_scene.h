@@ -155,6 +155,8 @@ typedef struct DM2_ModernBody {
     float phase, attack;  /* walk in radians, blow from 0 to 1 */
     float tall;           /* creature: its height, 1 or 0 as modeled */
     float gone;           /* creature: 1 has not appeared yet, 0 is whole */
+    float band[3];        /* item: a yellow strap, where along its length from 0 to
+                             1, half its width or 0 for none, and its slant */
 } DM2_ModernBody;
 
 /* Returns zero for a type that keeps its picture. */

@@ -769,9 +769,10 @@ static void stand_thorns(const Dm2Frame *frame, const DM2_ModernFixture *f)
  * floor. Without it, it is the one that floats. */
 static void stand_chest(const DM2_ModernFixture *f)
 {
-    /* Red with yellow bands in the editions with sixteen colors. */
+    /* Red with yellow bands in the editions with sixteen colors, where the one
+     * that lies about is of dark wood. */
     const int old = s_dm2gl.sixteen;
-    const Dm2Paint wood = old ? (Dm2Paint){ {0.62f, 0.06f, 0.035f}, 0 } : (Dm2Paint){ {1.20f, 0.66f, 0.20f}, 0 };
+    const Dm2Paint wood = old && f->state ? (Dm2Paint){ {0.55f, 0.20f, 0.06f}, 0 } : old ? (Dm2Paint){ {0.62f, 0.06f, 0.035f}, 0 } : (Dm2Paint){ {1.20f, 0.66f, 0.20f}, 0 };
     const Dm2Paint band = old ? (Dm2Paint){ {1.9f, 1.6f, 0.06f}, 3 } : (Dm2Paint){ {1.90f, 1.50f, 0.62f}, 3 };
     static const Dm2Paint lock = { {1.35f, 1.35f, 1.25f}, 1 };
     /* The one that floats is larger. */

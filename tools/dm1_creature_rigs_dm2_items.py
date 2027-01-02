@@ -39,7 +39,6 @@ item(201, "Kite shield", "f83e734a8c4e4c8a9388fddb22adad68c9938f8f16eddd65b810fa
 item(202, "Visored helmet", "16112f9a73f54b585e5b9d589f712fb8940400a71d676c1b921045197cc9b292", turn(Y, -24), grade=lambda c: c**0.8)
 item(203, "Horned helmet", "08a021c7c475b8085edbf2122bade4ce4cb5551e6caedab42c630f034d2d17b8", turn(Y, 18), grade=lambda c: c**0.8)
 item(204, "Spiked club", "0cf891154302a8cbaba5f24ef6bb5629ec58de1e941c406500ce47aada3607f2", turn(Z, 128))
-item(205, "Ring mail", "b69a69aa12b4f7ba51a18eda5e44a121892ea4ec6f7cec1da5c149fe47ce60c4", turn(X, -52), grade=lambda c: 1.15 * c**0.55)
 item(206, "Dragon staff", "a9cf26af371ea15bcc5ca55d517c8521273cbf347fbd26c5a10e20286b370f5e", turn(X, 30) @ turn(Z, -90) @ turn(Y, -90), grade=lambda c: c**0.85)
 
 # Still figures on walls and the wood of trees, one pixel wide and upright (tables s_figures).

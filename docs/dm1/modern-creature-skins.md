@@ -251,7 +251,8 @@ hood. `banded_crawler` straightens a body that was made curling sideways, and
 `gray_brute` makes the loincloth red. The merchant came as two figures side by
 side: prepare it with `--half -1`, which keeps the one on the creature's right.
 Files 300 to 366 are other bodies in those editions' colors (`old_color`), and
-313, 329, 330 and 332 the PC edition's plant, archer and two mages.
+310, 313, 329, 330 and 332 the PC edition's slime, plant, archer and two mages.
+344 and 345 are the wolf, a gray Hellhound.
 File 482 is the gray lion man of Amiga and FM Towns. File 165 is DM1's skeleton
 with a sword in each hand, as every edition of DM2 draws it: `two_swords` puts a
 mirrored copy of the sword arm in place of the shield. Prepare it from the

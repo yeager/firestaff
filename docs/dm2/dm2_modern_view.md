@@ -115,13 +115,15 @@ its square is, and depth only decides what hides what.
   their own, 400 plus the type (the list `old` in `creature_twin`).
 - Items that DM1 has as well use those models, as wide as DM2's own picture.
   Files 201 to 206 are the kite shield, the closed and the horned helmet, the
-  spiked club, the ring mail and the dragon staff. The shields share one model
-  with a tint, so their patterns are missing. In a pile the later item lies
-  nearer, as DM2 draws it last. The table is `s_items`. They lie on the floor, in the alcove ahead and on
+  spiked club and the dragon staff (205 is free). In a pile the later item lies
+  nearer, as DM2 draws it last. The table is `s_items`.
+  `s_old_items` holds what the Amiga and FM Towns paint otherwise, with a yellow
+  strap across the red plate. They lie on the floor, in the alcove ahead and on
   furniture.
 - Items without a model in DM1 are built by `dm2_modern_crafts.inc`, listed in
   `dm2_modern_craft_tilt`. Their measures are pixels of the item's own picture,
-  on a plane that leans a little. The patterns are functions, not copies of the
+  on a plane that leans a little. An item that is missing in that list falls
+  back to its flat picture, so check it after an edit. The patterns are functions, not copies of the
   picture. The built items are kept on the stone's vertex format, with paint for
   cloth and ring mail, so the stone shader lights them. The item 20:15 keeps
   its picture.
@@ -210,7 +212,8 @@ its square is, and depth only decides what hides what.
 - The blood fountain (15/37), the signs on the graves (15/57) and the beetle on
   pillar 15/8 show on every side they can be seen from, as the
   Original draws the same picture all around. The chest item (20/0) is built by
-  `stand_chest`, like the chest that floats (15/84).
+  `stand_chest`, like the chest that floats (15/84). On the Amiga and FM Towns
+  the item is of dark wood and the floating one is red.
 - The boiler, the glass case and the floating chest (15/47, 46 and 84) turn
   their front to the party's place, as Original has one picture of them. The
   pump (15/71) has a picture for each side and stands still.

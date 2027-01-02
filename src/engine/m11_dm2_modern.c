@@ -1092,52 +1092,52 @@ static const CreatureTwin *creature_twin(int type, int sixteen)
 {
     /* The Amiga and FM Towns editions paint these otherwise. */
     static const CreatureTwin old[] = {
-        { 0, 300, 0, 1.22f, 0.0f, {0.80f, 0.40f, 0.26f} },
+        { 0, 300, 0, 1.22f, 0.0f, {0.66f, 0.33f, 0.22f} },
         { 9, 309, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
-        { 14, 414, 0, 1.0f, 0.0f, {1.7f, 1.7f, 1.75f} },
-        { 15, 415, 0, 0.88f, 0.0f, {1.2f, 1.2f, 1.1f} },
+        { 14, 414, 0, 0.85f, 0.0f, {1.35f, 1.48f, 1.62f} },
+        { 15, 415, 0, 0.88f, 0.0f, {1.35f, 1.22f, 0.80f} },
         { 34, 434, 0, 1.04f, 0.0f, {1.5f, 1.45f, 1.4f} },
         { 67, 467, 0, 1.04f, 0.0f, {1.45f, 1.25f, 1.2f} },
         { 68, 468, 0, 1.04f, 0.0f, {1.4f, 1.4f, 1.5f} },
         { 44, 444, 0, 1.05f, 0.0f, {1.7f, 1.75f, 1.8f} },
-        { 23, 423, 0, 1.06f, 0.0f, {1.1f, 1.1f, 1.1f} },
+        { 23, 423, 0, 0.98f, 0.0f, {1.0f, 1.05f, 1.15f} },
         { 56, 456, 0, 1.0f, 0.0f, {1.2f, 1.2f, 1.2f} },
-        { 82, 482, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.4f} },
+        { 82, 482, 0, 1.0f, 0.0f, {1.15f, 1.32f, 1.36f} },
         { 28, 328, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
         { 35, 328, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
         { 65, 165, 0, 1.0f, 0.0f, {2.0f, 2.1f, 2.15f} },
-        { 16, 316, 0, 1.05f, 0.0f, {1.9f, 1.9f, 1.9f} },
-        { 74, 44, 0, 1.0f, 0.0f, {3.0f, 2.7f, 2.4f} },
+        { 16, 316, 0, 1.05f, -0.09f, {1.9f, 1.9f, 1.9f} },
+        { 74, 345, 0, 1.0f, 0.0f, {0.95f, 1.05f, 1.15f} },
         { 31, 331, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.35f} },
-        { 66, 366, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} },
-        { 72, 366, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} } };
+        { 66, 366, 0, 0.94f, 0.0f, {1.5f, 1.5f, 1.5f} },
+        { 72, 366, 0, 0.94f, 0.0f, {1.5f, 1.5f, 1.5f} } };
     static const CreatureTwin twins[] = {
         { 0, 100, 0, 1.3f, 0.0f, {0.50f, 0.44f, 0.25f} },   /* Thorn Demon */
-        { 9, 109, 0, 1.0f, 0.0f, {1.9f, 1.4f, 2.0f} },   /* slime */
+        { 9, 310, 0, 1.0f, 0.0f, {1.9f, 1.4f, 2.0f} },   /* slime */
         { 14, 114, 0, 1.0f, 0.0f, {1.6f, 1.45f, 1.4f} },  /* barbarian */
-        { 15, 115, 0, 1.0f, 0.0f, {0.84f, 1.20f, 0.42f} },  /* cave crawler */
+        { 15, 115, 0, 1.0f, 0.0f, {1.02f, 1.12f, 0.36f} },  /* cave crawler */
         { 18, 118, 0, 1.0f, 0.0f, {0.42f, 0.38f, 0.36f} },  /* Tree Gorgon */
         { 34, 134, 0, 1.0f, 0.0f, {2.0f, 2.0f, 2.0f} },  /* merchants */
         { 67, 167, 0, 1.0f, 0.0f, {2.0f, 2.0f, 2.0f} },
         { 68, 168, 0, 1.0f, 0.0f, {2.4f, 2.2f, 2.5f} },
         { 44, 144, 0, 1.0f, 0.0f, {1.8f, 1.7f, 1.8f} },  /* horse-headed fighter */
         { 13, 313, 0, 1.0f, 0.0f, {1.4f, 1.4f, 1.4f} },  /* beaked plant */
-        { 23, 123, 0, 1.15f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horned warrior */
+        { 23, 123, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horned warrior */
         { 28, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} }, /* bats */
         { 35, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
         { 29, 329, 0, 1.25f, 0.0f, {1.2f, 1.2f, 1.2f} },  /* archer larva */
         { 31, 330, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.5f} },  /* mage with tridents */
-        { 66, 166, 0, 1.0f, 0.0f, {1.4f, 1.4f, 1.35f} },  /* axe warriors */
-        { 72, 166, 0, 1.0f, 0.0f, {1.4f, 1.4f, 1.35f} },
+        { 66, 166, 0, 0.94f, 0.0f, {1.4f, 1.4f, 1.35f} },  /* axe warriors */
+        { 72, 166, 0, 0.94f, 0.0f, {1.4f, 1.4f, 1.35f} },
         { 82, 182, 0, 1.0f, 0.0f, {0.85f, 1.15f, 0.80f} },  /* lion man */
         { 73, 173, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* hovering skeleton */
         { 56, 156, 0, 1.0f, 0.0f, {2.1f, 2.03f, 2.1f} },  /* tusk plant */
         { 12, 9, 0, 1.0f, 0.0f, {2.8f, 2.9f, 3.0f} },    /* stone giant, Golem */
-        { 16, 8, 0, 1.05f, 0.0f, {0.28f, 0.70f, 0.42f} }, /* green spectre, Ghost */
+        { 16, 8, 0, 1.05f, -0.09f, {0.28f, 0.70f, 0.42f} }, /* green spectre, Ghost */
         { 32, 332, 2, 1.05f, 0.04f, {1.8f, 1.8f, 1.8f} }, /* hooded mage, Vexirk */
-        { 38, 10, 1, 1.0f, 0.0f, {0.80f, 0.80f, 0.82f} },   /* Mummy */
+        { 38, 10, 1, 1.0f, 0.0f, {0.66f, 0.72f, 0.78f} },   /* Mummy */
         { 65, 165, 0, 1.0f, 0.0f, {1.8f, 1.75f, 1.6f} },   /* Skeleton */
-        { 74, 44, 0, 1.0f, 0.0f, {3.2f, 3.2f, 3.3f} } }; /* wolf, Hellhound */
+        { 74, 344, 0, 1.0f, 0.0f, {0.92f, 1.05f, 1.30f} } }; /* wolf, Hellhound */
     for (size_t i = 0; sixteen && i < sizeof(old) / sizeof(old[0]); ++i)
         if (old[i].type == type) return &old[i];
     for (size_t i = 0; i < sizeof(twins) / sizeof(twins[0]); ++i)
@@ -1307,7 +1307,7 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         const int pose = p->field >> 2;
         if (pose >= 4 && pose <= 9) body.y -= 0.68f * (1.0f - up[pose - 4]);
     } else if (p->type == 56 && p->field >= 0x23 && p->field <= 0x26)
-        body.y -= 0.68f * (1.0f - fminf(1.0f, ((float)p->source_h + 3.0f) / 97.0f));
+        body.y -= 0.68f * (1.0f - fminf(1.0f, ((float)p->source_h + (p->field == 0x23 ? -7.0f : 3.0f)) / 97.0f));
     body.turn = 1.5707963f * (float)p->heading;
     /* The slime lies with an eye towards the party when it looks aside. */
     if (p->type == 9 && (p->heading & 1)) body.turn += p->heading == 1 ? 0.6f : -0.6f;
@@ -1336,6 +1336,8 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
      * crouches. */
     if (p->type == 0) body.tall = old ? 0.85f : 0.74f;
     if (p->type == 29 && !old) body.tall = 0.66f;
+    /* The wolf slinks lower than the Hellhound. */
+    if (p->type == 74) body.tall = 0.80f;
     memcpy(body.tint, twin->tint, sizeof(body.tint));
     /* The walk repeats after 4.8 seconds. */
     body.phase = (float)(6.283185307 * fmod(seconds / 4.833 + 0.23 * (double)(p->object & 63u), 1.0));
@@ -1424,22 +1426,20 @@ static const ItemTwin s_items[] = {
     { 17, 10, 10, 6, 5, 1, 523, PLAIN, 0 },
     { 17, 13, 14, 6, 5, 1, 523, {0.75f, 0.04f, 0.04f}, 0 }, /* red cloth */
     { 17, 16, 17, 6, 0, 1, 522, PLAIN, 0 },   /* brown cloth */
-    { 17, 21, 21, 0, 1, 1, 205, PLAIN, 0 },  /* ring mail */
-    { 17, 34, 35, 0, 1, 1, 205, {1.3f, 1.3f, 1.35f}, 0 },
-    { 17, 24, 24, 0, 0, 1, 202, {1.2f, 1.1f, 0.85f}, 20 }, /* closed helmets */
-    { 17, 26, 27, 0, 0, 1, 202, PLAIN, 18 },
-    { 17, 36, 36, 0, 0, 1, 202, PLAIN, 20 },
+    { 17, 24, 24, 0, 0, 1, 202, {1.45f, 1.45f, 1.35f}, 20 }, /* closed helmets */
+    { 17, 26, 27, 0, 0, 1, 202, {1.25f, 1.38f, 1.62f}, 18 },
+    { 17, 36, 36, 0, 0, 1, 202, {1.25f, 1.38f, 1.62f}, 20 },
     { 17, 25, 25, 0, 0, 1, 203, PLAIN, 27 },  /* horned helmet */
     { 17, 38, 38, 6, 38, 1, 551, {1.15f, 1.25f, 1.45f}, 0 },  /* plate armor */
     { 17, 39, 39, 6, 39, 1, 519, {1.0f, 1.1f, 1.3f}, 0 },
     { 17, 49, 49, 6, 39, 1, 519, PLAIN, 0 },
-    { 17, 40, 40, 6, 40, 1, 521, {1.5f, 1.7f, 2.1f}, 0 },
-    { 17, 50, 50, 6, 40, 1, 521, PLAIN, 0 },
+    { 17, 40, 40, 6, 40, 1, 521, {2.5f, 2.9f, 3.6f}, 0 },
+    { 17, 50, 50, 6, 40, 1, 521, {2.0f, 2.3f, 3.0f}, 0 },
     { 17, 41, 41, 6, 41, 1, 555, {1.3f, 1.5f, 1.8f}, 0 },
     { 17, 43, 43, 6, 38, 1, 551, {0.40f, 0.42f, 0.47f}, 0 }, /* dark polished plate */
-    { 17, 48, 48, 6, 38, 1, 551, {0.28f, 0.30f, 0.34f}, 0 },
+    { 17, 48, 48, 6, 38, 1, 551, {0.80f, 0.87f, 1.0f}, 0 },
     { 17, 44, 44, 6, 39, 1, 519, {0.40f, 0.42f, 0.47f}, 0 },
-    { 17, 45, 45, 6, 40, 1, 521, {0.50f, 0.54f, 0.62f}, 0 },
+    { 17, 45, 45, 6, 40, 1, 521, {0.90f, 1.0f, 1.2f}, 0 },
     { 17, 46, 46, 6, 41, 1, 555, {0.45f, 0.50f, 0.58f}, 0 },
     { 17, 53, 53, 6, 38, 1, 551, {1.1f, 0.07f, 0.05f}, 0 }, /* red plate */
     { 17, 54, 54, 6, 39, 1, 519, {1.1f, 0.07f, 0.05f}, 0 },
@@ -1477,6 +1477,21 @@ static const ItemTwin s_items[] = {
     { 21, 45, 45, 10, 45, 1, 571, PLAIN, 0 }  /* rope */
 };
 #undef PLAIN
+
+/* The Amiga and FM Towns paint some of these otherwise. Three numbers place a
+ * yellow strap across a thing: where along it, half its width and its slant. */
+static const struct { uint8_t category, type; float tint[3], band[3]; } s_old_items[] = {
+    { 16, 3, {2.6f, 2.8f, 3.0f}, {0, 0, 0} },
+    { 17, 53, {1.1f, 0.07f, 0.05f}, {0.72f, 0.07f, 0.3f} },
+    { 17, 54, {1.1f, 0.07f, 0.05f}, {0.60f, 0.05f, 0.3f} },
+    { 17, 55, {1.1f, 0.07f, 0.05f}, {0.50f, 0.05f, 0.3f} },
+    { 17, 56, {1.1f, 0.07f, 0.05f}, {0.20f, 0.035f, 0.2f} },
+    { 19, 8, {0.02f, 0.05f, 0.60f}, {0, 0, 0} },
+    { 19, 12, {0.55f, 0.05f, 0.01f}, {0, 0, 0} },
+    { 19, 15, {0.02f, 0.05f, 0.60f}, {0, 0, 0} },
+    { 21, 32, {1.2f, 0.17f, 0.13f}, {0, 0, 0} },
+    { 21, 35, {0.55f, 1.55f, 4.4f}, {0, 0, 0} }
+};
 
 /* Weapons have pictures of their own for the air: 0x0c crosses the view with its
  * head to the left, 8 comes with it and 9 or 10 go. Here is how wide each
@@ -1550,6 +1565,11 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
     wide = twin->width ? twin->width : p->source_w;
     body.width = part * (float)((p->flip & 1 ? -twin->mirror : twin->mirror) * wide);
     memcpy(body.tint, twin->tint, sizeof(body.tint));
+    for (size_t i = 0; scene->sixteen && i < sizeof(s_old_items) / sizeof(s_old_items[0]); ++i)
+        if (s_old_items[i].category == p->category && s_old_items[i].type == p->type) {
+            memcpy(body.tint, s_old_items[i].tint, sizeof(body.tint));
+            memcpy(body.band, s_old_items[i].band, sizeof(body.band));
+        }
     if (!twin->item) {
         body.kind = 0;
         body.model = twin->graphic;

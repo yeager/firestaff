@@ -46,8 +46,8 @@ static Body *read_body(int file);
  * own. Most are those of the editions with sixteen colors, Amiga and FM Towns. */
 static int body_source(int file)
 {
-    static const uint16_t shared[][2] = { {300, 100}, {309, 109}, {313, 113}, {316, 8}, {328, 128},
-        {329, 129}, {330, 131}, {331, 131}, {332, 14}, {366, 166} };
+    static const uint16_t shared[][2] = { {300, 100}, {309, 109}, {310, 109}, {313, 113}, {316, 8}, {328, 128},
+        {329, 129}, {330, 131}, {331, 131}, {332, 14}, {344, 44}, {345, 44}, {366, 166} };
     for (size_t i = 0; i < sizeof(shared) / sizeof(shared[0]); ++i)
         if (shared[i][0] == file) return shared[i][1];
     return file;
@@ -92,6 +92,15 @@ static void old_color(int file, float c[3])
         to[2] = light * (0.22f + 0.49f * skin);
         break;
     }
+    case 310: { /* PC: black below its purple crown, with orange eyes */
+        const float crown = between(c[2] - c[1], 0.08f, 0.20f), eye = between(c[0] - c[2], 0.25f, 0.45f);
+        const float keep = 0.42f + 0.45f * fmaxf(crown, eye);
+        const float flat = 0.75f * (1 - fmaxf(crown, eye));
+        for (int k = 0; k < 3; ++k) to[k] = keep * (c[k] + flat * (light - c[k]));
+        to[1] *= 1 - 0.35f * eye;
+        for (int k = 0; k < 2; ++k) to[k] *= 1 + 0.5f * eye;
+        break;
+    }
     case 313: { /* the beaked plant of every edition is green, with a red sprout */
         const float red = between(warm, 1.45f, 1.9f);
         to[0] = light * (0.22f + 1.50f * red);
@@ -124,6 +133,16 @@ static void old_color(int file, float c[3])
     case 332: /* the mage of every edition has a gray habit */
         to[0] = to[1] = 1.15f * light;
         to[2] = 1.08f * light;
+        break;
+    case 344: /* PC: a gray wolf, still with its eyes and mouth */
+        part = 1 - between(warm, 1.3f, 1.7f) * between(top, 0.20f, 0.35f);
+        to[0] = to[1] = to[2] = 0.10f + 1.5f * light;
+        break;
+    case 345: /* with sixteen colors its coat is an olive gray */
+        part = 1 - between(warm, 1.3f, 1.7f) * between(top, 0.20f, 0.35f);
+        to[0] = 0.10f + 1.45f * light;
+        to[1] = 0.09f + 1.35f * light;
+        to[2] = 0.05f + 1.0f * light;
         break;
     case 366: { /* a gray shirt, a black beard and red-brown trousers */
         const float hair = between(warm, 1.75f, 2.1f), cloth = between(warm, 1.38f, 1.50f) * (1 - hair);
@@ -257,9 +276,9 @@ float dm2_modern_craft_tilt(int category, int type)
     static const struct { uint8_t category, first, last; float tilt; } crafts[] = {
         { 15, 27, 27, 1.0f }, { 15, 42, 43, 1.0f }, { 15, 48, 53, 1.0f },
         { 15, 69, 69, 1.0f }, { 15, 76, 76, 1.0f }, { 15, 87, 87, 1.0f },
-        { 16, 7, 7, 0.55f }, { 16, 17, 17, 0.55f }, { 16, 27, 27, 0.55f }, { 16, 29, 29, 0.50f }, { 16, 35, 37, 0.50f },
+        { 16, 7, 7, 0.55f }, { 16, 17, 17, 0.55f }, { 16, 26, 28, 0.55f }, { 16, 29, 29, 0.50f }, { 16, 33, 33, 0.55f }, { 16, 35, 37, 0.50f },
         { 16, 39, 43, 0.55f }, { 17, 0, 1, 0.55f }, { 17, 9, 9, 0.60f }, { 17, 11, 11, 0.50f },
-        { 17, 15, 15, 0.50f }, { 17, 19, 19, 0.50f }, { 17, 22, 23, 0.60f }, { 17, 28, 33, 0.55f },
+        { 17, 15, 15, 0.50f }, { 17, 19, 19, 0.50f }, { 17, 21, 23, 0.60f }, { 17, 28, 35, 0.55f },
         { 17, 37, 37, 0.50f }, { 17, 42, 48, 0.60f }, { 17, 51, 51, 1.25f }, { 17, 52, 52, 0.55f },
         { 20, 1, 3, 0.55f }, { 20, 8, 11, 0.45f }, { 21, 2, 3, 0.45f }, { 21, 6, 8, 0.55f },
         { 21, 26, 28, 0.60f }, { 21, 30, 30, 0.90f }, { 21, 33, 33, 0.60f }, { 21, 34, 34, 0.90f },
@@ -411,6 +430,14 @@ static int build_item(const DM2_ModernBody *body, const float turn[4],
             paint_glass(&out[i], v->y / 1.8f, body->tint);
         else
             for (int k = 0; k < 3; ++k) out[i].color[k] *= body->tint[k];
+        if (body->band[1] > 0 && high > low) {
+            /* A yellow strap across the red plate of the Amiga and FM Towns. */
+            static const float gold[3] = { 1.0f, 0.62f, 0.02f };
+            const float along = (v->x - low) / (high - low) + body->band[2] * v->z / (high - low);
+            const float bright = out[i].color[0] / fmaxf(body->tint[0], 0.01f);
+            if (fabsf(along - body->band[0]) < body->band[1])
+                for (int k = 0; k < 3; ++k) out[i].color[k] = 1.5f * bright * gold[k];
+        }
     }
     return (int)model->rest->indexCount;
 }

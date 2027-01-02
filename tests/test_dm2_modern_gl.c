@@ -326,7 +326,7 @@ int main(int argc, char **argv)
         {
             /* DM2's own creatures and items. */
             static const uint8_t own[] = { 100, 109, 113, 114, 115, 118, 123, 128, 129,
-                131, 134, 144, 156, 166, 167, 168, 182, 201, 202, 203, 204, 205, 206 };
+                131, 134, 144, 156, 166, 167, 168, 182, 201, 202, 203, 204, 206 };
             int drawn = 0;
             /* More of them than there is room for on the graphics card. */
             for (size_t i = 0; i <= sizeof(own); ++i) {
@@ -359,7 +359,7 @@ int main(int argc, char **argv)
                     else fprintf(stderr, "nothing for item %d/%d\n", item, type);
                     scene.body_count = 0;
                 }
-            check(crafts == 79 && drawn == crafts, "the crafted items are drawn");
+            check(crafts == 85 && drawn == crafts, "the crafted items are drawn");
             check(dm2_modern_gl_render(&scene, other, W * 4) &&
                   !memcmp(image, other, sizeof(image)), "and are gone again");
         }

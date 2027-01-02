@@ -319,6 +319,11 @@ static void dye_speckle(float x, float y, float edge, int face, float c[3])
 static void dye_blue_trim(float x, float y, float edge, int face, float c[3])
 {
     (void)face;
+    if (s_dm2gl.sixteen) {
+        /* Gold streaks instead of the blue hem. */
+        if (edge > 0.93f || craft_noise(0.35f * x + y, 2.2f * y, 0.5f, 203) > 0.68f) SET(c, 1.8f, 0.95f, 0.10f);
+        return;
+    }
     if ((edge > 0.90f && x < 41 && y > 4) || (x < 40 && y > 5 && craft_noise(0.6f * x, 3.0f * y, 0.45f, 203) > 0.58f))
         SET(c, 0.20f, 1.45f, 1.75f);
 }
@@ -381,6 +386,35 @@ static void dye_eye(float x, float y, float edge, int face, float c[3])
     else if (vein < 0.05f && y > 6) SET(c, 1.35f, 0.75f, 0.65f);
 }
 
+static void dye_dull_rows(float x, float y, float edge, int face, float c[3])
+{
+    const float n = craft_noise(x, 1.4f * y, 0.6f, 211);
+    (void)edge; (void)face;
+    for (int k = 0; k < 3; ++k) c[k] *= n > 0.58f ? 1.1f : n > 0.42f ? 0.75f : 0.45f;
+}
+
+/* The other shape of some things on the Amiga and FM Towns. */
+static void dye_star(float x, float y, float edge, int face, float c[3])
+{
+    const float dx = x - 15.6f, dy = y - 2.0f, r = hypotf(dx, 0.8f * dy), a = atan2f(dy, dx);
+    const float ray = fabsf(a / 0.5236f - floorf(a / 0.5236f) - 0.5f);
+    (void)edge; (void)face;
+    if (r < 3.5f || ray < 0.5f * (1.0f - r / 14.5f)) SET(c, 1.9f, 1.35f, 0.06f);
+}
+
+static void dye_gold_marks(float x, float y, float edge, int face, float c[3])
+{
+    (void)face;
+    if (edge > 0.97f || fabsf(craft_noise(0.5f * x, 1.3f * y, 0.5f, 210) - 0.5f) < 0.07f) SET(c, 1.9f, 1.25f, 0.06f);
+}
+
+static void dye_gold_tips(float x, float y, float edge, int face, float c[3])
+{
+    const float dx = (x - 24.4f) / 23.0f, dy = (y - 9.6f) / 10.0f, r = hypotf(dx, dy);
+    (void)edge; (void)face;
+    if (r > 0.80f) SET(c, 1.9f, 1.45f, 0.10f);
+}
+
 static void dye_yarn(float x, float y, float edge, int face, float c[3])
 {
     (void)edge; (void)face;
@@ -398,10 +432,11 @@ static void craft_shield(const DM2_ModernFixture *f, int type)
     static const Dm2Paint rims[] = { {{1.30f, 0.03f, 0.03f}, 1}, {{2.0f, 1.35f, 0.12f}, 1}, {{1.7f, 1.7f, 1.7f}, 1},
                                      {{1.15f, 1.15f, 1.05f}, 1} };
     static const Dm2Paint faces[] = { {{0.75f, 0.02f, 0.02f}, 3}, {{0.03f, 0.75f, 1.10f}, 1}, {{0.8f, 0.4f, 0.15f}, 3},
-                                      {{1.10f, 1.10f, 1.12f}, 1}, {{1.6f, 1.6f, 1.55f}, 3}, {{1.55f, 0.62f, 0.06f}, 3} };
+                                      {{1.10f, 1.10f, 1.12f}, 1}, {{1.6f, 1.6f, 1.55f}, 3}, {{1.55f, 0.62f, 0.06f}, 3},
+                                      {{0.04f, 0.10f, 1.25f}, 1} };
     float at[14][2], rim[14][5];
-    const Dm2Paint *face = &faces[type == 28 ? 0 : type == 29 ? 1 : type == 30 ? 2 : type == 47 ? 4 : type == 52 ? 5 : 3];
-    const Dm2Paint *band = &rims[type == 28 ? 0 : type == 29 ? 1 : type == 52 ? 3 : 2];
+    const Dm2Paint *face = &faces[type == 28 ? 0 : type == 29 ? (s_dm2gl.sixteen ? 6 : 1) : type == 30 ? 2 : type == 47 ? 4 : type == 52 ? 5 : 3];
+    const Dm2Paint *band = &rims[type == 28 ? 0 : type == 29 && !s_dm2gl.sixteen ? 1 : type == 52 ? 3 : 2];
     const int first = s_dm2gl.count, dish = type != 29;
     for (int i = 0; i < 14; ++i) {
         at[i][0] = rim[i][0] = edge[i][0] + left;
@@ -523,7 +558,7 @@ static void craft_weapon(const DM2_ModernFixture *f, int type)
         wall_ball(f, 68, 8.2f, 6, 0.6f, 0.8f, 0.5f, &s_gemRed);
         break;
     case 26: { /* crossbow */
-        static const Dm2Paint oak = { {1.9f, 0.90f, 0.24f}, 0 }, horn = { {1.25f, 1.02f, 0.66f}, 3 };
+        static const Dm2Paint oak = { {1.05f, 0.45f, 0.13f}, 0 }, horn = { {1.25f, 1.02f, 0.66f}, 3 };
         STICK(&oak, {2.5f, 6.6f, 3, 1.6f, 1.6f}, {6, 6, 3, 2.4f, 2}, {12, 6.8f, 3, 2.2f, 2}, {20, 11, 3, 2.2f, 2}, {30, 12.4f, 3, 2.2f, 2}, {38, 14.4f, 2.8f, 1.5f, 1.6f}, {46, 15, 2.6f, 1.9f, 1.9f}, {53, 16.4f, 2.4f, 2.3f, 2.1f}, {58.5f, 17, 2.2f, 1.9f, 1.8f});
         STICK(&horn, {13, 10.6f, 4.6f, 2, 1.1f}, {19, 9, 4.8f, 1.9f, 1.1f}, {26, 5.4f, 5, 1.5f, 0.9f}, {32.5f, 1.8f, 5.4f, 0.8f, 0.6f});
         STICK(&horn, {15, 10, 4.6f, 2, 1.1f}, {10, 12.6f, 4.2f, 1.8f, 1.1f}, {5, 15.6f, 3.4f, 1.4f, 0.9f}, {0.8f, 18.6f, 2.4f, 0.7f, 0.6f});
@@ -554,7 +589,7 @@ static void craft_weapon(const DM2_ModernFixture *f, int type)
         PLATE(&vane, 3, 1.6f, 2.4f, 0.2f, {37.5f, 2.6f}, {40, 0.2f}, {46.5f, 0.2f}, {45, 3.5f}, {46.5f, 6.8f}, {40, 6.8f}, {37.5f, 4.4f});
         break; }
     case 33: { /* crooked branch with pale leaves */
-        static const Dm2Paint bark = { {2.4f, 1.0f, 0.22f}, 0 }, pale = { {0.55f, 1.25f, 0.60f}, 3 };
+        static const Dm2Paint bark = { {1.15f, 0.48f, 0.13f}, 0 }, pale = { {0.55f, 1.25f, 0.60f}, 3 };
         STICK(&bark, {0.5f, 9, 1.4f, 0.8f, 0.8f}, {6, 7.8f, 1.6f, 1.3f, 1.3f}, {13, 7.2f, 1.6f, 1.3f, 1.3f}, {19, 5, 2, 1.4f, 1.4f}, {25, 4.4f, 2, 1.5f, 1.5f}, {31, 6, 1.8f, 1.4f, 1.4f}, {38, 5.6f, 1.6f, 1.2f, 1.2f}, {46, 7.4f, 1.5f, 1.2f, 1.2f}, {54, 7.4f, 1.5f, 1, 1}, {59, 6, 1.6f, 0.5f, 0.5f});
         STICK(&bark, {7, 7.8f, 1.6f, 1, 1}, {4.4f, 6, 2.4f, 0.8f, 0.8f}, {3, 3.8f, 3, 0.4f, 0.4f});
         STICK(&bark, {23, 4.6f, 2, 1.1f, 1.1f}, {25.6f, 2.8f, 3, 0.9f, 0.9f}, {24, 0.4f, 4, 0.4f, 0.4f});
@@ -672,6 +707,7 @@ static void craft_garment(const DM2_ModernFixture *f, int type)
     static const Dm2Paint cyan = { {0.20f, 1.45f, 1.75f}, 4 };
     static const Dm2Paint yellow = { {1.95f, 1.55f, 0.08f}, 4 };
     static const Dm2Paint plate = { {1.25f, 1.27f, 1.18f}, 1 };
+    static const Dm2Paint white = { {1.45f, 1.50f, 1.60f}, 4 };
     int first = s_dm2gl.count;
     switch (type) {
     case 0: /* brown cloak */
@@ -689,7 +725,7 @@ static void craft_garment(const DM2_ModernFixture *f, int type)
         TUBE(&s_dyeRed, {48, 2, 5, 1.4f, 1.6f}, {53, 7, 6, 2, 2}, {55.6f, 15.6f, 3.4f, 1.4f, 1.6f});
         wall_ball(f, 15.6f, 5.6f, 5, 8, 5.4f, 5.4f, &s_dyeRed);
         wall_ball(f, 23.4f, 11.8f, 6, 8.8f, 7, 6, &s_dyeRed);
-        LUMP(&cyan, 0.4f, 2.6f, 0, {0.4f, 6}, {5, 12}, {8.6f, 19}, {18, 22.8f}, {26.4f, 20.4f}, {31, 24.4f}, {37, 17}, {24, 6}, {8, 4});
+        LUMP(s_dm2gl.sixteen ? &yellow : &cyan, 0.4f, 2.6f, 0, {0.4f, 6}, {5, 12}, {8.6f, 19}, {18, 22.8f}, {26.4f, 20.4f}, {31, 24.4f}, {37, 17}, {24, 6}, {8, 4});
         LUMP(&yellow, 1.4f, 3.4f, 0, {3, 4}, {7.6f, 11}, {13, 17.4f}, {22, 20}, {28.6f, 18}, {24, 6}, {8, 3});
         break;
     case 11: /* white robe */
@@ -713,6 +749,22 @@ static void craft_garment(const DM2_ModernFixture *f, int type)
             const float r = fabsf(x - 34) / 26 + fabsf(y - 6) / 9;
             if (r < 0.95f && !(x < 26 && y > 8)) wall_ball(f, x, y, 0.4f + 6 * powf(1 - r * r * r * r, 0.45f), 0.55f, 0.7f, 0.6f, &s_paintBlade);
         }
+        break;
+    case 21: /* heavy shirt of mail */
+        LUMP(&s_dyeMail, 0.4f, 6, 1.1f, {0.6f, 7.6f}, {8, 4.6f}, {17, 2.6f}, {22, 0.6f}, {31, 1}, {39, 4}, {46, 8.6f}, {52.6f, 12}, {45, 14}, {37, 16.6f}, {28, 18.4f}, {18, 16}, {9, 12});
+        craft_dye(f, first, dye_dull_rows);
+        TUBE(&s_dyeHide, {1, 9.4f, 2, 0.8f, 0.7f}, {9, 13, 2, 0.8f, 0.7f}, {18, 17, 2, 0.8f, 0.7f}, {28, 18.8f, 2, 0.8f, 0.7f}, {38, 17, 2, 0.8f, 0.7f}, {46, 14.2f, 2, 0.8f, 0.7f});
+        break;
+    case 34: /* white tunic with sleeves of mail */
+        LUMP(&s_dyeMail, 0.6f, 5.4f, 0.3f, {1, 9}, {5, 5}, {12, 4}, {16, 7}, {15.4f, 12}, {9, 14.4f}, {3, 13});
+        LUMP(&s_dyeMail, 0.4f, 5, 0.4f, {34, 8}, {42, 3.6f}, {51, 1}, {57.6f, 2.4f}, {52, 7}, {49, 13}, {42, 16}, {35, 18.6f}, {31, 17});
+        LUMP(&white, 1.2f, 6.4f, 1.0f, {4, 2.4f}, {11, 0.8f}, {19, 2.6f}, {30, 3}, {41, 2}, {50, 0.8f}, {43, 5}, {35, 8.6f}, {32, 14}, {26, 20}, {22, 17}, {14, 16}, {7, 16}, {15, 11.4f}, {14, 5.6f});
+        break;
+    case 35: /* white breeches over mail */
+        LUMP(&s_dyeMail, 0.4f, 4.6f, 0.3f, {34, 6}, {41, 4}, {48, 8}, {52.6f, 11}, {46, 12.6f}, {38, 13});
+        LUMP(&white, 0.8f, 6, 1.0f, {5, 4}, {11, 0.8f}, {20, 2}, {31, 3}, {39, 5}, {37, 11}, {27, 14}, {17, 16}, {10, 15}, {5, 11});
+        LUMP(&s_dyeMail, 2, 5.4f, 0, {25, 7}, {28, 3.4f}, {34, 2.8f}, {40, 7}, {41, 13}, {36, 16.6f}, {28, 16.4f}, {25, 12});
+        wall_ball(f, 6.8f, 9, 4, 6.4f, 5.4f, 4, &s_dyeMail);
         break;
     case 22: /* mail hose */
         LUMP(&s_dyeMail, 0.4f, 6, 0.4f, {4, 9}, {12, 4}, {22, 0.8f}, {32, 1.4f}, {41, 5}, {38, 10}, {34, 15}, {24, 12.4f}, {14, 11});
@@ -763,12 +815,14 @@ static void craft_garment(const DM2_ModernFixture *f, int type)
         break;
     case 51: /* tall boots of plate */
         for (int i = 0; i < 2; ++i) {
+            static const Dm2Paint steel = { {0.62f, 0.64f, 0.68f}, 1 };
+            const Dm2Paint *boot = s_dm2gl.sixteen ? &steel : &s_enamel;
             const float x = 17.0f * (float)i;
             const float leg[6][5] = { {16.4f + x, 0.8f, 0, 0.2f, 0.2f}, {16.4f + x, 1.0f, 0, 5.2f, 4.8f}, {16.6f + x, 3, 0, 5.4f, 5}, {17 + x, 8, 0, 5.4f, 5}, {17 + x, 14, 0, 4.4f, 4.4f}, {17 + x, 21, 1, 4.6f, 4.6f} };
             const float foot[4][5] = { {15 + x, 24, 1, 4.6f, 4.4f}, {19 + x, 25.4f, 3, 4.6f, 4.4f}, {24 + x, 27, 5, 4, 3.8f}, {28 + x, 28.6f, 6, 2.6f, 2.6f} };
             const float strap[2][5] = { {9.8f + x, 8, -1, 1.4f, 2.4f}, {10.4f + x, 20, -1, 1.4f, 2.4f} };
-            craft_tube(f, leg, 6, 0, 3, &s_enamel);
-            craft_tube(f, foot, 4, 0, 3, &s_enamel);
+            craft_tube(f, leg, 6, 0, 3, boot);
+            craft_tube(f, foot, 4, 0, 3, boot);
             craft_tube(f, strap, 2, 0, 3, &s_dyeLeather);
             wall_ball(f, 16.4f + x, 0.7f, 0, 4.4f, 0.7f, 4.2f, &s_paintDark);
             for (int k = 0; k < 4; ++k) wall_ball(f, 9.6f + x, 7 + 4.4f * (float)k, 1.4f, 1.5f, 0.8f, 1, &s_paintCoin);
@@ -816,7 +870,8 @@ static void craft_container(const DM2_ModernFixture *f, int type)
         TUBE(&s_dyeHide, {13, 7.4f, 2, 0.9f, 0.5f}, {21, 10.6f, 1, 0.9f, 0.4f}, {33, 13.8f, 0.8f, 0.9f, 0.4f}, {45, 13.8f, 0.8f, 0.9f, 0.4f}, {57, 9.8f, 1, 0.9f, 0.4f}, {69, 6.6f, 2, 0.9f, 0.5f});
         for (int i = 0; i < 9; ++i) wall_ball(f, 20 + 4.6f * (float)i, 1.8f, 5.6f, 0.5f, 0.6f, 0.4f, &s_paintBuckle);
     } else { /* 8 to 11: boxes for coins */
-        const Dm2Paint *rim = &rims[type - 8];
+        static const Dm2Paint dark[2] = { {{0.05f, 0.10f, 1.1f}, 1}, {{0.55f, 0.24f, 0.08f}, 1} };
+        const Dm2Paint *rim = s_dm2gl.sixteen && type < 10 ? &dark[type - 8] : &rims[type - 8];
         const float a = type == 8 ? 4.0f : 14.0f, b = type == 8 ? 24.0f : type == 11 ? 30.0f : 40.0f;
         const float c = type == 8 ? 39.0f : type == 11 ? 25.0f : 27.0f, d = type == 8 ? 17.0f : 1.4f;
         const float at[4][2] = { {a, 0.8f}, {b, 0.8f}, {c, 8}, {d, 8} };
@@ -967,8 +1022,9 @@ static void craft_misc(const DM2_ModernFixture *f, int type)
         for (int i = 0; i < 6; ++i)
             wall_petal(f, (const float[3][3]){ {24.4f, 9.6f, 1.4f}, {24.4f + 0.55f * (tip[i][0] - 24.4f), 9.6f + 0.55f * (tip[i][1] - 9.6f), 5},
                        {tip[i][0], tip[i][1], 2} }, i % 3 == 0 ? 4.4f : 4.0f, &s_dyeWhite);
+        if (s_dm2gl.sixteen) craft_dye(f, first, dye_gold_tips);
         for (int i = 0; i < 9; ++i)
-            wall_ball(f, 24.4f + 2.6f * cosf(0.7f * (float)i), 9.6f + 1.2f * sinf(0.7f * (float)i), 3.6f, 0.9f, 1.1f, 1.4f, &s_paintCoin);
+            wall_ball(f, 24.4f + 2.6f * cosf(0.7f * (float)i), 9.6f + 1.2f * sinf(0.7f * (float)i), 3.6f, 0.9f, 1.1f, 1.4f, s_dm2gl.sixteen ? &s_gemBlue : &s_paintCoin);
         break; }
     case 48:
         craft_lump(f, (const float[8][2]){ {10, 2}, {37, 1.6f}, {65, 2}, {69, 6}, {71, 11}, {37, 11.6f}, {4, 11}, {6, 6} }, 8, 1, 0.1f, 0, 3, &s_dyeWhite);
@@ -991,13 +1047,14 @@ static void craft_misc(const DM2_ModernFixture *f, int type)
             const float y = 0.9f - 1.6f * (float)i / 70.0f, r = sqrtf(1 - y * y), a = 2.39996f * (float)i;
             if (sinf(a) > -0.2f) wall_ball(f, 15.6f + 14.4f * r * cosf(a), 15 - 14.4f * y, 14.4f * r * sinf(a), 0.6f, 0.6f, 0.6f, &s_dyeRed);
         }
+        if (s_dm2gl.sixteen) craft_dye(f, first, dye_star);
         break;
     case 53: PLATE(&s_dyeWood, 4, 0, 3, 0.7f, {0.8f, 9}, {28, 1.2f}, {54, 1}, {20.6f, 11.8f}); break;
     case 54: {
         static const float corner[4][2] = { {12.6f, 0.8f}, {44.4f, 0.8f}, {53.4f, 14.8f}, {1, 14.8f} };
         craft_lump(f, (const float[12][2]){ {12.6f, 0.8f}, {13, 0.8f}, {28, 0.8f}, {44, 0.8f}, {44.4f, 0.8f}, {49, 8}, {53.4f, 14.6f}, {53, 14.8f}, {27, 14.8f}, {1.4f, 14.8f}, {1, 14.6f}, {7, 8} },
                    12, 0.6f, 1.2f, 0, 3, &slate);
-        craft_dye(f, first, dye_iron);
+        if (!s_dm2gl.sixteen) craft_dye(f, first, dye_iron);
         for (int i = 0; i < 4; ++i)
             for (int k = 0; k < 3; ++k) {
                 const float *p = corner[i], *q = corner[(i + 1) % 4], t = 0.08f + 0.33f * (float)k;
@@ -1009,6 +1066,7 @@ static void craft_misc(const DM2_ModernFixture *f, int type)
         static const float eyes[5][3] = { {19, 9, 2}, {27.6f, 12.4f, 2.4f}, {38, 13, 2.8f}, {49.4f, 12.2f, 2}, {60.6f, 8.4f, 2} };
         static const float legs[5][4] = { {9, 13, 3.4f, 19}, {21, 16, 19.6f, 21.4f}, {38, 17.4f, 36.4f, 24}, {55, 15.6f, 56.4f, 21.4f}, {68, 13, 71.4f, 18.4f} };
         LUMP(&s_dyeRed, 2, 9, 0, {4, 3.4f}, {16, 2.4f}, {38, 1.6f}, {62, 2.6f}, {70, 6}, {71, 12}, {60, 15.6f}, {38, 18}, {16, 15}, {7, 11});
+        if (s_dm2gl.sixteen) craft_dye(f, first, dye_gold_marks);
         LOOP(&shell, {5, 4, 2, 0.9f, 0.9f}, {8, 11.4f, 2.4f, 0.9f, 0.9f}, {16, 15.4f, 2.6f, 0.9f, 0.9f}, {38, 18.2f, 2.6f, 0.9f, 0.9f}, {60, 16, 2.6f, 0.9f, 0.9f}, {71, 12.2f, 2.4f, 0.9f, 0.9f}, {70, 5, 2, 0.9f, 0.9f}, {38, 1.6f, 2, 0.9f, 0.9f});
         craft_hoop(f, 33, 5.4f, 14, 2.6f, 10, 1, &s_paintBlade);
         wall_ball(f, 33, 5.4f, 9.6f, 12, 3, 1.4f, &s_paintBlack);
