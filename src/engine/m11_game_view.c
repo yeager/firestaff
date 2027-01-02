@@ -78833,7 +78833,7 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                     s_m11_dm1_modern_wall_ornaments.amalgam[at] =
                         r->slot->graphicIndex >= 371u && r->slot->graphicIndex <= 376u ? 1u :
                         m11_dm1_modern_fitting_mark(r->slot->graphicIndex,
-                            r->width == r->slot->width && r->height == r->slot->height);
+                            !(r->slot->graphicIndex & 1u) && r->width == r->slot->width && r->height == r->slot->height);
                     s_m11_dm1_modern_wall_ornaments.bevel[at] =
                         r->slot->graphicIndex == 262u &&
                         (r->width != 90 || r->height != 56) ? 255u :

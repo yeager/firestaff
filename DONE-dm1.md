@@ -6,6 +6,11 @@ now shine. Mirrors also no longer glow brighter than the wall around them three
 squares away, where the glass turned bright blue. Looked at on PC 3.4 with
 software OpenGL. `dm1_modern_carved_stone_gl` checks the streaks.
 
+On the nearest side wall, as at level 1, 13 3 east, PC 3.4 kept the small side
+graphic with black glass and a jagged frame. It counted as the mirror straight
+ahead, because both are drawn at full size. It now gets the front graphic turned
+onto the wall, as on the other editions. No test covers this.
+
 ## Corners of distant walls in DM1 Modern
 
 The original paints the far end of a side wall four pixels wider than Modern's
