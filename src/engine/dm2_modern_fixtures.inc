@@ -682,6 +682,8 @@ static void add_twisted_tree(const Dm2Frame *frame, float x, float z)
 #include "dm2_modern_standing_things.inc"
 #include "dm2_modern_gateways.inc"
 
+static void add_doorway(const Dm2Frame *frame, const DM2_ModernFixture *place);
+
 /* A drum of masonry that is filled to the brim with dark stone. */
 static void add_well(const Dm2Frame *frame, float x, float z)
 {
@@ -802,6 +804,7 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     float boulder[21][2];
     const float base = -DM2_SCENE_GROUND, x = f->x, z = f->z;
     if (f->wall == 5) { add_gateway(frame, f); return; }
+    if (f->wall == 7) { add_doorway(frame, f); return; }
     if (f->wall) { add_wall_fixture(frame, f); return; }
     if (add_standing(frame, f)) return;
     switch (f->type) {

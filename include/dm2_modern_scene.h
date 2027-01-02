@@ -109,6 +109,23 @@ typedef struct DM2_ModernFixture {
     int figure;           /* 1 when a sculpted body stands for its main part */
 } DM2_ModernFixture;
 
+/* Doors (GDAT category 14) are crafted items whose subtype is their shape:
+ * bits 0 to 3 hold the type, 4 to 7 the fitting if that is built, 8 is set
+ * when the door is broken, and 9 and 10 name the leaf: 0 for all of it, 1 for
+ * the left one and 2 for the right one. */
+enum { DM2_MODERN_DOOR_BUTTON = 0x1000 };
+
+static inline int dm2_modern_door_known(int type)
+{
+    return type >= 0 && type <= 10 && type != 6 && type != 8;
+}
+
+static inline int dm2_modern_door_shape(int type, int fitting, int broken, int leaf)
+{
+    if (!((type == 1 && fitting == 15) || (type == 10 && fitting == 9))) fitting = 0;
+    return type | fitting << 4 | (broken != 0) << 8 | leaf << 9;
+}
+
 /* A jointed creature or a loose item. */
 typedef struct DM2_ModernBody {
     int kind;             /* 0 creature, 1 item, 2 crafted item */

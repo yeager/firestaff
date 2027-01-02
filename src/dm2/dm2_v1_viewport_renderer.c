@@ -10410,7 +10410,7 @@ static void dm2_v1_render_doors_with_stair_capture(
         int destroyed_mask_drawn_asset = 0;
         int frame_drawn_asset = 0;
         int button_drawn_asset = 0;
-        dm2_modern_tap_cell(DM2_MODERN_DOOR, door->skproject_cell);
+        dm2_modern_tap_door(door, !custom_wall_button_only && !source_no_frames);
         const int player_tile_frames_first = door->source_pass == 20;
         const int center_frames_first = door->source_pass >= 0 &&
             (door->view_square == DM2_SQ_D0C || door->view_square == DM2_SQ_D1C ||

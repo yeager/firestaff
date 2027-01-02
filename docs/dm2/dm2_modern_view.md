@@ -45,7 +45,13 @@ its square is, and depth only decides what hides what.
 - Stairs follow bits 2 and 3 of the stair square (SKWINSPX
   `skguivwp.cpp:2660-2679`). Pits, holes in the roof and the alcoves
   WALL_GFX 1 and 38 are cut out of the stone.
-- Doors and their posts are the recorded pictures with a solid edge.
+- Doors, their posts and buttons are geometry, see `dm2_modern_doors.inc`.
+  `dm2_modern_tap_door` records one mark without pixels for each door: its
+  GDAT 14 number, ornament, state, opening direction and frame. The kinds are 0
+  grate, 1 planks (ornament 15 is a bronze ring), 2 steel plates, 3 bars, 4 sun,
+  5 grate with a skull, 7 web, 9 mask and 10 marble (ornament 9 is two
+  dragons). Other numbers do not occur in the dungeon and are not drawn. A
+  broken door keeps its edges; the pieces inside `door_gone` are cut away.
 - DM2 keeps pillars, tables, barrels, boulders, wells, fountains, fire bowls
   and trees in the GDAT category CREATURES. The recorder keeps the category,
   type, heading and 5x5 cell of each picture, and `dm2_modern_fixtures.inc`
@@ -260,11 +266,9 @@ Missiles have no record in the list, so `ease_flight` takes the nearest of the
 same kind in the scene before. Some need two ticks for a square. Each square
 therefore takes as long as the one before it, from one tick to two.
 
-A door opens in four steps of one tick. DM2 draws what is left of it in the
-doorway: the lower part of a panel that goes up, or two leaves that go aside.
-`ease_door` keeps the pictures from before and after a step and slides the
-larger one, also after the last step, when DM2 draws no door at all. It starts
-over when the party moves, and doors with a loose ornament show their steps.
+A door opens in four steps of one tick, upwards or as two leaves that go aside.
+`door_glide` moves the same solid door from one step to the next. It starts
+over when the party moves.
 
 The game's own places do not change, and the last part of a move is always the
 place where DM2 has the creature or missile. `FIRESTAFF_DM2_MODERN_GLIDE=0`

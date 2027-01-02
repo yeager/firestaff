@@ -156,6 +156,7 @@ float dm2_modern_craft_tilt(int category, int type)
         { 21, 51, 51, 0.90f }, { 21, 53, 54, 0.45f }, { 21, 55, 55, 0.80f }, { 21, 56, 56, 0.60f },
         { 21, 57, 57, 1.15f }, { 21, 58, 58, 0.70f }, { 21, 59, 59, 0.80f }, { 21, 60, 60, 1.30f },
         { 21, 61, 64, 0.60f }, { 21, 66, 66, 1.25f } };
+    if (category == 14) return 1.5707963f;
     for (size_t i = 0; i < sizeof(crafts) / sizeof(crafts[0]); ++i)
         if (crafts[i].category == category && type >= crafts[i].first && type <= crafts[i].last)
             return crafts[i].tilt;

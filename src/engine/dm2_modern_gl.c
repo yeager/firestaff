@@ -2317,7 +2317,7 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
     const int sides = scene->gap[1] > scene->gap[0];
     const char *setting = getenv("FIRESTAFF_DM2_MODERN_KEEP_STILL");
     const int can_keep = !sides && (!setting || strcmp(setting, "0") != 0);
-    int crafted = 0, held = 0, drawn_width = width, drawn_height = height;
+    int crafted = 0, crafts_new = 0, held = 0, drawn_width = width, drawn_height = height;
     ++s_dm2gl.frame;
     s_dm2gl.built += (uint32_t)changed;
     if (count < 1) return 0;
@@ -2361,8 +2361,8 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
         if (key) s_dm2gl.still.seen = key;
         if (scene->hollow) draw_void(scene, lens, frame);
         draw_shades(scene, lens, frame);
-        if (!part) crafted = place_crafts(scene);
-        if (crafted) draw_stone(scene, lens, frame, s_dm2gl.craftVbo, s_crafts.moved, crafted, !part);
+        if (!part) crafted = place_crafts(scene, &crafts_new);
+        if (crafted) draw_stone(scene, lens, frame, s_dm2gl.craftVbo, s_crafts.moved, crafted, !part && crafts_new);
         draw_bodies(scene, lens, frame, 0);
         draw_quads(scene, lens, frame);
         if (scene->rain) draw_rain(scene, lens, frame);

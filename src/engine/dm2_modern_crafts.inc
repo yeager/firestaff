@@ -1072,6 +1072,8 @@ static void craft_misc(const DM2_ModernFixture *f, int type)
     }
 }
 
+#include "dm2_modern_doors.inc"
+
 /* Builds item `type` of a GDAT category with a picture of wide x tall. */
 static void craft_item(int category, int type, float wide, float tall, float tilt)
 {
@@ -1089,6 +1091,13 @@ static void craft_item(int category, int type, float wide, float tall, float til
     fixture.x = wide;
     fixture.z = sinf(tilt + 0.2215f);
     fixture.out = tilt;
+    if (category == 14) {
+        /* A door stands upright and is measured as it is. */
+        fixture.z = 1;
+        if (type >= DM2_MODERN_DOOR_BUTTON) craft_button(f, type - DM2_MODERN_DOOR_BUTTON);
+        else craft_door(f, type);
+        return;
+    }
     if (category == 16) craft_weapon(f, type);
     else if (category == 17 && (type == 28 || type == 29 || type == 30 || type == 31 || type == 42 || type == 47 || type == 52))
         craft_shield(f, type);
@@ -1113,7 +1122,7 @@ static void free_crafts(void)
 
 static const Dm2Craft *find_craft(const DM2_ModernBody *body)
 {
-    const int key = 1 + body->item * 256 + body->subtype;
+    const int key = 1 + (body->item << 16) + body->subtype;
     Dm2Craft *slot = &s_crafts.made[0];
     Dm2Vertex *stone = s_dm2gl.vertices;
     const int count = s_dm2gl.count, capacity = s_dm2gl.capacity, failed = s_dm2gl.failed;
@@ -1141,9 +1150,21 @@ static const Dm2Craft *find_craft(const DM2_ModernBody *body)
 }
 
 /* Puts all crafted items of a scene into one list. Returns its length. */
-static int place_crafts(const DM2_ModernScene *scene)
+static int place_crafts(const DM2_ModernScene *scene, int *changed)
 {
+    static DM2_ModernBody last[DM2_SCENE_BODY_MAX];
+    static DM2_ModernNiche niches[SDL_arraysize(scene->niches)];
+    static int count = -1, niche_count, last_total;
     int total = 0;
+    /* Most frames move nothing here. */
+    *changed = !s_crafts.moved || count != scene->body_count || niche_count != scene->niche_count ||
+        memcmp(last, scene->bodies, (size_t)scene->body_count * sizeof(last[0])) ||
+        memcmp(niches, scene->niches, (size_t)scene->niche_count * sizeof(niches[0]));
+    if (!*changed) return last_total;
+    count = scene->body_count;
+    niche_count = scene->niche_count;
+    memcpy(last, scene->bodies, (size_t)count * sizeof(last[0]));
+    memcpy(niches, scene->niches, (size_t)niche_count * sizeof(niches[0]));
     for (int i = 0; i < scene->body_count; ++i) {
         const DM2_ModernBody *body = &scene->bodies[i];
         const Dm2Craft *craft;
@@ -1157,7 +1178,7 @@ static int place_crafts(const DM2_ModernScene *scene)
         if (total + craft->count > s_crafts.room) {
             const int room = total + craft->count + 60000;
             Dm2Vertex *more = realloc(s_crafts.moved, (size_t)room * sizeof(*more));
-            if (!more) return total;
+            if (!more) { count = -1; return total; }
             s_crafts.moved = more;
             s_crafts.room = room;
         }
@@ -1186,5 +1207,5 @@ static int place_crafts(const DM2_ModernScene *scene)
             if (housed) v->corners[1] = 2;
         }
     }
-    return total;
+    return last_total = total;
 }

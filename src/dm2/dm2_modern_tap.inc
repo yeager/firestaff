@@ -226,6 +226,21 @@ static void dm2_modern_tap_mark(void)
     if (s_modern_tap.recording) (void)dm2_modern_tap_new();
 }
 
+/* One mark for each door, also when it is open or gone. */
+static void dm2_modern_tap_door(const DM2_V1_DoorRender *door, int framed)
+{
+    DM2_ModernPicture *p;
+    if (!s_modern_tap.recording) return;
+    dm2_modern_tap_cell(DM2_MODERN_DOOR, door->skproject_cell);
+    if (!(p = dm2_modern_tap_new())) return;
+    p->category = 14;
+    p->type = door->door_gfx_admitted ? (uint8_t)door->door_gfx_index : 255u;
+    p->field = door->ornate_gdat_index ? (uint8_t)door->door_ornate_gfx_index : 255u;
+    p->command = door->door_state;
+    p->heading = (uint8_t)door->door_opening_dir;
+    p->spot = (uint8_t)(framed != 0);
+}
+
 /* Mirrors the arguments of dm2_v1_blit_scaled_material_bitmap_region_mapped. */
 static void dm2_modern_tap_picture(const DM2_V1_ViewportState *s,
     const uint8_t *dst, int x, int y, int w, int h, const uint8_t *src,

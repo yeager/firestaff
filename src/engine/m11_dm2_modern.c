@@ -1844,185 +1844,136 @@ static int shown_in(const DM2_ModernPicture *p, const DM2_ModernPicture *holder)
         p->x + p->w <= holder->x + holder->w + 2 && p->y + p->h <= holder->y + holder->h + 2;
 }
 
-/* A door opens in four steps, one for each tick. DM2 draws what is left of it
- * in the doorway: the lower part of a panel that goes up, or two leaves. */
+/* A door opens in four steps, one for each tick. */
 typedef struct DoorTrack {
-    int place[4], pose[3];          /* map, x, y and view; where the party is */
+    int place[4];           /* map, x, y and view */
     uint64_t seen, start;
-    unsigned build;
-    int count[2], index[2][2];      /* pictures now and before the last step */
-    DM2_ModernPicture shown[2][2];  /* the same, with their own pixels */
-    int leaves;
-    float from, to;                 /* the height or the width of a leaf */
+    float from, to;         /* how far it is open, from 0 to 1 */
 } DoorTrack;
 
 static int s_doorsMove;
 
-static int large_door(const DM2_ModernPicture *p)
+/* How far a door is open now, on its way to `to`. */
+static float door_glide(const DM2_ModernScene *scene, const DM2_ModernPicture *p, int map,
+                        int aside, float to)
 {
-    return p->kind == DM2_MODERN_DOOR && p->pixels && p->category != 9 &&
-        (float)(p->w > p->h ? p->w : p->h) * ((float)p->forward + DM2_SCENE_EYE) > 60.0f;
-}
-
-static void door_forget(DoorTrack *door, int which)
-{
-    for (int k = 0; k < door->count[which]; ++k) free(door->shown[which][k].pixels);
-    door->count[which] = 0;
-}
-
-static int door_keep(DoorTrack *door, const DM2_ModernPicture *const found[2], int count,
-                     const int index[2])
-{
-    door_forget(door, 0);
-    for (int k = 0; k < count; ++k) {
-        const size_t size = (size_t)found[k]->source_w * (size_t)found[k]->source_h;
-        uint8_t *pixels = malloc(size);
-        if (!pixels) return 0;
-        memcpy(pixels, found[k]->pixels, size);
-        door->shown[0][k] = *found[k];
-        door->shown[0][k].pixels = pixels;
-        door->index[0][k] = index[k];
-        door->count[0] = k + 1;
-    }
-    return 1;
-}
-
-static float door_extent(const DoorTrack *door, int which)
-{
-    const DM2_ModernPicture *p = door->shown[which];
-    if (!door->count[which]) return 0.0f;
-    if (!door->leaves) return (float)p->h;
-    return door->count[which] == 2 ? (float)p->w : 0.5f * (float)p->w;
-}
-
-static float door_now(const DoorTrack *door)
-{
-    enum { STEP_MS = 166 };
-    const float part = s_milliseconds < door->start ? 1.0f
-        : fminf(1.0f, (float)(s_milliseconds - door->start) / (float)STEP_MS);
-    return door->from + part * (door->to - door->from);
-}
-
-static void door_watch(DoorTrack *door, const DM2_ModernPicture *const found[2], int count,
-                       const int index[2], int known)
-{
-    int same = known && count == door->count[0], kept = same;
-    for (int k = 0; same && k < count; ++k) {
-        same = found[k]->w == door->shown[0][k].w && found[k]->h == door->shown[0][k].h;
-        kept &= same && found[k]->hash == door->shown[0][k].hash;
-    }
-    if (known && !same) {
-        const float now = door_now(door);
-        const int leaves = count == 2 || door->count[0] == 2 ||
-            (door->leaves && now != door->to);
-        door_forget(door, 1);
-        memcpy(door->shown[1], door->shown[0], sizeof(door->shown[0]));
-        memcpy(door->index[1], door->index[0], sizeof(door->index[0]));
-        door->count[1] = door->count[0];
-        door->count[0] = 0;
-        /* A whole door does not tell which way it goes. */
-        door->from = now;
-        if (leaves != door->leaves) {
-            door->leaves = leaves;
-            door->from = door_extent(door, 1);
-        }
-        door->start = s_milliseconds;
-    }
-    if (!kept && !door_keep(door, found, count, index)) known = 0;
-    door->to = door_extent(door, 0);
-    if (!known) door->from = door->to;
-}
-
-/* Draw a door that is on its way. It returns 1 for a picture of such a door,
- * which needs no other place in the scene. */
-static int ease_door(DM2_ModernScene *scene, const DM2_ModernPictures *list, int aside, int at,
-                     const uint8_t palette[256][3], uint64_t palette_key, int scale)
-{
-    enum { DOORS = 8 };
+    enum { DOORS = 24, STEP_MS = 166 };
     static DoorTrack doors[DOORS];
-    const DM2_ModernPicture *p = &list->pictures[at], *found[2] = { NULL, NULL };
-    const int pose[3] = { scene->party_x, scene->party_y, scene->direction };
-    int index[2] = {0}, count = 0, place[4], which, first;
     DoorTrack *door = NULL;
-    float to[2], now;
-    if (!tracks_wanted()) return 0;
-    map_place(scene, (float)(p->side + aside), (float)p->forward, to);
-    place[0] = list->map; place[1] = (int)lrintf(to[0]);
-    place[2] = (int)lrintf(to[1]); place[3] = aside;
+    float at[2], part, now;
+    int place[4];
+    if (!tracks_wanted()) return to;
+    map_place(scene, (float)p->side, (float)p->forward, at);
+    place[0] = map; place[1] = (int)lrintf(at[0]);
+    place[2] = (int)lrintf(at[1]); place[3] = aside;
     for (int i = 0; i < DOORS && !door; ++i)
         if (doors[i].seen && !memcmp(doors[i].place, place, sizeof(place))) door = &doors[i];
-    if (!door || door->build != s_clock) {
-        int known = door && !memcmp(door->pose, pose, sizeof(pose)) &&
-            s_milliseconds >= door->seen && s_milliseconds - door->seen < 1000u;
-        for (int i = 0; i < list->count; ++i) {
-            const DM2_ModernPicture *q = &list->pictures[i];
-            if (q->side != p->side || q->forward != p->forward || !large_door(q)) continue;
-            if (count < 2) { found[count] = q; index[count] = i; }
-            ++count;
-        }
-        if (count == 2 && found[0]->x > found[1]->x) {
-            const DM2_ModernPicture *other = found[0];
-            const int last = index[0];
-            found[0] = found[1]; found[1] = other;
-            index[0] = index[1]; index[1] = last;
-        }
-        /* Two pictures on top of each other are a door with an ornament. */
-        if (count > 2 || (count == 2 && found[0]->x + found[0]->w > found[1]->x)) return 0;
+    if (!door || s_milliseconds < door->seen || s_milliseconds - door->seen > 1000u) {
         if (!door) {
             door = &doors[0];
             for (int i = 1; i < DOORS; ++i) if (doors[i].seen < door->seen) door = &doors[i];
         }
         memcpy(door->place, place, sizeof(place));
-        memcpy(door->pose, pose, sizeof(pose));
-        door_watch(door, found, count, index, known);
-        door->seen = s_milliseconds;
-        door->build = s_clock;
-        now = door_now(door);
-        if (now == door->to) return 0;
-        s_doorsMove = 1;
-        /* Cut it from the larger one of its two pictures. */
-        which = door_extent(door, 1) > door->to;
-        now = fminf(now, door_extent(door, which));
-        first = scene->quad_count;
-        for (int side = 0; side < (door->leaves ? 2 : 1) && now > 0.0f; ++side) {
-            const int whole = door->leaves && door->count[which] == 1;
-            const DM2_ModernPicture *q = &door->shown[which][whole ? 0 : side];
-            const EnlargedPicture *image = picture_image(q, palette, palette_key, scale);
-            DM2_ModernQuad quad = {0};
-            float *part = quad.part;
-            if (!image || scene->quad_count >= DM2_SCENE_QUAD_MAX ||
-                !place_picture(scene, q, door->index[which][whole ? 0 : side], &quad)) {
-                scene->quad_count = first;
-                door->from = door->to;
-                return 0;
-            }
-            quad.x = q->x; quad.y = q->y; quad.w = q->w; quad.h = q->h;
-            part[2] = part[3] = 1.0f;
-            if (door->leaves) {
-                /* The right leaf may be a pixel narrower than the left. */
-                const float wide = fminf(now, (float)q->w);
-                part[2] = wide / (float)q->w;
-                part[0] = !side ? (whole ? 0.5f : 1.0f) - part[2] : whole ? 0.5f : 0.0f;
-                if (side) quad.x += quad.w - wide;
-                quad.w = wide;
-            } else {
-                part[3] = now / (float)q->h;
-                part[1] = 1.0f - part[3];
-                quad.h = now;
-            }
-            quad.flip = q->flip;
-            quad.key = image->key;
-            quad.rgba = image->rgba;
-            quad.texture_w = image->w;
-            quad.texture_h = image->h;
-            quad.relight = scene->sky ? 0.0f : 1.0f;
-            quad.thick = 0.055f;
-            quad.aside = (float)aside;
-            quad.x += (float)aside * DM2_SCENE_FOCAL / (quad.z + DM2_SCENE_EYE);
-            scene->quads[scene->quad_count++] = quad;
+        door->from = door->to = to;
+        door->start = s_milliseconds;
+    }
+    part = s_milliseconds < door->start ? 1.0f
+        : fminf(1.0f, (float)(s_milliseconds - door->start) / (float)STEP_MS);
+    now = door->from + part * (door->to - door->from);
+    if (to != door->to) {
+        door->from = now;
+        door->to = to;
+        door->start = s_milliseconds;
+    }
+    door->seen = s_milliseconds;
+    if (now != to) s_doorsMove = 1;
+    return now;
+}
+
+/* One square at the middle of a doorway, in pixels one square ahead. */
+#define DOOR_UNIT 125.4f
+
+/* A small picture beside a door is its button. */
+static int door_button(const DM2_ModernPicture *p)
+{
+    return p->kind == DM2_MODERN_DOOR && p->pixels && (p->category == 9 ||
+        (float)(p->w > p->h ? p->w : p->h) * ((float)p->forward + DM2_SCENE_EYE) <= 60.0f);
+}
+
+/* Builds the door that the recorder marks (GDAT category 14) and its posts.
+ * The mark holds the type, the fitting, the way it opens and its state: 0 is
+ * open, 4 shut and 5 broken. */
+static void add_door(DM2_ModernScene *scene, const DM2_ModernPictures *list, int at,
+                     const DM2_ModernPicture *p, int aside)
+{
+    const DM2_ModernPicture *mark = &list->pictures[at];
+    const int broken = p->command == 5, leaves = !p->heading;
+    const float shut = broken ? 0.0f : 0.25f * (float)(4 - p->command);
+    float open;
+    int shown = !broken;
+    if (p->spot && scene->fixture_count < DM2_SCENE_FIXTURE_MAX) {
+        DM2_ModernFixture *f = &scene->fixtures[scene->fixture_count++];
+        memset(f, 0, sizeof(*f));
+        f->type = scene->style == 2 ? 2 : scene->style ? 1 : 0;
+        f->wall = 7;
+        f->heading = (scene->direction + 2) & 3;
+        f->x = (float)p->side;
+        f->z = (float)p->forward;
+    }
+    if (!dm2_modern_door_known(p->type)) return;
+    /* A broken door without a hole of its own is gone. */
+    for (int i = 0; i < list->count && !shown; ++i) {
+        const DM2_ModernPicture *q = &list->pictures[i];
+        shown = q->kind == DM2_MODERN_DOOR && q->pixels && q->side == mark->side &&
+            q->forward == mark->forward && !door_button(q);
+    }
+    if (!shown) return;
+    open = door_glide(scene, p, list->map, aside, shut);
+    if (open > 0.999f) return;
+    for (int side = 0; side < (leaves ? 2 : 1) && scene->body_count < DM2_SCENE_BODY_MAX; ++side) {
+        DM2_ModernBody *body = &scene->bodies[scene->body_count++];
+        memset(body, 0, sizeof(*body));
+        body->kind = 2;
+        body->item = 14;
+        body->subtype = dm2_modern_door_shape(p->type, p->field, broken, leaves ? 1 + side : 0);
+        body->size = 88;
+        body->width = 96;
+        body->part = 1;
+        body->x = (float)p->side + (leaves ? (side ? 1.0f : -1.0f) * open * 48.0f / DOOR_UNIT : 0.0f);
+        body->y = (DM2_SCENE_HORIZON - 103.0f + (leaves ? 0.0f : 88.0f * open)) / DOOR_UNIT;
+        body->z = (float)p->forward;
+    }
+}
+
+/* The button on the post. Where rock and leaves would cover it, it hangs
+ * before them. */
+static void add_door_button(DM2_ModernScene *scene, const DM2_ModernPicture *p, int aside, float out)
+{
+    DM2_ModernBody *body;
+    const float depth = (float)p->forward + DM2_SCENE_EYE;
+    if (scene->body_count >= DM2_SCENE_BODY_MAX) return;
+    body = &scene->bodies[scene->body_count++];
+    memset(body, 0, sizeof(*body));
+    body->kind = 2;
+    body->item = 14;
+    body->subtype = DM2_MODERN_DOOR_BUTTON + (p->category == 9);
+    body->size = 13;
+    body->width = 14;
+    body->part = 1;
+    body->x = (float)p->side + 0.447f;
+    body->y = (DM2_SCENE_HORIZON - ((float)p->y + 0.5f * (float)p->h)) * depth / DM2_SCENE_FOCAL -
+        6.5f / DOOR_UNIT;
+    body->z = (float)p->forward - 0.10f;
+    if (scene->style && !p->side && !aside) {
+        const float from = body->z, before = before_the_hedge(scene, p, out);
+        if (before < from) {
+            body->z = before;
+            body->part = (before + DM2_SCENE_EYE) / depth;
+            body->x = ((float)p->x + 0.5f * (float)p->w - DM2_SCENE_CENTER_X) * (before + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+            body->y = (DM2_SCENE_HORIZON - ((float)p->y + 0.5f * (float)p->h)) * (before + DM2_SCENE_EYE) / DM2_SCENE_FOCAL -
+                6.5f * body->part / DOOR_UNIT;
         }
     }
-    return large_door(p) && door_now(door) != door->to;
 }
 
 static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256][3],
@@ -2070,7 +2021,12 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             if (aside && fabsf(x) > 0.5f) continue;
         } else if (s_sides && !distant && (!owner || *owner != aside)) continue;
         if (p->kind == DM2_MODERN_TELEPORTER) add_haze(scene, p, own->generation);
-        if (!p->pixels) continue;
+        if (p->kind == DM2_MODERN_DOOR && !p->pixels && p->category == 14) add_door(scene, list, i, p, aside);
+        if (!p->pixels || p->kind == DM2_MODERN_DOOR_FRAME) continue;
+        if (p->kind == DM2_MODERN_DOOR) {
+            if (door_button(p)) add_door_button(scene, p, aside, out);
+            continue;
+        }
         if (p->kind == DM2_MODERN_CREATURE &&
             (add_creature(scene, p) || add_fixture(scene, p))) continue;
         if ((chamber || p->kind == DM2_MODERN_ORNAMENT) && add_niche(scene, p, aside) &&
@@ -2082,8 +2038,6 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             if (!aside) add_veil(scene, p, palette);
             continue;
         }
-        if ((p->kind == DM2_MODERN_DOOR || p->kind == DM2_MODERN_DOOR_FRAME) &&
-            ease_door(scene, list, aside, i, palette, palette_key, scale)) continue;
         if (!place_picture(scene, p, i, &quad) ||
             scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
         if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE ||
@@ -2136,12 +2090,6 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             quad.w *= 1.25f;
             quad.h *= 1.25f;
         }
-        /* Doors and their posts are solid. A small picture is the button. */
-        quad.thick = p->kind == DM2_MODERN_DOOR &&
-            (float)(p->w > p->h ? p->w : p->h) * (quad.z + DM2_SCENE_EYE) > 60.0f ? 0.055f
-                   : p->kind == DM2_MODERN_DOOR_FRAME ? 0.13f : 0.0f;
-        if (p->kind == DM2_MODERN_DOOR && p->category == 9 && scene->style && !p->side && !aside)
-            quad.z = fminf(quad.z, before_the_hedge(scene, p, out));
         if (p->kind == DM2_MODERN_FLOOR && !beyond && p->y > DM2_SCENE_HORIZON + 8) {
             quad.aside = (float)aside;
             quad.lies = DM2_QUAD_FLOOR;
