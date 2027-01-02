@@ -913,7 +913,8 @@ static const char fragment_shader[]=
  "   if(bevel<206.0)stoneForm.xy+=clamp(-2.2*vec2(fixtureRise.x,-fixtureRise.y),-0.6,0.6);\n"
  /* Beams are older and darker, with round edges and a soft shadow below. */
  "   if(along.x>0.1)stoneForm.xy=across*stoneForm.x+along*stoneForm.y;\n"
- "   stoneForm.xy-=0.75*clamp(vec2(dFdx(beam),dFdy(beam))*stoneView.z,-1.0,1.0);\n"
+ /* Not beside a nail, which is no wood and has no beam. */
+ "   if(fwidth(fixtureKind)==0.0)stoneForm.xy-=0.75*clamp(vec2(dFdx(beam),dFdy(beam))*stoneView.z,-1.0,1.0);\n"
  "   ornamentSample.rgb*=mix(vec3(1.0),vec3(0.80,0.74,0.68),beam);\n"
  "   if(beam<0.9){float shade=0.0;vec2 from=at+vec2(112.0,0.0)+vec2(1.0,-2.4)-0.5;ivec2 base=ivec2(floor(from));vec2 f=from-vec2(base);\n"
  "    for(int j=0;j<2;j++)for(int i=0;i<2;i++){vec4 by=texelFetch(sourceOrnamentMap,clamp(base+ivec2(i,j),ivec2(0),limit),0);\n"
