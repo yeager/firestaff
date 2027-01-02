@@ -1160,7 +1160,7 @@ static void free_crafts(void)
 
 static const Dm2Craft *find_craft(const DM2_ModernBody *body)
 {
-    const int key = 1 + (body->item << 16) + body->subtype;
+    const int key = 1 + (s_dm2gl.sixteen << 30) + (body->item << 16) + body->subtype;
     Dm2Craft *slot = &s_crafts.made[0];
     Dm2Vertex *stone = s_dm2gl.vertices;
     const int count = s_dm2gl.count, capacity = s_dm2gl.capacity, failed = s_dm2gl.failed;

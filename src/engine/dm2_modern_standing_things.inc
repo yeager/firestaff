@@ -257,7 +257,7 @@ static void stand_boiler(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* The ore on its glowing stand. */
 static void stand_ore(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint ore = { {1.50f, 0.72f, 0.17f}, 0 };
+    const Dm2Paint ore = { {s_dm2gl.sixteen ? 0.66f : 1.50f, s_dm2gl.sixteen ? 0.19f : 0.72f, s_dm2gl.sixteen ? 0.05f : 0.17f}, 0 };
     static const Dm2Paint green = { {0.22f, 0.95f, 0.45f}, 1 };
     static const Dm2Paint lit = { {0.9f, 0.75f, 0.05f}, 2 };
     static const float cone[][2] = { {0.27f, 0}, {0.27f, 0.02f}, {0.175f, 0.145f}, {0.0f, 0.15f} };
@@ -659,14 +659,16 @@ static void stand_figure(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* The gate machine: panes of red light in a frame of steel. */
 static void stand_portal(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint red = { {0.13f, 0.01f, 0.005f}, 2 };
+    /* The shutter is black in the editions with sixteen colors. */
+    const int old = s_dm2gl.sixteen;
+    const Dm2Paint red = { {old ? 0.004f : 0.13f, old ? 0.005f : 0.01f, 0.005f}, 2 };
     static const Dm2Paint line = { {0.38f, 0.05f, 0.01f}, 2 };
     static const Dm2Paint gold = { {1.0f, 0.62f, 0.03f}, 2 };
     static const Dm2Paint dull = { {0.13f, 0.12f, 0.095f}, 1 };
     /* The shutter goes up in steps of its rows. */
     const int rows = 5 - (int)(5 * f->out + 0.5f);
     if (rows > 0) stand_box(f, 73, 27, -3, 151, 27 + 12.8f * (float)rows, 1, 3, &red);
-    for (int row = 0; row < rows; ++row)
+    for (int row = 0; row < rows && !old; ++row)
         for (int i = 0; i < 3; ++i) {
             const float x = 86.0f + 26.0f * (float)i, y = 33.4f + 12.8f * (float)row;
             for (int k = 0; k < 4; ++k)

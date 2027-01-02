@@ -1263,8 +1263,11 @@ static void wall_gears(const DM2_ModernFixture *f)
  * The goods are a body of their own in front of the glass. */
 static void wall_shop(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint wood[2] = { { {0.23f, 0.10f, 0.032f}, 4 }, { {0.17f, 0.075f, 0.026f}, 4 } };
-    static const Dm2Paint gold = { {1.70f, 0.92f, 0.10f}, 1 }, plate = { {0.060f, 0.062f, 0.068f}, 1 };
+    const int old = s_dm2gl.sixteen;
+    const Dm2Paint wood[2] = { { {old ? 0.24f : 0.23f, old ? 0.050f : 0.10f, old ? 0.014f : 0.032f}, 4 },
+                               { {old ? 0.18f : 0.17f, old ? 0.035f : 0.075f, old ? 0.010f : 0.026f}, 4 } };
+    const Dm2Paint gold = { {1.70f, old ? 1.35f : 0.92f, old ? 0.06f : 0.10f}, 1 };
+    static const Dm2Paint plate = { {0.060f, 0.062f, 0.068f}, 1 };
     static const float planks[7] = { 58, 74.5f, 88.5f, 105, 121, 139, 165 };
     const float dim = fminf(1.0f, fmaxf(0.06f, 1.55f - 0.45f * hypotf(f->x, f->z)));
     const Dm2Paint glass = { {0.006f, 0.012f, 0.95f}, 3 }, glint = { {0.35f * dim, 0.50f * dim, 0.70f * dim}, 2 };

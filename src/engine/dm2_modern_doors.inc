@@ -24,12 +24,18 @@ static void door_streak(const DM2_ModernFixture *f, float x, float y, float tall
     wall_ball(f, x + 0.2f * wide, y + 0.22f * tall, out, wide, 0.24f * tall, 0.28f, &s_doorRust);
 }
 
+/* The editions with sixteen colors have doors of pale steel with green panels,
+ * red wood and no rust. */
+static const Dm2Paint s_doorPale = { {0.37f, 0.37f, 0.29f}, 3 };
+static const Dm2Paint s_doorGreen = { {0.095f, 0.165f, 0.135f}, 3 };
+static const Dm2Paint s_doorSand = { {0.62f, 0.56f, 0.34f}, 3 };
+
 /* 0 and 5: flat bars that cross, with a block on each crossing. */
 static void door_grate(const DM2_ModernFixture *f, int type)
 {
     static const float down[5] = { 3.5f, 26.5f, 48.5f, 70.5f, 92.5f };
     static const float across[5] = { 3.5f, 22.5f, 42.0f, 62.0f, 82.0f };
-    const Dm2Paint *paint = type == 5 ? &s_doorMossy : &s_doorGrate;
+    const Dm2Paint *paint = s_dm2gl.sixteen ? &s_doorPale : type == 5 ? &s_doorMossy : &s_doorGrate;
     for (int i = 0; i < 5; ++i) {
         const float x = down[i];
         const float bar[5][2] = { {x - 2.2f, 0}, {x + 2.2f, 0}, {x + 2.2f, 85}, {x, 88}, {x - 2.2f, 85} };
@@ -72,10 +78,13 @@ static void door_grate(const DM2_ModernFixture *f, int type)
 /* 1: planks, and the iron ring and cross of fitting 15. */
 static void door_planks(const DM2_ModernFixture *f, int fitting)
 {
+    static const Dm2Paint copper = { {0.62f, 0.17f, 0.03f}, 3 };
+    const Dm2Paint *band = s_dm2gl.sixteen ? &copper : &s_doorBand;
     static const float seam[7] = { 0, 10.5f, 26.5f, 48, 66, 80.5f, 96 };
+    const int red = s_dm2gl.sixteen;
     for (int i = 0; i < 6; ++i) {
         const float shade = 0.82f + 0.30f * hash3(i, 1, 2, 311), out = 1.4f + 0.9f * hash3(i, 1, 2, 312);
-        const Dm2Paint oak = { { 0.48f * shade, 0.235f * shade, 0.035f * shade }, 0 };
+        const Dm2Paint oak = { { (red ? 0.33f : 0.48f) * shade, (red ? 0.088f : 0.235f) * shade, (red ? 0.022f : 0.035f) * shade }, 0 };
         door_plate(f, seam[i] + 0.25f, 0.6f * hash3(i, 1, 2, 313), seam[i + 1] - 0.25f,
                    87.8f - 0.8f * hash3(i, 1, 2, 314), -1.5f, out, 0.55f, 4, 1, &oak);
     }
@@ -88,12 +97,12 @@ static void door_planks(const DM2_ModernFixture *f, int fitting)
             const float a = 1.5707963f - 3.1415927f * (float)i / 14, b = 1.5707963f - 3.1415927f * (float)(i + 1) / 14;
             const float part[4][2] = { {48 + s * 17.0f * cosf(a), 44 + 17.0f * sinf(a)}, {48 + s * 27.3f * cosf(a), 44 + 27.3f * sinf(a)},
                                        {48 + s * 27.3f * cosf(b), 44 + 27.3f * sinf(b)}, {48 + s * 17.0f * cosf(b), 44 + 17.0f * sinf(b)} };
-            wall_plate(f, part, 4, 1, 3.6f, 0.15f, 3, 0, &s_doorBand);
+            wall_plate(f, part, 4, 1, 3.6f, 0.15f, 3, 0, band);
             wall_stud(f, 48 + s * 19.3f * cosf(a - 0.11f), 44 + 19.3f * sinf(a - 0.11f), 0.8f, 3.6f, &s_paintCoin);
             wall_stud(f, 48 + s * 25.0f * cosf(a - 0.11f), 44 + 25.0f * sinf(a - 0.11f), 0.8f, 3.6f, &s_paintCoin);
         }
-        door_plate(f, 48 + (side ? 0.5f : -5.6f), 0, 48 + (side ? 5.6f : -0.5f), 88, 1, 4.6f, 0.7f, 3, 1, &s_doorBand);
-        door_plate(f, side ? 53.0f : 0.0f, 41.6f, side ? 96.0f : 43.0f, 46.6f, 1, 4.2f, 0.7f, 3, 0, &s_doorBand);
+        door_plate(f, 48 + (side ? 0.5f : -5.6f), 0, 48 + (side ? 5.6f : -0.5f), 88, 1, 4.6f, 0.7f, 3, 1, band);
+        door_plate(f, side ? 53.0f : 0.0f, 41.6f, side ? 96.0f : 43.0f, 46.6f, 1, 4.2f, 0.7f, 3, 0, band);
         for (int i = 0; i < 20; ++i) {
             /* Bright edges. */
             const float a = 1.5707963f - 3.1415927f * (float)i / 20, b = 1.5707963f - 3.1415927f * (float)(i + 1) / 20;
@@ -104,7 +113,7 @@ static void door_planks(const DM2_ModernFixture *f, int fitting)
         }
         wall_bar(f, 48 + 5.6f * s, 0, 4.2f, 48 + 5.6f * s, 88, 4.2f, 0.4f, 0.4f, 3, &s_doorBrass);
         wall_bar(f, 48 + 5.0f * s, 41.7f, 4.0f, 48 + 48.0f * s, 41.7f, 4.0f, 0.4f, 0.4f, 3, &s_doorBrass);
-        wall_boss(f, 48, 44, 8, 8, (const float[5][2]){ {1, 2}, {1, 5.2f}, {0.9f, 6}, {0.62f, 6}, {0.5f, 4.8f} }, 5, 16, 0, &s_doorBand);
+        wall_boss(f, 48, 44, 8, 8, (const float[5][2]){ {1, 2}, {1, 5.2f}, {0.9f, 6}, {0.62f, 6}, {0.5f, 4.8f} }, 5, 16, 0, band);
         for (int i = 0; i < 13; ++i)
             if (i < 5 || i > 7) wall_stud(f, 48 + 3.1f * s, 3.6f + 6.75f * (float)i, 0.85f, 4.6f, &s_paintCoin);
         for (int i = 0; i < 6; ++i) wall_stud(f, 48 + (10.5f + 6.9f * (float)i) * s, 44.1f, 0.85f, 4.2f, &s_paintCoin);
@@ -114,7 +123,9 @@ static void door_planks(const DM2_ModernFixture *f, int fitting)
 /* 2: four panels of slate in frames of steel. */
 static void door_steel(const DM2_ModernFixture *f)
 {
-    door_plate(f, 0, 0, 96, 86.5f, -1.5f, 0.6f, 0.2f, 3, 0, &s_doorSlate);
+    const int pale = s_dm2gl.sixteen;
+    const Dm2Paint *steel = pale ? &s_doorPale : &s_doorSteel, *stud = pale ? &s_doorPale : &s_enamel;
+    door_plate(f, 0, 0, 96, 86.5f, -1.5f, 0.6f, 0.2f, 3, 0, pale ? &s_doorGreen : &s_doorSlate);
     for (int n = 0; n < 4; ++n) {
         const int right = n & 1, low = n >> 1;
         const float x0 = right ? 48.4f : 0.6f, x1 = right ? 95.4f : 47.6f, y0 = low ? 43.2f : 1.2f, y1 = low ? 85.6f : 42.2f;
@@ -124,26 +135,27 @@ static void door_steel(const DM2_ModernFixture *f)
         const float left[4][2] = { {x0, y0}, {x0 + w, y0 + w}, {x0 + w, y1 - w}, {x0, y1} };
         const float side[4][2] = { {x1 - w, y0 + w}, {x1, y0}, {x1, y1}, {x1 - w, y1 - w} };
         const float nx = right ? x0 + w - 0.5f : x1 - w - c + 0.5f, ny = low ? y0 + w - 0.5f : y1 - w - c + 0.5f;
-        wall_plate(f, top, 4, 0, 4.0f, 0.8f, 3, 0, &s_doorSteel);
-        wall_plate(f, foot, 4, 0, 4.0f, 0.8f, 3, 0, &s_doorSteel);
-        wall_plate(f, left, 4, 0, 4.0f, 0.8f, 3, 1, &s_doorSteel);
-        wall_plate(f, side, 4, 0, 4.0f, 0.8f, 3, 1, &s_doorSteel);
+        wall_plate(f, top, 4, 0, 4.0f, 0.8f, 3, 0, steel);
+        wall_plate(f, foot, 4, 0, 4.0f, 0.8f, 3, 0, steel);
+        wall_plate(f, left, 4, 0, 4.0f, 0.8f, 3, 1, steel);
+        wall_plate(f, side, 4, 0, 4.0f, 0.8f, 3, 1, steel);
         /* The step in the corner towards the middle of the door. */
-        door_plate(f, nx, ny, nx + c, ny + c, 0, 3.9f, 0.8f, 3, 0, &s_doorSteel);
-        wall_stud(f, nx + 0.5f * c, ny + 0.5f * c, 1.35f, 3.9f, &s_enamel);
+        door_plate(f, nx, ny, nx + c, ny + c, 0, 3.9f, 0.8f, 3, 0, steel);
+        wall_stud(f, nx + 0.5f * c, ny + 0.5f * c, 1.35f, 3.9f, stud);
         for (int i = 0; i < 3; ++i) {
             const float u = 0.20f + 0.30f * (float)i;
-            wall_stud(f, x0 + u * (x1 - x0), y0 + 3.9f, 1.25f, 4.0f, &s_enamel);
-            wall_stud(f, x0 + (u + 0.08f) * (x1 - x0), y1 - 3.9f, 1.25f, 4.0f, &s_enamel);
-            wall_stud(f, x0 + 3.9f, y0 + u * (y1 - y0) + 2, 1.25f, 4.0f, &s_enamel);
-            wall_stud(f, x1 - 3.9f, y0 + u * (y1 - y0) + 2, 1.25f, 4.0f, &s_enamel);
+            wall_stud(f, x0 + u * (x1 - x0), y0 + 3.9f, 1.25f, 4.0f, stud);
+            wall_stud(f, x0 + (u + 0.08f) * (x1 - x0), y1 - 3.9f, 1.25f, 4.0f, stud);
+            wall_stud(f, x0 + 3.9f, y0 + u * (y1 - y0) + 2, 1.25f, 4.0f, stud);
+            wall_stud(f, x1 - 3.9f, y0 + u * (y1 - y0) + 2, 1.25f, 4.0f, stud);
         }
         /* Scratches in the slate. */
-        for (int i = 0; i < 5; ++i) {
+        for (int i = 0; i < 5 && !pale; ++i) {
             const float x = x0 + 13 + 20 * hash3(n, i, 1, 321), y = y0 + 13 + 14 * hash3(n, i, 1, 322);
-            wall_bar(f, x, y, 0.7f, x + 3 + 3 * hash3(n, i, 1, 323), y - 3 - 3 * hash3(n, i, 1, 324), 0.7f, 0.22f, 0.1f, 3, &s_doorSteel);
+            wall_bar(f, x, y, 0.7f, x + 3 + 3 * hash3(n, i, 1, 323), y - 3 - 3 * hash3(n, i, 1, 324), 0.7f, 0.22f, 0.1f, 3, steel);
         }
     }
+    if (pale) return;
     door_streak(f, 15, 2, 12, 2.0f, 4.0f);
     door_streak(f, 28.5f, 1, 11, 1.2f, 4.0f);
     door_streak(f, 28.5f, 42, 22, 1.1f, 3.9f);
@@ -160,17 +172,18 @@ static void door_steel(const DM2_ModernFixture *f)
 /* 3: round bars through two rails. */
 static void door_bars(const DM2_ModernFixture *f)
 {
+    const Dm2Paint *paint = s_dm2gl.sixteen ? &s_doorPale : &s_doorGrate;
     static const float at[5] = { 7.2f, 27, 48.2f, 68, 88 };
-    door_plate(f, 0, 10.2f, 96, 13.8f, -1.6f, 1.6f, 0.9f, 3, 0, &s_doorGrate);
-    door_plate(f, 0, 72.2f, 96, 75.8f, -1.6f, 1.6f, 0.9f, 3, 0, &s_doorGrate);
+    door_plate(f, 0, 10.2f, 96, 13.8f, -1.6f, 1.6f, 0.9f, 3, 0, paint);
+    door_plate(f, 0, 72.2f, 96, 75.8f, -1.6f, 1.6f, 0.9f, 3, 0, paint);
     for (int i = 0; i < 5; ++i) {
-        wall_bar(f, at[i], 0, 0, at[i], 85.5f, 0, 2.5f, 2.5f, 3, &s_doorGrate);
-        wall_bar(f, at[i], 85.5f, 0, at[i], 88, 0, 2.5f, 0.5f, 3, &s_doorGrate);
-        for (int k = 0; k < 3; ++k)
+        wall_bar(f, at[i], 0, 0, at[i], 85.5f, 0, 2.5f, 2.5f, 3, paint);
+        wall_bar(f, at[i], 85.5f, 0, at[i], 88, 0, 2.5f, 0.5f, 3, paint);
+        for (int k = 0; k < 3 && !s_dm2gl.sixteen; ++k)
             wall_ball(f, at[i] + 1.2f * (hash3(i, k, 3, 331) - 0.5f), 8 + 74 * hash3(i, k, 3, 332), 0.8f,
                       2.0f, 2.5f + 4 * hash3(i, k, 3, 333), 2.1f, &s_doorRust);
-        wall_boss(f, at[i], 12, 3.6f, 3.0f, (const float[4][2]){ {1, 0}, {1, 2.2f}, {0.8f, 3.0f}, {0, 3.0f} }, 4, 16, 1, &s_doorGrate);
-        wall_boss(f, at[i], 74, 3.6f, 3.0f, (const float[4][2]){ {1, 0}, {1, 2.2f}, {0.8f, 3.0f}, {0, 3.0f} }, 4, 16, 1, &s_doorGrate);
+        wall_boss(f, at[i], 12, 3.6f, 3.0f, (const float[4][2]){ {1, 0}, {1, 2.2f}, {0.8f, 3.0f}, {0, 3.0f} }, 4, 16, 1, paint);
+        wall_boss(f, at[i], 74, 3.6f, 3.0f, (const float[4][2]){ {1, 0}, {1, 2.2f}, {0.8f, 3.0f}, {0, 3.0f} }, 4, 16, 1, paint);
     }
 }
 
@@ -179,14 +192,18 @@ static const Dm2Paint s_doorWebFrame = { {0.24f, 0.27f, 0.22f}, 1 };
 
 static void door_web_frame(const DM2_ModernFixture *f)
 {
-    door_plate(f, 0, 0, 96, 3.2f, -1.4f, 2.0f, 0.9f, 3, 0, &s_doorWebFrame);
-    door_plate(f, 0, 84.6f, 96, 87.8f, -1.4f, 2.0f, 0.9f, 3, 0, &s_doorWebFrame);
-    door_plate(f, 0, 2, 3, 86, -1.4f, 1.9f, 0.9f, 3, 1, &s_doorWebFrame);
-    door_plate(f, 93, 2, 96, 86, -1.4f, 1.9f, 0.9f, 3, 1, &s_doorWebFrame);
+    const Dm2Paint *frame = s_dm2gl.sixteen ? &s_doorSand : &s_doorWebFrame;
+    door_plate(f, 0, 0, 96, 3.2f, -1.4f, 2.0f, 0.9f, 3, 0, frame);
+    door_plate(f, 0, 84.6f, 96, 87.8f, -1.4f, 2.0f, 0.9f, 3, 0, frame);
+    door_plate(f, 0, 2, 3, 86, -1.4f, 1.9f, 0.9f, 3, 1, frame);
+    door_plate(f, 93, 2, 96, 86, -1.4f, 1.9f, 0.9f, 3, 1, frame);
 }
 
 static void door_web(const DM2_ModernFixture *f)
 {
+    const Dm2Paint *frame = s_dm2gl.sixteen ? &s_doorSand : &s_doorWebFrame;
+    const Dm2Paint *cord = s_dm2gl.sixteen ? &s_doorSand : &s_doorCord;
+    const float thick = s_dm2gl.sixteen ? 1.45f : 1.0f;
     static const Dm2Paint ruby = { {1.5f, 0.02f, 0.02f}, 1 };
     static const float reach[12][2] = { {93.5f, 44.5f}, {93.5f, 72}, {79, 86}, {60, 86}, {36, 86}, {17, 86}, {2.5f, 72},
                                         {2.5f, 44.5f}, {2.5f, 18}, {33, 2.5f}, {63, 2.5f}, {93.5f, 18} };
@@ -194,19 +211,19 @@ static void door_web(const DM2_ModernFixture *f)
     const float cx = 48, cy = 44.5f;
     for (int i = 0; i < 12; ++i) {
         const float *p = reach[i], *q = reach[(i + 1) % 12];
-        wall_bar(f, cx, cy, 0.6f, p[0], p[1], 0, 1.25f, 1.15f, 3, &s_doorCord);
+        wall_bar(f, cx, cy, 0.6f, p[0], p[1], 0, 1.25f * thick, 1.15f * thick, 3, cord);
         for (int k = 0; k < 4; ++k) {
             /* Each thread sags towards the middle. */
             const float r = ring[k], in = r * 0.985f;
             const float a[2] = { cx + (p[0] - cx) * r, cy + (p[1] - cy) * r }, b[2] = { cx + (q[0] - cx) * r, cy + (q[1] - cy) * r };
             const float m[2] = { cx + (0.5f * (p[0] + q[0]) - cx) * in, cy + (0.5f * (p[1] + q[1]) - cy) * in };
             if (k == 3 && (i == 0 || i == 6 || i == 3 || i == 9)) continue;
-            wall_bar(f, a[0], a[1], 0.6f, m[0], m[1], 0.5f, 1.1f, 1.05f, 3, &s_doorCord);
-            wall_bar(f, m[0], m[1], 0.5f, b[0], b[1], 0.6f, 1.05f, 1.1f, 3, &s_doorCord);
-            wall_ball(f, a[0], a[1], 0.6f, 1.7f, 1.7f, 1.5f, &s_doorCord);
+            wall_bar(f, a[0], a[1], 0.6f, m[0], m[1], 0.5f, 1.1f * thick, 1.05f * thick, 3, cord);
+            wall_bar(f, m[0], m[1], 0.5f, b[0], b[1], 0.6f, 1.05f * thick, 1.1f * thick, 3, cord);
+            wall_ball(f, a[0], a[1], 0.6f, 1.7f, 1.7f, 1.5f, cord);
         }
     }
-    wall_boss(f, cx, cy, 6.6f, 6.6f, (const float[6][2]){ {1, -1}, {1, 2.6f}, {0.88f, 3.6f}, {0.70f, 3.6f}, {0.60f, 2.6f}, {0, 2.6f} }, 6, 16, 0, &s_doorWebFrame);
+    wall_boss(f, cx, cy, 6.6f, 6.6f, (const float[6][2]){ {1, -1}, {1, 2.6f}, {0.88f, 3.6f}, {0.70f, 3.6f}, {0.60f, 2.6f}, {0, 2.6f} }, 6, 16, 0, frame);
     wall_ball(f, cx, cy, 2.6f, 3.9f, 3.9f, 2.6f, &ruby);
 }
 
@@ -259,7 +276,9 @@ static void dye_sun(float x, float y, float edge, int face, float c[3])
 {
     const float r = hypotf(x - 48, y - 34), n = craft_noise(x, y, 0.13f, 344), fine = craft_noise(x, y, 0.45f, 345);
     const float moss = fminf(1.0f, 0.85f * fmaxf(0.0f, 4.0f * (0.7f * n + 0.9f * fine - 0.60f + 0.26f * fmaxf(0.0f, 1 - fabsf(r - 21) / 12))));
-    const float stone[3] = { 1.15f, 1.17f, 1.05f }, gold[3] = { 1.9f, 0.62f, 0.02f }, green[3] = { 0.07f, 0.33f, 0.16f };
+    /* The ball is of stone too in the editions with sixteen colors. */
+    const float stone[3] = { 1.15f, 1.17f, 1.05f }, green[3] = { 0.07f, 0.33f, 0.16f };
+    const float gold[3] = { s_dm2gl.sixteen ? 1.15f : 1.9f, s_dm2gl.sixteen ? 1.15f : 0.62f, s_dm2gl.sixteen ? 1.05f : 0.02f };
     const float shade = relief_shade(4, x, y), light = 1 - fminf(1.0f, hypotf(x - 41, y - 27) / 32);
     const float rim = r < 19 ? (0.25f + 1.1f * light) * (0.70f + 0.6f * craft_noise(x * 2.2f, y * 0.35f, 0.3f, 347)) * (1 - 0.6f * powf(r / 19, 6)) * (fabsf(x - 48) < 0.7f ? 0.1f : 1) : shade;
     (void)edge; (void)face;
@@ -571,11 +590,12 @@ static void door_stone(const Dm2Frame *frame, const DM2_ModernFixture *f, float 
 static void add_doorway(const Dm2Frame *frame, const DM2_ModernFixture *place)
 {
     static const Dm2Paint old = { {1.60f, 1.58f, 1.28f}, 0 }, mossy = { {0.36f, 0.37f, 0.24f}, 3 };
+    static const Dm2Paint sandy = { {1.30f, 0.95f, 0.42f}, 0 };
     DM2_ModernFixture fixture = *place;
     const DM2_ModernFixture *f = &fixture;
     /* As the masonry of the walls. */
     static const Dm2Paint dressed = { {0.80f, 0.77f, 0.60f}, 0 };
-    const Dm2Paint *paint = place->type == 1 ? &mossy : place->type == 2 ? &old : &dressed;
+    const Dm2Paint *paint = place->type == 1 && !s_dm2gl.sixteen ? &mossy : place->type == 1 ? &sandy : place->type == 2 ? &old : &dressed;
     const Dm2Paint mortar = { {0.28f * paint->color[0], 0.27f * paint->color[1], 0.25f * paint->color[2]}, 0 };
     const int mx = (int)lroundf(frame->x + f->x * frame->right[0] + f->z * frame->ahead[0]);
     const int my = (int)lroundf(frame->y + f->x * frame->right[1] + f->z * frame->ahead[1]);
