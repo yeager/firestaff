@@ -90,6 +90,20 @@ int main(void)
     if(art[(39*224+70)*4+3] || art[(40*224+70)*4]!=136){fprintf(stderr,"cracks stay\n");bad=1;}
     if(!art[(44*224+60)*4+3] || art[(44*224+60)*4]!=art[(46*224+60)*4] || art[(39*224+60)*4+3] ||
        art[(60*224+60)*4+3]){fprintf(stderr,"side of the lock\n");bad=1;}
+    /* A hidden switch on a piece of painted wall with a joint through it. */
+    static const char drawing[4][13]={"666664466666","..864.8468..","..6486468...","....466....."};
+    memset(art,0,sizeof(art));
+    for(int y=0;y<4;y++)for(int x=0;x<12;x++){
+        const char c=drawing[y][x];uint8_t *p=art+((40+y)*224+60+x)*4;
+        p[0]=p[1]=p[2]=c=='.'?182:c=='8'?146:c=='6'?109:73;p[3]=255;
+    }
+    dm1_modern_mend_plate(art,224,136,14);
+    for(int y=0;y<4;y++)for(int x=0;x<12;x++){
+        static const char left[4][13]={"     ##     ","   ##oo##   ","  ##o###    ","    ###     "};
+        const uint8_t *p=art+((40+y)*224+60+x)*4;
+        const int want=left[y][x]==' '?0:left[y][x]=='#'?30:200;
+        if(want?(p[0]!=want || !p[3]):p[3]!=0){fprintf(stderr,"switch at %d %d: %d\n",x,y,p[0]);bad=1;}
+    }
     if(!bad)puts("modern marks: ok");
     return bad;
 }

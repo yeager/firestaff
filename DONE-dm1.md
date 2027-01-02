@@ -1,3 +1,13 @@
+## Hidden switches in DM1 and CSB Modern
+
+The original paints the small and the tiny switch (wall ornaments 7 and 14)
+with a piece of the wall around them. On the carved stone that piece was a pale,
+blurred patch, and the switch could hardly be found. Now only the switch is
+left: a dark hole with a knob of stone. Found when 126 wall ornaments on all
+14 maps of DM1 were compared with Original, where no other was missing. Looked
+at on PC 3.4, Atari ST 1.2, Amiga 2.0 and 3.6 and CSB FM Towns with software
+OpenGL. Test: `dm1_modern_marks`.
+
 ## Ornaments on the outer walls of a map in DM1 Modern
 
 A map that begins at column or row 0 has its outer walls at -1. ReDMCSB

@@ -112,12 +112,40 @@ static inline void dm1_modern_close_joint(uint8_t *art,uint8_t *closed)
     for(int i=0;i<WIDTH*HEIGHT;i++)if(closed[i])art[i*4+3]=255;
 }
 
+/* The small switch and the tiny switch (wall ornaments 7 and 14) are painted
+ * with a piece of the wall around them, joint and all. On the carved stone that
+ * piece shows as a pale patch that hides the switch. Keep only the switch: in
+ * each row what lies between its dark edges, and where the joint runs through
+ * the row, its darkest pixels. They become a dark hole with a knob of stone in
+ * it. The art is RGBA. */
+static inline void dm1_modern_free_switch(uint8_t *art,int width,int height)
+{
+    unsigned stone=0;
+    for(int i=0;i<width*height;i++)
+        if(art[i*4+3] && art[i*4]<224u && art[i*4]>stone)stone=art[i*4];
+    for(int y=0;y<height;y++){
+        uint8_t *row=art+y*width*4;
+        int from=width,to=-1,first=width,last=-1;
+        for(int x=0;x<width;x++)if(row[x*4+3]){
+            if(row[x*4]*100u<=stone*65u){if(x<from)from=x;to=x;}
+            if(row[x*4]*100u<=stone*45u){if(x<first)first=x;last=x;}
+        }
+        if(to-from>=9){from=first;to=last;}
+        for(int x=0;x<width;x++){
+            uint8_t *c=row+x*4;
+            if(x<from || x>to)memset(c,0,4u);
+            else if(c[3])c[0]=c[1]=c[2]=c[0]*100u<=stone*65u?30u:200u;
+        }
+    }
+}
+
 /* The stone plates (wall ornaments 22, 28, 49 and 54) have edges of white
  * dashes with gaps, which blend into the painted wall of the source. Against
  * the carved stone they look broken. Give each such line one tone, and drop
  * the cracks of the painted wall above the locks. The art is RGBA. */
 static inline void dm1_modern_mend_plate(uint8_t *art,int width,int height,int global)
 {
+    if(global==7 || global==14){dm1_modern_free_switch(art,width,height);return;}
     if(global!=22 && global!=28 && global!=49 && global!=54)return;
     int left=width,right=-1;
     for(int i=0;i<width*height;i++)if(art[i*4+3]){

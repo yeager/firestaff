@@ -1,3 +1,8 @@
+## Hidden switches in CSB Modern
+
+CSB Modern shares the cleaned graphics of the small and the tiny switch with
+DM1 Modern. See "Hidden switches in DM1 and CSB Modern" in DONE-dm1.md.
+
 ## Keys and clicks that wait when the ground opens
 
 - When a pit or a teleporter opens under the party and takes it to another

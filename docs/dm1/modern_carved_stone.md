@@ -205,6 +205,10 @@ dashes that blend into the painted wall of the original.
 `dm1_modern_mend_plate` gives each edge one tone and removes the cracks above
 the locks. CSB Modern uses it too.
 
+The small and the tiny switch (ornaments 7 and 14) are painted with a piece of
+the wall and its joint around them. `dm1_modern_free_switch` keeps only the
+switch, as a dark hole with a knob of stone in it, in both games.
+
 ## Door buttons
 
 Colored parts of door buttons keep the original pixels, so they
