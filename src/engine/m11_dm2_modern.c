@@ -1070,7 +1070,7 @@ static const CreatureTwin *creature_twin(int type)
         { 72, 166, 0, 1.0f, 0.0f, {1.4f, 1.4f, 1.35f} },
         { 82, 182, 0, 1.0f, 0.0f, {0.85f, 1.15f, 0.80f} },  /* lion man */
         { 73, 173, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* hovering skeleton */
-        { 56, 156, 0, 1.0f, 0.0f, {1.5f, 1.45f, 1.5f} },  /* tusk plant */
+        { 56, 156, 0, 1.0f, 0.0f, {2.1f, 2.03f, 2.1f} },  /* tusk plant */
         { 12, 9, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} },    /* stone giant, Golem */
         { 16, 8, 0, 0.92f, 0.0f, {0.45f, 1.0f, 0.50f} }, /* green spectre, Ghost */
         { 32, 14, 2, 1.12f, 0.04f, {1.0f, 1.15f, 1.35f} }, /* hooded mage, Vexirk */
@@ -1224,7 +1224,7 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     body.model = twin->file;
     body.y = twin->lift - DM2_SCENE_GROUND;
     if (p->type == 56 && p->field >= 0x23 && p->field <= 0x26)
-        body.y -= 0.68f * (1.0f - fminf(1.0f, (float)p->source_h / 94.0f));
+        body.y -= 0.68f * (1.0f - fminf(1.0f, ((float)p->source_h + 3.0f) / 97.0f));
     body.turn = 1.5707963f * (float)p->heading;
     /* The tusk plant has one set of pictures for all sides: its mouths follow
      * the party. */
@@ -1310,7 +1310,6 @@ static const ItemTwin s_items[] = {
     { 16, 38, 38, 0, 1, 1, 206, PLAIN, 0 },  /* dragon staff */
     { 16, 25, 25, 5, 25, 1, 513, {1.9f, 2.1f, 2.6f}, 0 },  /* bow */
     { 16, 44, 44, 5, 26, 1, 544, PLAIN, 0 },  /* crossbow */
-    { 16, 27, 27, 5, 27, -1, 515, PLAIN, 0 }, /* arrow */
     { 16, 30, 30, 10, 25, 1, 575, {1.5f, 1.6f, 1.8f}, 12 }, /* rock */
     { 16, 31, 31, 5, 31, -1, 547, {1.6f, 0.35f, 0.3f}, 0 }, /* dart */
     { 16, 32, 32, 5, 32, 1, 548, PLAIN, 0 },  /* throwing star */
@@ -1865,6 +1864,8 @@ static void add_spirit(DM2_ModernScene *scene, const DM2_ModernPicture *p, DM2_M
     static const float glow[3] = { 1.0f, 0.52f, 0.20f };
     const float depth = quad->z + DM2_SCENE_EYE;
     if (p->type == 2) quad->effect = 9;
+    /* The tusk plant digs: pictures 0x33 to 0x3E show only earth. */
+    if (p->type == 56 && p->field >= 0x33 && p->field < 0x3f) quad->effect = 26 + (p->field - 0x33) / 4;
     if (p->type == 55) {
         quad->effect = p->field < 4 || p->field == 7 || p->field == 8 || p->field == 9 ? 1 :
             p->field == 4 || p->field == 5 || p->field == 6 || (p->field >= 0x10 && p->field <= 0x15) ||

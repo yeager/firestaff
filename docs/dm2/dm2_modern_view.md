@@ -108,7 +108,7 @@ its square is, and depth only decides what hides what.
   File 100 plus the GDAT type: 0, 9, 13, 14, 15, 18, 23, 28 (also 35), 29, 31,
   34 (also 67 and 68 in other colors), 44, 56, 66 (also 72) and 82. The tusk
   plant 56 waits with its mouths just out of the ground (picture 0x23), turns
-  them to the party and keeps the flat heaps of earth of pictures 0x33 to 0x3e.
+  them to the party and is loose earth in pictures 0x33 to 0x3e.
 - Items that DM1 has as well use those models, as wide as DM2's own picture.
   Files 201 to 206 are the kite shield, the closed and the horned helmet, the
   spiked club, the ring mail and the dragon staff. The shields share one model
@@ -210,6 +210,8 @@ its square is, and depth only decides what hides what.
 - The boiler, the glass case and the floating chest (15/47, 46 and 84) turn
   their front to the party's place, as Original has one picture of them. The
   pump (15/71) has a picture for each side and stands still.
+- The tusk plant (15/56) waits with its tusks just above the grass (picture 0x23).
+  While it digs (0x33 to 0x3E) only earth shows, drawn by effects 26 to 28.
 - The slime (15/9) is lower when it is seen from the side, as its pictures are.
   It flattens to a puddle and rises again as it crawls (pictures 0x0D to 0x25).
 - The merchants (15/34 and 15/68) show their goods with their hands in pictures

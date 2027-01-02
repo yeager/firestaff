@@ -306,15 +306,17 @@ def tusk_limits():
     return keep
 
 
-def tusk_pose(t, left=(0, 0), right=(0, 0), wild=1.0, gape=None):
-    """left and right give how far each stalk bows forward and turns inward, and gape how far the tusks open, in degrees."""
+def tusk_pose(t, left=(0, 0), right=(0, 0), wild=1.0, gape=None, up=58):
+    """left and right give how far each stalk bows forward and turns inward, gape how far the tusks open
+    and up how far the mouths are lifted to the sky, in degrees."""
     pose = {"shift": {"Heap": (0, 0, 0)}}
     share = (0.16, 0.24, 0.24, 0.20, 0.16)
+    lift = (0.0, 0.0, -0.10, 0.45, 0.65)
     for side, s, (bow, inward) in (("L", 1, left), ("R", -1, right)):
         for i in range(5):
             lag = t - 0.08 * i + (0.0 if s > 0 else 0.37)
             pose[f"Stalk{side}{i}"] = attitude(
-                share[i] * float(bow) + 4 * wild * wave(2 * lag), -s * share[i] * float(inward) + 5 * wild * wave(lag), 3 * wild * wave(lag + 0.25)
+                share[i] * float(bow) - lift[i] * float(up) + 4 * wild * wave(2 * lag), -s * share[i] * float(inward) + 5 * wild * wave(lag), 3 * wild * wave(lag + 0.25)
             )
         for k in range(4):
             x, y, _ = tusk_out(k)
@@ -340,10 +342,10 @@ RIGS[156] = dict(
     relax=8,
     walk=tusk_pose,
     strike=lambda u: tusk_pose(
-        0.1, **between_two(dict(left=(-26, 0), right=(-26, 0), wild=0.5, gape=4), dict(left=(20, 14), right=(20, 14), wild=0.5, gape=52))(u)
+        0.1, **between_two(dict(left=(-26, 0), right=(-26, 0), wild=0.5, gape=4, up=66), dict(left=(20, 14), right=(20, 14), wild=0.5, gape=52, up=6))(u)
     ),
     stretch=(1.15, 0.72, 1.15),
-    **tall(92),
+    **tall(94),
 )
 
 

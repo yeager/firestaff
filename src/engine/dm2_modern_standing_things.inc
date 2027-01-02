@@ -420,8 +420,8 @@ static void stand_case(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* The seated figure behind two tablets. */
 static void stand_figure(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const float plinth[][2] = { {0.31f, 0}, {0.31f, 0.03f}, {0.24f, 0.08f}, {0.22f, 0.10f},
-                                       {0.215f, 0.20f}, {0.24f, 0.225f}, {0.24f, 0.25f}, {0, 0.25f} };
+    /* Half width, top and bottom of the steps of the square plinth. */
+    static const float plinth[6][3] = { {37, 104, 98}, {35, 98, 95.5f}, {32.5f, 95.5f, 93}, {29.5f, 93, 79}, {31.5f, 79, 76.5f}, {33, 76.5f, 72} };
     static const Dm2Paint dark = { {0.55f, 0.53f, 0.56f}, 3 };
     static const Dm2Paint pale = { {1.30f, 1.28f, 1.22f}, 0 };
     static const float sign[4][6][4] = {
@@ -429,8 +429,8 @@ static void stand_figure(const Dm2Frame *frame, const DM2_ModernFixture *f)
         { {5, -8, -3, -9}, {-3, -9, -6, -2}, {-6, -2, -2, 5}, {-2, 5, 5, 3}, {5, 3, 5, -2}, {5, -2, 0, -2} },
         { {-5, -9, 5, -9}, {0, -9, 0, 0}, {-3, 0, 3, 0}, {3, 0, 3, 5}, {3, 5, -3, 5}, {-3, 5, -3, 0} },
         { {-4, -9, 4, -9}, {4, -9, -3, 0}, {-3, 0, 4, 0}, {4, 0, -4, 6}, {0, 0, 0, 0}, {0, 0, 0, 0} } };
-    add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, plinth, SDL_arraysize(plinth), 4, 3, &pale, 0);
-    add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, plinth, SDL_arraysize(plinth), 24, 3, &pale, 0);
+    for (int i = 0; i < 6; ++i)
+        stand_box(f, 112 - plinth[i][0], plinth[i][2], -plinth[i][0], 112 + plinth[i][0], plinth[i][1], plinth[i][0], 3, &pale);
     if (!f->figure) {
         wall_ball(f, 112, 62, -4, 24, 13, 21, &dark);
         wall_ball(f, 112, 48, -5, 18, 22, 15, &dark);

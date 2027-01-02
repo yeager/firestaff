@@ -536,6 +536,17 @@ static void craft_weapon(const DM2_ModernFixture *f, int type)
         TUBE(&s_paintSteel, {33, 11.6f, 5, 0.8f, 0.7f}, {38, 11.4f, 5, 0.8f, 0.7f}, {41, 9.6f, 5, 0.5f, 0.5f});
         TUBE(&s_paintIron, {36, 15.6f, 3, 0.7f, 0.7f}, {39, 18, 3, 0.6f, 0.6f}, {45, 19, 2.6f, 0.5f, 0.5f});
         break; }
+    case 27: { /* arrow: a golden shaft with two pale rings and gray feathers */
+        static const Dm2Paint shaft = { {1.55f, 0.92f, 0.16f}, 3 }, dull = { {0.75f, 0.40f, 0.10f}, 3 };
+        static const Dm2Paint gray = { {0.85f, 0.85f, 0.80f}, 3 }, gold = { {1.55f, 1.25f, 0.45f}, 3 };
+        wall_bar(f, 1, 2.5f, 2, 22, 2.5f, 2, 0.75f, 0.75f, 3, &dull);
+        wall_bar(f, 22, 2.5f, 2, 42, 2.5f, 2, 0.75f, 0.75f, 3, &shaft);
+        for (int i = 0; i < 2; ++i) wall_bar(f, 17.4f + 3.4f * (float)i, 2.5f, 2, 18.8f + 3.4f * (float)i, 2.5f, 2, 0.95f, 0.95f, 3, &s_dyeWhite);
+        PLATE(&gray, 3, 1.7f, 2.3f, 0.15f, {0.5f, 0.3f}, {6, 0.3f}, {9.5f, 2.2f}, {1.6f, 2.2f});
+        PLATE(&gold, 3, 1.7f, 2.3f, 0.15f, {1.6f, 2.8f}, {9.5f, 2.8f}, {6, 4.7f}, {0.5f, 4.7f});
+        wall_petal(f, (const float[3][3]){ {9, 2.5f, 2.4f}, {5, 2.4f, 4.6f}, {1, 2.5f, 4.4f} }, 0.5f, &gray);
+        STICK(&s_paintBlade, {41.4f, 2.5f, 2, 1.0f, 0.9f}, {42.2f, 2.5f, 2, 1.9f, 0.8f}, {46, 2.5f, 2, 0.1f, 0.1f});
+        break; }
     case 28: { /* slayer: a moon on a black shaft */
         static const Dm2Paint vane = { {0.22f, 0.62f, 0.30f}, 3 };
         wall_bar(f, 3, 3.5f, 2, 46, 3.5f, 2, 0.7f, 0.7f, 3, &s_paintBlack);

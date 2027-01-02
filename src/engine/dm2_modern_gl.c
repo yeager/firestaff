@@ -582,7 +582,19 @@ static const char s_spriteFragment[] =
     " a*=smoothstep(0.0,0.04,min(x,1.0-x));return vec4(min(c,vec3(1.3)),min(a,1.0)*puffTone.a);}\n"
     DM2_SKY_GLSL
     DM2_OUTLAND_GLSL
-    "vec4 special(){if(effect>16)return effect==17?heavens():effect==18?horizon():effect==19?battlement():effect==20?castle():effect==21?bolt():effect==22?ring():effect==23?outland():outlook();\n"
+    /* Loose earth over the burrowing tusk plant: a spout (26), a pile (27) and a
+     * low spray (28) of clods that are thrown up and roll down. */
+    "vec4 earth(){float h=1.0-uv.y,x=2.0*uv.x-1.0,t=seconds;int form=effect-26;\n"
+    " float wide=form==0?mix(0.42,0.92,smoothstep(0.0,0.6,h))*sqrt(max(1.0-h*h,0.0)):form==1?0.95*pow(max(1.0-h,0.0),0.62)+0.05:0.98*sqrt(max(1.0-h*h,0.0));\n"
+    " float edge=wide-abs(x)+0.34*(smoke(vec2(x*4.0+3.0,h*5.0-1.6*t))-0.5),a=0.0;vec3 c=vec3(0);\n"
+    " for(int i=0;i<3;i++){float k=float(i),n=11.0+9.0*k;vec2 g=vec2(x*n*0.8+0.6*sin(2.0*t+h*5.0+k),h*n*(form==2?0.45:0.8)-(0.5+0.35*k)*t*(x*x<0.2?1.6:-0.9)),f=fract(g)-0.5,m=floor(g)+31.0*k;\n"
+    "  f-=0.34*vec2(pick(m+5.0)-0.5,pick(m+9.0)-0.5);float size=0.30+0.24*pick(m),d=length(f*vec2(1.0,1.2))+0.34*(smoke(g*2.3+7.0)-0.5);\n"
+    "  float on=smoothstep(size,size-0.10,d)*step(0.10*k,edge+0.20*(pick(m+13.0)-0.3));\n"
+    "  vec3 tone=mix(vec3(0.15,0.080,0.025),vec3(0.42,0.24,0.085),pick(m+3.0))*(0.60+0.6*clamp(0.45-f.y*1.3-f.x*0.5,0.0,1.0))*(0.55+0.9*smoke(g*5.0));\n"
+    "  c=mix(c,tone,on);a=max(a,on);}\n"
+    " float body=smoothstep(0.02,0.14,edge);vec3 soil=vec3(0.17,0.082,0.02)*(0.5+1.1*smoke(vec2(x*9.0,h*11.0-t)));\n"
+    " c=mix(soil,c,a);a=max(a,body)*smoothstep(0.0,0.05,h);return vec4(c,a);}\n"
+    "vec4 special(){if(effect>25)return earth();if(effect>16)return effect==17?heavens():effect==18?horizon():effect==19?battlement():effect==20?castle():effect==21?bolt():effect==22?ring():effect==23?outland():outlook();\n"
     " if(effect==1)return flames();if(effect==12)return puff();if(effect==16)return sparks();if(effect>12)return veil();\n"
     " if(effect==4)return ball(vec3(0.62,0.07,0.01),vec3(1.0,0.42,0.05),vec3(1.0,0.95,0.70));\n"
     " if(effect==5)return ball(vec3(0.03,0.12,0.55),vec3(0.10,0.55,1.0),vec3(0.88,1.0,1.0));\n"
@@ -605,7 +617,9 @@ static const char s_spriteFragment[] =
     "  a=max(a,step(pick(vec2(g+31.0*k,floor(y))),puffTone.y)*smoothstep(wide,0.3*wide,abs(f.x))*min(1.0,0.16/wide)\n"
     "   *smoothstep(0.0,0.10,f.y)*smoothstep(0.36,0.26,f.y)*(0.95-0.22*k));}return a;}\n"
     "void main(){if((effect<13||effect>16)&&vStands.z<50.0&&hidden(vStands,eye))discard;if(effect!=0&&effect!=25){color=special();\n"
-    " color.rgb*=shade;if(color.a<0.004)discard;return;}\n"
+    " color.rgb*=shade;if(color.a<0.004)discard;\n"
+    /* The whirlwind and the thrown earth have no light of their own. */
+    " if(effect==9||effect>25){float far=seen_from(vStands).z+eye;color.rgb=mix(color.rgb*mix(1.0,0.38,smoothstep(1.2,4.2,far)),fog,0.85*mist*smoothstep(1.6,5.0,far));}return;}\n"
     " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
     /* The torch warms the painted colors a little. */
     " c.rgb=mix(c.rgb,c.rgb*vec3(1.07,0.98,0.84),relight);\n"

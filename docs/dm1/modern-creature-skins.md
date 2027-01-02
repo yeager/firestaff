@@ -227,11 +227,13 @@ The edit tool also corrects eleven of them. The horse-headed fighter holds a lar
 higher, with a lighter face, and has larger horns and a larger knot of hair. Its hair is
 black all round. The axe warrior shows the broad side of larger axes. The archer
 larva has yellow eyes and a visible mouth. The mage with tridents has worn cloth, a red
-lining, yellow metal and a hem that shines. The slime is wet and purple, the bat has
+lining, yellow metal and a hem that shines. The slime is wet, purple above and
+muddy gray below, the bat has
 veins in its wings, the lion man has yellow skin with short fur under a red-brown mane,
 the barbarian has pores and dirt, and the beaked plant has a lighter rind. Green light
 shines from the eyes and the mouth of the Tree Gorgon. The tusk plant has thick white
-tusks with joints of their own, built by `tusk_plant`; prepare it with `--triangles
+tusks with joints of their own, built by `tusk_plant`, over gold mouths on orange stalks with
+moss. Its mouths point at the sky until they strike; prepare it with `--triangles
 18800`, since the tusks add more.
 
 ## Scores

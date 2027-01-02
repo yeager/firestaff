@@ -659,7 +659,7 @@ def bat(model):
 
 
 def ooze(model):
-    """DM2: wet through and through, in a clearer purple."""
+    """DM2: wet through and through, a clear purple above and gray mud below."""
     swell_relief(model, 4)
     p, _, at = model.texels()
     colour = model.maps["colour"][at]
@@ -667,6 +667,8 @@ def ooze(model):
     light = colour.mean(1, keepdims=True)
     eyes = np.clip(6 * (colour[:, 0] - 1.7 * colour[:, 2] - 0.10), 0, 1)[:, None]
     colour = colour * (1 - purple) + purple * light * (1.10, 0.62, 1.55)
+    mud = np.clip((0.86 - p[:, 1] + 0.14 * stains(p, 0.25, 0.10)) / 0.22, 0, 1)[:, None] * (1 - eyes)
+    colour = colour * (1 - mud) + mud * light * (1.28, 1.36, 1.18)
     colour = colour * (1 - eyes) + eyes * np.clip(light * (3.6, 1.75, 0.10), 0, (1.0, 0.62, 0.06))
     model.maps["colour"][at] = colour * (1 + 0.10 * stains(p, 0.12, 0.05))[:, None]
     rough = model.maps["surface"][at]
@@ -754,7 +756,18 @@ def tusk_plant(model):
     middle = model.middle()
     tint = model.sample("colour", model.uv.mean(1))
     thin = (tint.min(1) > 0.33) & (middle[:, 1] > 1.0) & (middle[:, 2] > 0.25)
+    thin |= (middle[:, 1] > 1.0) & (middle[:, 2] > 0.54)
     model.drop(thin)
+    p, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    light = colour.mean(1, keepdims=True)
+    near_mouth = np.min([np.linalg.norm(p - m, axis=1) for m in TUSK_MOUTHS.values()], 0)
+    gold = np.clip((0.52 - near_mouth) / 0.20, 0, 1)[:, None]
+    stalk = np.clip((p[:, 1] - 0.22) / 0.15, 0, 1)[:, None]
+    bark = light * ((1.70, 0.85, 0.42) * (1 - gold) + gold * np.array((1.9, 1.35, 0.48)))
+    moss = np.clip(5 * (stains(p, 0.07, 0.03)[:, None] - 0.30), 0, 1) * (1 - gold)
+    bark = bark * (1 - 0.75 * moss) + 0.75 * moss * light * (0.45, 1.25, 0.28)
+    model.maps["colour"][at] = np.clip(colour * (1 - 0.85 * stalk) + 0.85 * stalk * bark, 0, 1)
     left, top, right, bottom = model.free_patch(1.0)
     size = model.maps["colour"].shape[0]
     v, u = np.mgrid[0 : bottom - top, 0 : right - left]
@@ -766,7 +779,7 @@ def tusk_plant(model):
     worn /= np.abs(worn).max()
     shade = (0.90 + 0.10 * grain + 0.10 * worn - 0.45 * np.clip(1 - v / 0.10, 0, 1) - 0.10 * np.clip((v - 0.85) / 0.15, 0, 1))[..., None]
     at = (slice(top, bottom), slice(left, right))
-    model.maps["colour"][at] = np.clip(shade * (0.72, 0.87, 1.0), 0, 1)
+    model.maps["colour"][at] = np.clip(shade * (0.77, 0.89, 1.0), 0, 1)
     model.maps["ao"][at] = np.clip(0.55 + 4 * v, 0, 1)[..., None]
     surface = np.zeros((*u.shape, 3), np.float32)
     surface[..., 1] = 0.52 + 0.12 * worn
@@ -780,7 +793,7 @@ def tusk_plant(model):
             aside = np.cross((0.0, 0.0, 1.0), tusk_out(k))
             up = rows(np.cross(aside, ahead))
             a = np.linspace(0, 2 * np.pi, around + 1)
-            ring = line[:, None] + girth[:, None, None] * (np.cos(a)[None, :, None] * aside * 1.3 + np.sin(a)[None, :, None] * up[:, None])
+            ring = line[:, None] + girth[:, None, None] * (np.cos(a)[None, :, None] * aside * 1.15 + np.sin(a)[None, :, None] * up[:, None])
             spot = np.stack(np.meshgrid(left + 4 + np.linspace(0, 1, around + 1) * (right - left - 8), top + 4 + np.linspace(0, 1, count) * (bottom - top - 8)), -1) / size
             n = around + 1
             i, j = [v.ravel() for v in np.mgrid[0 : count - 1, 0:around]]
