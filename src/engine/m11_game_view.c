@@ -56026,9 +56026,7 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
         state->dm1InventoryChampionOrdinal = previousPartyCount + 1;
         state->dm1EyeLookingIcon = 0; /* F0355 expands C017 again */
     }
-    if (m11_dm1_source_inventory(state) &&
-        (!m11_dm1_pc34_program_identity(state) ||
-         M11_GameView_UsesDm1SourceCommandQueue(state))) {
+    if (m11_dm1_source_inventory(state)) {
         /* REVIVE.C F0280:353 -> F0355: candidate inventory owner. */
         state->dm1InventoryChampionOrdinal = previousPartyCount + 1;
         state->dm1NormalPanel = M11_DM1_PANEL_CANDIDATE;
@@ -109492,19 +109490,18 @@ static int m11_draw_dm1_hoc_rename_pc34_text(
         M11_VIEWPORT_X + 105, M11_VIEWPORT_Y + 76,
         "___________________", M11_COLOR_SILVER, M11_COLOR_DARK_GRAY);
 
-    /* REVIVE.C F0281:418-419 and 543-544: the gate retains these as
-     * viewport-relative coordinates.  Convert exactly once at the M11
-     * framebuffer boundary. */
+    /* REVIVE.C F0281:418-419 and 543-544: typed text and cursor go to the
+     * screen through F0040, so 91 and 109 already count from its top. */
     if (rename->name[0] != '\0') {
         (void)m11_draw_dm1_pc34_interface_text(
             font, framebuffer, framebufferWidth, framebufferHeight,
-            M11_VIEWPORT_X + 177, M11_VIEWPORT_Y + 91,
+            M11_VIEWPORT_X + 177, 91,
             rename->name, M11_COLOR_SILVER, M11_COLOR_DARK_GRAY);
     }
     if (rename->title[0] != '\0') {
         (void)m11_draw_dm1_pc34_interface_text(
             font, framebuffer, framebufferWidth, framebufferHeight,
-            M11_VIEWPORT_X + 105, M11_VIEWPORT_Y + 109,
+            M11_VIEWPORT_X + 105, 109,
             rename->title, M11_COLOR_SILVER, M11_COLOR_DARK_GRAY);
     }
     if (!(rename->fieldMode ==
@@ -109516,7 +109513,7 @@ static int m11_draw_dm1_hoc_rename_pc34_text(
         (void)m11_draw_dm1_pc34_interface_text(
             font, framebuffer, framebufferWidth, framebufferHeight,
             M11_VIEWPORT_X + rename->cursorX,
-            M11_VIEWPORT_Y + rename->cursorY,
+            rename->cursorY,
             "_", M11_COLOR_ORANGE, M11_COLOR_DARK_GRAY);
     }
     return 1;
@@ -109679,6 +109676,9 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
         state->world.party.activeChampionIndex < CHAMPION_MAX_PARTY &&
         champ == &state->world.party.champions[
             state->world.party.activeChampionIndex]);
+    /* CHAMPION.C F0281 erases name and title for as long as a new one is
+     * being typed. */
+    if (state->candidateMirrorRenameActive) name[0] = title[0] = '\0';
     /* CHAMDRAW.C F0292:841-875 uses the C553 name zone for PC34. Its
      * glyphs start at viewport row 3 in the original DOS C040 capture. */
     m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
@@ -110146,7 +110146,11 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                     M11_AssetLoader_Blit(rrPanel, framebuffer, framebufferWidth,
                                          framebufferHeight,
                                          M11_VIEWPORT_X + zx,
-                                         M11_VIEWPORT_Y + zy, 6);
+                                         M11_VIEWPORT_Y + zy,
+                                         /* CHAMPION.C F0281:325 C04 and
+                                          * PANEL.C F0346 C06. */
+                                         state->candidateMirrorRenameActive ?
+                                             4 : 6);
                     drewPanel = 1;
                 }
             }
@@ -114237,12 +114241,14 @@ static void m11_iigs_draw_first_world(M11_GameViewState* state,
         char name[CHAMPION_NAME_TEXT_CAPACITY];
         m11_format_champion_name(champion->name,name,sizeof(name));
         m11_iigs_blit(state,native,17,0,33,224,136,0,0,0,0);
-        m11_iigs_blit(state,native,
-            state->candidateMirrorRenameActive ? 27U : 40U,
-            80,85,144,73,0,0,0,0);
+        /* CHAMPION.C F0281:325 leaves out C04 of the rename panel. */
+        if (state->candidateMirrorRenameActive)
+            m11_iigs_blit_transparent(state,native,27U,80,85,144,73,0,0,0,1,4);
+        else m11_iigs_blit(state,native,40U,80,85,144,73,0,0,0,0);
         m11_iigs_blit(state,native,26,slot*69+7,0,32,29,
             (champion->portraitIndex&7)*32,(champion->portraitIndex>>3)*29,0,0);
-        (void)M11_Font_DrawIigsString(&state->originalFont,native,320,200,3,40,name,13,0);
+        if (!state->candidateMirrorRenameActive)
+            (void)M11_Font_DrawIigsString(&state->originalFont,native,320,200,3,40,name,13,0);
         if (state->candidateMirrorRenameActive) {
             const DM1_V1_ResurrectionRenameUiGatePc34Compat* rename =
                 &state->candidateMirrorRename;

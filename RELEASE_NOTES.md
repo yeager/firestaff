@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In DM1, the page for a reborn champion's new name shows the letters on the line for the name. They landed on the letters to choose from, a blue-green block hid part of the health and stamina, and EMPTY stood in place of the old name.
+- In DM1 Modern on PC, the portrait and bars of the first champion show at the top while you choose between Resurrect and Reincarnate. With a later champion, the page shows that champion and not the leader.
 - In CSB Modern, the entrance doors open on a torchlit 3D corridor on FM Towns, Atari ST and Amiga. The game goes on in the same stone. The first look at the closed doors takes a moment while it is prepared, and the wait after the doors is gone.
 - On FM Towns, the entrance doors of CSB open on the right corridor, in Original and Modern. Its walls stood in the wrong places and had dark marks.
 - In CSB Modern, apples, flasks, boxes, helmets, crowns and breastplates on the floor are round and upright instead of flattened. Swords, axes and other long things no longer stick into the wall beside them.

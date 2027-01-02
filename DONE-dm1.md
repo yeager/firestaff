@@ -1,3 +1,13 @@
+## The page of a champion in a mirror, DM1
+
+- `CHAMPION.C` F0281 leaves out C04 of the rename panel, prints typed text from the
+  top of the screen (91 and 109) and erases the old name. Firestaff left out C06,
+  counted the 33 rows above the view twice and wrote EMPTY. Seen on PC 3.4, Atari
+  ST 1.2, Amiga 2.0 and 3.6; Apple IIGS has the same correction, not seen.
+- `REVIVE.C` F0280 makes the first candidate the leader and the owner of the open
+  page. On PC that only happened in Original, so Modern had no box at the top.
+- Test: `m11_dm1_*_rename_page_real`, in Original and Modern.
+
 ## The glide on slower graphics in DM1 Modern
 
 On a busy Ryzen 9 9950X3D's own graphics the glide gave up after a few moves at

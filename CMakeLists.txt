@@ -16971,6 +16971,8 @@ if(BUILD_TESTING)
     add_executable(test_m11_dm1_editions_square_contents_real
         tests/test_m11_dm1_editions_square_contents_real.c)
     target_link_libraries(test_m11_dm1_editions_square_contents_real PRIVATE firestaff_m11)
+    add_executable(test_m11_dm1_rename_page_real tests/test_m11_dm1_rename_page_real.c)
+    target_link_libraries(test_m11_dm1_rename_page_real PRIVATE firestaff_m11)
     foreach(view_edition
             "pc34;fa6b1aa29e191418713bf2cda93d962e;DOS_EN_Version-34"
             "pc34_multi;f934d97e43e1ba6e5159839acbcd0611;DOS_Multilingual"
@@ -16984,7 +16986,10 @@ if(BUILD_TESTING)
         list(GET view_edition 2 view_archive)
         add_test(NAME m11_dm1_${view_name}_square_contents_real
             COMMAND test_m11_dm1_editions_square_contents_real ${view_md5})
-        set(view_tests m11_dm1_${view_name}_square_contents_real)
+        add_test(NAME m11_dm1_${view_name}_rename_page_real
+            COMMAND test_m11_dm1_rename_page_real ${view_md5})
+        set(view_tests m11_dm1_${view_name}_square_contents_real
+            m11_dm1_${view_name}_rename_page_real)
         if(NOT view_name MATCHES "^pc34")
             add_test(NAME m11_dm1_${view_name}_win_screens_real
                 COMMAND test_m11_dm1_win_screens_real ${view_md5})
