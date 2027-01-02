@@ -534,6 +534,54 @@ static int small_thing(const char *archive, const char *md5)
     return 1;
 }
 
+/* CHAMPION.C F0319: a champion dies with the action menu open. PC 3.4 and
+ * Amiga 3.6 close it. The earlier editions leave it until it is clicked. In
+ * both the others can act afterwards. */
+static int dead_champion_menu(const char *archive, const char *md5)
+{
+    struct PartyState_Compat *party = &game.world.party;
+    unsigned char actions[3];
+    int i, defense;
+    CHECK(open_field(archive, md5), "start");
+    party->championCount = 2;
+    party->activeChampionIndex = 0;
+    for (i = 0; i < 2; ++i) {
+        party->champions[i].present = 1;
+        party->champions[i].cell = (unsigned char)i;
+        party->champions[i].hp.current = party->champions[i].hp.maximum = 100;
+        party->champions[i].stamina.current = party->champions[i].stamina.maximum = 500;
+    }
+    CHECK(M11_GameView_SetActingChampion(&game, 1), "open the menu");
+    CHECK(M11_GameView_GetActingActionIndices(&game, actions), "the menu has actions");
+    party->champions[1].hp.current = 0;
+    for (i = 0; i < 3; ++i) (void)M11_GameView_AdvanceIdleTick(&game);
+    defense = party->champions[1].actionDefense;
+    CHECK(M11_GameView_GetActingActionIndices(&game, actions) == early_edition,
+          "the menu of a dead champion");
+    if (early_edition) {
+        CHECK(!M11_GameView_TriggerActionRow(&game, 0), "a dead champion does not act");
+        /* PUNCH, KICK and WAR CRY all change the defense (G0495). */
+        CHECK(party->champions[1].actionIndex == actions[0] &&
+              party->champions[1].actionDefense != defense,
+              "F0391 notes action %d: %d, defense %d to %d", actions[0],
+              party->champions[1].actionIndex, defense, party->champions[1].actionDefense);
+    }
+    CHECK(!M11_GameView_GetActingChampionOrdinal(&game), "the menu closes");
+    for (i = 0; i < 3; ++i) (void)M11_GameView_AdvanceIdleTick(&game);
+    (void)M11_GameView_HandlePointerButton(&game, 243, 100, M11_DM1_MOUSE_MASK_LEFT);
+    for (i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(&game);
+    CHECK(M11_GameView_GetActingChampionOrdinal(&game) == 1, "the other champion can act");
+    /* PANEL.C F0355 opens no page for the dead. */
+    M11_GameView_ClearActingChampion(&game);
+    (void)M11_GameView_HandlePointerButton(&game, 116, 20, M11_DM1_MOUSE_MASK_LEFT);
+    for (i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(&game);
+    CHECK(!M11_GameView_IsInventoryPanelActive(&game), "the page of a dead champion");
+    (void)M11_GameView_HandlePointerButton(&game, 47, 20, M11_DM1_MOUSE_MASK_LEFT);
+    for (i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(&game);
+    CHECK(M11_GameView_IsInventoryPanelActive(&game), "the page of a living champion");
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PANELS_ARCHIVE");
@@ -548,7 +596,8 @@ int main(int argc, char **argv)
         (game.assetLoader.legacyDm1 && game.assetLoader.legacyBigEndian);
     ok = wall_text(archive, argv[1]) && small_thing(archive, argv[1]) && teleporters(archive, argv[1]) &&
          spells(archive, argv[1]) && explosions(archive, argv[1]) && creatures() &&
-         hidden_door(archive, argv[1]) && rope(archive, argv[1]) && !missing;
+         hidden_door(archive, argv[1]) && rope(archive, argv[1]) &&
+         dead_champion_menu(archive, argv[1]) && !missing;
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS");
     return !ok;

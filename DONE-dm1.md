@@ -65,6 +65,17 @@ All editions:
 - Text on a wall is part of the wall: Thieves Eye opens through it, a spell or a
   monster on the party's own square covers it, and it grows dark with the view.
   It was drawn on top of everything.
+- When a champion died while their action menu was open, nobody else could open
+  one until the party slept. PC 3.4 and Amiga 3.6 close the menu at once; the
+  earlier editions leave it until the next click on it (CHAMPION.C F0319,
+  MENU.C F0391).
+- A click on the box of a dead champion opened their page, and the party could not
+  walk until it was closed. The original ignores the click (PANEL.C F0355). Found
+  by random rounds with weak champions against the Amiga 3.6 original.
+- A pit or teleporter that opens under a group that stays there, for example one
+  that flies, also leaves the last thing on the square: the original's walk spends
+  one step on the group (TIMELINE.C F0249). Seen in the Atari ST original by the
+  work on Chaos Strikes Back. Test: `dm1_f0249_flying_group_last_thing_pc34_compat`.
 
 Checked with unit tests, with `m11_dm1_*_square_contents_real` on seven original
 editions (text, rope and a coin on the floor), and with the random player, which

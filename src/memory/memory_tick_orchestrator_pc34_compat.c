@@ -18061,7 +18061,7 @@ static int orch_f0249_move_non_group_square_things_compat(
     unsigned char seen[THING_IDENTITY_COUNT / 8];
     unsigned short thing;
     int squareFirstThingIndex;
-    int snapshotCount = 0;
+    int snapshotCount = 0, groupCount = 0;
     int i;
     unsigned char square;
 
@@ -18108,11 +18108,16 @@ static int orch_f0249_move_non_group_square_things_compat(
         /* F0249 moves the GROUP before later Things. Its active-group,
          * fall-damage and timeline work belongs to the existing group F0267
          * route, so do not misroute it through the ordinary object path. */
-        if (type > THING_TYPE_GROUP && type <= THING_TYPE_EXPLOSION) {
+        if (type >= THING_TYPE_GROUP && type <= THING_TYPE_EXPLOSION) {
             snapshot[snapshotCount++] = thing;
+            if (type == THING_TYPE_GROUP) ++groupCount;
         }
         thing = nextThing;
     }
+    /* F0249 counts the Things after the group, but its walk also spends one
+     * step on a group that is still here (one that flies, or that the
+     * teleporter does not take): then the last Thing stays too. */
+    snapshotCount -= groupCount;
 
     if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
         thing != THING_ENDOFLIST) {
@@ -18126,6 +18131,7 @@ static int orch_f0249_move_non_group_square_things_compat(
         struct F0267ThingMoveResultPc34Compat moveResult;
         int thingType = THING_GET_TYPE(snapshot[i]);
 
+        if (thingType == THING_TYPE_GROUP) continue;
         memset(&request, 0, sizeof(request));
         memset(&moveResult, 0, sizeof(moveResult));
         request.thing = snapshot[i];

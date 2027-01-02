@@ -36273,6 +36273,15 @@ static void m11_dm1_source_slot_exchanged(M11_GameViewState* state,
 static int m11_drop_detached_thing_to_square(M11_GameViewState* state,
     unsigned short thing, int mapX, int mapY);
 
+/* CHAMPION.C F0319 clears G0506 only since MEDIA485 (PC 3.4, Amiga 3.6).
+ * Before, the menu of a champion who dies stays until the next click on it. */
+static int m11_dm1_dead_champion_keeps_menu(const M11_GameViewState *state)
+{
+    return !state->theronCampaign && m11_is_dm1_source_kind(state->sourceKind) &&
+        (state->world.dm1MeleeEdition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
+         state->world.dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS);
+}
+
 /* ReDMCSB CHAMPION.C F0318:1527-1550 and F0319:1552-1687. */
 static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex) {
     struct ChampionState_Compat* champion;
@@ -36291,6 +36300,10 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
     }
 
     champion->hp.current = 0;
+    if (m11_is_dm1_source_kind(state->sourceKind) &&
+        state->actingChampionOrdinal == (unsigned int)(championIndex + 1) &&
+        !m11_dm1_dead_champion_keeps_menu(state))
+        M11_GameView_ClearActingChampion(state);
     /* CHAMPION.C F0319:1588-1604 releases source holds BEFORE F0318
      * drops and replacement-leader selection. Do not reopen a normal chest. */
     if (state->inventoryPanelActive &&
@@ -88377,7 +88390,8 @@ int M11_GameView_GetActingActionIndices(const M11_GameViewState* state,
     if (idx < 0 || idx >= CHAMPION_MAX_PARTY) return 0;
     if (idx >= state->world.party.championCount ||
         !state->world.party.champions[idx].present ||
-        state->world.party.champions[idx].hp.current == 0) return 0;
+        (state->world.party.champions[idx].hp.current == 0 &&
+         !m11_dm1_dead_champion_keeps_menu(state))) return 0;
     /* MENU.C F0389/F0383 owns this snapshot. Both the actual painter and
      * C113..C115 pointer dispatch consume it; never expose the raw set. */
     if (state->dm1ActingActionListOwnerOrdinal != state->actingChampionOrdinal ||
@@ -94873,6 +94887,27 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
             if (chosen == 0xFF) return 0;
             (void)csb_v1_runtime_refuse_dead_champion_action_pc34(
                 &profile->runtime, championIndex, chosen);
+        }
+        M11_GameView_ClearActingChampion(state);
+        return 0;
+    }
+    if (champ->present && champ->hp.current == 0 &&
+        m11_dm1_dead_champion_keeps_menu(state)) {
+        /* MENU.C F0391 adds the defense, F0407 refuses at once, and the
+         * action index and F0388 still follow. */
+        DM1_ActionDefenseInputPc34 defenseIn;
+        DM1_ActionDefensePlanPc34 defensePlan;
+        if (M11_GameView_GetActingActionIndices(state, actions)) {
+            chosen = actions[actionListIndex];
+            if (chosen == 0xFF) return 0;
+            memset(&defenseIn, 0, sizeof(defenseIn));
+            memset(&defensePlan, 0, sizeof(defensePlan));
+            defenseIn.actionIndex = chosen;
+            if (dm1_v1_action_defense_apply_plan_f0407_pc34(&defenseIn, &defensePlan) &&
+                defensePlan.valid)
+                state->world.party.champions[championIndex].actionDefense +=
+                    defensePlan.defenseDelta;
+            state->world.party.champions[championIndex].actionIndex = (unsigned char)chosen;
         }
         M11_GameView_ClearActingChampion(state);
         return 0;
@@ -104563,7 +104598,8 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
     /* PANEL.C F0355:2267-2272 rejects a dead champion before
      * comparing G0423 or changing the inventory owner on every native
      * edition. The party above is refreshed from the CSB runtime. */
-    if (m11_source_is_csb(state) &&
+    if ((m11_source_is_csb(state) ||
+         (m11_is_dm1_source_kind(state->sourceKind) && !state->theronCampaign)) &&
         state->world.party.champions[championIndex].hp.current == 0)
         return M11_GAME_INPUT_IGNORED;
 

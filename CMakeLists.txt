@@ -75891,6 +75891,16 @@ if(BUILD_TESTING)
         TIMEOUT 60 LABELS "dm1;pc34;native;timeline;synthetic")
 endif()
 
+# F0249: the last Thing stays over a pit that opens under a flying group.
+if(BUILD_TESTING)
+    add_executable(test_dm1_f0249_flying_group_last_thing_pc34_compat tests/test_dm1_f0249_flying_group_last_thing_pc34_compat.c)
+    target_link_libraries(test_dm1_f0249_flying_group_last_thing_pc34_compat PRIVATE firestaff_m10)
+    target_include_directories(test_dm1_f0249_flying_group_last_thing_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    add_test(NAME dm1_f0249_flying_group_last_thing_pc34_compat COMMAND test_dm1_f0249_flying_group_last_thing_pc34_compat)
+    set_tests_properties(dm1_f0249_flying_group_last_thing_pc34_compat PROPERTIES
+        TIMEOUT 60 LABELS "dm1;timeline;synthetic")
+endif()
+
 # Source F0248 unchanged AND traversal, positive producer and malformed owner.
 if(BUILD_TESTING)
     add_executable(test_dm1_native_wall_and_unchanged_noop_pc34_compat tests/test_dm1_native_wall_and_unchanged_noop_pc34_compat.c)
