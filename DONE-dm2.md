@@ -1,3 +1,40 @@
+## The DOS rules and whole screens, findings 215 to 249 (2027-01)
+
+Compared with the PC DOS game in an emulator, tick by tick: 597 recordings of
+play and 42 of random clicks over the whole screen. The recordings agree in
+every tick except for known faults in the recordings. The comments in the code
+name the source lines (`skproject/SKULLWIN`).
+
+- The sheet and the panels: the sleep screen with "WAKE UP", dark arrows while a
+  sheet is open, faint pictures in the empty neck and belt slots, the right
+  mouse button, the right panel beside an open sheet, LOAD with the thing on the
+  pointer, enchanted abilities, green skills after a new level.
+- Rules: what is shoved onto an open pit or a teleporter is sent on
+  (`c_moverec.cpp:421-470`); a message moves a door although a creature stands
+  in it; a throw at a closed trick wall; the knock on a wall; fixtures no longer
+  think twice after an animation; the weather on arrival.
+- What a dying creature leaves goes through MOVE_RECORD_TO
+  (`c_record.cpp:1651, 1724`), so it falls through an open pit. Dead bats lay in
+  the air over the pit at map 43 (11,6) before. Found while playing;
+  `test_dm2_v1_dos_drops_over_pit_real_media` holds it with that bat and pit.
+- Magic map: teleporters, held maps and walls that two maps share.
+- Menus: the sound menu and the save list cover the view, and the death menu has
+  its picture, "THE END" and its two buttons the right way round.
+
+Left out: the first page of the save menu (finding 248), since savegame work is
+deferred. Nobody has listened to the knock.
+
+## The castle with the same four champions, to the open Zo gate (2027-01)
+
+PC DOS English, a chain of saves from the game below, no health, food or
+position changed by a tool, real clicks, and all four alive. Many parts were
+played again from a save, with other timing, until they went well. Solved on the
+way: the two levels of gears, the four Dark Vexirk, the beast with the blood
+key, the furnace and its golems, the valves, the mirror room with the skull key,
+the two mirrors of the shooters, and the gate itself on map 3. Food is scarce in
+the castle; the party ate dead bats on map 43 and brewed stamina potions. Lord
+Dragoth has not been met by this party.
+
 ## The thing in the hand and pictures of carried things (2027-01)
 
 - The object in the leader's hand follows the pointer, as the 16x16 icon over a

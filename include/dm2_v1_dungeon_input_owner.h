@@ -174,6 +174,13 @@ int dm2_v1_dungeon_input_owner_route_pc_champion_turn(
     const DM2_V1_DungeonInputOwner *owner, int16_t screen_x, int16_t screen_y,
     unsigned int button_mask, DM2_V1_DungeonInputReceipt *out_receipt);
 
+/* Resolve a click among the rows [first_row, last_row] of the source click
+ * table only. Each kind of right panel has rows of its own there. */
+int dm2_v1_dungeon_input_owner_route_pc_rows(
+    const DM2_V1_DungeonInputOwner *owner, unsigned int first_row,
+    unsigned int last_row, int16_t screen_x, int16_t screen_y,
+    unsigned int button_mask, DM2_V1_DungeonInputReceipt *out_receipt);
+
 /* Explicit source UI-owner route for PC clicks. Inventory events such as
  * moneybox slots belong to this owner even while the dungeon remains visible.
  * Callers must establish the live panel context first. */

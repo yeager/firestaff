@@ -31,6 +31,13 @@ void dm2_v1_ccm_set_cloud_callback(DM2_V1_CcmCloudCallback callback,
     ccm_cloud_context = context;
 }
 
+static const int *ccm_sleep_flag;
+
+void dm2_v1_ccm_set_sleep_flag(const int *flag)
+{
+    ccm_sleep_flag = flag;
+}
+
 /* table1d607e, bound verbatim from skproject/SKULLWIN/mdata.c:1564-1613
  * (struct s_fourb[0x2f] — 4 bytes per entry).  Per-module source-locked
  * copy, same rationale as the CAII and creature_something modules:
@@ -626,7 +633,8 @@ int dm2_v1_ccm_message_loop(
             }
             delta = dm2_v1_creature_something_1c9a_0a48(
                 pool_set, caii, loader, rng, record_handle, adj,
-                anim_row_io, map_current, map_home, v1e0238,
+                anim_row_io, map_current, map_home,
+                ccm_sleep_flag ? (int32_t)*ccm_sleep_flag : v1e0238,
                 savegame_b03, *v1e0584_io,
                 (int)(int8_t)(timer->value_a & 0xff),
                 (int)(int8_t)(((uint16_t)timer->value_a >> 8) & 0xff),

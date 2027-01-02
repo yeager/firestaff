@@ -19,7 +19,7 @@ static int dm2_runtime_shove_creature(DM2_V1_RuntimeState *rt,
 {
     static const int8_t dx[4] = {0, 1, 0, -1};
     static const int8_t dy[4] = {-1, 0, 1, 0};
-    const int to_x = x + dx[dir], to_y = y + dy[dir];
+    int to_x = x + dx[dir], to_y = y + dy[dir], to_map = map;
     const uint8_t *record;
     int moved, released = 0;
 
@@ -39,8 +39,13 @@ static int dm2_runtime_shove_creature(DM2_V1_RuntimeState *rt,
             released = 1;
         }
     }
-    rt->source_push_pull_execution_creature = (uint16_t)creature;
-    moved = dm2_runtime_push_pull_move_creature(rt, map, x, y, to_x, to_y);
+    moved = dm2_runtime_creature_sent_on(rt, dungeon, creature, &to_map, x, y,
+                                         &to_x, &to_y);
+    if (moved == 2) return 1;
+    if (!moved) {
+        rt->source_push_pull_execution_creature = (uint16_t)creature;
+        moved = dm2_runtime_push_pull_move_creature(rt, map, x, y, to_x, to_y);
+    }
     if (!moved) return 0;
     record = dm2_v1_record_pool_address(&rt->record_pools, creature);
     if (record && record[5] != 0xffu && rt->caii.valid && rt->caii.slots &&
@@ -52,13 +57,15 @@ static int dm2_runtime_shove_creature(DM2_V1_RuntimeState *rt,
         memset(&schedule, 0, sizeof(schedule));
         if (released)
             (void)dm2_v1_caii_schedule_creature_at(
-                &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue, map,
-                (unsigned long)rt->tick_count, to_x, to_y, &schedule);
+                &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
+                to_map, (unsigned long)rt->tick_count, to_x, to_y, &schedule);
         else if (ticket != 0u && ticket != 0xffffu)
             (void)dm2_v1_source_timer_update_payload(&rt->timer_queue, ticket,
-                                                     to_x, to_y, map);
+                                                     to_x, to_y, to_map);
     }
-    if ((ai->w0AIFlags & 1u) == 0u) {
+    /* c_move.cpp:704-723 looks for it on the next square only. */
+    if ((ai->w0AIFlags & 1u) == 0u && to_map == map && to_x == x + dx[dir] &&
+        to_y == y + dy[dir]) {
         DM2_V1_CaiiAttackReceipt attack;
         memset(&attack, 0, sizeof(attack));
         (void)dm2_v1_caii_attack_creature(

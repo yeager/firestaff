@@ -93,7 +93,11 @@ static int dm2_v1_render_action_direction(DM2_V1_ViewportState *s, int hero,
     /* c_gui_draw.cpp:785-797 puts the aura over the figure, clipped by the
      * same rectangle. */
     (void)dm2_v1_render_aura_at(s, s->framebuffer, s->fb_stride, who, 94u);
-    return 1;
+    /* c_gui_draw.cpp:800-801: the two buttons that turn the champion. */
+    return dm2_v1_render_moneybox_image(s, DM2_GDAT_CATEGORY_INTERFACE_GENERAL,
+               4, 16, 96u, clip, -1, NULL, 1, hash) &&
+        dm2_v1_render_moneybox_image(s, DM2_GDAT_CATEGORY_INTERFACE_GENERAL,
+               4, 18, 97u, clip, -1, NULL, 1, hash);
 }
 
 /* An image of the result panel, scaled in 64ths and centred on its

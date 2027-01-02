@@ -871,6 +871,57 @@ static int dm2_runtime_table_put(DM2_V1_RuntimeState *rt, int x, int y)
     return 0;
 }
 
+/* DM2_PLAYER_TESTING_WALL (SKULLWIN/c_events.cpp:625): the empty hand knocks
+ * on the wall ahead, inside rectangles 765 and 766. */
+static int dm2_runtime_knock_wall(DM2_V1_RuntimeState *rt, int x, int y,
+                                  int tx, int ty)
+{
+    DM2_V1_SoundQueueEnv env = rt->sound_env;
+    DM2_V1_SoundQueueReceipt receipt;
+    int inside = 0;
+    for (int side = 0; side < 2; ++side) {
+        DM2_V1_InterfaceRect zone;
+        memset(&zone, 0, sizeof(zone));
+        if (dm2_v1_boot_query_blit_rect_for_dimensions(rt->boot,
+                (uint16_t)(765 + side), DM2_VP_WIDTH, DM2_VP_HEIGHT, &zone) &&
+            x >= zone.x && y >= zone.y && x < zone.x + zone.w &&
+            y < zone.y + zone.h)
+            inside = 1;
+    }
+    if (!inside || rt->source_party.heros_in_party <= 0) return 0;
+    if (!rt->sound_queue_ready) return 1;
+    env.current_map = (int16_t)rt->dungeon_level;
+    env.facing = (uint16_t)rt->view_dir;
+    env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
+    env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
+    env.gametick = rt->tick_count;
+    memset(&receipt, 0, sizeof(receipt));
+    (void)dm2_runtime_noise_gen2(&rt->sound_queue, 8, (int8_t)0x84,
+        (int8_t)0xfe, (int8_t)rt->map_graphics_style, (int16_t)tx, (int16_t)ty,
+        0, 0x8c, 0xc8, &env, &receipt);
+    return 1;
+}
+
+void dm2_v1_runtime_cry_of_dead_party(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_SoundQueueEnv env = rt->sound_env;
+    DM2_V1_SoundQueueReceipt receipt;
+    const int16_t x = (int16_t)dm2_v1_runtime_get_party_x();
+    const int16_t y = (int16_t)dm2_v1_runtime_get_party_y();
+    if (!rt->source_party_valid || !rt->sound_queue_ready) return;
+    env.current_map = (int16_t)rt->dungeon_level;
+    env.facing = (uint16_t)rt->view_dir;
+    env.party_x = x;
+    env.party_y = y;
+    env.gametick = rt->tick_count;
+    memset(&receipt, 0, sizeof(receipt));
+    (void)dm2_runtime_noise_gen2(&rt->sound_queue, 22,
+        rt->source_party.heros_in_party > 0
+            ? (int8_t)rt->source_party.hero[0].herotype : (int8_t)-2,
+        (int8_t)0x87, (int8_t)0xfe, x, y, 0, 0xff, 0xff, &env, &receipt);
+}
+
 /* The parts of CLICK_VWPT that come before (stage 0) and after (stage 1) the
  * floor items, buttons and wall ornaments. Returns 1 when the click is used. */
 int dm2_v1_runtime_viewport_click_stage(int screen_x, int screen_y, int stage)
@@ -886,7 +937,6 @@ int dm2_v1_runtime_viewport_click_stage(int screen_x, int screen_y, int stage)
         y >= DM2_VP_HEIGHT) return 0;
     holding = rt->leader_hand_object != 0u && rt->leader_hand_object != 0xffffu;
     if (stage == 0) return !holding && dm2_runtime_table_take(rt, x, y);
-    if (!holding) return 0;
     game = (const DM2_V1_GameState *)rt->boot->dm2_state;
     dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
     tx = game->party_x + dx[game->party_dir & 3];
@@ -894,8 +944,10 @@ int dm2_v1_runtime_viewport_click_stage(int screen_x, int screen_y, int stage)
     raw = dm2_v1_dungeon_get_tile_raw(dungeon, rt->dungeon_level, tx, ty);
     if (raw < 0) return 0;
     type = raw >> 5;
-    /* Nothing goes past a wall, or a trick wall that is closed. */
-    if (type == 0 || (type == 6 && !(raw & 4))) return 0;
+    if (!holding) return type == 0 && dm2_runtime_knock_wall(rt, x, y, tx, ty);
+    /* Nothing goes past a wall.  CLICK_VWPT looks at the tile type alone
+     * (c_events.cpp:1471-1474, 1680), so a closed trick wall takes a throw. */
+    if (type == 0) return 0;
     if (dm2_runtime_table_put(rt, x, y)) return 1;
     /* _121e_0351 keeps narrower rectangles, 768/769, for v1e0530 == 0x11,
      * but CLICK_VWPT stores the tile type there, 0 to 7, so SKULL.EXE throws

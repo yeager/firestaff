@@ -5,7 +5,7 @@
  * (DM2_dialog_2066_33e7 86, OPEN_DIALOG_PANEL 352, 398a 454, 3820 44) and
  * c_savegame.cpp (SELECT_LOAD_GAME 745, GAME_SAVE_MENU 2086).
  *
- * The original first asks "save / save and quit / cancel". Firestaff opens
+ * The original first asks "save / quit / restart / resume". Firestaff opens
  * the list at once, since leaving the game has its own question.
  */
 
@@ -48,7 +48,6 @@ static int m11_dm2_save_menu_open(M11_GameViewState *state)
     } else {
         while (slot < 9 && state->dm2StartupSaveSelectNames[slot][0]) ++slot;
     }
-    state->inventoryPanelActive = 0;
     state->dm2SaveMenuActive = 1;
     m11_dm2_save_menu_set_slot(state, slot);
     return 1;
@@ -179,7 +178,19 @@ static int m11_dm2_ui_point_in_rect(const DM2_V1_BootProfile *profile,
         y >= rect.y && y < rect.y + rect.h;
 }
 
-/* The panel is made in the 224x136 page and shown at rectangle 5. In the
+/* DM2_DRAW_GAMELOAD_DIALOGUE_TO_SCREEN (SKULLWIN/c_gfx_main.cpp:48-77): in the
+ * middle of the screen (RECT 5) outside the game, over the view (RECT 7) in
+ * it. */
+static int m11_dm2_dialog_page_rect(const M11_GameViewState *state,
+                                    DM2_V1_InterfaceRect *rect)
+{
+    return dm2_v1_boot_query_blit_rect_for_dimensions(
+        state->dm2BootProfile,
+        state->dm2DosSoundDialogActive || state->dm2SaveMenuActive ? 7u : 5u,
+        224, 136, rect);
+}
+
+/* The panel is made in the 224x136 page and shown at rectangle 5 or 7. In the
  * page, 466 and 467 are the buttons, 451 the list and 453 the name.
  * Returns 1 for the left button, 2 for the right one, 3 for the name and
  * 10 + row for a game. */
@@ -187,8 +198,7 @@ static int m11_dm2_save_panel_hit(const M11_GameViewState *state, int x, int y)
 {
     const DM2_V1_BootProfile *profile = state->dm2BootProfile;
     DM2_V1_InterfaceRect rect;
-    if (!dm2_v1_boot_query_blit_rect_for_dimensions(profile, 5u, 224, 136,
-                                                    &rect)) return 0;
+    if (!m11_dm2_dialog_page_rect(state, &rect)) return 0;
     x -= rect.x;
     y -= rect.y;
     if (m11_dm2_ui_point_in_rect(profile, 466u, 90, 21, x, y)) return 1;
@@ -197,12 +207,38 @@ static int m11_dm2_save_panel_hit(const M11_GameViewState *state, int x, int y)
         m11_dm2_ui_point_in_rect(profile, 453u, 200, 9, x, y)) return 3;
     if (dm2_v1_boot_query_blit_rect_for_dimensions(profile, 451u, 200, 70,
                                                    &rect) &&
-        x >= rect.x && x < rect.x + rect.w && y >= rect.y + 4 &&
+        x >= rect.x && x < rect.x + rect.w && y >= rect.y &&
         y < rect.y + rect.h) {
-        const int row = (y - rect.y - 4) / 7;
+        const int row = (y - rect.y) / 7;
         return 10 + (row > 9 ? 9 : row);
     }
     return 0;
+}
+
+/* DM2_0aaf_02f8 (SKULLWIN/c_0aaf.cpp:251-748): the rectangles of the buttons by
+ * their number, 200 pixels wide for one and two, 90 for four. */
+static uint16_t m11_dm2_menu_button_rect(int count, int button)
+{
+    static const uint16_t rects[10] = { 0x1ce, 0x1cf, 0x1ce, 0x1cf, 0x1d2,
+                                        0x1d3, 0x1d0, 0x1d1, 0x1d2, 0x1d3 };
+    return rects[(count == 2 ? 1 : count == 3 ? 3 : count == 4 ? 6 : 0) +
+                 button];
+}
+
+/* The button of a menu at a point, or -1. */
+static int m11_dm2_menu_page_hit(const M11_GameViewState *state,
+                                 const DM2_V1_SourceMenuPlan *plan,
+                                 int x, int y)
+{
+    DM2_V1_InterfaceRect page;
+    if (!m11_dm2_dialog_page_rect(state, &page)) return -1;
+    for (int i = 0; i < plan->count && i < 4; ++i) {
+        const uint16_t rect = m11_dm2_menu_button_rect(plan->count, i);
+        if (m11_dm2_ui_point_in_rect(state->dm2BootProfile, rect,
+                                     rect < 0x1d0u ? 200 : 90, 21, x - page.x,
+                                     y - page.y)) return i;
+    }
+    return -1;
 }
 
 static M11_GameInputResult m11_dm2_save_menu_pointer(M11_GameViewState *state,
@@ -252,12 +288,100 @@ static void m11_dm2_ui_centered(uint8_t *fb, int width, int height,
     DM2_V1_InterfaceRect rect;
     int text_width, text_height;
     dm2_v1_text_size(text, &text_width, &text_height);
-    if (text_height == 5) text_height = 6;
     if (text_width > 0 && dm2_v1_boot_query_blit_rect_for_dimensions(
                               profile, rect_id, text_width, text_height, &rect))
-        m11_dm2_ui_string(fb, width, height, font, colors, rect.x,
-                          text_height == 6 ? rect.y : rect.y + rect.h - 5,
+        m11_dm2_ui_flat_string(fb, width, height, font, colors, rect.x,
+                          rect.y + rect.h - 5,
                           text, color);
+}
+
+/* The line of a menu, centered in its space. One that fills most of the width
+ * is split between words (SKULLWIN/c_0aaf.cpp:560-748, c_gfx_str.cpp:636). */
+static void m11_dm2_draw_menu_line(uint8_t *page, const uint8_t *font,
+                                   const uint8_t *colors,
+                                   const DM2_V1_BootExpandedRectReceipt *space,
+                                   const char *source)
+{
+    char text[128], row[64];
+    size_t n = 0u;
+    int width, limit, rows = 0, y;
+    /* The one code in these texts is 15, the drive that holds the games. */
+    for (const char *p = source; *p && n + 3u < sizeof(text); ++p) {
+        if (*p != 1) {
+            text[n++] = *p;
+            continue;
+        }
+        if (!*++p) break;
+        text[n++] = 'C';
+        text[n++] = ':';
+    }
+    text[n] = '\0';
+    dm2_v1_text_size(text, &width, NULL);
+    limit = space->rect.w;
+    if (width > limit - limit / 8 && width < limit + limit / 4)
+        limit = width - width / 4;
+    if (dm2_v1_text_is_kana(text)) limit = width;
+    for (int pass = 0; pass < 2; ++pass) {
+        const char *p = text;
+        y = space->rect.y + (space->rect.h - rows * 8 + 2) / 2 + 1;
+        while (*p) {
+            size_t length = strlen(p), taken;
+            const size_t most = (size_t)(limit + 1) / 6u;
+            if (limit != width && length > most) {
+                length = most;
+                while (length > 0u && p[length] != ' ') --length;
+                if (length == 0u) length = most;
+            }
+            taken = length + (p[length] == ' ');
+            if (length >= sizeof(row)) length = sizeof(row) - 1u;
+            if (pass == 0) {
+                ++rows;
+            } else {
+                int row_width;
+                memcpy(row, p, length);
+                row[length] = '\0';
+                dm2_v1_text_size(row, &row_width, NULL);
+                m11_dm2_ui_flat_string(page, 224, 136, font, colors,
+                                       (224 - row_width) / 2, y, row, 11);
+                y += 8;
+            }
+            p += taken;
+        }
+    }
+}
+
+/* The page DM2_0aaf_02f8 makes: picture, version, buttons and one line of text
+ * (field 0x14) in the middle of the space above them. */
+static int m11_dm2_draw_menu_page(const M11_GameViewState *state,
+                                  uint8_t *page, int box,
+                                  const uint8_t *font, const uint8_t *colors)
+{
+    const DM2_V1_BootProfile *profile = state->dm2BootProfile;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_V1_SourceMenuPlan plan;
+    DM2_V1_GdatTextReceipt line;
+    DM2_V1_BootExpandedRectReceipt space;
+    if (!loader ||
+        !dm2_v1_boot_source_menu_plan(profile, (uint8_t)box, &plan) ||
+        plan.count > 4u) return 0;
+    memset(page, colors[0], 224u * 136u);
+    m11_draw_dm2_static_picture(page, 224, 136, loader, 0x1a, box, 0, 4u);
+    m11_dm2_ui_centered(page, 224, 136, profile, font, colors, 0x1c2u,
+                        "V1.0", 12);
+    for (int i = 0; i < plan.count; ++i)
+        m11_dm2_ui_centered(page, 224, 136, profile, font, colors,
+                            m11_dm2_menu_button_rect(plan.count, i),
+                            plan.text[i], 11);
+    if (box == 0x87 ||
+        !dm2_v1_query_gdat_text_receipt(loader, 0x1a, (uint8_t)box, 0x14,
+                                        &line) ||
+        !line.accepted ||
+        !dm2_v1_boot_query_expanded_rect_receipt(
+            profile, plan.count > 1u ? 0x1d7u : 0x1d5u, &space) ||
+        !space.valid) return 1;
+    m11_dm2_draw_menu_line(page, font, colors, &space,
+                           (const char *)line.text);
+    return 1;
 }
 
 /* Box 0x80 loads a game, box 0x81 with its name field saves one. */
@@ -280,12 +404,11 @@ static int m11_dm2_draw_save_panel(const M11_GameViewState *state,
     if (!loader || !m11_dm2_ui_colors(profile, colors) ||
         !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
                                           &font, &font_hash) || !font ||
-        !dm2_v1_boot_source_menu_plan(profile, (uint8_t)box, &labels) ||
-        labels.count < 2u ||
-        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 5u, 224, 136,
-                                                    &panel) ||
+        !m11_dm2_dialog_page_rect(state, &panel) ||
         panel.w != 224 || panel.h != 136 || panel.x < 0 || panel.y < 0 ||
-        panel.x + 224 > width || panel.y + 136 > height ||
+        panel.x + 224 > width || panel.y + 136 > height) return 0;
+    if (!dm2_v1_boot_source_menu_plan(profile, (uint8_t)box, &labels) ||
+        labels.count < 2u ||
         !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 451u, 200, 70,
                                                     &rect)) return 0;
     memset(page, colors[0], sizeof(page));
@@ -296,19 +419,26 @@ static int m11_dm2_draw_save_panel(const M11_GameViewState *state,
                         labels.text[0], 11);
     m11_dm2_ui_centered(page, 224, 136, profile, font, colors, 0x1d3u,
                         labels.text[1], 11);
-    for (int i = 0; i < 10; ++i)
-        m11_dm2_ui_string(page, 224, 136, font, colors, rect.x,
-                          rect.y + 4 + i * 7,
-                          state->dm2StartupSaveSelectNames[i],
-                          i == selected ? 15 : 11);
+    for (int i = 0; i < 10; ++i) {
+        /* c_savegame.cpp:12, 712: "0 UNUSED" with the digit of the row. */
+        char unused[9] = "0 UNUSED";
+        unused[0] = (char)('0' + i);
+        m11_dm2_ui_flat_string(page, 224, 136, font, colors, rect.x,
+                               rect.y + i * 7,
+                               state->dm2StartupSaveSelectNames[i][0]
+                                   ? state->dm2StartupSaveSelectNames[i]
+                                   : unused,
+                               i == selected ? 15 : 11);
+    }
     if (saving && dm2_v1_boot_query_blit_rect_for_dimensions(
                       profile, 453u, 200, 9, &rect)) {
-        m11_dm2_ui_string(page, 224, 136, font, colors, rect.x,
-                          rect.y + 1, state->dm2SaveMenuName, 15);
+        m11_dm2_ui_flat_string(page, 224, 136, font, colors, rect.x,
+                               rect.y, state->dm2SaveMenuName, 15);
+        /* c_dialog.cpp:68-76 */
         if (state->dm2SaveMenuEditing)
             m11_fill_rect(page, 224, 136,
                 rect.x + 6 * (int)strlen(state->dm2SaveMenuName),
-                rect.y + 1, 5, 6, colors[11]);
+                rect.y, 6, rect.h - 4, colors[11]);
     }
     for (int y = 0; y < 136; ++y)
         memcpy(fb + (size_t)(panel.y + y) * (size_t)width + panel.x,

@@ -340,6 +340,10 @@ struct DM2_V1_RuntimeState {
     uint32_t source_last_champion_tick;
     uint32_t source_experience_window_tick;
     uint16_t source_skill_level_up_flash[DM2_MAX_HEROES][4];
+    uint16_t skill_level_up_seen[4]; /* v1e096c: shown on the open sheet */
+    uint8_t inventory_eye_held;      /* vcapture3 */
+    int16_t sheet_ability_roll;      /* an enchanted ability on the sheet */
+    int16_t sheet_load_roll[2];      /* the color and the number of LOAD */
     int16_t source_v1e0b7c;
     int16_t source_v1e0b78;   /* shooter bits of a launcher without ammunition */
     int16_t source_v1e0b72;   /* the hand that holds it */
@@ -1468,51 +1472,6 @@ static int dm2_runtime_saved_magic_map_summary(
     return ok && out->valid && out->words[2] == DM2_THING_END_MARKER;
 }
 
-/* SKW_SUMMARIZE_STONE_ROOM, SKWINDOS/dm2byf.cpp:5563-5755.
- * Class 5 uses the tile bits for its appearance and skips DB0..DB3
- * before publishing the first drawable record in summary word 2. */
-static int dm2_runtime_magic_map_teleporter_summary(
-    DM2_V1_RuntimeState *rt, int map, int x, int y, uint8_t tile,
-    const DM2_V1_SksaveMapOwner *owner, DM2_V1_MagicMapTileSummaryReceipt *out)
-{
-    uint16_t root;
-    uint8_t seen[512] = {0};
-    int first;
-    if ((tile >> 5) != 5u) return 0;
-    if (owner) {
-        if (!dm2_v1_sksave_map_owner_tile_record_link(owner, map, x, y, &root)) return 0;
-    } else {
-        first = dm2_v1_dungeon_get_first_thing(rt->boot->dungeon_data, map, x, y);
-        if (first < -1 || first == 0xffff || (first < 0 && (tile & 0x10u))) return 0;
-        root = first < 0 ? DM2_THING_END_MARKER : (uint16_t)first;
-    }
-    /* SKW_SUMMARIZE_STONE_ROOM, SKWINDOS/dm2byf.cpp:5770-5782.
-     * The source skips the entire DB0..DB3 prefix. Detect cycles by
-     * record identity so a long valid chain is not truncated. */
-    while (root != DM2_THING_END_MARKER) {
-        int16_t next;
-        int pool = dm2_v1_record_handle_pool((int16_t)root);
-        unsigned key = root & 0x0fffu;
-        if (pool < 0) return 0;
-        if (pool > 3) break;
-        if (seen[key >> 3] & (1u << (key & 7u))) return 0;
-        seen[key >> 3] |= (uint8_t)(1u << (key & 7u));
-        if (!dm2_v1_record_pool_next_link(&rt->record_pools, (int16_t)root, &next) ||
-            (uint16_t)next == root) return 0;
-        root = (uint16_t)next;
-    }
-    if (root == 0xffffu || (root != DM2_THING_END_MARKER &&
-        dm2_v1_record_handle_pool((int16_t)root) <= 3)) return 0;
-    memset(out, 0, sizeof(*out));
-    out->level = map; out->x = x; out->y = y; out->direction = -1;
-    out->tile_type = 5; out->words[0] = (tile & 0x0cu) == 0x0cu ? 5 : 1;
-    out->words[1] = tile;
-    out->words[2] = root;
-    for (int i = 3; i <= 6; ++i) out->words[i] = 0xffu;
-    out->valid = 1;
-    return 1;
-}
-
 /* SKWINDOS/dm2byc.cpp:1291 and dm2byf.cpp:5791-5838 select the
  * floor table after the wall table, then resolve actuator animation. */
 static int dm2_runtime_floor_actuator_summary(const DM2_V1_DungeonData *dungeon,
@@ -1588,6 +1547,12 @@ static int dm2_runtime_magic_map_floor_root_summary(
     out->level = map; out->x = x; out->y = y; out->direction = -1;
     out->tile_type = (uint8_t)tile_class;
     out->words[0] = open_pit ? 2 : 1; out->words[1] = raw; out->words[2] = root;
+    /* Case 5 (skdungn.cpp:901-909): only an open gate that can be seen is a
+     * gate, any other one is a floor with its ornaments. */
+    if (tile_class == 5u) {
+        if ((raw & 0x0cu) == 0x0cu) out->words[0] = 5;
+        else out->words[1] = raw & 0xf7u;
+    }
     out->words[3] = out->words[4] = out->words[5] = out->words[6] = 0xff;
     if (open_pit) out->words[3] = raw & 4u;
     /* SUMMARIZE_STONE_ROOM case 5 walks the records without a map ornament. */
@@ -2108,14 +2073,6 @@ int dm2_v1_runtime_collect_magic_map_grid(
                     cell->tile_summary_valid = 1u;
                 }
             }
-            if (cell->tile_type == 5u) {
-                DM2_V1_MagicMapTileSummaryReceipt summary;
-                if (dm2_runtime_magic_map_teleporter_summary(rt, selected_map,
-                        x, y, cell->tile_value, saved_map_owner, &summary)) {
-                    memcpy(cell->tile_summary_words, summary.words, sizeof(cell->tile_summary_words));
-                    cell->tile_summary_valid = 1u;
-                }
-            }
             if ((cell->tile_type == 1u &&
                  (cell->tile_value & 0x08u) != 0u) ||
                 (cell->tile_type == 7u && !locate_receipt.found)) {
@@ -2148,6 +2105,7 @@ int dm2_v1_runtime_collect_magic_map_grid(
             /* Floors, pits and class-6 floors share the source decoration
              * walk. Saved games own their tile links independently of the mount. */
             if (cell->tile_type == 1u || cell->tile_type == 2u ||
+                cell->tile_type == 5u ||
                 (cell->tile_type == 6u && (cell->tile_value & 4u))) {
                 uint16_t root = DM2_THING_END_MARKER;
                 DM2_V1_MagicMapTileSummaryReceipt summary;
@@ -3670,12 +3628,15 @@ static void dm2_runtime_refresh_source_weather_zone(DM2_V1_RuntimeState *rt)
 {
     const DM2_V1_AssetLoader *loader;
     uint16_t zone = 0u;
-    dm2_runtime_level_arrival(rt);
-    if (!rt || !rt->weather_chain_started) return;
+    if (!rt || !rt->weather_chain_started) {
+        dm2_runtime_level_arrival(rt);
+        return;
+    }
     loader = rt->boot ? dm2_v1_boot_asset_loader(rt->boot) : NULL;
     if (!loader || rt->map_graphics_style < 0 ||
         rt->map_graphics_style > UINT8_MAX) {
         rt->weather_chain.zone_index = -1;
+        dm2_runtime_level_arrival(rt);
         return;
     }
     (void)dm2_v1_query_gdat_entry_data_index(loader, 8,
@@ -3685,6 +3646,9 @@ static void dm2_runtime_refresh_source_weather_zone(DM2_V1_RuntimeState *rt)
     rt->weather_chain.zone_index = zone <= DM2_V1_UPDATE_WEATHER_MAX_ZONE
         ? (int16_t)zone : -1;
     dm2_runtime_refresh_weather_gates(rt, loader);
+    /* The update for the new level already sees the new level's weather:
+     * v1e1472 is set at c_loadlevel.cpp:803, the update comes at :1079. */
+    dm2_runtime_level_arrival(rt);
     /* LOAD_LOCALLEVEL_DYN runs UPDATE_WEATHER(0) and only then asks for the
      * light (c_loadlevel.cpp:1079-1081), so the daylight counts from the new
      * level's own weather and not from the one that was left. */
@@ -5764,6 +5728,21 @@ static int dm2_runtime_show_right_panel_result(DM2_V1_RuntimeState *rt)
     return 1;
 }
 
+/* DISPLAY_RIGHT_PANEL_SQUAD_HANDS (SKULLWIN/c_gui_draw.cpp:4179-4210) */
+static void dm2_runtime_show_squad_hands(DM2_V1_RuntimeState *rt)
+{
+    if (rt->open_chest_valid) (void)dm2_v1_runtime_close_open_chest();
+    rt->source_curacthero = 0;
+    rt->source_party.curacthero = 0;
+    rt->source_spell_panel_flag = 0;
+    rt->source_v1e0b62 = 0;
+    /* c_gui_draw.cpp:4191-4203: a spell or attack result (v1e0b7c) keeps its
+     * display window. */
+    if (rt->source_v1e0b7c == 0 || rt->source_v1e0b6c <= 1)
+        rt->source_v1e0b6c = 0;
+    dm2_runtime_show_right_panel_result(rt);
+}
+
 /* PROCEED_COMMAND_SLOT ends here for the close box and for every command
  * (skgame.cpp:834-840): a magic map stays open, otherwise
  * DISPLAY_RIGHT_PANEL_SQUAD_HANDS (skguidrw.cpp:219-236) shows the party. */
@@ -5776,15 +5755,7 @@ int dm2_v1_runtime_close_action_panel(void)
             (int16_t)((uint16_t)rt->source_v1e0b62 & 0xfbffu);
         return 1;
     }
-    if (rt->open_chest_valid) (void)dm2_v1_runtime_close_open_chest();
-    rt->source_curacthero = 0;
-    rt->source_party.curacthero = 0;
-    rt->source_spell_panel_flag = 0;
-    /* c_gui_draw.cpp:4191-4203: a spell or attack result (v1e0b7c) keeps its
-     * display window. */
-    if (rt->source_v1e0b7c == 0 || rt->source_v1e0b6c <= 1)
-        rt->source_v1e0b6c = 0;
-    dm2_runtime_show_right_panel_result(rt);
+    dm2_runtime_show_squad_hands(rt);
     return 1;
 }
 
@@ -10662,6 +10633,10 @@ static int32_t dm2_runtime_ccm_door_command(
 #include "dm2_v1_runtime_clouds.inc"
 #include "dm2_v1_runtime_wall_signs.inc"
 #include "dm2_v1_runtime_flying_items.inc"
+static void dm2_runtime_dropped_goods_fall(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
+    int map, int x, int y);
+
 #include "dm2_v1_runtime_creature_mind.inc"
 #include "dm2_v1_runtime_sound_reach.inc"
 
@@ -11127,6 +11102,7 @@ static int dm2_runtime_wound_creature(
         g_dm2_last_creature_damage.deallocated = death.dealloc_performed;
         g_dm2_last_creature_damage.drops_placed = death.drop.drops_placed;
     }
+    dm2_runtime_dropped_goods_fall(rt, dungeon, map, x, y);
     return 2;
 }
 
@@ -11236,7 +11212,7 @@ static void dm2_runtime_fixture_animation(
     if (rest != 0u) {
         DM2_V1_CaiiDeleteTimerReceipt gone;
         DM2_V1_SourceTimer timer;
-        uint16_t ticket = 0xffffu;
+        uint32_t ticket = 0xffffu;
         memset(&gone, 0, sizeof(gone));
         (void)dm2_v1_caii_delete_timer(&rt->record_pools, &rt->caii,
                                        &rt->timer_queue, handle, &gone);
@@ -11248,7 +11224,7 @@ static void dm2_runtime_fixture_animation(
         timer.actor = record[4];
         timer.value_a = (int16_t)(uint16_t)((unsigned)x | ((unsigned)y << 8));
         (void)dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer,
-                                                    &ticket, NULL);
+                                                    NULL, &ticket);
         slot[2] = (uint8_t)ticket;
         slot[3] = (uint8_t)(ticket >> 8);
     }
@@ -11404,6 +11380,7 @@ static int dm2_runtime_think_body(
 
             memset(&ccm_receipt, 0, sizeof(ccm_receipt));
             dm2_v1_ccm_set_cloud_callback(dm2_runtime_dying_cloud, &dying);
+            dm2_v1_ccm_set_sleep_flag(&rt->source_sleeping);
             {
                 const uint8_t caii_index = rec[5];
                 int ccm_result = dm2_v1_ccm_message_loop(
@@ -11441,6 +11418,7 @@ static int dm2_runtime_think_body(
                     dm2_runtime_ccm_proceed, &goal_context,
                     &ccm_receipt);
                 dm2_v1_ccm_set_cloud_callback(NULL, NULL);
+                dm2_v1_ccm_set_sleep_flag(NULL);
                 if (ccm_receipt.init_01a3_runs != 0)
                     dm2_runtime_mind_store(caii_index,
                                            (int16_t)creature_record);
@@ -14588,6 +14566,48 @@ static int dm2_runtime_record_tile_destination(
         *out_direction != direction;
 }
 
+/* MOVE_RECORD_TO of a creature that stands on (from_x, from_y) towards
+ * (*to_x, *to_y) of the same level, when a pit or a teleporter there sends it
+ * on (c_moverec.cpp:421-470). It never touches the square in between. Returns
+ * 0 when the square keeps what comes; otherwise 1 with the end of the way, or
+ * 2 when its kind may not be there and it is gone. */
+static int dm2_runtime_creature_sent_on(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int16_t creature,
+    int *to_map, int from_x, int from_y, int *to_x, int *to_y)
+{
+    const uint8_t *record = dm2_v1_record_pool_address(&rt->record_pools,
+                                                       creature);
+    const int from_map = *to_map;
+    DM2_V1_SourceTimer timer;
+    int map = from_map, x = *to_x, y = *to_y, direction, sound = 0, facing;
+    if (!record) return 0;
+    facing = (dm2_runtime_record_rd16(rt, record + 14) >> 8) & 3;
+    if (!dm2_runtime_record_tile_destination(rt, dungeon, creature, facing,
+                                             &map, &x, &y, &direction,
+                                             &sound) ||
+        (map == from_map && x == *to_x && y == *to_y))
+        return 0;
+    if (dm2_runtime_creature_banished(rt, dungeon, creature, from_map, from_x,
+                                      from_y, map, x, y))
+        return 2;
+    if (dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y) !=
+        creature) {
+        memset(&timer, 0, sizeof(timer));
+        timer.ticks_and_map = ((uint32_t)map << 24) |
+            ((uint32_t)rt->tick_count & DM2_V1_SOURCE_TIMER_TICK_MASK);
+        timer.type = sound ? 0x3du : 0x3cu;
+        timer.value_a = (int16_t)(uint16_t)(x | (y << 8));
+        timer.value_b = creature;
+        if (!dm2_runtime_process_moverec_timer(rt, &timer, 0u, NULL)) return 0;
+    }
+    *to_map = map;
+    *to_x = x;
+    *to_y = y;
+    if (direction != facing)
+        dm2_runtime_turn_creature(rt, dungeon, creature, direction);
+    return 1;
+}
+
 static void dm2_runtime_creature_tile_opened(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int16_t creature,
     int map, int x, int y)
@@ -14676,6 +14696,34 @@ static void dm2_runtime_item_tile_opened(
             (timer->ticks_and_map & DM2_V1_SOURCE_TIMER_TICK_MASK);
         break;
     }
+}
+
+/* What a dying creature leaves comes onto the tile through MOVE_RECORD_TO
+ * (SKULLWIN/c_record.cpp:1651 and 1724), so it does not stay over an open pit
+ * or in a working teleporter. */
+static void dm2_runtime_dropped_goods_fall(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
+    int map, int x, int y)
+{
+    const int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+    int16_t items[64];
+    int16_t cursor;
+    int count = 0;
+    if (raw < 0 || (raw & 8) == 0 || ((raw >> 5) != 2 && (raw >> 5) != 5))
+        return;
+    cursor = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    for (int step = 0; step < 1024 && count < 64 &&
+             cursor != DM2_V1_RECORD_HANDLE_END &&
+             cursor != DM2_V1_RECORD_HANDLE_NULL; ++step) {
+        const int pool = dm2_v1_record_handle_pool(cursor);
+        int16_t next;
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, cursor, &next))
+            break;
+        if (pool > 4 && pool < 14) items[count++] = cursor;
+        cursor = next;
+    }
+    for (int i = 0; i < count; ++i)
+        dm2_runtime_item_tile_opened(rt, dungeon, items[i], map, x, y);
 }
 
 /* ADVANCE_TILES_TIME (SKWINSPX v4 skcore.cpp:14749-14845): a pit or
@@ -14996,8 +15044,7 @@ static int dm2_runtime_actuate_door_mecha_timer(
     while (link != DM2_V1_RECORD_HANDLE_END) {
         if (link == DM2_V1_RECORD_HANDLE_NULL || chain_count++ >= chain_limit ||
             !dm2_v1_record_pool_address(&rt->record_pools, link) ||
-            !dm2_v1_record_pool_next_link(&rt->record_pools, link, &next_link) ||
-            dm2_v1_record_handle_pool(link) == DM2_DB_CREATURE) {
+            !dm2_v1_record_pool_next_link(&rt->record_pools, link, &next_link)) {
             rt->actuator_tile_door_rejected++;
             return 1;
         }
@@ -15032,7 +15079,10 @@ static int dm2_runtime_actuate_door_mecha_timer(
                 source_direction_open = 0;
             }
             attributes_after = (uint16_t)(attributes_before & ~0x0200u);
+            /* A door told to close forgets that a creature opened it
+             * (SKULLWIN/c_tim_proc.cpp:3764-3778). */
             if (source_direction_open) attributes_after |= 0x0200u;
+            else attributes_after &= (uint16_t)~0x1000u;
         } else {
             if (current_state == DM2_DOOR_STATE_OPEN) {
                 start_timer = action == 1 || action == 2;
@@ -17829,8 +17879,12 @@ static void dm2_runtime_missile_shove(
                 &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue, map,
                 (unsigned long)rt->tick_count, x, y, &again);
         }
+        int end_map = map, end_x = to_x, end_y = to_y;
         memset(&move, 0, sizeof(move));
-        if (dm2_v1_move_record_to(
+        if (dm2_runtime_creature_sent_on(rt, dungeon, creature, &end_map, x, y,
+                                         &end_x, &end_y)) {
+            /* gone through the pit or the teleporter */
+        } else if (dm2_v1_move_record_to(
                 &rt->record_pools, dungeon, &rt->timer_queue, creature,
                 (int16_t)x, (int16_t)y, (int16_t)to_x, (int16_t)to_y, -1, map,
                 (uint32_t)rt->tick_count, &move) && move.valid) {
@@ -18478,6 +18532,7 @@ missile_rollback:
  * and missing-owner branches remain fail-closed. */
 
 static void dm2_runtime_tick_hand_cooldowns(DM2_V1_RuntimeState *rt);
+static void dm2_runtime_refresh_enchanted_sheet(DM2_V1_RuntimeState *rt);
 static void dm2_runtime_tick_magic_map(DM2_V1_RuntimeState *rt);
 static void dm2_runtime_recompute_light(DM2_V1_RuntimeState *rt);
 static int dm2_v1_runtime_proceed_hand_command_variant(
@@ -19280,6 +19335,7 @@ static void dm2_runtime_tick(void) {
     /* The hands rest after that (startend.cpp:871-872): blows of this tick
      * still meet the guard of a hand that gets ready in it, and a champion
      * who has just died keeps the command and the guard. */
+    dm2_runtime_refresh_enchanted_sheet(rt);
     dm2_runtime_tick_hand_cooldowns(rt);
     dm2_runtime_tick_magic_map(rt);
 
@@ -22620,6 +22676,7 @@ typedef struct {
     DM2_V1_Rect clip;
     uint8_t interface_palette[16];
     int atlas_count;
+    int ornaments_only; /* a second wall on the same square: no base picture */
     DM2_MagicMapAtlas atlases[256];
 } DM2_MagicMapDraw;
 
@@ -22832,7 +22889,9 @@ static DM2_MagicMapAtlas *dm2_map_atlas(DM2_MagicMapDraw *d,
 static void dm2_map_query(void *ctx, int32_t category, int32_t index,
                           void **pixels, void *palette)
 {
-    DM2_MagicMapAtlas *a = dm2_map_atlas(ctx, category, index, DM2_GDAT_IMG_MAP_CHIP);
+    DM2_MagicMapAtlas *a =
+        category == 8 && ((DM2_MagicMapDraw *)ctx)->ornaments_only
+            ? NULL : dm2_map_atlas(ctx, category, index, DM2_GDAT_IMG_MAP_CHIP);
     *pixels = a;
     if (a) memcpy(palette, a->palette, 16);
 }
@@ -23236,11 +23295,13 @@ static void dm2_map_draw_rune_labels(DM2_MagicMapDraw *d)
         for (int row = 0; row < 6; ++row) {
             uint8_t bits = font[row * 128 + ch];
             for (int col = 0; col < 6; ++col) {
+                /* 0x4000 in the background colour leaves the lit or unlit
+                 * button as it is (c_gui_draw.cpp:3549, c_gfx_str.cpp:92). */
+                if (col >= 5 || !(bits & (0x10u >> col))) continue;
                 pixel.x = (int16_t)(rect.x + col);
                 pixel.y = (int16_t)(rect.y + rect.h - 5 + row);
                 pixel.w = pixel.h = 1;
-                dm2_map_fill(d, 0, &pixel, dm2_map_color(d,
-                    col < 5 && (bits & (0x10u >> col)) ? 0 : 2));
+                dm2_map_fill(d, 0, &pixel, dm2_map_color(d, 0));
             }
         }
     }
@@ -23249,6 +23310,64 @@ static void dm2_map_draw_rune_labels(DM2_MagicMapDraw *d)
 static int dm2_runtime_scout_vertical_level(DM2_V1_RuntimeState *rt,
     const DM2_V1_RuntimeMagicMapCell *cell, int delta,
     int *out_map, int *out_x, int *out_y);
+
+/* Two maps of one level can share a square. Where both have a wall there,
+ * DRAW_MAP_CHIP draws what hangs on the second one too
+ * (SKWINSPX v4 skguidrw.cpp:1355-1390). */
+static int dm2_runtime_map_second_wall(DM2_V1_RuntimeState *rt,
+    const DM2_V1_RuntimeMagicMapCell *cell, int dir,
+    DM2_V1_RuntimeMagicMapCell *out)
+{
+    const DM2_V1_DungeonData *dungeon = rt->boot->dungeon_data;
+    const DM2_V1_GameLoadRuntimeSessionCandidate *saved =
+        dm2_runtime_map_candidate(rt);
+    const DM2_V1_SksaveMapOwner *owner = saved ? &saved->sksave_map_owner : NULL;
+    DM2_V1_SkprojectMapDescriptor maps[DM2_V1_MAX_LEVELS];
+    DM2_V1_MagicMapTileSummaryReceipt summary;
+    uint8_t others[DM2_V1_MAX_LEVELS + 1];
+    uint16_t count = 0u, root = DM2_THING_END_MARKER;
+    int16_t x = cell->x, y = cell->y;
+    int map, tile;
+    if (!cell->tile_summary_valid || cell->tile_summary_words[0] != 0u ||
+        !dungeon || cell->map < 0 || cell->map >= dungeon->level_count)
+        return 0;
+    for (int m = 0; m < dungeon->level_count && m < DM2_V1_MAX_LEVELS; ++m)
+        if (m != cell->map && dungeon->map_level_number[m] ==
+                                  dungeon->map_level_number[cell->map])
+            others[count++] = (uint8_t)m;
+    if (count == 0u) return 0;
+    others[count++] = 0xffu;
+    if (!dm2_runtime_build_locate_map_descriptors(
+            rt, dungeon, cell->map, x, y, maps))
+        return 0;
+    map = dm2_v1_skproject_locate_other_level(maps,
+        (uint16_t)dungeon->level_count, cell->map, 0, &x, &y, others, count,
+        0, NULL, NULL);
+    if (map < 0) return 0;
+    tile = dm2_runtime_map_tile(rt, map, x, y);
+    if (tile < 0 || (tile >> 5) != 0) return 0;
+    if (owner) {
+        if (!dm2_v1_sksave_map_owner_tile_record_link(owner, map, x, y, &root))
+            return 0;
+    } else {
+        int first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+        if (first >= 0) root = (uint16_t)first;
+        else if (tile & 0x10) return 0;
+    }
+    if (root == 0xffffu ||
+        !dm2_runtime_map_wall_summary(rt, owner, map, x, y, dir,
+                                      (uint8_t)tile, root, &summary))
+        return 0;
+    *out = *cell;
+    out->map = (int16_t)map;
+    out->x = x;
+    out->y = y;
+    out->tile_value = (uint8_t)tile;
+    out->tile_type = 0u;
+    memcpy(out->tile_summary_words, summary.words,
+           sizeof(out->tile_summary_words));
+    return 1;
+}
 
 static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, int y,
                                         uint8_t *fb, int stride, int width, int height)
@@ -23261,7 +23380,7 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     DM2_MagicMapDraw *d;
     uint16_t item;
     int center_map = rt->dungeon_level, center_x = x, center_y = y;
-    int view_x, view_y, offset_x = 0, offset_y = 0;
+    int view_x, view_y, missile_map, offset_x = 0, offset_y = 0;
     int teleport_map = -1, teleport_x = -1, teleport_y = -1;
     uint16_t missile = 0xffffu, destination = 0xffffu;
     int marker_map[3] = {-1, -1, -1};
@@ -23299,6 +23418,17 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     view_x = center_x; view_y = center_y;
     if (missile != 0xffffu)
         dm2_map_scout_view_center(rt, item, dir, &view_x, &view_y, &offset_x, &offset_y);
+    missile_map = center_map;
+    /* The fourth rune, when lit, holds the map at the view that was drawn
+     * last (SKULLWIN/c_gui_draw.cpp:3601-3627). */
+    if ((rt->source_v1e0b62 & 0x0008) && rt->magic_map_view_valid) {
+        center_map = rt->magic_map_view_map;
+        view_x = rt->magic_map_view_x;
+        view_y = rt->magic_map_view_y;
+        dir = rt->magic_map_view_dir;
+        offset_x = rt->magic_map_view_offset_x;
+        offset_y = rt->magic_map_view_offset_y;
+    }
     rt->magic_map_view_valid = 1;
     rt->magic_map_view_item = item;
     rt->magic_map_view_map = center_map;
@@ -23404,6 +23534,7 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
         const DM2_V1_RuntimeMagicMapCell *cell = &grid.cells[i];
         const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(rt);
         int style, flags = rt->source_v1e0b62 & ~0x70;
+        DM2_V1_RuntimeMagicMapCell second;
         int marker_frame = -1;
         int px = d->clip.x + offset_x + (cell->side + 3) * 8;
         int py = d->clip.y + offset_y + (3 - cell->forward) * 8;
@@ -23450,7 +23581,7 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
         /* SKW_29ee_1946 sets 0x20 on the minion square. DRAW_MAP_CHIP
          * uses it to select the fallback creature marker, and draws frame
          * 2 for the destination under flag 0x40. */
-        if (missile != 0xffffu && cell->map == center_map &&
+        if (missile != 0xffffu && cell->map == missile_map &&
             cell->x == center_x && cell->y == center_y)
             flags |= 0x20;
         if (cell->map == teleport_map && cell->x == teleport_x && cell->y == teleport_y)
@@ -23467,7 +23598,18 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
         dm2_map_draw_tile_items(d, cell, dir, px, py, flags, &cb);
         dm2_map_draw_creature(d, cell, dir, px, py, flags, &cb);
         dm2_map_draw_projectiles(d, cell, dir, px, py, flags, &cb);
-
+        if (dm2_runtime_map_second_wall(rt, cell, dir, &second)) {
+            d->cell = &second;
+            d->ornaments_only = 1;
+            if (!((flags & 2) && (cell->tile_summary_words[1] >> 5) == 6 &&
+                  (cell->tile_summary_words[1] & 1) && (rt->tick_count & 2)))
+                dm2_v1_draw_map_chip(0, second.x, second.y, dir, (int16_t)px,
+                    (int16_t)py, (int8_t)style, flags & ~0x10, &cb, d);
+            d->ornaments_only = 0;
+            dm2_map_draw_tile_items(d, &second, dir, px, py, flags, &cb);
+            dm2_map_draw_creature(d, &second, dir, px, py, flags, &cb);
+            dm2_map_draw_projectiles(d, &second, dir, px, py, flags, &cb);
+        }
     }
     /* SKWIN/SkWinCore.cpp::DRAW_MAJIC_MAP (11130-11136) applies
      * DRAW_GRAY_OVERLAY to expanded rectangle 99 after the map chips
@@ -26403,15 +26545,16 @@ int dm2_v1_runtime_place_hand_on_floor(int screen_x, int screen_y)
         y >= dungeon->level_heights[rt->dungeon_level])
         return 0;
     {
-        /* skuievnt.cpp:603: the far cells only need a tile that is not a
-         * wall or a closed trick wall; _121e_03ae then uses MOVE_RECORD_TO,
-         * so pits and teleporters move the item on. */
+        /* c_events.cpp:1471-1474 and 1680: the far cells only need a tile
+         * that is not a wall, and even a closed trick wall will do;
+         * _121e_03ae then uses MOVE_RECORD_TO, so pits and teleporters move
+         * the item on. */
         const int raw = dm2_v1_dungeon_get_tile_raw(dungeon, rt->dungeon_level,
                                                     x, y);
         const int type = raw >> 5;
         if (raw < 0 ||
             (!pc && type != 1) ||
-            (cell >= 2 && (type == 0 || (type == 6 && !(raw & 4)))))
+            (cell >= 2 && type == 0))
             return 0;
     }
     if (pc) {
@@ -31084,11 +31227,18 @@ static void dm2_runtime_click_slot_remove_possession(
     if (item == 0xffffu) return;
     if (item == 0u ||
         dm2_v1_runtime_set_champion_inventory_object(
-            (uint8_t)hero, (uint8_t)slot, 0xffffu) != 0 ||
-        !dm2_runtime_click_item_slot_apply_bonus(
-            ctx, hero, item, (int16_t)slot, -1)) {
+            (uint8_t)hero, (uint8_t)slot, 0xffffu) != 0) {
         ctx->failed = 1;
+        return;
     }
+    /* The panel of a hand goes away with what the hand held
+     * (c_hero.cpp:2513-2526). */
+    if (slot < 2 && hero == ctx->runtime->source_party.curacthero - 1 &&
+        slot == ctx->runtime->source_party.curactmode)
+        dm2_runtime_show_squad_hands(ctx->runtime);
+    if (!dm2_runtime_click_item_slot_apply_bonus(
+            ctx, hero, item, (int16_t)slot, -1))
+        ctx->failed = 1;
 }
 
 static void dm2_runtime_click_slot_take_object(
@@ -31138,10 +31288,11 @@ static void dm2_runtime_click_slot_equip_item(
     }
 }
 
-static void dm2_runtime_click_slot_noop(void *context, int param)
+static void dm2_runtime_click_slot_refresh_sheet(void *context, int param)
 {
     (void)context;
     (void)param;
+    dm2_runtime_refresh_enchanted_sheet(&g_dm2_runtime);
 }
 
 static void dm2_runtime_click_slot_noop_void(void *context)
@@ -31210,7 +31361,7 @@ static int dm2_runtime_item_slot_transaction(
     callbacks.hide_mouse = dm2_runtime_click_slot_noop_void;
     callbacks.show_mouse = dm2_runtime_click_slot_noop_void;
     callbacks.update_right_panel = dm2_runtime_click_slot_update_panel;
-    callbacks.events_2e62_0cfa = dm2_runtime_click_slot_noop;
+    callbacks.events_2e62_0cfa = dm2_runtime_click_slot_refresh_sheet;
     callbacks.events_443c_0434 = dm2_runtime_click_slot_clear_drag;
     callbacks.v1e0b6c = &rt->source_v1e0b6c;
 
@@ -31898,6 +32049,9 @@ int dm2_v1_runtime_drink_water_from_leader_hand(void)
     if (water > 0x800) water = 0x800;
     rt->source_party.hero[hero_index].water = (int16_t)water;
     rt->session_snapshot.original_leader_hand_object = item;
+    /* The flask is taken again after the sip, with its name
+     * (c_item.cpp:546-549). */
+    dm2_runtime_hint_item_name(rt, item);
     /* SKWINDOS/dm2byf.cpp:7240 applies the same status redraw flags to
      * charged-water consumption. */
     dm2_runtime_mouth_done(&rt->source_party.hero[hero_index]);
@@ -33981,6 +34135,12 @@ int dm2_v1_runtime_active_hand_panel_visible(void)
     return dm2_v1_runtime_get_active_champion_index() >= 0;
 }
 
+int dm2_v1_runtime_active_hand_panel_map(void)
+{
+    const int flags = g_dm2_runtime.source_v1e0b62;
+    return !(flags & 0x8000) ? 0 : flags & 0x0800 ? 2 : 1;
+}
+
 int dm2_v1_runtime_turn_active_champion(int delta)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -34671,6 +34831,9 @@ static int dm2_runtime_moneybox_set_hand(DM2_RuntimeMoneyboxClick *click,
     /* c_events::DM2_TAKE_OBJECT mutates the transient leader/cursor hand.
      * The selected hero hand is separately owned by champion_inventory_objects
      * and remains the moneybox that supplies panel type 4. */
+    /* TAKE_OBJECT also writes the name of what was taken (c_item.cpp:1207). */
+    if (object != 0u && object != 0xffffu)
+        dm2_runtime_hint_item_name(click->rt, (uint16_t)object);
     click->rt->leader_hand_object = object == 0u ? 0xffffu : object;
     click->rt->session_snapshot.original_leader_hand_object =
         click->rt->leader_hand_object;
@@ -35066,7 +35229,58 @@ int dm2_v1_runtime_select_status_champion(int champion_index)
      * status refresh on the newly selected hero. */
     if (champion_index >= 0)
         rt->source_party.hero[champion_index].heroflag |= (int16_t)0xfc00;
+    /* A new skill level stays green until the sheet that showed it closes
+     * (SKULLWIN/c_gui_draw.cpp:4982-5021). */
+    if (previous >= 0 && previous < DM2_MAX_HEROES)
+        for (int skill = 0; skill < 4; ++skill)
+            rt->source_skill_level_up_flash[previous][skill] =
+                (uint16_t)(rt->source_skill_level_up_flash[previous][skill] -
+                           rt->skill_level_up_seen[skill]);
+    memset(rt->skill_level_up_seen, 0, sizeof(rt->skill_level_up_seen));
+    rt->inventory_eye_held = 0;
+    dm2_runtime_refresh_enchanted_sheet(rt);
     return 1;
+}
+
+/* c_hero::get_adj_ability1 (SKULLWIN/c_hero.cpp:81) rolls anew for an
+ * enchanted ability each time it is asked. */
+static int16_t dm2_runtime_enchanted_ability_roll(DM2_V1_RuntimeState *rt,
+                                                  const DM2_V1_Hero *hero)
+{
+    const int power = hero->ench_power > 100 ? 100 : hero->ench_power;
+    const int range =
+        ((power * hero->ability[hero->ench_aura - 2][DM2_CUR]) >> 7) + 1;
+    return range > 0 ? (int16_t)dm2_v1_drops_rand16(&rt->session_rng,
+                                                    (uint16_t)range) : 0;
+}
+
+/* While the open sheet is that of a champion with an enchanted ability, the
+ * page behind the eye and LOAD are drawn again every time
+ * (SKULLWIN/c_events.cpp:2153-2207, c_gui_draw.cpp:4296, 4824, 4850), and
+ * each of those numbers is a new roll. */
+static void dm2_runtime_refresh_enchanted_sheet(DM2_V1_RuntimeState *rt)
+{
+    const int index = rt->source_v1e0976 - 1;
+    const DM2_V1_Hero *hero;
+    if (!rt->source_party_valid || rt->source_sleeping || index < 0 ||
+        index >= rt->source_party.heros_in_party || index >= DM2_MAX_HEROES)
+        return;
+    hero = &rt->source_party.hero[index];
+    if (hero->curHP == 0 || hero->ench_power == 0 || hero->ench_aura < 3 ||
+        hero->ench_aura > 6)
+        return;
+    if (rt->inventory_eye_held &&
+        (rt->leader_hand_object == 0u || rt->leader_hand_object == 0xffffu))
+        rt->sheet_ability_roll = dm2_runtime_enchanted_ability_roll(rt, hero);
+    if (hero->ench_aura - 2 == DM2_ABILITY_STRENGTH) {
+        rt->sheet_load_roll[0] = dm2_runtime_enchanted_ability_roll(rt, hero);
+        rt->sheet_load_roll[1] = dm2_runtime_enchanted_ability_roll(rt, hero);
+    }
+}
+
+void dm2_v1_runtime_set_inventory_eye_held(int held)
+{
+    g_dm2_runtime.inventory_eye_held = held != 0;
 }
 
 int dm2_v1_runtime_get_item_slab(int champion, int slot, uint8_t *out_frame,
@@ -35110,15 +35324,25 @@ int dm2_v1_runtime_get_hero_vitals(int champion, int out_values[6])
     return 1;
 }
 
-int dm2_v1_runtime_get_hero_load(int champion, int *out_load, int *out_max)
+int dm2_v1_runtime_get_hero_load(int champion, int *out_load, int *out_max,
+                                 int *out_color_max)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     if (!out_load || !out_max || !rt->source_party_valid || champion < 0 ||
         champion >= rt->source_party.heros_in_party ||
         champion >= DM2_MAX_HEROES) return 0;
     *out_load = rt->source_party.hero[champion].weight;
+    /* get_player_weight (c_hero.cpp:197): the thing on the pointer weighs on
+     * the leader. */
+    if (champion == rt->source_event_hero_index &&
+        rt->leader_hand_object != 0u && rt->leader_hand_object < 0xfffeu)
+        *out_load += dm2_runtime_item_weight(
+            rt, (uint16_t)rt->leader_hand_object);
     *out_max = dm2_v1_hero_get_max_load_raw(
-        &rt->source_party.hero[champion], 0);
+        &rt->source_party.hero[champion], rt->sheet_load_roll[1]);
+    if (out_color_max)
+        *out_color_max = dm2_v1_hero_get_max_load_raw(
+            &rt->source_party.hero[champion], rt->sheet_load_roll[0]);
     return 1;
 }
 
@@ -35205,6 +35429,9 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
     g_dm2_runtime.source_sleeping = 0;
     memset(g_dm2_runtime.source_skill_level_up_flash, 0,
            sizeof(g_dm2_runtime.source_skill_level_up_flash));
+    memset(g_dm2_runtime.skill_level_up_seen, 0,
+           sizeof(g_dm2_runtime.skill_level_up_seen));
+    g_dm2_runtime.inventory_eye_held = 0;
     memset(&g_dm2_runtime.source_party, 0,
            sizeof(g_dm2_runtime.source_party));
     /* Pending v1e0bb0 wounds belong to the previous party, just like
@@ -35447,7 +35674,7 @@ int dm2_v1_runtime_get_source_hero_skill_exp(
 int dm2_v1_runtime_get_inventory_skill_panel(
     DM2_V1_RuntimeInventorySkillPanel *out_panel)
 {
-    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     DM2_V1_HeroSkills skills;
     DM2_V1_Hero hero;
     int champion = dm2_v1_runtime_get_inventory_eye_champion_index();
@@ -35455,23 +35682,26 @@ int dm2_v1_runtime_get_inventory_skill_panel(
     hero = rt->source_party.hero[champion];
     memset(out_panel, 0, sizeof(*out_panel));
     for (int a = 0; a < DM2_NUM_ABILITIES; ++a) {
-        /* A presentation query must not consume the game's random stream.
-         * The source's temporary enchantment bonus is random when active. */
-        int current = (int)hero.ability[a][0] + hero.eability[a];
-        int maximum = hero.ability[a][1];
-        out_panel->current[a] = (int16_t)(current < 10 ? 10 :
-                                        current > 220 ? 220 : current);
-        out_panel->maximum[a] = (int16_t)(maximum < 10 ? 10 :
-                                        maximum > 220 ? 220 : maximum);
+        /* The roll for an enchanted ability comes from the refresh of the
+         * sheet, so that looking does not use the game's random numbers. */
+        out_panel->current[a] = dm2_v1_hero_get_adj_ability1_raw(
+            &hero, (DM2_Ability)a, DM2_CUR, rt->sheet_ability_roll);
+        out_panel->maximum[a] = dm2_v1_hero_get_adj_ability1_raw(
+            &hero, (DM2_Ability)a, DM2_MAX, 0);
     }
     for (int major = 0; major < 5; ++major)
         for (int minor = 0; minor < 4; ++minor) {
             skills.skill[major * 4 + minor] = hero.skill[major][minor];
             skills.sbonus[major * 4 + minor] = hero.sbonus[major][minor];
         }
-    for (int major = 0; major < 4; ++major)
+    for (int major = 0; major < 4; ++major) {
         out_panel->major_skill_level[major] = dm2_v1_query_player_skill_lv(
             &skills, major, 1, rt->source_sleeping != 0);
+        out_panel->major_skill_new[major] =
+            rt->source_skill_level_up_flash[champion][major] != 0u;
+        rt->skill_level_up_seen[major] =
+            rt->source_skill_level_up_flash[champion][major];
+    }
     return 1;
 }
 

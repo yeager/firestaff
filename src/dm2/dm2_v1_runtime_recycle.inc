@@ -32,6 +32,7 @@ static void dm2_runtime_recycle_take(DM2_V1_RuntimeState *rt,
             &rt->session_rng, at->map, (unsigned long)rt->tick_count, at->x,
             at->y, 1, -1, dm2_v1_runtime_get_party_x(),
             dm2_v1_runtime_get_party_y(), rt->view_dir, drops, &gone);
+        dm2_runtime_dropped_goods_fall(rt, dungeon, at->map, at->x, at->y);
     } else if (pool == 14) {
         const uint8_t *missile =
             dm2_v1_record_pool_address(&rt->record_pools, handle);

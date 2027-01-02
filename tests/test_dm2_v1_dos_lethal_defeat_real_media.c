@@ -10,9 +10,21 @@
 #include "dm2_v1_asset_loader.h"
 #include "dm2_v1_gdat_door_overlay_m11_command.h"
 
+#include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* The last view stays four seconds before the menu. */
+static M11_GameInputResult after_last_view(M11_GameViewState *view)
+{
+    if (M11_GameView_AdvanceIdleTick(view) != M11_GAME_INPUT_REDRAW ||
+        view->dm2DosFatalMenuActive || !view->dm2DosFatalUntilMs)
+        return M11_GAME_INPUT_IGNORED;
+    view->dm2DosFatalUntilMs = 1u;
+    SDL_Delay(2u); /* SDL's clock starts at 0 with the first question. */
+    return M11_GameView_AdvanceIdleTick(view);
+}
 
 /* Compare the fatal page with its mounted picture and font. */
 static int fatal_menu_raster_check(M11_GameViewState *view,
@@ -21,33 +33,41 @@ static int fatal_menu_raster_check(M11_GameViewState *view,
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
     DM2_V1_QueryGdatSummaryImageReceipt summary;
     DM2_V1_GdatRaw4BlitPlacement placement;
-    DM2_V1_InterfaceRect text_rect[3], viewport;
+    DM2_V1_InterfaceRect text_rect[4], viewport;
     DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
     const uint8_t *font = NULL;
     uint32_t hash = 0;
     uint8_t *pixels = NULL, *frame = NULL;
     int w = 0, h = 0, checked = 0, glyphs = 0, ok = 0;
     const char *labels[3] = {"V1.0", "RESTART GAME", "QUIT GAME"};
-    const uint16_t ids[3] = {0x1c2u, 0x1ceu, 0x1cfu};
+    DM2_V1_BootExpandedRectReceipt title;
+    const uint16_t ids[3] = {0x1c2u, 0x1cfu, 0x1ceu};
     DM2_V1_InterfacePalette palette;
     if (!loader || !dm2_v1_boot_interface_font_table(profile, &font, &hash) ||
         !dm2_v1_boot_interface_palette(profile, &palette)) goto done;
-    if (!dm2_v1_query_gdat_summary_image_receipt(loader, 0x1a, 0, 0x10, &summary) ||
+    if (!dm2_v1_query_gdat_summary_image_receipt(loader, 0x1a, 0x10, 0, &summary) ||
         !summary.accepted) {
         /* The DOS corpus uses the source's flat no-picture menu path. */
         memset(&summary, 0, sizeof(summary));
     } else {
         pixels = dm2_v1_asset_load_image_field(
-            loader, 0x1a, 0, 0x10, &w, &h, &format);
+            loader, 0x1a, 0x10, 0, &w, &h, &format);
         if (!pixels || !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
                 loader, 4, w, h, &placement)) goto done;
     }
     for (int i = 0; i < 3; ++i)
         if (!dm2_v1_boot_query_blit_rect_for_dimensions(profile, ids[i],
-                (int)strlen(labels[i]) * 6, 5, &text_rect[i])) {
+                (int)strlen(labels[i]) * 6 - 1, 5, &text_rect[i])) {
             fprintf(stderr, "fatal text rect unavailable %d\n", i);
             goto done;
-        }
+        } else ++text_rect[i].h; /* The tail of the Q is a sixth row. */
+    /* "THE END" lies in the space above the buttons. */
+    if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x1d7u, &title) ||
+        !title.valid) goto done;
+    text_rect[3].x = title.rect.x;
+    text_rect[3].y = title.rect.y;
+    text_rect[3].w = title.rect.w;
+    text_rect[3].h = title.rect.h;
     if (!dm2_v1_boot_query_blit_rect_for_dimensions(profile, 5u, 224, 136,
                                                      &viewport) ||
         viewport.x < 0 || viewport.y < 0 ||
@@ -84,7 +104,7 @@ static int fatal_menu_raster_check(M11_GameViewState *view,
             int in_text = 0;
             uint8_t index = pixels[(placement.source_y + y) * w +
                                    placement.source_x + x];
-            for (int i = 0; i < 3; ++i)
+            for (int i = 0; i < 4; ++i)
                 if (dx - viewport.x >= text_rect[i].x &&
                     dy - viewport.y >= text_rect[i].y &&
                     dx - viewport.x < text_rect[i].x + text_rect[i].w &&
@@ -105,7 +125,7 @@ static int fatal_menu_raster_check(M11_GameViewState *view,
             for (int row = 0; row < 5; ++row)
                 for (int col = 0; col < 5; ++col) {
                     int x = viewport.x + text_rect[i].x + (int)c * 6 + col;
-                    int y = viewport.y + text_rect[i].y + text_rect[i].h - 5 + row;
+                    int y = viewport.y + text_rect[i].y + text_rect[i].h - 6 + row;
                     if (!(font[row * 128 + (unsigned char)labels[i][c]] &
                           (0x10u >> col)) || x < 0 || y < 0 ||
                         x >= M11_FB_WIDTH || y >= M11_FB_HEIGHT) continue;
@@ -377,21 +397,20 @@ int main(void)
                  sizeof(view.dm2State.startup_save_root), "%s", archive);
         if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) !=
                 M11_GAME_INPUT_IGNORED ||
-            M11_GameView_AdvanceIdleTick(&view) !=
-                M11_GAME_INPUT_REDRAW || view.dm2DosFatalMenuActive != 1 ||
+            after_last_view(&view) != M11_GAME_INPUT_REDRAW || view.dm2DosFatalMenuActive != 1 ||
             !fatal_menu_raster_check(&view, launch.profile) ||
             M11_GameView_HandlePointerButton(&view, 0, 0,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
                 M11_GAME_INPUT_RETURN_TO_MENU || view.dm2DosFatalMenuActive ||
-            M11_GameView_AdvanceIdleTick(&view) != M11_GAME_INPUT_REDRAW ||
+            after_last_view(&view) != M11_GAME_INPUT_REDRAW ||
             view.dm2DosFatalMenuActive != 1 ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) !=
                 M11_GAME_INPUT_REDRAW || view.dialogSelectedChoice != 2 ||
             !dm2_v1_boot_query_blit_rect_for_dimensions(
                 launch.profile, 5u, 224, 136, &viewport) ||
             !dm2_v1_boot_query_blit_rect_for_dimensions(
-                launch.profile, 0x1cfu, 9 * 6, 5, &quit) ||
+                launch.profile, 0x1ceu, 9 * 6, 5, &quit) ||
             M11_GameView_HandlePointerButton(&view,
                 viewport.x + quit.x + quit.w / 2,
                 viewport.y + quit.y + quit.h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
@@ -404,7 +423,7 @@ int main(void)
         /* The fixture entered through the source slot 2 load. Restart
          * reuses that slot without showing the selector again. */
         view.dm2DosLastSaveSlotPlusOne = 3;
-        if (M11_GameView_AdvanceIdleTick(&view) != M11_GAME_INPUT_REDRAW ||
+        if (after_last_view(&view) != M11_GAME_INPUT_REDRAW ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
                 M11_GAME_INPUT_REDRAW || view.dm2DosFatalMenuActive != 0)
             goto done;

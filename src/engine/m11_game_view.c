@@ -3603,6 +3603,11 @@ static M11_GameInputResult m11_dm2_startup_save_select_handle_input(
 /* m11_dm2_save_menu.inc */
 #define M11_DM2_SAVE_PANEL_ACCEPT_BUTTON 1
 static int m11_dm2_save_menu_open(M11_GameViewState *state);
+static int m11_dm2_dialog_page_rect(const M11_GameViewState *state,
+                                    DM2_V1_InterfaceRect *rect);
+static int m11_dm2_menu_page_hit(const M11_GameViewState *state,
+                                 const DM2_V1_SourceMenuPlan *plan,
+                                 int x, int y);
 static M11_GameInputResult m11_dm2_save_menu_input(M11_GameViewState *state,
                                                    M12_MenuInput input);
 static M11_GameInputResult m11_dm2_save_menu_pointer(M11_GameViewState *state,
@@ -4121,6 +4126,40 @@ static int m11_dm2_spx_v4_command_event_at_pointer(
         }
     }
     return 0;
+}
+
+/* A click on the right panel (RECT 11) while a champion's commands, spells or
+ * map fill it: only that panel's rows count (table1d3cd0, gate 11). Returns -1
+ * when the click or the panel is another one, 0 on no button, 1 on a hit. */
+static int m11_dm2_dos_panel_route(const M11_GameViewState *state,
+                                   const DM2_V1_BootProfile *profile,
+                                   const DM2_V1_DungeonInputOwner *owner,
+                                   int x, int y, unsigned button_mask,
+                                   DM2_V1_DungeonInputReceipt *hit)
+{
+    DM2_V1_BootExpandedRectReceipt panel;
+    unsigned first, last;
+    if (!dm2_v1_boot_uses_pc_interface(profile) ||
+        !dm2_v1_boot_query_expanded_rect_receipt(profile, 11u, &panel) ||
+        x < panel.rect.x || y < panel.rect.y ||
+        x >= panel.rect.x + panel.rect.w ||
+        y >= panel.rect.y + panel.rect.h) return -1;
+    if (state->spellPanelOpen) {
+        first = 160u; /* nodes 51 to 53 */
+        last = 170u;
+    } else if (!dm2_v1_runtime_active_hand_panel_visible()) {
+        return -1;
+    } else if (dm2_v1_runtime_active_hand_panel_map() == 2) {
+        first = 150u; /* node 48 */
+        last = 158u;
+    } else if (dm2_v1_runtime_active_hand_panel_map() == 1) {
+        first = last = 159u; /* node 49 */
+    } else {
+        first = 123u; /* node 43 */
+        last = 128u;
+    }
+    return dm2_v1_dungeon_input_owner_route_pc_rows(
+        owner, first, last, (int16_t)x, (int16_t)y, button_mask, hit);
 }
 
 /* SKProject v4 skuievnt.cpp dispatches inventory events 20..65 as
@@ -52258,10 +52297,6 @@ static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state)
  * v1e0250. SKW_MAIN then calls SKW_END_GAME (dm2byb.cpp:360-365),
  * whose fatal branch offers restart/quit before the static-picture wait
  * (dm2byc.cpp:1373-1399). */
-static int m11_dm2_dos_fatal_text_rect(
-    const DM2_V1_BootProfile *profile, uint16_t rect_id, const char *text,
-    DM2_V1_InterfaceRect *rect);
-
 static int m11_dm2_dos_fatal_handoff(const M11_GameViewState *state)
 {
     const DM2_V1_BootProfile *profile;
@@ -52275,6 +52310,7 @@ static M11_GameInputResult m11_dm2_dos_fatal_choice(
     M11_GameViewState *state, int choice)
 {
     if (!state || state->dm2DosFatalMenuActive != 1) return M11_GAME_INPUT_IGNORED;
+    state->dm2DosFatalUntilMs = 0u;
     if (choice == 1) {
         DM2_V1_BootStartupLaunch launch = {0};
         char save_path[M11_DM2_SAVE_PATH_MAX];
@@ -52312,6 +52348,14 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
     if (m11_dm2_dos_fatal_handoff(state)) {
         if (!state->dm2DosFatalMenuActive) {
             DM2_V1_SourceMenuPlan plan;
+            /* SKW_END_GAME cries out and leaves the last view for 240
+             * sixtieths of a second (SKULLWIN/startend.cpp:1250-1258). */
+            if (state->dm2DosFatalUntilMs == 0u) {
+                state->dm2DosFatalUntilMs = SDL_GetTicks() + 4000u;
+                dm2_v1_runtime_cry_of_dead_party();
+            }
+            if (SDL_GetTicks() < state->dm2DosFatalUntilMs)
+                return M11_GAME_INPUT_REDRAW;
             if (!dm2_v1_boot_source_menu_plan(state->dm2BootProfile, 0x10u, &plan) ||
                 plan.count != 2u || plan.code[0] != 0u || plan.code[1] != 1u)
                 return M11_GAME_INPUT_RETURN_TO_MENU;
@@ -62201,6 +62245,7 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2State.inventoryEyeHeld) {
         state->dm2State.inventoryEyeHeld = 0;
+        dm2_v1_runtime_set_inventory_eye_held(0);
         return M11_GAME_INPUT_REDRAW;
     }
     if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal) {
@@ -64266,6 +64311,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
              * (SKWINDOS/dm2byb.cpp:948). It leaves the inventory
              * champion unchanged. */
             state->dm2State.inventoryEyeHeld = 1;
+            dm2_v1_runtime_set_inventory_eye_held(1);
             return M11_GAME_INPUT_REDRAW;
         }
         if (dm2_v1_runtime_pending_champion() >= 0) {
@@ -64298,7 +64344,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         if (dm2_v1_runtime_pending_champion() >= 0)
             return M11_GAME_INPUT_IGNORED;
-        if (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) {
+        {
             const int selected =
                 dm2_v1_runtime_get_inventory_eye_champion_index();
             for (unsigned ordinal = 0;
@@ -64311,13 +64357,27 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                         ordinal, &zone) || zone.commandId < 7u ||
                     zone.commandId > 10u ||
                     !(zone.buttonMask & buttonMask) ||
-                    zone.y != 0 || zone.h != 11) continue;
+                    zone.y != 0 ||
+                    zone.h != ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)
+                                   ? 11 : 37)) continue;
                 hero = (int)zone.commandId - 7;
                 /* SPX v4 skcore.cpp:2252-2258 disables the broad return
                  * header for a hero other than glbChampionInventory. */
-                if (hero == selected || x < zone.x || y < zone.y ||
-                    x >= zone.x + zone.w || y >= zone.y + zone.h)
+                if (x < zone.x || y < zone.y ||
+                    x >= zone.x + zone.w || y >= zone.y + zone.h ||
+                    (hero == selected &&
+                     (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)))
                     continue;
+                if (hero == selected) {
+                    /* The right button on the open sheet's own champion
+                     * closes it (c_gui_draw.cpp:4937-4942). */
+                    if (!dm2_v1_runtime_select_status_champion(-1))
+                        return M11_GAME_INPUT_IGNORED;
+                    state->inventoryPanelActive = 0;
+                    state->inventorySelectedSlot = -1;
+                    m11_sync_dm2_state_from_runtime(state);
+                    return M11_GAME_INPUT_REDRAW;
+                }
                 if (!dm2_v1_runtime_select_status_champion(hero))
                     return M11_GAME_INPUT_IGNORED;
                 state->inventorySelectedSlot = 0;
@@ -64426,6 +64486,27 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_REDRAW;
             }
         }
+        /* The panel to the right of the sheet (RECT 11) keeps working: its
+         * nodes 29 to 60 hang below the champion view too (table1d3cd0,
+         * SKULLWIN/dm2data.cpp:546). Only the movement arrows are off. */
+        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+            dm2_v1_runtime_pending_champion() < 0) {
+            DM2_V1_BootExpandedRectReceipt panel;
+            if (dm2_v1_boot_query_expanded_rect_receipt(profile, 11u, &panel) &&
+                m11_point_in_rect(x, y, panel.rect.x, panel.rect.y,
+                                  panel.rect.w, panel.rect.h)) {
+                const int selected = state->inventorySelectedSlot;
+                M11_GameInputResult result;
+                state->inventoryPanelActive = 0;
+                result = m11_handle_pointer_button_unchecked(state, x, y,
+                                                             buttonMask);
+                if (dm2_v1_runtime_get_inventory_eye_champion_index() >= 0) {
+                    state->inventoryPanelActive = 1;
+                    state->inventorySelectedSlot = selected;
+                }
+                return result;
+            }
+        }
         /* The DOS inventory is modal. Only admitted source rectangles own
          * this pointer, along with its source mouth action above; unknown
          * regions must not fall through to dungeon movement or the shared
@@ -64481,6 +64562,30 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         return M11_GAME_INPUT_IGNORED;
     }
 
+    /* c_input.cpp:403-407,386-393: the right button opens the sheet of
+     * the champion whose box it is pressed on (events 7 to 10) and
+     * that of the leader anywhere else (event 82). */
+    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2BootProfile &&
+        dm2_v1_boot_uses_pc_interface(
+            (const DM2_V1_BootProfile *)state->dm2BootProfile) &&
+        (buttonMask & DM1_V1_MOUSE_MASK_RIGHT_PC34)) {
+        int hero = y < 37 && x < 320 && x % 81 < 77 ? x / 81 : -1;
+        DM2_V1_RuntimeSourceHeroStateReceipt boxed;
+        if (hero < 0 || hero >= dm2_v1_runtime_get_champion_count() ||
+            !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &boxed) ||
+            boxed.cur_hp == 0)
+            hero = dm2_v1_runtime_get_source_leader_champion_index();
+        if (hero < 0 || !dm2_v1_runtime_select_status_champion(hero))
+            return M11_GAME_INPUT_IGNORED;
+        state->inventoryPanelActive =
+            dm2_v1_runtime_get_inventory_eye_champion_index() >= 0;
+        state->inventorySelectedSlot =
+            state->inventoryPanelActive ? 0 : -1;
+        state->mapOverlayActive = 0;
+        m11_sync_dm2_state_from_runtime(state);
+        return M11_GAME_INPUT_REDRAW;
+    }
     if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) {
         return M11_GAME_INPUT_IGNORED;
     }
@@ -65026,6 +65131,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 (DM2_V1_BootProfile *)state->dm2BootProfile;
             DM2_V1_DungeonInputOwner input_owner;
             DM2_V1_DungeonInputReceipt input_receipt;
+            int panel_route;
             M12_MenuInput routed_input = M12_MENU_INPUT_NONE;
 
             /* A Macintosh or Amiga file whose table of mouse areas has not
@@ -65156,16 +65262,10 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             }
             if (!dm2_v1_dungeon_input_owner_init(
                     &input_owner, profile->graphics_md5) ||
-                (!(state->spellPanelOpen &&
-                   (dm2_v1_boot_uses_pc_interface(profile)) &&
-                   dm2_v1_dungeon_input_owner_route_pc_spell(
-                       &input_owner, (int16_t)x, (int16_t)y, buttonMask,
-                       &input_receipt)) &&
-                 !((dm2_v1_boot_uses_pc_interface(profile)) &&
-                   dm2_v1_runtime_active_hand_panel_visible() &&
-                   dm2_v1_dungeon_input_owner_route_pc_champion_turn(
-                       &input_owner, (int16_t)x, (int16_t)y, buttonMask,
-                       &input_receipt)) &&
+                (panel_route = m11_dm2_dos_panel_route(
+                     state, profile, &input_owner, x, y,
+                     (unsigned)buttonMask, &input_receipt)) == 0 ||
+                (panel_route < 0 &&
                  !dm2_v1_dungeon_input_owner_route(
                      &input_owner, (int16_t)x, (int16_t)y, buttonMask,
                      NULL, NULL, &input_receipt)) ||
@@ -65487,8 +65587,7 @@ static M11_GameInputResult m11_dm2_dos_sound_pointer(
     uint8_t *pixels;
     if (!(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) || !loader)
         return M11_GAME_INPUT_IGNORED;
-    if (!dm2_v1_boot_query_blit_rect_for_dimensions(
-            profile, 5u, 224, 136, &viewport))
+    if (!m11_dm2_dialog_page_rect(state, &viewport))
         return M11_GAME_INPUT_IGNORED;
     pixels = dm2_v1_asset_load_image_field(loader, 0x1au, 0x87u, 2u,
                                            &w, &h, &format);
@@ -65589,18 +65688,12 @@ static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, i
         if (!(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34))
             return M11_GAME_INPUT_IGNORED;
         {
-            DM2_V1_InterfaceRect viewport;
-            if (!dm2_v1_boot_query_blit_rect_for_dimensions(
-                    state->dm2BootProfile, 5u, 224, 136, &viewport))
-                return M11_GAME_INPUT_IGNORED;
-            for (int i = 0; i < 2; ++i) {
-                DM2_V1_InterfaceRect rect;
-                if (m11_dm2_dos_fatal_text_rect(state->dm2BootProfile,
-                        (uint16_t)(0x1ceu + i), state->dialogChoices[i], &rect) &&
-                    m11_point_in_rect(x - viewport.x, y - viewport.y,
-                                      rect.x, rect.y, rect.w, rect.h))
-                    return m11_dm2_dos_fatal_choice(state, i + 1);
-            }
+            DM2_V1_SourceMenuPlan plan;
+            int hit;
+            if (dm2_v1_boot_source_menu_plan(state->dm2BootProfile, 0x10u,
+                                             &plan) &&
+                (hit = m11_dm2_menu_page_hit(state, &plan, x, y)) >= 0)
+                return m11_dm2_dos_fatal_choice(state, hit + 1);
         }
         return M11_GAME_INPUT_IGNORED;
     }
@@ -99556,8 +99649,7 @@ static void m11_dm2_use_interface_colors(const M11_GameViewState *state,
     const int has_panel = (state->dm2DosSoundDialogActive ||
                            state->dm2SaveMenuActive ||
                            state->dm2SaveDialoguePanelActive) &&
-        dm2_v1_boot_query_blit_rect_for_dimensions(
-            state->dm2BootProfile, 5u, 224, 136, &panel);
+        m11_dm2_dialog_page_rect(state, &panel);
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x) {
             unsigned char *pixel = framebuffer + (size_t)y * (size_t)width + x;
@@ -111510,7 +111602,7 @@ static int m11_draw_dm2_dos_skill_panel(
                              name.text, class_name.text, token + 2);
                     m11_draw_dm2_panel_string(framebuffer, width, height,
                         font, palette.palette16, labels.destination.x, y,
-                        expanded, 13);
+                        expanded, panel.major_skill_new[skill] ? 7 : 13);
                 }
             }
         }
@@ -111626,68 +111718,25 @@ static int m11_draw_dm2_item_survey_image(
 
 /* SKWINDOS/dm2byg.cpp:4409-4540 draws the menu picture in
  * expanded rect 4, then V1.0 and the two source menu strings. */
-static int m11_dm2_dos_fatal_text_rect(
-    const DM2_V1_BootProfile *profile, uint16_t rect_id, const char *text,
-    DM2_V1_InterfaceRect *rect)
-{
-    size_t length;
-    int text_width, text_height;
-    if (!profile || !text || !rect || !(length = strlen(text)) || length > 32u)
-        return 0;
-    dm2_v1_text_size(text, &text_width, &text_height);
-    return dm2_v1_boot_query_blit_rect_for_dimensions(
-        profile, rect_id, text_width + 1, text_height, rect);
-}
-
 #include "m11_dm2_save_menu.inc"
 
 static int m11_draw_dm2_dos_fatal_menu(
     const M11_GameViewState *state, uint8_t *framebuffer, int width, int height)
 {
-    const DM2_V1_BootProfile *profile = state->dm2BootProfile;
-    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_V1_BootProfile *profile = state->dm2BootProfile;
     const uint8_t *font = NULL;
     uint32_t font_hash = 0;
     DM2_V1_InterfacePalette palette;
     DM2_V1_InterfaceRect viewport;
     uint8_t page[224 * 136];
-    const char *labels[3] = {"V1.0", state->dialogChoices[0],
-                                    state->dialogChoices[1]};
-    static const uint16_t rects[3] = {0x1c2u, 0x1ceu, 0x1cfu};
-    if (!loader || !dm2_v1_boot_interface_font_table(
-            (DM2_V1_BootProfile *)profile, &font, &font_hash) ||
-        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette) ||
-        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 5u, 224, 136,
-                                                     &viewport) ||
+    if (!dm2_v1_boot_interface_font_table(profile, &font, &font_hash) ||
+        !dm2_v1_boot_interface_palette(profile, &palette) ||
+        !m11_dm2_dialog_page_rect(state, &viewport) ||
         viewport.w != 224 || viewport.h != 136 || viewport.x < 0 ||
         viewport.y < 0 || viewport.x + 224 > width ||
-        viewport.y + 136 > height)
+        viewport.y + 136 > height ||
+        !m11_dm2_draw_menu_page(state, page, 0x10, font, palette.palette16))
         return 0;
-    memset(page, 0, sizeof(page));
-    if (!m11_draw_dm2_item_survey_image(loader, page, 224, 136,
-                                       0x1au, 0u, 0x10u, 4u, 0xffu)) {
-        /* SKW_0aaf_02f8's no-picture path fills the viewport, then
-         * insets it by ten pixels. SKULLWIN/c_0aaf.cpp DM2_0aaf_01db
-         * fills each choice with colour 1 until it is pressed. */
-        m11_fill_rect(page, 224, 136, 0, 0, 224, 136,
-                      palette.palette16[1]);
-        m11_fill_rect(page, 224, 136, 10, 10, 204, 116, palette.palette16[5]);
-        for (int i = 0; i < 2; ++i) {
-            DM2_V1_BootExpandedRectReceipt box;
-            if (dm2_v1_boot_query_expanded_rect_receipt(profile,
-                    (uint16_t)(0x1c8u + i), &box) && box.valid)
-                m11_fill_rect(page, 224, 136, box.rect.x, box.rect.y,
-                              box.rect.w, box.rect.h, palette.palette16[1]);
-        }
-    }
-    for (int i = 0; i < 3; ++i) {
-        DM2_V1_InterfaceRect rect;
-        if (!m11_dm2_dos_fatal_text_rect(profile, rects[i], labels[i], &rect))
-            return 0;
-        m11_draw_dm2_panel_string(page, 224, 136, font,
-            palette.palette16, rect.x, rect.y + rect.h - 1, labels[i],
-            i == 0 ? 12 : 11);
-    }
     for (int y = 0; y < 136; ++y)
         memcpy(framebuffer + (viewport.y + y) * width + viewport.x,
                page + y * 224, 224u);
@@ -111711,17 +111760,13 @@ static void m11_draw_dm2_dos_sound_dialog(
         !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
                                          &font, &font_hash) ||
         !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette) ||
-        !dm2_v1_boot_query_blit_rect_for_dimensions(
-            profile, 5u, 224, 136, &viewport) ||
+        !m11_dm2_dialog_page_rect(state, &viewport) ||
         viewport.w != 224 || viewport.h != 136 || viewport.x < 0 ||
         viewport.y < 0 || viewport.x + 224 > width || viewport.y + 136 > height)
         return;
-    /* SKWINDOS/dm2byg.cpp:4492-4507 draws the dialogue picture in
-     * expanded rect 4 before R_AB26 adds the controls and labels.
-     * The sound dialogue uses GDAT dialogue 0x87, image field 0. */
-    memset(page, 0, sizeof(page));
-    if (!m11_draw_dm2_item_survey_image(loader, page, 224, 136,
-                                         0x1au, 0x87u, 0u, 4u, 0xffu))
+    /* DM2_0aaf_02f8(0x87) draws the picture, the version and the button
+     * (SKULLWIN/c_events.cpp:214); the controls come on top. */
+    if (!m11_dm2_draw_menu_page(state, page, 0x87, font, palette.palette16))
         return;
     for (unsigned bank = 0; bank < 2; ++bank) {
         /* SKWINDOS/dm2byh.cpp:4678-4700 predecrements from 8,
@@ -111729,7 +111774,6 @@ static void m11_draw_dm2_dos_sound_dialog(
         for (int i = 7; i >= 0; --i) {
             uint16_t rect = (uint16_t)(0x160u + bank * 0x11u + (unsigned)i);
             uint16_t label = (uint16_t)(0x168u + bank * 0x11u + (unsigned)i);
-            DM2_V1_InterfaceRect anchor;
             DM2_V1_GdatTextReceipt text;
             char digit[2] = {(char)('0' + i), 0};
             const char *caption = digit;
@@ -111739,20 +111783,16 @@ static void m11_draw_dm2_dos_sound_dialog(
             if (i == 0 && dm2_v1_query_gdat_text_receipt(loader, 0x1a, 0x87,
                     bank ? 0x3d : 0x29, &text) && text.accepted)
                 caption = text.text;
-            if (dm2_v1_boot_query_blit_rect_for_dimensions(profile, label, 1, 1,
-                                                           &anchor))
-                m11_draw_dm2_panel_string(page, 224, 136, font,
-                    palette.palette16, anchor.x, anchor.y + 4, caption, 11);
+            m11_dm2_ui_centered(page, 224, 136, profile, font,
+                                palette.palette16, label, caption, 11);
         }
         {
-            DM2_V1_InterfaceRect anchor;
             DM2_V1_GdatTextReceipt text;
             if (dm2_v1_query_gdat_text_receipt(loader, 0x1a, 0x87,
-                    bank ? 0x3c : 0x28, &text) && text.accepted &&
-                dm2_v1_boot_query_blit_rect_for_dimensions(profile,
-                    (uint16_t)(0x15fu + bank * 0x11u), 1, 1, &anchor))
-                m11_draw_dm2_panel_string(page, 224, 136, font,
-                    palette.palette16, anchor.x, anchor.y + 4, text.text, 11);
+                    bank ? 0x3c : 0x28, &text) && text.accepted)
+                m11_dm2_ui_centered(page, 224, 136, profile, font,
+                    palette.palette16, (uint16_t)(0x15fu + bank * 0x11u),
+                    text.text, 11);
         }
     }
     for (int y = 0; y < 136; ++y)
@@ -112676,6 +112716,19 @@ static void m11_draw_dm2_source_inventory_icons(
                 inventory_slot_rects[slot],
                 !dm2_v1_runtime_get_inventory_icon_source(
                     (uint8_t)champion, (uint8_t)slot, &item));
+        }
+    /* v1d653c[18..21]: the empty places for the neck and the belt have a
+     * faint picture too, without a frame. */
+    if (dm2_v1_boot_uses_pc_interface(profile))
+        for (int slot = 10; slot < 14; ++slot) {
+            static const uint8_t outline[4] = { 0x2c, 0x44, 0x45, 0x46 };
+            DM2_V1_RuntimeInventoryIconSource item;
+            if (!dm2_v1_runtime_get_inventory_icon_source(
+                    (uint8_t)champion, (uint8_t)slot, &item))
+                m11_dm2_ui_picture(framebuffer, framebuffer_width,
+                    framebuffer_height, profile, loader,
+                    DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0,
+                    outline[slot - 10], inventory_slot_rects[slot], 0);
         }
     for (int slot = 0; slot < 30; ++slot) {
         DM2_V1_RuntimeInventoryIconSource source;
@@ -115131,7 +115184,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             return;
         }
 
-        if (dm2_v1_runtime_all_heroes_defeated()) {
+        if (dm2_v1_runtime_all_heroes_defeated() &&
+            (state->dm2DosFatalMenuActive ||
+             !dm2_v1_boot_uses_pc_interface(state->dm2BootProfile))) {
             /* SKW_END_GAME clears the screen before opening the DOS
              * source menu. Keep the screen cleared if its assets are absent. */
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -115207,6 +115262,10 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         if (rendered != -1) {
             m11_dm2_draw_status_hands(state, framebuffer, framebufferWidth,
                                       framebufferHeight);
+            m11_dm2_draw_sleep_screen(state, framebuffer, framebufferWidth,
+                                      framebufferHeight);
+            m11_dm2_darken_arrows(state, framebuffer, framebufferWidth,
+                                  framebufferHeight);
             m11_dm2_draw_message_lines(state, framebuffer, framebufferWidth,
                                        framebufferHeight);
             m11_dm2_draw_hint_text(state, framebuffer, framebufferWidth,

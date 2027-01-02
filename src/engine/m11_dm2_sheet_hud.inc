@@ -30,18 +30,19 @@ static int m11_dm2_ui_colors(const DM2_V1_BootProfile *profile,
 
 /* DRAW_STRONG_TEXT (SKULLWIN/c_gfx_str.cpp:141-161): the letters in black one
  * row down and one row down to the right, then in their own colour. */
-static void m11_dm2_ui_string(uint8_t *fb, int width, int height,
-                              const uint8_t *font, const uint8_t *colors,
-                              int x, int y, const char *text, int color)
+static void m11_dm2_ui_string_passes(uint8_t *fb, int width, int height,
+                                     const uint8_t *font,
+                                     const uint8_t *colors, int x, int y,
+                                     const char *text, int color, int first)
 {
     if (dm2_v1_text_is_kana(text)) {
-        for (int pass = 0; pass < 3; ++pass)
+        for (int pass = first; pass < 3; ++pass)
             (void)m11_dm2_kana_string(fb, width, height, x + (pass == 1),
                                       y + 4 + (pass < 2), text,
                                       colors[pass < 2 ? 0 : color]);
         return;
     }
-    for (int pass = 0; pass < 3; ++pass)
+    for (int pass = first; pass < 3; ++pass)
         for (int i = 0; text[i]; ++i) {
             const uint8_t ch = (uint8_t)text[i];
             if (ch >= 128u) continue;
@@ -57,6 +58,24 @@ static void m11_dm2_ui_string(uint8_t *fb, int width, int height,
                 }
             }
         }
+}
+
+static void m11_dm2_ui_string(uint8_t *fb, int width, int height,
+                              const uint8_t *font, const uint8_t *colors,
+                              int x, int y, const char *text, int color)
+{
+    m11_dm2_ui_string_passes(fb, width, height, font, colors, x, y, text,
+                             color, 0);
+}
+
+/* DM2_DRAW_VP_STR (SKULLWIN/c_gfx_str.cpp) has no shadow. The panels with
+ * questions and lists use it. */
+static void m11_dm2_ui_flat_string(uint8_t *fb, int width, int height,
+                                   const uint8_t *font, const uint8_t *colors,
+                                   int x, int y, const char *text, int color)
+{
+    m11_dm2_ui_string_passes(fb, width, height, font, colors, x, y, text,
+                             color, 2);
 }
 
 /* One picture at a RAW4 rectangle, colour 12 transparent. A frame picture is
@@ -181,19 +200,20 @@ static void m11_dm2_draw_sheet_text(const DM2_V1_BootProfile *profile,
     uint32_t font_hash = 0u;
     char text[4][64];
     int text_colors[4] = { 13, 13, 13, 13 };
-    int load = 0, max = 0;
+    int load = 0, max = 0, color_max = 0;
     size_t n = 0u;
     if (!dm2_v1_boot_uses_pc_interface(profile) || champion < 0 || champion >= 4 ||
         !dm2_v1_runtime_get_hero_vitals(champion, v) ||
         !m11_dm2_ui_colors(profile, colors) ||
         !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
                                           &font, &font_hash) || !font) return;
-    snprintf(text[0], sizeof(text[0]), "%d/%d", v[0], v[1]);
-    snprintf(text[1], sizeof(text[1]), "%d/%d", v[2] / 10, v[3] / 10);
-    snprintf(text[2], sizeof(text[2]), "%d/%d", v[4], v[5]);
+    snprintf(text[0], sizeof(text[0]), "%3d/%3d", v[0], v[1]);
+    snprintf(text[1], sizeof(text[1]), "%3d/%3d", v[2] / 10, v[3] / 10);
+    snprintf(text[2], sizeof(text[2]), "%3d/%3d", v[4], v[5]);
     text[3][0] = '\0';
     memset(&line, 0, sizeof(line));
-    if (dm2_v1_runtime_get_hero_load(champion, &load, &max) &&
+    if (dm2_v1_runtime_get_hero_load(champion, &load, &max,
+                                     &color_max) &&
         dm2_v1_query_gdat_text_receipt(loader,
             DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x2a, &line) &&
         line.accepted) {
@@ -211,7 +231,8 @@ static void m11_dm2_draw_sheet_text(const DM2_V1_BootProfile *profile,
                                                               : max / 10);
         }
         text[3][n] = '\0';
-        text_colors[3] = load > max ? 8 : load * 8 > max * 5 ? 11 : 13;
+        text_colors[3] = load > color_max ? 8
+            : load * 8 > color_max * 5 ? 11 : 13;
     }
     for (int i = 0; i < 4; ++i) {
         DM2_V1_InterfaceRect rect;
@@ -291,6 +312,74 @@ static void m11_dm2_draw_message_lines(const M11_GameViewState *state,
                               piece->text, piece->color & 15);
         }
     }
+}
+
+static void m11_draw_dm2_panel_string(
+    uint8_t *framebuffer, int width, int height, const uint8_t *font,
+    const uint8_t *palette, int x, int baseline, const char *text, int color);
+
+/* DM2_events_38c8_0002 (SKULLWIN/c_events.cpp:328-352) darkens the movement
+ * arrows (RECT 9) and the panel above them (RECT 11) with a chequer pattern
+ * while neither can be used: asleep, paused and in the save menu. */
+static void m11_dm2_darken_panels(const DM2_V1_BootProfile *profile,
+                                  uint8_t *fb, int width, int height,
+                                  uint8_t black, int arrows, int panel_above)
+{
+    for (int i = 0; i < 2; ++i) {
+        DM2_V1_BootExpandedRectReceipt panel;
+        if (!(i ? panel_above : arrows) ||
+            !dm2_v1_boot_query_expanded_rect_receipt(profile, i ? 11u : 9u,
+                                                     &panel) || !panel.valid)
+            continue;
+        for (int y = panel.rect.y; y < panel.rect.y + panel.rect.h; ++y)
+            for (int x = panel.rect.x; x < panel.rect.x + panel.rect.w; ++x)
+                if (x >= 0 && x < width && y >= 0 && y < height &&
+                    ((x ^ y) & 1) == 0)
+                    fb[(size_t)y * (size_t)width + (size_t)x] = black;
+    }
+}
+
+/* The movement arrows are dark while a sheet is open, and with them the panel
+ * above while the save menu asks. */
+static void m11_dm2_darken_arrows(const M11_GameViewState *state,
+                                  uint8_t *fb, int width, int height)
+{
+    const DM2_V1_BootProfile *profile =
+        (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    uint8_t colors[16];
+    if ((state->inventoryPanelActive || state->dm2SaveMenuActive) &&
+        m11_dm2_ui_colors(profile, colors))
+        m11_dm2_darken_panels(profile, fb, width, height, colors[0], 1,
+                              state->dm2SaveMenuActive);
+}
+
+/* Asleep the view is black with one line of text (DM2_DRAW_WAKE_UP_TEXT,
+ * SKULLWIN/c_gui_draw.cpp:147-166). */
+static void m11_dm2_draw_sleep_screen(const M11_GameViewState *state,
+                                      uint8_t *fb, int width, int height)
+{
+    const DM2_V1_BootProfile *profile =
+        (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    DM2_V1_GdatTextReceipt line;
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0u;
+    uint8_t colors[16];
+    int text_width = 0;
+    if (!dm2_v1_runtime_is_sleeping() || height < 200 ||
+        !m11_dm2_ui_colors(profile, colors)) return;
+    m11_fill_rect(fb, width, height, 0, 40, 224, 136, colors[0]);
+    m11_dm2_darken_panels(profile, fb, width, height, colors[0], 1, 1);
+    memset(&line, 0, sizeof(line));
+    if (!dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                          &font, &font_hash) || !font ||
+        !dm2_v1_query_gdat_text_receipt(
+            dm2_v1_boot_asset_loader((DM2_V1_BootProfile *)profile),
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, 0x11, &line) ||
+        !line.accepted) return;
+    dm2_v1_text_size((const char *)line.text, &text_width, NULL);
+    m11_draw_dm2_panel_string(fb, width, height, font, colors,
+                              112 - (text_width + 1) / 2, 109,
+                              (const char *)line.text, 4);
 }
 
 /* Japanese in the same black strip, one row of letters. */

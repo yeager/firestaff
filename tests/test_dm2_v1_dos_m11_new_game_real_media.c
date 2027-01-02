@@ -5702,7 +5702,7 @@ static int dos_resume_option_mode_fixture(
             if (!image) { fputs("sound dialog image unavailable\n", stderr); goto done; }
             dm2_v1_asset_free_pixels(image);
             if (!dm2_v1_boot_query_blit_rect_for_dimensions(
-                    profile, 5u, 224, 136, &viewport) ||
+                    profile, 7u, 224, 136, &viewport) ||
                 !dm2_v1_boot_query_blit_rect_for_dimensions(
                     profile, 7u, 224, 136, &sheet)) goto done;
             M11_GameView_Draw(view, before_dialog, M11_FB_WIDTH, M11_FB_HEIGHT);

@@ -4164,16 +4164,18 @@ int dm2_v1_query_creatures_item_mask_receipt(
             continue;
         }
         if (ch == '-') {
+            /* The number stays pending, as in SKULLWIN c_querydb.cpp:1045.
+             * A letter after the dash then closes an empty range, so the
+             * list "J34-J36" names 36 alone. */
             if (!have_number) return 0;
             range_start = number;
             number = 0u;
-            have_number = 0;
             continue;
         }
         if (have_number) {
             int32_t start = range_start < 0 ? number : range_start;
             int32_t end = number;
-            if (item_base < 0 || start > end) return 0;
+            if (item_base < 0) return 0;
             for (int32_t bit = start; bit <= end; ++bit) {
                 int32_t absolute = bit + item_base;
                 if (absolute < 0 || absolute >= 512) return 0;

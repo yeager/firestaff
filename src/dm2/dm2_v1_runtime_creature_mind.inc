@@ -5000,6 +5000,7 @@ static int32_t mind_delete_self(DM2_Mind *m)
                                          m->y);
     g_dm2_last_creature_damage.deallocated = death.dealloc_performed;
     g_dm2_last_creature_damage.drops_placed = death.drop.drops_placed;
+    dm2_runtime_dropped_goods_fall(m->rt, m->dungeon, m->map, m->x, m->y);
     return DM2_V1_CCM_PROCEED_SUPPRESS_REQUEUE;
 }
 

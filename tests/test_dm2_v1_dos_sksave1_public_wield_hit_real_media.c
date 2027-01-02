@@ -145,6 +145,15 @@ int main(void)
         held = dm2_v1_runtime_get_champion_inventory_object(0, 0);
         REQUIRE(held == 0xffffu || held == 0u, "bare hand");
         for (int attempt = 0; attempt < 120 && damage <= 0; ++attempt) {
+            /* The target walks about, so the party turns after it. */
+            for (int dir = 0; dir < 4; ++dir) {
+                static const int step[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+                int px = dm2_v1_runtime_get_party_x();
+                int py = dm2_v1_runtime_get_party_y();
+                if (dm2_v1_runtime_query_creature_at(11, px + step[dir][0],
+                        py + step[dir][1], &creature) && creature == target)
+                    dm2_v1_runtime_set_position(11, px, py, dir);
+            }
             for (int wait = 0; wait < 40 &&
                     !dm2_v1_runtime_activate_action_hand(0, 0); ++wait)
                 dm2_v1_runtime_tick();

@@ -188,6 +188,10 @@ typedef int32_t (*DM2_V1_CcmProceedCallback)(
 typedef void (*DM2_V1_CcmCloudCallback)(void *context, int strength);
 void dm2_v1_ccm_set_cloud_callback(DM2_V1_CcmCloudCallback callback,
                                    void *context);
+/* The session's sleep flag (v1e0238). An attack run by the loop can wake
+ * the party, and the source reads the flag again for the delay that follows
+ * (c_1c9a.cpp:5631). NULL uses the value given to the loop. */
+void dm2_v1_ccm_set_sleep_flag(const int *flag);
 
 /* Bits of table1d607e (tblAIStats01) for this creature type; 0 when the
  * session has no GDAT strategy word for it. */

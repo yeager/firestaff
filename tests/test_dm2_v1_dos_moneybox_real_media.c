@@ -507,8 +507,9 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
                 for (int col = 0; col < 6; ++col) {
                     int x = label.x + col, y = label.y + label.h - 5 + row;
                     uint8_t bits = font[row * 128 + 'r' + i];
-                    uint8_t expected = palette.palette16[
-                        col < 5 && (bits & (0x10u >> col)) ? 0 : 2];
+                    uint8_t expected = palette.palette16[0];
+                    /* The button shows through around the letter. */
+                    if (col >= 5 || !(bits & (0x10u >> col))) continue;
                     if (x < 0 || x >= 320 || y < 0 || y >= 200 ||
                         opened[y * 320 + x] != expected) goto done;
                 }
@@ -1119,6 +1120,9 @@ static int test_hud_name_pixels(DM2_V1_BootProfile *profile,
         uint8_t mask[7][DM2_V1_HUD_CHAMPION_NAME_MAX * 6 + 1] = {{0}};
         size_t length = 0;
         if (!hero->occupied) continue;
+        /* The name of the champion whose sheet is open stands on the sheet. */
+        if (hud->status_hero_source_bound && hud->status_hero_index == slot)
+            continue;
         while (length < DM2_V1_HUD_CHAMPION_NAME_MAX && hero->name[length]) ++length;
         if (!length) continue;
         if (!dm2_v1_boot_query_blit_rect_for_dimensions(profile,

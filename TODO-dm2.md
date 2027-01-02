@@ -17,6 +17,19 @@ matches by label. Verify local pixels, palettes and pose before reusing a
 model or texture across editions. Matching catalogue labels alone do not
 establish identical assets.
 
+
+## Left from the comparison of whole screens (findings 215 to 249, 2027-01)
+
+- The first page of the save menu, SAVE, QUIT, RESTART or RESUME (menu 0x1b),
+  and its warning (menu 0x0c, `c_savegame.cpp:2106-2153`). Savegame work is
+  deferred.
+- Pause with "GAME PAUSED" on a black view (`c_input.cpp:421-448`). Firestaff
+  uses Esc for its own menu.
+- "GAME LOADED, READY TO PLAY" with an OK button after loading.
+- Modern's 3D view does not show the black sleep screen yet (not checked).
+- The Mac edition of the map 24 item test has the same new expectation as the
+  Amiga one, but has not been run: it needs the retail Mac archive.
+
 ## Remaining work after the 2026-12 audit
 
 PC DOS can be played from New Game to the closing movie. `DONE-dm2.md`

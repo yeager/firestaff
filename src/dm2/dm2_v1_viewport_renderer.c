@@ -15981,7 +15981,12 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                             s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_PORTRAIT);
                     }
                 }
-                if (!(s->asset_profile
+                /* REFRESH_PLAYER_STAT_DISP (c_gui_draw.cpp:4500): the name of a
+                 * living champion whose sheet is open stands on the sheet. */
+                if (!dead && s->source_materials_required &&
+                    s->hud_party.status_hero_source_bound &&
+                    s->hud_party.status_hero_index == slot) {
+                } else if (!(s->asset_profile
                     ? dm2_v1_render_hud_champion_name(
                           s, slot, plan.champion_slots[slot].name,
                           plan.champion_slots[slot].leader && !dead)
@@ -16050,6 +16055,16 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         if (source_native_hud && s->hud_party.dos_squad_route_valid &&
             s->hud_party.dos_command_slot_name_source_bound) {
             int slot = s->hud_party.dos_command_slot_hero_index;
+            DM2_V1_InterfaceRect panel;
+            /* The panel starts from a black RECT 11 (c_gui_draw.cpp:683-691),
+             * which shows between the name, the cross and the picture. */
+            if (dm2_v1_boot_query_blit_rect_for_dimensions(
+                    (const DM2_V1_BootProfile *)s->asset_profile, 11u,
+                    DM2_VP_WIDTH, DM2_VP_HEIGHT, &panel)) {
+                DM2_V1_ViewportRect area = { panel.x, panel.y, panel.w, panel.h };
+                dm2_v1_fill_rect(s, &area, dm2_v1_hud_text_palette_color(
+                                     s, DM2_COL_BLACK));
+            }
             if (slot < 0 || slot >= s->hud_party.champion_count ||
                 !s->hud_party.champions[slot].occupied ||
                 !dm2_v1_render_dos_command_slot_buttons(s) ||

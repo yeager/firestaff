@@ -212,6 +212,7 @@ typedef struct {
     int16_t current[DM2_NUM_ABILITIES];
     int16_t maximum[DM2_NUM_ABILITIES];
     int16_t major_skill_level[4];
+    uint8_t major_skill_new[4]; /* reached since the sheet was last read */
 } DM2_V1_RuntimeInventorySkillPanel;
 
 int dm2_v1_runtime_get_inventory_skill_panel(
@@ -1989,6 +1990,9 @@ int dm2_v1_runtime_enter_spell_mode(int hero_index, int spell_hand);
  * Returns -1 until an authenticated GAME_LOAD party is live. */
 int dm2_v1_runtime_get_active_champion_index(void);
 int dm2_v1_runtime_active_hand_panel_visible(void);
+/* The open hand panel is a magic map: 2 with commands and squares to click
+ * on, 1 without, 0 when it is no map (v1e0b62 bits 0x8000 and 0x0800). */
+int dm2_v1_runtime_active_hand_panel_map(void);
 /* SKProject v5 uiinput.cpp:350-359 rotates the active hero's facing
  * independently of the party direction. delta must be -1 or +1. */
 int dm2_v1_runtime_turn_active_champion(int delta);
@@ -2039,8 +2043,14 @@ int dm2_v1_runtime_get_item_slab(int champion, int slot, uint8_t *out_frame,
                                  uint8_t *out_empty_icon);
 /* Health, stamina and mana, each as current then maximum. */
 int dm2_v1_runtime_get_hero_vitals(int champion, int out_values[6]);
-/* Carried weight and limit in tenths of a kilogram. */
-int dm2_v1_runtime_get_hero_load(int champion, int *out_load, int *out_max);
+/* Carried weight and limit in tenths of a kilogram. The color of the line goes
+ * by a limit of its own, which differs under a strength enchantment. */
+int dm2_v1_runtime_get_hero_load(int champion, int *out_load, int *out_max,
+                                 int *out_color_max);
+/* The mouse button is down on the eye of the open sheet. */
+void dm2_v1_runtime_set_inventory_eye_held(int held);
+/* The sound of a party that has just died. */
+void dm2_v1_runtime_cry_of_dead_party(void);
 int dm2_v1_runtime_take_hint_text(char *out_text, size_t capacity,
                                   int *out_color);
 /* Read-only count from the authenticated GAME_LOAD party snapshot. */

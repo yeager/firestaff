@@ -4,6 +4,9 @@
 - In Modern, the lettering and the runes around the dungeon view are smooth strokes in the original letter forms instead of enlarged pixels, in DM1, CSB and DM2. So are the Japanese letters in CSB for FM Towns, and the words FOOD and WATER. Checked with DM1 for PC, CSB for FM Towns and DM2 for PC.
 - In DM2 Modern, the movement buttons are boards with steel arrows, and the hand buttons, the eye, the mouth, the small buttons and the empty places on a champion's page are new, detailed pictures in the same places as before. They were enlarged original pixels. Checked with DM2 for PC.
 - In DM1 and CSB Modern, the eye, the mouth, the empty places on a champion's page, the movement arrows, the small buttons and the weapons on the attack buttons are new, detailed pictures in the same places as before. They were enlarged original pixels. Checked with DM1 for PC and CSB for FM Towns.
+- In DM2, a boulder, table or creature that you push over an open pit falls to the level below, and so does what a creature drops when it dies over one. They hung in the air before.
+- In DM2, sleeping shows the dark screen with "WAKE UP", the death menu has its picture and its buttons do what they say, and the sound menu and the save list look as in the original.
+- In DM2, the right mouse button opens and closes a champion's page, the panel to the right works while a page is open, and about 25 smaller differences from the DOS game are gone.
 - In DM2, the thing you hold is now shown at the pointer, as in the original. Before, you could not see what you had picked up.
 - In DM2 Modern, everything you carry has a new, detailed picture in the hands, on the champion's page, in chests and under the pointer. They were enlarged original icons.
 - In DM1 and CSB Modern, everything you carry has a new, detailed picture in the hands, the backpack, the chest and under the pointer. Torches burn down, charged weapons glow and flasks show their runes. They were enlarged original icons.

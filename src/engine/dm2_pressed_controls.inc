@@ -49,6 +49,7 @@ static int m11_dm2_press_find(const M11_GameViewState *state, int x, int y,
     DM2_V1_DungeonInputOwner owner;
     const DM2_V1_BootProfile *profile;
     const int16_t sx = (int16_t)x, sy = (int16_t)y;
+    int panel_route;
     *out_group = 0;
     if (!(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) ||
         !m11_dm2_press_possible(state)) return 0;
@@ -69,14 +70,12 @@ static int m11_dm2_press_find(const M11_GameViewState *state, int x, int y,
                hit->event_index == 140;
     if (state->spellPanelOpen)
         *out_group = state->spellBuffer.runeCount;
-    if (!((state->spellPanelOpen &&
-           dm2_v1_dungeon_input_owner_route_pc_spell(
-               &owner, sx, sy, button_mask, hit)) ||
-          (dm2_v1_runtime_active_hand_panel_visible() &&
-           dm2_v1_dungeon_input_owner_route_pc_champion_turn(
-               &owner, sx, sy, button_mask, hit)) ||
-          dm2_v1_dungeon_input_owner_route(
-              &owner, sx, sy, button_mask, NULL, NULL, hit)) || !hit->accepted)
+    panel_route = m11_dm2_dos_panel_route(state, profile, &owner, x, y,
+                                          (unsigned)button_mask, hit);
+    if (panel_route == 0 ||
+        (panel_route < 0 &&
+         !dm2_v1_dungeon_input_owner_route(&owner, sx, sy, button_mask, NULL,
+                                           NULL, hit)) || !hit->accepted)
         return 0;
     switch (hit->event_index) {
     case 1: case 2: case 3: case 4: case 5: case 6:

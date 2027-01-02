@@ -347,7 +347,9 @@ int main(void)
     stage = 10;
     if (!dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
         hero_after.cur_hp != hero_before.max_hp ||
-        dm2_v1_runtime_get_active_champion_index() != 0 ||
+        /* The command panel went away with what its hand held
+         * (SKULLWIN/c_hero.cpp:2513-2526). */
+        dm2_v1_runtime_get_active_champion_index() != -1 ||
         dm2_v1_runtime_get_active_hand() != 0 ||
         dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
             hand_slot_before ||
