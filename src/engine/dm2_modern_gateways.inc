@@ -443,12 +443,29 @@ static void gate_trees(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* 62: the altar with the sign of water. It fills its square. */
 static void gate_altar(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint stone = { {0.62f, 0.64f, 0.58f}, 0 }, marble = { {0.20f, 0.36f, 0.20f}, 0 };
+    static const Dm2Paint stone = { {0.58f, 0.68f, 0.78f}, 0 }, marble = { {0.20f, 0.36f, 0.20f}, 0 };
     const Dm2Paint *front_ = s_dm2gl.sixteen ? &marble : &stone;
     static const Dm2Paint yellow = { {1.9f, 1.55f, 0.05f}, 3 };
     static const float front[][2] = { {43, 75}, {181, 75}, {120, 110}, {104, 110} };
     wall_plate(f, front, 4, -96, 36, 1.0f, 3, 0, front_);
     stand_box(f, 43, 70, -98, 181, 75.5f, 38, 3, &stone);
+    /* Old blood on the slab: middle across and out, half width and half depth. */
+    static const Dm2Paint dry = { {0.46f, 0.17f, 0.11f}, 0 }, red = { {0.55f, 0.11f, 0.03f}, 0 };
+    static const float stains[][4] = { {90, -26, 24, 9}, {114, -42, 19, 7}, {74, -48, 12, 5}, {134, -14, 11, 5},
+                                       {106, -4, 9, 3.5f}, {146, -38, 9, 3} };
+    for (int i = 0; i < (int)SDL_arraysize(stains); ++i)
+        for (int k = 0; k < 18; k += 2) {
+            float at[4][3] = { {stains[i][0], 69.7f, stains[i][1]} };
+            const float in[3] = { stains[i][0], 74, stains[i][1] };
+            for (int j = 0; j < 3; ++j) {
+                const float a = 6.2831853f * (float)((k + j) % 18) / 18.0f;
+                const float r = 1 + 0.22f * sinf(3 * a + (float)i) + 0.16f * sinf(5 * a + 2.1f * (float)i);
+                at[j + 1][0] = stains[i][0] + stains[i][2] * r * cosf(a);
+                at[j + 1][1] = 69.7f;
+                at[j + 1][2] = stains[i][1] + stains[i][3] * r * sinf(a);
+            }
+            wall_sheet(f, at, in, 3, s_dm2gl.sixteen ? &red : &dry);
+        }
     wall_boss(f, 112, 89, 15, 15, (const float[4][2]){ {1, 35}, {1, 38}, {0.9f, 39}, {0, 39} }, 4, 40, 0, front_);
     wall_ring(f, 112, 89, 38.6f, 14.6f, 14.6f, 1.0f, &s_paintCarved);
     for (int row = 0; row < 2; ++row)
@@ -469,6 +486,7 @@ static void gate_brush(const Dm2Frame *frame, const DM2_ModernFixture *f)
     const int leafy = f->type == 58, count = (leafy ? 130 : 170) * (f->z < 1.5f ? 3 : 2);
     static const Dm2Paint mold = { {0.36f, 0.25f, 0.16f}, 0 };
     static const float heap[][2] = { {0.60f, -0.004f}, {0.45f, 0.012f}, {0.25f, 0.022f}, {0, 0.026f} };
+    const int first = s_dm2gl.count;
     if (s_dm2gl.count > s_dm2gl.limit) return;
     add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, heap, SDL_arraysize(heap), 24, 1, &mold, 0);
     for (int i = 0; i < count; ++i) {
@@ -487,6 +505,8 @@ static void gate_brush(const Dm2Frame *frame, const DM2_ModernFixture *f)
         /* Clover covers all of it in the editions with sixteen colors. */
         if (s_dm2gl.sixteen ? i % 3 < 1 : leafy && i % 5 < 1) add_leaf_ball(frame, mx, my, 400 + i, mid, 0.05f, f->z < 2.0f ? 26 : 12, f->z < 2.0f ? 0.9f : 1.3f);
     }
+    for (int i = first; i < s_dm2gl.count; ++i)
+        if (s_dm2gl.vertices[i].kind > 4.5f) s_dm2gl.vertices[i].corners[3] = -1;
 }
 
 /* The rough side of a burning mound: ridges that run down from the rim. */

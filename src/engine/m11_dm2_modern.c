@@ -644,7 +644,7 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
                 /* The mesh shader makes what is far away brighter, so the trunk
                  * close by gets more here. */
                 const float away = fminf(1.0f, fmaxf(0.0f, (f->z + DM2_SCENE_EYE - 1.2f) / 1.6f));
-                body.tint[i] = wood[f->type == 4][i] * (1.9f - 0.9f * away) *
+                body.tint[i] = wood[f->type == 4][i] * (2.8f - 1.8f * away) *
                     fminf(1.0f, 0.3f + 1.4f * scene->day);
             }
         f->out = 0.7f * (float)((7 * mx + 13 * my) & 15) -

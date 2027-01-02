@@ -245,7 +245,10 @@ static const char s_stoneFragment[] =
     " if(vKind==5)base*=1.0+0.55*(1.0-smoothstep(0.0,0.14,x))-0.25*smoothstep(0.3,1.0,x/max(shape,0.01));\n"
     /* In the mist the young leaves are yellow and the old ones behind green. */
     /* The Amiga and FM Towns editions have bright green leaves with blue in them. */
-    " if(vKind==5&&old>0.0)base*=mist>0.0&&vPaint.a<0.5?vec3(0.26,1.25,1.65):vec3(0.45,1.45,1.25);else if(vKind==5&&mist>0.0)base*=mix(vec3(0.30,0.95,0.55),vec3(1.0),smoothstep(0.08,0.30,vCorners.y));\n"
+    " if(vKind==5&&old>0.0)base*=mist>0.0&&vCorners.z>-0.5?vec3(0.26,1.25,1.65):vec3(0.45,1.45,1.25);else if(vKind==5&&mist>0.0)base*=mix(vec3(0.30,0.95,0.55),vec3(1.0),smoothstep(0.08,0.30,vCorners.y));\n"
+    /* The clover of those editions has more blue than the hedges, and on the PC
+     * the undergrowth has pale dead leaves. */
+    " if(vKind==5&&vCorners.w<-0.5)base*=old<0.5?vec3(0.62,0.66,2.2):mist>0.0?vec3(0.45,1.05,1.7):vec3(1.0,2.5,3.2);\n"
     " if(vKind!=5)base*=0.45+0.9*y;\n"
     " vec3 to=carried(vec3(0.16,0.02,0.10))-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
     " float lit=seen(carried(vec3(0.16,0.02,0.10)).xz,vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
@@ -1350,12 +1353,15 @@ static void add_cave_shaft(const Dm2Frame *frame, float x, float z, float level,
     enum { ROUND = 48, RINGS = 5, DOWN = 8, ROWS = RINGS + DOWN };
     const float up = kind == 1 ? 1.0f : -1.0f;
     const Dm2Face floor = { {x, level, z}, {1,0,0}, {0,0,1}, {0,up,0}, {0}, kind };
-    const Dm2Face bottom = { {x, end, z}, {1,0,0}, {0,0,1}, {0,up,0}, {1,1,1,1}, kind };
+    const Dm2Face bottom = { {x, end, z}, {1,0,0}, {0,0,1}, {0,up,0}, {1,hole || earth ? 1 : 2.2f,1,1}, kind };
     const int mx = (int)floorf(frame->x + (x + 0.5f) * frame->right[0] + (z + 0.5f) * frame->ahead[0] + 0.5f);
     const int my = (int)floorf(frame->y + (x + 0.5f) * frame->right[1] + (z + 0.5f) * frame->ahead[1] + 0.5f);
     const float first = 6.2831853f * hash3(mx, my, kind, 171), second = 6.2831853f * hash3(mx, my, kind, 172);
     const float cx = hole ? 0.5f * (hole[0] + hole[1]) : 0.5f, cz = hole ? 0.5f * (hole[2] + hole[3]) : 0.5f;
-    const float size = hole ? (hole[1] - hole[0]) / 0.87f : 1.0f, dark = hole ? 1.0f : 0.0f;
+    const float size = hole ? (hole[1] - hole[0]) / 0.87f : 1.0f;
+    /* The light of the cave reaches only the rim: the original's pits are black. */
+    const float dark = hole ? 1.0f : 0.0f;
+    const int black = !hole && !earth;
     Dm2Vertex (*grid)[ROUND + 1], *v;
     if (s_dm2gl.count > s_dm2gl.limit) return;
     grid = malloc((ROWS + 2) * sizeof(*grid));
@@ -1371,7 +1377,7 @@ static void add_cave_shaft(const Dm2Frame *frame, float x, float z, float level,
         const float rim = size * (0.435f + 0.015f * sinf(3 * way + first) + 0.010f * sinf(7 * way + second));
         const float edge = hypotf(0.5f + reach * cosf(even) - cx, 0.5f + reach * sinf(even) - cz);
         const Dm2Face side = { {x + cx + rim * c, level, z + cz + rim * q}, {-q,0,c}, {0,end - level,0},
-                               {-c,0,-q}, {dark,dark,dark,1}, 0 };
+                               {-c,0,-q}, {dark,dark,dark,black ? 3.0f : 1.0f}, 0 };
         for (int j = 0; j <= RINGS; ++j) {
             const float r = edge + (rim - edge) * (float)j / RINGS;
             put_vertex(frame, &floor, cx + r * c, cz + r * q, &grid[j][i]);
@@ -1382,6 +1388,7 @@ static void add_cave_shaft(const Dm2Frame *frame, float x, float z, float level,
             p->across[0] = -q; p->across[1] = 0; p->across[2] = c;
             p->uv[0] = even * 0.405f / 1.5f;
             p->local[0] = 0.5f;
+            if (black) p->local[1] = 0.74f + 0.26f * fminf(1.0f, 4.0f * (float)j / DOWN);
             if (earth) {
                 static const uint8_t soil[4] = { 92, 52, 34, 128 };
                 p->kind = 3;

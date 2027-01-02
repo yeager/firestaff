@@ -603,8 +603,8 @@ static void add_crown(const Dm2Frame *frame, const DM2_ModernFixture *f)
     const float unit = (thin ? 112.0f : 135.0f) / 125.4f, c = cosf(f->out), s = sinf(f->out);
     const int mx = (int)lroundf(frame->x + f->x * frame->right[0] + f->z * frame->ahead[0]);
     const int my = (int)lroundf(frame->y + f->x * frame->right[1] + f->z * frame->ahead[1]);
-    const int leaves = (const int[2][3]){ { 330, 180, 100 }, { 46, 30, 19 } }[thin][step];
-    const float grow = (const float[3]){ 1.0f, 1.3f, 1.7f }[step];
+    const int leaves = (const int[2][3]){ { 330, 180, 100 }, { 34, 24, 17 } }[thin][step];
+    const float grow = (const float[2][3]){ { 1.0f, 1.3f, 1.7f }, { 0.78f, 0.90f, 1.15f } }[thin][step];
     const int first = s_dm2gl.count;
     for (int i = 0; i < count && s_dm2gl.count <= s_dm2gl.limit; ++i) {
         const float *e = ends[i];
@@ -615,7 +615,14 @@ static void add_crown(const Dm2Frame *frame, const DM2_ModernFixture *f)
         add_leaf_ball(frame, mx, my, i, at, (thin ? 0.075f : 0.16f) + 0.04f * hash3(mx, my, i, 106),
                       leaves, thin ? 1.8f * grow : grow);
     }
-    lighten_leaves(first, thin ? 2.2f : 1.7f, frame->vines);
+    /* Ivy about the foot of the entwined tree. */
+    for (int i = 0; thin && i < 9 && s_dm2gl.count <= s_dm2gl.limit; ++i) {
+        const float a = 0.698f * (float)i + f->out, reach = 0.13f + 0.07f * hash3(mx, my, i, 107);
+        float at[3];
+        beside(frame, f->x, f->z, reach * cosf(a), reach * sinf(a), 0.02f - DM2_SCENE_GROUND, at);
+        add_leaf_ball(frame, mx, my, 40 + i, at, 0.045f, leaves / 2, 0.75f * grow);
+    }
+    lighten_leaves(first, !thin ? 1.7f : s_dm2gl.sixteen ? 1.35f : 2.2f, frame->vines);
 }
 
 /* A leafy tree: a trunk that forks twice and a cloud of leaves at the ends. */

@@ -75,6 +75,7 @@
 - In Modern, the small figures that show the marching order in DM1 and CSB are painted figures in the champion's color while they face the way the party does. Checked with DM1 for PC and CSB for FM Towns.
 - In Modern, the lettering and the runes around the dungeon view are smooth strokes in the original letter forms instead of enlarged pixels, in DM1, CSB and DM2. So are the Japanese letters in CSB for FM Towns, and the words FOOD and WATER. Checked with DM1 for PC, CSB for FM Towns and DM2 for PC.
 - In DM2 Modern, trees in the Amiga and FM Towns editions have bright green crowns and brown trunks at every distance, and the living trees in the mist are a clear dark purple. The crowns turned black further away.
+- In DM2 Modern, pits in the caves are black holes instead of lit hollows, the altar with the sign of water is gray stone with old blood on it, and undergrowth has pale dead leaves (PC) or blue-green clover (Amiga and FM Towns). The entwined tree has a thinner crown and ivy about its foot.
 - In DM2 Modern, the spell that harms spirits bursts into blue and white splinters, and the poison spell is a dark green cloud, as in the original. Both looked like colored fireballs.
 - In DM2 Modern, the floating steel balls are lit when they come right up to the party. They were black there.
 - In DM2 Modern, the slime breaks up into puddles when it dies, the two mages sink into a wide heap of robes, and the tusk plant collapses instead of fading away.
