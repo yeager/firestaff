@@ -157,6 +157,7 @@ typedef struct DM2_ModernBody {
     float gone;           /* creature: 1 has not appeared yet, 0 is whole */
     float band[3];        /* item: a yellow strap, where along its length from 0 to
                              1, half its width or 0 for none, and its slant */
+    float asleep;         /* creature: 1 when what glows on it is out */
 } DM2_ModernBody;
 
 /* Returns zero for a type that keeps its picture. */

@@ -1318,6 +1318,16 @@ static int digging(const DM2_ModernScene *scene, const DM2_ModernPicture *p)
     return p->field >= 0x33 && p->field < 0x3f ? (p->field - 0x33) / 4 : -1;
 }
 
+/* Some standing pictures (0xFA to 0xFD) hold nothing but their key color. */
+static int unseen(const DM2_ModernPicture *p)
+{
+    const int count = p->source_w * p->source_h;
+    if (p->key < 0 || !p->pixels) return 0;
+    for (int i = 0; i < count; ++i)
+        if (p->pixels[i] != (uint8_t)p->key) return 0;
+    return 1;
+}
+
 static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
 {
     DM2_ModernBody body = {0};
@@ -1335,6 +1345,7 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
      * 0x23) and then comes up (0x24 to 0x26). Its heaps of earth have
      * no model. */
     if (digging(scene, p) >= 0) return 0;
+    if (unseen(p)) return 1;
     if (p->type == 73 && old) {
         /* Unseen, then faint, whole and with its arms up. */
         if (p->field < 16) return 1;
@@ -1364,7 +1375,7 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     if (p->type == 9 && (p->heading & 1)) body.turn += p->heading == 1 ? 0.6f : -0.6f;
     /* The tusk plant has one set of pictures for all sides: its mouths follow
      * the party. */
-    if (p->type == 56) body.turn = atan2f(-body.x, -body.z);
+    if (p->type == 56 || (p->type == 73 && old)) body.turn = atan2f(-body.x, -body.z);
     ease_place(scene, p->object, p->type != 56, &body);
     body.size = twin->size;
     /* The slime stands up before the party, and from the side it lies as a
@@ -1399,6 +1410,8 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     /* Slime and the robes of the mages spread as they sink. */
     if (p->type == 9 || p->type == 31 || p->type == 32) body.size *= 1.0f + (p->type == 9 ? 0.25f : 0.7f) * (1.0f - act.tall);
     if (act.gone > 0.01f) body.gone = act.gone;
+    /* The face of a Tree Gorgon that stands still is only carved wood. */
+    if (p->type == 18 && (p->field >= 0xfa || p->field >> 2 == 4)) body.asleep = 1;
     if (act.fall > 0.01f) {
         /* It pivots on its heels and lies where it stood, on its back. */
         const float down = sinf(act.fall);

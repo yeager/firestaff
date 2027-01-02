@@ -355,6 +355,8 @@ static void curtain_point(const void *shape, float a, float b, float out[3])
     float down = (s->y1 - s->y0) * b, blown = 0, slope = 0;
     const float deep = 3.6f * fold * (0.55f + 0.45f * b);
     if (s->f->state) {
+        /* Seen along the wall, Original's reaches less far down. */
+        if (s->f->wall != 1) down *= 0.90f;
         /* The wind lifts it from the wall, in waves that run down. DM2 has
          * four pictures of that, shown twice over (fields 0x04 to 0x21). */
         enum { PARTS = 10 };
@@ -375,8 +377,8 @@ static void curtain_point(const void *shape, float a, float b, float out[3])
 
 static void wall_curtain(const DM2_ModernFixture *f, float x0, float x1, float flare)
 {
-    const Dm2Paint cloth = s_dm2gl.sixteen ? (Dm2Paint){ {0.42f, 0.065f, 0.018f}, 4 }
-                                          : (Dm2Paint){ {0.37f, 0.160f, 0.024f}, 4 };
+    const Dm2Paint cloth = s_dm2gl.sixteen ? (Dm2Paint){ {0.29f, 0.043f, 0.013f}, 3 }
+                                          : (Dm2Paint){ {0.27f, 0.125f, 0.018f}, 3 };
     const Dm2Curtain curtain = { f, x0, x1, 34, 92, flare };
     const int first = s_dm2gl.count;
     float inside[3];
@@ -389,6 +391,7 @@ static void wall_curtain(const DM2_ModernFixture *f, float x0, float x1, float f
         float swap[3];
         v->uv[0] = v->uv[1];
         v->uv[1] = a;
+        v->paint[3] = 112; /* cloth */
         memcpy(swap, v->across, sizeof(swap));
         memcpy(v->across, v->along, sizeof(swap));
         memcpy(v->along, swap, sizeof(swap));

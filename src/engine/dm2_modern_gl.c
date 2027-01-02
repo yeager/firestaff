@@ -248,7 +248,7 @@ static const char s_stoneFragment[] =
     " if(vKind==5&&old>0.0)base*=mist>0.0&&vCorners.z>-0.5?vec3(0.26,1.25,1.65):vec3(0.45,1.45,1.25);else if(vKind==5&&mist>0.0)base*=mix(vec3(0.30,0.95,0.55),vec3(1.0),smoothstep(0.08,0.30,vCorners.y));\n"
     /* The clover of those editions has more blue than the hedges, and on the PC
      * the undergrowth has pale dead leaves. */
-    " if(vKind==5&&vCorners.w<-0.5)base*=old<0.5?vec3(0.62,0.66,2.2):mist>0.0?vec3(0.45,1.05,1.7):vec3(1.0,2.5,3.2);\n"
+    " if(vKind==5&&vCorners.w<-0.5)base*=old<0.5?vec3(0.62,0.66,2.2):mist>0.0?vec3(0.45,1.05,0.95):vec3(1.0,2.5,3.2);\n"
     /* Leaves in those editions are a dark blue-green at night. */
     " if(vKind==5&&old>0.0&&sky>0.0&&vCorners.w>-0.5)base*=mix(vCorners.z<-0.5?vec3(0.30,0.42,0.75):vec3(0.45,0.85,1.40),vec3(1.0),smoothstep(0.05,0.11,sky));\n"
     " if(vKind!=5)base*=0.45+0.9*y;\n"
@@ -342,6 +342,8 @@ static const char s_stoneFragment[] =
     " result*=exp(-7.0*max(0.0,max(vLevel.y-0.18,-0.50-vLevel.y)));\n"
     /* The battlements are lost in the dark, though there is a sky. */
     " result*=mix(1.0,vPaint.a>0.0?max(roof,0.35):roof,smoothstep(1.0,4.2,far));\n"
+    /* On the PC the walls of the battlements are bright when they are near. */
+    " if(old<0.5&&roof<1.0&&sky>0.0&&(vKind==0||vKind==3))result*=mix(1.75,1.15,smoothstep(1.7,2.8,far));\n"
     /* The vines sink into the dark behind the near ones. */
     " if(old>0.0&&hedge>0.0&&vKind==3&&vPaint.a>0.0)result*=mix(1.0,0.42,smoothstep(1.6,4.5,far));\n"
     /* In sixteen colors only the walls grow dark with distance, not what
@@ -367,7 +369,7 @@ static const char s_meshVertex[] =
 static const char s_meshFragment[] =
     "#version 330 core\n"
     "in vec3 vAt,vNormal,vColor,vSurface;in vec2 vUv;out vec4 color;\n"
-    "uniform float eye,light,sky,gone,roof,old;uniform vec3 fog;uniform int grid[8],skinned;\n"
+    "uniform float eye,light,sky,gone,roof,old,asleep;uniform vec3 fog;uniform int grid[8],skinned;\n"
     "uniform vec2 stand;uniform sampler2D skin,form;uniform vec3 tint,bounce;\n"
     DM2_LIGHT_GLSL
     DM2_CAMERA_GLSL
@@ -383,7 +385,8 @@ static const char s_meshFragment[] =
     " if(gone>0.0){vec2 speck=floor(vUv*300.0);\n"
     "  if(fract(sin(dot(speck,vec2(12.9898,78.233)))*43758.5453)<gone)discard;}\n"
     " if(skinned==1){vec4 c=texture(skin,vUv),d=texture(form,vUv);if(c.a<0.02)discard;\n"
-    "  albedo=pow(c.rgb,vec3(2.2));rough=max(c.a,0.12);metal=0.0;ao=d.b;glow=d.a*1.6;n=carve(n,d.rg);}\n"
+    "  albedo=pow(c.rgb,vec3(2.2));rough=max(c.a,0.12);metal=0.0;ao=d.b;glow=d.a*1.6;n=carve(n,d.rg);\n"
+    "  if(asleep>0.0){albedo*=1.0-0.93*asleep*min(2.0*glow,1.0);glow*=1.0-asleep;}}\n"
     /* The maps of an item correct the colors of its corners. */
     " if(skinned==2){if(dot(n,toward)<0.0)n=-n;vec4 c=texture(skin,vUv);\n"
     "  albedo*=4.0*c.rgb*c.rgb;rough=clamp(rough+c.a-127.0/255.0,0.2,1.0);n=carve(n,texture(form,vUv).rg);}\n"
@@ -2373,6 +2376,7 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
         maps = maps && bind_item_skin(maps, scene->wait, since);
         g->Uniform1i(uniform(program, "skinned"), !body->kind ? 1 : maps ? 2 : 0);
         g->Uniform1f(uniform(program, "gone"), body->gone);
+        g->Uniform1f(uniform(program, "asleep"), body->asleep);
         g->Uniform1f(uniform(program, "roof"), scene->top >= DM2_SCENE_ROOF ? 1.0f
                      : still ? 0.10f : 0.45f);
         g->Uniform3fv(uniform(program, "tint"), 1, body->kind ? plain : body->tint);

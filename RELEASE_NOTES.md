@@ -105,6 +105,7 @@
 - In DM2 Modern, the wall of stakes has logs behind and points in front, the
   stone bell stands on its wide foot, the reactor and the pump's hose are dark
   steel, and the oaks of the Amiga and FM Towns editions have no hollows.
+- In DM2 Modern, curtains are woven cloth in the colors of each edition, a resting Tree Gorgon keeps its eyes dark, and the hovering skeleton is unseen wherever Original does not show it. Castle walls are lighter close by on the PC, and their shields larger.
 - In DM2 Modern, the spell that harms spirits bursts into blue and white splinters, and the poison spell is a dark green cloud, as in the original. Both looked like colored fireballs.
 - In DM2 Modern, the floating steel balls are lit when they come right up to the party. They were black there.
 - In DM2 Modern, the slime breaks up into puddles when it dies, the two mages sink into a wide heap of robes, and the tusk plant collapses instead of fading away.

@@ -1790,8 +1790,8 @@ static void wall_parapet(const DM2_ModernFixture *f)
 {
     static const Dm2Paint gray = { {0.68f, 0.66f, 0.58f}, 3 }, dark = { {0.10f, 0.095f, 0.085f}, 3 };
     static const Dm2Paint horn = { {0.50f, 0.44f, 0.34f}, 3 };
-    static const float shield[][2] = { {96, 46}, {128, 46}, {128.5f, 66}, {124, 74}, {112, 84},
-                                       {100, 74}, {95.5f, 66} };
+    static const float shield[][2] = { {94, 46}, {130, 46}, {130.5f, 67}, {125.5f, 76}, {112, 87},
+                                       {98.5f, 76}, {93.5f, 67} };
     static const float brow[][2] = { {112, 60}, {99.5f, 53.5f}, {99, 50}, {106, 52}, {112, 55},
                                      {118, 52}, {125, 50}, {124.5f, 53.5f} };
     if (s_dm2gl.sixteen) {
@@ -1826,10 +1826,10 @@ static void wall_parapet(const DM2_ModernFixture *f)
         /* The sculpted mask, file 215. */
         DM2_ModernBody *body = &s_dm2gl.masks[s_dm2gl.mask_count];
         float at[3];
-        wall_at(f, 112, 87, 3.0f, at);
+        wall_at(f, 112, 89, 3.0f, at);
         *body = (DM2_ModernBody){ .model = 215, .x = at[0], .y = at[1], .z = at[2],
             .turn = f->wall == 1 ? 3.1415927f : f->wall == 2 ? -1.5707963f : 1.5707963f,
-            .size = 30.0f * 125.4f / 160.0f, .tint = { 1.35f, 1.33f, 1.25f } };
+            .size = 33.5f * 125.4f / 160.0f, .tint = { 1.6f, 1.57f, 1.45f } };
         if (dm2_modern_body_known(body)) { ++s_dm2gl.mask_count; return; }
     }
     /* Cheeks, forehead and chin. */

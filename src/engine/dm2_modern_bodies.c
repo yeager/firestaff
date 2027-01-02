@@ -173,10 +173,10 @@ static void close_hollows(uint8_t *skin)
                 uint8_t *row = skin + 4 * (size_t)y * SIDE, *to = row + 4 * (size_t)x;
                 const float dark = 1 - between(fmaxf(to[0], fmaxf(to[1], to[2])) / 255.0f, 0.13f, 0.24f);
                 /* There and back again along the strip. */
-                const int far = (way > 0 ? at[4] - x : x - at[4]) % (2 * wide);
-                const uint8_t *bark = row + 4 * (size_t)(at[4] + way * (far < wide ? far : 2 * wide - far));
+                const int step = (way > 0 ? at[4] - x : x - at[4]) % (2 * wide);
+                const uint8_t *bark = row + 4 * (size_t)(at[4] + way * (step < wide ? step : 2 * wide - step));
                 if (to[DM1_MODERN_SKIN_BYTES + 2] < 220) to[DM1_MODERN_SKIN_BYTES + 2] = 220;
-                if (far >= 0)
+                if (step >= 0)
                     for (int k = 0; k < 3; ++k) to[k] = (uint8_t)((float)to[k] + dark * ((float)bark[k] - (float)to[k]));
             }
     }
