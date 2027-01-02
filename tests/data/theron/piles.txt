@@ -17,3 +17,11 @@ lift 60 125 3fff
 wait 1
 pile 0 56 83 117 129 2815
 lift 58 118 2815
+# What stands far off, as the original program draws it (every one of these
+# views was compared with it point by point): the hole in the ceiling to the
+# right ends a tile before the wall beside the party, and a picture that is
+# only one row high is not drawn.
+stand 3 7 8 0
+looks 176 56 24 10 0x4b8b27d2
+stand 2 11 11 0
+looks 56 88 24 10 0xc9f7004

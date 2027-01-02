@@ -21617,6 +21617,7 @@ static int m11_theron_burst(int type, int attack, int forward, int side, int cel
 static int m11_theron_burst_near(int type, int attack, unsigned int tick,
                                  unsigned char* framebuffer, int fbW, int fbH);
 static int m11_theron_far_hole_shift(int graphic, int flip);
+static int m11_theron_far_hole_end(int graphic, int flip);
 static int m11_theron_object_plan(int graphic, int row, int cell, int alcove, int pile,
                                   DM1_ItemSpriteBlitPlan* plan);
 static void m11_theron_object_blit(const M11_AssetSlot* slot, const DM1_ItemSpriteBlitPlan* plan,
@@ -75232,7 +75233,7 @@ static int m11_theron_piece_blit(const M11_GameViewState* state,
                                  const M11_DM1ZoneBlit* blit, int transparentColor) {
     const M11_AssetSlot* slot;
     unsigned int graphic;
-    int x, y, w, h, flip = 0, row, column;
+    int x, y, w, h, flip = 0, row, column, end;
     if (!s_m11_theron_dim_panels || !state || !state->assetsAvailable || !framebuffer || !blit) {
         return 0;
     }
@@ -75242,6 +75243,7 @@ static int m11_theron_piece_blit(const M11_GameViewState* state,
     h = blit->height;
     if (!theron_dm1_piece_rect(blit->graphicIndex, &x, &y, &w, &h, &flip)) return 0;
     x += m11_theron_far_hole_shift(blit->graphicIndex, flip);
+    end = m11_theron_far_hole_end(blit->graphicIndex, flip);
     graphic = m11_wallset_graphic_index_for_state(state, (unsigned int)blit->graphicIndex);
     if (graphic == M11_GFX_UNAVAILABLE) return 0;
     slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, graphic);
@@ -75250,7 +75252,7 @@ static int m11_theron_piece_blit(const M11_GameViewState* state,
     for (row = 0; row < h && y + row < 136; ++row) {
         int fbY = M11_VIEWPORT_Y + y + row;
         if (y + row < 0 || fbY >= fbH) continue;
-        for (column = 0; column < w && x + column < 224; ++column) {
+        for (column = 0; column < w && x + column < end; ++column) {
             int fbX = M11_VIEWPORT_X + x + column;
             unsigned char pixel =
                 slot->pixels[row * slot->width + (flip ? w - 1 - column : column)];

@@ -1686,6 +1686,15 @@ static int m11_theron_far_hole_shift(int graphic, int flip)
     return graphic == 64 && flip && s_m11_theron_wall_edge[2] ? 8 : 0;
 }
 
+/* With a wall beside the party on the right the same hole ends one tile before
+ * the walls that hide it.  0: it is drawn whole. */
+static int s_m11_theron_hole_end;
+
+static int m11_theron_far_hole_end(int graphic, int flip)
+{
+    return graphic == 64 && flip && s_m11_theron_hole_end ? s_m11_theron_hole_end : 224;
+}
+
 /* Where a picture starts.  The original draws pairs of columns.  A picture cut
  * on its left, by the edge of the view or by a wall in front, loses whole pairs
  * and what is left of it starts at the cut. */
@@ -1694,6 +1703,15 @@ static int m11_theron_left(int left, int depth, int side, int* edge)
     *edge = depth < 1 || depth > 3 ? 0 : side > 0 ? s_m11_theron_wall_edge[depth]
           : side < 0 ? s_m11_theron_left_edge : 0;
     return left < *edge ? *edge - ((*edge - left) & ~1) : left & ~1;
+}
+
+/* A picture of one or two pairs of columns that lies inside a tile moves to the
+ * end of the tile: the original has no routine for the places in between
+ * (US edition, $D53C-$D5C1).  start is the first column in drawing direction. */
+static int m11_theron_tile_shift(int start, int pairs)
+{
+    int first = (start & 7) >> 1;
+    return first && first + pairs < 4 ? 2 * (4 - first - pairs) : 0;
 }
 
 static int s_m11_theron_object_edge;
@@ -1714,11 +1732,15 @@ static int m11_theron_object_plan(int graphic, int row, int cell, int alcove, in
     if (placed > 0) {
         rawX = x;
         w += x;
+        /* A single row or column is left out. */
+        if (w - x < 2 || h < 2) return -1;
         x = m11_theron_left(x, square > 8 ? 0 : 3 - square / 3,
                             square > 8 ? 0 : square % 3 == 2 ? 1 : square % 3 == 1 ? -1 : 0, &s_m11_theron_object_edge);
         plan->draw_x = M11_VIEWPORT_X + x;
         plan->draw_y = M11_VIEWPORT_Y + y;
         plan->draw_w = x < s_m11_theron_object_edge ? w - x : w - rawX;
+        if (x >= s_m11_theron_object_edge)
+            plan->draw_x += m11_theron_tile_shift(x, (plan->draw_w + 1) >> 1);
         plan->draw_h = h;
         plan->palette_index = dark;
         plan->scale_units = size;
@@ -1769,16 +1791,28 @@ static int m11_theron_fitting_blit(const M11_AssetSlot* slot, int view, unsigned
     int mirrored = view == 1 || view == 6 || view == 11;
     if (!screen ||
         !theron_dm1_fitting_place(screen, graphic, view, &left, &top, &w, &h, &size, &dark)) return 0;
+    edge = view == 2 || view == 7 ? s_m11_theron_left_edge : 0;
+    /* A single row or column is left out. */
+    if (w < 2 || h < 2 || left + w - 1 <= edge) return 1;
+    edge = 0;
     canvasX = screen->fittings[graphic - THERON_DM1_FIRST_WALL].canvasX;
     canvasY = screen->fittings[graphic - THERON_DM1_FIRST_WALL].canvasY;
     if (mirrored) {
         right = (left + w - 1) | 1;
         left = right - ((w - 1) | 1);
+        dx = m11_theron_tile_shift(7 - (right & 7), (right - left + 1) >> 1);
+        left -= dx;
+        right -= dx;
     } else {
         right = left + w;
         left = m11_theron_left(left, view < 5 ? 3 : view < 10 ? 2 : 1,
                                view == 4 || view == 9 ? 1 : view == 2 || view == 7 ? -1 : 0, &edge);
         right = left < edge ? edge + ((right - edge - 1) | 1) : left + ((w - 1) | 1);
+        if (left >= edge) {
+            dx = m11_theron_tile_shift(left, (right - left + 1) >> 1);
+            left += dx;
+            right += dx;
+        }
     }
     for (dy = 0; dy < h; ++dy) {
         int fromY = canvasY + dy * 32 / size, y = top + dy;
@@ -1859,7 +1893,7 @@ static int m11_theron_effect_blit(const TheronDm1Effect* effect, int square,
     int depth = square > 8 ? 0 : 3 - square / 3, side = square > 8 ? 0 : square % 3;
     int first = side ? s_m11_theron_clip[side - 1][depth][0] : 0;
     int last = side ? s_m11_theron_clip[side - 1][depth][1] : 223;
-    int left = effect->x, right = left + effect->width - 1, cut = 0, pairs, dx, dy, drawn = 0;
+    int left = effect->x, right = left + effect->width - 1, cut = 0, pairs, shift, dx, dy, drawn = 0;
     if (left < 0) {
         cut = -left >> 1;
         left = 0;
@@ -1871,11 +1905,13 @@ static int m11_theron_effect_blit(const TheronDm1Effect* effect, int square,
     if (right > last) right = last;
     if (left >= right) return 0;
     pairs = ((right - left) >> 1) + 1;
+    shift = m11_theron_tile_shift(effect->mirrored ? 7 - (right & 7) : left & 7, pairs);
+    if (effect->mirrored) shift = -shift;
     for (dy = 0; dy < effect->height; ++dy) {
         int fromY = dy * 32 / effect->size32, y = effect->y + dy;
         if (y < 0 || y >= 136 || originY + y >= fbH || fromY >= effect->sourceHeight) continue;
         for (dx = 0; dx < 2 * pairs; ++dx) {
-            int x = effect->mirrored ? (right | 1) - dx : (left & ~1) + dx;
+            int x = shift + (effect->mirrored ? (right | 1) - dx : (left & ~1) + dx);
             int fromX = (cut + (dx >> 1)) * 32 / effect->size32 * 2 + (dx & 1);
             uint8_t pixel;
             if (x < 0 || x >= 224 || originX + x >= fbW || fromX >= effect->sourceWidth) continue;
@@ -1992,6 +2028,11 @@ void M11_GameView_Draw(M11_GameViewState* state, unsigned char* framebuffer,
         M11_ViewportCell cell;
         s_m11_theron_left_edge = m11_sample_viewport_cell(state, 0, -1, &cell) &&
             m11_viewport_cell_is_wall_like(&cell) ? 32 : 0;
+        s_m11_theron_hole_end = 0;
+        if (!s_m11_theron_wall_edge[2] && m11_sample_viewport_cell(state, 0, 1, &cell) &&
+            m11_viewport_cell_is_wall_like(&cell))
+            s_m11_theron_hole_end = m11_sample_viewport_cell(state, 1, 1, &cell) &&
+                m11_viewport_cell_is_wall_like(&cell) ? 160 : 184;
     }
     m11_theron_clips(state);
     if (M11_GameView_Dm1OriginalFrozen(state)) {

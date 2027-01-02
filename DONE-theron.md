@@ -18501,3 +18501,17 @@ boxes at the top and the spell panel were compared point by point.
   The boxes were read from the original's memory in all places where things lie:
   the 266 that could be read in both agree to within a point. Read in bank
   0x70, 0x0AE0-0x0B67, and bank 0x6D, 0x10C5-0x1164; test `theron_dm1_piles`.
+- The random walks went on to about 6,000 steps with the same result. A save the
+  original writes after a won dungeon is the same, byte for byte, as the one
+  Firestaff writes from the same party, also with changed statistics and skills.
+- The last differences in the dungeon view were traced in the original program:
+  - A scaled picture of one or two pairs of columns that lies inside a tile is
+    drawn at the tile's far end, since there is no routine for the places in
+    between (bank 0x69, $D53C-$D5C1). This moves distant keyholes four pixels
+    and a flying dagger two. A picture of a single row or column is not drawn.
+  - With a wall beside the party on the right, the hole in the ceiling two
+    squares ahead to the right ends one tile before the walls that hide it.
+  - The carved letters leave the place of a full stop empty.
+  Of 7,676 views of the dungeon without monsters 7,581 are now the same pixel by
+  pixel, and the others are explained in TODO-theron.md. Spells and thrown
+  things agree in all 2,464 pictures taken in dungeons 1 and 7.

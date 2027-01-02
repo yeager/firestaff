@@ -1797,6 +1797,10 @@ static int build_font(const Block* b, Graphic* set)
                            0x6000u + (start & 0x1fffu), block_byte(b, start), &pic)) {
                 graphic_draw(&set[258], &pic, 0, 0, kColour);
                 picture_free(&pic);
+                /* The strip has a full stop after Z, but the original leaves
+                 * its place empty ("THROW IT", "FIRE WHIRL"). */
+                for (row = 0; row < 8; ++row)
+                    memset(set[258].pixels + row * 288 + 26 * 8, 10, 8);
             }
             break;
         }

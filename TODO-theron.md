@@ -26,19 +26,17 @@ and `src/engine/m11_theron_campaign.inc`.
    its selected output through scene and dungeon transitions. Ultrawide output
    preserves the original viewport proportions.
 4. Finish the comparison with the original program. The dungeon view has been
-   compared in 8,356 views, which is every open square and direction the
-   original could be brought to in 25 levels of the seven dungeons, without
-   monsters: 8,165 are identical pixel by pixel. About 100 of the others show
-   holes in the ceiling that the measuring itself opened. Known small
-   differences: 24 pixels at the edge of a far hole in the ceiling beside a
-   wall, single pixels beside distant wall texts, a full stop in distant wall
-   texts, and far wall fittings that show round a corner. Monsters have been
-   compared at every distance and in every pose. Spells, thrown
+   compared in 7,676 views without monsters in 23 levels: 7,581 are identical
+   pixel by pixel. In three of those levels 86 others show holes in the
+   ceiling or open false walls that the measuring itself made, or what the
+   original reads outside the level above. Known small differences: one pixel
+   in seven views, most at the left edge where a distant wall text begins, and
+   four pixels on the near right wall at two places in dungeon 1. Monsters
+   have been compared at every distance and in every pose. Spells, thrown
    objects and explosions have been compared in dungeons 1 and 7 on every
-   square of the view. What is left: one small weapon in flight two squares
-   ahead stands two pixels nearer the middle than in the original, and the
-   original's fire on the party's own square has white dots that come from
-   reading past its own table; neither is copied. Sounds and music follow the
+   square of the view. What is left: the original's fire on the party's own
+   square has white dots that come from reading past its own table; that is not
+   copied. Sounds and music follow the
    program, also in the scenes (see DONE-theron.md); left are the short silence
    before the background track starts over, which depends on the CD drive, and
    the exact shape of the CD fade, which is the console BIOS's and here a
