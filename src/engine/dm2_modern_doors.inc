@@ -17,13 +17,6 @@ static const Dm2Paint s_doorBand = { {0.10f, 0.065f, 0.035f}, 1 };
 
 static const Dm2Paint s_doorBrass = { {1.05f, 0.45f, 0.06f}, 1 };
 
-static void door_plate(const DM2_ModernFixture *f, float x0, float y0, float x1, float y1,
-                       float from, float out, float bevel, int kind, int grain, const Dm2Paint *paint)
-{
-    const float at[4][2] = { {x0, y0}, {x1, y0}, {x1, y1}, {x0, y1} };
-    wall_plate(f, at, 4, from, out, bevel, kind, grain, paint);
-}
-
 /* A spot of rust that runs down. */
 static void door_streak(const DM2_ModernFixture *f, float x, float y, float tall, float wide, float out)
 {
@@ -265,7 +258,7 @@ static float relief_shade(int type, float x, float y)
 static void dye_sun(float x, float y, float edge, int face, float c[3])
 {
     const float r = hypotf(x - 48, y - 34), n = craft_noise(x, y, 0.13f, 344), fine = craft_noise(x, y, 0.45f, 345);
-    const float moss = fminf(1.0f, 0.85f * fmaxf(0.0f, 2.6f * (n + 0.35f * fine - 0.42f + 0.22f * fmaxf(0.0f, 1 - fabsf(r - 21) / 10))));
+    const float moss = fminf(1.0f, 0.85f * fmaxf(0.0f, 4.0f * (0.7f * n + 0.9f * fine - 0.60f + 0.26f * fmaxf(0.0f, 1 - fabsf(r - 21) / 12))));
     const float stone[3] = { 1.15f, 1.17f, 1.05f }, gold[3] = { 1.9f, 0.62f, 0.02f }, green[3] = { 0.07f, 0.33f, 0.16f };
     const float shade = relief_shade(4, x, y), light = 1 - fminf(1.0f, hypotf(x - 41, y - 27) / 32);
     const float rim = r < 19 ? (0.25f + 1.1f * light) * (0.70f + 0.6f * craft_noise(x * 2.2f, y * 0.35f, 0.3f, 347)) * (1 - 0.6f * powf(r / 19, 6)) * (fabsf(x - 48) < 0.7f ? 0.1f : 1) : shade;
@@ -549,6 +542,19 @@ static void craft_button(const DM2_ModernFixture *f, int which)
     }
 }
 
+/* As block_point, with fuller corners so that no gap opens where four meet. */
+static void door_stone_point(const void *shape, float a, float b, float to[3])
+{
+    const Dm2Block *s = shape;
+    const float turn = 6.2831853f * a, rise = 3.1415927f * (0.01f + 0.98f * b);
+    const float d[3] = { sinf(rise) * cosf(turn), -cosf(rise), sinf(rise) * sinf(turn) };
+    const float five = powf(powf(fabsf(d[0]), 5) + powf(fabsf(d[1]), 5) + powf(fabsf(d[2]), 5), 0.2f);
+    const float ten = powf(powf(fabsf(d[0]), 11) + powf(fabsf(d[1]), 11) + powf(fabsf(d[2]), 11), 1.0f / 11);
+    const Dm2Block full = { s->f, s->frame, s->x, s->y, s->out, s->wide * five / ten, s->tall * five / ten,
+                            s->deep * five / ten, s->taper, s->rough };
+    block_point(&full, a, b, to);
+}
+
 /* As stand_block, with as many faces as a stone in a pile needs. */
 static void door_stone(const Dm2Frame *frame, const DM2_ModernFixture *f, float x, float y, float out,
                        float wide, float tall, float deep, float taper, float rough, const Dm2Paint *paint)
@@ -556,7 +562,7 @@ static void door_stone(const Dm2Frame *frame, const DM2_ModernFixture *f, float 
     const Dm2Block block = { f, frame, x, y, out, wide, tall, deep, taper, rough };
     float middle[3];
     wall_at(f, x, y, out, middle);
-    add_patch(block_point, &block, 28, 16, 3, middle,
+    add_patch(door_stone_point, &block, 28, 16, 3, middle,
               (float[2]){ 4 * (wide + deep) / 125.0f, 2 * tall / 125.0f }, paint, 0);
 }
 

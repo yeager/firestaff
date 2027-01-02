@@ -789,6 +789,14 @@ def lion_limits():
     return keep
 
 
+def lion_fur(c):
+    """The red mane and loins become brown, and the skin more yellow."""
+    c = bright(1.45)(c) * (1.0, 1.0, 0.66)
+    red = np.clip((c[..., :1] / np.maximum(c[..., 1:2], 1e-4) - 1.35) / 0.5, 0, 1)
+    fur = c[..., :1] * (0.92, 0.56, 0.24)
+    return c * (1 - red) * (1.0, 1.06, 0.90) + fur * red
+
+
 LION_LOW = ((0.50, -0.85, 0.10), (0.35, -0.65, 0.65), (0.10, -0.65, 0.75))
 LION_READY = stance(
     drop=0.04, shift=(0, -0.06), hips=(-2, 0, 0), chest=(-10, 0, 0), head=(-4, 0, 0), curl=(0, 0), splay=(0, 0),
@@ -810,8 +818,8 @@ RIGS[182] = dict(
     relax=8,
     walk=lambda t: swagger(LION, t, LION_LOW, mirrored(LION_LOW), stride=0.13, lift=0.10, lean=8, rest=LION_FEET),
     strike=lambda u: biped_pose(LION, between_two(LION_READY, LION_BLOW)(u)),
-    stretch=(1.1, 1, 1.1),
-    grade=lambda c: bright(1.25)(c) * (1.0, 1.0, 0.72),
+    stretch=(1.25, 1, 1.2),
+    grade=lion_fur,
     **tall(92),
 )
 

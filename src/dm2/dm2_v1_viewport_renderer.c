@@ -11968,6 +11968,7 @@ static void dm2_v1_render_hole_rain(DM2_V1_ViewportState *s,
                   (uint32_t)(count - 60));
     end = count - 16 - (int)(s->source_rand24(s->source_rand_user) & 0x1fu);
     /* Modern mode lets its own rain fall. */
+    dm2_modern_tap_rain(&rainfall);
     if (start >= end || dm2_modern_tap_armed()) goto done;
     packed = calloc((size_t)row * (size_t)height / 2u, 1u);
     rain = calloc((size_t)row * (size_t)cut_h, 1u);

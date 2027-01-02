@@ -868,7 +868,6 @@ typedef struct WallScreen { uint8_t type; float x0, y0, x1, y1, out, relight; } 
 static const WallScreen *wall_screen(int type)
 {
     static const WallScreen screens[] = {
-        { 42, 89, 37, 136, 80, 3.6f, 1 },
         { 76, 94, 50, 127, 81, 24.6f, 1 },
         { 77, 94, 50, 127, 81, 24.6f, 1 },
         { 91, 86, 21, 134, 56, 6.8f, 0 },
@@ -933,13 +932,50 @@ static int cut_whole(const DM2_ModernPicture *p, int side, float out, float fron
 int dm2_modern_wall_fixture_known(int type)
 {
     static const uint8_t built[] = { 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 23, 25, 26, 28, 29, 30, 31, 33, 35, 36, 37,
-        39, 41, 43, 44, 45, 46, 48, 51, 54, 56, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69, 70, 71, 73, 74, 75, 78, 81, 82, 84, 85, 86, 87, 89, 90, 92, 94, 95, 96, 97,
+        39, 41, 42, 43, 44, 45, 46, 48, 51, 54, 56, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69, 70, 71, 73, 74, 75, 78, 81, 82, 84, 85, 86, 87, 89, 90, 92, 94, 95, 96, 97,
         99, 100, 104,
-        111, 112, 113, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125,
+        111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125,
         126, 127, 128, 129 };
     for (size_t i = 0; i < sizeof(built); ++i) if (built[i] == type) return 1;
     if (wall_screen(type)) return 2;
     return type == 27 || type == 53 || type == 55 || type == 80 ? 2 : 0;
+}
+
+/* A wall text comes as its board, one of three pictures of the GRAPHICSSET,
+ * and then its letters in the same place (dm2_v1_draw_wall_sign). */
+static int text_board(const DM2_ModernPicture *p)
+{
+    return p->kind == DM2_MODERN_ORNAMENT && p->category == 8 && p->field >= 0xfc && p->field <= 0xfe;
+}
+
+/* The goods, prices and name in the window of a shop follow its picture. */
+static int in_shop(const DM2_ModernPictures *list, int i)
+{
+    const DM2_ModernPicture *p = &list->pictures[i];
+    if (p->kind != DM2_MODERN_ITEM) return 0;
+    for (int k = i - 1; k >= 0; --k) {
+        const DM2_ModernPicture *q = &list->pictures[k];
+        if (q->kind == DM2_MODERN_ITEM && q->side == p->side && q->forward == p->forward) continue;
+        return q->kind == DM2_MODERN_ORNAMENT && q->category == 9 && q->type == 114 && q->side == p->side &&
+            q->forward == p->forward;
+    }
+    return 0;
+}
+
+static int add_text_board(DM2_ModernScene *scene, const DM2_ModernPicture *p, int set, int beside,
+                          float out)
+{
+    DM2_ModernFixture *f;
+    if (scene->fixture_count >= DM2_SCENE_FIXTURE_MAX) return 0;
+    f = &scene->fixtures[scene->fixture_count++];
+    memset(f, 0, sizeof(*f));
+    f->type = DM2_MODERN_BOARD;
+    f->wall = !beside ? 1 : p->side > 0 ? 2 : 3;
+    f->x = (float)p->side - (!beside ? 0.0f : p->side > 0 ? 0.5f : -0.5f);
+    f->z = (float)p->forward - (beside ? 0.0f : 0.5f);
+    f->out = out;
+    f->state = set;
+    return 1;
 }
 
 /* Ladders, fences, pipes and the like stand out from their wall. */
@@ -1014,7 +1050,7 @@ static const CreatureTwin *creature_twin(int type)
         { 0, 100, 0, 1.0f, 0.0f, {1.35f, 1.05f, 0.80f} },   /* Thorn Demon */
         { 9, 109, 0, 1.0f, 0.0f, {1.9f, 1.4f, 2.0f} },   /* slime */
         { 14, 114, 0, 1.0f, 0.0f, {1.6f, 1.45f, 1.4f} },  /* barbarian */
-        { 15, 115, 0, 1.0f, 0.0f, {0.80f, 1.02f, 0.50f} },  /* cave crawler */
+        { 15, 115, 0, 1.0f, 0.0f, {0.84f, 1.20f, 0.42f} },  /* cave crawler */
         { 18, 118, 0, 1.0f, 0.0f, {0.42f, 0.38f, 0.36f} },  /* Tree Gorgon */
         { 34, 134, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.6f} },  /* merchants */
         { 67, 167, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.6f} },
@@ -1322,6 +1358,7 @@ static const ItemTwin s_items[] = {
     { 21, 52, 52, 10, 5, 1, 540, PLAIN, 0 },
     { 21, 1, 1, 10, 1, 1, 505, PLAIN, 0 },    /* waterskin */
     { 21, 5, 5, 10, 0, 1, 533, PLAIN, 0 },    /* compass */
+    { 21, 12, 13, 10, 9, 1, 517, {1.5f, 1.15f, 0.25f}, 0 }, /* yellow keys */
     { 21, 9, 16, 10, 9, 1, 517, PLAIN, 0 },   /* keys */
     { 21, 17, 24, 10, 17, 1, 561, {1.5f, 1.15f, 0.40f}, 0 },
     { 21, 25, 25, 10, 25, 1, 575, {1.15f, 1.3f, 1.55f}, 0 }, /* boulder */
@@ -1364,7 +1401,7 @@ static void aim_flyer(const DM2_ModernPicture *p, DM2_ModernBody *body)
  * in the air.
  * Depth and height follow the row where DM2 put its foot. */
 static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
-                    const DM2_ModernQuad *place, int aside)
+                    const DM2_ModernQuad *place, int aside, int shown)
 {
     static const ItemTwin crafted = { 0, 0, 0, 0, 0, 1, 0, {1.0f, 1.0f, 1.0f}, 0 };
     DM2_ModernBody body = {0};
@@ -1374,7 +1411,7 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
     const int flies = p->kind == DM2_MODERN_MISSILE;
     /* DM2 draws what lies about smaller than its picture, by this much at any
      * distance: 0.81 of it in the near row of the next square. */
-    const float part = flies ? 1.0f : 0.74f;
+    const float part = flies ? 1.0f : shown ? 0.76f : 0.74f;
     int laid = 0, wide;
     if (p->category < 16 || p->category > 21 || (p->field > 1 && !flies) || !s_known ||
         scene->body_count >= DM2_SCENE_BODY_MAX) return 0;
@@ -1417,6 +1454,12 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
         else if (body.kind == 1 && p->category != 19) body.lean = 0.5f;
         body.y = -(foot - (turned ? 0.5f * (float)p->h : 0)) * depth / DM2_SCENE_FOCAL;
         laid = 1;
+    } else if (shown) {
+        /* Before the glass of a shop, leaning back to show its top. */
+        if (body.kind == 1 && p->category != 19) body.lean = 0.5f;
+        body.z = (float)p->forward - 0.5f - (body.kind == 2 ? 0.13f : 0.075f);
+        body.y = -foot * ((float)p->forward - 0.5f + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+        laid = 1;
     } else if (square_solidity(scene, p)) {
         for (int i = 0; i < scene->niche_count && !laid; ++i) {
             const DM2_ModernNiche *n = &scene->niches[i];
@@ -1446,6 +1489,11 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
                 body.y = (f->type == 77 ? 0.302f : 0.360f) - DM2_SCENE_GROUND;
                 body.z = -body.y * DM2_SCENE_FOCAL / fmaxf(foot, 1.0f) - DM2_SCENE_EYE;
                 body.z = fminf(f->z + 0.25f, fmaxf(f->z - 0.22f, body.z));
+                /* A thin thing on the far rim is seen edge on. */
+                if (f->type == 77 && body.kind == 1 && p->category != 19) {
+                    body.lean = 0.6f;
+                    body.y += 0.02f;
+                }
             } else {
                 body.z = f->z - 0.05f;
                 body.y = -foot * (body.z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
@@ -1900,6 +1948,13 @@ static int door_button(const DM2_ModernPicture *p)
         (float)(p->w > p->h ? p->w : p->h) * ((float)p->forward + DM2_SCENE_EYE) <= 60.0f);
 }
 
+/* Under the open sky nothing else darkens a door with its distance, as the
+ * palette of DM2 does. */
+static float door_shade(const DM2_ModernScene *scene, const DM2_ModernPicture *p)
+{
+    return !scene->sky || p->forward < 2 ? 1.0f : p->forward == 2 ? 0.50f : 0.16f;
+}
+
 /* Builds the door that the recorder marks (GDAT category 14) and its posts.
  * The mark holds the type, the fitting, the way it opens and its state: 0 is
  * open, 4 shut and 5 broken. */
@@ -1942,6 +1997,7 @@ static void add_door(DM2_ModernScene *scene, const DM2_ModernPictures *list, int
         body->x = (float)p->side + (leaves ? (side ? 1.0f : -1.0f) * open * 48.0f / DOOR_UNIT : 0.0f);
         body->y = (DM2_SCENE_HORIZON - 103.0f + (leaves ? 0.0f : 88.0f * open)) / DOOR_UNIT;
         body->z = (float)p->forward;
+        body->tint[0] = door_shade(scene, p);
     }
 }
 
@@ -1964,6 +2020,7 @@ static void add_door_button(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     body->y = (DM2_SCENE_HORIZON - ((float)p->y + 0.5f * (float)p->h)) * depth / DM2_SCENE_FOCAL -
         6.5f / DOOR_UNIT;
     body->z = (float)p->forward - 0.10f;
+    body->tint[0] = door_shade(scene, p);
     if (scene->style && !p->side && !aside) {
         const float from = body->z, before = before_the_hedge(scene, p, out);
         if (before < from) {
@@ -2000,7 +2057,7 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         if (distant && aside) continue;
         if (!beside && p->side && p->pixels &&
             (p->kind == DM2_MODERN_ALCOVE || (p->kind == DM2_MODERN_ORNAMENT &&
-                                              (p->category == 9 || p->category == 22))))
+                                              (p->category == 9 || p->category == 22 || text_board(p)))))
             holder = &list->pictures[i];
         if (p->kind == DM2_MODERN_ALCOVE && !chamber && p->pixels && add_niche(scene, p, aside)) continue;
         if (!beside && p->side && (holder == &list->pictures[i] || shown_in(p, holder))) {
@@ -2038,10 +2095,16 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             if (!aside) add_veil(scene, p, palette);
             continue;
         }
+        const int shop = in_shop(list, i);
+        const int letters = i && !p->category && text_board(p - 1) && p->kind == DM2_MODERN_ORNAMENT;
+        if (text_board(p) && add_text_board(scene, p, p->type, beside,
+                                        scene->style ? out : 0.0f)) continue;
         if (!place_picture(scene, p, i, &quad) ||
             scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
         if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE ||
-             p->kind == DM2_MODERN_MISSILE) && add_item(scene, p, &quad, aside)) continue;
+             p->kind == DM2_MODERN_MISSILE) && add_item(scene, p, &quad, aside, shop)) continue;
+        /* The glass of the window is built. */
+        if (shop && p->category == 9) continue;
         if (p->kind == DM2_MODERN_FLOOR && add_floor_thing(scene, p, &quad)) continue;
         if (distant) {
             const int done = add_distance(scene, p, palette, &quad);
@@ -2063,6 +2126,9 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             quad.w *= 1.06f;
             quad.h *= 1.03f;
         }
+        /* It rains out there. */
+        const int wet = !scene->sky && list->rain && p->kind == DM2_MODERN_FLOOR && !beyond &&
+            p->category == 10 && p->field == 202;
         quad.flip = p->flip;
         quad.sky = distant;
         quad.key = image->key;
@@ -2071,6 +2137,11 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         quad.texture_h = image->h;
         quad.relight = p->kind == DM2_MODERN_ENVIRONMENT || scene->sky ||
             p->kind == DM2_MODERN_OTHER ? 0.0f : 1.0f;
+        if (wet) {
+            quad.effect = 25;
+            quad.tone[0] = list->rain_turn == 3 ? 1.0f : list->rain_turn == 1 ? -1.0f : 0.0f;
+            quad.tone[1] = (0.10f + 0.11f * (float)list->rain) * fminf(1.0f, 0.3f + quad.w / 140.0f);
+        }
         if (p->category == 10 && p->type == 65) {
             /* The gate that the reactor opens: four pictures of one whirl. */
             quad.effect = 8;
@@ -2107,6 +2178,9 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         if (p->kind == DM2_MODERN_ORNAMENT && p->category == 9 && wall_screen(p->type) &&
             !cut_screen(wall_screen(p->type), &hung, p->side,
                         scene->style ? out : 0.0f, &quad)) continue;
+        if (shop && !cut_whole(&hung, p->side, scene->style ? out : 0.0f, p->category ? 6.0f : 3.7f, &quad)) continue;
+        if (letters && (beside ||
+                          !cut_whole(&hung, p->side, scene->style ? out : 0.0f, 3.3f, &quad))) continue;
         /* What has built parts around it goes as far out as they do. */
         if (p->kind == DM2_MODERN_ORNAMENT && p->category == 9 && !beside &&
             !wall_screen(p->type) && dm2_modern_wall_fixture_known(p->type) == 2 &&

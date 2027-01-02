@@ -597,12 +597,19 @@ static const char s_spriteFragment[] =
     " if(effect==9)return whirl();if(effect>=10)return blaze(effect==10);\n"
     " if(effect==7){float r=length(2.0*uv-1.0);return vec4(0.45,0.80,1.0,0.5*exp(-4.0*r*r)*smoothstep(1.0,0.6,r));}\n"
     " return effect==3?drizzle(vec3(0.95,0.02,0.02),vec3(0.50,0.0,0.01)):drizzle(vec3(0.45,0.85,1.0),vec3(0.05,0.45,0.95));}\n"
-    "void main(){if((effect<13||effect>16)&&vStands.z<50.0&&hidden(vStands,eye))discard;if(effect!=0){color=special();\n"
+    /* Rain that falls through an opening: three sheets of short streaks, the
+     * far ones finer. */
+    "float rainfall(){float a=0.0;for(int i=0;i<3;i++){float k=float(i),n=22.0+11.0*k;\n"
+    "  float x=(uv.x+puffTone.x*0.55*uv.y)*n+5.3*k,g=floor(x),y=uv.y*(4.5+k)-seconds*(4.2+1.3*pick(vec2(g,k+3.0)))+9.0*pick(vec2(g,k+7.0));\n"
+    "  vec2 f=vec2(x-g-0.2-0.6*pick(vec2(g,floor(y)+19.0)),fract(y));float wide=max(0.13,0.75*fwidth(x));\n"
+    "  a=max(a,step(pick(vec2(g+31.0*k,floor(y))),puffTone.y)*smoothstep(wide,0.3*wide,abs(f.x))*min(1.0,0.16/wide)\n"
+    "   *smoothstep(0.0,0.10,f.y)*smoothstep(0.36,0.26,f.y)*(0.95-0.22*k));}return a;}\n"
+    "void main(){if((effect<13||effect>16)&&vStands.z<50.0&&hidden(vStands,eye))discard;if(effect!=0&&effect!=25){color=special();\n"
     " color.rgb*=shade;if(color.a<0.004)discard;return;}\n"
     " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
     /* The torch warms the painted colors a little. */
     " c.rgb=mix(c.rgb,c.rgb*vec3(1.07,0.98,0.84),relight);\n"
-    " c.rgb*=shade;\n"
+    " c.rgb*=shade;if(effect==25)c.rgb=mix(c.rgb,vec3(0.80,0.84,0.90),rainfall());\n"
     /* Only the sky is beyond the mist. */
     " if(mist>0.0&&vStands.z<20.0)c.rgb=mix(c.rgb,fog,mist*smoothstep(2.0,5.6,seen_from(vStands).z+eye+0.3));\n"
     " color=c;}\n";
@@ -2179,7 +2186,7 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
     g->DepthMask(GL_FALSE);
     for (int i = 0; i < scene->quad_count; ++i) {
         const DM2_ModernQuad *quad = &scene->quads[i];
-        if (!quad->effect && !picture_texture(quad)) continue;
+        if ((!quad->effect || quad->effect == 25) && !picture_texture(quad)) continue;
         g->Uniform1i(uniform(program, "effect"), quad->effect);
         g->Uniform4fv(uniform(program, "puffTone"), 1, quad->tone);
         /* All clouds share one clock. Flames must not keep time together. */

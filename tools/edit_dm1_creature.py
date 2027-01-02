@@ -724,11 +724,15 @@ def axe_warrior(model):
 
 
 def lion_man(model):
-    """DM2: yellow skin under a red-brown mane and kilt, with short fur on the smooth limbs and belly."""
+    """DM2: yellow skin under a brown mane and kilt, with short fur on the smooth limbs and a bare chest."""
     p, _, at = model.texels()
     colour = model.maps["colour"][at]
     hair = np.clip((0.44 - colour @ (0.3, 0.5, 0.2)) / 0.14, 0, 1) * ((np.abs(p[:, 0]) < 0.5) & (p[:, 1] > 0.3))
-    hair = (hair * (1 - ((np.abs(p[:, 0]) < 0.10) & (p[:, 2] > 0.33))))[:, None]
+    hair = (hair * (1 - ((np.abs(p[:, 0]) < 0.10) & (p[:, 2] > 0.33))))
+    chest = ramp((1.30 - p[:, 1]) / 0.08) * ramp((p[:, 1] - 0.86) / 0.06) * ramp((p[:, 2] + 0.05) / 0.05) * hair
+    light = np.clip((colour @ (0.3, 0.5, 0.2)) / 0.20, 0.55, 1.45)[:, None]
+    colour = colour * (1 - chest[:, None]) + chest[:, None] * np.array((0.50, 0.44, 0.38)) * light
+    hair = (hair * (1 - chest))[:, None]
     model.maps["colour"][at] = np.clip(colour * ((1.10, 0.96, 0.50) * (1 - hair) + np.array((1.25, 0.66, 0.50)) * hair), 0, 1)
     away = lambda p: np.clip(np.linalg.norm(p - (0.0, 1.45, 0.45), axis=1) / 0.10 - 0.6, 0, 1)
     fur(model, lambda p, tint: away(p), lambda p: np.stack([0.25 * np.sign(p[:, 0]), 0 * p[:, 0] - 1, 0 * p[:, 0] - 0.2], 1), length=0.055, shade=0.12, relief=0.7)

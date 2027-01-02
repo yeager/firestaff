@@ -73,6 +73,13 @@ static void wall_plate(const DM2_ModernFixture *f, const float (*at)[2], int cou
     wall_lay_grain(f, first, grain);
 }
 
+static void door_plate(const DM2_ModernFixture *f, float x0, float y0, float x1, float y1,
+                       float from, float out, float bevel, int kind, int grain, const Dm2Paint *paint)
+{
+    const float at[4][2] = { {x0, y0}, {x1, y0}, {x1, y1}, {x0, y1} };
+    wall_plate(f, at, 4, from, out, bevel, kind, grain, paint);
+}
+
 static void wall_board(const DM2_ModernFixture *f, float x0, float y0, float x1, float y1,
                        float out, int grain, const Dm2Paint *paint)
 {
@@ -1041,6 +1048,127 @@ static void wall_web(const DM2_ModernFixture *f)
 }
 
 /* Plates, rings, handles and pictures. */
+/* A toothed wheel with a ring, a cross and a hub, from `from` and outwards. */
+static void wall_gear(const DM2_ModernFixture *f, float x, float y, float r, float from,
+                      int teeth, float turn, const Dm2Paint *paint, const Dm2Paint *rim)
+{
+    enum { TEETH_MAX = 20 };
+    float edge[TEETH_MAX * 4][2];
+    for (int i = 0; i < teeth * 4; ++i) {
+        static const float at[4] = { 0.0f, 0.18f, 0.42f, 0.60f };
+        const float a = turn + 6.2831853f * ((float)(i / 4) + at[i % 4]) / (float)teeth;
+        const float reach = i % 4 == 1 || i % 4 == 2 ? r : 0.85f * r;
+        edge[i][0] = x + reach * cosf(a);
+        edge[i][1] = y + reach * sinf(a);
+    }
+    wall_plate(f, (const float (*)[2])edge, teeth * 4, from, from + 2.2f, 0.5f, 3, 0, rim);
+    wall_boss(f, x, y, 0.76f * r, 0.76f * r, (const float[4][2]){ {1, from + 2}, {1, from + 3}, {0.95f, from + 3.3f}, {0, from + 3.3f} },
+              4, 28, 0, paint);
+    for (int i = 0; i < 4; ++i) {
+        const float a = turn + 1.5707963f * (float)i;
+        wall_bar(f, x + 0.3f * r * cosf(a), y + 0.3f * r * sinf(a), from + 3.3f,
+                 x + 0.66f * r * cosf(a), y + 0.66f * r * sinf(a), from + 3.3f, 0.06f * r, 0.06f * r, 3, rim);
+    }
+    wall_boss(f, x, y, 0.27f * r, 0.27f * r, (const float[6][2]){ {1, from + 3}, {1, from + 4.4f}, {0.85f, from + 4.8f},
+              {0.45f, from + 4.8f}, {0.40f, from + 3.6f}, {0, from + 3.6f} }, 6, 20, 0, paint);
+}
+
+/* The drive behind a steel frame. The wheel in the middle is missing until the
+ * party puts it on its peg (9/42, the pictures from 4 have it). */
+static void wall_gears(const DM2_ModernFixture *f)
+{
+    static const Dm2Paint plate = { {0.16f, 0.195f, 0.24f}, 1 }, copper = { {0.040f, 0.014f, 0.005f}, 0 };
+    static const Dm2Paint wheel = { {0.15f, 0.17f, 0.155f}, 1 }, teeth = { {0.26f, 0.10f, 0.035f}, 1 };
+    /* A tooth further in each of its three pictures. */
+    const float turn = f->state ? 6.2831853f / 48 * (float)(f->state - 1) : 0;
+    wall_window(f, 72, 29, 152, 99, 16, 11, 1, &plate);
+    wall_box(f, 88, 45, 136, 83, 1.3f, &copper);
+    wall_gear(f, 92, 77, 15.5f, 1.5f, 16, -turn, &wheel, &teeth);
+    wall_gear(f, 132, 77, 15.5f, 1.5f, 16, -turn + 0.2f, &wheel, &teeth);
+    if (f->state) wall_gear(f, 112.5f, 55, 15.5f, 3.2f, 16, turn + 0.1f, &wheel, &teeth);
+    else {
+        wall_boss(f, 112.5f, 55, 4.2f, 4.2f, (const float[4][2]){ {1, 1}, {1, 4}, {0.8f, 4.6f}, {0, 4.6f} }, 4, 18, 0, &wheel);
+        wall_ball(f, 112.5f, 55, 4.4f, 1.9f, 1.9f, 2.2f, &s_paintSteel);
+    }
+    /* The sill hides what the wheels reach below it. */
+    wall_plate(f, (const float[4][2]){ {73, 82.6f}, {151, 82.6f}, {151, 98}, {73, 98} }, 4, 1, 11.2f, 1, 3, 0, &plate);
+    for (int i = 0; i < 2; ++i)
+        wall_plate(f, (const float[4][2]){ {i ? 135.6f : 73, 30}, {i ? 151 : 88.4f, 30}, {i ? 151 : 88.4f, 98}, {i ? 135.6f : 73, 98} },
+                   4, 1, 11.1f, 1, 3, 1, &plate);
+    wall_studs(f, (const float[4][2]){ {77, 35}, {147, 35}, {77, 93}, {147, 93} }, 4, 2.2f, 11, &s_paintSteel);
+    for (int i = 0; i < 4; ++i) {
+        const float x = i & 1 ? 147 : 77, y = i & 2 ? 95.5f : 37.5f;
+        wall_box(f, x - 0.7f, y, x + 0.7f, y + 3.5f, 11.3f, &s_paintRust);
+    }
+}
+
+/* The showcase of a shop (9/114): a board with a window in a golden ring, two
+ * arrows that leaf through the goods, and plates for the prices and the name.
+ * The goods are a body of their own in front of the glass. */
+static void wall_shop(const DM2_ModernFixture *f)
+{
+    static const Dm2Paint wood[2] = { { {0.23f, 0.10f, 0.032f}, 4 }, { {0.17f, 0.075f, 0.026f}, 4 } };
+    static const Dm2Paint gold = { {1.70f, 0.92f, 0.10f}, 1 }, plate = { {0.060f, 0.062f, 0.068f}, 1 };
+    static const float planks[7] = { 58, 74.5f, 88.5f, 105, 121, 139, 165 };
+    const float dim = fminf(1.0f, fmaxf(0.06f, 1.55f - 0.45f * hypotf(f->x, f->z)));
+    const Dm2Paint glass = { {0.004f, 0.008f, 0.62f}, 3 }, glint = { {0.35f * dim, 0.50f * dim, 0.70f * dim}, 2 };
+    wall_box(f, 58.5f, 9.5f, 164.5f, 121.5f, 1.5f, &s_paintSoot);
+    for (int i = 0; i < 6; ++i)
+        wall_board(f, planks[i] + 0.25f, 9 + 0.6f * (float)(i * 5 % 3), planks[i + 1] - 0.25f, 122, 3, 1, &wood[i * 2 % 3 == 1]);
+    /* The window. */
+    wall_boss(f, 112, 58.7f, 45.5f, 23.6f, (const float[3][2]){ {1, 2.5f}, {1, 3.4f}, {0, 3.4f} }, 3, 56, 0, &glass);
+    wall_boss(f, 112, 58.7f, 48.4f, 26.4f, (const float[7][2]){ {1, 2.5f}, {1, 4.6f}, {0.985f, 5.8f}, {0.965f, 6.3f},
+              {0.945f, 5.8f}, {0.93f, 4.6f}, {0.93f, 3.0f} }, 7, 56, 0, &gold);
+    wall_boss(f, 112, 46.3f, 5.6f, 1.5f, (const float[2][2]){ {1, 3.5f}, {0, 3.9f} }, 2, 16, 0, &glint);
+    /* Two claws hold it at each corner. */
+    for (int i = 0; i < 4; ++i) {
+        const float sx = i & 1 ? 1 : -1, sy = i & 2 ? 1 : -1, x = 112 + 36.0f * sx, y = 58.7f + 16.8f * sy;
+        wall_bar(f, x - 1.5f * sx, y - 1.2f * sy, 4.5f, x + 3.5f * sx, y + 2.2f * sy, 5, 1.5f, 1.6f, 3, &gold);
+        wall_bar(f, x + 3.0f * sx, y + 2.0f * sy, 5, x + 7.6f * sx, y + 1.0f * sy, 4.2f, 1.4f, 0.5f, 3, &gold);
+        wall_bar(f, x + 3.0f * sx, y + 2.0f * sy, 5, x + 1.6f * sx, y + 5.8f * sy, 4.2f, 1.4f, 0.5f, 3, &gold);
+    }
+    for (int i = 0; i < 2; ++i) {
+        /* A head, a shaft and two feathers. */
+        static const float part[4][4][2] = { { {15, 0}, {23.5f, 4.6f}, {15, 9.2f}, {16.5f, 4.6f} }, { {3, 2.6f}, {17, 2.6f}, {17, 6.6f}, {3, 6.6f} },
+            { {0, 0}, {5, 0.4f}, {8, 4.6f}, {3.6f, 4.6f} }, { {3.6f, 4.6f}, {8, 4.6f}, {5, 8.8f}, {0, 9.2f} } };
+        for (int k = 0; k < 4; ++k) {
+            float at[4][2];
+            for (int q = 0; q < 4; ++q) {
+                const float *from = part[k][i ? 3 - q : q];
+                at[q][0] = i ? 83.2f - from[0] : 139.4f + from[0];
+                at[q][1] = (i ? 89 : 21) + from[1];
+            }
+            wall_plate(f, (const float (*)[2])at, 4, 2.5f, k == 1 ? 4.4f : 5.2f, 0.9f, 3, 0, &gold);
+        }
+    }
+    door_plate(f, 88, 20.8f, 136, 30.4f, 2.5f, 3.6f, 0.6f, 3, 0, &plate);
+    door_plate(f, 88, 88, 136, 98, 2.5f, 3.6f, 0.6f, 3, 0, &plate);
+    door_plate(f, 65, 103, 159, 120, 2.5f, 3.6f, 0.6f, 3, 0, &plate);
+}
+
+/* The board of a message, `state` is the GRAPHICSSET. The letters are the
+ * recorded picture. In the caves they stand on a smooth place in the rock. */
+static void wall_text_board(const DM2_ModernFixture *f)
+{
+    static const Dm2Paint brown = { {0.46f, 0.245f, 0.045f}, 4 }, dark = { {0.60f, 0.32f, 0.055f}, 4 };
+    static const Dm2Paint gray = { {0.30f, 0.20f, 0.08f}, 4 }, rock = { {1.1f, 0.50f, 0.16f}, 0 };
+    const Dm2Paint *paint = f->state == 1 ? &gray : &brown, *frame = f->state == 1 ? &gray : &dark;
+    if (f->state == 2) {
+        wall_boss(f, 112, 64, 57, 29, (const float[5][2]){ {1, 0}, {0.98f, 1.5f}, {0.94f, 2.4f}, {0.86f, 2.8f}, {0, 2.8f} },
+                  5, 40, 1, &rock);
+        return;
+    }
+    wall_box(f, 50, 37, 172, 90, 1.6f, &s_paintSoot);
+    for (int i = 0; i < 6; ++i)
+        wall_board(f, 52, 39.6f + 8.1f * (float)i, 170, 46.9f + 8.1f * (float)i, 3, 0, paint);
+    for (int i = 0; i < 2; ++i) {
+        wall_board(f, i ? 168.5f : 48, 38, i ? 174.5f : 54, 89, 4.4f, 1, frame);
+        wall_board(f, 48, i ? 88 : 35, 174.5f, i ? 92.5f : 39.5f, 5, 0, frame);
+    }
+    wall_studs(f, (const float[8][2]){ {50.5f, 37.2f}, {53.5f, 38}, {169, 38}, {172, 37.2f}, {50.5f, 90.3f}, {53.5f, 90.3f},
+               {169, 90.3f}, {172, 90.3f} }, 8, 0.7f, 5, &s_paintIron);
+}
+
 static void wall_small_thing(const DM2_ModernFixture *f)
 {
     static const Dm2Paint disc = { {0.48f, 0.55f, 0.66f}, 3 };
@@ -1157,9 +1285,13 @@ static void wall_small_thing(const DM2_ModernFixture *f)
                      113 + 3.6f * (float)(i & 1), 49.5f + 3.6f * (float)(i / 2), 5.8f, &s_paintDark);
         break;
     case 42:
-        wall_window(f, 74, 28, 152, 98, 15.5f, 9, 3, &s_paintPlate);
-        wall_studs(f, (const float[4][2]){ {79, 35}, {147, 35}, {79, 93}, {147, 93} }, 4, 2.4f, 9,
-                   &s_paintSteel);
+        wall_gears(f);
+        break;
+    case 114:
+        wall_shop(f);
+        break;
+    case DM2_MODERN_BOARD:
+        wall_text_board(f);
         break;
     case 45:
         wall_box(f, 102, 28, 124, 57, 3, &s_paintPlate);

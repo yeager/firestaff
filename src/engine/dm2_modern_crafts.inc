@@ -657,14 +657,14 @@ static void craft_suit(const DM2_ModernFixture *f, int type)
 
 static void craft_garment(const DM2_ModernFixture *f, int type)
 {
-    static const Dm2Paint cape = { {0.20f, 0.20f, 0.23f}, 4 };
+    static const Dm2Paint cape = { {0.055f, 0.055f, 0.062f}, 4 }, brown = { {0.36f, 0.135f, 0.030f}, 4 };
     static const Dm2Paint cyan = { {0.20f, 1.45f, 1.75f}, 4 };
     static const Dm2Paint yellow = { {1.95f, 1.55f, 0.08f}, 4 };
     static const Dm2Paint plate = { {1.25f, 1.27f, 1.18f}, 1 };
     int first = s_dm2gl.count;
     switch (type) {
     case 0: /* brown cloak */
-        LUMP(&s_dyeBrown, 0.4f, 4, 1.3f, {6, 8}, {8, 4.4f}, {16, 3}, {28, 3}, {40, 6}, {50, 9.4f}, {61, 13}, {55, 14.6f}, {47, 19.4f}, {40, 17}, {32, 13.4f}, {25, 16.6f}, {19, 15}, {10, 12});
+        LUMP(&brown, 0.4f, 4, 1.3f, {6, 8}, {8, 4.4f}, {16, 3}, {28, 3}, {40, 6}, {50, 9.4f}, {61, 13}, {55, 14.6f}, {47, 19.4f}, {40, 17}, {32, 13.4f}, {25, 16.6f}, {19, 15}, {10, 12});
         TUBE(&s_paintCoin, {37, 15.6f, 3.6f, 1.2f, 0.5f}, {43, 13.6f, 5, 1.8f, 0.6f}, {47, 11, 5.6f, 1.6f, 0.6f}, {44.4f, 8.4f, 5, 1.6f, 0.6f}, {52, 9, 3, 1.2f, 0.5f});
         CHAIN(&s_paintBlade, 0, 0.7f, 1, {3.5f, 14.6f}, {9, 13.8f}, {15.5f, 16}, {15, 18}, {9.5f, 18.6f}, {13, 20.4f}, {20, 20}, {23, 16.4f});
         break;
@@ -870,7 +870,7 @@ static void craft_misc(const DM2_ModernFixture *f, int type)
     static const Dm2Paint fruit = { {1.45f, 0.55f, 0.06f}, 3 };
     static const Dm2Paint leaf = { {0.14f, 0.52f, 0.24f}, 3 };
     static const Dm2Paint cap = { {0.62f, 0.30f, 0.14f}, 3 };
-    static const Dm2Paint cog = { {0.95f, 0.46f, 0.14f}, 3 };
+    static const Dm2Paint cog = { {0.48f, 0.19f, 0.045f}, 3 };
     static const Dm2Paint slate = { {0.55f, 0.56f, 0.58f}, 3 };
     static const Dm2Paint clay = { {0.95f, 0.45f, 0.14f}, 3 };
     static const Dm2Paint moss = { {0.14f, 0.50f, 0.26f}, 3 };
@@ -1205,6 +1205,8 @@ static int place_crafts(const DM2_ModernScene *scene, int *changed)
              * and like the stone in there only some of it. */
             v->flat[2] = housed ? roundf(body->z) - 0.52f : body->z;
             if (housed) v->corners[1] = 2;
+            if (body->item == 14)
+                for (int k = 0; k < 3; ++k) v->paint[k] = (uint8_t)((float)v->paint[k] * body->tint[0]);
         }
     }
     return last_total = total;

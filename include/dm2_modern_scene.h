@@ -76,10 +76,12 @@ typedef struct DM2_ModernQuad {
                              20 the castle and 21 a bolt of lightning; 22 the
                              lightning in the ring of the reactor and 23 the
                              green gate at the end of the void; 24 the night
-                             outside a window */
+                             outside a window and 25 a picture of the
+                             land behind a gateway with rain over it */
     float tone[4];        /* 12 to 16: its color and how dense it is. 17 to 20:
                              its mean color, and 0 in the forest, 1 at the
-                             castle, 2 at the graves. 21: which bolt */
+                             castle, 2 at the graves. 21: which bolt. 25:
+                             how the rain slants and how dense it is */
     float dark[3], bright[3]; /* 17 to 21: the ends of its colors */
     float cover;          /* 17: 0 to 3, how stormy it is */
 } DM2_ModernQuad;
@@ -96,6 +98,9 @@ typedef struct DM2_ModernNiche {
 /* A still object that is built as geometry. The type is its number in the
  * GDAT category CREATURES, where DM2 keeps pillars and furniture. On a wall
  * it is the number in the category WALL_GFX. */
+/* The board of a wall text, among the types of wall fixtures. */
+#define DM2_MODERN_BOARD 0x200
+
 typedef struct DM2_ModernFixture {
     int type;
     int heading;          /* map direction, 0 north to 3 west; on a wall 1

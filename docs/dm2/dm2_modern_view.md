@@ -79,7 +79,7 @@ its square is, and depth only decides what hides what.
   fire or arcs of lightning there instead, in the mean color of that picture.
   Cloud 14 is drawn like the haze of a teleporter, in yellow.
 - The machines of the shops (WALL_GFX 76, 77, 131 and 132), the talking
-  terminal (91) and the works behind glass (42) are built too. `cut_screen`
+  terminal (91) and the wall of gears (42) are built too. `cut_screen`
   cuts their screen out of the picture and puts it in the frame. On a side
   wall the screen is dark.
 - The rest of the wall pictures are built as well: the banner, the standing
@@ -154,6 +154,17 @@ its square is, and depth only decides what hides what.
   ornament with a niche behind it. The curtains of a window (9/80) are lifted by
   the wind in the four steps that their picture fields give, and the night outside
   is the function `outlook()` in `dm2_modern_sky_gl.inc`.
+- `wall_shop` builds the gold frame, the glass and the counter of a shop window
+  (9/114). `in_shop` finds the goods that DM2 draws after it, and `add_item`
+  stands them before the glass. Only the coins and the price stay pictures.
+- The boards that carry a wall text (category 8, fields 0xfc to 0xfe) become a
+  fixture `DM2_MODERN_BOARD`: planks, or smooth rock in a cave. The letters are
+  the picture that follows in the list. DOS has no such board in a cave or a hedge at
+  the start, so those two looks are unseen.
+- `dm2_v1_render_hole_rain` reports the rain that DM2 draws in the opening of a
+  gateway, and effect 25 lets streaks fall over the picture of the land there.
+- A door in the open is darkened by its distance (`door_shade`), since no torch
+  light falls off there as it does indoors.
 - The void (map 38, `scene->hollow`) has no stone. `dm2_modern_void_gl.inc` marches
   through heaps of cloud on the squares where DM2 draws floor thing 10/40
   (`scene->land`) and hangs strands of dust from their edges. The green gate
@@ -370,8 +381,7 @@ Its output holds original graphics. Keep it out of Git.
   That can happen behind corners more than three squares away.
 - The fall of rock (24) and the living fire (55) are not on any map at the
   start. They have only been looked at in made-up scenes, not in a game.
-- The machine in WALL_GFX 92, the roots in 105 and the shop sign 114 keep
-  their picture.
+- The roots in WALL_GFX 105 keep their picture.
 
 ## Carried things
 

@@ -222,16 +222,23 @@ static void wall_climbing_pole(const Dm2Frame *frame, const DM2_ModernFixture *f
 {
     static const float heap[][2] = { {0.24f, -0.02f}, {0.17f, 0.035f}, {0.09f, 0.075f},
                                      {0, 0.09f} };
+    static const Dm2Paint wood = { {0.62f, 0.235f, 0.085f}, 0 };
+    static const Dm2Paint iron = { {0.48f, 0.49f, 0.46f}, 3 };
     float foot[3];
-    wall_bar(f, 111, 121, 8, 111, top, 7, 4.2f, 3.2f, 4, &s_paintOak);
+    wall_bar(f, 111, 121, 8, 111, top, 7, 4.2f, 3.2f, 4, &wood);
     for (float y = first; y < 115; y += 28) {
-        wall_bar(f, 89, y + 0.7f, 11, 132, y - 0.7f, 11, 2.9f, 2.6f, 4, &s_paintOak);
-        wall_bar(f, 107, y - 3.5f, 11, 115, y + 3.5f, 11, 3.8f, 3.8f, 4, &s_paintBark);
-        wall_bar(f, 115, y - 3.5f, 11, 107, y + 3.5f, 11, 3.8f, 3.8f, 4, &s_paintBark);
+        wall_bar(f, 89, y + 0.7f, 11, 132, y - 0.7f, 11, 2.9f, 2.6f, 4, &wood);
+        /* A clamp of gray iron with four rivets, and a ring halfway down. */
+        wall_box(f, 105, y - 4.3f, 117, y + 4.3f, 16, &iron);
+        for (int i = 0; i < 4; ++i)
+            wall_bar(f, i & 1 ? 114.6f : 107.4f, y + (i & 2 ? 2.4f : -2.4f), 15,
+                     i & 1 ? 114.6f : 107.4f, y + (i & 2 ? 2.4f : -2.4f), 17, 1.0f, 0.4f, 3, &iron);
+        if (f->type != 58 && y + 28 < 115) wall_bar(f, 111, y + 11, 8, 111, y + 17, 8, 4.9f, 4.9f, 3, &iron);
     }
+    if (frame->cave) return;
     wall_at(f, 111, 121, 8, foot);
     add_turned(frame, foot[0], foot[2], -DM2_SCENE_GROUND, heap, SDL_arraysize(heap), 28, 3,
-               frame->cave ? &s_paintRock : &s_paintBark, 0.22f);
+               &s_paintBark, 0.22f);
 }
 
 static void wall_fence(const DM2_ModernFixture *f)

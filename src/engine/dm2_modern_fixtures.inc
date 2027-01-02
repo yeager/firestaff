@@ -751,7 +751,7 @@ static void add_fountain(const Dm2Frame *frame, float x, float z)
 static void add_bell(const Dm2Frame *frame, float x, float z)
 {
     static const Dm2Paint stone = { {0.62f, 0.66f, 0.60f}, 0 };
-    static const Dm2Paint crown = { {1.30f, 0.50f, 0.12f}, 3 };
+    static const Dm2Paint crown = { {1.15f, 0.56f, 0.14f}, 0 };
     static const float cap[][2] = { {0.30f, 0}, {0.36f, 0.03f}, {0.36f, 0.055f}, {0.27f, 0.10f},
         {0.255f, 0.105f}, {0.200f, 0.40f}, {0.25f, 0.42f}, {0.255f, 0.445f}, {0.19f, 0.50f}, {0.10f, 0.535f},
         {0.0f, 0.545f} };
