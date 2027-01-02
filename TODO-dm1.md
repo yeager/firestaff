@@ -28,7 +28,9 @@ graphics card, in DM1 and in CSB.
 
 The [creature bodies](docs/dm1/modern-creature-skins.md) need a play test on
 a real graphics card, including memory use of their maps and motion between
-game steps. The CPU renderer still uses the shared meshes.
+game steps. The CPU renderer still uses the older shared meshes. Their own
+gaps (toe tips of the Giant Wasp, eye sockets of the Mummy, feet and feelers
+of the Ruster, distant Gigglers) show only without OpenGL.
 
 ## Progressive presenter test on original media
 
@@ -160,21 +162,6 @@ The [object inventory](docs/dm1/modern-object-quality.md) lists 53 source
 identities without a catalog mesh and procedural paths outside this review.
 Review alternate creature forms and animation contact before full credit.
 
-## Tripo candidates
-
-The [Mummy](docs/dm1/tripo-mummy-quality-trial.md),
-[Demon](docs/dm1/tripo-demon-quality-trial.md) and
-[Vexirk](docs/dm1/tripo-vexirk-quality-trial.md) trials lacked rigs and
-contained visible artifacts. Their proportion studies informed the native
-Bob models. Continue reviewing the remaining shape and material gaps in
-live lighting before awarding full quality credit. Keep each asset within
-the user's 90-credit limit.
-
-## Modern Giant Wasp claws
-
-Check the pale toe tips during a live G639 to G642 transition at D2
-and D3. The mesh checks cover the bend but not distant visibility.
-
 ## Modern HDR display
 
 Verify [HDR output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) on physical
@@ -233,12 +220,6 @@ Preserve the visible fluxcage fields and explosion pixels while fitting
 Modern meshes during the early FUSE draws. Compare their order and
 timing with a retail capture. Repeat the controlled map 12 sequence
 through normal Firestaff acquisition and party input.
-
-## Modern Mummy face and linen
-
-Compare the [revised linen](docs/dm1/tripo-creature-import.md#mummy-face-and-linen)
-under alternate room lighting and at longer distances. Check the
-apparent socket separation on the two-Mummy encounter.
 
 ## Modern Mummy
 
@@ -328,17 +309,6 @@ Compare the D2 rear, D3 and attack frames in a lit retail scene.
 The [dark map 8 captures](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-pain-rat-projection)
 leave the D2 rear and D3 silhouettes invisible. Check pairs and
 side lanes separately from the verified single centred placement.
-
-## Modern Ruster
-
-Compare the G601 feet and feelers during a natural map 8 turn. The
-controlled D1 profile still has the largest gap in silhouette coverage.
-Check side lanes and two-member groups separately from the
-[centred D1–D3 views](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ruster-projection).
-
-## Modern Giggler
-
-Check the G774–G779 silhouettes in live distant groups.
 
 ## Modern Wizard Eye
 
