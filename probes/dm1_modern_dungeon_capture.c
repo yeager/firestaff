@@ -134,8 +134,11 @@ int main(int argc,char **argv)
         /* "face0" to "face3" turns every creature north, east, south or west. */
         const char *face=strstr(name,"face");
         if(face && face[4]>='0' && face[4]<='3')
-            for(int g=0;g<view.world.things->groupCount;g++)
+            for(int g=0;g<view.world.things->groupCount;g++){
+                unsigned char *raw=view.world.things->rawThingData[THING_TYPE_GROUP];
                 view.world.things->groups[g].direction=(unsigned char)(face[4]-'0');
+                if(raw)raw[g*16+15]=(unsigned char)((raw[g*16+15]&~3u)|(unsigned)(face[4]-'0'));
+            }
         /* "live" activates the groups of the map, as F0003 does on arrival. */
         if(strstr(name,"live")){
             (void)F0196_DM1_GROUP_InitializeActiveGroups_Compat(&view.world);

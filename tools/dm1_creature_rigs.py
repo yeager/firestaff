@@ -11,6 +11,7 @@ import dm1_creature_rigs_csb as csb
 import dm1_creature_rigs_dm2 as dm2
 import dm1_creature_rigs_dm2_items as dm2_items
 import dm1_creature_rigs_robed as robed
+from dm1_creature_dyes import DYES, dyed
 from dm1_creature_poses import attitude, biped, biped_pose, blend, gait, nowhere, pitch, stance
 from dm1_joints import turn
 
@@ -485,3 +486,6 @@ RIGS[0] = dict(
     frame=112,
     planted=False,
 )
+
+for _creature in DYES:
+    RIGS[_creature] = dict(RIGS[_creature], grade=dyed(_creature, RIGS[_creature].get("grade")))

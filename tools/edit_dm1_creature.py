@@ -15,6 +15,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
+from dm1_creature_dyes import dye, light, spread
 from dm1_creature_rigs_dm2 import TUSK_MOUTHS, tusk_line, tusk_out
 from dm1_joints import normals, turn, unit
 
@@ -502,6 +503,30 @@ def vexirk(model):
     q += hood * ((q - root) * (1.34, 1.36, 1.18) @ turn((1, 0, 0), -27).T + root + (0, 0.05, -0.12) - q)
 
 
+def giggler(model):
+    """Blue arms and green legs on a rust-brown body, as in the original."""
+    p, _, at = model.texels()
+    tint = model.maps["colour"][at]
+    out = np.abs(p[:, 0])
+    arm = ramp((out - np.interp(p[:, 1], [0.2, 0.6, 1.0, 1.35, 1.5], [0.42, 0.40, 0.34, 0.24, 0.28])) / 0.05) * (p[:, 1] > 0.15)
+    leg = ramp((0.86 - p[:, 1]) / 0.12) * (1 - arm)
+    share = 0.74 * (1 - ramp((spread(tint) - 0.40) / 0.1))
+    tint = dye(tint, (104, 50, 20), 0.6 * (1 - arm) * (1 - leg) * share / 0.74)
+    tint = dye(tint, (18, 40, 124), arm * share)
+    model.maps["colour"][at] = dye(tint, (26, 78, 20), leg * share)
+
+
+def trolin(model):
+    """Dark blue hide with green patches from the hips down. The club stays wooden."""
+    p, _, at = model.texels()
+    tint = model.maps["colour"][at]
+    patch = ramp((stains(p, 0.07, 0.025) - 0.25) / 0.3) * ramp((1.05 - p[:, 1]) / 0.25) * (np.abs(p[:, 0]) < 0.52)
+    club = (p[:, 0] < -0.5) * (p[:, 1] < 0.62) + (p[:, 2] < -0.30) * (p[:, 1] < 1.0)
+    hide = 0.92 * (1 - ramp((light(tint) - 0.80) / 0.12)) * ~club
+    tint = dye(tint, (10, 16, 84), hide * (1 - patch))
+    model.maps["colour"][at] = dye(tint, (15, 48, 13), hide * patch)
+
+
 def muncher(model):
     """Larger mouths at the ends of the arms, and red skin with dark blotches."""
     p = model.p
@@ -896,7 +921,7 @@ def gate_leg(model):
 EYES = (0.034, 1.631, 0.20)  # Dragoth's
 EYE = (0.055, 0.82, 0.40)
 EDITS = {
-    0: scorpion, 1: swamp_slime, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 14: vexirk,
+    0: scorpion, 1: swamp_slime, 2: giggler, 16: trolin, 3: wizard_eye, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 14: vexirk,
     17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man, 57: muncher,
     109: ooze, 123: dragoth, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 156: tusk_plant, 166: axe_warrior, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 213: hollow_oak, 219: twisted_tree, 220: gate_leg, 118: tree_gorgon,
 }

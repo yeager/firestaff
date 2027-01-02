@@ -32,6 +32,18 @@ and the button also on Atari ST 1.2 and Amiga 3.6, with software OpenGL only.
 Tests: `dm1_modern_carved_stone_gl`, `dm1_modern_still_gl`,
 `dm1_modern_side_marks`.
 
+## Colors of fifteen creatures in DM1 and CSB Modern
+
+Next to Original, the Magenta Worm was pink, the Demon beige, the Red Dragon
+orange, the Trolin beige with faint blue, and the Giggler gray. They now have the
+original's colors, as do the Scorpion, Wizard Eye, Pain Rat, Ruster, Ghost, Stone
+Golem, Mummy, Skeleton, Giant Wasp and Oitu.
+Only the color maps changed; the bodies are byte for byte the same. The
+colors are in `tools/dm1_creature_dyes.py` and two edits in
+`tools/edit_dm1_creature.py`, made by Claude Opus 5.6. Every placed type of the
+PC 3.4 dungeon was compared with Original from the front, the side and the back,
+with software OpenGL only. DM2 Modern shares the Golem, Ghost, Mummy and Skeleton.
+
 ## The Vexirk's robe and hood in DM1 and CSB Modern
 
 The Vexirk had a gray habit with a yellow cord and red hands, and it stooped so

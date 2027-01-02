@@ -96,6 +96,20 @@ loop. `swell` in the rigs gives the height, the waves for each unit of
 height and the beats in one loop. `hem` gives the height below which a body
 dissolves.
 
+## Colors closer to the original
+
+Thirteen Tripo models were paler than the PC 3.4 graphics: a pink worm, a beige
+demon, an orange dragon. [dm1_creature_dyes.py](../../tools/dm1_creature_dyes.py)
+moves their surface to the hue that Original draws and keeps its light and
+shade, and eyes, teeth, claws, wounds and the Skeleton's shield where the colors tell
+them apart. The torch is warm and the tone curve lifts dark tones, so the hues
+in the file are darker and purer than what the view shows. The export applies them
+after `grade`. The Trolin and the Giggler have several colors by body part and get
+them in `edit_dm1_creature.py`.
+
+To compare, `face0` to `face3` in
+`dm1_modern_dungeon_capture` turn every creature in both presentations.
+
 ## Corrected anatomy
 
 Some source models missed a part that identifies the creature. Claude
@@ -145,7 +159,8 @@ mesh and the rig:
   upright, a third larger than in the source file, and the hands are olive.
 - The Muncher is red with dark blotches and has larger mouths on its arms. It throws them
   up, facing the party, in the strike.
-- The Trolin's hide is dappled in blue, and green on the legs.
+- The Trolin is dark blue with green patches from the hips down, and its club is wood.
+- The Giggler has blue arms, green legs and a rust-brown body.
 - The Red Dragon, the Pain Rat, the Couatl and the Hellhound have a lower jaw that
   opens in the bite (`add_jaw`). The Couatl has new fangs, since the old ones were
   one piece with its lower lip.
