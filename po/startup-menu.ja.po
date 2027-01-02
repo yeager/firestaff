@@ -49,20 +49,20 @@ msgstr "迷宮を読み込めません"
 msgid "CHECK DUNGEON.DAT"
 msgstr "DUNGEON.DATを確認"
 
-#: src/engine/main_loop_m11.c:762 src/engine/main_loop_m11.c:16002
-#: src/engine/main_loop_m11.c:16025 src/ui/menu_startup_m12.c:1220
+#: src/engine/main_loop_m11.c:762 src/engine/main_loop_m11.c:16062
+#: src/engine/main_loop_m11.c:16085 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC でメニューに戻る"
 
-#: src/engine/main_loop_m11.c:15998 src/engine/main_loop_m11.c:16021
+#: src/engine/main_loop_m11.c:16058 src/engine/main_loop_m11.c:16081
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSBユーティリティを使用できません"
 
-#: src/engine/main_loop_m11.c:16000
+#: src/engine/main_loop_m11.c:16060
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "確認済みのFM TOWNS版CSBが必要です"
 
-#: src/engine/main_loop_m11.c:16023
+#: src/engine/main_loop_m11.c:16083
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1のHCSB.HTC、HCSB.DAT、MINI.DATが必要です"
 
