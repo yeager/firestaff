@@ -832,6 +832,35 @@ static int check_painted_door(float *bare,float *hung)
     return behind>20*S*S&&!over&&cool&&!black?0:135;
 }
 
+/* The frame of the door the party stands in, seen from its side (G086): lit
+ * stone like the wall behind it, with the black slot of the door. */
+static int check_own_door(float *out)
+{
+    static uint8_t page[224*136],paint[224*136*4],code[224*136];
+    double post=0,wall=0,slot=0;
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!(x==5&&z==5),0))return 140;
+    memset(code,255,sizeof(code));memset(paint,0,sizeof(paint));
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        const int i=y*224+x;
+        page[i]=y<9?3:y<119?1:2;
+        if(x<96||x>=128||y<7||y>=123)continue;
+        page[i]=0;code[i]=200;memset(paint+i*4,x>=109&&x<115?0:170,3);paint[i*4+3]=255;
+    }
+    scene.sourceSurfaceOwner=page;scene.sourceSurfaceOwnerStride=224;
+    scene.sourceFramePaint=1;scene.sourceWallOrnamentsRgba=paint;scene.sourceWallBevel=code;
+    if(!draw(out))return 141;
+    for(int y=20*S;y<110*S;y++)for(int x=0;x<8*S;x++){
+        post+=out[(y*W+x+98*S)*3]+out[(y*W+x+118*S)*3];
+        wall+=out[(y*W+x+84*S)*3]+out[(y*W+x+132*S)*3];
+        if(x<4*S)slot+=4*out[(y*W+x+110*S)*3];
+    }
+    printf("own door: post %.2f and slot %.3f of the wall\n",post/wall,slot/wall);
+    return post>0.5*wall&&post<1.6*wall&&slot<0.05*wall?0:142;
+}
+
 /* A burning creature one square ahead lights the stone around it. */
 static int check_fire(float *plain,float *lit)
 {
@@ -965,6 +994,7 @@ int main(void)
     int distance=check_distance(again);
     if(distance){fprintf(stderr,"distant wall failed: %d\n",distance);return distance;}
     int hidden=check_hidden_fitting(carved,again);
+    if(!hidden)hidden=check_own_door(again);
     if(!hidden)hidden=check_painted_door(carved,again);
     if(hidden){fprintf(stderr,"hidden fitting failed: %d\n",hidden);return hidden;}
     int lying=check_lying(again);

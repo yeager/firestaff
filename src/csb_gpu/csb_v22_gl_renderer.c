@@ -601,7 +601,23 @@ static const char scene_fragment_source[] =
     "if(decal_mode==0&&all(greaterThanEqual(uv,grate_rect.xy))&&"
     "all(lessThanEqual(uv,grate_rect.zw)))"
     "coverage=grate_coverage(albedo_atlas,uv,grate_rect);"
-    "else coverage=texelFetch(albedo_atlas,p,0).a;}"
+    "else coverage=texelFetch(albedo_atlas,p,0).a;\n"
+    /* The hole of a destroyed door, G439, has the steps of its source pixels.
+     * A soft mean of the mask and the grain of the door tear it instead:
+     * long splinters in timber, short jags in iron. */
+    "#ifdef CSB_STONE\n"
+    "if(decal_mode==0)for(int i=4;i<=10;i=i==4?8:i+1){vec4 cut=shared_rects[i];"
+    "if(any(lessThan(uv,cut.xy))||any(greaterThan(uv,cut.zw)))continue;"
+    "vec2 at=(uv-cut.xy)*vec2(sz);float open_=0.0,all_w=0.0,wide=i==4?0.9:0.42;"
+    "for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 d=vec2(x,y);"
+    "vec2 q=clamp(floor(uv*vec2(sz)+d),floor(cut.xy*vec2(sz)),floor(cut.zw*vec2(sz)));"
+    "d=q+0.5-uv*vec2(sz);float w=exp(-wide*dot(d,d));"
+    "open_+=w*texelFetch(albedo_atlas,ivec2(q),0).a;all_w+=w;}"
+    "coverage=open_/all_w;"
+    "if(i==8)coverage+=0.34*(wood_noise(at*vec2(1.9,0.16))-0.5)*step(0.02,coverage)*step(coverage,0.98);"
+    "else if(i==9)coverage+=0.30*(wood_noise(at*vec2(0.8,0.8))-0.5)*step(0.02,coverage)*step(coverage,0.98);"
+    "}\n#endif\n"
+    "}"
     "if(coverage<0.5)discard;\n"
     /* F0111 applies G439 as a cutout. After testing the damaged mask,
      * sample the surviving timber, rivets and Ra rays from their intact

@@ -26526,3 +26526,14 @@ Towns in six views at 1280 x 800, in software OpenGL only. Passed:
 `csb_v22_wide_door_button_gl_original_E`,
 `csb_v22_wide_stone_door_button_gl_original_E`, `csb_v22_carved_stone_gl`,
 `csb_v22_wide_shared_gl`.
+
+## Broken doors and the frame of the party's own door
+
+Destroyed doors in CSB Modern have torn edges instead of square pixels. From
+inside a doorway the frame is a lit stone post with the black slot of the door;
+it was a dark slab. Looked at on FM Towns at 1280 x 800, software OpenGL only:
+sixteen half-open and broken doors, and two doorways. The capture tool takes
+`door0` to `door5` in front of a name, as DM1's does. Passed:
+`csb_v22_wide_door_button_gl_original_E`,
+`csb_v22_wide_stone_door_button_gl_original_E`, `csb_v22_carved_stone_gl`,
+`csb_v22_wide_shared_gl`, `csb_v22_wide_door`, `csb_v22_wide_door_original_E`.

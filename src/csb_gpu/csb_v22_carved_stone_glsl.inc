@@ -147,6 +147,10 @@
 "vec3 base=pow(skin.rgb,vec3(2.2))*(kind==3&&part<0&&hearth.part==0?0.80:1.0);"
 "if(hearth.part>0){base*=hearth.base;open*=hearth.open;}"
 "if(part>=0){base*=room.base;open*=room.open;}"
+/* The slot of that door, G086 of 32 x 123 pixels, is a deep black groove. */
+"float slot=0.0;if(decal_mode==3){vec2 q=source_uv*vec2(32.0,123.0);float across=abs(q.x-16.0);"
+"slot=q.y<7.0?1.0:(1.0-smoothstep(2.9,3.5,across))*(1.0-smoothstep(121.5,122.3,q.y));"
+"base*=1.0-0.97*slot;open*=1.0-0.9*slot;}"
 /* A step is dark where it meets the next one and worn bright at its nose. */
 "if(stair){float foot=side.y<0.5?step_at:1.0-step_at;"
 "open*=0.30+0.70*smoothstep(0.0,0.55,foot);base*=0.62+0.38*smoothstep(0.0,0.45,foot);"
@@ -161,7 +165,10 @@
 "else if(!shaft&&stone_pos.y>=0.0&&stone_pos.y<=1.0)open*=wall_vertical_contact(stone_pos.y);"
 "if(shaft)open*=pit_indirect_visibility(-stone_pos.y);"
 "if(above)open*=pit_indirect_visibility(stone_pos.y-1.0);"
-"vec3 to_lamp=stone_turn((stone_lamp-stone_pos)*squash);float reach=length(to_lamp);to_lamp/=reach;"
+/* The frame of the door the party stands in reaches out past the lamp, which
+ * would leave its face black. It takes the light of the wall behind it. */
+"vec3 lamp=stone_lamp;if(decal_mode==3)lamp.z=stone_pos.z+0.40;"
+"vec3 to_lamp=stone_turn((lamp-stone_pos)*squash);float reach=length(to_lamp);to_lamp/=reach;"
 "float facing=max(dot(n,to_lamp),0.0),seen=1.0,rough=mix(form.z,0.46,hearth.iron);"
 "if(shaft)seen*=pit_light_visibility(stone_pos,stone_lamp);"
 "if(above)seen*=ceiling_light_visibility(stone_pos,stone_lamp);"
@@ -177,7 +184,7 @@
 "float level=stone_power*source_fog_light/(reach*reach+0.22),r4=rough*rough*rough*rough;"
 "float gloss=pow(max(dot(n,normalize(view+to_lamp)),0.0),2.0/r4)*(0.5/r4+0.25)*0.04*(1.0+1.5*hearth.iron);"
 "vec3 warm=stone_warm*level,cool=vec3(0.060,0.068,0.085)*mix(0.25,1.0,source_fog_light);"
-"vec3 lit=base*warm*seen*(facing*mix(0.55,1.0,open)+0.10*open)+warm*seen*facing*gloss;"
+"vec3 lit=base*warm*seen*(facing*mix(0.55,1.0,open)+0.10*open)+warm*seen*facing*gloss*(1.0-slot);"
 "lit+=base*(cool+warm*0.05)*open*(0.75+0.25*n.y);"
 /* Torches on the floor, in flight and in hand, and spells. */
 "for(int i=0;i<torch_light_count;i++){"

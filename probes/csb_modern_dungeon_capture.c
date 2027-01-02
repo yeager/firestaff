@@ -207,6 +207,13 @@ int main(int argc,char **argv)
         const int bases[2]={dungeon->thing_data_bases[14],dungeon->thing_data_bases[15]};
         const int counts[2]={dungeon->thing_type_counts[14],dungeon->thing_type_counts[15]};
         memcpy(saved,dungeon->raw_data,(size_t)spare+16u);
+        if(!strncmp(name,"door",4) && name[4]>='0' && name[4]<='5'){
+            /* "door2" puts every door of the level in state 2. */
+            uint8_t *square=dungeon->raw_data+dungeon->level_offsets[level];
+            const int squares=dungeon->level_widths[level]*dungeon->level_heights[level];
+            for(int n=0;n<squares;n++)
+                if(square[n]>>5==4)square[n]=(uint8_t)((square[n]&~7u)|(unsigned)(name[4]-'0'));
+        }
         runtime->party_state.Event73CountThievesEye=effect=='t';
         uint8_t aspects[CSB_V1_RUNTIME_ACTIVE_GROUP_CAP][4];
         for(int g=0;g<CSB_V1_RUNTIME_ACTIVE_GROUP_CAP;g++){

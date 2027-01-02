@@ -168,3 +168,8 @@ The cutout of a lock, window or beam on a door is a soft mean over the
 neighbouring source pixels, as for wall fittings, so its edge does not follow
 the pixel steps. Timber beams take a wider mean and also soften their painted
 shadow; their gray nails stay sharp.
+
+The hole of a destroyed door, G439, takes a soft mean of its mask with the grain
+of the door on top: long splinters in timber, short jags in iron. A broken grate
+has worn ends. The frame of the door the party stands in, G86, takes the light
+of the wall behind it, and its slot is black, as in DM1 Modern.

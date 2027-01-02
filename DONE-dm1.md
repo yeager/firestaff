@@ -15679,3 +15679,11 @@ have clean edges instead of black teeth. A creature behind a closed door no
 longer casts its shadow on the front of it. Looked at on PC 3.4 with 24 doors,
 and twelve half-open and broken ones, at 1280 x 800, in software OpenGL only.
 Tests: `dm1_modern_side_marks`, `dm1_modern_carved_stone_gl`.
+
+## The frame of the party's own door
+
+From inside a doorway, DM1 Modern shows the door frame (G086) as a lit stone post
+with the black slot of the door. It was a dark slab with a soft shade. Looked at
+on PC 3.4 in two doorways and on Atari ST 1.2, Amiga 2.0 and 3.6 in one, software
+OpenGL only. `dm1_modern_carved_stone_gl`
+checks the light of the post and its slot; `dm1_modern_still_gl` passed as well.

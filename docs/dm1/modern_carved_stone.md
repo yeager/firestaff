@@ -93,6 +93,8 @@ progressive presenter sorts these pixels into materials:
 
 - Door frames become dressed stone. A mean along each row
   removes the speckles and keeps every step and joint.
+- The frame of the door the party stands in (G086, code 200) takes the light of the
+  wall behind it, and its slot is drawn as a black groove.
 - Handrails and wooden doors become boards with fine grain. G0693's wooden
   panel draws its grain and shade in the dark gray of iron, so that gray counts
   as wood unless it lies between light gray or a hole. The black joints remain.

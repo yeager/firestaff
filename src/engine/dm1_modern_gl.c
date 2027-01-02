@@ -989,7 +989,13 @@ static const char fragment_shader[]=
  "      else{ornamentSample.rgb=max(ornamentSample.rgb,stone*0.34*set);stoneForm=mix(stoneForm,vec4(form.xy*2.0-1.0,0.6,0.9),set);}\n"
  "      fixtureGloss=mix(fixtureGloss,paint>0.5?1.5:0.3,set);fixtureStone=mix(fixtureStone,1.0,set);}}}}\n"
  "  else if(!fixture&&(bevel<144.0||top-low>0.15)){stoneForm=vec4(0,0,0.5,1);ornamentSample.rgb=pow(ornamentSample.rgb,vec3(0.8));}\n"
- "  else{if(fixture)stoneForm.y+=clamp(1.6*fixtureSlope,-0.6,0.6);ornamentSample.rgb=stoneSkin.rgb*0.80*mix(vec3(1),vec3(clamp(paint/0.45,0.2,1.3)),0.85);}}\n"
+  /* The slot of the door the party stands in, G086, is a deep black groove in
+  * the middle of the view. Its dressed stone keeps four blocks. */
+ "  else{if(bevel==200.0&&abs(at.x)<17.0){float across=abs(at.x);\n"
+ "    float slot=at.y<7.0?1.0:(1.0-smoothstep(2.9,3.5,across))*(1.0-smoothstep(120.6,121.4,at.y));\n"
+ "    float joint=at.y<7.0?1.0:min(min(abs(at.y-35.5),abs(at.y-64.5)),min(abs(at.y-91.5),abs(across-3.9)));\n"
+ "    joint=1.0-0.6*(1.0-smoothstep(0.15,0.55,joint));paint=0.43*joint*(1.0-0.97*slot);stoneOpen*=1.0-0.9*slot;fixtureGloss=1.0-slot;fixtureSlope=0.0;}\n"
+ "   if(fixture)stoneForm.y+=clamp(1.6*fixtureSlope,-0.6,0.6);ornamentSample.rgb=stoneSkin.rgb*0.80*mix(vec3(1),vec3(clamp(paint/0.45,0.2,1.3)),0.85);}}\n"
  "#endif\n"
  " if(!carved&&!sourceFloor&&sourceSmoothSurfaces==1&&vDepth<6.0&&vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)){\n"
  "  if((stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv=stoneRelief(uv,n,v,layer); }\n"
@@ -1433,7 +1439,10 @@ static const char fragment_shader[]=
   * the torch and magic light of ReDMCSB PANEL.C F0337, so it alone sets
   * the strength. A faint cool fill keeps the far corridor readable. */
  "  vec2 side=vec2(-cameraForward.y,cameraForward.x);\n"
- "  vec2 ground=cameraXZ+cameraForward*stoneLamp.x+side*stoneLamp.y;\n"
+ /* The frame of the door the party stands in reaches out past the lamp, which
+  * would leave its face black. It takes the light of the wall behind it. */
+ "  bool ownDoor=framed&&bevel==200.0;\n"
+ "  vec2 ground=cameraXZ+cameraForward*(ownDoor?place.far-stoneBack-0.40:stoneLamp.x)+side*stoneLamp.y;\n"
  "  vec3 toLamp=vec3(ground.x,stoneLamp.z,ground.y)-place.at;float reach=length(toLamp);toLamp/=reach;\n"
  "  vec3 eye=-normalize(place.ray),mid=normalize(eye+toLamp);\n"
  "  float facing=max(dot(n,toLamp),0.0),seen=1.0;\n"
