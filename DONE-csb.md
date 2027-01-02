@@ -26660,3 +26660,11 @@ sixteen half-open and broken doors, and two doorways. The capture tool takes
 `csb_v22_wide_door_button_gl_original_E`,
 `csb_v22_wide_stone_door_button_gl_original_E`, `csb_v22_carved_stone_gl`,
 `csb_v22_wide_shared_gl`, `csb_v22_wide_door`, `csb_v22_wide_door_original_E`.
+
+## Crash at the end of the game in Modern
+
+Since the even walk of creatures, the main loop read the 3D view after it had
+closed, so the program crashed when the game was won (seen on FM Towns in the
+real window). The view now forgets its walk when it closes. Test:
+`m11_csb_v22_editions_*`, which fails without the fix when run with
+`MALLOC_PERTURB_=90`.

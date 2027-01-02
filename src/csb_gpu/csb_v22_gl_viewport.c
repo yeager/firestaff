@@ -508,12 +508,20 @@ static int viewport_environment(const CSB_V22_GLViewportState *state,
         output, CSB_V22_ENV_FLOATS);
 }
 
+/* What moved in the last frame. The walk belongs to the viewport that drew it. */
+static int s_doors_moving;
+static const CSB_V22_CreatureWalk *s_walk;
+
 void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
 {
     CSB_V22_GLViewportState *state;
     int slot;
     if (!viewport || !(state = (CSB_V22_GLViewportState *)viewport->state))
         return;
+    if (s_walk == &state->walk) {
+        s_walk = NULL;
+        s_doors_moving = 0;
+    }
     csb_v22_gl_renderer_destroy(&state->renderer);
     free(state->d0c_pattern);
     free(state->d0c_overlay);
@@ -7237,9 +7245,6 @@ static int eye_passing(const float view_projection[16])
 }
 
 /* Doors and creatures go from step to step like the party, and stop with it. */
-static int s_doors_moving;
-static const CSB_V22_CreatureWalk *s_walk;
-
 int csb_v22_gl_viewport_things_moving(void)
 {
     return s_doors_moving || (s_walk && s_walk->moving);

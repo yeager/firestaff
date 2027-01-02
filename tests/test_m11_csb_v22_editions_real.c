@@ -241,7 +241,10 @@ static int victory(void)
     const uint8_t *rgba = M11_Render_GetPresentedRGBA(&w, &h);
     if (!rgba || !view.gameWon) return 0;
     capture("victory", rgba, w, h);
-    return M11_CsbV22Wide_MapPointer(1, 1, &x, &y) < 0 && w * 200 == h * 320;
+    if (M11_CsbV22Wide_MapPointer(1, 1, &x, &y) >= 0 || w * 200 != h * 320) return 0;
+    /* The main loop asks for this after the 3D view has closed. */
+    M11_CsbV22Present_Close();
+    return !M11_CsbV22Wide_Gliding();
 }
 
 int main(int argc, char **argv)

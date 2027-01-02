@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- CSB Modern no longer closes with an error when the game is won.
 - In DM1 Modern, steps and turns glide also where a full picture takes long, as at high resolutions. The glide used to be cut short or given up.
 - In DM1 Modern, the save dialogs are made of worn iron and dark wood in torchlight instead of flat gray and orange. The small blots at the corners of their buttons are gone. Texts and buttons are in the same places.
 - In DM1 Modern, moss on distant walls gets darker with the stone around it. It was bright yellow-green and flat.
