@@ -272,6 +272,29 @@ int main(void)
         }
         printf("boards: %d pixels, %d black\n",changed,teeth);
         CHECK(changed>100*100*SCALE*SCALE && !teeth);
+        /* Crossed beams are darker than the same boards without them, and the
+         * boards between them keep their color. */
+        float lit[2][2]={{0}};
+        for(int turn=0;turn<2;turn++){
+            const Dm1ModernSideDoor door={1.0f,1,0,0,(uint8_t)turn};
+            clear();
+            for(int y=0;y<HEIGHT;y++)for(int x=20*SCALE;x<141*SCALE;x++)pixel(x,y)[3]=2;
+            dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&door,
+                (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f,NULL);
+            int first=HEIGHT,last=0;
+            for(int y=0;y<HEIGHT;y++)if(pixel(80*SCALE,y)[0]>pixel(80*SCALE,y)[2]*3){
+                if(y<first)first=y;
+                last=y;
+            }
+            const float line=(last+1-first)/88.0f;
+            for(int x=40*SCALE;x<120*SCALE;x++){
+                for(int y=first+(int)(10*line);y<first+(int)(17*line);y++)lit[turn][0]+=pixel(x,y)[0];
+                for(int y=first+(int)(2*line);y<first+(int)(6*line);y++)lit[turn][1]+=pixel(x,y)[0];
+            }
+        }
+        printf("beams: %.2f of the boards, %.2f above\n",lit[1][0]/lit[0][0],lit[1][1]/lit[0][1]);
+        CHECK(lit[1][0]<0.90f*lit[0][0] && lit[1][0]>0.60f*lit[0][0]);
+        CHECK(lit[1][1]>0.98f*lit[0][1] && lit[1][1]<1.02f*lit[0][1]);
     }
 
     puts("side marks ok");

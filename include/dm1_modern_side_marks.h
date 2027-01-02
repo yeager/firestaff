@@ -36,7 +36,22 @@ void dm1_modern_side_things_page(float *page,int pageWidth,int pageHeight,
     const uint8_t *things,int scale,int left,int top);
 
 /* How a door stands. Closed is 0.25 for each quarter, or 1. */
-typedef struct { float closed; uint8_t vertical,seeThrough,button; } Dm1ModernSideDoor;
+typedef struct { float closed; uint8_t vertical,seeThrough,button,beams; } Dm1ModernSideDoor;
+
+/* The door ornament with the crossed beams, as F0109 counts them. */
+enum { DM1_MODERN_DOOR_BEAMS=3 };
+
+/* The crossed beams of a wooden door, two lines below the place of its 96 x 88
+ * panel: 1 for the two level ones, 2 and 3 for the rising and the falling one
+ * behind it. */
+static inline unsigned dm1_modern_door_beam(float x,float y)
+{
+    if(x<2.0f || x>=94.0f || y<10.0f || y>=80.0f)return 0u;
+    if(y<21.0f || y>=69.0f)return 1u;
+    y-=21.0f;
+    if(x>=73.5f-1.45f*y && x<94.0f-1.51f*y)return 2u;
+    return x>=5.0f+1.47f*y && x<20.5f+1.51f*y?3u:0u;
+}
 
 /* The place of the button bitmap (F0110) in the page of its door. */
 enum { DM1_MODERN_BUTTON_X=124, DM1_MODERN_BUTTON_W=8, DM1_MODERN_BUTTON_H=9 };

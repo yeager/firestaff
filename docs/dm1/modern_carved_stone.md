@@ -98,6 +98,11 @@ progressive presenter sorts these pixels into materials:
 - Handrails and wooden doors become boards with fine grain. G0693's wooden
   panel draws its grain and shade in the dark gray of iron, so that gray counts
   as wood unless it lies between light gray or a hole. The black joints remain.
+- The crossed beams of a wooden door (ornament 3 as F0109 counts them) have the
+  grain along them, are darker than the boards and throw a soft shadow. Their
+  place comes from the door's square and F0111's zones, in
+  `progressive_door_beams`; the paint marks them with no green, and blue gives the
+  direction. `dm1_modern_door_beam` holds the shape, also for the side bands.
 - Plates and bars on wooden doors become metal, and white beside yellow is gold.
 - Grates and iron doors are rolled steel: cool, smooth and with a broad shine.
   They hide modelled fittings further away.

@@ -1696,6 +1696,7 @@ static void lateral_collect_door(const M11_GameViewState *view,
     leaf->closed=state<4?0.25f*state:1.0f;
     leaf->vertical=(uint8_t)lateral_door_vertical(view,x,z);
     leaf->seeThrough=(uint8_t)seeThrough;
+    leaf->beams=(door.key&255u)==1u+DM1_MODERN_DOOR_BEAMS;
     faces->door[faces->doors++]=door;
 }
 
@@ -6037,6 +6038,48 @@ static void progressive_amalgam(const M11_GameViewState *view,uint8_t *paint,uin
     }
 }
 
+/* Mark the crossed beams of every door that faces the party. */
+static int progressive_door_beams(const M11_GameViewState *view,uint8_t *beam)
+{
+    /* F0111 and its zones: the doorway, and the step of a closed door in it. */
+    static const struct { signed char forward,side; short x,y; signed char dx,dy; } place[]={
+        {3,-2,-35,28,0,0},{3,2,210,28,0,0},{3,-1,30,29,-1,0},{3,1,150,29,1,0},{3,0,90,29,0,1},
+        {2,-1,-4,24,0,0},{2,1,164,23,0,0},{2,0,80,24,0,0},
+        {1,-1,-64,17,0,1},{1,1,192,17,0,1},{1,0,64,15,0,1}};
+    /* The smaller pictures hold the beams a little higher than the scale says. */
+    static const struct { short width,height,part[3]; float first,step; } size[3]={
+        {96,88,{22,44,66},2.5f,1.0f},{64,61,{16,31,46},2.66f,1.52f},{44,38,{10,20,30},5.5f,2.15f}};
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    const int direction=view->world.party.direction&3;
+    int found=0;
+    memset(beam,0,SOURCE_W*SOURCE_H);
+    for(unsigned k=0;k<sizeof(place)/sizeof(place[0]);k++){
+        if(!progressive_side_door(view,place[k].forward,place[k].side))continue;
+        const unsigned key=M11_GameView_DrawDm1ModernDoorPanel(view,place[k].forward,
+            place[k].side,NULL,NULL);
+        const unsigned state=key>>16&15u,depth=(unsigned)place[k].forward-1u;
+        if((key&255u)!=1u+DM1_MODERN_DOOR_BEAMS || !state)continue;
+        /* A door that opens to the sides keeps its old look on the way. */
+        const int shut=state>3u;
+        if(!shut && !lateral_door_vertical(view,
+            view->world.party.mapX+place[k].forward*dx[direction]+place[k].side*dx[(direction+1)&3],
+            view->world.party.mapY+place[k].forward*dy[direction]+place[k].side*dy[(direction+1)&3]))
+            continue;
+        const int height=size[depth].height;
+        const int left=place[k].x+(shut?place[k].dx:0);
+        const int top=place[k].y+(shut?place[k].dy:size[depth].part[state-1u]-height+1);
+        for(int row=0;row<height;row++)for(int x=0;x<size[depth].width;x++){
+            const int px=left+x,py=top+row;
+            if(px<0 || py<0 || px>=SOURCE_W || py>=SOURCE_H)continue;
+            const unsigned kind=dm1_modern_door_beam((x+0.5f)*96.0f/size[depth].width,
+                size[depth].first+row*size[depth].step);
+            beam[py*SOURCE_W+px]=(uint8_t)kind;
+            found|=kind!=0u;
+        }
+    }
+    return found;
+}
+
 static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t *indexed,
     const uint8_t (*pigment)[3],const uint8_t *owner,const uint8_t *frame,int doorRow,
     const uint8_t *rooms,const uint8_t *gone,uint8_t *paint,uint8_t *bevel,uint8_t *glow)
@@ -6292,6 +6335,15 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
         if(g>=108u && !door[i] && bevel[i]<FIXTURE_WOOD)value=value*(value+60u)/165u;
         memset(paint+i*4,(int)(value>255u?255u:value),3u);
     }
+    /* The shader knows a beam by its lack of green. Blue gives its direction. */
+    static uint8_t beam[SOURCE_W*SOURCE_H];
+    if(woodDoor && progressive_door_beams(view,beam))
+        for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(beam[i] && door[i] && paint[i*4+3] &&
+           bevel[i]>=FIXTURE_WOOD && bevel[i]<FIXTURE_METAL){
+            uint8_t *c=paint+i*4;
+            if(c[0]<24u)continue;
+            c[1]=0u;c[2]=(uint8_t)(c[0]*(beam[i]-1u)/2u);
+        }
     return taken;
 }
 

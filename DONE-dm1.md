@@ -15696,3 +15696,13 @@ two squares ahead, and wooden doors lose the black teeth of their rim. Looked at
 on PC 3.4 in fourteen views at 1920 x 540, software OpenGL only.
 `dm1_modern_side_marks` checks the rim; `dm1_modern_carved_stone_gl` and
 `dm1_modern_still_gl` passed as well.
+
+## The crossed beams on wooden doors stand out
+
+In DM1 Modern the beams melted into the boards behind them. They now have their
+own tone, grain along the beam, rounded edges and a soft shadow, on closed,
+half-open and broken doors up to three squares ahead and in the side bands at
+32:9. Looked at on PC 3.4, Atari ST 1.2 and Amiga 2.0, software OpenGL only.
+`dm1_modern_side_marks` checks the side bands; `dm1_modern_carved_stone_gl` and
+`dm1_modern_still_gl` passed as well. The grain of the boards still differs a
+little between the side band and the middle view.

@@ -374,6 +374,18 @@ static float grain_of_wood(float x,float y)
     return 0.64f+0.46f*(tone<0.0f?0.0f:tone>1.0f?1.0f:tone);
 }
 
+/* How much of a point lies on a crossed beam, with soft edges, and which one. */
+static float on_beam(float x,float y,unsigned *kind)
+{
+    float part=0.0f;
+    for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+        const unsigned found=dm1_modern_door_beam(x+0.5f*(i-1),y+2.0f+0.5f*(j-1));
+        part+=found?1.0f/9.0f:0.0f;
+        if(found && kind)*kind=found;
+    }
+    return part;
+}
+
 /* G0693's wooden panel draws its grain and the shade of its boards in the dark
  * gray of iron. Turn that gray into wood, and the white shine of gold into
  * gold. Dark gray between light gray belongs to a fitting. */
@@ -500,7 +512,7 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
                 if(linear)dm1_modern_side_linear(linear+at*4u,out,gain);
                 continue;
             }
-            const Sample s=panel_sample(page,tone,px,py);
+            Sample s=panel_sample(page,tone,px,py);
             const float cover=ramp(0.25f,0.75f,s.cover);
             if(cover<=0.0f)continue;
             const float above=sample(page,tone,bright,px-0.8f,py-0.9f).cover;
@@ -509,7 +521,19 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
             if(timber){
                 /* Only the brown of the boards has grain, no metal. */
                 const float brown=ramp(2.7f,3.4f,s.color[0]/(s.color[2]+1.0f));
-                light*=1.0f+brown*(grain_of_wood(px,py)-1.0f);
+                if(door->beams){
+                    /* As in the shader: darker, with grain along the beam and
+                     * a soft shadow on the boards below. */
+                    static const float aged[3]={0.80f,0.74f,0.68f};
+                    unsigned kind=1u;
+                    const float beam=on_beam(px,py,&kind);
+                    const float ax=kind==1u?1.0f:0.83f,ay=kind==1u?0.0f:kind==2u?-0.558f:0.558f;
+                    const float shade=beam<1.0f?(1.0f-beam)*on_beam(px+1.0f,py-2.4f,NULL):0.0f;
+                    const float plain=grain_of_wood(px,py),along=grain_of_wood(
+                        px*ay-py*ax+37.0f,px*ax+py*ay+21.0f);
+                    light*=(1.0f+brown*(plain+(along-plain)*beam-1.0f))*(1.0f-0.6f*shade);
+                    for(int c=0;c<3;c++)s.color[c]*=1.0f+brown*beam*(aged[c]-1.0f);
+                }else light*=1.0f+brown*(grain_of_wood(px,py)-1.0f);
             }
             for(int c=0;c<3;c++){
                 const float lit=out[c]+(light*relief*s.color[c]/s.cover-out[c])*cover;

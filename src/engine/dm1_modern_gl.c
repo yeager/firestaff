@@ -888,11 +888,16 @@ static const char fragment_shader[]=
  "  stoneForm.xy=stoneForm.xy*2.0-1.0;stoneOpen=stoneForm.w;\n"
  "  if(fixtureKind==5.0){vec2 frag=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y);place=stonePlace(frag,bevel==221.0?1:0);z=place.far;}\n"
  "  if(bevel>=144.0)sourceColor=sourceWallColor;\n"
+ /* A beam on a wooden door, as progressive_fixture_paint marks it. */
+ "  float beam=0.0;vec2 along=vec2(0.0,1.0);\n"
+ "  if(fixtureKind==1.0&&ornamentSample.r>0.01){float turn=ornamentSample.b/ornamentSample.r;beam=clamp(1.0-ornamentSample.g/ornamentSample.r,0.0,1.0);\n"
+ "   if(beam>0.5)along=turn<0.25?vec2(1.0,0.0):vec2(0.83,turn<0.75?0.558:-0.558);ornamentSample.rgb=ornamentSample.rrr;}\n"
  "  float top=max(ornamentSample.r,max(ornamentSample.g,ornamentSample.b)),low=min(ornamentSample.r,min(ornamentSample.g,ornamentSample.b));\n"
  "  float paint=dot(ornamentSample.rgb,vec3(0.2126,0.7152,0.0722));\n"
  "  if(fixtureKind==1.0){vec2 p=vec2(at.x,-at.y)*z/stoneFocal;float px=z/(stoneFocal*stoneView.z);\n"
  /* Boards: slow bends, growth rings and fine fibres along the grain. */
- "   vec2 gx=vec2(px,0),gy=vec2(0,px),slow=vec2(0.8,0.16),fine=vec2(6.0,0.32);\n"
+ "   vec2 across=vec2(along.y,-along.x),gx=px*vec2(across.x,along.x),gy=px*vec2(across.y,along.y);p=vec2(dot(p,across),dot(p,along))+(beam>0.5?vec2(0.37,0.21)*(1.0+along.y):vec2(0.0));\n"
+ "   vec2 slow=vec2(0.8,0.16),fine=vec2(6.0,0.32);\n"
  "   float bend=textureGrad(stoneMaps,vec3(p*slow,6.0),gx*slow,gy*slow).a;\n"
  "   vec4 fibre=textureGrad(stoneMaps,vec3(p*fine+vec2(0.3,0.1),6.0),gx*fine,gy*fine);\n"
  "   float phase=95.0*p.x+34.0*bend,sharp=1.0-smoothstep(0.25,1.6,95.0*px);\n"
@@ -901,7 +906,15 @@ static const char fragment_shader[]=
  "   ornamentSample.rgb=mix(vec3(0.35,0.262,0.19),vec3(0.66,0.515,0.385),tone)*(0.85+0.15*mod(bevel,4.0))*mix(bevel>=206.0?0.70:0.42,1.05,smoothstep(0.02,0.50,paint));\n"
  "   stoneForm=vec4(-0.22*cos(phase)*sharp*ring+0.5*(fibre.a-0.5),0.0,0.58+0.2*ring,clamp(paint/0.3,0.2,1.0));\n"
  /* The edges of boards and beams catch the light beside a dark joint. */
- "   if(bevel<206.0)stoneForm.xy+=clamp(-2.2*vec2(fixtureRise.x,-fixtureRise.y),-0.6,0.6);}\n"
+ "   if(bevel<206.0)stoneForm.xy+=clamp(-2.2*vec2(fixtureRise.x,-fixtureRise.y),-0.6,0.6);\n"
+ /* Beams are older and darker, with round edges and a soft shadow below. */
+ "   if(along.x>0.1)stoneForm.xy=across*stoneForm.x+along*stoneForm.y;\n"
+ "   stoneForm.xy-=0.75*clamp(vec2(dFdx(beam),dFdy(beam))*stoneView.z,-1.0,1.0);\n"
+ "   ornamentSample.rgb*=mix(vec3(1.0),vec3(0.80,0.74,0.68),beam);\n"
+ "   if(beam<0.9){float shade=0.0;vec2 from=at+vec2(112.0,0.0)+vec2(1.0,-2.4)-0.5;ivec2 base=ivec2(floor(from));vec2 f=from-vec2(base);\n"
+ "    for(int j=0;j<2;j++)for(int i=0;i<2;i++){vec4 by=texelFetch(sourceOrnamentMap,clamp(base+ivec2(i,j),ivec2(0),limit),0);\n"
+ "     if(by.a>0.5&&by.r>0.05&&by.g<0.5*by.r)shade+=(i==0?1.0-f.x:f.x)*(j==0?1.0-f.y:f.y);}\n"
+ "    ornamentSample.rgb*=1.0-0.42*shade*(1.0-beam);stoneOpen*=1.0-0.5*shade*(1.0-beam);stoneForm.w*=1.0-0.5*shade*(1.0-beam);}}\n"
  "  else if(fixtureKind==2.0||fixtureKind==5.0){vec2 p=vec2(at.x,-at.y)*z/stoneFocal*2.6,gx=vec2(z/(stoneFocal*stoneView.z)*2.6,0),gy=gx.yx;\n"
  /* The pits of a turned fitting follow its own wall. */
  "   if(turned){p=place.uv*stoneTile*2.6;gx=place.gx*stoneTile*2.6;gy=place.gy*stoneTile*2.6;}\n"
